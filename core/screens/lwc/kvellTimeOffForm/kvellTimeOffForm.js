@@ -18,7 +18,8 @@ import { lengthOf } from 'c/kvellFieldErrors';
  *   each field's error, keyed as the server keys them (FORM-4)
  * @typedef {{ email: string, kind: string, firstDay: DateText, lastDay: DateText, wholeDay: boolean, startTime: TimeText | null, endTime: TimeText | null, note: string, extra: string, elapsedMs: number }} SentRequest
  *   what is handed to sendRequest
- * @typedef {{ outcome?: string, errors?: FormErrors }} SendAnswer the server's answer: 'sent', 'check' (with errors) or one of PROBLEMS
+ * @typedef {{ outcome?: string, errors?: FormErrors, message?: string | null }} SendAnswer the server's answer: 'sent', 'check' (with errors),
+ *   'refused' (FORM-23, with the words to say) or one of PROBLEMS
  */
 
 export const MAX_NOTE = 1000;
@@ -237,6 +238,10 @@ export default class KvellTimeOffForm extends LightningElement {
                 this.errors = { ...answer.errors };
                 this.status = '';
                 this.focusFirstError();
+            } else if (answer?.outcome === 'refused' && typeof answer.message === 'string' && answer.message.trim()) {
+                // FORM-23 (R47): a fact about the dates, in the server's words; what was typed stays, to change the dates.
+                this.problem = answer.message.trim();
+                this.status = '';
             } else {
                 // Looked up by name: an outcome not listed (or none) gives undefined, so failed.
                 this.problem = /** @type {Record<string, string>} */ (PROBLEMS)[/** @type {string} */ (answer?.outcome)] ?? PROBLEMS.failed;

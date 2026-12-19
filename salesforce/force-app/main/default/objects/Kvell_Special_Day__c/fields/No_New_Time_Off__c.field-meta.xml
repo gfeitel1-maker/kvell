@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>No_New_Time_Off__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, no new time off is taken for this day (D195, R47): the teacher form refuses a request for it, except for sick time (D204), and Time off notes it. Separate from Closed. Set on Kvell's Calendar.</description>
+    <inlineHelpText>Ticked, the teacher form takes no new time-off requests for this day. Change it on Kvell's Calendar, not here.</inlineHelpText>
+    <label>No New Time Off</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

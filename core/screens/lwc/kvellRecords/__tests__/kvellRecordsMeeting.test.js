@@ -60,3 +60,15 @@ describe('DATA-52 R45 a meeting\'s weeks, read and written', () => {
         expect(toRecordFields('meeting', { teacherId: 't1', weeks: [] }).fields.Weeks__c).toBeNull();
     });
 });
+
+describe('DATA-53 R47 the teacher form\'s rules and no-new-time-off days, read and written', () => {
+    test('DATA-53 notice, the form\'s words and the room note are read (none by default) and written; a special day\'s tick too', () => {
+        const raw = { centers: [{ Id: 'c1', Name: 'Example', Notice_Needed__c: 30, Form_Words__c: 'Call us.', Note_Room_Out__c: true }], specialDays: [{ Id: 's1', Name: 'Inspection', Date__c: '2026-12-10', No_New_Time_Off__c: true }] };
+        expect(toCenterData(raw).center).toMatchObject({ noticeHours: 30, formWords: 'Call us.', noteRoomOut: true });
+        expect(toCenterData(raw).center.specialDays[0].noNewTimeOff).toBe(true);
+        expect(toCenterData({ centers: [{ Id: 'c1' }], specialDays: [{ Id: 's1', Date__c: '2026-12-10' }] }).center).toMatchObject({ noticeHours: null, formWords: null, noteRoomOut: false, specialDays: [expect.objectContaining({ noNewTimeOff: false })] });
+        expect(toRecordFields('center', { id: 'c1', noticeHours: 48, formWords: 'Call us.', noteRoomOut: true }).fields).toEqual({ Id: 'c1', Notice_Needed__c: 48, Form_Words__c: 'Call us.', Note_Room_Out__c: true });
+        expect(toRecordFields('center', { id: 'c1', noticeHours: null, formWords: '', noteRoomOut: false }).fields).toEqual({ Id: 'c1', Notice_Needed__c: null, Form_Words__c: null, Note_Room_Out__c: false });
+        expect(toRecordFields('specialDay', { id: 's1', noNewTimeOff: true }).fields).toEqual({ Id: 's1', No_New_Time_Off__c: true });
+    });
+});

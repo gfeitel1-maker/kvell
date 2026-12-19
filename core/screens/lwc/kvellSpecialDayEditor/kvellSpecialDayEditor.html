@@ -20,12 +20,18 @@
                 <div class="kv-choices">
                     <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={d.closed} aria-invalid={invalid.change} onchange={chooseClosed} />{closedChoice}</label>
                     <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={hoursOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
+                    <label lwc:if={offersUsual} class="kv-check"><input type="radio" class="kv-focus" name="change" value="usual" checked={usualChosen} aria-invalid={invalid.change} onchange={chooseClosed} />Open as usual</label>
                 </div>
                 <div lwc:if={hoursOpen} class="kv-pair">
                     <c-kvell-time-field data-special="openTime" label="Opens at" placeholder={usualOpen} value={d.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishField}></c-kvell-time-field>
                     <c-kvell-time-field data-special="closeTime" label="Closes at" placeholder={usualClose} value={d.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishField}></c-kvell-time-field>
                 </div>
             </fieldset>
+            <!-- SETUP-186 (D195, R47): no new time off that day, for the whole center; sick time is still taken (D204). -->
+            <div class="kv-fieldset wide">
+                <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="noNewTimeOff" checked={d.noNewTimeOff} onchange={toggleNoNewTimeOff} />No new time off</label>
+                <p class="kv-label">The teacher form turns away requests for this day, except sick time.</p>
+            </div>
             <div class="kv-fieldset repeat wide">
                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={d.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
                 <c-kvell-date-field lwc:if={d.repeats} data-special="repeatUntil" label="Until (required)" required

@@ -326,6 +326,25 @@ describe('FORM-9 FORM-10 FORM-12 a request not taken is said plainly beside Send
         expect(PROBLEMS.tooMany).toBe('We already have 3 requests from this email today. Please contact the office.');
     });
 
+    test('FORM-23 FORM-5 a refusal on the dates says the server\'s words beside Send and keeps what was typed; with none, it didn\'t send', async () => {
+        const el = render({ sendRequest: jest.fn().mockResolvedValue({ outcome: 'refused', message: " That's less notice than we need. Please call Robin. " }) });
+        await fillIn(el);
+        await send(el);
+        expect($(el, '.kv-warning[role=alert]').textContent).toBe("That's less notice than we need. Please call Robin.");
+        expect([$(el, '[data-field="email"]').value, $(el, 'h1').textContent]).toEqual(['pat@example.invalid', 'Ask for time off']);
+        const bare = render({ sendRequest: jest.fn().mockResolvedValue({ outcome: 'refused' }) });
+        await fillIn(bare);
+        await send(bare);
+        expect($(bare, '.kv-warning').textContent).toBe(PROBLEMS.failed);
+    });
+
+    test('FORM-5 once sent, it thanks the teacher and says it isn\'t approved until the office confirms', async () => {
+        const el = render();
+        await fillIn(el);
+        await send(el);
+        expect([$(el, 'h1').textContent, $(el, '.lead').textContent]).toEqual(['Thanks, your request was sent.', "It isn't approved until the office confirms."]);
+    });
+
     test('a "check" with no fields named is treated as not sent', async () => {
         const el = render({ sendRequest: jest.fn().mockResolvedValue({ outcome: 'check', errors: {} }) });
         await fillIn(el);

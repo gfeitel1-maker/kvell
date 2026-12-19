@@ -47,7 +47,8 @@ public with sharing class KvellController {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
-                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c, Cycle_Weeks__c, Week_Marks__c
+                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c, Cycle_Weeks__c, Week_Marks__c,
+                Notice_Needed__c, Form_Words__c, Note_Room_Out__c
             FROM Kvell_Center__c WHERE Id = :here WITH USER_MODE
         ]);
         result.put('ageGroups', [
@@ -107,7 +108,7 @@ public with sharing class KvellController {
             WHERE Room__r.Center__c = :here AND Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         List<Kvell_Special_Day__c> specialDays = [
-            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c FROM Kvell_Special_Day__c
+            SELECT Id, Name, Date__c, Closed__c, No_New_Time_Off__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c, From_Calendar__c FROM Kvell_Special_Day__c
             WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);

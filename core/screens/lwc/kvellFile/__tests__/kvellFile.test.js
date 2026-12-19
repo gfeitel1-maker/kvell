@@ -755,6 +755,24 @@ describe('FILE-12 R43 a Kvell file carries the days changed for one day only', (
     });
 });
 
+describe('FILE-17 R47 a Kvell file carries the teacher form\'s rules', () => {
+    test('FILE-17 DATA-53 notice, the form\'s words, the room note and a no-new-time-off day go in the file and come back; notice the file may not hold is refused', async () => {
+        const data = everything();
+        data.center = { ...data.center, noticeHours: 30, formWords: 'Please call Robin.', noteRoomOut: true, specialDays: [{ id: 'n1', date: '2026-12-10', label: 'Inspection', closed: false, noNewTimeOff: true, roomIds: [] }] };
+        const { file } = await saved(data);
+        expect(file.records.center).toMatchObject({ noticeHours: 30, formWords: 'Please call Robin.', noteRoomOut: true });
+        expect(file.records.specialDays.find((d) => d.label === 'Inspection')).toMatchObject({ noNewTimeOff: true });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0]).toMatchObject({ Notice_Needed__c: 30, Form_Words__c: 'Please call Robin.', Note_Room_Out__c: true });
+        expect(door.records.specialDays.find((d) => d.Name === 'Inspection')).toMatchObject({ No_New_Time_Off__c: true });
+        const bad = copy(file);
+        bad.records.center.noticeHours = 10000;
+        expect(() => readFile(JSON.stringify(bad))).toThrow();
+    });
+});
+
 describe('FILE-16 R45 a Kvell file carries a meeting\'s weeks', () => {
     test('FILE-16 DATA-52 a weekly meeting\'s weeks go in the file and come back; a week the file may not hold is refused', async () => {
         const data = everything();

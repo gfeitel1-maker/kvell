@@ -123,6 +123,10 @@ export function toCenterData(raw = {}) {
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
+            // R47: the hours' notice time off needs (blank: none), the form's words after a refusal, and whether Time off notes a room's other teacher out.
+            noticeHours: center.Notice_Needed__c ?? null,
+            formWords: center.Form_Words__c ?? null,
+            noteRoomOut: center.Note_Room_Out__c === true,
             weekMarks: weekMarksOf(center.Week_Marks__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
@@ -130,6 +134,8 @@ export function toCenterData(raw = {}) {
                 date: d.Date__c,
                 label: d.Name,
                 closed: Boolean(d.Closed__c),
+                // R47: no new time off is taken for it.
+                noNewTimeOff: d.No_New_Time_Off__c === true,
                 openTime: wallClock(d.Open_Time__c),
                 closeTime: wallClock(d.Close_Time__c),
                 // R23, DATA-25: it repeats every week on its weekday until this date, except the days taken off it.
@@ -481,6 +487,7 @@ const FIELDS = {
         payPeriodFrom: ['Pay_Period_From__c'],
         breaksInTotals: ['Breaks_In_Totals__c', (v) => Boolean(v)],
         cycleWeeks: ['Cycle_Weeks__c'],
+        noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
         weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
@@ -520,7 +527,7 @@ const FIELDS = {
         skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime]
     },
     specialDay: {
-        label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
+        label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], noNewTimeOff: ['No_New_Time_Off__c', (v) => Boolean(v)], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
         repeatUntil: ['Repeat_Until__c'], skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)],
         fromCalendar: ['From_Calendar__c']
     },

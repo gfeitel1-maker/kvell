@@ -88,6 +88,21 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Center__c.Notice_Needed__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Center__c.Form_Words__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Center__c.Note_Room_Out__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Center__c.Default_Channel__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -229,6 +244,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Special_Day__c.Closed__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Special_Day__c.No_New_Time_Off__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

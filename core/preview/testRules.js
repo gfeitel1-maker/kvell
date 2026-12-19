@@ -22,6 +22,7 @@ export {
     usualDay,
     usualHours,
     dayHours,
+    requestChecks,
     usualRoomBlocks,
     teachersAsOf,
     problemSubjects,

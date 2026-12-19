@@ -142,8 +142,9 @@ export const FIELD_LIMITS = (() => {
         center: {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
-            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1),
-            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO, weekMarks: { kind: 'weekMarks', max: 32768 }
+            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
+            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO,
+            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -165,7 +166,7 @@ export const FIELD_LIMITS = (() => {
         programDays: { date: DATE, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 }, start: TIME, end: TIME },
         covers: { date: DATE, start: TIME, end: TIME },
         specialDays: {
-            label: NAME, date: DATE, closed: YES_NO, openTime: TIME, closeTime: TIME, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 },
+            label: NAME, date: DATE, closed: YES_NO, noNewTimeOff: YES_NO, openTime: TIME, closeTime: TIME, repeatUntil: DATE, skippedDates: { kind: 'dates', max: 32768 },
             fromCalendar: text(255)
         },
         overrides: { date: DATE, start: TIME, end: TIME, note: text(255) },
@@ -349,7 +350,8 @@ export const SALESFORCE_RULES = {
             Closed_Or_Times: (r) => r.closed === true && (!emptyAsSaved(r.openTime) || !emptyAsSaved(r.closeTime)),
             On_Five_Minutes: (r) => offFive(r.openTime) || offFive(r.closeTime),
             Repeat_After_Date: (r) => !emptyAsSaved(r.repeatUntil) && String(r.repeatUntil) <= String(r.date),
-            Something_To_Change: (r) => r.closed !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
+            // R47: a day that takes no new time off may change nothing else.
+            Something_To_Change: (r) => r.closed !== true && r['noNewTimeOff'] !== true && emptyAsSaved(r.openTime) && emptyAsSaved(r.closeTime)
         }
     },
     overrides: {
