@@ -1169,7 +1169,9 @@ input[type='radio'] {
 /*
  * D224: the heading is the section title (its words and weight in ink, never a blue link) with one arrow
  * after it, pointing right while folded and down while open (aria-expanded), drawn with empty alt text.
- * A heading that can't fold is the plain title, with no button and no arrow.
+ * A heading that can't fold is the plain title, with no button and no arrow. The teacher card's headings
+ * (kvellTeacherCard) still carry kv-link kv-link_forward and keep the arrow while held open: TEACH-660 says
+ * the D224 look already, and the card follows in the D224 PR.
  */
 .kv-fold-head {
     display: inline-flex;

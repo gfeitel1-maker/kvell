@@ -1,7 +1,7 @@
 import KvellTeachers, { roleLabel } from 'c/kvellTeachers';
 import { coverOptions, planDay } from 'kvell-test/testRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, clearPage, mount } from 'kvell-test/testSupport';
+import { flush, clearPage, mount, withCard } from 'kvell-test/testSupport';
 
 // A substitute (TEACH-50): called in to cover, with no usual week. Every name is invented.
 const SUB = { id: 't-sam', name: 'Sam Spare', role: 'substitute', active: true };
@@ -10,8 +10,8 @@ function render(data) {
     return mount('c-kvell-teachers', KvellTeachers, { data, today: MONDAY });
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const namesIn = (el, key) => [...(el.shadowRoot.querySelector(`[data-group="${key}"]`)?.querySelectorAll('.kv-row b') ?? [])].map((b) => b.textContent);
+const $ = (el, selector) => withCard(el).$(selector);
+const namesIn = (el, key) => [...(withCard(el).$(`[data-group="${key}"]`)?.querySelectorAll('.kv-row b') ?? [])].map((b) => b.textContent);
 
 afterEach(() => {
     clearPage();
@@ -49,7 +49,7 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         await flush();
         $(el, '.kv-row[data-id="t-sam"]').click();
         await flush();
-        const options = [...el.shadowRoot.querySelectorAll('select[data-field="role"] option')].map((o) => [o.value, o.textContent]);
+        const options = [...withCard(el).$$('select[data-field="role"] option')].map((o) => [o.value, o.textContent]);
         expect(options).toEqual([['lead', 'Lead'], ['assistant', 'Assistant'], ['float', 'Float'], ['substitute', 'Substitute'], ['admin', 'Admin']]);
         const saved = jest.fn();
         el.addEventListener('save', saved);

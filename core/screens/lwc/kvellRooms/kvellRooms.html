@@ -4,7 +4,7 @@
         <div class="kv-head"><slot name="head"></slot></div>
         <div class="lists kv-main">
             <!-- D210, ROOMS-700: the usual-rooms board first; a room's heading opens its details here, and the lists stay below it. -->
-            <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
+            <c-kvell-usual-rooms data={data} today={today} from={from} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
                 onnavigate={passBoardEvent} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <!-- ROOMS-740 (D219): the list folds behind its heading, a section title whose arrow points right folded and down open (kv-fold-head, D224), its count kept in view; an empty list's heading can't fold and has no arrow. -->
