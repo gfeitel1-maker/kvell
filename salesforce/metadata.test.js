@@ -204,9 +204,17 @@ describe('Salesforce files', () => {
         expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Override__c');
     });
 
-    test('ACCESS-6 no field for weekly hours, pay or HR records (D5)', () => {
-        const banned = /salary|wage|pay|hours|weekly|ssn|birth|address|emergency|payroll|review/i;
-        for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
+    test('ACCESS-6 SETUP-500 no field for hours, pay or HR records (D5); hours for payroll have only the center\'s settings (D199)', () => {
+        const banned = /salary|wage|pay|hours|weekly|ssn|birth|address|emergency|payroll|review|overtime/i;
+        const settings = ['Hours_For_Payroll__c', 'Pay_Period__c', 'Pay_Period_From__c', 'Breaks_In_Totals__c'];
+        for (const o of objects) {
+            for (const f of o.fields) {
+                const allowed = o.api === 'Kvell_Center__c' && settings.some((s) => f.file.startsWith(`${s}.`));
+                expect([o.api, f.file, banned.test(f.file) && !allowed]).toEqual([o.api, f.file, false]);
+            }
+        }
+        const center = objects.find((o) => o.api === 'Kvell_Center__c').fields.map((f) => f.file);
+        for (const s of settings) expect(center).toContain(`${s}.field-meta.xml`);
     });
     test('ACCESS-5 DATA-5 DATA-39 the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');

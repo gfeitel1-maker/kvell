@@ -143,7 +143,8 @@ export const FIELD_LIMITS = (() => {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
-            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO, formOff: YES_NO
+            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO, formOff: YES_NO,
+            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },

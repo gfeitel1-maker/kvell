@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Breaks_In_Totals__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, hours for payroll add break minutes to each person's worked total for a pay period (D199, SETUP-500). It changes only what is added up, never pay. Unticked, the default, breaks are shown apart. Set in Kvell's Setup, The center.</description>
+    <inlineHelpText>Ticked, breaks are added to the worked totals. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Breaks In Totals</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

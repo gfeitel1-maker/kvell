@@ -1,0 +1,23 @@
+@import 'c/kvellStyles';
+
+/* LEAVE-500: hours for payroll on Time off, in the house card and table (one card, one button). */
+.period-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--kv-space-2);
+}
+
+.period {
+    max-width: var(--kv-field-wide);
+}
+
+/* A narrow screen scrolls the table sideways rather than cutting it off. */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.num {
+    text-align: right;
+    white-space: nowrap;
+}

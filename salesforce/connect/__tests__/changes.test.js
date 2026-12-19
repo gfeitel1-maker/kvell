@@ -120,6 +120,10 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(changes(org)[0].change.steps[0].id).toBe('cv2');
     });
 
+    test('API-500 hours for payroll are not offered through the connector (D199)', () => {
+        expect(TOOLS.filter((t) => /payroll|pay period|hours worked|timesheet/i.test(`${t.name} ${t.description}`)).map((t) => t.name)).toEqual([]);
+    });
+
     test('API-28 a cover that is part of a stand-in isn\'t removed here: stand-ins aren\'t offered through the connector yet', async () => {
         const { org, call } = setup();
         org.records.covers.push({ Id: 'cv1', Teacher__c: 't-cara', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z', Stands_In_For__c: 't-ana' });

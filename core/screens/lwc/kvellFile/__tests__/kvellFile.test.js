@@ -486,6 +486,19 @@ describe('MSG-500 MSG-501 telling a room in a Kvell file', () => {
     });
 });
 
+describe('SETUP-500 hours for payroll in a Kvell file', () => {
+    test('SETUP-500 the center\'s settings for hours for payroll travel with it, and open as they were', async () => {
+        const data = everything();
+        data.center = { ...data.center, payrollHours: true, payPeriod: 'twoWeeks', payPeriodFrom: '2026-11-30', breaksInTotals: true };
+        const { file } = await saved(data);
+        expect(file.records.center).toMatchObject({ payrollHours: true, payPeriod: 'twoWeeks', payPeriodFrom: '2026-11-30', breaksInTotals: true });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0]).toMatchObject({ Hours_For_Payroll__c: true, Pay_Period__c: 'Every two weeks', Pay_Period_From__c: '2026-11-30', Breaks_In_Totals__c: true });
+    });
+});
+
 describe('opening a Kvell file', () => {
     test('FILE-5 FILE-6 a file opens in an empty Kvell with everything it holds, and the check says so', async () => {
         const { file } = await saved();
