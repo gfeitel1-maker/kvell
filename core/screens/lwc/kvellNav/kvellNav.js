@@ -1,5 +1,6 @@
 // @ts-check
 import { LightningElement, api } from 'lwc';
+import { recall, keep } from 'c/kvellKept';
 
 /**
  * The app's list of screens, on every page (D68, D72): where the admin is, and where they can go.
@@ -73,22 +74,10 @@ export const RAIL_KEY = 'kvell.rail';
  * @returns {{ folded: boolean, width: number | null }}
  */
 function recallRail() {
-    try {
-        const kept = JSON.parse(window.localStorage.getItem(RAIL_KEY) ?? 'null');
-        const width = Number.isFinite(kept?.width) ? clampWidth(kept.width) : null;
-        return { folded: kept?.folded === true, width };
-    } catch {
-        return { folded: false, width: null };
-    }
-}
-
-/** @param {{ folded: boolean, width: number | null }} rail */
-function keepRail(rail) {
-    try {
-        window.localStorage.setItem(RAIL_KEY, JSON.stringify(rail));
-    } catch {
-        // Kept for this page only.
-    }
+    // any: whatever was kept there; every read is checked.
+    const kept = /** @type {any} */ (recall(RAIL_KEY));
+    const width = Number.isFinite(kept?.width) ? clampWidth(kept.width) : null;
+    return { folded: kept?.folded === true, width };
 }
 
 /** @param {number} width */
@@ -193,7 +182,7 @@ export default class KvellNav extends LightningElement {
     }
 
     keep() {
-        keepRail({ folded: this.folded, width: this.width });
+        keep(RAIL_KEY, { folded: this.folded, width: this.width });
     }
 
     /** @param {number} width */
