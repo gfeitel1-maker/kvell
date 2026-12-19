@@ -612,9 +612,12 @@ export default class KvellRooms extends LightningElement {
         return this.hasEditor ? this.editorTitle : 'Editor';
     }
 
-    /** The panel's one status line: the teacher's card's while it is open, else the screen's (SHOW-190). */
+    /**
+     * The panel's one status line (SHOW-190): the teacher's card's while it is open, or, till it says something, what
+     * the room or age group put away to open it left unsaved (ROOMS-712); else the screen's.
+     */
     get panelStatus() {
-        return this.cardTold.open ? this.cardTold.status : this.status;
+        return this.cardTold.open ? this.cardTold.status || this.status : this.status;
     }
 
     // ---------- a teacher chosen on the board (ROOMS-712, ROOMS-713, D225) ----------
@@ -642,7 +645,8 @@ export default class KvellRooms extends LightningElement {
         this.session = closeEditor(this.session);
         this.asking = NOT_ASKING;
         this.chosen = null;
-        if (kept) this.status = kept;
+        // What wasn't saved of the room is said in the panel, until the card has something of its own to say.
+        this.status = kept;
         this.card?.open(event.detail.teacherId);
     }
 

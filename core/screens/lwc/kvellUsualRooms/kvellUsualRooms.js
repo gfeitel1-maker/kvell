@@ -345,7 +345,7 @@ export default class KvellUsualRooms extends LightningElement {
     /**
      * ROOMS-712: where focus goes back to when a teacher's card closes: the card name that opened it, or, when a change
      * made there redrew the board under another card (a block changed from a later day), that teacher's card in the
-     * same room, else their first card; null when they have none on the board.
+     * same room, else their first card; with none on the board, the board's own heading, so focus is never lost.
      * @param {string} teacherId
      * @returns {HTMLElement | null}
      */
@@ -359,7 +359,8 @@ export default class KvellUsualRooms extends LightningElement {
         return names.find((n) => n.dataset['key'] === opener.key)
             ?? names.find((n) => placeOf(String(n.dataset['key'])) === placeOf(opener.key))
             ?? names.find((n) => String(n.dataset['key']).split('|')[0] === teacherId)
-            ?? null;
+            // The board's heading (tabindex -1), there whenever the board is drawn (the cast).
+            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board-title'));
     }
 
     // ---------- the move's question (ROOMS-704, ROOMS-705) ----------

@@ -463,7 +463,8 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         name.click();
         await flush();
         expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana' }]);
-        expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, null]);
+        // With no card on the board, the board's own heading, so focus is never lost.
+        expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board-title')]);
         // Never opened from here, a teacher's first card.
         expect(el.cardName('t-dov')).toBe(cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name'));
     });

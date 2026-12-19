@@ -1801,6 +1801,17 @@ describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the si
         expect([$(el, 'form'), chosenRows(el, 'rooms'), inCard(el, '[data-editor-title]').textContent]).toEqual([null, [], 'Ana Example']);
     });
 
+    test('ROOMS-712 a room put away to open a teacher\'s card says in the panel what of it wasn\'t saved', async () => {
+        const el = render();
+        rows(el, 'rooms')[0].click();
+        await flush();
+        const name = rows(el, 'rooms')[0].querySelector('b').textContent;
+        await type(el, 'childCount', '-1');
+        await opened(el);
+        expect([$(el, 'form'), inCard(el, '[data-editor-title]').textContent, $(el, 'aside .kv-status').textContent])
+            .toEqual([null, 'Ana Example', `Your changes to ${name} aren't saved yet.`]);
+    });
+
     test('ROOMS-713 TEACH-662 what the card saves goes out as the screen\'s save, its answer is said on the panel\'s status line, also once it has closed', async () => {
         const el = render();
         const sent = jest.fn();
