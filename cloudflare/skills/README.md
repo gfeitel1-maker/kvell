@@ -46,8 +46,18 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 
 ## Email and the time-off form
 
-Not built yet: no email goes out (an email message is marked failed, saying to copy it and
-send it another way, CLOUD-5), forwarded requests don't come in, and there is no form online.
+Email isn't built yet: no email goes out (an email message is marked failed, saying to copy it and
+send it another way, CLOUD-5), and forwarded requests don't come in.
+
+The teacher's time-off form is built (CLOUD-550, FORM): `/form` is a page holding only the form,
+and `/form/send` its one call; both answer without a sign-in once the center lets them past Access,
+and nothing else does. It ships off twice over: Access stands in front of both addresses until the
+center's person adds them as public paths, and each location's form is off until Setup's "Teachers can
+send requests on the form page" is ticked. Both are the center's own steps, in
+[put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), "The teacher form". The checks, the limits
+(3 a day from one address, 50 a day at a location) and the refusals are the record keeper's, as
+Salesforce's. A request is saved as made by "the teacher form", in the history too, and no admin can
+undo it (set it aside instead). Its day and the daily limits are counted on the location's clock.
 
 ## Backups, and leaving
 
@@ -57,7 +67,9 @@ Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and ho
 
 ## What doesn't work here
 
-MSG statements about email, FORM, API (the AI connector), and everything Salesforce's own pages do.
+MSG statements about email, API (the AI connector), and everything Salesforce's own pages do.
+The teacher form has been tried only on this Mac (run-kvell-cloud-here), never on a real account:
+letting its two addresses past Access is written from Cloudflare's docs and not yet tried.
 It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
 email addresses (Cloudflare's Zero Trust) hasn't been tried, nor putting a newer Kvell over one already
 there. A center with no time zone set is read in UTC. Two admins

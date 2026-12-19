@@ -14,7 +14,7 @@
     "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
     "windows:build": "rollup -c windows/rollup.config.mjs && cp core/build/page.html windows/dist/index.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico windows/dist/",
     "windows": "node windows/server.mjs",
-    "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico cloudflare/public/",
+    "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && cp core/build/page.html cloudflare/public/index.html && cp cloudflare/form.html cloudflare/public/form.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico cloudflare/public/",
     "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
     "build:all": "npm run -s preview:build && npm run -s windows:build && npm run -s cloudflare:build",
     "rules:build": "cd core/engine && cargo build -j 2 -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked && cp \"${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm\" ../screens/staticresources/kvellRules.resource && chmod 644 ../screens/staticresources/kvellRules.resource",

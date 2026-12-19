@@ -15,6 +15,8 @@ import { kvellHost } from '../core/door/host.js';
 // The record keeper in Rust, as Cloudflare hands it to the place (CLOUD-7).
 const KEEPER = new WebAssembly.Module(fs.readFileSync(new URL('../core/door/kvellDoor.wasm', import.meta.url)));
 const PAGE = '<html><head><!--KVELL--></head><body></body></html>';
+const FORM_PAGE = '<html><head></head><body><div id="form"></div><!--FORM--></body></html>';
+const FORM_JS = 'form("</script>");\r\n// a line end as Windows writes it\r';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
 
@@ -50,15 +52,15 @@ function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock
     let place = new Place({ storage: store }, env, { clock, wasm: KEEPER });
     const whole = {
         ...env,
-        ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/kvellRules.wasm': 'rules', '/kvell-mark.svg': 'mark', '/kvell.ico': 'icon' }[new URL(r.url).pathname] ?? 'app();') },
+        ASSETS: { fetch: async (r) => new Response({ '/index.html': PAGE, '/form.html': FORM_PAGE, '/form.js': FORM_JS, '/kvellRules.wasm': 'rules', '/kvell-mark.svg': 'mark', '/kvell.ico': 'icon' }[new URL(r.url).pathname] ?? 'app();') },
         KVELL: { idFromName: (n) => n, get: () => ({ fetch: (url, init) => place.fetch(new Request(url, init)) }) }
     };
     return {
         store,
         place: () => place,
         restart: () => (place = new Place({ storage: store }, env, { clock, wasm: KEEPER })),
-        request: (path, { as, method = 'GET', body, headers = {} } = {}) =>
-            front.fetch(new Request(`https://kvell.example.workers.dev${path}`, { method, body, headers }), whole, {}, { signIn: async () => (as ? { email: as } : null) }),
+        request: (path, { as, method = 'GET', body, headers = {}, signIn = async () => (as ? { email: as } : null) } = {}) =>
+            front.fetch(new Request(`https://kvell.example.workers.dev${path}`, { method, body, headers }), whole, {}, { signIn }),
         async call(as, name, params, headers = { 'X-Kvell': '1', Origin: 'https://kvell.example.workers.dev' }) {
             const res = await this.request(`/apex/${name}`, { as, method: 'POST', body: JSON.stringify(params), headers });
             return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() };
@@ -469,4 +471,178 @@ test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, o
     assert.equal(config.preview_urls, false); // only the address Access stands in front of
     assert.deepEqual(config.migrations.flatMap((m) => m.new_classes ?? []), []); // the free plan keeps records in SQLite
     assert.deepEqual(config.migrations.flatMap((m) => m.new_sqlite_classes), ['KvellPlace']);
+});
+
+// The teacher's time-off form on Cloudflare (CLOUD-550; FORM-1 to FORM-24 as Salesforce's KvellTimeOffForm).
+const NOW = Date.parse('2026-12-07T15:00:00Z'); // Monday, 10:00 AM at a New York location
+const JSON_TYPE = { 'Content-Type': 'application/json' };
+const asked = (over = {}) => ({ email: 'cara.float@example.org', kind: 'vacation', firstDay: '2026-12-15', lastDay: '', wholeDay: true, startTime: null, endTime: null, note: 'Family visit', extra: '', elapsedMs: 5000, ...over });
+async function sendForm(k, body, headers = JSON_TYPE) {
+    const res = await k.request('/form/send', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers, signIn: async () => assert.fail('the form never reads a sign-in') });
+    return { status: res.status, text: await res.text() };
+}
+const outcome = async (k, body) => JSON.parse((await sendForm(k, body)).text);
+async function update(k, as, o, id, fields) {
+    return k.call(as, 'KvellController.applyChange', { change: { label: 'Changed', area: 'Setup', action: 'Changed', seen: await seen(k, as), steps: [{ op: 'update', o, id, fields }] } });
+}
+async function add(k, as, o, fields) {
+    return (await k.call(as, 'KvellController.applyChange', change(await seen(k, as), 'Added', 'Setup', [{ op: 'create', o, ref: 'r', fields }]))).body.value.ids.r;
+}
+/** A New York location with the form turned on, and two teachers. */
+async function formCenter() {
+    const k = kvell({ clock: () => NOW });
+    const center = (await addCenter(k, DANA)).body.value.ids;
+    const id = Object.values(center)[0] ?? k.place().door.records.centers[0].Id;
+    await update(k, DANA, 'Kvell_Center__c', id, { Form_Off__c: false });
+    const cara = await add(k, DANA, 'Kvell_Teacher__c', { Name: 'Cara Float', Role__c: 'Float', Email__c: 'Cara.Float@example.org', Active__c: true });
+    await add(k, DANA, 'Kvell_Teacher__c', { Name: 'Ari Lead', Role__c: 'Lead', Email__c: 'ari.lead@example.org', Active__c: true });
+    return { k, id, cara };
+}
+const requests = (k) => k.place().door.records.requests ?? [];
+
+test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and are the only ones that do', async () => {
+    const k = kvell({ clock: () => NOW });
+    let asked_ = 0;
+    const counted = async () => (asked_++, null);
+    // The page: only the form, its script allowed by its hash alone, never through sign-in.
+    const page = await k.request('/form', { signIn: counted });
+    const html = await page.text();
+    assert.equal(page.status, 200);
+    // As the browser reads it: "</script" can't end the tag early, and line ends are LF, so the hash matches.
+    const inline = 'form("<\\/script>");\n// a line end as Windows writes it\n';
+    assert.ok(html.includes(`<script type="module">${inline}</script>`));
+    const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inline))).toString('base64');
+    assert.match(page.headers.get('content-security-policy'), new RegExp(`script-src 'sha256-${hash.replace(/[+/]/g, '\\$&')}';`));
+    assert.match(page.headers.get('content-security-policy'), /default-src 'none'.*connect-src 'self'.*frame-ancestors 'none'/);
+    assert.ok(!html.includes('KVELL_ME') && !html.includes('app.js'));
+    assert.equal(asked_, 0);
+    // The call: only POST, only JSON, only a few KB, and nothing but an outcome back, whatever cookie comes.
+    assert.equal((await k.request('/form', { method: 'POST', signIn: counted })).status, 405);
+    assert.equal((await k.request('/form/send', { signIn: counted })).status, 405);
+    assert.equal((await sendForm(k, asked(), { 'Content-Type': 'text/plain' })).status, 415);
+    assert.equal((await sendForm(k, asked(), { 'Content-Type': 'application/x-www-form-urlencoded' })).status, 415);
+    assert.equal((await sendForm(k, asked(), {})).status, 415);
+    assert.equal((await sendForm(k, asked({ note: 'x'.repeat(17000) }))).status, 413);
+    assert.equal((await sendForm(k, '{"email":')).status, 400);
+    assert.equal((await sendForm(k, '["a"]')).status, 400);
+    const sent = await sendForm(k, asked(), { ...JSON_TYPE, Cookie: 'CF_Authorization=anything', 'Cf-Access-Jwt-Assertion': 'a.b.c' });
+    assert.deepEqual([sent.status, JSON.parse(sent.text)], [200, { outcome: 'closed', errors: {}, message: null }]);
+    // Everything else still needs Access: nobody signed in gets nothing, near the form's addresses too.
+    for (const path of ['/', '/app.js', '/form/', '/form/send/', '/form.js', '/form.html', '/forms', '/form/x']) {
+        assert.equal((await k.request(path, { signIn: counted })).status, 403, path);
+    }
+    assert.equal(asked_, 8);
+    assert.equal((await k.call(null, 'KvellTimeOffForm.send', asked())).status, 403);
+    // An admin can't reach the form's call as one of Kvell's own: that isn't something Kvell does.
+    assert.equal((await k.call(DANA, 'KvellTimeOffForm.send', asked())).body.ok, false);
+    assert.equal(requests(k).length, 0);
+    // The center lets exactly the two addresses past Access, by its own step, never with a wildcard.
+    const skill = fs.readFileSync(new URL('../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md', import.meta.url), 'utf8');
+    const part = skill.slice(skill.indexOf('## The teacher form'));
+    assert.match(part, /Public path overrides[\s\S]*- `\/form`\n\s*- `\/form\/send`\n/);
+    assert.match(part, /Never a pattern with `\*`/);
+    assert.match(part, /Greg's too/);
+});
+
+test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it on, and Setup shows it so', async () => {
+    const k = kvell({ clock: () => NOW });
+    assert.equal((await outcome(k, asked())).outcome, 'closed'); // no location yet
+    await addCenter(k, DANA);
+    const id = k.place().door.records.centers[0].Id;
+    assert.equal((await outcome(k, asked())).outcome, 'closed'); // never turned on
+    const load = async () => (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-07' })).body.value.records.centers[0].Form_Off__c;
+    assert.equal(await load(), true); // so Setup's "Teachers can send requests on the form page" is unticked
+    await update(k, DANA, 'Kvell_Center__c', id, { Form_Off__c: false });
+    assert.equal(await load(), false);
+    assert.deepEqual(await outcome(k, asked()), { outcome: 'sent', errors: {}, message: null });
+    await update(k, DANA, 'Kvell_Center__c', id, { Form_Off__c: true });
+    assert.deepEqual(await outcome(k, asked()), { outcome: 'closed', errors: {}, message: null });
+    assert.equal(requests(k).length, 1);
+});
+
+test('CLOUD-550 FORM-3 FORM-5 FORM-6 a request is saved as the teacher form\'s, linked only to its one teacher, and answered the same either way', async () => {
+    const { k, cara } = await formCenter();
+    const matched = await sendForm(k, asked({ email: '  CARA.float@example.org ', note: 'Family\u0007 visit ' }));
+    const unmatched = await sendForm(k, asked({ email: 'nobody.here@example.org' }));
+    assert.deepEqual([matched.status, matched.text], [unmatched.status, unmatched.text]); // the same, byte for byte
+    assert.deepEqual(JSON.parse(matched.text), { outcome: 'sent', errors: {}, message: null });
+    const [a, b] = requests(k);
+    assert.deepEqual(
+        [a.Source__c, a.Status__c, a.From__c, a.Kind__c, a.Start_Date__c, a.Text__c, a.Teacher__c],
+        ['Form', 'New', 'cara.float@example.org', 'Vacation', '2026-12-15', 'Family visit', cara]
+    );
+    assert.deepEqual([b.From__c, b.Teacher__c], ['nobody.here@example.org', undefined]);
+    // Its history entry says the teacher form made it, and no admin can undo it.
+    const entry = k.place().door.history.at(-1);
+    assert.deepEqual([entry.by, entry.area, entry.action, entry.label], ['the teacher form', 'Requests', 'Added', 'Added a request from the teacher form']);
+    const changes = (await k.call(SAM, 'KvellController.changesSince', { since: new Date(NOW - 60000).toISOString() })).body.value.entries;
+    assert.equal(changes[0].by, 'the teacher form'); // newest first, as another admin is told
+    const undo = await k.call(DANA, 'KvellController.applyChange', { change: { undo: entry.id } });
+    assert.deepEqual([undo.body.value.ok, undo.body.value.message], [false, 'Only the admin who made a change can undo it.']);
+    // Kept before it was said sent (CLOUD-2): a Kvell started again holds both.
+    k.restart().open();
+    assert.equal(requests(k).length, 2);
+    // Two active teachers with one address, or one inactive: unmatched, and still the same answer.
+    await add(k, DANA, 'Kvell_Teacher__c', { Name: 'Cara Two', Role__c: 'Float', Email__c: 'cara.float@example.org', Active__c: true });
+    await add(k, DANA, 'Kvell_Teacher__c', { Name: 'Old Teacher', Role__c: 'Lead', Email__c: 'old.teacher@example.org', Active__c: false });
+    assert.equal((await sendForm(k, asked())).text, matched.text);
+    assert.equal((await sendForm(k, asked({ email: 'old.teacher@example.org' }))).text, matched.text);
+    assert.deepEqual(requests(k).slice(2).map((r) => r.Teacher__c), [undefined, undefined]);
+});
+
+test('CLOUD-550 FORM-4 FORM-7 FORM-8 on Cloudflare every field is checked by the keeper, and a bot is thanked and saved nowhere', async () => {
+    const { k } = await formCenter();
+    assert.deepEqual(await outcome(k, asked({ email: 'not an address', kind: 'holiday', firstDay: '2026-02-30', lastDay: 'soon', wholeDay: false, startTime: '09:03', note: 'x'.repeat(1001) })), {
+        outcome: 'check',
+        errors: {
+            email: 'Enter an email address like name@example.org.',
+            kind: 'Choose sick, vacation or other.',
+            firstDay: 'Enter the first day off.',
+            lastDay: 'Enter the last day as a date, or leave it empty.',
+            times: 'Enter both times, on a 5-minute mark, or choose whole day.',
+            note: 'Use 1000 characters or fewer.'
+        },
+        message: null
+    });
+    assert.deepEqual((await outcome(k, asked({ firstDay: '2027-12-09' }))).errors, { firstDay: 'Enter a first day from a week ago to a year from now.' });
+    assert.deepEqual((await outcome(k, asked({ lastDay: '2026-12-14' }))).errors, { lastDay: "The last day can't be before the first day." });
+    assert.deepEqual((await outcome(k, asked({ lastDay: '2027-02-14' }))).errors, { lastDay: 'Ask for up to 60 days at a time.' });
+    assert.deepEqual((await outcome(k, asked({ wholeDay: false, startTime: '13:00', endTime: '09:00' }))).errors, { times: 'The end time must be after the start time.' });
+    assert.deepEqual((await outcome(k, asked({ email: '' }))).errors, { email: 'Enter your email address.' });
+    assert.deepEqual((await outcome(k, asked({ email: 42, kind: ['sick'] }))).errors, { email: 'Enter your email address.', kind: 'Choose sick, vacation or other.' });
+    assert.equal(requests(k).length, 0);
+    // FORM-7, FORM-8: the hidden field filled, or sent under 3 seconds (or with no time): thanked, saved nowhere.
+    for (const bot of [asked({ extra: 'x' }), asked({ elapsedMs: 2999 }), asked({ elapsedMs: null }), asked({ elapsedMs: '5000' })]) {
+        assert.deepEqual(await outcome(k, bot), { outcome: 'sent', errors: {}, message: null });
+    }
+    assert.equal(requests(k).length, 0);
+    // Part of a day, on 5-minute marks.
+    assert.equal((await outcome(k, asked({ wholeDay: false, startTime: '09:00', endTime: '11:30:00' }))).outcome, 'sent');
+    assert.deepEqual([requests(k)[0].Start_Time__c, requests(k)[0].End_Time__c], ['09:00', '11:30']);
+});
+
+test('CLOUD-550 FORM-22 FORM-23 on Cloudflare a link names its location, and the dates are refused only on facts about them', async () => {
+    const { k, id } = await formCenter();
+    // A location that isn't there answers as one turned off; the one named takes it.
+    assert.equal((await outcome(k, asked({ location: 'new-999' }))).outcome, 'closed');
+    assert.equal((await outcome(k, asked({ location: id }))).outcome, 'sent');
+    // Closed every day asked for (Saturday and Sunday, Monday to Friday open).
+    assert.deepEqual(await outcome(k, asked({ firstDay: '2026-12-12', lastDay: '2026-12-13' })), { outcome: 'refused', errors: {}, message: "We're closed that day." });
+    // A no-new-time-off day, except sick time; less notice than the center needs, except sick time.
+    await add(k, DANA, 'Kvell_Special_Day__c', { Name: 'Inspection', Date__c: '2026-12-16', No_New_Time_Off__c: true });
+    assert.deepEqual(await outcome(k, asked({ firstDay: '2026-12-16' })), { outcome: 'refused', errors: {}, message: "We're not taking new time-off requests for that day. Please contact the office." });
+    assert.equal((await outcome(k, asked({ firstDay: '2026-12-16', kind: 'sick' }))).outcome, 'sent');
+    await update(k, DANA, 'Kvell_Center__c', id, { Notice_Needed__c: 48, Form_Words__c: 'Please call Dana.' });
+    assert.deepEqual(await outcome(k, asked({ firstDay: '2026-12-08' })), { outcome: 'refused', errors: {}, message: "That's less notice than we need. Please call Dana." });
+    assert.equal((await outcome(k, asked({ firstDay: '2026-12-08', kind: 'sick' }))).outcome, 'sent');
+    assert.equal(requests(k).length, 3); // a refused request is saved nowhere
+});
+
+test('CLOUD-550 FORM-9 FORM-10 on Cloudflare at most 3 a day from one address and 50 a day at a location, in the same words for any address', async () => {
+    const { k } = await formCenter();
+    for (let i = 0; i < 3; i++) assert.equal((await outcome(k, asked())).outcome, 'sent');
+    assert.deepEqual(await outcome(k, asked({ email: 'CARA.FLOAT@example.org' })), { outcome: 'tooMany', errors: {}, message: null });
+    for (let i = 0; i < 47; i++) assert.equal((await outcome(k, asked({ email: `someone.${i}@example.org` }))).outcome, 'sent');
+    assert.deepEqual(await outcome(k, asked({ email: 'one.more@example.org' })), { outcome: 'full', errors: {}, message: null });
+    assert.equal(requests(k).length, 50);
 });
