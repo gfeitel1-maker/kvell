@@ -7,7 +7,7 @@ import { word, Word } from 'c/kvellWords';
 /**
  * The heading card at the top of every screen's right column on a wide screen (D151, SHOW-149): the
  * screen's title (in the center's words where the list of screens uses them), its day where it has
- * one, the location shown with the way to another (SHOW-136), on Today the day at a glance (SHOW-146),
+ * one, the location shown with the way to another (SHOW-136),
  * anything the screen puts in it, and the one search (SHOW-65). Under it the saved line (D194): what
  * the frame says (a change just saved, what Undo did, changes that arrived, an import still saving),
  * with Undo (HIST-7) while a change of this tab was just saved on the screen shown.
@@ -19,11 +19,10 @@ import { word, Word } from 'c/kvellWords';
  * It holds nothing of its own: the frame (kvellApp) gives it everything and answers its events.
  * Inputs: `heading`, `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
  * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
- * shown), `leaving`, `lines` (the day at a glance: { key, text, sub?, label?, to? }), `bar`.
- * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`, `glance` { to }.
+ * shown), `leaving`, `bar`.
+ * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ key: string, text: string, sub?: string, label?: string, to?: string }} GlanceLine a line of the day at a glance
  * @typedef {{ id: Id, name: string }} Location
  * @typedef {HTMLElement & { focusInput(): void, clear(): void }} Search the search (kvellSearch), with its methods
  */
@@ -62,8 +61,6 @@ export default class KvellHeading extends LightningElement {
     @api overview = false;
     /** @type {boolean} */
     @api leaving = false;
-    /** @type {readonly GlanceLine[]} */
-    @api lines = [];
     // In a narrow column (Coverage's 280px), so the search box's words are a step smaller to fit whole (SHOW-175).
     /** @type {boolean} */
     @api narrow = false;
@@ -152,19 +149,6 @@ export default class KvellHeading extends LightningElement {
      */
     passQuery(event) {
         this.dispatchEvent(new CustomEvent('query', { detail: event.detail }));
-    }
-
-    get hasLines() {
-        return (this.lines ?? []).length > 0;
-    }
-
-    get shownLines() {
-        return this.lines.map((g) => ({ ...g, subHidden: g.to && g.sub ? 'true' : null }));
-    }
-
-    /** @param {{ currentTarget: { dataset: { to: string } } }} event a line's link (data-to) */
-    chooseLine(event) {
-        this.dispatchEvent(new CustomEvent('glance', { detail: { to: event.currentTarget.dataset.to } }));
     }
 
     // ---------- locations (SHOW-136, SHOW-139, SHOW-140) ----------

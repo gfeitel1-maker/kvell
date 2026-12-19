@@ -7,16 +7,6 @@
             <slot name="start"></slot>
         </div>
         <p lwc:if={showDay} class="day" aria-live="polite">{day}</p>
-        <!-- SHOW-146: on Today, the day at a glance under its heading (D155: the places fully staffed), leading to Coverage today. -->
-        <ul lwc:if={hasLines} class="kv-lines" data-lines>
-            <template for:each={shownLines} for:item="g">
-                <li key={g.key}>
-                    <button lwc:if={g.to} class="kv-link kv-link_forward kv-focus" aria-label={g.label} data-glance={g.key} data-to={g.to} onclick={chooseLine}>{g.text}</button>
-                    <span lwc:else class="kv-label" data-glance={g.key}>{g.text}</span>
-                    <span lwc:if={g.sub} class="kv-label sub" aria-hidden={g.subHidden}>{g.sub}</span>
-                </li>
-            </template>
-        </ul>
         <!-- The screen's own ways through its days (Coverage's date between its arrows, D193). -->
         <div lwc:if={bar} class="middle"><slot></slot></div>
         <!-- The location and the search: under the title in the card, at the bar's right end (D193). -->

@@ -202,7 +202,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const el = await render();
         await flush();
         const head = q(el, 'c-kvell-heading');
-        expect([head.heading, head.lines, q(el, 'c-kvell-home').framed]).toEqual(['Today', [], true]);
+        expect([head.heading, head.shadowRoot.querySelector('ul'), q(el, 'c-kvell-home').framed]).toEqual(['Today', null, true]);
         expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
     });
 
@@ -269,5 +269,70 @@ describe('SHOW-65 ROOMS-15 TEACH-3 D155 the screen\'s one search narrows Rooms a
         go(el, 'rooms');
         await flush();
         expect([q(el, 'c-kvell-rooms').query, q(el, 'c-kvell-rooms').shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row').length]).toEqual(['', 2]);
+    });
+});
+
+/**
+ * Everything Tab or Shift+Tab could reach: each element that takes focus from the keyboard, inside shadow roots
+ * too, under nothing inert.
+ */
+function tabbable(root, inert = false, out = []) {
+    for (const node of root.children) {
+        const off = inert || node.inert === true;
+        const takes = node.matches('button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])');
+        if (takes && !off) out.push(node);
+        if (node.shadowRoot) tabbable(node.shadowRoot, off, out);
+        tabbable(node, off, out);
+    }
+    return out;
+}
+
+/** A focusable element, said as words (a DOM node in a failed expectation can't be reported). */
+const said = (n) => `${n.tagName.toLowerCase()}.${n.className} ${n.getAttribute('aria-label') ?? n.textContent.trim()}`;
+
+/** Whether a node is inside another, across shadow roots. */
+function within(node, box) {
+    for (let at = node; at; at = at.parentNode || at.host) if (at === box) return true;
+    return false;
+}
+
+describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as the room\'s pop-up is (D187)', () => {
+    test('while it is open Tab and Shift+Tab stay inside it: the list of screens, the heading card and the rest of Today are out of reach; closed, all of them are back', async () => {
+        // Ben is out the whole day: his pop-up holds the stand-in too, with its own buttons.
+        const el = await render(busy({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] }));
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        const before = tabbable(el.shadowRoot).map(said);
+        expect(tabbable(el.shadowRoot).some((n) => within(n, q(el, '.side')))).toBe(true);
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        const pop = home.shadowRoot.querySelector('[data-panel="person"]');
+        const reach = tabbable(el.shadowRoot);
+        expect(reach.length).toBeGreaterThan(2);
+        expect(reach.filter((n) => !within(n, pop)).map(said)).toEqual([]);
+        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, Boolean(home.inert), home.shadowRoot.querySelector('.tiles').inert]).toEqual([true, true, false, true]);
+        pop.querySelector('[data-action="close"]').click();
+        await flush();
+        expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
+        expect([q(el, '.side').inert, q(el, 'c-kvell-heading').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
+        // Their week, from the pop-up: the frame around it is back in reach.
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        q(el, 'c-kvell-home').shadowRoot.querySelector('[data-action="teacher"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-home') === null, q(el, '.side').inert, q(el, '.main').inert]).toEqual([true, false, false]);
+    });
+
+    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going to Today\'s title as their mark is gone', async () => {
+        const el = await render();
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        home.shadowRoot.querySelector('.who').click();
+        await flush();
+        el.data = busy({ absences: [] });
+        await flush();
+        await flush();
+        expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
+        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('Today');
     });
 });

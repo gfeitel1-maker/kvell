@@ -72,6 +72,7 @@ export default class KvellHome extends LightningElement {
     personId = null; // SHOW-633: the person whose pop-up is open
     /** @type {string | null} */
     focusAfter = null; // what takes focus once drawn: 'person' (the pop-up's title) or a mark's teacher id
+    dialogSaid = false; // SHOW-633: whether the frame was last told a person's pop-up is open
     afterPrint = () => {
         this.printing = false;
     };
@@ -216,6 +217,9 @@ export default class KvellHome extends LightningElement {
     openWeek() {
         const teacherId = this.personId;
         this.personId = null;
+        // Leaving Today: the frame is told now, as Today won't be drawn again to tell it.
+        this.dialogSaid = false;
+        this.dispatchEvent(new CustomEvent('popup', { detail: { open: false, lost: false } }));
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId } }));
     }
 
@@ -385,12 +389,26 @@ export default class KvellHome extends LightningElement {
     }
 
     renderedCallback() {
+        // The template is this component's shadow root, and each is an element that takes focus (the casts).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        // SHOW-633: a person no longer out (a reload) takes their pop-up with them; focus goes back to their mark.
+        if (this.personId && !this.person) this.closePerson();
+        const open = Boolean(this.person);
+        // A modal pop-up: the rest of Today out of reach of the keyboard and screen readers, and the frame told,
+        // so it does the same for everything around Today, as it does for the room's pop-up (D187).
+        for (const part of root.querySelectorAll('.home > *:not(.scrim):not(.popup)')) /** @type {HTMLElement} */ (part).inert = open;
+        let lost = false;
         if (this.focusAfter) {
             const to = this.focusAfter;
             this.focusAfter = null;
-            // The template is this component's shadow root, and each is an element that takes focus (the casts).
-            const root = /** @type {ShadowRoot} */ (this.template);
-            /** @type {HTMLElement | null} */ (to === 'person' ? root.querySelector('[data-person-title]') : root.querySelector(`.who[data-teacher-id="${to}"]`))?.focus();
+            const target = /** @type {HTMLElement | null} */ (to === 'person' ? root.querySelector('[data-person-title]') : root.querySelector(`.who[data-teacher-id="${to}"]`));
+            target?.focus();
+            // Their mark gone too: the frame puts focus on Today's title.
+            lost = !target;
+        }
+        if (open !== this.dialogSaid || lost) {
+            this.dialogSaid = open;
+            this.dispatchEvent(new CustomEvent('popup', { detail: { open, lost } }));
         }
         if (!this.toPrint) return;
         this.toPrint = false;

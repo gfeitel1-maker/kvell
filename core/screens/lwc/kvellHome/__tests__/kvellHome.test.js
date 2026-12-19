@@ -106,6 +106,22 @@ describe('Today, the short start place (D207)', () => {
         expect([initialsOf('Ana Example'), initialsOf(' cher '), initialsOf('Mary Ann de Vries'), initialsOf(''), initialsOf('(no name)'), initialsOf(undefined)]).toEqual(['AE', 'CH', 'MV', '?', '?', '?']);
     });
 
+    test('SHOW-633 while a person\'s pop-up is open the rest of Today is inert and the frame is told; a reload taking them off the out list closes it, the frame told their mark is gone', async () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const told = heard(el, 'popup');
+        marks(el)[0].click();
+        await flush();
+        const parts = () => [...el.shadowRoot.querySelector('.home').children].filter((n) => !n.matches('.scrim, .popup')).map((n) => n.inert);
+        expect(parts().length).toBeGreaterThan(2);
+        expect([...new Set(parts())]).toEqual([true]);
+        expect(told.mock.calls.map((c) => c[0].detail)).toEqual([{ open: true, lost: false }]);
+        el.data = smallCenter({ absences: [] });
+        await flush();
+        await flush();
+        expect([panel(el, 'person') === null, [...new Set(parts())]]).toEqual([true, [false]]);
+        expect(told.mock.calls.map((c) => c[0].detail)).toEqual([{ open: true, lost: false }, { open: false, lost: true }]);
+    });
+
     test('SHOW-633 SHOW-180 a mark opens that person\'s pop-up over Today: their times, their week a link away; Close, Escape or the scrim close it, focus back on the mark', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         marks(el)[0].click();

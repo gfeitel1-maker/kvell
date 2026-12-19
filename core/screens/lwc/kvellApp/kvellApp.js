@@ -82,7 +82,7 @@ const NARROW = '(max-width: 900px)';
  * @typedef {{ token?: string, ok?: boolean, error?: string, said?: string }} Answer an answer to a change sent with a token
  * @typedef {HTMLElement & { focusSearch(): void, clearSearch(): void, focusTitle(): void, focusLocationButton(): void }} HeadingCard kvellHeading, by its @api
  * @typedef {HTMLElement & { focusInput(): void, clear(): void }} SearchBox kvellSearch, by its @api
- * @typedef {HTMLElement & { showGroup(to: string): void, focusAssign(roomId: Id): boolean }} HomeScreen kvellHome, by its @api
+ * @typedef {HTMLElement & { focusAssign(roomId: Id): boolean }} HomeScreen kvellHome, by its @api
  * @typedef {HTMLElement & { openNextUnder(roomId: Id): void, focusStretch(stretch: { roomId: Id, start?: TimeText, end?: TimeText }): void }} DailyView kvellDailyView, by its @api
  */
 /**
@@ -129,6 +129,7 @@ export default class KvellApp extends LightningElement {
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
     wide = false; // wider than 900px (D151): each screen's heading card in its right column, no title row
     menuOpen = false; // the phone's menu sheet is open
+    homePopupOpen = false; // SHOW-633: Today said a person's pop-up is open
     query = ''; // what the screen's one search holds (D155): Rooms and Teachers narrow their lists to it
     printing = false; // Coverage's Daily summary is drawn, to print once it has rendered (SETUP-96)
     toPrint = false;
@@ -300,20 +301,6 @@ export default class KvellApp extends LightningElement {
     /** What the frame says, in the heading card: an import still saving (SHOW-35), what Undo did, changes that arrived. */
     get headNote() {
         return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
-    }
-
-    /** No screen's heading card holds a glance now: Today shows the day in pictures and numbers instead (D207, SHOW-630). */
-    get headLines() {
-        return [];
-    }
-
-    /**
-     * A line of Today's glance: Today moves to its group.
-     * @param {CustomEvent<{ to: string }>} event
-     */
-    headGlance(event) {
-        // The template is this component's shadow root (the cast).
-        /** @type {HomeScreen | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-home'))?.showGroup(event.detail.to);
     }
 
     /**
@@ -1217,6 +1204,37 @@ export default class KvellApp extends LightningElement {
         return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
     }
 
+    /** SHOW-633: a person's pop-up is open on Today (only while Today is shown). */
+    get personPopup() {
+        return this.isHome && this.homePopupOpen;
+    }
+
+    /**
+     * SHOW-633: Today says when a person's pop-up opens or closes; when it closed with their mark gone, Today's title takes focus.
+     * @param {CustomEvent<{ open: boolean, lost: boolean }>} event
+     */
+    homePopup(event) {
+        this.homePopupOpen = event.detail.open;
+        // Nothing the frame draws changes, so it shuts out (or lets back in) now rather than on a render.
+        this.shutOut();
+        if (event.detail.lost) this.focusTitle();
+    }
+
+    /** While a sheet or a pop-up is open, everything behind it is out of reach of the keyboard and screen readers. */
+    shutOut() {
+        // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        // The room's pop-up is a dialog of its own over the screen, on any width (D187).
+        /** @type {HTMLElement} */ (root.querySelector('.main')).inert = this.menuOpen || this.hasPanel;
+        /** @type {HTMLElement} */ (root.querySelector('.side')).inert = this.hasPanel || this.personPopup;
+        // SHOW-633: a person's pop-up on Today is a dialog over the whole frame too: all but Today out of reach
+        // (Today shuts out the rest of itself), its heading card as well.
+        const home = root.querySelector('c-kvell-home');
+        for (const part of root.querySelectorAll('.main > *, .screen > *, c-kvell-heading[slot="head"]')) {
+            if (!part.contains(home)) /** @type {HTMLElement} */ (part).inert = this.personPopup;
+        }
+    }
+
     /** The room's pop-up is drawn once its day is planned: never over "Loading…" or a day that can't be (SHOW-24). */
     get hasPanel() {
         return Boolean(this.state.request && this.plan);
@@ -1661,8 +1679,7 @@ export default class KvellApp extends LightningElement {
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
         // The room's pop-up is a dialog of its own over the screen, on any width (D187).
-        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.main')).inert = this.menuOpen || this.hasPanel;
-        /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.side')).inert = this.hasPanel;
+        this.shutOut();
         // A print the browser never said had ended is taken down on leaving the day views (SETUP-96).
         if (this.printing && !this.isDayView) this.printing = false;
         if (this.toPrint) {
