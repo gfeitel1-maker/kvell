@@ -55,17 +55,17 @@
 
 /* The day's mark, small beside the count it marks (under striped, no lead dashed), never filling the day. */
 .day-fact {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--kv-space-1);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
+/* In the line of words (1em, a small gap, level with the words), so a narrow day wraps between words. */
 .fact-mark {
-    flex: none;
+    display: inline-block;
     box-sizing: border-box;
     width: 1em;
     height: 1em;
+    margin-right: var(--kv-space-1);
+    vertical-align: text-bottom;
     border-radius: var(--kv-radius-mark);
 }
 
