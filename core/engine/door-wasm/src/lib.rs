@@ -393,6 +393,8 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
         ),
         "file.look" => door.file_look(&args.get("location"), &args.get("since")),
         "file.soFar" => door.file_so_far(&args.get("group"), Some(&by)),
+        // FORM on Cloudflare (CLOUD-550): the teacher form's one call, from no admin.
+        "form" => door.form(&args.get("request")),
         other => Err(format!(
             "Kvell's record keeper in Rust can't do this yet: {other}."
         )),

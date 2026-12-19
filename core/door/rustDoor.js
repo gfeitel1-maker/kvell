@@ -334,6 +334,11 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
                 threw = null;
             }
         },
+        /**
+         * The teacher's time-off form on Cloudflare (CLOUD-550): one request, with KvellTimeOffForm.send's
+         * parameters by name, from no admin: { answer: { outcome, errors, message }, saved }.
+         */
+        form: (request) => call('form', { request }),
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */

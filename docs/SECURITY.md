@@ -37,6 +37,26 @@ in [protocol/access.md](protocol/access.md).
 | The page is framed by another site, or the link is listed by search engines. | The site file sets clickjack protection to same origin only, and the page asks search engines not to list it and sends no referrer. | FORM-11 |
 | The form is put online by mistake. | Kvell ships no site and no guest assignment; the form needs a person to create the site, give the guest the permission set and activate it. Until then the Apex answers that the form isn't taking requests. | FORM-11, ACCESS-29 |
 
+### On Cloudflare (CLOUD-550)
+
+The same form, the same checks and the same answers, with Cloudflare's pieces in place of Salesforce's:
+
+- Kvell on Cloudflare answers anyone at two addresses only: `/form` (a page holding only the form, its
+  script written into it and allowed by its hash alone, so the page can load nothing else and can't
+  be framed) and `/form/send` (its one call). Everything else still answers only someone Cloudflare
+  Access signed in (CLOUD-1). Both stay behind Access, and each location's form stays off, until the
+  center lets the two addresses past Access as exact public paths and ticks the form on in Setup.
+- `/form/send` takes only a POST of JSON (any other type is refused, so another site's page can't
+  send one without a browser asking first, which Kvell never answers) of at most 16 KB, counted as it
+  arrives. It reads no sign-in and no cookie, passes on only the form's eleven fields, and answers only
+  the outcome, the fields to fix and a refusal's words.
+- Every check is the record keeper's (`core/engine/door/src/form.rs`), mirroring `KvellTimeOffForm`
+  line for line, including the same answer for a matched and an unmatched address. The form's call is
+  its own: no admin call reaches it, and it reaches no admin call. A request is saved as made by "the
+  teacher form", never by an admin, and no admin can undo it.
+- The daily limits are counted on the location's clock. A limit per address on the internet is an
+  optional Cloudflare rule, only for a center with its own domain there (put-kvell-on-cloudflare).
+
 ### What these protections don't cover
 
 - **The fill-time check can be faked.** The page reports how long it was open, so a script written
