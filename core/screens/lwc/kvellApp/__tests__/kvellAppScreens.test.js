@@ -61,7 +61,7 @@ describe('SHOW-21 every screen in one frame, described once', () => {
 });
 
 describe('TEACH-58 SETUP-109 a new school year\'s first day, held by the frame for this tab', () => {
-    test('TEACH-58 SETUP-109 the day chosen in Setup reaches Setup and Teachers; Stop preparing the new year on Teachers clears it for both', async () => {
+    test('TEACH-58 SETUP-109 TEACH-662 the day chosen in Setup reaches Setup, Teachers and the usual-rooms board on Rooms; Stop preparing the new year on Teachers clears it for both', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();
         el.today = MONDAY;
@@ -76,6 +76,13 @@ describe('TEACH-58 SETUP-109 a new school year\'s first day, held by the frame f
         q(el, 'c-kvell-setup').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
         await flush();
         expect(q(el, 'c-kvell-teachers').from).toBe('2027-01-04');
+        // The board's teacher's card works from the same day as Teachers' (TEACH-662).
+        q(el, 'c-kvell-teachers').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        await flush();
+        const board = q(el, 'c-kvell-rooms').shadowRoot.querySelector('c-kvell-usual-rooms');
+        expect([q(el, 'c-kvell-rooms').from, board.from, board.shadowRoot.querySelector('c-kvell-teacher-card').from]).toEqual(['2027-01-04', '2027-01-04', '2027-01-04']);
+        q(el, 'c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        await flush();
         q(el, 'c-kvell-teachers').dispatchEvent(new CustomEvent('newyear', { detail: { from: '' } }));
         await flush();
         expect(q(el, 'c-kvell-teachers').from).toBe('');

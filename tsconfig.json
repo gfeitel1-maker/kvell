@@ -136,9 +136,6 @@
             "c/kvellPlacing": [
                 "./core/screens/lwc/kvellPlacing/kvellPlacing.js"
             ],
-            "c/kvellTeacherPeek": [
-                "./core/screens/lwc/kvellTeacherPeek/kvellTeacherPeek.js"
-            ],
             "c/kvellUsualRooms": [
                 "./core/screens/lwc/kvellUsualRooms/kvellUsualRooms.js"
             ],
@@ -232,6 +229,9 @@
             "c/kvellTeacherWeek": [
                 "./core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js"
             ],
+            "c/kvellTeacherCard": [
+                "./core/screens/lwc/kvellTeacherCard/kvellTeacherCard.js"
+            ],
             "c/kvellTeachers": [
                 "./core/screens/lwc/kvellTeachers/kvellTeachers.js"
             ],
@@ -304,11 +304,11 @@
         "core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.js",
         "core/screens/lwc/kvellCoverSession/kvellCoverSession.js",
         "core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.js",
+        "core/screens/lwc/kvellTeacherCard/kvellTeacherCard.js",
         "core/screens/lwc/kvellTeachers/kvellTeachers.js",
         "core/screens/lwc/kvellSearch/kvellSearch.js",
         "core/screens/lwc/kvellPrintDay/kvellPrintDay.js",
         "core/screens/lwc/kvellPlacing/kvellPlacing.js",
-        "core/screens/lwc/kvellTeacherPeek/kvellTeacherPeek.js",
         "core/screens/lwc/kvellUsualRooms/kvellUsualRooms.js",
         "core/screens/lwc/kvellRoomWeek/kvellRoomWeek.js",
         "core/screens/lwc/kvellRooms/kvellRooms.js",

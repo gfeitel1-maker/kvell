@@ -3,7 +3,7 @@ import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { frameHeard, noteRecords } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { flush, listen, changes, resetPage, withCard } from 'kvell-test/testSupport';
 import { isKvellField, descriptionOf, shownError, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
@@ -17,8 +17,8 @@ function render(data = smallCenter(), today = MONDAY) {
     return el;
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const $ = (el, selector) => withCard(el).$(selector);
+const $$ = (el, selector) => withCard(el).$$(selector);
 const group = (el, key) => $(el, `[data-group="${key}"]`);
 const namesIn = (el, key) => (group(el, key) ? [...group(el, key).querySelectorAll('.kv-row b')].map((b) => b.textContent) : []);
 const rowOf = (el, id) => $(el, `.kv-row[data-id="${id}"]`);
@@ -40,7 +40,7 @@ async function choose(el, id) {
 }
 
 async function type(el, selector, value, root) {
-    const input = (root ?? el.shadowRoot).querySelector(selector);
+    const input = (root ? root.querySelector(selector) : withCard(el).$(selector));
     if (input.type === 'checkbox') input.checked = value;
     else input.value = value;
     input.dispatchEvent(new CustomEvent('change'));
@@ -334,18 +334,18 @@ describe('a teacher\'s details', () => {
         expect(changes(saved)[1].record).toMatchObject({ id: 't-dov', preferredChannel: null });
         const none = render(smallCenter());
         await choose(none, 't-ana');
-        expect([...none.shadowRoot.querySelector('[data-field="preferredChannel"]').options].map((o) => o.textContent)).toEqual(["The center's default (Copy)"]);
+        expect([...withCard(none).$('[data-field="preferredChannel"]').options].map((o) => o.textContent)).toEqual(["The center's default (Copy)"]);
         await type(none, '[data-field="name"]', '');
-        expect(none.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('');
+        expect(withCard(none).$('[id^="channel-hint"]').textContent).toBe('');
         // By email with an address filled in: nothing to say.
         const mailed = render({ ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: 'ana@center.test' } : t)) });
         await choose(mailed, 't-ana');
-        expect(mailed.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toBe('');
+        expect(withCard(mailed).$('[id^="channel-hint"]').textContent).toBe('');
         // Judged by the channel actually used (MSG-4): a saved one not set up falls back to the default.
         const hintFor = async (center, preferredChannel) => {
             const el2 = render({ ...data, center: { ...data.center, ...center }, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: '', preferredChannel } : t)) });
             await choose(el2, 't-ana');
-            return el2.shadowRoot.querySelector('[id^="channel-hint"]').textContent;
+            return withCard(el2).$('[id^="channel-hint"]').textContent;
         };
         expect(await hintFor({ channels: ['email', 'copy'], defaultChannel: 'email' }, 'vonage')).toBe('Email needs an email address.');
         expect(await hintFor({ channels: ['copy'], defaultChannel: 'copy' }, 'email')).toBe('');
@@ -401,7 +401,7 @@ describe('a teacher\'s details', () => {
         await flush();
         expect(role.getAttribute('aria-invalid')).toBe('true');
         expect($(el, `[id="${role.getAttribute('aria-describedby')}"]`).textContent).toBe('Choose a role.');
-        expect(el.shadowRoot.activeElement).toBe(role);
+        expect(withCard(el).focused()).toBe(role);
         await type(el, '[data-field="role"]', 'float');
         expect(changes(saved)[0].record).toMatchObject({ role: 'float', mobile: '555-0109' });
     });
@@ -760,7 +760,7 @@ describe('a teacher\'s details', () => {
         await answer(el, saved);
         expect(panel(el, 'details')).toBeNull();
         expect($(el, '.status').textContent).toBe('Added Gil New.');
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+        expect(withCard(el).focused()).toBe($(el, '[data-action="add"]'));
     });
 
     test('TEACH-6 email addresses Salesforce would refuse are refused in words; ordinary ones pass', async () => {
@@ -1073,7 +1073,7 @@ describe('the usual schedule', () => {
             if (isKvellField(control)) return [ariaInvalidOf(control), descriptionOf(control).join(' ')];
             const box = control;
             const ids = box.getAttribute('aria-describedby');
-            return [box.getAttribute('aria-invalid'), ids ? el.shadowRoot.querySelector(`[id="${ids}"]`)?.textContent ?? '' : ''];
+            return [box.getAttribute('aria-invalid'), ids ? withCard(el).$(`[id="${ids}"]`)?.textContent ?? '' : ''];
         };
         // Close with nothing usable: every error shows as it would have on Save, and the form is kept.
         await type(el, '[data-field="start"]', '10:00', form());
@@ -1377,7 +1377,7 @@ describe('the usual schedule', () => {
         expect(saved).not.toHaveBeenCalled();
         expect($(el, '.status').textContent).toBe('Monday has a block that needs fixing first: The end time must be after the start time.');
         expect($(el, '.confirm')).toBeNull();
-        expect(el.shadowRoot.activeElement.dataset.action).toBe('copy');
+        expect(withCard(el).focused().dataset.action).toBe('copy');
     });
 
     test('TEACH-8 changing a block whose room has gone, or whose day is odd, keeps what it has visible', async () => {
@@ -1444,7 +1444,7 @@ describe('SHOW-134 a usual-schedule block that is refused or left', () => {
         $(el, '[data-action="close-block"]').click();
         await flush();
         expect($(el, '[data-form]')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-block="nb"] [data-action="change"]'));
+        expect(withCard(el).focused()).toBe($(el, '[data-block="nb"] [data-action="change"]'));
     });
 
     test('TEACH-9 SHOW-134 a refused change to a block keeps its form; one gone from the records meanwhile closes with a note; a form closed while its save waits still hears the answer', async () => {
@@ -1526,16 +1526,17 @@ describe('what these screens never show', () => {
     test('TEACH-15 an absence reason and a request\'s text never appear', async () => {
         const el = render(center());
         await choose(el, 't-ana');
-        expect(el.shadowRoot.innerHTML).not.toContain('Private medical reason');
-        expect(el.shadowRoot.innerHTML).not.toContain('Private request text');
+        const html = el.shadowRoot.innerHTML + el.shadowRoot.querySelector('c-kvell-teacher-card').shadowRoot.innerHTML;
+        expect(html).not.toContain('Private medical reason');
+        expect(html).not.toContain('Private request text');
     });
 
     test('TEACH-18 a field\'s error goes as soon as that field changes; the other errors stay until the form is finished again', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-cara');
-        const invalid = (field, root = el.shadowRoot) => {
-            const node = root.querySelector(`[data-field="${field}"]`);
+        const invalid = (field, root) => {
+            const node = root ? root.querySelector(`[data-field="${field}"]`) : $(el, `[data-field="${field}"]`);
             return isKvellField(node) ? ariaInvalidOf(node) : node.getAttribute('aria-invalid');
         };
         await type(el, '[data-field="name"]', ' ');
@@ -1569,7 +1570,7 @@ describe('what these screens never show', () => {
     test('TEACH-18 focus moves to where the work is, and back when a form closes', async () => {
         const data = center({ usualBlocks: [...center().usualBlocks, block('odd', 't-ana', 'break', 'x', '10:00', '10:15')] });
         const el = render(data);
-        const focused = () => el.shadowRoot.activeElement;
+        const focused = () => withCard(el).focused();
         $(el, '[data-action="add"]').click();
         await flush();
         expect(focused().dataset.field).toBe('name');
@@ -1605,7 +1606,7 @@ describe('what these screens never show', () => {
     test('TEACH-18 Escape closes the block form, the copy question and "Remove it?", back on the button that opened it', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
-        const focused = () => el.shadowRoot.activeElement;
+        const focused = () => withCard(el).focused();
         const escape = (node, key = 'Escape') => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
         await choose(el, 't-ana');
         // A new block's form: back on its day's add button; nothing typed, nothing said.
@@ -1689,7 +1690,7 @@ describe('one pattern for every editor', () => {
         expect(saved).not.toHaveBeenCalled();
         expect([$(el, '[data-field="name"]').value, $(el, '[data-field="mobile"]').value, $(el, '[data-field="name"]').closest('label').querySelector('.kv-error').textContent]).toEqual(['Ben Sample', '555-0102', '']);
         // Back on their row in the list (TEACH-4).
-        expect(el.shadowRoot.activeElement).toBe(rowOf(el, 't-ben'));
+        expect(withCard(el).focused()).toBe(rowOf(el, 't-ben'));
         // Nothing left that isn't saved: moving on says nothing.
         await choose(el, 't-ana');
         expect($(el, '.status').textContent).toBe('');
@@ -1705,7 +1706,7 @@ describe('one pattern for every editor', () => {
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect([panel(el, 'details'), $(el, '[data-panel="summary"]') !== null, el.shadowRoot.activeElement.dataset.action]).toEqual([null, true, 'add']);
+        expect([panel(el, 'details'), $(el, '[data-panel="summary"]') !== null, withCard(el).focused().dataset.action]).toEqual([null, true, 'add']);
         // Nothing was kept for it.
         $(el, '[data-action="add"]').click();
         await flush();
@@ -1726,12 +1727,12 @@ describe('one pattern for every editor', () => {
             ['Remove', 'kv-button kv-button_small kv-focus'],
             ['Keep', 'kv-button kv-button_secondary kv-button_small kv-focus']
         ]);
-        expect(el.shadowRoot.activeElement.dataset.action).toBe('remove-yes');
+        expect(withCard(el).focused().dataset.action).toBe('remove-yes');
         $(el, '[data-action="remove-keep"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
         expect($(el, '[data-action="remove-yes"]')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-action="remove"]'));
+        expect(withCard(el).focused()).toBe($(el, '[data-form] [data-action="remove"]'));
         // Doing anything else meanwhile closes the question.
         $(el, '[data-form] [data-action="remove"]').click();
         await flush();
@@ -1744,14 +1745,14 @@ describe('one pattern for every editor', () => {
         const el = render(center());
         await choose(el, 't-ana');
         await removeIt(el, idsOn(el, 2)[0]);
-        expect(el.shadowRoot.activeElement).toBe(daySection(el, 2).querySelector('[data-action="add-block"]'));
+        expect(withCard(el).focused()).toBe(daySection(el, 2).querySelector('[data-action="add-block"]'));
     });
 
     test('TEACH-24 no "a" or "an" is guessed before the center\'s words: a word that breaks the guess never reads wrong', async () => {
         // "unit" takes "a" though it starts with a vowel; "hour aide" takes "an" though it starts with h.
         const words = { room: 'unit', teacher: 'educator', assistant: 'hour aide' };
         const el = render(center({ words, usualBlocks: [block('g', 't-ana', 'room', 1, '07:00', '12:00', { roomId: 'r-gone' })] }));
-        const read = () => el.shadowRoot.textContent;
+        const read = () => el.shadowRoot.textContent + el.shadowRoot.querySelector('c-kvell-teacher-card').shadowRoot.textContent;
         expect(read()).toContain('Not placed in units');
         expect(read()).toContain('No unit');
         await choose(el, 't-ana');
@@ -1794,7 +1795,7 @@ describe('the editor beside the list (round 1 review)', () => {
         const el = render(center());
         await choose(el, 't-ben');
         const heading = panel(el, 'details').querySelector('h2');
-        expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
+        expect([withCard(el).focused(), heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
         // The panel header (U7): the name, their role under it (TEACH-660), "Open their week ›" as a link, and Close at the right.
         expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
         expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Assistant'], ['A', 'Open their week']]);
@@ -1804,7 +1805,7 @@ describe('the editor beside the list (round 1 review)', () => {
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
         $(el, '[data-action="cancel"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe(heading);
+        expect(withCard(el).focused()).toBe(heading);
     });
 
     test('TEACH-7 every Change and Remove names its weekday; no note is needed to explain how changes are saved (U7)', async () => {
@@ -1820,7 +1821,8 @@ describe('the editor beside the list (round 1 review)', () => {
     });
 
     test('TEACH-7 a schedule block is one line, what it is and its times, with one quiet Change; "Add to" is a quiet text action (U7)', async () => {
-        const styles = cssOf('kvellTeachers');
+        // The card's own styles (kvellTeacherCard, TEACH-660).
+        const styles = cssOf('kvellTeacherCard');
         // The first column able to shrink, so nothing pushes Change out of the panel (U1).
         expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto auto;/);
         expect(styles).toMatch(/\.block-main \{[^}]*min-width: 0;/);
@@ -1850,7 +1852,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(row.nextElementSibling.matches('[data-form]')).toBe(true);
         expect(row.nextElementSibling.nextElementSibling.dataset.block).toBe(second);
         expect([row.className.includes('kv-selected'), change().getAttribute('aria-expanded')]).toEqual([true, 'true']);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-field="kind"]'));
+        expect(withCard(el).focused()).toBe($(el, '[data-form] [data-field="kind"]'));
         const more = $(el, '[data-form] .block-more');
         expect([...more.querySelectorAll('button')].map((b) => [b.textContent, b.className])).toEqual([
             ['Move to…', 'kv-button kv-button_text kv-focus'],
@@ -1865,13 +1867,13 @@ describe('the editor beside the list (round 1 review)', () => {
         expect($(el, `[data-block="${first}"]`).nextElementSibling.matches('[data-form]')).toBe(true);
         $(el, '[data-action="cancel-block"]').click();
         await flush();
-        expect([$(el, '[data-form]'), el.shadowRoot.activeElement]).toEqual([null, change()]);
+        expect([$(el, '[data-form]'), withCard(el).focused()]).toEqual([null, change()]);
         // Change again on the open block closes it, as Cancel does.
         change().click();
         await flush();
         change().click();
         await flush();
-        expect([$(el, '[data-form]'), el.shadowRoot.activeElement, change().getAttribute('aria-expanded')]).toEqual([null, change(), 'false']);
+        expect([$(el, '[data-form]'), withCard(el).focused(), change().getAttribute('aria-expanded')]).toEqual([null, change(), 'false']);
         expect(saved).not.toHaveBeenCalled();
     });
 
@@ -1895,7 +1897,7 @@ describe('the editor beside the list (round 1 review)', () => {
         await flush();
         const marked = $(el, '.block_saved');
         expect([marked.dataset.block, marked.querySelector('.block-saved').textContent, marked.querySelector('.when').textContent]).toEqual(['b-new', 'Saved', '7:00 AM to 5:00 PM']);
-        expect(el.shadowRoot.activeElement).toBe(marked.querySelector('[data-action="change"]'));
+        expect(withCard(el).focused()).toBe(marked.querySelector('[data-action="change"]'));
         expect($$(el, '.block-saved')).toHaveLength(1);
         daySection(el, 2).querySelector('[data-action="add-block"]').click();
         await flush();
@@ -1911,7 +1913,7 @@ describe('the side panel', () => {
         await type(el, '[data-field="mobile"]', '5'.repeat(41));
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([panel(el, 'details'), $(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual([null, "Your changes to Ben Sample aren't saved yet.", rowOf(el, 't-ben')]);
+        expect([panel(el, 'details'), $(el, '.status').textContent, withCard(el).focused()]).toEqual([null, "Your changes to Ben Sample aren't saved yet.", rowOf(el, 't-ben')]);
         expect(rowOf(el, 't-ben').getAttribute('aria-pressed')).toBe('false');
         // With the search hiding the row, focus goes to Add teacher.
         await choose(el, 't-ben');
@@ -1921,7 +1923,7 @@ describe('the side panel', () => {
         await flush();
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([$(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual(['', $(el, '[data-action="add"]')]);
+        expect([$(el, '.status').textContent, withCard(el).focused()]).toEqual(['', $(el, '[data-action="add"]')]);
         el.query = '';
         await flush();
         // A new teacher that can't be saved yet: kept, and back to Add.
@@ -1930,7 +1932,7 @@ describe('the side panel', () => {
         await type(el, '[data-field="email"]', 'nia@');
         $(el, '[data-action="close"]').click();
         await flush();
-        expect([$(el, '.status').textContent, el.shadowRoot.activeElement.dataset.action]).toEqual(["The new teacher isn't added yet.", 'add']);
+        expect([$(el, '.status').textContent, withCard(el).focused().dataset.action]).toEqual(["The new teacher isn't added yet.", 'add']);
         expect(saved).not.toHaveBeenCalled();
         $(el, '[data-action="add"]').click();
         await flush();
@@ -1947,7 +1949,7 @@ describe('the side panel', () => {
         expect(panel(el, 'details')).not.toBeNull();
         escape($(el, '[data-field="mobile"]'));
         await flush();
-        expect([panel(el, 'details'), el.shadowRoot.activeElement]).toEqual([null, rowOf(el, 't-ana')]);
+        expect([panel(el, 'details'), withCard(el).focused()]).toEqual([null, rowOf(el, 't-ana')]);
         // Escape on the panel's status line with nothing open does nothing.
         escape($(el, '.status'));
         await flush();

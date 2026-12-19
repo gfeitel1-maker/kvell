@@ -1,5 +1,6 @@
 // @ts-check
 /** @import { Records, Id, DateText } from 'kvell/types' */
+/** @typedef {HTMLElement & { data?: Records, today?: DateText, saved?: unknown, open: (id: Id) => void, close: () => void }} TeacherCard the teacher's card element (kvellTeacherCard), as the board uses it */
 /** @import { Card, Board, Count } from 'c/kvellPlacing' */
 import { LightningElement, api } from 'lwc';
 import {
@@ -37,11 +38,14 @@ function keptWords(n) {
  * day it starts (no day filled in), and, only for a card of more than one day, "every day here, or only
  * some?"; nothing is saved until the day is picked and Move pressed, and Cancel puts the card back. Each
  * card also has "Move to…" for the keyboard, asking the room too. A room's heading opens its details
- * (`openroom`); a card's name opens the teacher's card in place (kvellTeacherPeek, the one seam for D211).
+ * (`openroom`); a card's name opens the teacher's card in place beside it (kvellTeacherCard, the same card
+ * Teachers shows, D211, ROOMS-712), to change there: what it saves comes back as new records, and the counts
+ * with them.
  *
  * Inputs: `data`, `today`, `saved` (the answer to a change sent with a token), `query` (the screen's one
  * search: the board jumps to the first room or person it names). Events: `save` { change } (one
- * saveRecords change with a token, ROOMS-705), `openroom` { roomId }, `navigate` (from the teacher's card),
+ * saveRecords change with a token, ROOMS-705; and the teacher's card's own saves), `openroom` { roomId },
+ * `navigate` (the teacher's card's "Open their week"),
  * `needdata` { date } when the first day a move applies is outside the records held (ROOMS-707).
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -52,6 +56,12 @@ function keptWords(n) {
 export default class KvellUsualRooms extends LightningElement {
     /** @type {DateText | undefined} */
     _today;
+    /**
+     * TEACH-58, TEACH-662: a new school year's first day while one is prepared: the teacher's card works from it, as on
+     * Teachers, so a change made here starts on the same day.
+     * @type {DateText | ''}
+     */
+    @api from = '';
     @api
     get today() {
         return this._today;
@@ -60,6 +70,8 @@ export default class KvellUsualRooms extends LightningElement {
     set today(value) {
         this._today = value;
         this.rebuild();
+        const card = this.teacherCard;
+        if (card) card.today = value;
     }
 
     @api query = '';
@@ -80,9 +92,10 @@ export default class KvellUsualRooms extends LightningElement {
     ask = null;
     /** @type {Pending | null} */
     pending = null;
-    /** @type {Id | null} */
-    peekId = null;
+    peekOpen = false; // the teacher's card is open in place (ROOMS-712)
     peekStyle = '';
+    peekTitle = ''; // the open card's title, its pop-up's name
+    peekStatus = ''; // what the open card says (Saving…, Saved., why not)
     status = '';
     /** @type {string | null} */
     focusNext = null;
@@ -96,6 +109,9 @@ export default class KvellUsualRooms extends LightningElement {
     set data(value) {
         this._data = value;
         this.rebuild();
+        // The teacher's card hears records and answers in the order they come (ROOMS-712).
+        const card = this.teacherCard;
+        if (card) card.data = value;
     }
 
     /** The board from the records and today, whichever came last. */
@@ -119,6 +135,8 @@ export default class KvellUsualRooms extends LightningElement {
         if (!p || value?.token !== p.token) {
             // Another change answered since (an Undo in the saved line, say): what the board said is old news.
             if (!p && value && value !== was) this.status = '';
+            // The teacher's card's own change, maybe: answered there, which says so after the line is cleared (ROOMS-713).
+            this.answerCard(value);
             return;
         }
         this.pending = null;
@@ -147,6 +165,10 @@ export default class KvellUsualRooms extends LightningElement {
 
     get root() {
         return /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+    }
+
+    get peekHidden() {
+        return !this.peekOpen;
     }
 
     get words() {
@@ -314,53 +336,99 @@ export default class KvellUsualRooms extends LightningElement {
         board.scrollLeft = Math.max(0, column.offsetLeft - (out?.offsetWidth ?? 0) - 8);
     }
 
-    // ---------- opening a room or a teacher (ROOMS-710) ----------
+    // ---------- opening a room or a teacher (ROOMS-712) ----------
 
     /** @param {Event & { currentTarget: HTMLElement }} event */
     openRoom(event) {
         this.dispatchEvent(new CustomEvent('openroom', { detail: { roomId: event.currentTarget.dataset['id'] } }));
     }
 
-    /** @param {MouseEvent & { currentTarget: HTMLElement }} event */
+    /**
+     * ROOMS-712: a card's name opens the teacher's card in place, beside the card on the board: to its right when
+     * there is room, else to its left. It is the same card Teachers shows (kvellTeacherCard), changed there.
+     * @param {MouseEvent & { currentTarget: HTMLElement }} event
+     */
     openCard(event) {
         if (this.dragged) {
             this.dragged = false;
             return;
         }
         const card = this.board?.cards.get(String(event.currentTarget.dataset['key']));
-        if (!card) return;
+        const teacherCard = this.teacherCard;
+        if (!card || !teacherCard) return;
         const at = event.currentTarget.getBoundingClientRect();
-        // In place, beside the card: to its right when there is room, else to its left.
         const width = 380; // the panel width (--kv-panel-width)
         const left = at.right + 8 + width < window.innerWidth ? at.right + 8 : Math.max(8, at.left - 8 - width);
         const top = Math.max(8, Math.min(at.top, window.innerHeight - 420));
-        this.peekStyle = `left:${left}px;top:${top}px`;
-        this.peekId = card.teacherId;
-        this.peekOpener = `[data-key="${card.key}"] .card-name`;
-        this.focusNext = '.peek-pop';
+        // Never past the window's bottom: what doesn't fit scrolls inside the pop-up (ROOMS-712).
+        this.peekStyle = `left:${left}px;top:${top}px;max-height:${window.innerHeight - top - 8}px`;
+        this.peekOpener = { key: card.key, teacherId: card.teacherId };
+        teacherCard.open(card.teacherId);
     }
 
-    /** @type {string | null} */
+    /**
+     * The card name that opened the teacher's card, by its card and its teacher: focus goes back to it, or, when a
+     * change made there redrew the board under another card (a block changed from a later day), to that teacher's
+     * card in the same room, else their first card (ROOMS-712).
+     * @type {{ key: string, teacherId: string } | null}
+     */
     peekOpener = null;
 
-    get peekOpen() {
-        return Boolean(this.peekId);
+    /** The teacher's card, drawn with the board. */
+    get teacherCard() {
+        return /** @type {TeacherCard | null} */ (this.root?.querySelector('c-kvell-teacher-card') ?? null);
     }
 
-    closePeek() {
-        this.peekId = null;
-        this.focusNext = this.peekOpener;
+    /**
+     * ROOMS-712: where focus goes back to when the teacher's card closes: the card name that opened it.
+     * @returns {Element | null}
+     */
+    peekBack = () => {
+        const opener = this.peekOpener;
+        if (!opener) return null;
+        // The template is this component's shadow root; each card's name is a button with its card's key (the cast).
+        const names = [.../** @type {NodeListOf<HTMLElement>} */ (this.root.querySelectorAll('.card-name[data-key]'))];
+        // A card's key starts with its teacher, then its kind and room (kvellPlacing).
+        const place = opener.key.split('|').slice(0, 3).join('|');
+        return names.find((n) => n.dataset['key'] === opener.key)
+            ?? names.find((n) => String(n.dataset['key']).split('|').slice(0, 3).join('|') === place)
+            ?? names.find((n) => String(n.dataset['key']).split('|')[0] === opener.teacherId)
+            ?? null;
+    };
+
+    /**
+     * The teacher's card says what it shows (cardchange): open or closed, its title, and its status line, said in
+     * its pop-up while open and on the board's own line once it closes (a save answered after it closed included).
+     * @param {CustomEvent<{ open: boolean, title: string, status: string }>} event
+     */
+    peekChange(event) {
+        const { open, title, status } = event.detail;
+        const was = this.peekStatus;
+        this.peekOpen = open;
+        this.peekTitle = title;
+        this.peekStatus = open ? status : '';
+        if (!open && status && status !== was) this.status = status;
+    }
+
+    /**
+     * The answer to a change, for the teacher's card too, which may have sent it.
+     * @param {unknown} value
+     */
+    answerCard(value) {
+        const card = this.teacherCard;
+        if (card) card.saved = value;
+    }
+
+    /** @param {CustomEvent} event the teacher's card's `save`: passed on as the board's own */
+    passCardSave(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: event.detail }));
     }
 
     /** @param {CustomEvent} event */
     passNavigate(event) {
-        this.peekId = null;
+        event.stopPropagation();
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
-    }
-
-    /** @param {KeyboardEvent} event */
-    peekKey(event) {
-        if (event.key === 'Escape') this.closePeek();
     }
 
     // ---------- the move's question (ROOMS-704, ROOMS-705) ----------
@@ -527,7 +595,7 @@ export default class KvellUsualRooms extends LightningElement {
      */
     startAsk(key, to) {
         this.ask = { key, to, from: '', some: false, days: [], keyboard: to === undefined, error: '' };
-        this.peekId = null;
+        this.teacherCard?.close();
         this.focusNext = to === undefined ? 'select[data-field="to"]' : 'c-kvell-date-field[data-field="from"]';
     }
 
@@ -605,7 +673,7 @@ export default class KvellUsualRooms extends LightningElement {
         if (!drag.moved) {
             drag.moved = true;
             this.lifted = drag.key;
-            this.peekId = null;
+            this.teacherCard?.close();
             const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
             ghost.classList.add('card_ghost');
             ghost.setAttribute('aria-hidden', 'true');
