@@ -295,7 +295,8 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         ]);
         expect($(el, '.ask-days [role="group"]').getAttribute('aria-labelledby')).toBeTruthy();
         expect($(el, '[data-ask="days"]')).toBeNull();
-        expect($(el, '[data-ask="counts"]').textContent).toBe('Every day: Toddlers would be 1 of 2, short every day · Pre-K would be 2 of 1');
+        // Dov is in Pre-K on Mondays only, so Ben alone there the other days.
+        expect($(el, '[data-ask="counts"]').textContent).toBe('Every day: Toddlers would be 1 of 2, short every day · Pre-K would be 1 of 1');
         // Unfilled, a day stays where it was, and the counts say so.
         marks()[1].click();
         marks()[3].click();
@@ -303,7 +304,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         expect(marks().map((m) => m.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true', 'false', 'true']);
         expect($(el, '[data-ask="days"]').textContent).toBe('Tuesdays and Thursdays stay in Toddlers.');
         expect($(el, '[data-ask="days"]').className).toBe('kv-label');
-        expect($(el, '[data-ask="counts"]').textContent).toBe('Every day: Toddlers would be 1 of 2, short on Mon, Wed, Fri · Pre-K would be 2 of 1');
+        expect($(el, '[data-ask="counts"]').textContent).toBe('Every day: Toddlers would be 1 of 2, short on Mon, Wed, Fri · Pre-K would be 0 of 1, short on Tue, Thu');
         // Every day unfilled: one must stay filled, and Move waits.
         for (const m of [0, 2, 4]) marks()[m].click();
         await pickDate(el, '2026-12-14');
