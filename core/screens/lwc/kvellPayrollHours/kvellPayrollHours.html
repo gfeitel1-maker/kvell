@@ -1,0 +1,94 @@
+<template>
+    <div class="kv-card kv-surface list">
+        <div class="kv-list-head"><h2 class="kv-title">Hours for payroll</h2></div>
+        <div class="period-row">
+            <div class="kv-field period">
+                <label for="pay-period">Pay period</label>
+                <select id="pay-period" class="kv-select" data-field="period" onchange={choosePeriod}>
+                    <template for:each={periods} for:item="p">
+                        <option key={p.from} value={p.from} selected={p.selected}>{p.label}</option>
+                    </template>
+                </select>
+            </div>
+            <template lwc:if={hasRows}>
+                <button class="kv-button kv-focus" data-action="download" onclick={downloadWorkbook}>Download spreadsheet</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="download-csv" onclick={downloadCsv}>Download .csv</button>
+            </template>
+        </div>
+        <p class="kv-label" data-note="what">{whatText}</p>
+        <p lwc:if={statusText} class="kv-label kv-status" role="status">{statusText}</p>
+        <template lwc:if={hasRows}>
+            <div class="table-wrap">
+                <table class="kv-table" data-table="totals">
+                    <caption class="sr">{caption}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{personWord}</th>
+                            <th scope="col" class="num">{workedHead}</th>
+                            <th scope="col" class="num">Break</th>
+                            <template for:each={reasonHeads} for:item="r">
+                                <th key={r.key} scope="col" class="num">{r.label}</th>
+                            </template>
+                            <th scope="col" class="num">Beyond usual</th>
+                            <th scope="col" class="num">As needed</th>
+                            <th scope="col" class="num">Days</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={totalRows} for:item="row">
+                            <tr key={row.teacherId} data-id={row.teacherId}>
+                                <td class="name"><button class="pick kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></td>
+                                <td class="num">{row.worked}</td>
+                                <td class="num">{row.rest}</td>
+                                <template for:each={row.out} for:item="o">
+                                    <td key={o.key} class="num">{o.value}</td>
+                                </template>
+                                <td class="num">{row.beyond}</td>
+                                <td class="num">{row.asNeeded}</td>
+                                <td class="num">{row.days}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+            <template lwc:if={openDays}>
+                <h3 class="kv-title" data-heading="days">{openDays.title}</h3>
+                <div class="table-wrap">
+                    <table class="kv-table" data-table="days">
+                        <caption class="sr">{openDays.title}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col" class="num">Worked</th>
+                                <th scope="col" class="num">Break</th>
+                                <template for:each={reasonHeads} for:item="r">
+                                    <th key={r.key} scope="col" class="num">{r.label}</th>
+                                </template>
+                                <th scope="col" class="num">Usual</th>
+                                <th scope="col" class="num">Beyond usual</th>
+                                <th scope="col" class="num">As needed</th>
+                                <th scope="col">Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={openDays.rows} for:item="row">
+                                <tr key={row.date}>
+                                    <td class="kv-nowrap">{row.day}</td>
+                                    <td class="num">{row.worked}</td>
+                                    <td class="num">{row.rest}</td>
+                                    <template for:each={row.out} for:item="o">
+                                        <td key={o.key} class="num">{o.value}</td>
+                                    </template>
+                                    <td class="num">{row.usual}</td>
+                                    <td class="num">{row.beyond}</td>
+                                    <td class="num">{row.asNeeded}</td>
+                                    <td>{row.note}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+        </template>
+    </div>
+</template>

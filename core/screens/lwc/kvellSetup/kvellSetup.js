@@ -14,6 +14,7 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
+import { PAY_PERIOD_NAMES, payPeriodOf } from 'c/kvellHours';
 import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
@@ -119,7 +120,12 @@ function storedOf(section, data) {
             timeZone: center.timeZone ?? '',
             kvellEmail: center.kvellEmail ?? '',
             // SETUP-183 (D197, R45): how many weeks the usual schedules repeat over; 1 is every week.
-            cycleWeeks: String(cycleWeeks(center))
+            cycleWeeks: String(cycleWeeks(center)),
+            // SETUP-500 (D199): hours for payroll, off unless turned on; weekly, and breaks apart, unless chosen.
+            payrollHours: Boolean(center.payrollHours),
+            payPeriod: payPeriodOf(center),
+            payPeriodFrom: center.payPeriodFrom ?? '',
+            breaksInTotals: Boolean(center.breaksInTotals)
         };
     }
     if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
@@ -163,7 +169,8 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'history'} Section
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
- *   kvellEmail: string, cycleWeeks?: string }} CenterValues the center's draft (storedOf); cycleWeeks as its list holds it
+ *   kvellEmail: string, cycleWeeks?: string, payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string, breaksInTotals?: boolean }} CenterValues
+ *   the center's draft (storedOf); cycleWeeks as its list holds it; the hours for payroll settings (SETUP-500)
  *   (a draft kept from before it was asked has none: as saved)
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
  *   own, or '' (storedOf)
@@ -177,7 +184,7 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  * @typedef {Partial<Record<SectionKey, Editor>>} Edits each section's editor
  * @typedef {keyof typeof DEFAULT_WORDS} WordKey one of Kvell's words
  * @typedef {Record<string, string> & { name?: string, openTime?: string, closeTime?: string, openWeekdays?: string,
- *   timeZone?: string, kvellEmail?: string }} CenterErrors the center's errors, as its check finds them
+ *   timeZone?: string, kvellEmail?: string, payPeriodFrom?: string }} CenterErrors the center's errors, as its check finds them
  * @typedef {FieldErrors & { openWeekdays?: string }} Errors the open section's errors, the weekdays' named (one error
  *   for the group)
  * @typedef {Answered & { key: string, draft: SpecialDayDraft, isNew?: boolean, known?: Set<Id> | null }} MadeAway a
@@ -960,6 +967,53 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    // ---------- hours for payroll (SETUP-500, D199) ----------
+
+    get payrollOn() {
+        return Boolean(this.centerDraft.payrollHours ?? this.source?.center?.payrollHours);
+    }
+
+    get breaksInTotalsOn() {
+        return Boolean(this.centerDraft.breaksInTotals ?? this.source?.center?.breaksInTotals);
+    }
+
+    get payPeriodChoices() {
+        const chosen = this.centerDraft.payPeriod ?? payPeriodOf(this.source?.center);
+        return Object.entries(PAY_PERIOD_NAMES).map(([value, label]) => ({ value, label, selected: value === chosen }));
+    }
+
+    /** Weekly and every two weeks run from a first day; twice a month and monthly need none. */
+    get askPayPeriodFrom() {
+        const chosen = this.centerDraft.payPeriod ?? payPeriodOf(this.source?.center);
+        return chosen === 'weekly' || chosen === 'twoWeeks';
+    }
+
+    get payPeriodFromValue() {
+        return this.centerDraft.payPeriodFrom ?? this.source?.center?.payPeriodFrom ?? '';
+    }
+
+    get payPeriodFromDescribed() {
+        return this.errors['payPeriodFrom'] ? 'payPeriodFrom-error' : 'payPeriodFrom-hint';
+    }
+
+    /**
+     * A tick of hours for payroll (data-field payrollHours or breaksInTotals): the center's change is finished.
+     * @param {{ target: { dataset: { field: string }, checked: boolean } }} event
+     */
+    togglePayroll(event) {
+        this.typeIn('center', event.target.dataset.field, event.target.checked);
+        this.finishSection('center');
+    }
+
+    /**
+     * The pay period or its first day chosen: the center's change is finished.
+     * @param {{ target: { dataset: { field: string }, value: string } }} event
+     */
+    choosePayPeriod(event) {
+        this.typeIn('center', event.target.dataset.field, event.target.value);
+        this.finishSection('center');
+    }
+
     // ---------- adding a location (SETUP-98) ----------
 
     get canAddLocation() {
@@ -1076,14 +1130,31 @@ export default class KvellSetup extends LightningElement {
         // One already held is left alone, so an address saved under an older check never blocks the section.
         const held = (this.source?.center?.kvellEmail ?? '').trim();
         if (kvellEmail !== held && emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
+        // SETUP-500: a weekly or every-two-weeks pay period runs from a first day, asked while hours for payroll is on.
+        const c0 = this.source?.center ?? {};
+        const pay = {
+            payrollHours: d.payrollHours ?? Boolean(c0.payrollHours),
+            payPeriod: d.payPeriod ?? payPeriodOf(c0),
+            payPeriodFrom: (d.payPeriodFrom ?? c0.payPeriodFrom ?? '') || null,
+            breaksInTotals: d.breaksInTotals ?? Boolean(c0.breaksInTotals)
+        };
+        const needsFrom = pay.payPeriod === 'weekly' || pay.payPeriod === 'twoWeeks';
+        if (pay.payrollHours && needsFrom && !isDate(pay.payPeriodFrom)) errors.payPeriodFrom = 'Choose the first day of any one pay period.';
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         // SETUP-183: sent when changed, so a center that never chose keeps none (every week).
         const heldWeeks = cycleWeeks(this.source?.center);
         const weeks = d.cycleWeeks ? Number(d.cycleWeeks) : heldWeeks;
-        /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number }} */
+        /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number,
+         *   payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string | null, breaksInTotals?: boolean }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         if (weeks !== heldWeeks) record.cycleWeeks = weeks;
+        // SETUP-500: each sent when changed, so a center that never chose sends none of them.
+        const heldPay = { payrollHours: Boolean(c0.payrollHours), payPeriod: payPeriodOf(c0), payPeriodFrom: c0.payPeriodFrom ?? null, breaksInTotals: Boolean(c0.breaksInTotals) };
+        if (pay.payrollHours !== heldPay.payrollHours) record.payrollHours = pay.payrollHours;
+        if (pay.payPeriod !== heldPay.payPeriod) record.payPeriod = pay.payPeriod;
+        if (pay.payPeriodFrom !== heldPay.payPeriodFrom) record.payPeriodFrom = pay.payPeriodFrom;
+        if (pay.breaksInTotals !== heldPay.breaksInTotals) record.breaksInTotals = pay.breaksInTotals;
         // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
         if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
@@ -1092,7 +1163,8 @@ export default class KvellSetup extends LightningElement {
             /** @type {Center} */
             const c = data.center ?? {};
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
-                && cycleWeeks(c) === weeks && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
+                && cycleWeeks(c) === weeks && Boolean(c.payrollHours) === pay.payrollHours && payPeriodOf(c) === pay.payPeriod
+                && (c.payPeriodFrom ?? null) === pay.payPeriodFrom && Boolean(c.breaksInTotals) === pay.breaksInTotals && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
         };
         return { errors: NO_ERRORS, record, matches };
     }

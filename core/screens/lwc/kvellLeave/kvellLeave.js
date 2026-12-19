@@ -703,6 +703,11 @@ export default class KvellLeave extends LightningElement {
         return this.section === 'absences';
     }
 
+    /** LEAVE-500 (D199): hours for payroll, a tab of its own when the center turns them on (SETUP-500). */
+    get isHours() {
+        return this.section === 'hours' && Boolean(this._data?.center?.payrollHours);
+    }
+
     /**
      * LEAVE-77: one switcher, New · Set aside · Done · Absences, in the shared tabs (U5): it switches the
      * whole view, so it looks and reads as tabs. Only the chosen tab is in the Tab order; arrows move
@@ -710,13 +715,15 @@ export default class KvellLeave extends LightningElement {
      */
     get tabs() {
         const waiting = this.requests.filter(isNew).length;
-        const on = this.isAbsences ? 'absences' : this.statusFilter;
+        const on = this.isAbsences ? 'absences' : this.isHours ? 'hours' : this.statusFilter;
+        const hours = this._data?.center?.payrollHours ? [{ key: 'hours', section: 'hours', label: 'Hours', count: '', name: 'Hours for payroll' }] : [];
         return [
             { key: 'new', section: 'requests', label: 'New', count: waiting ? String(waiting) : '', name: waiting ? `New, ${count(waiting, 'request', this.words)}` : null },
             { key: 'setAside', section: 'requests', label: 'Set aside', count: '', name: null },
             { key: 'done', section: 'requests', label: 'Done', count: '', name: null },
-            { key: 'absences', section: 'absences', label: Plural('absence', this.words), count: '', name: null }
-        ].map((t) => ({ ...t, ...tabView(t.key === on), id: `tab-${t.key}`, controls: t.section === 'requests' ? 'panel-requests' : 'panel-absences' }));
+            { key: 'absences', section: 'absences', label: Plural('absence', this.words), count: '', name: null },
+            ...hours
+        ].map((t) => ({ ...t, ...tabView(t.key === on), id: `tab-${t.key}`, controls: t.section === 'requests' ? 'panel-requests' : `panel-${t.section}` }));
     }
 
     /** The tab labelling the requests' panel: the one chosen among New, Set aside and Done. */
@@ -724,12 +731,20 @@ export default class KvellLeave extends LightningElement {
         return `tab-${this.statusFilter}`;
     }
 
-    /** @param {{ currentTarget: { dataset: { tab: Tab | 'absences' } } }} event a tab (data-tab: one of the four keys, tabs) */
+    /** @param {{ currentTarget: { dataset: { tab: Tab | 'absences' | 'hours' } } }} event a tab (data-tab: one of the four keys, tabs) */
     chooseTab(event) {
         const key = event.currentTarget.dataset.tab;
-        if (key === 'absences') this.section = 'absences';
+        if (key === 'absences' || key === 'hours') this.section = key;
         else Object.assign(this, { section: 'requests', statusFilter: key });
         this.note = null;
+    }
+
+    /**
+     * LEAVE-500: the hours need records for other dates: passed on as asked.
+     * @param {CustomEvent<{ date: DateText, to?: DateText }>} event
+     */
+    passNeedData(event) {
+        this.dispatchEvent(new CustomEvent('needdata', { detail: event.detail }));
     }
 
     /** D151: the right column's Add request, from any tab, opens it on the requests. */

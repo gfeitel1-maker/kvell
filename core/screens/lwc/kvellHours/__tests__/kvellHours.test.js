@@ -1,0 +1,108 @@
+// Hours for payroll (D199): pay periods, a period's hours, and the spreadsheet. Every name is invented.
+import { periodOf, payPeriods, datesIn, hoursFor, hoursSheets, hoursCsv, hoursWords, payPeriodOf, NO_REASON } from 'c/kvellHours';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+
+// Ana works Toddlers 7:00 to 3:00 with a break at 11:00, every weekday; Sam is a substitute with no usual week.
+const center = (more = {}, centerMore = {}) => {
+    const data = smallCenter();
+    const days = [1, 2, 3, 4, 5];
+    return {
+        ...data,
+        center: { ...data.center, absenceReasons: ['Sick', 'Vacation'], ...centerMore },
+        teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: true }, { id: 't-sam', name: 'Sam Example', role: 'substitute', active: true }],
+        usualBlocks: days.flatMap((weekday) => [
+            { id: `a${weekday}`, teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '15:00' },
+            { id: `b${weekday}`, teacherId: 't-ana', kind: 'break', weekday, start: '11:00', end: '11:30' }
+        ]),
+        ...more
+    };
+};
+const WEEK = { from: MONDAY, to: '2026-12-13' };
+
+describe('LEAVE-500 pay periods', () => {
+    test('LEAVE-500 SETUP-500 a pay period is weekly unless the center says; each kind runs as Setup says', () => {
+        expect(payPeriodOf({})).toBe('weekly');
+        expect(payPeriodOf({ payPeriod: 'fortnight' })).toBe('weekly');
+        expect(periodOf({ payPeriod: 'weekly', payPeriodFrom: '2026-11-30' }, '2026-12-09')).toEqual({ from: MONDAY, to: '2026-12-13' });
+        expect(periodOf({ payPeriod: 'weekly', payPeriodFrom: '2027-01-03' }, '2026-12-09')).toEqual({ from: '2026-12-06', to: '2026-12-12' });
+        expect(periodOf({ payPeriod: 'twoWeeks', payPeriodFrom: '2026-11-30' }, '2026-12-09')).toEqual({ from: '2026-11-30', to: '2026-12-13' });
+        expect(periodOf({ payPeriod: 'twoWeeks', payPeriodFrom: '2026-11-30' }, '2026-12-14')).toEqual({ from: '2026-12-14', to: '2026-12-27' });
+        expect(periodOf({ payPeriod: 'twiceMonthly' }, '2026-12-15')).toEqual({ from: '2026-12-01', to: '2026-12-15' });
+        expect(periodOf({ payPeriod: 'twiceMonthly' }, '2027-02-16')).toEqual({ from: '2027-02-16', to: '2027-02-28' });
+        expect(periodOf({ payPeriod: 'monthly' }, '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+        // With no first day, weeks run Monday to Sunday.
+        expect(periodOf({ payPeriod: 'weekly' }, '2026-12-09')).toEqual({ from: MONDAY, to: '2026-12-13' });
+    });
+
+    test('LEAVE-500 the last complete period is offered first, then the one under way, then earlier ones', () => {
+        const list = payPeriods({ payPeriod: 'twiceMonthly' }, '2026-12-18', 2);
+        expect(list.map((p) => [p.from, p.to, p.label, p.current])).toEqual([
+            ['2026-12-01', '2026-12-15', 'Dec 1 to 15, 2026', false],
+            ['2026-12-16', '2026-12-31', 'Dec 16 to 31, 2026 (so far)', true],
+            ['2026-11-16', '2026-11-30', 'Nov 16 to 30, 2026', false],
+            ['2026-11-01', '2026-11-15', 'Nov 1 to 15, 2026', false]
+        ]);
+    });
+
+    test('LEAVE-500 a pay period is at most 31 days', () => {
+        expect(datesIn({ from: '2026-12-01', to: '2026-12-31' })).toHaveLength(31);
+        expect(() => datesIn({ from: '2026-12-01', to: '2027-01-01' })).toThrow('A pay period is 1 to 31 days.');
+        expect(() => datesIn({ from: '2026-12-02', to: '2026-12-01' })).toThrow('A pay period is 1 to 31 days.');
+    });
+});
+
+describe('LEAVE-500 R60 a pay period\'s hours', () => {
+    test('LEAVE-500 each person\'s days and totals, time out by its reason, people in name order', () => {
+        const data = center({
+            absences: [
+                { id: 'ab1', teacherId: 't-ana', date: '2026-12-08', reason: 'Sick' },
+                { id: 'ab2', teacherId: 't-ana', date: '2026-12-09', start: '07:00', end: '09:00', reason: '' }
+            ],
+            covers: [{ id: 'c1', teacherId: 't-sam', roomId: 'r-tod', date: '2026-12-08', start: '07:00', end: '15:00' }]
+        });
+        const hours = hoursFor(data, WEEK);
+        expect(hours.reasons).toEqual(['Sick', NO_REASON]);
+        expect(hours.totals).toEqual([
+            { teacherId: 't-ana', name: 'Ana Example', worked: 4 * 450 - 120, break: 4 * 30, timeOut: { Sick: 450, [NO_REASON]: 120 }, beyond: 0, asNeeded: 0, days: 4, breaksLost: 0 },
+            { teacherId: 't-sam', name: 'Sam Example', worked: 480, break: 0, timeOut: {}, beyond: 0, asNeeded: 480, days: 1, breaksLost: 0 }
+        ]);
+        expect(hours.days.filter((d) => d.teacherId === 't-ana').map((d) => [d.date, d.worked, d.timeOut])).toEqual([
+            [MONDAY, 450, {}], ['2026-12-08', 0, { Sick: 450 }], ['2026-12-09', 330, { [NO_REASON]: 120 }], ['2026-12-10', 450, {}], ['2026-12-11', 450, {}]
+        ]);
+    });
+
+    test('LEAVE-500 SETUP-500 breaks added to the totals add to worked only', () => {
+        const hours = hoursFor(center({}, { breaksInTotals: true }), WEEK);
+        expect(hours.totals[0]).toMatchObject({ worked: 5 * 480, break: 5 * 30 });
+        expect(hours.days[0].worked).toBe(450);
+    });
+
+    test('LEAVE-500 minutes as a person reads them', () => {
+        expect([hoursWords(0), hoursWords(45), hoursWords(60), hoursWords(450), hoursWords(425)]).toEqual(['0', '45 min', '1 h', '7 h 30 min', '7 h 5 min']);
+    });
+});
+
+describe('LEAVE-501 the spreadsheet', () => {
+    const data = center({ absences: [{ id: 'ab1', teacherId: 't-ana', date: '2026-12-08', start: '07:00', end: '11:00', reason: 'Sick' }] });
+
+    test('LEAVE-501 a Days sheet and a Totals sheet, in hours to two places, each saying when it was pulled', () => {
+        const [days, totals] = hoursSheets(hoursFor(data, WEEK), 'Dec 14, 2026 at 9:00 AM');
+        expect([days.name, totals.name]).toEqual(['Days', 'Totals']);
+        expect(days.columns.map((c) => c.header)).toEqual(['Teacher', 'Date', 'Worked', 'Break', 'Time out: Sick', 'Usual', 'Beyond usual', 'As needed', 'Break lost']);
+        expect(days.rows[1]).toEqual(['Ana Example', 'Tue, Dec 8, 2026', 3.5, 0.5, 4, 7.5, 0, 0, '']);
+        expect(days.rows.at(-1)?.[0]).toBe("Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM. Worked out from Kvell's records as they stood then; a later change to a day changes its hours.");
+        expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost']);
+        expect(totals.rows[0]).toEqual(['Ana Example', 33.5, 2.5, 4, 0, 0, 5, 0]);
+        expect(totals.rows.at(-1)?.[0]).toMatch(/^Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM\./);
+        // In the center's word for a teacher.
+        expect(hoursSheets(hoursFor(data, WEEK), 'now', 'Staff')[0].columns[0].header).toBe('Staff');
+    });
+
+    test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text', () => {
+        const odd = center({ teachers: [{ id: 't-ana', name: '=Ana, "the" Example', role: 'lead', active: true }] });
+        const lines = hoursCsv(hoursFor(odd, WEEK), 'now').split('\r\n');
+        expect(lines[0]).toBe('Teacher,Date,Worked,Break,Usual,Beyond usual,As needed,Break lost');
+        expect(lines[1]).toBe('"=Ana, ""the"" Example","Mon, Dec 7, 2026",7.5,0.5,7.5,0,0,');
+        expect(lines.at(-1)).toMatch(/^"?Hours for Dec 7 to 13, 2026, pulled now\./);
+    });
+});

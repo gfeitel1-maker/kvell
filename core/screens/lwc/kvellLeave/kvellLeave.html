@@ -92,6 +92,10 @@
                     <p lwc:else class="kv-empty">{absencesEmpty}</p>
                 </div>
             </div>
+            <!-- LEAVE-500 (D199): hours for payroll, when the center turns them on. -->
+            <div lwc:if={isHours} id="panel-hours" data-section="hours" role="tabpanel" aria-labelledby="tab-hours">
+                <c-kvell-payroll-hours data={data} today={today} onneeddata={passNeedData}></c-kvell-payroll-hours>
+            </div>
         </div>
 
         <!-- D151: the right column: the frame's heading card, the main buttons, then what is open. -->

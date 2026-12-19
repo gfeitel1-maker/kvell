@@ -127,6 +127,9 @@
             "c/kvellOverview": [
                 "./core/screens/lwc/kvellOverview/kvellOverview.js"
             ],
+            "c/kvellPayrollHours": [
+                "./core/screens/lwc/kvellPayrollHours/kvellPayrollHours.js"
+            ],
             "c/kvellPrintDay": [
                 "./core/screens/lwc/kvellPrintDay/kvellPrintDay.js"
             ],
@@ -333,6 +336,7 @@
         "core/screens/lwc/kvellSave/kvellSave.js",
         "core/screens/lwc/kvellHistory/kvellHistory.js",
         "core/screens/lwc/kvellHours/kvellHours.js",
+        "core/screens/lwc/kvellPayrollHours/kvellPayrollHours.js",
         "core/screens/lwc/kvellImport/importPlan.js",
         "core/screens/lwc/kvellImport/kvellImport.js",
         "core/screens/lwc/kvellSchoolYear/kvellSchoolYear.js",

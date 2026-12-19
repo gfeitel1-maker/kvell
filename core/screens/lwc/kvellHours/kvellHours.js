@@ -2,7 +2,7 @@
 /** @import { Records, DateText, Id, Center, PayPeriod, DayHours } from 'kvell/types' */
 /** @import { WriteSheet } from 'c/kvellSheets' */
 /**
- * Hours for payroll (D199, a center setting; LEAVE-500 to LEAVE-502): a center's pay periods, each person's
+ * Hours for payroll (D199, a center setting; LEAVE-500, LEAVE-501): a center's pay periods, each person's
  * hours over one, worked out day by day by the coverage rules (R60), and the spreadsheet of them.
  *
  * Plain JavaScript with no Salesforce code, so every part shows and downloads the same. Kvell is a double

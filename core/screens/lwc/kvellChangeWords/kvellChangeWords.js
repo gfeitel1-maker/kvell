@@ -23,7 +23,7 @@ import { nameList } from 'c/kvellCalendarRules';
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ file: string, sheet?: string, row: number }} From the sheet and row an imported record came from (IMPORT-15)
  * @typedef {{ id?: Id, name?: string, teacherId?: Id, standsInFor?: Id, programId?: Id, roomId?: Id, date?: DateText, start?: TimeText, end?: TimeText,
- *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[], draftsOff?: boolean, tellRoom?: boolean, weekMarks?: { date: DateText, week: number }[], cycleWeeks?: number, weeks?: (number | string)[], usualStart?: TimeText | null, usualEnd?: TimeText | null,
+ *   label?: string, kind?: string, status?: string | null, repeatUntil?: DateText | null, skippedDates?: DateText[], active?: boolean, setupDone?: string[], draftsOff?: boolean, tellRoom?: boolean, payrollHours?: boolean, payPeriod?: string | null, payPeriodFrom?: DateText | null, breaksInTotals?: boolean, weekMarks?: { date: DateText, week: number }[], cycleWeeks?: number, weeks?: (number | string)[], usualStart?: TimeText | null, usualEnd?: TimeText | null,
  *   [field: string]: unknown }} Fields a record's fields, as sent or as held
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
@@ -250,6 +250,17 @@ function partLabel(part, data) {
             // MSG-500 (D198): telling a room's other teachers about a cover turned on or off says so.
             if (typeof record.tellRoom === 'boolean' && record.tellRoom !== Boolean(data?.center?.tellRoom)) {
                 return `Turned ${record.tellRoom ? 'on' : 'off'} telling a ${word('room', words)}'s other ${word('teachers', words)} about a ${word('cover', words)}`;
+            }
+            // SETUP-500 (D199): hours for payroll turned on or off, its pay period or its breaks, says so.
+            const c = data?.center;
+            if (typeof record.payrollHours === 'boolean' && record.payrollHours !== Boolean(c?.payrollHours)) {
+                return `Turned ${record.payrollHours ? 'on' : 'off'} hours for payroll`;
+            }
+            if (typeof record.breaksInTotals === 'boolean' && record.breaksInTotals !== Boolean(c?.breaksInTotals)) {
+                return record.breaksInTotals ? 'Added breaks to the hours for payroll totals' : 'Took breaks out of the hours for payroll totals';
+            }
+            if ((record.payPeriod !== undefined && record.payPeriod !== (c?.payPeriod ?? 'weekly')) || (record.payPeriodFrom !== undefined && record.payPeriodFrom !== (c?.payPeriodFrom ?? null))) {
+                return 'Changed the pay period for hours for payroll';
             }
             return "Changed the center's settings";
         }
