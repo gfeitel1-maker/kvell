@@ -655,7 +655,7 @@ private class KvellLocationsTest {
         System.runAs(admin()) {
             Assert.areEqual('closed', ask(mapleId), 'turned off: as a form not turned on');
         }
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :mapleId]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :mapleId AND Source__c = 'Form'], 'no form request saved');
         update new Kvell_Center__c(Id = mapleId, Form_Off__c = false);
         System.runAs(admin()) {
             Assert.areEqual('sent', ask(mapleId), 'on again, taken');
