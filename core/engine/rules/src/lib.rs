@@ -40,6 +40,7 @@ mod number;
 pub mod order;
 mod plan;
 mod records;
+mod requests;
 mod sort;
 pub mod value;
 
@@ -86,13 +87,14 @@ impl Thrown {
 pub type Answer<T> = Result<T, Thrown>;
 
 /// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
-pub const QUESTIONS: [&str; 41] = [
+pub const QUESTIONS: [&str; 42] = [
     "planDay",
     "dayStatus",
     "problemSubjects",
     "nextOpenDay",
     "usualDay",
     "usualHours",
+    "requestChecks",
     "usualRoomBlocks",
     "coverOptions",
     "coverRefusal",
@@ -143,6 +145,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "nextOpenDay" => plan::next_open_day(&a, &b, order)?,
         "usualDay" => plan::usual_day(&a, &b, order)?,
         "usualHours" => plan::usual_hours(&a, &b, &c, order)?,
+        "requestChecks" => requests::request_checks(&a, &b, &c, order)?,
         "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
         "coverOptions" => cover::cover_options(&a, &b, &c, &d, &e, order)?,
         "coverRefusal" => cover::cover_refusal(&a, &b, &c, &d, &e, order)?,

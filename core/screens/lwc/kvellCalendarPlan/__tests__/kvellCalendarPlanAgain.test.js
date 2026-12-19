@@ -71,6 +71,9 @@ describe('SETUP-150 a day from the file carries its event\'s mark; one added by 
         // A change by hand keeps the mark but no longer matches its print.
         const day = firstImport().center.specialDays.find((d) => d.date === '2026-12-21');
         expect(dayPrint({ ...day, label: 'Winter recess' })).not.toBe(readMark(day.fromCalendar).day);
+        // SETUP-186: so does marking it No new time off, and unmarking it is as it was.
+        expect(dayPrint({ ...day, noNewTimeOff: true })).not.toBe(readMark(day.fromCalendar).day);
+        expect(dayPrint({ ...day, noNewTimeOff: false })).toBe(readMark(day.fromCalendar).day);
     });
 
     test('SETUP-154 days from before marks were kept are never offered, and still keep a day from being added twice', () => {

@@ -29,7 +29,9 @@ private class KvellTimeOffFormTest {
     private static User guest(List<String> formFields) {
         User u = minimumUser();
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + Crypto.getRandomInteger().toString().replace('-', 'n'), Label = 'Kvell form test');
+            // Named and labelled anew each time: a test may make more than one guest.
+            String mark = Crypto.getRandomInteger().toString().replace('-', 'n');
+            PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + mark, Label = 'Kvell form test ' + mark);
             insert form;
             // Salesforce makes reading a kind of record depend on reading the kind it belongs to (a request, its location).
             insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Center__c', PermissionsRead = true);
@@ -99,6 +101,8 @@ private class KvellTimeOffFormTest {
             new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid'),
             new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid')
         };
+        // Open every day, so the tests below send for any day of the week they run on; FORM-23's own tests close some.
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday;Saturday;Sunday');
     }
 
     // FORM-3 FORM-6
@@ -138,8 +142,10 @@ private class KvellTimeOffFormTest {
             Assert.isNull(requests[i].Teacher__c, requests[i].From__c + ' is saved with no teacher, so Time off shows it unmatched');
             Assert.areEqual('Form', requests[i].Source__c);
         }
-        Assert.areEqual(new Set<String>{ 'outcome', 'errors' }, ((Map<String, Object>) JSON.deserializeUntyped(known)).keySet(),
-            'the answer carries an outcome and field errors, nothing read from the org');
+        Map<String, Object> told = (Map<String, Object>) JSON.deserializeUntyped(known);
+        Assert.areEqual(new Set<String>{ 'outcome', 'errors', 'message' }, told.keySet(),
+            'the answer carries an outcome, field errors and a refusal\'s words (FORM-23), nothing read from the org');
+        Assert.isNull(told.get('message'), 'a request that goes has no refusal\'s words');
     }
 
     // FORM-4
@@ -294,5 +300,77 @@ private class KvellTimeOffFormTest {
         Assert.isNull(KvellTimeOffForm.toTime('7:05'));
         Assert.isNull(KvellTimeOffForm.toTime('07:05:30'));
         Assert.isNull(KvellTimeOffForm.toTime(null));
+    }
+
+    /** FORM-23: a day the center marks, closed or taking no new time off, for the whole center. */
+    private static Kvell_Special_Day__c mark(String label, Date day, Boolean closed, Boolean noNew) {
+        Kvell_Special_Day__c d = new Kvell_Special_Day__c(Center__c = KvellTestLocations.here(), Name = label, Date__c = day, Closed__c = closed, No_New_Time_Off__c = noNew);
+        insert d;
+        return d;
+    }
+
+    private static String weekdayName(Date day) {
+        return new List<String>{ 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' }[KvellTimeOffForm.weekday(day) - 1];
+    }
+
+    // FORM-23 R47 R34: every day asked for is closed (a weekday it never opens, a closed day); one open day among them is taken.
+    @IsTest
+    static void refusesWhenEveryDayIsClosed() {
+        Date first = today().addDays(7);
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Open_Weekdays__c = weekdayName(first.addDays(2)));
+        mark('Staff day', first.addDays(2), true, false);
+        KvellTimeOffForm.Answer answer = sendAs(guest(), 'ana@example.invalid', 'vacation', day(7), day(9), true, null, null, '', '', HUMAN_MS);
+        Assert.areEqual('refused', answer.outcome);
+        Assert.areEqual('We\'re closed that day.', answer.message);
+        Assert.areEqual(0, saved().size());
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Open_Weekdays__c = weekdayName(first.addDays(1)));
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'vacation', day(7), day(9), true, null, null, '', '', HUMAN_MS).outcome);
+    }
+
+    // FORM-23 R47 D204 R23: a no-new-time-off day among the days asked for, repeats and days taken off it included; sick time is taken.
+    @IsTest
+    static void refusesANoNewTimeOffDayButNotSickTime() {
+        Kvell_Special_Day__c d = mark('Inspection', today().addDays(1), false, true);
+        d.Repeat_Until__c = today().addDays(30);
+        update d;
+        KvellTimeOffForm.Answer answer = sendAs(guest(), 'ana@example.invalid', 'vacation', day(7), day(9), true, null, null, '', '', HUMAN_MS);
+        Assert.areEqual('refused', answer.outcome);
+        Assert.areEqual('We\'re not taking new time-off requests for that day. Please contact the office.', answer.message);
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'sick', day(8), null, true, null, null, '', '', HUMAN_MS).outcome);
+        d.Skipped_Dates__c = day(8);
+        update d;
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'other', day(7), day(9), true, null, null, '', '', HUMAN_MS).outcome);
+        Assert.areEqual(2, saved().size());
+    }
+
+    // FORM-23 R47 D197: less notice than the center needs, in its words, counted on its clock to the time asked for; never for sick time.
+    @IsTest
+    static void refusesTooLittleNoticeButNotSickTime() {
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Notice_Needed__c = 48, Form_Words__c = '  Please call Robin.  ', Time_Zone__c = FORM_ZONE);
+        // 9:00 or 10:00 in the morning there, whichever daylight saving makes it.
+        KvellTimeOffForm.nowForTest = Datetime.newInstanceGmt(today(), Time.newInstance(14, 0, 0, 0));
+        KvellTimeOffForm.Answer answer = sendAs(guest(), 'ana@example.invalid', 'vacation', day(1), null, false, '13:00', '15:00', '', '', HUMAN_MS);
+        Assert.areEqual('refused', answer.outcome);
+        Assert.areEqual('That\'s less notice than we need. Please call Robin.', answer.message);
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'sick', day(1), null, false, '13:00', '15:00', '', '', HUMAN_MS).outcome);
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'vacation', day(3), null, true, null, null, '', '', HUMAN_MS).outcome);
+        // No notice set: nothing to refuse.
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Notice_Needed__c = null);
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid', 'other', day(1), null, true, null, null, '', '', HUMAN_MS).outcome);
+    }
+
+    // R34 R23: the weekday and repeat sums the refusal uses.
+    @IsTest
+    static void readsWeekdaysAndRepeats() {
+        Assert.areEqual(1, KvellTimeOffForm.weekday(Date.newInstance(2026, 12, 7)));
+        Assert.areEqual(7, KvellTimeOffForm.weekday(Date.newInstance(2026, 12, 13)));
+        Assert.areEqual(new Set<Integer>{ 1, 2, 3, 4, 5 }, KvellTimeOffForm.openWeekdays(null));
+        Assert.areEqual(new Set<Integer>{ 6, 7 }, KvellTimeOffForm.openWeekdays('Saturday; Sunday;Someday'));
+        Kvell_Special_Day__c d = new Kvell_Special_Day__c(Date__c = Date.newInstance(2026, 12, 7), Repeat_Until__c = Date.newInstance(2026, 12, 21), Skipped_Dates__c = '2026-12-14');
+        Assert.isTrue(KvellTimeOffForm.occurs(d, Date.newInstance(2026, 12, 7)));
+        Assert.isFalse(KvellTimeOffForm.occurs(d, Date.newInstance(2026, 12, 14)));
+        Assert.isTrue(KvellTimeOffForm.occurs(d, Date.newInstance(2026, 12, 21)));
+        Assert.isFalse(KvellTimeOffForm.occurs(d, Date.newInstance(2026, 12, 22)));
+        Assert.isFalse(KvellTimeOffForm.occurs(d, Date.newInstance(2026, 12, 28)));
     }
 }

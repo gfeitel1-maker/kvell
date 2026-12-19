@@ -572,6 +572,18 @@ export function closestReason(text, reasons) {
     return null;
 }
 
+/**
+ * R47 (D197): whether a reason is sick time, as the teacher form's Sick is: it says so ("Sick", "Illness",
+ * "Unwell", "Sick leave") or names medical leave. A doctor's appointment is planned, so it isn't. The notice
+ * rule never applies to sick time, nor a no-new-time-off day (D204).
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+export function isSickReason(text) {
+    if (typeof text !== 'string') return false;
+    return /\b(?:sick|ill|illness|unwell|medical)\b/i.test(text);
+}
+
 // A request's old kinds (before D99), as a request saved then, or the teacher form (FORM-21), still names them.
 /** @type {Record<string, string>} */
 const OLD_KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };

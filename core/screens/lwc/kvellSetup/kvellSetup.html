@@ -76,6 +76,23 @@
                         <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
+                    <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
+                    <div class="kv-field wide">
+                        <label for="center-noticeHours">Notice needed, in hours</label>
+                        <input id="center-noticeHours" class="kv-input" inputmode="numeric" data-field="noticeHours" value={centerDraft.noticeHours} placeholder="None" aria-invalid={invalid.noticeHours} aria-describedby={described.noticeHours} oninput={typeCenter} onchange={finishCenter} />
+                        <span id="noticeHours-hint" class="kv-label">For time off other than sick time. The teacher form turns away a request with less.</span>
+                        <span lwc:if={errors.noticeHours} id="noticeHours-error" class="kv-error">{errors.noticeHours}</span>
+                    </div>
+                    <div class="kv-field wide">
+                        <label for="center-formWords">When the teacher form can't take a request, it says</label>
+                        <input id="center-formWords" class="kv-input" data-field="formWords" value={centerDraft.formWords} placeholder="Please contact the office." aria-invalid={invalid.formWords} aria-describedby={described.formWords} oninput={typeCenter} onchange={finishCenter} />
+                        <span id="formWords-hint" class="kv-label">After too little notice, or a day marked "No new time off" on the Calendar.</span>
+                        <span lwc:if={errors.formWords} id="formWords-error" class="kv-error">{errors.formWords}</span>
+                    </div>
+                    <label class="kv-check wide">
+                        <input type="checkbox" class="kv-focus" data-field="noteRoomOut" checked={centerDraft.noteRoomOut} onchange={toggleRoomOut} />
+                        <span>On Time off, note when another teacher in the room is already out then</span>
+                    </label>
                 </div>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>

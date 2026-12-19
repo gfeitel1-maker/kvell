@@ -9,10 +9,11 @@
  * - Every field is checked here, whatever the page did (FORM-4). A filled hidden field or a form
  *   sent too fast is dropped silently (FORM-7, FORM-8); a limit per email and per day (FORM-9,
  *   FORM-10) bounds what spam can do.
- * - Only the inner Guarded class steps outside the guest's access, for four narrow jobs: check the
+ * - Only the inner Guarded class steps outside the guest's access, for five narrow jobs: check the
  *   location the link names, find its
- *   one active teacher with this email (an Id, never shown), count today's form requests, and save
- *   the checked request with its teacher (the guest can't see the teacher it links to).
+ *   one active teacher with this email (an Id, never shown), count today's form requests, say why the
+ *   dates are refused (FORM-23: closed days, no-new-time-off days, notice; never who works there), and
+ *   save the checked request with its teacher (the guest can't see the teacher it links to).
  */
 public with sharing class KvellTimeOffForm {
     @TestVisible private static final Integer MAX_EMAIL = 254;
@@ -33,10 +34,18 @@ public with sharing class KvellTimeOffForm {
     // Control characters other than tab and line breaks, which a note never needs.
     private static final Pattern CONTROL = Pattern.compile('[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]');
 
+    /** FORM-23 (R47): what the form says after a refusal, unless the center has its own words. */
+    @TestVisible private static final String OFFICE = 'Please contact the office.';
+    /** For tests: the time to count notice from, in place of now. */
+    @TestVisible private static Datetime nowForTest;
+
     /** What the page is told: an outcome, and for "check" the fields to fix in plain words. */
+
     public class Answer {
         @AuraEnabled public String outcome;
         @AuraEnabled public Map<String, String> errors = new Map<String, String>();
+        /** FORM-23: the refusal's words, for outcome "refused". */
+        @AuraEnabled public String message;
         Answer(String outcome) {
             this.outcome = outcome;
         }
@@ -45,8 +54,9 @@ public with sharing class KvellTimeOffForm {
     /**
      * Sends one request. outcome is "sent" (also for a dropped bot, so a bot learns nothing),
      * "check" (fix the fields in errors), "tooMany" (this email's limit today), "full" (the
-     * location's limit today) or "closed" (the form isn't turned on for this site, or the link names
-     * a location that isn't there: the same answer, so it never says which there are, FORM-22).
+     * location's limit today), "closed" (the form isn't turned on for this site, or the link names
+     * a location that isn't there: the same answer, so it never says which there are, FORM-22) or
+     * "refused" (FORM-23, R47: a fact about the dates, said in message; nothing about who works there).
      */
     @AuraEnabled(cacheable=false)
     public static Answer send(String email, String kind, String firstDay, String lastDay, Boolean wholeDay,
@@ -94,8 +104,6 @@ public with sharing class KvellTimeOffForm {
         Guarded guarded = new Guarded();
         Id here = guarded.location(location);
         if (here == null) return new Answer('closed');
-        if (guarded.formRequestsToday(here, null) >= PER_CENTER_PER_DAY) return new Answer('full');
-        if (guarded.formRequestsToday(here, address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
 
         Kvell_Request__c request = new Kvell_Request__c(
             Source__c = 'Form', Status__c = 'New', From__c = address, Kind__c = kindValue,
@@ -111,11 +119,54 @@ public with sharing class KvellTimeOffForm {
         } catch (NoAccessException e) {
             return new Answer('closed');
         }
+        // FORM-23 (R47): refused only on facts about the dates, and only once the form is turned on (above), so a
+        // site not set up says nothing of the center. Saved nowhere, so no limit counts it.
+        String refusal = guarded.refusal(here, kindValue == 'Sick', first, last == null ? first : last, startAt);
+        if (refusal != null) {
+            Answer refused = new Answer('refused');
+            refused.message = refusal;
+            return refused;
+        }
+        if (guarded.formRequestsToday(here, null) >= PER_CENTER_PER_DAY) return new Answer('full');
+        if (guarded.formRequestsToday(here, address) >= PER_EMAIL_PER_DAY) return new Answer('tooMany');
         request.Center__c = here;
         // FORM-6: linked only to the location's one active teacher with this address; otherwise saved unmatched.
         request.Teacher__c = guarded.activeTeacher(here, address);
         guarded.save(request);
         return new Answer('sent');
+    }
+
+    /** R34: the weekdays the center opens, 1 (Monday) to 7; Monday to Friday when it sets none. */
+    @TestVisible
+    private static Set<Integer> openWeekdays(String picked) {
+        List<String> names = new List<String>{ 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' };
+        Set<Integer> open = new Set<Integer>();
+        if (String.isBlank(picked)) return new Set<Integer>{ 1, 2, 3, 4, 5 };
+        for (String name : picked.split(';')) {
+            Integer at = names.indexOf(name.trim());
+            if (at >= 0) open.add(at + 1);
+        }
+        return open;
+    }
+
+    /** A date's weekday, 1 (Monday) to 7, whatever the user's language. */
+    @TestVisible
+    private static Integer weekday(Date day) {
+        // 1900-01-01 was a Monday.
+        return Math.mod(Date.newInstance(1900, 1, 1).daysBetween(day), 7) + 1;
+    }
+
+    /** R23: a special day falls on a date: its own, or a weekly repeat up to its last day, but not a day taken off it. */
+    @TestVisible
+    private static Boolean occurs(Kvell_Special_Day__c d, Date day) {
+        String text = String.valueOf(day);
+        if (String.isNotBlank(d.Skipped_Dates__c)) {
+            for (String skipped : d.Skipped_Dates__c.split('[,;\\s]+')) {
+                if (skipped == text) return false;
+            }
+        }
+        if (d.Date__c == day) return true;
+        return d.Repeat_Until__c != null && day > d.Date__c && day <= d.Repeat_Until__c && Math.mod(d.Date__c.daysBetween(day), 7) == 0;
     }
 
     /** A date written yyyy-mm-dd, or null if it isn't a real one. */
@@ -142,7 +193,8 @@ public with sharing class KvellTimeOffForm {
 
     /**
      * The only code that steps outside the guest's access (ACCESS-29). Each method returns a count
-     * or an Id that never leaves this class's caller, so nothing read reaches the page.
+     * or an Id that never leaves this class's caller, so nothing read reaches the page; the one
+     * exception is a refusal's words (FORM-23), which say only what the center wrote for it.
      */
     private without sharing class Guarded {
         /** FORM-22: the location the link names, or null; with none named, the first there was, so links given out before others were added still work. */
@@ -171,6 +223,56 @@ public with sharing class KvellTimeOffForm {
                     AND (Inactive_From__c = null OR Inactive_From__c > TODAY) WITH SYSTEM_MODE LIMIT 2
             ];
             return found.size() == 1 ? found[0].Id : null;
+        }
+
+        /**
+         * FORM-23, R47 (D197, D204): why the form turns a request away, in the words it says, or null. In the
+         * rules' order: every day closed; a no-new-time-off day among its open days, unless sick time;
+         * less notice than the center needs, counted on the center's clock to the start of its first open
+         * day (its start time, else the center's opening, else midnight), unless sick time.
+         */
+        String refusal(Id here, Boolean sick, Date first, Date last, Time startAt) {
+            Kvell_Center__c center = [
+                SELECT Open_Weekdays__c, Open_Time__c, Notice_Needed__c, Form_Words__c, Time_Zone__c
+                FROM Kvell_Center__c WHERE Id = :here WITH SYSTEM_MODE
+            ];
+            List<Kvell_Special_Day__c> days = [
+                SELECT Id, Date__c, Closed__c, No_New_Time_Off__c, Repeat_Until__c, Skipped_Dates__c, (SELECT Id FROM Rooms__r)
+                FROM Kvell_Special_Day__c
+                WHERE Center__c = :here AND (Closed__c = true OR No_New_Time_Off__c = true) AND Date__c <= :last
+                    AND (Date__c >= :first OR Repeat_Until__c >= :first)
+                WITH SYSTEM_MODE
+            ];
+            Set<Integer> open = openWeekdays(center.Open_Weekdays__c);
+            List<Date> openDays = new List<Date>();
+            Boolean noNew = false;
+            for (Date day = first; day <= last; day = day.addDays(1)) {
+                Boolean closed = !open.contains(weekday(day));
+                Boolean marked = false;
+                for (Kvell_Special_Day__c d : days) {
+                    if (!occurs(d, day)) continue;
+                    if (d.Closed__c && d.Rooms__r.isEmpty()) closed = true;
+                    if (d.No_New_Time_Off__c) marked = true;
+                }
+                if (closed) continue;
+                openDays.add(day);
+                if (marked) noNew = true;
+            }
+            if (openDays.isEmpty()) return 'We\'re closed that day.';
+            String words = String.isBlank(center.Form_Words__c) ? OFFICE : center.Form_Words__c.trim();
+            if (noNew && !sick) return 'We\'re not taking new time-off requests for that day. ' + words;
+            Decimal needs = center.Notice_Needed__c;
+            if (!sick && needs != null && needs >= 1 && needs == needs.intValue()) {
+                String zone = String.isBlank(center.Time_Zone__c) ? 'UTC' : center.Time_Zone__c;
+                Datetime now = nowForTest != null ? nowForTest : Datetime.now();
+                Date sentDay = Date.valueOf(now.format('yyyy-MM-dd', zone));
+                Integer sentAt = Integer.valueOf(now.format('H', zone)) * 60 + Integer.valueOf(now.format('m', zone));
+                Time starts = startAt != null ? startAt : center.Open_Time__c;
+                Integer startMinute = starts == null ? 0 : starts.hour() * 60 + starts.minute();
+                Integer minutes = sentDay.daysBetween(openDays[0]) * 1440 + startMinute - sentAt;
+                if (minutes < needs.intValue() * 60) return 'That\'s less notice than we need. ' + words;
+            }
+            return null;
         }
 
         /** Saves the checked request, linking a teacher the guest itself can't see. */

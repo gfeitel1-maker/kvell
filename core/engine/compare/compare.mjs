@@ -304,6 +304,21 @@ for (const seed of seeds) {
             for (const date of dates) askAbout('weekOfCycle', [cycle, date]);
             // R46: each of a few of its teachers' usual hours on each of its days.
             for (const t of list('teachers').slice(0, 6)) for (const date of dates) askAbout('usualHours', [data, t?.id, date], withData(0));
+            // R47: a few requests of its teachers against its days, with notice, the room note and no-new-time-off days drawn from
+            // this center's own stream, some of them values Kvell never saves; one center in four, the records sent whole.
+            if (n % 4 === 0) {
+                const marks = specialDays.map((d) => (d && typeof d === 'object' && ra.chance(0.5) ? { ...d, noNewTimeOff: true } : d));
+                const asking = {
+                    ...data,
+                    center: { ...(typeof data.center === 'object' ? data.center : {}), specialDays: marks, noticeHours: ra.pick([null, 0, 24, 30, 72, '48', -5, 2.5]), noteRoomOut: ra.pick([true, false, 'yes']) }
+                };
+                for (const t of list('teachers').slice(0, 4)) {
+                    const day = ra.pick(dates);
+                    const request = { teacherId: ra.chance(0.9) ? t?.id : null, startDate: ra.chance(0.95) ? day : 'soon', endDate: ra.pick([null, ra.pick(dates), dateFrom(first, 70, ra)]), start: ra.pick([null, '09:00', '13:30', 'noon']), end: ra.pick([null, '15:00', '11:00']), sick: ra.chance(0.3) };
+                    const sent = ra.pick([null, { date: ra.pick(dates), time: ra.pick(['08:00', '17:45', 'late']) }]);
+                    askAbout('requestChecks', [asking, request, sent]);
+                }
+            }
             engine.release(token);
         } catch (e) {
             if (e !== BROKE) throw e;
