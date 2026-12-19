@@ -315,7 +315,7 @@ export function shortWords(c) {
 
 /**
  * ROOMS-703, ROOMS-716: what moving `card` to `to` does to the two rooms: each room's count now and as it
- * would be. On one day (`weekday`), the card's first day on or after it, else its first; on every day
+ * would be. On one day (`weekday`), that day when it moves, else the first day that moves; on every day
  * (`weekday` null), across the week the center opens, as weekCounts gives it. Only the days moved
  * (`weekdays`, all of the card's when not given) move.
  * @param {Records} data
@@ -332,12 +332,16 @@ export function moveCounts(data, today, card, to, weekday, weekdays) {
     if (weekday === null) {
         const open = weekDays(data.center);
         const now = weekCounts(data, today, open);
-        const then = weekCounts(data, today, open, () => wouldBe(data, card, to, moved));
+        // Built once, so the rules plan each day of it once.
+        const would = wouldBe(data, card, to, moved);
+        const then = weekCounts(data, today, open, () => would);
         const date = open.map((d) => countDay(data, today, d)).find(Boolean) ?? null;
         if (!date) return { date, weekday, rooms: [] };
         return { date, weekday, rooms: ids.map((id) => ({ id, now: now.get(id) ?? null, then: then.get(id) ?? null })) };
     }
-    const day = !card.weekdays.length || card.weekdays.includes(weekday) ? weekday : card.weekdays[0];
+    // The shown day when it moves; else the first day that does, so the line never reads as if nothing moved.
+    const own = card.weekdays.length ? moved : null;
+    const day = !own || own.includes(weekday) ? weekday : own[0] ?? card.weekdays[0];
     const date = countDay(data, today, day);
     if (!date) return { date, weekday: day, rooms: [] };
     const now = roomCounts(data, date);

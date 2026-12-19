@@ -186,8 +186,10 @@ export default class KvellUsualRooms extends LightningElement {
     get dayChoices() {
         const shown = this.shownDay;
         const every = { key: 'day-every', day: '', short: 'Every day', label: 'Counts on every day', pressed: String(shown === null), className: 'day-mark day-mark_wide kv-focus' };
+        // Only the real choice is pressed; on every day the days are filled as well, as a look (ROOMS-717).
         const days = weekDays(this._data?.center).map((d) => ({
-            key: `day-${d}`, day: String(d), short: DAY_SHORT[d], label: `Counts on a usual ${DAY_NAMES[d]}`, pressed: String(shown === null || d === shown), className: 'day-mark kv-focus'
+            key: `day-${d}`, day: String(d), short: DAY_SHORT[d], label: `Counts on a usual ${DAY_NAMES[d]}`, pressed: String(d === shown),
+            className: `day-mark kv-focus${shown === null ? ' day-mark_filled' : ''}`
         }));
         return [every, ...days];
     }
@@ -213,6 +215,9 @@ export default class KvellUsualRooms extends LightningElement {
         return null;
     }
 
+    /** @type {{ key: string, data: Records | undefined, value: { counts: ReturnType<typeof moveCounts>, line: string } | null } | null} the last preview, kept for one redraw's several readers */
+    previewKept = null;
+
     /** ROOMS-703: both rooms' counts if the card moving were let go where it is. */
     get preview() {
         const m = this.moving;
@@ -224,8 +229,13 @@ export default class KvellUsualRooms extends LightningElement {
         const days = this.ask && this.ask.key === card.key && card.weekdays.length ? this.askDays : undefined;
         // With no day filled nothing moves, so there is nothing to say yet.
         if (days && !days.length) return null;
+        const key = [card.key, to, this.shownDay, days?.join(',') ?? '', this.today].join('|');
+        const kept = this.previewKept;
+        if (kept && kept.key === key && kept.data === this._data) return kept.value;
         const counts = moveCounts(this._data, this.today, card, to, this.shownDay, days);
-        return { counts, line: moveLine(this._data, counts) };
+        const value = { counts, line: moveLine(this._data, counts) };
+        this.previewKept = { key, data: this._data, value };
+        return value;
     }
 
     // ---------- the columns (ROOMS-700, ROOMS-701) ----------
@@ -511,7 +521,7 @@ export default class KvellUsualRooms extends LightningElement {
         const kept = card.weekdays.filter((d) => !this.ask?.days.includes(d));
         if (!kept.length) return '';
         if (kept.length === card.weekdays.length) return 'Keep at least one day filled.';
-        return `${daysWords(kept)} stay ${card.roomId ? `in ${this.placeName(card.roomId)}` : 'Not placed'}.`;
+        return card.roomId ? `${daysWords(kept)} stay in ${this.placeName(card.roomId)}.` : `${daysWords(kept)} stay where they are.`;
     }
 
     get daysClass() {

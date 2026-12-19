@@ -198,9 +198,11 @@ describe('ROOMS-715 ROOMS-716 the week\'s counts, on every day', () => {
         // Only Mondays move: Toddlers keeps Ben the other days.
         const mondays = moveCounts(data, MONDAY, ben, 'r-pre', null, [1]);
         expect(mondays.rooms.find((r) => r.id === 'r-tod')?.then).toMatchObject({ have: 2, need: 2 });
-        // On a day that doesn't move, nothing would change.
-        const tuesday = moveCounts(data, MONDAY, ben, 'r-pre', 2, [1]);
-        expect(tuesday.rooms.map((r) => r.now)).toEqual(tuesday.rooms.map((r) => r.then));
+        // Shown on a day that doesn't move, the counts are read on the first day that does, so they never read as if nothing moved.
+        const tuesday = moveCounts(data, MONDAY, ben, 'r-pre', 2, [1, 3]);
+        expect(tuesday.weekday).toBe(1);
+        expect(tuesday.rooms.find((r) => r.id === 'r-pre')).toMatchObject({ now: { have: 2 }, then: { have: 3 } });
+        expect(moveCounts(data, MONDAY, ben, 'r-pre', 3, [1, 3]).weekday).toBe(3);
         // A center with no day it opens counts nothing.
         expect(moveCounts({ ...data, center: { ...data.center, specialDays: WEEK.flatMap((d) => Array.from({ length: 10 }, (_, w) => ({ id: `sd${d}${w}`, date: new Date(Date.UTC(2026, 11, 7 + d - 1 + 7 * w)).toISOString().slice(0, 10), closed: true }))) } }, MONDAY, ben, 'r-pre', null))
             .toEqual({ date: null, weekday: null, rooms: [] });

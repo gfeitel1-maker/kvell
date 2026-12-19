@@ -118,7 +118,9 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         await flush();
         const marks = () => all(el, '.board-days button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
         // D215: Every day first, where the board starts, with every day filled.
-        expect(marks()).toEqual([['Every day', 'true'], ['Mon', 'true'], ['Tue', 'true'], ['Wed', 'true'], ['Thu', 'true'], ['Fri', 'true']]);
+        // Only the real choice is pressed; the days are filled as a look.
+        expect(marks()).toEqual([['Every day', 'true'], ['Mon', 'false'], ['Tue', 'false'], ['Wed', 'false'], ['Thu', 'false'], ['Fri', 'false']]);
+        expect(all(el, '.board-days button').slice(1).every((b) => b.classList.contains('day-mark_filled'))).toBe(true);
         expect(all(el, '.board-days button').map((b) => b.getAttribute('aria-label'))).toEqual(['Counts on every day', 'Counts on a usual Monday', 'Counts on a usual Tuesday', 'Counts on a usual Wednesday', 'Counts on a usual Thursday', 'Counts on a usual Friday']);
         expect(all(el, '.board-days button').every((b) => b.type === 'button' && b.className.includes('day-mark') && b.className.includes('kv-focus'))).toBe(true);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
@@ -127,11 +129,12 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         all(el, '.board-days button')[3].click();
         await flush();
         expect(marks()).toEqual([['Every day', 'false'], ['Mon', 'false'], ['Tue', 'false'], ['Wed', 'true'], ['Thu', 'false'], ['Fri', 'false']]);
+        expect(all(el, '.board-days .day-mark_filled')).toEqual([]);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
         // And back to every day.
         all(el, '.board-days button')[0].click();
         await flush();
-        expect(marks().every(([, pressed]) => pressed === 'true')).toBe(true);
+        expect(marks()[0][1]).toBe('true');
     });
 
     test('ROOMS-715 on every day a room short on some days says which, in view and to a screen reader; on one of them, short at times', async () => {
@@ -634,6 +637,19 @@ describe('ROOMS-702 ROOMS-704 ROOMS-705 ROOMS-706 more of the move', () => {
         $(el, '[data-action="confirm-move"]').click();
         await flush();
         expect(sent.mock.calls[0][0].detail.change).toMatchObject({ how: 'usualRoom', roomId: null });
+    });
+
+    test('ROOMS-704 ROOMS-716 a day unfilled on a card from Not placed stays where it is; on one day not filled, the line reads the first day that moves', async () => {
+        const el = render();
+        await flush();
+        all(el, '.board-days button')[1].click();
+        await flush();
+        const letGo = await drag(el, cardIn(el, '', 'Cara Float'), 'r-tod');
+        await letGo();
+        all(el, '.ask-days button')[0].click();
+        await flush();
+        expect($(el, '[data-ask="days"]').textContent).toBe('Mondays stay where they are.');
+        expect($(el, '[data-ask="counts"]').textContent).toBe('On Tuesdays: Toddlers would be 3 of 2');
     });
 
     test('several hand changes kept are counted; a date cleared waits again; a card gone from the records takes its question with it', async () => {
