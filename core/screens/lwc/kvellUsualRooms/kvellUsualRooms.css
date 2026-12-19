@@ -258,13 +258,76 @@ button.column-head:hover {
 .card-days {
     display: flex;
     gap: 2px;
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    color: var(--kv-line);
 }
 
-.day_on {
+/*
+ * A day mark (D215, ROOMS-717): one day, filled when it is chosen or covered and unfilled when not, the way
+ * the board's staffing dots are filled (D184), in the dots' deep blue; never a tick or a check box. A button
+ * (Counts on, the days a move takes) says it with aria-pressed; a card's marks, only shown, with
+ * day-mark_filled, their days said in the card's name. On a card they are small and share its width.
+ */
+.day-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--kv-control);
+    min-height: var(--kv-control);
+    box-sizing: border-box;
+    padding: 0 var(--kv-space-1);
+    border: 1px solid var(--kv-blue-deep);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
     color: var(--kv-blue-deep);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+
+button.day-mark {
+    cursor: pointer;
+}
+
+button.day-mark:hover {
+    background-color: var(--kv-grey);
+}
+
+.day-mark[aria-pressed='true'],
+.day-mark_filled,
+button.day-mark[aria-pressed='true']:hover {
+    background-color: var(--kv-blue-deep);
+    color: var(--kv-white);
+}
+
+/* "Every day" is a day mark too, as wide as its words. */
+.day-mark_wide {
+    padding: 0 var(--kv-space-2);
+}
+
+.day-mark_small {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--kv-target);
+    border-radius: var(--kv-radius-mark);
+    font-size: var(--kv-text-xs);
+}
+
+/* The move's days: the label, the marks in a row, and what stays behind under them. */
+.ask-days {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.day-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+/* ROOMS-715: on every day, the days a room is short, on its own line under its name. */
+.short-line {
+    flex-basis: 100%;
+    font-size: var(--kv-text-xs);
 }
 
 .card-move {
@@ -319,7 +382,8 @@ button.column-head:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .card {
+    .card,
+    .day-mark {
         transition: none;
     }
 }

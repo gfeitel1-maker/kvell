@@ -1,5 +1,5 @@
 import {
-    NOT_PLACED, boardOf, cardDays, cardLine, daysWords, countDay, roomCounts, moveCounts, moveLine, countWords, dotsOf,
+    NOT_PLACED, boardOf, cardDays, cardLine, daysWords, countDay, roomCounts, weekCounts, shortWords, moveCounts, moveLine, countWords, dotsOf,
     planPlacing, keptChanges, firstDayOf, holdsDay, found, roleWord, wouldBe
 } from 'c/kvellPlacing';
 import { describeChange } from 'c/kvellChangeWords';
@@ -156,9 +156,54 @@ describe('ROOMS-703 the counts come from the rules, on a usual day', () => {
     test('a card with no days is counted with the center\'s hours', () => {
         const data = center();
         const eli = cardOf(boardOf(data, MONDAY), 't-eli');
-        const then = wouldBe(data, eli, 'r-pre', 1);
-        expect(then.usualBlocks.at(-1)).toEqual({ id: 'would-t-eli', teacherId: 't-eli', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' });
+        const then = wouldBe(data, eli, 'r-pre', [1]);
+        expect(then.usualBlocks.at(-1)).toEqual({ id: 'would-t-eli-1', teacherId: 't-eli', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' });
         expect(moveCounts(data, MONDAY, eli, 'r-pre', 1).rooms).toEqual([{ id: 'r-pre', now: { have: 2, need: 1, short: false }, then: { have: 3, need: 1, short: false } }]);
+        // On every day, the center's hours on every day it opens.
+        expect(wouldBe(data, eli, 'r-pre', WEEK).usualBlocks.filter((b) => b.teacherId === 't-eli').map((b) => b.weekday)).toEqual(WEEK);
+    });
+});
+
+describe('ROOMS-715 ROOMS-716 the week\'s counts, on every day', () => {
+    test('each room on the day it is furthest from its need, and the days it is short', () => {
+        const data = center();
+        const week = weekCounts(data, MONDAY, WEEK);
+        // Toddlers: 3 on Mondays (Kim), 2 on Tuesdays; short every day over Ana's break. Pre-K: 2 on Mondays (Kim), 1 the other days.
+        expect(week.get('r-tod')).toEqual({ have: 2, need: 2, short: true, shortDays: WEEK, days: 5 });
+        expect(week.get('r-pre')).toEqual({ have: 1, need: 1, short: false, shortDays: [], days: 5 });
+        expect(shortWords(week.get('r-tod'))).toBe(', short every day');
+        expect(shortWords(week.get('r-pre'))).toBe('');
+        expect(shortWords({ have: 1, need: 2, short: true, shortDays: [2, 4], days: 5 })).toBe(', short on Tue, Thu');
+        expect(shortWords({ have: 1, need: 2, short: true, shortDays: [1], days: 1 })).toBe(', short on Mon');
+        expect(shortWords({ have: 1, need: 2, short: true })).toBe(', short at times');
+        expect(shortWords(null)).toBe('');
+        // A day closed by a special day is read on the next week's; a weekday never open is not counted.
+        expect(weekCounts(data, MONDAY, [1, 6]).get('r-tod')?.days).toBe(1);
+        expect(weekCounts(data, MONDAY, []).size).toBe(0);
+    });
+
+    test('a need unknown on any day is unknown for the week, the count the fewest there', () => {
+        const data = center();
+        data.ageGroups = data.ageGroups.map((g) => ({ ...g, ratio: null, roomRatio: null, childrenPerTeacher: null }));
+        const week = weekCounts(data, MONDAY, WEEK);
+        expect(countWords(week.get('r-tod') ?? null)).toBe('2 of ?');
+    });
+
+    test('a move across the week, only the days that move moving', () => {
+        const data = center();
+        const ben = cardOf(boardOf(data, MONDAY), 't-ben');
+        const every = moveCounts(data, MONDAY, ben, 'r-pre', null);
+        expect(every.weekday).toBe(null);
+        expect(moveLine(data, every)).toBe('Every day: Toddlers would be 1 of 2, short every day · Pre-K would be 2 of 1');
+        // Only Mondays move: Toddlers keeps Ben the other days.
+        const mondays = moveCounts(data, MONDAY, ben, 'r-pre', null, [1]);
+        expect(mondays.rooms.find((r) => r.id === 'r-tod')?.then).toMatchObject({ have: 2, need: 2 });
+        // On a day that doesn't move, nothing would change.
+        const tuesday = moveCounts(data, MONDAY, ben, 'r-pre', 2, [1]);
+        expect(tuesday.rooms.map((r) => r.now)).toEqual(tuesday.rooms.map((r) => r.then));
+        // A center with no day it opens counts nothing.
+        expect(moveCounts({ ...data, center: { ...data.center, specialDays: WEEK.flatMap((d) => Array.from({ length: 10 }, (_, w) => ({ id: `sd${d}${w}`, date: new Date(Date.UTC(2026, 11, 7 + d - 1 + 7 * w)).toISOString().slice(0, 10), closed: true }))) } }, MONDAY, ben, 'r-pre', null))
+            .toEqual({ date: null, weekday: null, rooms: [] });
     });
 });
 
@@ -167,10 +212,10 @@ describe('ROOMS-704 ROOMS-705 a move: from the day picked, by the usual schedule
     const board = boardOf(data, MONDAY);
     const ben = cardOf(board, 't-ben');
 
-    test('nothing is sent until a day is picked, today or later, with a day ticked', () => {
+    test('nothing is sent until a day is picked, today or later, with a day filled', () => {
         expect(planPlacing(data, MONDAY, { card: ben, to: 'r-pre', from: '' })).toEqual({ ok: false, why: 'Pick the day it starts.', field: 'from' });
         expect(planPlacing(data, MONDAY, { card: ben, to: 'r-pre', from: '2026-12-04' })).toEqual({ ok: false, why: 'Pick today or a later day.', field: 'from' });
-        expect(planPlacing(data, MONDAY, { card: ben, to: 'r-pre', from: '2026-12-14', weekdays: [6] })).toEqual({ ok: false, why: 'Tick at least one day.', field: 'weekdays' });
+        expect(planPlacing(data, MONDAY, { card: ben, to: 'r-pre', from: '2026-12-14', weekdays: [6] })).toEqual({ ok: false, why: 'Keep at least one day filled.', field: 'weekdays' });
         expect(planPlacing(data, MONDAY, { card: ben, to: 'r-tod', from: '2026-12-14' })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
     });
 
