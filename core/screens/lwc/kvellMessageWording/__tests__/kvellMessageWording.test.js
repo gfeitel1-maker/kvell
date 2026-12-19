@@ -33,21 +33,25 @@ async function type(el, field, value) {
 afterEach(resetPage);
 
 describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and a preview; changes save themselves', () => {
-    test('MSG-502 each kind is listed with its first line; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
+    test('MSG-502 SHOW-762 each kind is listed with its first line, sample words filled in as the preview fills them; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
         const { el } = setUp();
         await flush();
         const rows = $$(el, '[data-list="kinds"] .kv-row');
         expect(rows.map((r) => r.textContent)).toEqual([
-            "A change to a dayThere's a change to your day on {Day}.",
-            'Another change, after one was sentAnother change to your day on {Day}.',
-            'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.',
-            "A cover in their roomThere's a change to who's in your room on {Day}.",
+            "A change to a dayThere's a change to your day on Mon, Dec 7.",
+            'Another change, after one was sentAnother change to your day on Mon, Dec 7.',
+            'A day back to how it wasYour day on Mon, Dec 7 is back to how it was. Nothing has changed after all.',
+            "A cover in their roomThere's a change to who's in your room on Mon, Dec 7.",
             // MSG-66: time off approved or not, used once the center turns on telling the teacher.
-            'Time off approvedYour time off on {Dates} is approved.',
-            "Time off not approvedYour time off on {Dates} can't be approved. Please talk to {Center contact}."
+            'Time off approvedYour time off on Mon, Dec 7 is approved.',
+            "Time off not approvedYour time off on Mon, Dec 7 can't be approved. Please talk to the office."
         ]);
+        // SHOW-761: nothing chosen, the card takes the width; no side panel.
+        expect([$(el, '.wording').className, $(el, '.kv-side')]).toEqual(['wording', null]);
         rows[0].click();
         await flush();
+        // SHOW-761: chosen, its wording opens in the shared side panel beside the card, its row marked chosen.
+        expect([$(el, '.wording').className, Boolean($(el, '.wording > .kv-side > aside.kv-panel.kv-panel-open > .kv-panel-card.editor'))]).toEqual(['wording kv-split', true]);
         expect(text(el, '[data-editor-title]')).toBe('A change to a day');
         expect(text(el, '.kv-panel-kind')).toBe("Kvell's wording");
         expect($(el, '[data-field="body"]').value).toBe(KVELL_WORDING.change.body);
@@ -130,7 +134,7 @@ describe('MSG-45 Use Kvell\'s wording asks first; Undo brings the center\'s back
         const mine = { id: 'w-1', kind: 'update', name: 'Another change', subject: 'Again', body: 'Hi {First name}, again.' };
         const { el, host } = setUp([mine]);
         await flush();
-        expect($$(el, '[data-list="kinds"] .kv-row')[1].textContent).toBe('Another change, after one was sentHi {First name}, again.Changed');
+        expect($$(el, '[data-list="kinds"] .kv-row')[1].textContent).toBe('Another change, after one was sentHi Ana, again.Changed');
         $$(el, '[data-list="kinds"] .kv-row')[1].click();
         await flush();
         $(el, '[data-action="back-to-kvell"]').click();
@@ -185,7 +189,7 @@ describe('MSG-46 MSG-47 ready-made messages: made by a press, then saved as the 
         await host.settle();
         expect(host.sent.map(untokened)).toEqual([{ type: 'saveRecord', kind: 'messageTemplate', record: { kind: 'own', body: 'Hi {First name}, we meet at {Meeting time}.', name: 'Staff meeting', subject: '', fields: ['Meeting time'] } }]);
         expect(templates(host)).toEqual([expect.objectContaining({ kind: 'own', name: 'Staff meeting', fields: ['Meeting time'] })]);
-        expect(text(el, '[data-list="own"] .kv-row')).toBe('Staff meetingHi {First name}, we meet at {Meeting time}. · Fill in: Meeting time');
+        expect(text(el, '[data-list="own"] .kv-row')).toBe('Staff meetingHi Ana, we meet at {Meeting time}. · Fill in: Meeting time');
         expect(text(el, '[data-editor-title]')).toBe('Staff meeting');
         expect($(el, '[data-action="add-new"]')).toBeNull();
         await type(el, 'subject', 'Meeting {Day}');

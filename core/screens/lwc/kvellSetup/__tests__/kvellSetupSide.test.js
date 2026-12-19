@@ -17,11 +17,11 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(resetPage);
 
-describe('SHOW-155 SHOW-158 D151 Setup: the chosen section takes the middle; the right column holds the heading card and the sections, nothing else', () => {
-    test('SHOW-133 the heading card first, then the right column (the sections only) that stays in view with it, then the form', () => {
+describe('SETUP-1 SHOW-158 SHOW-761 Setup: the chosen section is the page; the side panel only for a thing chosen', () => {
+    test('SHOW-761 with nothing chosen, the section alone, taking the width: no heading card, no column of sections, no side panel', () => {
         const el = render();
-        expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-head', 'kv-side']);
-        expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections']);
+        expect([$(el, '.setup').className, [...$(el, '.setup').children].map((c) => c.className.split(' ')[0])]).toEqual(['setup kv-enter', ['form']]);
+        expect([$(el, '.kv-head'), $(el, '.sections'), $(el, '.kv-side')]).toEqual([null, null, null]);
     });
 
     test('no list of setup needs, even with one: it is on the screen where it is fixed (Rooms here)', () => {
@@ -36,10 +36,10 @@ describe('HIST-12 D151 History is Setup\'s last section', () => {
         const asked = jest.fn();
         el.addEventListener('needhistory', asked);
         el.history = { day: MONDAY, area: null, entries: [], more: false, me: 'u1', loading: false };
-        $(el, '.sections [data-section="history"]').click();
+        el.openSection('history');
         await flush();
         const history = $(el, 'c-kvell-history');
-        expect([Boolean(history), history.history.day, $(el, 'section.form').className, $(el, '.sections [data-section="history"]').getAttribute('aria-current')]).toEqual([true, MONDAY, 'form kv-main kv-card kv-surface form_away', 'true']);
+        expect([Boolean(history), history.history.day, $(el, 'section.form').className, el.shadowRoot.textContent.includes('The center')]).toEqual([true, MONDAY, 'form kv-main kv-card kv-surface form_away', false]);
         history.dispatchEvent(new CustomEvent('needhistory', { detail: { day: MONDAY, area: null } }));
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: MONDAY, area: null });
         // Asked for by another screen, Setup opens on it.

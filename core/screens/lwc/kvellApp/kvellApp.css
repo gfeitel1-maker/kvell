@@ -127,7 +127,7 @@
     padding-left: var(--kv-space-4);
 }
 
-.kv-tab > .kv-tag {
+.tab-tag {
     margin-left: var(--kv-space-2);
 }
 

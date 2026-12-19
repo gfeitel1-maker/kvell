@@ -187,15 +187,15 @@
                         <c-kvell-heading bar heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                             <div lwc:if={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                                 <template for:each={setupTabs} for:item="t">
-                                    <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag">{t.unsaved}</span></button>
+                                    <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
                                 </template>
                             </div>
                         </c-kvell-heading>
                     </div>
-                    <div lwc:if={setupTabsBelow} class="view-bar setup-tabs">
+                    <div lwc:if={setupTabsBelow} class="view-bar">
                         <div class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                             <template for:each={setupTabs} for:item="t">
-                                <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag">{t.unsaved}</span></button>
+                                <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
                             </template>
                         </div>
                     </div>

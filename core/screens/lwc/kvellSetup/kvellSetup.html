@@ -11,7 +11,7 @@
                 <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
                 <p class="kv-label kv-status status" role="status">{status}</p>
                 <p class="kv-label intro">{channelsNote}</p>
-                <fieldset class="kv-fieldset channels" aria-describedby={channelsDescribed}>
+                <fieldset class="kv-fieldset" aria-describedby={channelsDescribed}>
                     <legend>Ways to send (required)</legend>
                     <div class="kv-choices">
                         <template for:each={channelRows} for:item="c">
@@ -249,7 +249,7 @@
                 <div lwc:if={hasReasons} class="reasons" data-list="reasons">
                     <template for:each={reasonRows} for:item="r">
                         <button key={r.key} class={r.className} aria-pressed={r.pressed} data-reason={r.key} onclick={chooseReason}>
-                            <span class="kv-row-what"><b>{r.name}</b><span lwc:if={r.error}>{r.error}</span></span>
+                            <span class="kv-row-what"><b>{r.name}</b><span lwc:if={r.error} class="kv-error">{r.error}</span></span>
                         </button>
                     </template>
                 </div>
