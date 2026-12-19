@@ -1145,12 +1145,13 @@ input[type='radio'] {
     font-size: var(--kv-text-sm);
 }
 /*
- * An open-and-close section of a details card (TEACH-660, D211: a teacher's usual schedule, Contact, Role):
- * a faint line above, its heading the shared forward link (kv-link kv-link_forward, the arrow always
- * pointing right, open or closed, as every arrow does), aria-expanded saying which, and what it holds
- * under it once open. One look for every section, so none keeps its own.
- *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus
- *   kv-fold-head" aria-expanded="true" aria-controls="…">Contact</button></h3>
+ * An open-and-close section (TEACH-660, D211: a teacher's usual schedule, Contact, Role; ROOMS-740, D219:
+ * the Rooms screen's lists): a faint line above (kv-fold, in a details card), its heading the house section
+ * title as a button (kv-fold-head, never a blue link, D224) whose own arrow points right while folded and
+ * down while open, aria-expanded saying which, and what it holds under it once open. A heading that can't
+ * fold is the plain title, with no button and no arrow. One look for every section, so none keeps its own.
+ *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-fold-head kv-focus"
+ *   aria-expanded="true" aria-controls="…">Contact</button></h3>
  *   <div class="kv-fold-body" id="…" hidden={closed}>…</div></section>
  */
 .kv-fold {
@@ -1680,6 +1681,7 @@ input[type='radio'] {
 @media (max-width: 599.98px) {
     .kv-button,
     .kv-link,
+    .kv-fold-head,
     .kv-tab,
     .kv-row,
     .kv-check,

@@ -421,14 +421,16 @@ export default class KvellRooms extends LightningElement {
 
     /**
      * ROOMS-740 (D219): whether a list is open. A list with nothing in it is always open (held), so its
-     * "No … yet" shows; its heading then does nothing.
+     * "No … yet" shows; its heading is then the plain title, which carries the spoken name ("Rooms, 0")
+     * that the fold's button carries otherwise (`titleLabel`, left off while the button names it).
      * @param {'ageGroups' | 'rooms'} list
-     * @returns {{ open: boolean, held: boolean, hidden: boolean, expanded: string }}
+     * @returns {{ open: boolean, held: boolean, hidden: boolean, expanded: string, titleLabel: string | undefined }}
      */
     foldOf(list) {
         const held = (list === 'rooms' ? this.roomList : this.groupList).length === 0;
         const open = held || this.folds[list];
-        return { open, held, hidden: !open, expanded: String(open) };
+        const name = list === 'rooms' ? this.roomsName : this.ageGroupsName;
+        return { open, held, hidden: !open, expanded: String(open), titleLabel: held ? name : undefined };
     }
 
     get ageGroupsFold() {

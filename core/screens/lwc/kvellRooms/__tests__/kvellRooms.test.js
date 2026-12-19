@@ -1773,6 +1773,8 @@ describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () =
             expect(body(el, list).closest(`[data-list="${list}"]`)).not.toBeNull();
         }
         expect(['ageGroups', 'rooms'].map((list) => heading(head(el, list)))).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
+        // The button carries the spoken name; the title around it carries none of its own.
+        expect(all(el, '.lists h2').map((h) => h.getAttribute('aria-label'))).toEqual([null, null]);
         head(el, 'rooms').click();
         await flush();
         expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['false', true], ['true', false]]);
