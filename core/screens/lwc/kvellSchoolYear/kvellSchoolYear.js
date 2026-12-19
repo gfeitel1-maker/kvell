@@ -606,14 +606,18 @@ export default class KvellSchoolYear extends LightningElement {
         return Boolean(d) && /** @type {DateText} */ (d) >= this.from && /** @type {DateText} */ (d) <= this.to && (this.openDays.includes(weekdayOf(/** @type {DateText} */ (d))) || programDates.has(/** @type {DateText} */ (d)));
     }
 
-    /** The one day of the year that is a Tab stop: the one moved to, else the chosen day, else today, else the first open day (U18). */
+    /**
+     * The one day of the year that is a Tab stop: the one moved to, else the chosen day, else today, else
+     * the next open day after it (SHOW-640), else the first open day (U18).
+     */
     get tabStop() {
         const programDates = this.programsByDate;
         /** @type {(d: DateText | null | undefined) => d is DateText} */
         const open = (d) => this.choosable(d, programDates);
         if (open(this.focusDate)) return this.focusDate;
         if (open(this.chosen)) return this.chosen;
-        if (open(this.today)) return this.today;
+        // SHOW-640: a weekday a special day closes is no open day, so the search passes it.
+        if (this.today) for (let d = /** @type {DateText} */ (this.today); d <= this.to; d = plusDays(d, 1)) if (open(d) && isOpenOn(this.center, d)) return d;
         for (let d = this.from; d <= this.to; d = plusDays(d, 1)) if (open(d)) return d;
         return null;
     }

@@ -218,7 +218,7 @@ async function coverRooms(way) {
 }
 
 async function coverFromToday() {
-    await click('Today in the screens list', `return navButton('Today')`);
+    await click('This week in the screens list', `return navButton('This week')`);
     await shot('today-after-absence');
     // Today shows a square per room, striped when short (SHOW-631); choosing one opens its pop-up on Coverage.
     const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.square.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
@@ -381,7 +381,7 @@ async function sendMessages() {
 
 async function printPlan() {
     await js(`window.print = () => { window.kvellPrinted = (window.kvellPrinted || 0) + 1; }`);
-    await click('Today in the screens list', `return navButton('Today')`);
+    await click('This week in the screens list', `return navButton('This week')`);
     await click('Print the daily plan', `return sr('c-kvell-home').querySelector('[data-action=print]')`);
     await settle(800);
     run.printed = await js(`return window.kvellPrinted || 0`);

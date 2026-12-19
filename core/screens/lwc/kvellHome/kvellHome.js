@@ -1,10 +1,13 @@
 // @ts-check
 /** @import { Records, Id, DateText } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
-import { roundUp, emptyView, sickReason, startPlace } from 'c/kvellRoundUp';
+import { roundUp, emptyView, startPlace, startDay, weekPlace, waitingRequests } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word, Word } from 'c/kvellWords';
-import { onRulesBack } from 'c/kvellRules';
+import { onRulesBack, dayStatus } from 'c/kvellRules';
+import { heldDay, holdsAll } from 'c/coverageHeld';
+import { closedDayText } from 'c/kvellGrid';
+import { addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -21,36 +24,56 @@ export const openApp = {
 };
 
 /**
- * Today, the short start place (D207, SHOW-630): pictures and numbers, never a place to do work. Under
- * the frame's heading card (wider than 900px, D151): the three counts with arrows to where each is dealt
- * with (SHOW-634) and who is out today as square marks with initials (SHOW-632); one square per room,
- * grouped by age as Coverage's board groups them, striped when short from now on (SHOW-631); a bar per
- * school day ahead (SHOW-635); then Record absence and Today's plan in one quiet row (SHOW-636). A mark
- * chosen opens that person's pop-up over Today (SHOW-633), with their week a link away and, for someone
- * out the whole day, who is in their place or could be (SHOW-161). Everything shown is worked out by the
- * round-up (kvellRoundUp's roundUp and startPlace) from the rules' plans; nothing is counted here.
- * Today's plan is All rooms or Daily summary, to print, email or text (D111): Email and Text open the
- * admin's own apps with the plan filled in; Kvell sends nothing.
+ * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
+ * numbers, never a place to do work. Under the frame's heading card (wider than 900px, D151): the school
+ * week, a day for each day the center opens, each with its rooms short and who is out, one of them chosen
+ * (SHOW-641: today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before
+ * and after; the three counts for the chosen day with arrows to where each is dealt with (SHOW-634) and
+ * who is out this week as square marks with initials, a link away from Time off (SHOW-632); one square per
+ * room on the chosen day, grouped by age as Coverage's board groups them, striped when short (SHOW-631);
+ * the time-off requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark
+ * chosen opens that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole
+ * day, who is in their place or could be (SHOW-161). Everything shown is worked out by the round-up
+ * (kvellRoundUp's roundUp, startPlace, weekPlace and waitingRequests) from the rules' plans; nothing is
+ * counted here. The plan is All rooms or Daily summary, to print, email or text (D111): Email and Text
+ * open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `now` (the center's clock, "09:30", or null),
  * `phone`, `framed`, `saved` (the answer to a change sent with a token, for the stand-in), `locations`.
- * Events: `openday` { date, roomId?, start?, end? }: a room square opens Coverage on today at that room,
- * with its pop-up at its first gap still to come (start, end) when it is short; a day ahead or the next
- * open day opens that day. `navigate` { screen, teacherId?, recordAbsence? }: a count opens its screen;
- * a person's week opens `teacher`; Record absence opens Time off with `recordAbsence` { date, reason }.
- * `save` { change }: the stand-in's changes, passed on.
+ * Events: `openday` { date, roomId?, start?, end? }: a room square opens Coverage on the chosen day at that
+ * room, with its pop-up at its first gap still to come (start, end) when it is short; the rooms short count
+ * opens the chosen day. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
+ * week opens `teacher`; the absent tile's link opens Time off, a request opens it chosen in Time off.
+ * `needdata` { date, to }: a week moved to that isn't held. `save` { change }: the stand-in's changes, passed on.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ data: Records | undefined, today: DateText | undefined, now: string | null }} Input
  * @typedef {{ subject: string, text: string }} PlanWords
  * @typedef {{ data: Records | undefined, today: DateText | undefined, which: string, words: PlanWords | null }} KeptPlan
  * @typedef {ReturnType<typeof startPlace>} Start
+ * @typedef {ReturnType<typeof weekPlace>} Week
  */
 export default class KvellHome extends LightningElement {
     /** @type {ReturnType<typeof roundUp>} */
     view = emptyView();
     /** @type {Start} */
     start = emptyStart();
+    /** @type {Week} */
+    week = emptyWeek();
+    /** @type {ReturnType<typeof waitingRequests>} */
+    requests = { rows: [], more: 0, moreText: '' };
+    /** @type {DateText | null} */
+    picked = null; // SHOW-641: the day the admin chose; null is the start day (today, or the next open day)
+    /** @type {DateText | null} */
+    weekFrom = null; // SHOW-641: the Monday of the week moved to with the arrows; null is the start day's
+    /** @type {DateText | null} */
+    focusDate = null; // SHOW-641: the days' one Tab stop (roving), once the admin has moved it with the arrows
+    focusDay = false; // the Tab stop takes focus once drawn
+    /** @type {DateText | null} */
+    shown = null; // the chosen day as worked out: the day the squares, the counts and the plan are for
+    asked = ''; // the week whose records were last asked for (needdata), once each
+    /** @type {DateText | null | undefined} */
+    told = undefined; // the day the frame was last told this page shows (shown), for its heading's date
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
     @api phone = false;
@@ -110,17 +133,149 @@ export default class KvellHome extends LightningElement {
     change(changes) {
         this.input = { ...this.input, ...changes };
         const { data, today, now } = this.input;
-        this.view = roundUp({ data, today });
-        this.start = data && today ? startPlace({ data, today, now, view: this.view }) : emptyStart();
+        if (!data || !today) {
+            this.view = emptyView();
+            this.start = emptyStart();
+            this.week = emptyWeek();
+            this.shown = null;
+            return;
+        }
+        // SHOW-640, SHOW-641: the start day's week and the start day, until the admin chooses or moves.
+        const begin = startDay(data, today);
+        const week = this.weekFrom ?? mondayOf(this.picked ?? begin);
+        const wanted = this.picked ?? (week === mondayOf(begin) ? begin : null);
+        this.week = weekPlace({ data, today, week, chosen: wanted });
+        // A week closed throughout has no day chosen: its Monday stands for it, closed, so nothing shows.
+        const day = this.week.chosen ?? week;
+        this.shown = this.week.chosen;
+        this.view = roundUp({ data, today: day });
+        this.start = startPlace({ data, today: day, from: today, now: day === today ? now : null, view: this.view });
+        this.requests = waitingRequests(data);
     }
 
     get words() {
         return this.input.data?.words;
     }
 
-    /** SHOW-632: "out today", in the center's words. */
+    /** SHOW-632: "absent this week", in the center's words. */
     get outWords() {
-        return `${word('absent', this.words)} today`;
+        return `${word('absent', this.words)} this week`;
+    }
+
+    /** SHOW-632: the absent tile's link goes to Time off, in the center's words. */
+    get timeOffName() {
+        return Word('timeOff', this.words);
+    }
+
+    get timeOffLabel() {
+        return `Open ${Word('timeOff', this.words)}`;
+    }
+
+    /**
+     * SHOW-640, SHOW-642: which day is shown when it isn't today because today is closed ("Not open today ·
+     * showing Mon, Dec 21"), or that the week moved to is closed throughout; '' otherwise.
+     */
+    get weekNote() {
+        const { data, today } = this.input;
+        if (!data || !today) return '';
+        if (!this.shown) return `Not open ${this.week.label}.`;
+        const plan = heldDay(data, today).plan;
+        if (this.shown === today || !plan || dayStatus(plan) !== 'closed') return '';
+        return `${closedDayText(data, today, today).replace(/\.$/, '')} · showing ${shortDate(this.shown, today)}`;
+    }
+
+    /** ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs: one line about it. */
+    get dayNote() {
+        return this.shown ? this.view.todayNote : '';
+    }
+
+    /** SHOW-641: the week's name for a screen reader, its dates. */
+    get weekName() {
+        return `Week of ${this.week.label}`;
+    }
+
+    /** SHOW-641: Previous week and Next week move the week; the first day of it that opens is chosen. */
+    previousWeek() {
+        this.moveWeek(-7);
+    }
+
+    nextWeek() {
+        this.moveWeek(7);
+    }
+
+    /**
+     * SHOW-641: the week's days, one Tab stop among them (U18): the day the arrows moved to, else the chosen
+     * day, else the first that can be chosen. A closed day is no button, so it is never the Tab stop.
+     */
+    get days() {
+        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
+        const stop = open.includes(/** @type {DateText} */ (this.focusDate)) ? this.focusDate : open.includes(/** @type {DateText} */ (this.week.chosen)) ? this.week.chosen : open[0];
+        return this.week.days.map((d) => ({ ...d, tabIndex: d.date === stop ? '0' : '-1' }));
+    }
+
+    /**
+     * SHOW-641: the arrow keys move between the days that can be chosen, Home and End to the first and last
+     * (U18), as Coverage's Week; Enter or Space chooses one.
+     * @param {KeyboardEvent & { target: { dataset?: { date?: DateText } } }} event a key on a day (data-date)
+     */
+    moveDay(event) {
+        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
+        const at = open.indexOf(/** @type {DateText} */ (event.target.dataset?.date));
+        if (at < 0) return;
+        /** @type {Record<string, number>} */
+        const moves = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: open.length - 1 };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        const next = open[moves[event.key]];
+        if (!next) return;
+        this.focusDate = next;
+        this.focusDay = true;
+    }
+
+    /** @param {number} days */
+    moveWeek(days) {
+        this.focusDate = null;
+        this.weekFrom = addDays(this.week.from, days);
+        this.picked = null;
+        this.change({});
+    }
+
+    /**
+     * SHOW-641: another day chosen: the squares, the counts and the plan follow it; it doesn't leave the page.
+     * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day (data-date)
+     */
+    chooseDay(event) {
+        this.picked = event.currentTarget.dataset.date;
+        this.focusDate = this.picked;
+        this.weekFrom = null;
+        this.change({});
+    }
+
+    /** SHOW-632: the absent tile's link: Time off, where absences are recorded. */
+    openTimeOff() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave' } }));
+    }
+
+    /**
+     * SHOW-643: a waiting request opens chosen in Time off.
+     * @param {{ currentTarget: { dataset: { requestId: Id } } }} event a request's row (data-request-id)
+     */
+    openRequest(event) {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', requestId: event.currentTarget.dataset.requestId } }));
+    }
+
+    /** SHOW-643: the requests' card, titled in the center's words. */
+    get requestsTitle() {
+        return `${Word('timeOff', this.words)} ${word('requests', this.words)} to approve`;
+    }
+
+    get hasRequests() {
+        return this.requests.rows.length > 0;
+    }
+
+    /** SHOW-643: with none waiting, said briefly. */
+    get noRequestsText() {
+        return `No ${word('requests', this.words)} waiting.`;
     }
 
     /** SHOW-631: the rooms' card, named for a screen reader. */
@@ -130,12 +285,17 @@ export default class KvellHome extends LightningElement {
 
     /** SHOW-6: an open day with no rooms says so. */
     get noRoomsText() {
-        return `No ${word('rooms', this.words)} open today`;
+        return `No ${word('rooms', this.words)} open ${this.shown === this.input.today ? 'today' : `on ${shortDate(this.shown, this.input.today)}`}`;
     }
 
-    /** SHOW-636: Record absence, in the center's words. */
-    get recordLabel() {
-        return `Record ${word('absence', this.words)}`;
+    /**
+     * SHOW-644: the chosen day's plan: "Today's plan", or the day's when it is another ("Plan for Mon, Dec 21");
+     * a week closed throughout has none ("Plan for the week", beside "No plan this week.").
+     */
+    get planName() {
+        const { today } = this.input;
+        if (!this.shown) return 'Plan for the week';
+        return this.shown === today ? "Today's plan" : `Plan for ${shortDate(this.shown, today)}`;
     }
 
     get hasData() {
@@ -152,46 +312,38 @@ export default class KvellHome extends LightningElement {
      */
     goCount(event) {
         const { screen } = event.currentTarget.dataset;
-        if (screen === 'day') this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.input.today } }));
+        if (screen === 'day') this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today } }));
         else this.dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
     }
 
     /**
-     * SHOW-631: a room's square opens Coverage on today at that room, its pop-up at the first gap still to come.
+     * SHOW-631: a room's square opens Coverage on the chosen day at that room, its pop-up at the first gap still to come.
      * @param {{ currentTarget: { dataset: { roomId: Id, start?: string, end?: string } } }} event a square
      */
     openRoom(event) {
         const { roomId, start, end } = event.currentTarget.dataset;
         /** @type {{ date: DateText | undefined, roomId: Id, start?: string, end?: string }} */
-        const detail = { date: this.input.today, roomId };
+        const detail = { date: this.shown ?? this.input.today, roomId };
         if (start && end) Object.assign(detail, { start, end });
         this.dispatchEvent(new CustomEvent('openday', { detail }));
     }
 
-    /**
-     * SHOW-635: a day ahead opens on Coverage.
-     * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's bar (data-date)
-     */
-    openDate(event) {
-        this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
-    }
-
-    /** D104: on a closed day, the next day the center opens, said as the link's words promise. */
-    get nextOpenDay() {
-        return this.view.nextOpenDay;
-    }
-
-    /** D104: the next open day opens in Coverage. */
-    openNextDay() {
-        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.view.nextOpenDay } }));
-    }
-
     // ---------- SHOW-633: a person's pop-up ----------
 
-    /** The person whose pop-up is open, while they are still out today. */
+    /**
+     * The person whose pop-up is open, while they are still out this week: each day they are out, and the
+     * stand-in (SHOW-161) for the chosen day when they are out all of it, else for their first whole day out.
+     */
     get person() {
-        const found = this.start.out.find((p) => p.teacherId === this.personId);
-        return found ? { ...found, closeLabel: `Close ${found.name}` } : null;
+        const found = this.week.out.find((p) => p.teacherId === this.personId);
+        if (!found) return null;
+        const whole = found.days.find((d) => d.allDay && d.date === this.shown) ?? found.days.find((d) => d.allDay);
+        return {
+            ...found,
+            lines: found.days.map((d) => ({ key: d.date, text: `${d.when}: ${d.detail}` })),
+            standIn: whole ? { teacherId: found.teacherId, date: whole.date } : null,
+            closeLabel: `Close ${found.name}`
+        };
     }
 
     /** @param {{ currentTarget: { dataset: { teacherId: Id } } }} event a mark (data-teacher-id) */
@@ -244,16 +396,7 @@ export default class KvellHome extends LightningElement {
         return Boolean(target);
     }
 
-    // ---------- SHOW-636: Record absence and Today's plan ----------
-
-    /**
-     * Record absence opens Time off's Record absence dated today with focus on its teacher field
-     * (SHOW-92), the center's own "Sick" reason handed on when its list has one (never shown, D25).
-     */
-    recordAbsence() {
-        const recordAbsence = { date: this.input.today, reason: sickReason(/** @type {Records} */ (this.input.data)) };
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence } }));
-    }
+    // ---------- SHOW-644: the chosen day's plan ----------
 
     /** Today's plan (SETUP-94): its two choices, the one chosen checked, and the hint saying what it holds. */
     get plan() {
@@ -284,13 +427,14 @@ export default class KvellHome extends LightningElement {
      * @returns {PlanWords | null}
      */
     get planWords() {
-        const { data, today } = this.input;
+        const { data } = this.input;
+        const day = this.shown ?? undefined;
         const which = this.chosenPlan;
         const kept = this.planKept.last;
-        if (kept && kept.data === data && kept.today === today && kept.which === which) return kept.words;
-        const words = planText(data, today, which);
+        if (kept && kept.data === data && kept.today === day && kept.which === which) return kept.words;
+        const words = planText(data, day, which, this.input.today);
         // Kept inside the holder, so keeping it never asks for another render.
-        this.planKept.last = { data, today, which, words };
+        this.planKept.last = { data, today: day, which, words };
         return words;
     }
 
@@ -355,9 +499,14 @@ export default class KvellHome extends LightningElement {
         return `${this.planFailed && this.planFailed === this.planStatus ? 'kv-status kv-warning' : 'kv-status kv-label'} hint`;
     }
 
-    /** D104: a closed day has nothing to print, email or text, so Today's plan says that instead of its choices. */
+    /** D104: a closed day has nothing to print, email or text, so the plan says that instead of its choices. */
     get planOffered() {
-        return !this.view.nothingToPrint;
+        return Boolean(this.shown) && !this.view.nothingToPrint;
+    }
+
+    /** A week closed throughout: no plan to give. */
+    get nothingToPrint() {
+        return this.shown ? this.view.nothingToPrint : 'No plan this week.';
     }
 
     connectedCallback() {
@@ -391,6 +540,15 @@ export default class KvellHome extends LightningElement {
     renderedCallback() {
         // The template is this component's shadow root, and each is an element that takes focus (the casts).
         const root = /** @type {ShadowRoot} */ (this.template);
+        // SHOW-641: the frame's heading says the day shown, so it is told when that changes.
+        if (this.told !== this.shown) {
+            this.told = this.shown;
+            this.dispatchEvent(new CustomEvent('shown', { detail: { date: this.shown } }));
+        }
+        if (this.focusDay) {
+            this.focusDay = false;
+            /** @type {HTMLElement | null} */ (root.querySelector('.days button[tabindex="0"]'))?.focus();
+        }
         // SHOW-633: a person no longer out (a reload) takes their pop-up with them; focus goes back to their mark.
         if (this.personId && !this.person) this.closePerson();
         const open = Boolean(this.person);
@@ -410,6 +568,17 @@ export default class KvellHome extends LightningElement {
             this.dialogSaid = open;
             this.dispatchEvent(new CustomEvent('popup', { detail: { open, lost } }));
         }
+        // SHOW-641: a week shown that isn't held asks for its records, once each (ACT-2): one moved to, or
+        // the start day's after a long closure (SHOW-640). Today's own week is the frame's to hold.
+        const range = this.input.data?.range;
+        const today = this.input.today;
+        if (range && today && this.week.from && this.week.from !== mondayOf(today) && !holdsAll(range, this.week.from, this.week.to)) {
+            const key = `${this.week.from}|${this.week.to}`;
+            if (key !== this.asked) {
+                this.asked = key;
+                this.dispatchEvent(new CustomEvent('needdata', { detail: { date: this.week.from, to: this.week.to } }));
+            }
+        }
         if (!this.toPrint) return;
         this.toPrint = false;
         window.print();
@@ -421,7 +590,24 @@ export default class KvellHome extends LightningElement {
  * @returns {Start}
  */
 function emptyStart() {
-    return { open: false, groups: [], out: [], counts: [], days: [], hasOut: false, noRooms: false };
+    return { open: false, groups: [], counts: [], noRooms: false };
+}
+
+/**
+ * This week before its records: nothing drawn.
+ * @returns {Week}
+ */
+function emptyWeek() {
+    return { days: [], out: [], chosen: null, hasOut: false, label: '', from: '', to: '' };
+}
+
+/**
+ * The Monday of a date's week.
+ * @param {DateText} date
+ * @returns {DateText}
+ */
+function mondayOf(date) {
+    return addDays(date, 1 - weekdayOf(date));
 }
 
 /**

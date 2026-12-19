@@ -66,7 +66,7 @@
                 <p class="loading kv-card kv-surface kv-notice page-main" role="status">Loading…</p>
             </div>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} data={data} today={today} now={nowClock} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup}>
+                <c-kvell-home lwc:if={isHome} data={data} today={today} now={nowClock} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} onneeddata={passNeedData} onshown={homeDay}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
                 </c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,
@@ -94,7 +94,7 @@
                                 </span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label={backLabel} title={backLabel} onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
@@ -117,7 +117,7 @@
                                 </span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
                                 <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label={backLabel} title={backLabel} onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>

@@ -90,9 +90,9 @@ afterEach(() => {
 });
 
 describe('ACT-15 a reload plans each day at most once, and only the days shown', () => {
-    test('SHOW-635 Today plans today and its five school days ahead for its bars, each once, sharing today\'s plan with the counts', async () => {
+    test('SHOW-641 This week plans the open days of its week, each once, sharing today\'s plan with the counts', async () => {
         const calls = await reload(await onScreen('home'));
-        expect(dates(calls)).toEqual([MONDAY, '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14']);
+        expect(dates(calls)).toEqual([MONDAY, '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);
         expect(workedOnce()).toBe(true);
