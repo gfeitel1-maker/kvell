@@ -43,3 +43,4 @@ its `ref`. A changed shape that an older Kvell couldn't read gets the next `kvel
 | FILE-17 | A Kvell file MUST carry the center's notice, form words and room note, and each special day's no-new-time-off mark (DATA-53), the notice held to a whole number of up to 4 digits, so the form's rules come back as they were. | in force |
 | FILE-18 | A Kvell file MUST carry the center's contact and whether it tells the teacher, and requests not approved, messages about time off and their wordings (DATA-54), so they come back as they were. | in force |
 | FILE-19 | A Kvell file MUST carry whether the center takes teachers' own mail, and requests a teacher emailed (DATA-55), so they come back as they were. | in force |
+| FILE-20 | A Kvell file MUST carry whether a location turned the teacher form off (DATA-56). | in force |

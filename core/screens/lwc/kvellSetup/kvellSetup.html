@@ -99,6 +99,17 @@
                         <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
+                    <!-- SETUP-189 (D199, FORM-24): on unless turned off, so a form already online stays on. -->
+                    <div class="kv-field wide">
+                        <!-- In a div, so it reads as the other ticks do, not as a field's name. -->
+                        <div>
+                            <label class="kv-check">
+                                <input type="checkbox" class="kv-focus" data-field="formOn" checked={centerDraft.formOn} aria-describedby="formOn-hint" onchange={toggleFormOn} />
+                                <span>Teachers can send requests on the form page</span>
+                            </label>
+                        </div>
+                        <span id="formOn-hint" class="kv-label">The page is online only where it has been set up for the center. Unticked, it takes no requests.</span>
+                    </div>
                     <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
                     <label lwc:if={offerTeachersEmail} class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="teachersEmail" checked={centerDraft.teachersEmail} onchange={toggleTeachersEmail} />

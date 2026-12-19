@@ -131,6 +131,7 @@ function storedOf(section, data) {
             centerContact: center.centerContact ?? '',
             tellTeacher: center.tellTeacher === true,
             teachersEmail: center.teachersEmail === true,
+            formOn: center.formOff !== true,
             // SETUP-500 (D199): hours for payroll, off unless turned on; weekly, and breaks apart, unless chosen.
             payrollHours: Boolean(center.payrollHours),
             payPeriod: payPeriodOf(center),
@@ -180,7 +181,7 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
  *   kvellEmail: string, cycleWeeks?: string, noticeHours?: string, formWords?: string, noteRoomOut?: boolean,
- *   centerContact?: string, tellTeacher?: boolean, teachersEmail?: boolean, payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string,
+ *   centerContact?: string, tellTeacher?: boolean, teachersEmail?: boolean, formOn?: boolean, payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string,
  *   breaksInTotals?: boolean }} CenterValues the center's draft (storedOf); cycleWeeks as its list holds it, noticeHours as typed; the hours for
  *   payroll settings (SETUP-500) (a draft kept from before one was asked has none: as saved)
  * @typedef {Record<string, string>} WordsValues the words' draft: each of Kvell's words (DEFAULT_WORDS) and the center's
@@ -955,6 +956,15 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    /**
+     * SETUP-189 (FORM-24): "Teachers can send requests on the form page" ticked or not; saved as its opposite, formOff.
+     * @param {{ target: { checked: boolean } }} event
+     */
+    toggleFormOn(event) {
+        this.typeIn('center', 'formOn', event.target.checked);
+        this.finishSection('center');
+    }
+
     /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */
     get offerTeachersEmail() {
         return Boolean(this.kvellEmailHint) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
@@ -1186,6 +1196,7 @@ export default class KvellSetup extends LightningElement {
         if (centerContact.length > CONTACT_LENGTH) errors.centerContact = `Use ${CONTACT_LENGTH} characters or fewer.`;
         const tellTeacher = d.tellTeacher ?? c0.tellTeacher === true;
         const teachersEmail = d.teachersEmail ?? c0.teachersEmail === true;
+        const formOff = d.formOn === undefined ? c0.formOff === true : !d.formOn;
         // SETUP-500: a weekly or every-two-weeks pay period runs from a first day, asked while hours for payroll is on.
         const pay = {
             payrollHours: d.payrollHours ?? Boolean(c0.payrollHours),
@@ -1201,7 +1212,7 @@ export default class KvellSetup extends LightningElement {
         const heldWeeks = cycleWeeks(this.source?.center);
         const weeks = d.cycleWeeks ? Number(d.cycleWeeks) : heldWeeks;
         /** @type {{ id?: Id, name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string | null, kvellEmail?: string, cycleWeeks?: number,
-         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean, centerContact?: string | null, tellTeacher?: boolean, teachersEmail?: boolean,
+         *   noticeHours?: number | null, formWords?: string | null, noteRoomOut?: boolean, centerContact?: string | null, tellTeacher?: boolean, teachersEmail?: boolean, formOff?: boolean,
          *   payrollHours?: boolean, payPeriod?: string, payPeriodFrom?: string | null, breaksInTotals?: boolean }} */
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         if (weeks !== heldWeeks) record.cycleWeeks = weeks;
@@ -1213,6 +1224,7 @@ export default class KvellSetup extends LightningElement {
         if (centerContact !== (c0.centerContact ?? '')) record.centerContact = centerContact || null;
         if (tellTeacher !== (c0.tellTeacher === true)) record.tellTeacher = tellTeacher;
         if (teachersEmail !== (c0.teachersEmail === true)) record.teachersEmail = teachersEmail;
+        if (formOff !== (c0.formOff === true)) record.formOff = formOff;
         // SETUP-500: each sent when changed, so a center that never chose sends none of them.
         const heldPay = { payrollHours: Boolean(c0.payrollHours), payPeriod: payPeriodOf(c0), payPeriodFrom: c0.payPeriodFrom ?? null, breaksInTotals: Boolean(c0.breaksInTotals) };
         if (pay.payrollHours !== heldPay.payrollHours) record.payrollHours = pay.payrollHours;
@@ -1230,7 +1242,7 @@ export default class KvellSetup extends LightningElement {
                 && cycleWeeks(c) === weeks && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays)
                 && (c.noticeHours ?? null) === noticeHours && (c.formWords ?? '') === formWords && (c.noteRoomOut === true) === noteRoomOut
                 && (c.centerContact ?? '') === centerContact && (c.tellTeacher === true) === tellTeacher
-                && (c.teachersEmail === true) === teachersEmail
+                && (c.teachersEmail === true) === teachersEmail && (c.formOff === true) === formOff
                 && Boolean(c.payrollHours) === pay.payrollHours && payPeriodOf(c) === pay.payPeriod
                 && (c.payPeriodFrom ?? null) === pay.payPeriodFrom && Boolean(c.breaksInTotals) === pay.breaksInTotals;
         };

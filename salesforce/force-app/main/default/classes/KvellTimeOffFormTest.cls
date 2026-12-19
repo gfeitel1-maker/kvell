@@ -244,6 +244,18 @@ private class KvellTimeOffFormTest {
         Assert.areEqual(0, saved().size());
     }
 
+    // FORM-24 FORM-12
+    @IsTest
+    static void aLocationThatTurnedTheFormOffTakesNothingAndAnswersAsAFormNotTurnedOn() {
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Form_Off__c = true);
+        KvellTimeOffForm.Answer answer = sendAs(guest(), 'ana@example.invalid');
+        Assert.areEqual('closed', answer.outcome, 'as a form not turned on');
+        Assert.isNull(answer.message, 'nothing said of the center');
+        Assert.areEqual(0, saved().size());
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Form_Off__c = false);
+        Assert.areEqual('sent', sendAs(guest(), 'ana@example.invalid').outcome, 'on again, taken');
+    }
+
     // ACCESS-29
     @IsTest
     static void aGuestMissingAnyFieldTheFormFillsSavesNothing() {

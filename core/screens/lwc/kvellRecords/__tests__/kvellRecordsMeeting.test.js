@@ -96,3 +96,11 @@ describe('DATA-55 D199 teachers emailing requests, read and written', () => {
         expect(toCenterData({ centers: [{ Id: 'c1' }], requests: [{ Id: 'q1', Source__c: 'Teacher email' }] }).requests[0].source).toBe('teacherEmail');
     });
 });
+
+describe('DATA-56 D199 the teacher form turned off, read and written', () => {
+    test('DATA-56 the center\'s switch is read (off by default) and written', () => {
+        expect(toCenterData({ centers: [{ Id: 'c1', Form_Off__c: true }] }).center.formOff).toBe(true);
+        expect(toCenterData({ centers: [{ Id: 'c1' }] }).center.formOff).toBe(false);
+        expect(toRecordFields('center', { id: 'c1', formOff: true }).fields).toEqual({ Id: 'c1', Form_Off__c: true });
+    });
+});
