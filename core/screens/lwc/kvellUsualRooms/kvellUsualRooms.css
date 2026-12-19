@@ -1,0 +1,300 @@
+@import 'c/kvellStyles';
+
+/*
+ * The usual-rooms board (D210): a white card holding a row of room columns grouped by age group, which
+ * scrolls sideways, with "Not placed" first and pinned at the left. People are Kvell's square-cornered
+ * cards (D184), dragged with a pointer; colour only where a room is short.
+ */
+.board-card {
+    min-width: 0;
+}
+
+.board-head {
+    padding-bottom: var(--kv-space-2);
+}
+
+.board-title {
+    margin: 0;
+}
+
+.board-days {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1);
+}
+
+.board-status,
+.move-line {
+    margin: 0;
+    padding: 0 var(--kv-space-4);
+}
+
+.board-status:empty,
+.move-line:empty {
+    display: none;
+}
+
+/* The move's question, on the line above the board (never a modal): what moves, the day, which days. */
+.move-ask {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+    margin: 0 var(--kv-space-4) var(--kv-space-3);
+    font-size: var(--kv-text-sm);
+}
+
+.move-ask p {
+    margin: 0;
+}
+
+.ask-title {
+    font-weight: 600;
+}
+
+.ask-buttons {
+    display: flex;
+    gap: var(--kv-space-2);
+}
+
+.board {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-top: 1px solid var(--kv-line);
+}
+
+.lanes {
+    display: flex;
+    align-items: stretch;
+    width: max-content;
+    min-width: 100%;
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--kv-line);
+}
+
+.lane-head {
+    margin: 0;
+    padding: var(--kv-space-2) var(--kv-space-3);
+    border-bottom: 1px solid var(--kv-line-faint);
+    font-weight: 600;
+}
+
+.group-rooms {
+    display: flex;
+    flex: 1;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--kv-space-2);
+    width: var(--kv-column);
+    padding: var(--kv-space-2);
+    box-sizing: border-box;
+    background: var(--kv-white);
+}
+
+.column + .column {
+    border-left: 1px solid var(--kv-line-faint);
+}
+
+/* Not placed stays in view while the rooms scroll under it. */
+.column_out {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--kv-grey);
+    border-right: 1px solid var(--kv-line);
+}
+
+.column_over {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.column_found .column-head {
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.column_inactive .room-name {
+    color: var(--kv-muted);
+}
+
+.column-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-1);
+    min-height: var(--kv-target-touch);
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: transparent;
+    color: var(--kv-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+div.column-head {
+    cursor: default;
+}
+
+button.column-head:hover {
+    background: var(--kv-grey);
+}
+
+.room-name {
+    font-weight: 600;
+    font-size: var(--kv-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.dots {
+    display: inline-flex;
+    gap: var(--kv-space-1);
+    align-items: center;
+}
+
+.dot {
+    flex: none;
+    width: var(--kv-space-2);
+    height: var(--kv-space-2);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+
+.dot_there {
+    background: var(--kv-blue-deep);
+}
+
+.would {
+    margin: 0;
+    padding: 0 var(--kv-space-2);
+    font-weight: 600;
+    color: var(--kv-blue-deep);
+}
+
+.cards {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A person: Kvell's square-cornered card (D184), picked up by dragging. */
+.card {
+    display: grid;
+    gap: 2px;
+    padding: var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-ink);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    transition: box-shadow var(--kv-motion);
+}
+
+.card:hover {
+    box-shadow: var(--kv-shadow-lift);
+}
+
+.card_lifted {
+    opacity: 0.4;
+}
+
+.card_pending {
+    border-style: dashed;
+    border-color: var(--kv-blue);
+    background: var(--kv-blue-50);
+}
+
+.card_found {
+    border-color: var(--kv-blue);
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+
+.card-name {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--kv-ink);
+    font: inherit;
+    font-weight: 600;
+    font-size: var(--kv-text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.card-name:hover {
+    text-decoration: underline;
+}
+
+.card-line {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+.card-days {
+    display: flex;
+    gap: 2px;
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    color: var(--kv-line);
+}
+
+.day_on {
+    color: var(--kv-blue-deep);
+}
+
+.card-move {
+    justify-self: start;
+    font-size: var(--kv-text-xs);
+}
+
+.board-empty {
+    padding: var(--kv-space-4);
+}
+
+/* The copy that follows the pointer while a card is dragged. */
+.ghost-layer {
+    display: contents;
+}
+
+.card_ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 102;
+    box-sizing: border-box;
+    pointer-events: none;
+    box-shadow: var(--kv-shadow-overlay);
+    cursor: grabbing;
+}
+
+/* A teacher's card, in place beside theirs. */
+.peek-pop {
+    position: fixed;
+    z-index: 101;
+    width: var(--kv-panel-width);
+    max-height: calc(100vh - var(--kv-space-5));
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: var(--kv-space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        transition: none;
+    }
+}
