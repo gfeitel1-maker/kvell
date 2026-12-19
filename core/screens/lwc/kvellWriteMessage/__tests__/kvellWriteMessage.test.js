@@ -152,7 +152,7 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         data.messages = [{ id: 'm1', teacherId: 't-dov', date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'S', body: 'Hi Dov', kvellText: 'Hi Dov' }];
         const host = testHost(el, data);
         await flush();
-        $(el, '[data-action="write"]').click();
+        el.barAction('write'); // Write a message, in the top bar (D218)
         await flush();
         const writer = $(el, 'c-kvell-write-message');
         expect(writer).not.toBeNull();

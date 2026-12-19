@@ -137,12 +137,12 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         ]);
     }, 60000);
 
-    // At 1024px, To send's list the width of the middle (D218: nothing in the side panel until a message is
-    // chosen): the long name and email need the room in any ordinary font, so its tag goes under; a short one keeps its tag beside it.
+    // At 1440px with a message open, To send's list beside its side panel, rows about 500px wide: the long name
+    // and email need the room in any ordinary font, so its tag goes under; a short one keeps its tag beside it.
     test('SHOW-174 at a middle width the tag goes under whenever the words need the room, and stays beside short ones', async () => {
         needChrome();
         const markup = await toSendMarkup();
-        expect(layOut({ markup, component: 'kvellToSend', width: 1024, box: 760, probe: PROBE })).toEqual([
+        expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 560, probe: PROBE })).toEqual([
             { id: 'm-bo', split: [], place: 'beside', rule: true, inRow: true },
             { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
