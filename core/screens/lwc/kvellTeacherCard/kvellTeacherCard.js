@@ -126,12 +126,6 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * { teacherId, open, title, status, kept } whenever the teacher open, the card's title, its status line or
  * the drafts kept change: the page shows the status line and marks the teacher chosen.
  *
- *
- * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record, token },
- * { type: 'removeRecord', kind: 'usualBlock', id, token }, or { type: 'saveRecords', changes, token }
- * when one action changes several blocks (one save, one reload; the new blocks first, so a refusal
- * part way leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
- *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ id: Id | null, name: string, role: string, qualifiedLead: boolean, email: string, mobile: string,
  *   preferredChannel: string, active: boolean }} TeacherValues a teacher as the editor holds them (draftOf)
@@ -180,13 +174,13 @@ export default class KvellTeacherCard extends LightningElement {
     /** What the page was last told (cardchange). */
     told = '';
     /** @type {Id | null} */
-    wantedId = null;
+    wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
 
     /** The card's own elements (its shadow root). */
     get root() {
         // The template is this component's shadow root (the cast).
         return /** @type {ShadowRoot} */ (this.template);
-    } // a teacher asked for by `teacherId`, chosen once they are in the records
+    }
     /** @type {Answer | undefined} */
     _saved;
 

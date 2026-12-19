@@ -524,7 +524,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         name.getBoundingClientRect = () => ({ left: 300, top: 200, right: 480, bottom: 240, width: 180, height: 40 });
         name.click();
         await flush();
-        expect([pop.hidden, pop.getAttribute('style'), pop.getAttribute('role'), pop.getAttribute('aria-label')]).toEqual([false, 'left:488px;top:200px', 'dialog', 'Ana Example']);
+        // Within the window's height: what doesn't fit scrolls inside the pop-up, never past the window's bottom.
+        expect([pop.hidden, pop.getAttribute('style'), pop.getAttribute('role'), pop.getAttribute('aria-label')])
+            .toEqual([false, `left:488px;top:200px;max-height:${window.innerHeight - 208}px`, 'dialog', 'Ana Example']);
         // The teacher's card itself (TEACH-660): their name and role, their week, Contact and Role, focus on their name.
         const card = teacherCard(el);
         expect([inCard(el, '[data-editor-title]').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Lead']);
@@ -548,6 +550,57 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         inCard(el, '[data-action="week"]').click();
         await flush();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ana' });
+    });
+
+    test('ROOMS-712 opened low on the board, the pop-up still ends within the window, its bottom reachable by scrolling inside it', async () => {
+        const el = render();
+        await flush();
+        const name = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
+        name.getBoundingClientRect = () => ({ left: 300, top: window.innerHeight - 30, right: 480, bottom: window.innerHeight - 10, width: 180, height: 20 });
+        name.click();
+        await flush();
+        const style = $(el, '.peek-pop').getAttribute('style');
+        const top = Number(/top:(\d+)px/.exec(style)[1]);
+        const most = Number(/max-height:(\d+)px/.exec(style)[1]);
+        expect([top, top + most + 8]).toEqual([window.innerHeight - 420, window.innerHeight]);
+    });
+
+    test('ROOMS-712 ROOMS-713 records redrawing the opener\'s card under another key (a block changed from a later day): Close and Escape still go back to that teacher\'s card name', async () => {
+        const el = render();
+        await flush();
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
+        await flush();
+        // The change comes back: her Toddlers week now runs from a later day, so her card there has a new key.
+        const data = center();
+        data.usualBlocks = data.usualBlocks.map((b) => (b.teacherId === 't-ana' ? { ...b, effectiveFrom: '2026-12-14' } : b));
+        el.data = data;
+        await flush();
+        const now = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
+        expect(now.dataset.key).toContain('2026-12-14');
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        expect([$(el, '.peek-pop').hidden, el.shadowRoot.activeElement]).toEqual([true, now]);
+        // Gone from that room altogether, focus goes to their first card elsewhere.
+        now.click();
+        await flush();
+        const moved = center();
+        moved.usualBlocks = moved.usualBlocks.map((b) => (b.teacherId === 't-ana' ? { ...b, roomId: 'r-pre' } : b));
+        el.data = moved;
+        await flush();
+        inCard(el, '[data-panel="details"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(cardIn(el, 'r-pre', 'Ana Example').querySelector('.card-name'));
+    });
+
+    test('TEACH-58 TEACH-662 while a new school year is prepared, the card the board opens works from its first day, as on Teachers', async () => {
+        const el = render(center(), { from: '2027-01-04' });
+        await flush();
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
+        await flush();
+        expect([el.from, teacherCard(el).from]).toEqual(['2027-01-04', '2027-01-04']);
+        el.from = '';
+        await flush();
+        expect(teacherCard(el).from).toBe('');
     });
 
     test('ROOMS-713 TEACH-662 what the card saves goes out as the board\'s save, its answer is said on the pop-up and then the board, and the records that come back redraw the board', async () => {
@@ -723,6 +776,6 @@ describe('ROOMS-700 ROOMS-703 ROOMS-712 the board\'s edges', () => {
         name.getBoundingClientRect = () => ({ left: window.innerWidth - 200, top: 100, right: window.innerWidth - 20, bottom: 140, width: 180, height: 40 });
         name.click();
         await flush();
-        expect($(el, '.peek-pop').getAttribute('style')).toBe(`left:${window.innerWidth - 588}px;top:100px`);
+        expect($(el, '.peek-pop').getAttribute('style')).toBe(`left:${window.innerWidth - 588}px;top:100px;max-height:${window.innerHeight - 108}px`);
     });
 });
