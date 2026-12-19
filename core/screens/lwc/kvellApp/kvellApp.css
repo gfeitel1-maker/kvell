@@ -1,14 +1,15 @@
 @import 'c/kvellStyles';
 
 /*
- * One frame on every screen (D68): the list of screens on the left, the screen beside it. 900px and
- * narrower (D151) the title row sits over the screen alone, and the list of screens starts below it, level with the screen's
- * first cards (SHOW-143): the screen shares the frame's two rows (a subgrid), and the list starts in
- * the second, set in by the same space each screen leaves above its first card.
+ * One frame on every screen (D68): the list of screens on the left, the screen beside it. Wider than
+ * 720px the list is a rail the full height of Kvell's area (D206, SHOW-600), edge to edge on the left,
+ * pinned below any header the host keeps over the page; its column is as wide as the rail (folded, or
+ * the width chosen). 900px and narrower (D151) the title row sits over the screen alone, beside the rail:
+ * the screen shares the frame's two rows (a subgrid).
  */
 .app {
     display: grid;
-    grid-template-columns: var(--kv-nav-width) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: var(--kv-space-4);
     align-items: start;
@@ -17,12 +18,14 @@
     color: var(--kv-ink);
 }
 
+/* The rail reaches past the frame's padding to the top, the bottom and the left edge. */
 .side {
     position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-    grid-row: 2;
+    top: var(--kv-host-top, 0px);
+    grid-row: 1 / span 2;
     grid-column: 1;
-    margin-top: var(--kv-space-4);
+    height: calc(100vh - var(--kv-host-top, 0px));
+    margin: calc(-1 * var(--kv-space-4)) 0 calc(-1 * var(--kv-space-4)) calc(-1 * var(--kv-space-4));
 }
 
 /* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
@@ -50,23 +53,12 @@
 }
 
 /*
- * D151, SHOW-149: wider than 900px there is no title row: the list of screens, the screen's middle and
- * its right column (headed by the screen's heading card) all start on one line at the top, the list
- * set in by the same space each screen leaves above its first card.
+ * D151, SHOW-149: wider than 900px there is no title row: the screen's middle and its right column
+ * (headed by the screen's heading card) start on one line at the top, beside the rail.
  */
 .app_wide .main {
     display: block;
     grid-row: 1 / span 2;
-}
-
-.app_wide .side {
-    grid-row: 1 / span 2;
-}
-
-/* D194: wide, the list of screens runs down the window, History and Print day at its foot. */
-.app_wide .nav {
-    display: block;
-    height: calc(100vh - var(--kv-host-top, 0px) - 3 * var(--kv-space-4));
 }
 
 /*
@@ -434,7 +426,8 @@
     .side {
         position: static;
         grid-row: auto;
-        margin-top: 0;
+        height: auto;
+        margin: 0;
     }
 
     .main {

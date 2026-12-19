@@ -103,6 +103,9 @@
             "c/kvellImport": [
                 "./core/screens/lwc/kvellImport/kvellImport.js"
             ],
+            "c/kvellKept": [
+                "./core/screens/lwc/kvellKept/kvellKept.js"
+            ],
             "c/kvellLeave": [
                 "./core/screens/lwc/kvellLeave/kvellLeave.js"
             ],
@@ -272,6 +275,7 @@
         "core/screens/lwc/kvellMessages/kvellMessages.js",
         "core/screens/lwc/kvellDailyView/kvellDailyView.js",
         "core/screens/lwc/kvellNav/kvellNav.js",
+        "core/screens/lwc/kvellKept/kvellKept.js",
         "core/screens/lwc/kvellChoiceKeys/kvellChoiceKeys.js",
         "core/screens/lwc/kvellAskFirst/kvellAskFirst.js",
         "core/screens/lwc/kvellLocations/kvellLocations.js",
