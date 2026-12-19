@@ -71,8 +71,10 @@
     gap: var(--kv-space-4);
 }
 
+/* The screen's actions, then the search; short of room (a teacher's week at 1280px) the search goes under them. */
 .heading_bar .end {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--kv-space-3);
