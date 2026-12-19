@@ -10,7 +10,7 @@ async function render(data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); most of these tests start on Today, as from the list of screens.
+    // Kvell opens on Today (SHOW-638); choosing it again from the list of screens changes nothing.
     if (onToday) {
         el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
         await Promise.resolve();
@@ -312,16 +312,20 @@ describe('Kvell app shell, records not yet loaded', () => {
 });
 
 describe('Kvell app shell, home', () => {
-    test('SHOW-16 SHOW-240 Kvell opens on Coverage at today, with Today one choice away', async () => {
+    test('SHOW-16 SHOW-638 Kvell opens on Today at today, with Coverage one choice away', async () => {
         const el = await render(undefined, { onToday: false });
-        await flush();
-        expect([el.shadowRoot.querySelector('c-kvell-home'), view(el).plan.date]).toEqual([null, MONDAY]);
-        expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.current).key).toBe('day');
-        go(el, 'home');
         await flush();
         const home = el.shadowRoot.querySelector('c-kvell-home');
         expect([Boolean(home), view(el), home.today]).toEqual([true, null, MONDAY]);
+        expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.current).key).toBe('home');
         expect(nav(el, 'next')).toBeNull();
+        go(el, 'day');
+        await flush();
+        expect([el.shadowRoot.querySelector('c-kvell-home'), view(el).plan.date]).toEqual([null, MONDAY]);
+        // The first setup's four cards: four across, two across on a phone.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellFirstSetup', 'kvellFirstSetup.css'), 'utf8');
+        expect(css).toMatch(/\.cards \{\s*display: grid;\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+        expect(css).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*?\.cards \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
     });
 
     test('SHOW-16 after midnight, Coverage from the home opens the new today; a day chosen on Coverage stays', async () => {
@@ -364,7 +368,7 @@ describe('Kvell app shell, home', () => {
         expect(view(el).plan.date).toBe('2026-12-13');
     });
 
-    test('SHOW-17 choosing a stretch on the home opens its day with Assign cover; choosing a room opens its day at that room', async () => {
+    test('SHOW-631 choosing a short room\'s square on Today opens its pop-up on Coverage at its gap; choosing a day opens that day', async () => {
         const el = await render();
         const needed = jest.fn();
         el.addEventListener('needdata', needed);
@@ -684,8 +688,8 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
         const home = el.shadowRoot.querySelector('c-kvell-home');
-        // Today shown, not loading: nothing needs the admin, said once (SHOW-157).
-        expect([...home.shadowRoot.querySelectorAll('.kv-notice')].map((n) => n.dataset.note)).toEqual(['all-clear']);
+        // Today shown, not loading: its rooms drawn, no Loading… in their place.
+        expect([home.shadowRoot.querySelectorAll('.square').length, home.shadowRoot.querySelector('.kv-notice')]).toEqual([2, null]);
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'home').badge).toBeUndefined();
     });
 
@@ -723,7 +727,7 @@ describe('Kvell app shell, home', () => {
         expect(none).not.toHaveBeenCalled();
     });
 
-    test('SHOW-17 SHOW-21 a request on the home opens on the Time off screen chosen; the Time off count is the home\'s and the New list\'s', async () => {
+    test('SHOW-634 SHOW-21 Today\'s time off count is the one beside Time off and the New list\'s; its tile opens Time off with nothing chosen', async () => {
         const requests = [
             { id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY, text: 'Out Tuesday' },
             { id: 'q2', status: '', from: 'pat@example.org', text: 'Out' },
@@ -734,24 +738,17 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-group="requests"] .kv-title-count').textContent.replace(/\D/g, '')).toBe('2');
-        // Today's count is rooms under and setup needs; requests are counted beside Time off (U7).
+        expect(home().shadowRoot.querySelector('[data-count="leave"] .num').textContent).toBe('2');
+        // Nothing is counted beside Today itself; requests are counted beside Time off (U7).
         expect(navItem('home').badge).toBeUndefined();
-        home().shadowRoot.querySelector('[data-group="requests"] button[data-id="request-q1"]').click();
-        await flush();
-        home().shadowRoot.querySelector('[data-action="request"]').click();
+        home().shadowRoot.querySelector('[data-count="leave"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
-        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Time off', 'q1']);
+        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId ?? null]).toEqual(['Time off', null]);
         const rows = [...leave.shadowRoot.querySelectorAll('button.kv-row[data-id]')];
-        expect(rows.map((r) => [r.dataset.id, r.getAttribute('aria-pressed')])).toEqual([['q2', 'false'], ['q1', 'true']]);
+        expect(rows.map((r) => r.dataset.id).sort()).toEqual(['q1', 'q2']);
         expect(rows).toHaveLength(Number(navItem('leave').badge));
-        // From the list of screens, nothing is chosen.
-        go(el, 'home');
-        await flush();
-        go(el, 'leave');
-        await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
+        expect(leave.shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
     test('SHOW-21 SHOW-112 SHOW-158 D83 setup needs are counted on Rooms and Teachers, where they are fixed and shown; Today counts nothing; Coverage its rooms', async () => {
@@ -760,10 +757,10 @@ describe('Kvell app shell, home', () => {
         const el = await render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        // Coverage counts rooms (D83): a room under at several times is one, as the home's count says.
-        const stretches = home.querySelectorAll('[data-group="coverage"] button.kv-row').length;
-        const rooms = Number(home.querySelector('[data-group="coverage"] .kv-title-count').textContent.replace(/\D/g, ''));
-        expect(rooms).toBeLessThan(stretches);
+        // Coverage counts rooms (D83): a room under at several times is one, as Today's count and striped squares say.
+        const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
+        expect([rooms, home.querySelectorAll('.square.kv-mark-under').length]).toEqual([rooms, rooms]);
+        expect(rooms).toBeGreaterThan(0);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
             ['rooms', '1', ', 1 to fix'],
@@ -1422,7 +1419,7 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect(saved.mock.calls[1][0].detail.change.firstSetup).toBeUndefined();
     });
 
-    test('SETUP-180 SETUP-170 SHOW-240 FILE-9 finishing opens Coverage; Open a Kvell file steps aside to Setup\'s Back up or move until another screen is asked for', async () => {
+    test('SETUP-180 SETUP-170 SHOW-638 FILE-9 finishing opens Coverage, as the fifth card says; Open a Kvell file steps aside to Setup\'s Back up or move until another screen is asked for', async () => {
         const el = await render(emptyCenter({ ...CENTER, setupDone: ['center'] }), { onToday: false });
         await flush();
         first(el).dispatchEvent(new CustomEvent('openfile'));
@@ -1442,13 +1439,14 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         // As the holders answer: the reload with all four marked comes first, the first setup gone before its save is answered.
         other.data = { ...other.data, center: { ...other.data.center, setupDone: ['center', 'ageGroups', 'rooms', 'teachers'] } };
         await flush();
+        await flush(); // drawn on Today, where it opens, before the frame turns to Coverage
         expect([first(other), q(other, '.title').textContent, other.shadowRoot.activeElement === q(other, '.title')]).toEqual([null, 'Coverage', true]);
     });
 
-    test('SETUP-180 a center with rooms and teachers that never marked anything opens as before', async () => {
+    test('SETUP-180 SHOW-638 a center with rooms and teachers that never marked anything opens as any set-up center does, on Today', async () => {
         const el = await render(undefined, { onToday: false });
         await flush();
-        expect([first(el), Boolean(view(el))]).toEqual([null, true]);
+        expect([first(el), Boolean(el.shadowRoot.querySelector('c-kvell-home'))]).toEqual([null, true]);
     });
 
     test('SETUP-180 a location the first setup started, its records complete, opens on the first setup again after a reload', async () => {
@@ -1457,10 +1455,10 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect([Boolean(first(el)), q(el, '.main')]).toEqual([true, null]);
     });
 
-    test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, opens on Coverage, never the first setup', async () => {
+    test('SETUP-180 a center partly marked under the old Mark done, with rooms, teachers and schedules, opens on Today, never the first setup', async () => {
         const el = await render({ ...smallCenter(), center: { ...smallCenter().center, id: 'ctr', setupDone: ['center', 'rooms'] } }, { onToday: false });
         await flush();
-        expect([first(el), q(el, '.title').textContent]).toEqual([null, 'Coverage']);
+        expect([first(el), q(el, '.title').textContent]).toEqual([null, 'Today']);
     });
 });
 

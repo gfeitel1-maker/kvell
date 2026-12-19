@@ -18,7 +18,7 @@ async function render(data = busy()) {
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
-    // Kvell opens on Coverage (SHOW-240); these start on Today.
+    // Kvell opens on Today (SHOW-638); these choose it again, as from the list of screens.
     el.shadowRoot.querySelector('c-kvell-nav')?.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
     await Promise.resolve();
     el.shadowRoot.activeElement?.blur(); // as Kvell opens, focus on the page itself
@@ -134,12 +134,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             const el = await render();
             await flush();
             // The frame's own watch on the heading card.
-            // Once for Coverage, where Kvell opens (SHOW-240), once for Today, then once a screen.
+            // Once for Today, where Kvell opens (SHOW-638), then once a screen.
             const frames = () => watched.filter((w) => w.tagName === 'C-KVELL-HEADING');
-            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([2, '121px']);
+            expect([frames().length, q(el, '.main').style.getPropertyValue('--kv-head-height')]).toEqual([1, '121px']);
             go(el, 'rooms');
             await flush();
-            expect(frames().length).toBe(3);
+            expect(frames().length).toBe(2);
         } finally {
             global.ResizeObserver = saved;
         }
@@ -150,13 +150,15 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const STICKY = /\{[^}]*position: sticky;[^}]*z-index: 1;/;
         // Every screen's heading card sticks, and what follows it in the column sticks right under it.
         for (const [file, head, under] of [
-            ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side '],
-            ['kvellHome', '.home_framed > .head ', '.home_framed > .right ']
+            ['kvellStyles', '.kv-split > .kv-head ', '.kv-split:has(> .kv-head) > .kv-side ']
         ]) {
             const text = css(file);
             const rule = (sel) => text.slice(text.indexOf(sel), text.indexOf('}', text.indexOf(sel)) + 1);
             expect([file, STICKY.test(rule(head)), UNDER.test(rule(under))]).toEqual([file, true, true]);
         }
+        // Today has no right column (SHOW-630): its heading card sticks over its pictures.
+        const home = css('kvellHome');
+        expect(STICKY.test(home.slice(home.indexOf('.home_framed > .head '), home.indexOf('}', home.indexOf('.home_framed > .head ')) + 1))).toBe(true);
         // Coverage has no right column (D193): its bar runs across the top, the board under it.
         const app = css('kvellApp');
         expect([app.includes('.coverage-page_wide'), app.includes('.coverage-side')]).toEqual([false, false]);
@@ -196,15 +198,12 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(narrow.removeEventListener).toHaveBeenCalled();
     });
 
-    test('SHOW-146 on Today the day at a glance is in the heading card, one line leading to Coverage today (D155)', async () => {
+    test('SHOW-630 SHOW-149 on Today the heading card heads the page, holding no glance: Today\'s own pictures and counts say the day', async () => {
         const el = await render();
         await flush();
         const head = q(el, 'c-kvell-heading');
-        expect([head.lines.map((l) => l.key), q(el, 'c-kvell-home').framed]).toEqual([['rooms'], true]);
-        head.dispatchEvent(new CustomEvent('glance', { detail: { to: 'coverage' } }));
-        await flush();
-        const home = q(el, 'c-kvell-home');
-        expect(home.shadowRoot.activeElement).toBe(home.shadowRoot.querySelector('[data-heading="coverage"]'));
+        expect([head.heading, head.lines, q(el, 'c-kvell-home').framed]).toEqual(['Today', [], true]);
+        expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
     });
 
     test('SHOW-136 the heading card\'s location choice is the frame\'s', async () => {

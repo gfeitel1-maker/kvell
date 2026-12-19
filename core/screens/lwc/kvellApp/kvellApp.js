@@ -96,7 +96,7 @@ function onThePage() {
 export default class KvellApp extends LightningElement {
     // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
     /** @type {State} */
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'day', view: 'rooms', focusRoom: null, target: {} };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
     /** @type {ReturnType<typeof heldDay>['plan'] | undefined} */
     plan;
     /** @type {(Cover & { roomId: Id | null })[]} */
@@ -302,10 +302,9 @@ export default class KvellApp extends LightningElement {
         return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
     }
 
-    /** SHOW-146: on Today the heading card holds the day at a glance (D155: the places fully staffed), leading to Coverage today. */
+    /** No screen's heading card holds a glance now: Today shows the day in pictures and numbers instead (D207, SHOW-630). */
     get headLines() {
-        if (!this.isHome || !this.state.data || !this.state.today) return [];
-        return roundUp({ data: this.state.data, today: this.state.today }).glance;
+        return [];
     }
 
     /**
@@ -474,7 +473,7 @@ export default class KvellApp extends LightningElement {
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
         if (id === this.location && this.isOverview) {
             this.locationsOpen = false;
-            this.show({ screen: 'day' }); // where Kvell opens (SHOW-240)
+            this.show({ screen: 'home' }); // where Kvell opens (SHOW-638)
             return;
         }
         if (id === this.location || this.mustStay(`location:${id}`, label)) {
@@ -513,12 +512,12 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * One chosen there: shown on Coverage, where Kvell opens (SHOW-240), as from the list.
+     * One chosen there: shown on Today, where Kvell opens (SHOW-638), as from the list.
      * @param {CustomEvent<{ id: Id }>} event
      */
     openLocation(event) {
         const { id } = event.detail;
-        if (id === this.location) this.show({ screen: 'day' });
+        if (id === this.location) this.show({ screen: 'home' });
         else this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
     }
 
@@ -1429,7 +1428,7 @@ export default class KvellApp extends LightningElement {
         this.show({ screen: 'setup', startSection: 'file' });
     }
 
-    /** Setting up finished, said by the first setup: Kvell opens on Coverage (SHOW-240). */
+    /** Setting up finished, said by the first setup: its Coverage card opens Coverage (SETUP-180); later openings are on Today (SHOW-638). */
     setupFinished() {
         this.show({ screen: 'day' });
         this.focusNext = 'title';
@@ -1645,7 +1644,7 @@ export default class KvellApp extends LightningElement {
             return;
         }
         // Finished: the holders answer the last save only after its reload, by which time the first
-        // setup has gone, so the frame itself opens Coverage, focus on its title (SHOW-240).
+        // setup has gone, so the frame itself opens Coverage, as the card said, focus on its title (SETUP-180).
         if (this.wasSettingUp) {
             this.wasSettingUp = false;
             // Not on the way to another location, which opens its own frame.

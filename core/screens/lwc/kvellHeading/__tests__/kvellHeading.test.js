@@ -61,7 +61,7 @@ describe('SHOW-149 the heading card: the screen\'s title, its day, the location,
         el.focusLocationButton(); // one location: nothing to focus, nothing breaks
     });
 
-    test('SHOW-146 on Today the day at a glance: a line with a group is a link that leads to it, one without is words', async () => {
+    test('a heading card given lines of a glance: a line with a group is a link that leads to it, one without is words', async () => {
         const el = render({ heading: 'Today', lines: [
             { key: 'places', text: '29 of 31 fully staffed', sub: 'Rooms and special programs', label: '29 of 31 fully staffed, rooms and special programs', to: 'coverage' },
             { key: 'covering', text: '0 teachers covering', sub: '' }

@@ -188,7 +188,7 @@ async function recordAbsence(teacher) {
 }
 
 async function coverRooms(way) {
-    // ROUTE=today goes by Today's list; otherwise the admin follows the way on that Time off offered.
+    // ROUTE=today goes by Today's striped squares; otherwise the admin follows the way on that Time off offered.
     if (!way || process.env.ROUTE === 'today') return coverFromToday();
     const wayOn = `return [...sr('c-kvell-leave').querySelectorAll('button')].find(b=>say(b)===${JSON.stringify(way)})`;
     try {
@@ -203,7 +203,7 @@ async function coverRooms(way) {
     const seen = await js(`const vw=innerWidth; const all=deep(document,'button.seg[data-assign="true"]'); const segs=all.filter(b=>{const r=b.getBoundingClientRect(); return r.width>0 && r.left>=0 && r.right<=vw;}); return { visible: segs.length, all: all.length, below: segs.length ? segs[0].getBoundingClientRect().top > innerHeight : null }`);
     run.notes.push(`Coverage opened with ${seen.visible} of ${seen.all} short stretches in view.`);
     if (!seen.visible) {
-        gap('Coverage', `No short stretch is in view when Coverage opens (${seen.all} are off to the side); a mouse user sees no "go to the rooms short" (that button shows only to the keyboard), so the admin goes back to Today's list.`);
+        gap('Coverage', `No short stretch is in view when Coverage opens (${seen.all} are off to the side); a mouse user sees no "go to the rooms short" (that button shows only to the keyboard), so the admin goes back to Today.`);
         return coverFromToday();
     }
     if (seen.below) gap('Coverage', 'The first short stretch in view is below the fold; the admin scrolls down to find it.');
@@ -215,11 +215,11 @@ async function coverRooms(way) {
 async function coverFromToday() {
     await click('Today in the screens list', `return navButton('Today')`);
     await shot('today-after-absence');
-    const listed = await js(`const g=sr('c-kvell-home').querySelector('[data-group=coverage]'); return g ? [...g.querySelectorAll('button.kv-row')].map(say) : []`);
-    run.notes.push(`Today listed ${listed.length} room(s) short after the absence.`);
+    // Today shows a square per room, striped when short (SHOW-631); choosing one opens its pop-up on Coverage.
+    const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.square.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
+    run.notes.push(`Today showed ${listed.length} room(s) short after the absence.`);
     if (!listed.length) return;
-    await click('the first short room on Today', `return sr('c-kvell-home').querySelector('[data-group=coverage] button.kv-row')`);
-    await click('Assign cover', `return [...sr('c-kvell-home').querySelectorAll('button[data-action=assign]')].find(b=>b.getClientRects().length && b.getBoundingClientRect().width>0)`);
+    await click('the first striped room on Today', `return sr('c-kvell-home').querySelector('button.square.kv-mark-under')`);
     return coverLoop();
 }
 

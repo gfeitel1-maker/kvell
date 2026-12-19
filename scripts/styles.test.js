@@ -388,7 +388,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     test('SHOW-189 a count beside a title is one look: "Title · N", quiet and regular, by the shared kv-title-count', () => {
         expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
-        expect(html('kvellHome').match(/class="kv-title-count"/g)).toHaveLength(2);
+        // Today has no titled lists to count (D207): its counts are its tiles' own numbers (SHOW-634).
+        expect(html('kvellHome')).not.toContain('kv-title-count');
         expect(html('kvellHistory')).toMatch(/class="kv-title-count"> · \{countLabel\}/);
         expect(html('kvellRooms').match(/<span class="kv-title-count">· \{(group|summary)\.count\}<\/span>/g)).toHaveLength(2);
         // No title in any screen writes its count in the title's own look ("Rooms · 4" all bold).
@@ -703,8 +704,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
     const UNDER_TOP = 'top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));';
 
     test.each([
-        ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side'],
-        ['kvellHome', '.home_framed > .right']
+        ['kvellStyles', '.kv-split:has(> .kv-head) > .kv-side']
     ])('SHOW-167 %s: %s is capped to the window under the card and scrolls on its own', (file, sel) => {
         const own = rule(read(file), sel);
         expect([own.includes(UNDER_TOP), own.includes(UNDER_MAX)]).toEqual([true, true]);
@@ -723,10 +723,8 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
         expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
-        // Today's actions column is one of them only while framed (wider than 900px).
-        const home = fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.js'), 'utf8');
-        expect(home).toContain("return `right${this.framed ? ' kv-scrolls' : ''}`;");
-        expect(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8')).toContain('<aside class={rightClass}');
+        // Today has no column under its heading card (D207, SHOW-630): the page itself scrolls.
+        expect(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8')).not.toMatch(/<aside|rightClass|kv-scrolls/);
     });
 
     test('SHOW-167 nothing unpins the column or the heading card: not something open, not a tall column', () => {
@@ -752,8 +750,8 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const html = fs.readFileSync(file, 'utf8');
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
-        expect(pinned.sort()).toEqual(['kvellHome', 'kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
-        for (const c of pinned.filter((n) => n !== 'kvellHome')) {
+        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers']);
+        for (const c of pinned) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
     });

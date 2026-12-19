@@ -66,7 +66,7 @@
                 <p class="loading kv-card kv-surface kv-notice page-main" role="status">Loading…</p>
             </div>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} data={data} today={today} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate}>
+                <c-kvell-home lwc:if={isHome} data={data} today={today} now={nowClock} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate}>
                     <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} lines={headLines} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onglance={headGlance} onquery={typed}></c-kvell-heading>
                 </c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,

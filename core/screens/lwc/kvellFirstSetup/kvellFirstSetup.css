@@ -437,7 +437,7 @@
     }
 }
 
-/* ---------- a phone (SHOW-240): two cards across ---------- */
+/* ---------- a phone (SHOW-638): two cards across ---------- */
 @media (max-width: 599.98px) {
     .setup {
         padding: var(--kv-space-3);

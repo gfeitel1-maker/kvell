@@ -50,7 +50,7 @@ async function ax(name) {
 }
 const STEPS = [
   ['01-today', `nav('Today')`],
-  ['01b-today-message', `nav('Today'); await wait(400); deep(document,'c-kvell-home')[0].shadowRoot.querySelector('[data-group=messages] button.kv-row, [data-group=messages] [data-action=review]').click()`],
+  ['01b-today-person', `nav('Today'); await wait(400); deep(document,'c-kvell-home')[0].shadowRoot.querySelector('button.who').click()`],
   ['02-coverage-rooms', `nav('Coverage'); await wait(300); view('rooms')`],
   ['03-assign-cover', `const dv=deep(document,'c-kvell-daily-view')[0].shadowRoot; [...dv.querySelectorAll('button')].find(b=>/under/i.test(b.getAttribute('aria-label')||'')).click()`],
   ['04-coverage-teachers', `view('teachers')`],

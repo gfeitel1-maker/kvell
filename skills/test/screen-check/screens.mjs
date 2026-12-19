@@ -4,22 +4,20 @@
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
 // middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
 // person's card on a phone), that panel is what is scrolled.
-// Kvell opens on Coverage (SHOW-240): Today is chosen first.
+// Kvell opens on Today (SHOW-638); Today is chosen again first, which changes nothing.
 const today = `nav('Today'); await settle();`;
-const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button[data-id]')].find((b) => b.textContent.includes('Eden Cedarline')).click(); await settle();`;
-const edenPhone = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('[data-item]')].find((d) => d.textContent.includes('Eden Cedarline')).querySelector('[data-action=stand-in]').click(); await settle();`;
+// Eden's "out today" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button.who')].find((b) => b.getAttribute('aria-label').includes('Eden Cedarline')).click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
 export const SCREENS = [
     { name: 'today', wide: today, phone: today },
-    // SHOW-161: the stand-in list, every group open; on a phone its top picture starts at the list.
-    { name: 'today-stand-in', wide: `${eden} ${allOfThem}`, phone: `${edenPhone} ${allOfThem}`,
-        phoneTop: `return Math.round(sr('c-kvell-stand-in').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
+    // SHOW-161, SHOW-633: the person's pop-up with the stand-in list, every group open; on a phone it fills the screen.
+    { name: 'today-stand-in', wide: `${eden} ${allOfThem}` },
     // R40, SHOW-177: a split-shift teacher out all day, in the split-shift center, whose whole day nobody can
-    // take: one list for each shift, under the day's heading (kvellStandInDay's h3).
-    { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}`, phone: `${edenPhone.replace('Eden Cedarline', 'Ira Sorrelby')}`,
-        phoneTop: `return Math.round(sr('c-kvell-stand-in-day').querySelector('h3').getBoundingClientRect().top + scrollY - 100);` },
+    // take: one list for each shift, under the day's heading (kvellStandInDay's h3), in their pop-up.
+    { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
     // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.

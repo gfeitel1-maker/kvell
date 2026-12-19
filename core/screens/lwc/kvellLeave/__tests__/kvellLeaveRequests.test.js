@@ -413,7 +413,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
 });
 
 describe('opened for a request or a teacher', () => {
-    test('SHOW-17 LEAVE-77 a request opened from the home is chosen under the tab holding it, whatever was showing', async () => {
+    test('LEAVE-77 a request opened from another screen is chosen under the tab holding it, whatever was showing', async () => {
         const el = render();
         await showAbsences(el);
         el.requestId = 'rq-3';
