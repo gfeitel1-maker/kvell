@@ -130,7 +130,8 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(plannedOnce(asked)).toBe(true);
         expect(dates(asked).filter((d) => d !== MONDAY)).toEqual([]);
         expect(workedOnce()).toBe(true);
-        // Inside the rules too, only the day shown, and only for the records the save brought.
-        expect([...new Set(mockWorked.map((w) => w.date))].filter((d) => d !== MONDAY)).toEqual([]);
+        // Inside the rules too, only the days shown, and only for the records the save brought: the counts'
+        // today, and the usual-rooms board's usual week, which it starts on (ROOMS-715, D215).
+        expect([...new Set(mockWorked.map((w) => w.date))].sort()).toEqual([MONDAY, '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
     });
 });

@@ -1,34 +1,33 @@
 @import 'c/kvellStyles';
 
 /*
- * The center's message wording, inside Setup's Messages card (no card of its own): two headed lists of
- * rows, then the one open editor in an inner box under them (D79: details open in place, below what
- * opened them, as Setup has no side panel of its own). The preview reads as To send's text does.
+ * Setup's Messages section (D116, D226): one card in the middle holding Setup's settings (put in through
+ * the slot) and the two headed lists of rows, and the one wording chosen opened in the side panel beside
+ * it (kv-split, kv-side, kv-panel, kv-panel-card), as a chosen thing opens on every screen (SHOW-761).
+ * With nothing chosen there is no side panel and the card takes the width. The preview reads as To
+ * send's text does.
  */
-.wording {
+.lists {
     display: grid;
-    gap: var(--kv-space-4);
-    margin-top: var(--kv-space-4);
+    gap: var(--kv-space-3);
+    min-width: 0;
+    padding: var(--kv-space-4);
 }
 
 .wording-part {
     display: grid;
     gap: var(--kv-space-1);
+    margin-top: var(--kv-space-3);
 }
 
-/* Its heads sit on Setup's card's own padding, in line with the lines under them. */
-.wording-part .kv-list-head {
+/* Its heads sit on the card's own padding, in line with the lines under them. */
+.wording-part .kv-group-head {
     padding-left: 0;
     padding-right: 0;
 }
 
 .intro {
     margin: 0 0 var(--kv-space-2);
-}
-
-.editor {
-    display: grid;
-    gap: var(--kv-space-3);
 }
 
 /* The chips' line is a label like any field's, quiet. */

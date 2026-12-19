@@ -767,6 +767,54 @@ input[type='radio'] {
 }
 
 /*
+ * A day mark (D215, ROOMS-717; D227 for Setup's open days, SHOW-762): one day, filled when it is chosen
+ * and unfilled when not, the way the board's staffing dots are filled (D184), in their deep blue; never a
+ * tick or a check box. A button says it with aria-pressed; a mark only shown, with day-mark_filled. The
+ * usual-rooms board's and Setup's open days are the same marks, in a row (day-marks).
+ */
+.day-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--kv-control);
+    min-height: var(--kv-control);
+    box-sizing: border-box;
+    padding: 0 var(--kv-space-1);
+    border: 1px solid var(--kv-blue-deep);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-blue-deep);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+button.day-mark {
+    cursor: pointer;
+}
+button.day-mark:hover {
+    background-color: var(--kv-grey);
+}
+.day-mark[aria-pressed='true'],
+.day-mark_filled,
+button.day-mark[aria-pressed='true']:hover {
+    background-color: var(--kv-blue-deep);
+    color: var(--kv-white);
+}
+.day-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+/* With motion turned off, a day mark fills at once (as the board's do, D215). */
+@media (prefers-reduced-motion: reduce) {
+    .day-mark {
+        transition: none;
+    }
+}
+
+/*
  * One drawn icon (D193, D194), a span beside words or alone in a button that is named: 1em, painted
  * in the words' colour through its mask; a screen reader is told nothing (aria-hidden on the span).
  */
@@ -1169,9 +1217,8 @@ input[type='radio'] {
 /*
  * D224: the heading is the section title (its words and weight in ink, never a blue link) with one arrow
  * after it, pointing right while folded and down while open (aria-expanded), drawn with empty alt text.
- * A heading that can't fold is the plain title, with no button and no arrow. The teacher card's headings
- * (kvellTeacherCard) still carry kv-link kv-link_forward and keep the arrow while held open: TEACH-660 says
- * the D224 look already, and the card follows in the D224 PR.
+ * A heading that can't fold is the plain title, with no button and no arrow: the teacher card's (kvellTeacherCard)
+ * while a section is held open (TEACH-660), the Rooms screen's lists (ROOMS-740).
  */
 .kv-fold-head {
     display: inline-flex;

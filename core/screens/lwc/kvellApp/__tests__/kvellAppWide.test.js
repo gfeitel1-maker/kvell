@@ -48,7 +48,8 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
             ['teachers', 'c-kvell-teachers', 'Teachers', ''],
             ['leave', 'c-kvell-leave', 'Time off', ''],
             ['tosend', 'c-kvell-to-send', 'To send', ''],
-            ['setup', 'c-kvell-setup', 'Setup', '']
+            // D226: Setup's top bar, its sections the tabs in it (SHOW-760).
+            ['setup', '.setup-page > .screen-head', 'Setup', '']
         ];
         for (const [screen, holder, title, day] of screens) {
             go(el, screen);
@@ -70,7 +71,7 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         const home = q(el, 'c-kvell-home');
         const homeHead = home.shadowRoot.querySelector('.home > .head');
         expect([home.shadowRoot.querySelector('.home').firstElementChild, Boolean(homeHead.querySelector('slot[name="head"]')), home.shadowRoot.querySelector('aside[aria-label="Actions"] slot')]).toEqual([homeHead, true, null]);
-        for (const [screen, tag] of [['rooms', 'c-kvell-rooms'], ['teachers', 'c-kvell-teachers'], ['leave', 'c-kvell-leave'], ['tosend', 'c-kvell-to-send'], ['calendar', 'c-kvell-school-year'], ['setup', 'c-kvell-setup']]) {
+        for (const [screen, tag] of [['rooms', 'c-kvell-rooms'], ['teachers', 'c-kvell-teachers'], ['leave', 'c-kvell-leave'], ['tosend', 'c-kvell-to-send'], ['calendar', 'c-kvell-school-year']]) {
             go(el, screen);
             await flush();
             const root = q(el, tag).shadowRoot;
@@ -81,6 +82,9 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         go(el, 'day');
         await flush();
         expect(q(el, '.coverage-page').firstElementChild.className).toBe('coverage-head');
+        go(el, 'setup');
+        await flush();
+        expect(q(el, '.setup-page').firstElementChild.className).toBe('screen-head');
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
         expect(q(el, '.page_wide').firstElementChild.className).toBe('page-head');
@@ -358,5 +362,109 @@ describe('SHOW-633 a person\'s pop-up on Today is modal over the whole frame, as
         await flush();
         expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
         expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('This week');
+    });
+});
+
+describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar, as Coverage\'s Day, Week and Month are', () => {
+    const tabs = (el) => qq(el, '[role="tab"][data-section]');
+    const opened = async (wide = true) => {
+        mockWide(wide);
+        const el = await render();
+        go(el, 'setup');
+        await flush();
+        return el;
+    };
+
+    test('wide, the tabs sit in the top bar after the title: short names, full names read, the chosen one selected and the only one reached by Tab', async () => {
+        const el = await opened();
+        const list = q(el, '.setup-page > .screen-head c-kvell-heading > [slot="start"].kv-tabs[role="tablist"]');
+        expect([Boolean(list), list.getAttribute('aria-label'), q(el, '.setup-page > .view-bar')]).toEqual([true, 'Setup sections', null]);
+        expect(tabs(el).map((t) => t.textContent)).toEqual(['The center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
+        expect(tabs(el).map((t) => [t.className, t.getAttribute('aria-label'), t.getAttribute('aria-selected'), t.tabIndex]).slice(0, 3)).toEqual([
+            ['kv-tab kv-focus', 'The center', 'true', 0],
+            ['kv-tab kv-focus', 'Words', 'false', -1],
+            ['kv-tab kv-focus', 'Absence reasons', 'false', -1]
+        ]);
+        // The section shown is the tab panel the tabs control.
+        expect(q(el, '#setup-view, [id^="setup-view"]').getAttribute('role')).toBe('tabpanel');
+    });
+
+    test('a press opens the section; the arrow keys, Home and End move between them and open each, as Coverage\'s views do', async () => {
+        const el = await opened();
+        const setup = () => q(el, 'c-kvell-setup').shadowRoot;
+        const selected = () => tabs(el).find((t) => t.getAttribute('aria-selected') === 'true').dataset.section;
+        tabs(el)[3].click();
+        await flush();
+        expect([selected(), setup().querySelector('.form h2').textContent]).toEqual(['special', 'Special days']);
+        const key = async (k) => {
+            q(el, '[role="tab"][aria-selected="true"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+            await flush();
+        };
+        await key('ArrowRight');
+        expect([selected(), el.shadowRoot.activeElement?.dataset.section]).toEqual(['channels', 'channels']);
+        await key('ArrowLeft');
+        await key('ArrowLeft');
+        expect(selected()).toBe('reasons');
+        await key('End');
+        expect([selected(), Boolean(setup().querySelector('c-kvell-history'))]).toEqual(['history', true]);
+        await key('ArrowRight');
+        expect(selected()).toBe('center');
+        await key('Home');
+        expect(selected()).toBe('center');
+    });
+
+    test('SETUP-7 a section holding a change not saved yet says so on its tab, in the house tag, and in its name', async () => {
+        const el = await opened();
+        const name = q(el, 'c-kvell-setup').shadowRoot.querySelector('[data-field="name"]');
+        name.value = ' ';
+        name.dispatchEvent(new CustomEvent('input'));
+        name.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await flush(); // Setup tells the frame, which draws its tabs again
+        const center = tabs(el)[0];
+        expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'The center, Not saved yet', null]);
+    });
+
+    test('where the bar has no room they move under it; a wider window, once it has settled and no tab has focus, tries the bar again', async () => {
+        jest.useFakeTimers();
+        let tight = true;
+        const scroll = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' && tight ? 900 : 0; });
+        const client = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' ? 800 : 0; });
+        try {
+            const el = await opened();
+            await flush();
+            const where = () => [Boolean(q(el, '[slot="start"].kv-tabs')), Boolean(q(el, '.setup-page > .view-bar .kv-tabs'))];
+            expect(where()).toEqual([false, true]);
+            tight = false;
+            const resize = async (width) => {
+                window.innerWidth = width;
+                window.dispatchEvent(new Event('resize'));
+                window.dispatchEvent(new Event('resize'));
+                await flush();
+                expect(where()).toEqual([false, true]); // never on each step of a drag
+                jest.advanceTimersByTime(200);
+                await flush();
+            };
+            // A tab with focus keeps them where they are.
+            q(el, '.view-bar [role="tab"][aria-selected="true"]').focus();
+            await resize(window.innerWidth + 100);
+            expect(where()).toEqual([false, true]);
+            el.shadowRoot.activeElement.blur();
+            // The same width: nothing tried again.
+            await resize(window.innerWidth);
+            expect(where()).toEqual([false, true]);
+            await resize(window.innerWidth + 100);
+            expect(where()).toEqual([true, false]);
+        } finally {
+            scroll.mockRestore();
+            client.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
+    test('at 900px and narrower the tabs sit on the line under the bar, as Coverage\'s views do there', async () => {
+        const el = await opened(false);
+        expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);
+        expect(tabs(el)).toHaveLength(9);
     });
 });

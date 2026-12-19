@@ -957,7 +957,7 @@ describe('the usual schedule', () => {
         });
         const el = render(data);
         await choose(el, 't-ana');
-        expect($(el, '[data-panel="schedule"] .kv-fold-head').textContent).toBe('Usual schedule');
+        expect($(el, '[data-panel="schedule"] .kv-fold-head').textContent).toBe('Schedule');
         expect($$(el, '.day').map((d) => d.querySelector('.day-name').textContent)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
         expect(blocksOn(el, 1)).toEqual([
             ['7:00 AM to 9:00 AM', 'Planning time', ''],
@@ -1796,9 +1796,9 @@ describe('the editor beside the list (round 1 review)', () => {
         await choose(el, 't-ben');
         const heading = panel(el, 'details').querySelector('h2');
         expect([withCard(el).focused(), heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
-        // The panel header (U7): the name, their role under it (TEACH-660), "Open their week ›" as a link, and Close at the right.
+        // The panel header (U7): the name, their role under it (TEACH-660), and Close at the right; their week is a section (D224).
         expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
-        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Assistant'], ['A', 'Open their week']]);
+        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Assistant']]);
         expect([heading.className, $(el, '[data-action="close"]').getAttribute('aria-label')]).toEqual(['kv-panel-title kv-focus', 'Close Ben Sample']);
         el.query = 'ana';
         await flush();

@@ -258,13 +258,35 @@ button.column-head:hover {
 .card-days {
     display: flex;
     gap: 2px;
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    color: var(--kv-line);
 }
 
-.day_on {
-    color: var(--kv-blue-deep);
+/*
+ * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
+ * when its day is chosen or covered. Here only its two board sizes: a card's marks are small and share its width.
+ */
+/* "Every day" is a day mark too, as wide as its words. */
+.day-mark_wide {
+    padding: 0 var(--kv-space-2);
+}
+
+.day-mark_small {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--kv-target);
+    border-radius: var(--kv-radius-mark);
+    font-size: var(--kv-text-xs);
+}
+
+/* The move's days: the label, the marks in a row, and what stays behind under them. */
+.ask-days {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* ROOMS-715: on every day, the days a room is short, on its own line under its name. */
+.short-line {
+    flex-basis: 100%;
+    font-size: var(--kv-text-xs);
 }
 
 .card-move {
@@ -290,32 +312,6 @@ button.column-head:hover {
     pointer-events: none;
     box-shadow: var(--kv-shadow-overlay);
     cursor: grabbing;
-}
-
-/*
- * ROOMS-712: the teacher's card, in place beside theirs, raised over the board; the card is its own surface,
- * and scrolls within the window's height. Its status line, when it says something, sits on it above the card.
- */
-.peek-pop {
-    position: fixed;
-    z-index: 101;
-    display: grid;
-    width: var(--kv-panel-width);
-    max-height: calc(100vh - var(--kv-space-5));
-    overflow-y: auto;
-    box-sizing: border-box;
-    border-radius: var(--kv-radius);
-    background: var(--kv-white);
-    box-shadow: var(--kv-shadow-overlay);
-}
-
-.peek-pop[hidden] {
-    display: none;
-}
-
-.peek-status {
-    margin: 0;
-    padding: var(--kv-space-3) var(--kv-space-4) 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -33,7 +33,7 @@ async function type(el, field, value) {
 afterEach(resetPage);
 
 describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and a preview; changes save themselves', () => {
-    test('MSG-502 each kind is listed with its first line; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
+    test('MSG-502 each kind is listed with its first line, its fill-in fields as written; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
         const { el } = setUp();
         await flush();
         const rows = $$(el, '[data-list="kinds"] .kv-row');
@@ -46,8 +46,12 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
             'Time off approvedYour time off on {Dates} is approved.',
             "Time off not approvedYour time off on {Dates} can't be approved. Please talk to {Center contact}."
         ]);
+        // SHOW-761: nothing chosen, the card takes the width; no side panel.
+        expect([$(el, '.wording').className, $(el, '.kv-side')]).toEqual(['wording', null]);
         rows[0].click();
         await flush();
+        // SHOW-761: chosen, its wording opens in the shared side panel beside the card, its row marked chosen.
+        expect([$(el, '.wording').className, Boolean($(el, '.wording > .kv-side > aside.kv-panel.kv-panel-open > .kv-panel-card.editor'))]).toEqual(['wording kv-split', true]);
         expect(text(el, '[data-editor-title]')).toBe('A change to a day');
         expect(text(el, '.kv-panel-kind')).toBe("Kvell's wording");
         expect($(el, '[data-field="body"]').value).toBe(KVELL_WORDING.change.body);

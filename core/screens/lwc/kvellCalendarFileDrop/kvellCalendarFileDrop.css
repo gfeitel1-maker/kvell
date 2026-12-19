@@ -1,8 +1,9 @@
 @import 'c/kvellStyles';
 
 /*
- * The school's calendar, dropped in (D112): the card on the Calendar that takes a file, reads it and
- * lists what it holds to check before its days are added. The Calendar's work column lays it out.
+ * The school's calendar, dropped in (D112): the box on the Calendar that takes a file, in the right
+ * column's action card (D217), and the card atop the middle that lists what the file holds to check
+ * before its days are added. The Calendar lays out both.
  */
 :host {
     display: block;
@@ -24,6 +25,11 @@
 /* Once a calendar is in, the box is one slim line, so the year takes the space. */
 .import_small .import-body {
     padding: var(--kv-space-2);
+}
+
+/* D217: in the right column's action card, under "Add special program": the card's own padding holds it. */
+.import_panel .import-body {
+    padding: 0;
 }
 
 /*

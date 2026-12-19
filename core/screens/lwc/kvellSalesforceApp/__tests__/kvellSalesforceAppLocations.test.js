@@ -849,7 +849,8 @@ describe('who can open this location', () => {
     beforeEach(() => whoCanOpen.mockImplementation(async ({ locationId }) => door.whoCanOpen(locationId)));
     const start = async (el) => {
         await openScreen(el, 'setup');
-        const section = setup(el).querySelector('[data-section="whoOpens"]');
+        // D226: Setup's sections are tabs in the frame's top bar.
+        const section = inApp(el, '[role="tab"][data-section="whoOpens"]');
         section?.click();
         await settle(4);
         return section;
@@ -960,7 +961,7 @@ describe('who can open this location', () => {
         expect(who(el).querySelector('[role="alert"]').textContent).toBe("Who can open it couldn't be read again. Open this section again to see it.");
         expect([who(el).querySelector('[role="status"]').textContent, people(el)]).toEqual(['Saved.', []]);
         // Opened again, the list is read, the change in it.
-        setup(el).querySelector('[data-section="words"]').click();
+        inApp(el, '[role="tab"][data-section="words"]').click();
         await settle(4);
         await start(el);
         expect(people(el).find(([id]) => id === 'u3')).toEqual(['u3', true, false]);
@@ -1047,10 +1048,10 @@ describe('who can open this location', () => {
         who(el).querySelector('[data-action="open-to-everyone"]').click();
         await settle(30);
         expect(who(el).querySelector('[role="status"]').textContent).toBe('Saved.');
-        expect(setup(el).querySelector('[data-section="whoOpens"]')).not.toBeNull();
-        setup(el).querySelector('[data-section="words"]').click();
+        expect(inApp(el, '[role="tab"][data-section="whoOpens"]')).not.toBeNull();
+        inApp(el, '[role="tab"][data-section="words"]').click();
         await settle(4);
-        expect(setup(el).querySelector('[data-section="whoOpens"]')).toBeNull();
+        expect(inApp(el, '[role="tab"][data-section="whoOpens"]')).toBeNull();
     });
 
     test('SETUP-100 with one location, every Kvell admin\'s, there is none of it', async () => {

@@ -18,6 +18,8 @@ import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker
  * @typedef {{ name: string, text?: string, sheets?: Sheet[] }} DroppedFile a file dropped in: its text (.ics) or its sheets (.xlsx, .csv)
  * @typedef {{ file: DroppedFile, edits?: Record<string, Edit>, ticks?: Record<string, boolean> }} HeldFile
  *   a file read and not added, held while the admin is away, with their changes to it
+ * @typedef {{ file: DroppedFile | null, edits: Record<string, Edit>, ticks: Record<string, boolean>, problem: string,
+ *   focus: string | null }} Carried what the part holds as it moves (D217): its file, the admin's changes, a refusal, where focus goes
  * @typedef {{ key: string, name: string, when: string, times: string, kind: Kind, time: TimeText | null, edited: boolean,
  *   problem: string | null, guess: string, facts: string, adds: DateText[], records: DayRecord[], group?: 'new' | 'changed' | 'gone',
  *   was?: string, removes?: Id[], markKey?: string, ticked?: boolean, ready?: boolean }} PlanRow
@@ -102,12 +104,17 @@ function holdsEvents(data, saves) {
  *
  * Inputs: `data` (the Calendar's records), `from` and `to` (the school year shown, "YYYY-MM-DD"),
  * `year` (by the year its September is in), `saved` { token, ok, error }: the answer to a change
- * sent with a token; only this part's own tokens are settled here.
+ * sent with a token; only this part's own tokens are settled here; `place`: 'panel' in the right
+ * column's action card, where the box sits with no card of its own (D217); `carried`: what the part
+ * held where it was drawn before (`handOver()`), taken as it is drawn again.
  * Events: `save` { change }: { type: 'saveRecords', fromFile: true, changes, token } (the file's days);
  * `status` { status, ifShowing }: words for the Calendar's one status line, put there only while it
- * still says `ifShowing` when that is given; `focusyear`: focus goes to the year's title.
+ * still says `ifShowing` when that is given; `focusyear`: focus goes to the year's title; `listed`
+ * { listed }: a list read is shown, or gone (never while a file is being read), so the Calendar
+ * draws the part where it goes: the box in the right column, the list atop the middle (D217).
  * Methods: `stopAsking()` (the year moved: no "Add N days?" stays open); `sent`, the saves sent and
- * not yet answered (the days being added, which the special-day editor checks against).
+ * not yet answered (the days being added, which the special-day editor checks against);
+ * `handOver()`, what this part holds, for the part drawn in its new place.
  *
  * A file read and not added is held while the admin is away (SETUP-43, SHOW-134) and comes back
  * here; the Calendar says so in its status line when it is shown again.
@@ -139,6 +146,14 @@ export default class KvellCalendarFileDrop extends LightningElement {
     dragDepth = 0; // drag enters less leaves over the card: Safari gives no reliable relatedTarget on drag events
     /** @type {string | null} */
     focusAfter = null;
+    /** @type {string | undefined} */
+    @api place;
+    /** @type {Carried | undefined} */
+    @api carried;
+    listedShown = false; // whether the Calendar was last told a list is shown (`listed`)
+    /** @type {string | null} */
+    movedFocus = null; // where focus went as the list came or went, for the part drawn in its new place
+    handedOver = false; // moving: what this part holds goes on in the new place, not held for the tab
 
     /** The answer to the file's days: added once the reloaded records hold them (SETUP-48). */
     @api
@@ -172,6 +187,17 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
     connectedCallback() {
+        // D217: drawn again in its new place, it carries on with what the part before held.
+        if (this.carried) {
+            const c = this.carried;
+            this.file = c.file;
+            this.edits = c.edits;
+            this.ticks = c.ticks;
+            this.fileProblem = c.problem;
+            this.focusAfter = c.focus;
+            this.listedShown = Boolean(c.file);
+            return;
+        }
         // What disconnectedCallback keeps under FILE_KEY.
         const held = /** @type {{ draft: HeldFile } | null | undefined} */ (kept(FILE_KEY));
         if (!held) return;
@@ -189,17 +215,37 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.saves = NO_SAVES;
         // A school-calendar file read and not yet added is held too, for when the admin comes back
         // (SETUP-43, SHOW-134); never while its days are being added.
+        if (this.handedOver) return;
         if (this.file && !adding) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits, ticks: this.ticks }, baseline: {} });
         else letGo(FILE_KEY);
     }
 
     renderedCallback() {
+        const focus = this.focusAfter;
         if (this.focusAfter) {
             // A screen with its own shadow root (not light DOM), so it has a template.
             const target = /** @type {HTMLElement | null} */ (/** @type {NonNullable<typeof this.template>} */ (this.template).querySelector(this.focusAfter));
             this.focusAfter = null;
             if (target) target.focus();
         }
+        // D217: a list shown or gone moves the part (the box in the right column, the list atop the
+        // middle); never while a file is being read, so its read finishes where it started.
+        if (!this.readingName && this.hasFile !== this.listedShown) {
+            this.listedShown = this.hasFile;
+            this.movedFocus = focus;
+            this.dispatchEvent(new CustomEvent('listed', { detail: { listed: this.hasFile } }));
+        }
+    }
+
+    /**
+     * D217: what this part holds, for the part drawn in its new place, which takes it on (`carried`);
+     * this one, going, holds nothing for the tab.
+     * @returns {Carried}
+     */
+    @api
+    handOver() {
+        this.handedOver = true;
+        return { file: this.file, edits: this.edits, ticks: this.ticks, problem: this.fileProblem, focus: this.movedFocus };
     }
 
     /**
@@ -277,7 +323,9 @@ export default class KvellCalendarFileDrop extends LightningElement {
     }
 
     get importClass() {
-        return `kv-card kv-surface import${this.compactDrop && !this.file ? ' import_small' : ''}`;
+        // D217: in the right column's action card the box has no card of its own.
+        const card = this.place === 'panel' ? 'import import_panel' : 'kv-card kv-surface import';
+        return `${card}${this.compactDrop && !this.file ? ' import_small' : ''}`;
     }
 
     /** A file held over the list: it would replace the list, so the card says so while it is there. */
