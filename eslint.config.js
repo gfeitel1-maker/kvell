@@ -3,7 +3,7 @@ const globals = require('globals');
 const babelParser = require('@babel/eslint-parser');
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', 'cloudflare/trial/public/**', 'cloudflare/trial/.wrangler/**', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**'] },
     js.configs.recommended,
     {
         files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
