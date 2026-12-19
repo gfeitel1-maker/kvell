@@ -42,6 +42,7 @@
             "Open_Weekdays__c": {"type": "choices", "values": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]},
             "Setup_Done__c": {"type": "text", "length": 255},
             "Teachers_Email__c": {"type": "yesNo"},
+            "Form_Off__c": {"type": "yesNo"},
             "Tell_Room__c": {"type": "yesNo"},
             "Tell_Teacher__c": {"type": "yesNo"},
             "Time_Zone__c": {"type": "text", "length": 60},

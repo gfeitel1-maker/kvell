@@ -108,6 +108,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Center__c.Form_Off__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Center__c.Teachers_Email__c</field>
         <readable>true</readable>
     </fieldPermissions>

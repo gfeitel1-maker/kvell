@@ -88,6 +88,8 @@ export interface Center {
     tellTeacher?: boolean;
     /** LEAVE-82: Kvell's email address takes requests from teachers' own addresses; off by default. */
     teachersEmail?: boolean;
+    /** FORM-24: the teacher form takes no requests here; off by default. */
+    formOff?: boolean;
 }
 
 /** R45: a week numbered on the calendar ("This is week 2"): the week's Monday and its number. */
@@ -379,7 +381,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'tellRoom' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut' | 'centerContact' | 'tellTeacher' | 'teachersEmail'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'tellRoom' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut' | 'centerContact' | 'tellTeacher' | 'teachersEmail' | 'formOff'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -398,6 +400,7 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     centerContact: string | null;
     tellTeacher: boolean;
     teachersEmail: boolean;
+    formOff: boolean;
     specialDays: SpecialDayRead[];
 };
 

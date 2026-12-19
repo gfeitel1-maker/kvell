@@ -133,3 +133,19 @@ describe('SETUP-188 D199 teachers emailing requests, set under Kvell\'s email ad
         expect($(render(center({ teachersEmail: true })), 'input[data-field="teachersEmail"]').checked).toBe(true);
     });
 });
+
+describe('SETUP-189 D199 the form page switched on and off', () => {
+    test('SETUP-189 ticked unless turned off; unticking saves formOff with the center, and only it', async () => {
+        const el = render();
+        const saved = saves(el);
+        const tick = $(el, 'input[data-field="formOn"]');
+        expect(tick.checked).toBe(true);
+        tick.checked = false;
+        tick.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved()[0].record).toMatchObject({ id: 'ctr', formOff: true });
+        expect(['tellTeacher', 'teachersEmail', 'formOn'].filter((k) => k in saved()[0].record)).toEqual([]);
+        resetPage();
+        expect($(render(center({ formOff: true })), 'input[data-field="formOn"]').checked).toBe(false);
+    });
+});

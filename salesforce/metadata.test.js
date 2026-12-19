@@ -454,7 +454,7 @@ describe('Salesforce files', () => {
         expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Center_Contact__c, Tell_Teacher__c/);
     });
 
-    test('DATA-55 D199 the center holds whether teachers may email requests; a request may come by a teacher\'s own email', () => {
+    test('DATA-55 DATA-56 D199 the center holds whether teachers may email requests; a request may come by a teacher\'s own email', () => {
         const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
         expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Center__c', 'Teachers_Email__c'), k))).toEqual(['Checkbox', 'false']);
         expect([...field('Kvell_Request__c', 'Source__c').getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Email', 'Paste', 'Upload', 'Form', 'Teacher email']);
@@ -463,6 +463,13 @@ describe('Salesforce files', () => {
         const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
         expect(apex('KvellController')).toMatch(/Teachers_Email__c[^;]*FROM Kvell_Center__c/);
         expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Teachers_Email__c/);
+        // DATA-56: the teacher form switched off, read by the form itself (FORM-24).
+        expect(['type', 'defaultValue'].map((k) => text(field('Kvell_Center__c', 'Form_Off__c'), k))).toEqual(['Checkbox', 'false']);
+        const off = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Center__c.Form_Off__c');
+        expect(['readable', 'editable'].map((k) => text(off, k))).toEqual(['true', 'true']);
+        expect(apex('KvellController')).toMatch(/Form_Off__c[^;]*FROM Kvell_Center__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Form_Off__c/);
+        expect(apex('KvellTimeOffForm')).toMatch(/found\[0\]\.Form_Off__c == true \? null/);
         // LEAVE-82: the reply every sender who isn't an admin gets, word for word.
         expect(apex('KvellRequestEmail')).toContain("THANKS = 'Thanks. If this is a time-off request from a staff member, the office will see it.'");
     });
