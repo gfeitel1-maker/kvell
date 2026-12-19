@@ -189,11 +189,8 @@ export default class KvellHome extends LightningElement {
 
     /** The person whose pop-up is open, while they are still out today. */
     get person() {
-        return this.start.out.find((p) => p.teacherId === this.personId) ?? null;
-    }
-
-    get closePersonLabel() {
-        return `Close ${this.person?.name ?? ''}`.trim();
+        const found = this.start.out.find((p) => p.teacherId === this.personId);
+        return found ? { ...found, closeLabel: `Close ${found.name}` } : null;
     }
 
     /** @param {{ currentTarget: { dataset: { teacherId: Id } } }} event a mark (data-teacher-id) */
@@ -250,7 +247,7 @@ export default class KvellHome extends LightningElement {
      * (SHOW-92), the center's own "Sick" reason handed on when its list has one (never shown, D25).
      */
     recordAbsence() {
-        const recordAbsence = { date: this.input.today, reason: sickReason(this.input.data ?? {}) };
+        const recordAbsence = { date: this.input.today, reason: sickReason(/** @type {Records} */ (this.input.data)) };
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence } }));
     }
 

@@ -4,7 +4,7 @@
 /** @import { HeldDay } from 'c/coverageHeld' */
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
-import { word, Word, aWord, count, plural, Plural } from 'c/kvellWords';
+import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
@@ -31,23 +31,23 @@ import { datesText, isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
-    return { glance: [], setup: [], allClear: false, roomsShort: 0, roomsCount: 0, teachersCount: 0, calendarCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { setup: [], roomsShort: 0, roomsCount: 0, teachersCount: 0, calendarCount: 0, requestsWaiting: 0, teachersOut: 0, drafts: 0, failed: 0, status: null, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 /**
- * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
- * list: what needs attention (coverage, who is absent, time-off requests, messages), updates, today's
- * plan, and the calendar (D58). The setup needs are worked out here too (`setup`), but Today doesn't
+ * Today's round-up for the home (D64, D71, D72, D207) and the counts beside the screens in the app's
+ * list: what needs attention (coverage, who is absent, time-off requests, messages), today's plan, and
+ * the calendar (D58). The setup needs are worked out here too (`setup`), but Today doesn't
  * list them (D155): each is shown once, on the screen where it is fixed (Rooms, Teachers or the
  * Calendar), and counted beside that screen.
  * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
- * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
+ * again is cheap. The week and the month are
  * worked out only with `calendar` (Coverage's Week and Month): they plan every day of the month, which
  * the home and the counts beside the screens don't show (S4). `weeks` and `months` move the
  * calendar's week and month on from today's (Previous / Next).
- * @param {{ data: Records | null | undefined, today: string | null | undefined, chosen?: string | null, calendar?: boolean, weeks?: number, months?: number }} asked
+ * @param {{ data: Records | null | undefined, today: string | null | undefined, calendar?: boolean, weeks?: number, months?: number }} asked
  */
-export function roundUp({ data, today, chosen, calendar = false, weeks = 0, months = 0 }) {
+export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }) {
     if (!data || !today) return emptyView();
     const words = data.words;
     /** @type {(k: string) => string} */
@@ -90,8 +90,6 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const coverage = [];
     /** @type {Set<Id | null>} */
     const coverageRooms = new Set();
-    /** @type {Set<Id>} */
-    const unknownPlaces = new Set(); // rooms and programs whose staffing can't be worked out (SHOW-146)
     /** @type {string[]} */
     const noLeadRooms = [];
     /** @type {Item[]} */
@@ -132,7 +130,6 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             coverageRooms.add(planned.roomId);
         }
         if (stretches.some((s) => s.unknown)) {
-            unknownPlaces.add(planned.roomId);
             setup.push({
                 id: `unknown-${planned.roomId}`,
                 mark: 'kv-mark-unknown',
@@ -236,9 +233,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         return names.length ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} in their place` : '';
     };
 
-    // SHOW-145: who's out today, one item each, by name with the times they are out, never why (D25);
-    // chosen, their week or the day in Coverage. SHOW-161 (D163): someone out the whole day can have one
-    // person put in their place (`standIn`), said on their row once someone is.
+    // SHOW-632: who's out today, one item each, by name with the times they are out, never why (D25).
+    // SHOW-161 (D163): someone out the whole day can have one person put in their place (`standIn`),
+    // said with their name once someone is.
     // `open` holds only with a plan.
     const out = (open ? /** @type {Plan} */ (plan).teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
     // R39 (SHOW-176): an absence with only one of its two times is said on its row, to confirm or fix in
@@ -266,38 +263,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             ]
         }))
         .sort((a, b) => compareNames(a.title, b.title));
-    // Updates: who's covering today, as one line.
-    // `open` holds only with a plan.
-    const covering = (open ? /** @type {Plan} */ (plan).teachers : []).filter((t) => t.segments.some((s) => s.coverId));
-    /** @type {{ key: string, title: string, detail: string }[]} */
-    const updates = [];
-    if (covering.length) {
-        updates.push({
-            key: 'covering',
-            title: `${count(covering.length, 'teacher', words)} ${w('covering')} today`,
-            detail: covering
-                .map((t) => `${teacherName(t.teacherId)} in ${[...new Set(t.segments.filter((s) => s.coverId).map((s) => roomName(s.roomId)))].join(', ')}`)
-                .sort(compareNames)
-                .join('; ')
-        });
-    }
-
-    const items = [...coverage, ...outRows, ...requests, ...messages.rows];
-    // D102: nothing is chosen until the admin chooses it; an item no longer listed is no longer chosen.
-    const chosenItem = items.find((i) => i.id === chosen) ?? null;
-    /** @param {Item} i */
-    const asRow = (i) => ({
-        ...i,
-        className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
-        pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
-        // In a narrow window the chosen item's actions sit right under it (kvellHome).
-        isChosen: Boolean(chosenItem && i.id === chosenItem.id),
-        actionsKey: `${i.id}-actions`,
-        markClass: `mark ${i.mark}`
-    });
     // On a closed day, or while today isn't loaded, today's coverage and who is absent give way to one
-    // line: requests and messages aren't about today, so they stay. A group with nothing in it
-    // (`hasRows` false) isn't drawn on Today at all (D155, SHOW-157).
+    // line: requests and messages aren't about today, so they stay.
     /** @type {(id: Id | null) => boolean} */
     const program = (id) => isProgram(data, id);
     // SHOW-122: what today's coverage counts, rooms and special programs each named ("2 rooms and 1 special program").
@@ -316,60 +283,16 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
             // messages by what they wait for: "· 2 to send, 1 failed".
             const count = g.key === 'coverage' ? shortSaid : g.said ?? String(g.rows.length);
-            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: g.said ? `${g.title}, ${count}` : `${g.title}, ${count} to look at` };
+            return { ...g, count: `· ${count}` };
         });
-
-    const chosenView = chosenItem && {
-        ...chosenItem,
-        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} full-width` }))
-    };
 
     // Today's plan (D111): All rooms or Daily summary, to print, email or text, nothing else.
     const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
-    // SHOW-146: the day at a glance (D155: only the places fully staffed), leading to Coverage today when it is shown.
-    // Rooms and special programs are counted as Coverage today counts them (SHOW-17, SHOW-122): one short
-    // at any time is short, even when its need can't be worked out at others; one whose staffing can't be
-    // worked out at all (a setup need) is neither fully staffed nor short, so is said apart.
-    /** @typedef {{ planned: Frozen<PlannedPlace> }} Ordered */
-    /** @type {(o: Ordered) => boolean} */
-    const isProgramPlace = (o) => o.planned.kind === 'program';
-    const notKnown = ordered.filter((o) => unknownPlaces.has(o.planned.roomId) && !coverageRooms.has(o.planned.roomId));
-    const known = ordered.filter((o) => !notKnown.includes(o));
-    const fine = known.filter((o) => !coverageRooms.has(o.planned.roomId)).length;
-    /** @type {(list: Ordered[]) => boolean} */
-    const mixed = (list) => list.some(isProgramPlace) && !list.every(isProgramPlace);
-    // "3 rooms", "1 special program", or "3 rooms and special programs" when both are among them.
-    /** @type {(list: Ordered[]) => string} */
-    const placesNoun = (list) => (mixed(list) ? `${list.length} ${plural('room', words)} and ${plural('program', words)}` : count(list.length, list.length && list.every(isProgramPlace) ? 'program' : 'room', words));
-    /** @type {{ text: string, sub?: string, label?: string }} */
-    const places = (() => {
-        if (!plan) return { text: 'Loading…' };
-        if (!ordered.length) return { text: `No ${plural('room', words)} open today` };
-        const unknownText = notKnown.length ? `${placesNoun(notKnown)} not known` : '';
-        if (!known.length) return { text: unknownText };
-        const full = `${fine} of ${placesNoun(known)} fully staffed`;
-        // A line too long for the column keeps its link short, what it counts said quietly under it.
-        if (mixed(known)) {
-            const what = `${Plural('room', words)} and ${plural('program', words)}`;
-            // Its name starts with the words shown, so it is said as it reads (WCAG 2.5.3).
-            const text = `${fine} of ${known.length} fully staffed`;
-            return { text, sub: [what, unknownText].filter(Boolean).join(', '), label: [text, `${plural('room', words)} and ${plural('program', words)}`, unknownText].filter(Boolean).join(', ') };
-        }
-        return unknownText ? { text: full, sub: unknownText, label: `${full}, ${unknownText}` } : { text: full };
-    })();
-    const shown = new Set(groups.filter((g) => g.hasRows).map((g) => g.key));
-    const glance = [{ key: 'rooms', ...places, to: shown.has('coverage') ? 'coverage' : null }];
-
     return {
-        glance,
         // D155, SHOW-158: the setup needs, each shown and counted once, on the screen where it is fixed
         // (its first action's screen: Rooms, Teachers or the Calendar); Today lists none of them.
         setup,
-        // SHOW-157: nothing in the middle needs the admin (today held and workable), so Today says so once.
-        // SHOW-157: said only on an open day with nothing listed and no setup need anywhere (shown on its own screen, SHOW-158);
-        // a closed day's note is enough.
-        allClear: Boolean(plan) && todayHeld.status !== 'unworkable' && status === 'open' && shown.size === 0 && setup.length === 0,
         // Coverage's count beside the screens (D105): the rooms in today's coverage, each counted once,
         // special programs among them (SHOW-122), said in words as `shortSaid`.
         roomsShort: coverageRooms.size,
@@ -393,9 +316,6 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         // offering choices; with a special program running there is its plan (SHOW-123).
         nothingToPrint: status === 'closed' ? 'No plan today.' : '',
         groups,
-        updates,
-        hasUpdates: updates.length > 0,
-        chosen: chosenView,
         plan: dayPlan,
         ...(calendar ? calendarOf(data, today, (/** @type {DateText} */ date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
@@ -451,9 +371,10 @@ export function startPlace({ data, today, now = null, view: asked }) {
     const groups = [];
     for (const planned of open ? inPlaceOrder(/** @type {Plan} */ (plan).rooms, roomsById) : []) {
         const program = planned.kind === 'program';
-        const record = roomsById.get(planned.roomId) ?? { id: planned.roomId };
+        // Every planned place is a room or program of the records (the cast).
+        const record = /** @type {{ ageGroupIds?: Id[] }} */ (roomsById.get(planned.roomId));
         const name = placeName(data, planned.roomId);
-        const group = program ? Word('programs', words) : groupNames(/** @type {{ ageGroupIds?: Id[] }} */ (record), youngest, words);
+        const group = program ? Word('programs', words) : groupNames(record, youngest, words);
         const key = `${program ? 'program' : 'room'}|${group}`;
         const stretches = problemStretches(planned, day);
         const under = stretches.filter((s) => s.short > 0);
@@ -483,7 +404,7 @@ export function startPlace({ data, today, now = null, view: asked }) {
         else groups.push({ key, name: group, squares: [square] });
     }
 
-    // SHOW-632: who is out today, as Absent today counted them (SHOW-145 retired): roundUp's out rows.
+    // SHOW-632: who is out today: roundUp's out rows.
     const outGroup = view.groups.find((g) => g.key === 'out');
     const out = (outGroup?.rows ?? []).map((r) => ({
         id: r.id,

@@ -103,7 +103,7 @@
                         <h2 id="person-title" class="popup-title" tabindex="-1" data-person-title>{person.name}</h2>
                         <p class="popup-sub">{person.detail}</p>
                     </div>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={closePersonLabel} onclick={closePerson}>Close</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={person.closeLabel} onclick={closePerson}>Close</button>
                 </header>
                 <div class="popup-body">
                     <button class="kv-link kv-link_forward kv-focus" data-action="teacher" onclick={openWeek}>Open their week</button>

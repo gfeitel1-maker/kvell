@@ -46,7 +46,7 @@ describe('Today, the short start place (D207)', () => {
         expect(empty.shadowRoot.querySelector('.home')).toBeNull();
     });
 
-    test('SHOW-631 one square per room by age group, striped when short from now on, its name and need said; choosing it opens Coverage at the room', () => {
+    test('SHOW-631 one square per room by age group, striped when short from now on, its name and need said; choosing it opens Coverage at the room', async () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
         const el = render(data);
         const rows = [...panel(el, 'rooms').querySelectorAll('.row')];
@@ -65,7 +65,15 @@ describe('Today, the short start place (D207)', () => {
         ]);
         // Short only earlier today: calm, and said so; still to come: striped.
         expect(squares(render(data, MONDAY, '12:00')).map((s) => [s.className, s.getAttribute('aria-label')])[0]).toEqual(['square kv-focus kv-mark-ok', 'Toddlers: Fully staffed from now on']);
-        expect(squares(render(data, MONDAY, '10:30'))[0].className).toBe('square kv-focus kv-mark-under');
+        const later = render(data, MONDAY, '10:30');
+        expect(squares(later)[0].className).toBe('square kv-focus kv-mark-under');
+        // The clock moves on, then is lost: short from now on, then short at any time today.
+        later.now = '12:00';
+        await flush();
+        expect(squares(later)[0].className).toBe('square kv-focus kv-mark-ok');
+        later.now = undefined;
+        await flush();
+        expect(squares(later)[0].className).toBe('square kv-focus kv-mark-under');
         // Every room of an age group on its one row, even when the center's order runs through the groups twice.
         const twice = smallCenter();
         twice.rooms = [...twice.rooms, { id: 'r-tod2', name: 'Toddlers 2', displayOrder: 3, active: true, childCount: 4, ageGroupIds: ['tod'] }];
@@ -74,6 +82,8 @@ describe('Today, the short start place (D207)', () => {
             ['Toddlers', ['r-tod', 'r-tod2']],
             ['Pre-K', ['r-pre']]
         ]);
+        // A center whose age groups aren't there: its rooms on one row, named as the board names it.
+        expect([...panel(render({ ...smallCenter(), ageGroups: undefined }), 'rooms').querySelectorAll('.row')].map((r) => r.getAttribute('aria-label'))).toEqual(['(missing age group)']);
         // A room whose need can't be worked out is dotted, and says why.
         const unknown = smallCenter();
         unknown.rooms = unknown.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
@@ -93,7 +103,7 @@ describe('Today, the short start place (D207)', () => {
         // Nobody out: 0, no marks.
         const none = render(smallCenter());
         expect([marks(none).length, panel(none, 'out').querySelector('.num').textContent]).toEqual([0, '0']);
-        expect([initialsOf('Ana Example'), initialsOf(' cher '), initialsOf('Mary Ann de Vries'), initialsOf(''), initialsOf('(no name)')]).toEqual(['AE', 'CH', 'MV', '?', '?']);
+        expect([initialsOf('Ana Example'), initialsOf(' cher '), initialsOf('Mary Ann de Vries'), initialsOf(''), initialsOf('(no name)'), initialsOf(undefined)]).toEqual(['AE', 'CH', 'MV', '?', '?', '?']);
     });
 
     test('SHOW-633 SHOW-180 a mark opens that person\'s pop-up over Today: their times, their week a link away; Close, Escape or the scrim close it, focus back on the mark', async () => {
@@ -111,9 +121,12 @@ describe('Today, the short start place (D207)', () => {
         close.click();
         await flush();
         expect([panel(el, 'person'), el.shadowRoot.activeElement]).toEqual([null, marks(el)[0]]);
-        // Escape closes it too, as does the scrim.
+        // Escape closes it too (another key doesn't), as does the scrim.
         marks(el)[0].click();
         await flush();
+        panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        await flush();
+        expect(panel(el, 'person')).not.toBeNull();
         panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
         expect(panel(el, 'person')).toBeNull();
