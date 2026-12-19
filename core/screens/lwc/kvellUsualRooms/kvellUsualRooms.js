@@ -56,6 +56,12 @@ function keptWords(n) {
 export default class KvellUsualRooms extends LightningElement {
     /** @type {DateText | undefined} */
     _today;
+    /**
+     * TEACH-58, TEACH-662: a new school year's first day while one is prepared: the teacher's card works from it, as on
+     * Teachers, so a change made here starts on the same day.
+     * @type {DateText | ''}
+     */
+    @api from = '';
     @api
     get today() {
         return this._today;
@@ -354,12 +360,18 @@ export default class KvellUsualRooms extends LightningElement {
         const width = 380; // the panel width (--kv-panel-width)
         const left = at.right + 8 + width < window.innerWidth ? at.right + 8 : Math.max(8, at.left - 8 - width);
         const top = Math.max(8, Math.min(at.top, window.innerHeight - 420));
-        this.peekStyle = `left:${left}px;top:${top}px`;
-        this.peekOpener = `[data-key="${card.key}"] .card-name`;
+        // Never past the window's bottom: what doesn't fit scrolls inside the pop-up (ROOMS-712).
+        this.peekStyle = `left:${left}px;top:${top}px;max-height:${window.innerHeight - top - 8}px`;
+        this.peekOpener = { key: card.key, teacherId: card.teacherId };
         teacherCard.open(card.teacherId);
     }
 
-    /** @type {string | null} the card name that opened the teacher's card: focus goes back to it */
+    /**
+     * The card name that opened the teacher's card, by its card and its teacher: focus goes back to it, or, when a
+     * change made there redrew the board under another card (a block changed from a later day), to that teacher's
+     * card in the same room, else their first card (ROOMS-712).
+     * @type {{ key: string, teacherId: string } | null}
+     */
     peekOpener = null;
 
     /** The teacher's card, drawn with the board. */
@@ -371,7 +383,18 @@ export default class KvellUsualRooms extends LightningElement {
      * ROOMS-712: where focus goes back to when the teacher's card closes: the card name that opened it.
      * @returns {Element | null}
      */
-    peekBack = () => (this.peekOpener ? this.root.querySelector(this.peekOpener) : null);
+    peekBack = () => {
+        const opener = this.peekOpener;
+        if (!opener) return null;
+        // The template is this component's shadow root; each card's name is a button with its card's key (the cast).
+        const names = [.../** @type {NodeListOf<HTMLElement>} */ (this.root.querySelectorAll('.card-name[data-key]'))];
+        // A card's key starts with its teacher, then its kind and room (kvellPlacing).
+        const place = opener.key.split('|').slice(0, 3).join('|');
+        return names.find((n) => n.dataset['key'] === opener.key)
+            ?? names.find((n) => String(n.dataset['key']).split('|').slice(0, 3).join('|') === place)
+            ?? names.find((n) => String(n.dataset['key']).split('|')[0] === opener.teacherId)
+            ?? null;
+    };
 
     /**
      * The teacher's card says what it shows (cardchange): open or closed, its title, and its status line, said in

@@ -568,7 +568,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             // Time off's two sections, which the frame's tests look for.
             'split']);
         const missing = [];
-        const templateOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+        const templates = new Map(fs.readdirSync(lwc).map((dir) => [dir,
+            fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n')]));
+        const templateOf = (dir) => templates.get(dir) ?? '';
         const testsOf = (dir) => {
             const testsDir = path.join(lwc, dir, '__tests__');
             return fs.existsSync(testsDir) ? fs.readdirSync(testsDir).map((f) => path.join(testsDir, f)) : [];
@@ -578,11 +580,13 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             const html = templateOf(dir);
             if (!html) continue;
             const own = files.filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
-            // A piece a screen holds (the teacher's card in Teachers, TEACH-662) is looked into by that screen's tests too.
+            // A piece a screen holds (the teacher's card in Teachers, TEACH-662) is looked into by that screen's tests
+            // too, but only by those that reach into it (withCard): a holder's other tests count for nothing here.
             const tag = `<c-${dir.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-            const holders = fs.readdirSync(lwc).filter((d) => d !== dir && templateOf(d).includes(tag));
-            const code = [...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)), ...testsOf(dir), ...holders.flatMap(testsOf)]
-                .map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            const holders = [...templates.keys()].filter((d) => d !== dir && templateOf(d).includes(tag));
+            const into = holders.flatMap(testsOf).map((f) => fs.readFileSync(f, 'utf8')).filter((text) => text.includes('withCard('));
+            const code = [...[...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
+                .map((f) => fs.readFileSync(f, 'utf8')), ...into].join('\n');
             const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
             for (const name of new Set(used)) {
                 const esc = name.replace(/[-]/g, '\\-');
