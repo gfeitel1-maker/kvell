@@ -4,8 +4,8 @@
         <div class="kv-head"><slot name="head"></slot></div>
         <div class="lists kv-main">
             <!-- D210, ROOMS-700: the usual-rooms board first; a room's heading opens its details here, and the lists stay below it. -->
-            <c-kvell-usual-rooms data={data} today={today} from={from} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
-                onnavigate={passBoardEvent} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
+            <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
+                onopenteacher={openTeacher} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} <span class="kv-title-count">· {ageGroupsCount}</span></h2>
@@ -68,7 +68,7 @@
                 </ul>
             </section>
         <aside class={panelClass} aria-label={panelLabel}>
-            <p class="kv-status kv-label" role="status">{status}</p>
+            <p class="kv-status kv-label" role="status">{panelStatus}</p>
             <form lwc:if={hasEditor} class="kv-card kv-surface kv-panel-card editor" novalidate onsubmit={save} onkeydown={handleKey}>
                 <div class="kv-panel-head">
                     <div class="kv-panel-heading">
@@ -167,6 +167,10 @@
                     <span lwc:if={isHeld} class="kv-label">Not saved yet</span>
                 </div>
             </form>
+            <!-- ROOMS-712 (D225): a teacher chosen on the board: their card, the same one Teachers' side panel holds
+                 (kvellTeacherCard), here in place of a room's or an age group's. Escape anywhere in it closes it. -->
+            <c-kvell-teacher-card data={data} today={today} from={from} focus-back={teacherBack}
+                oncardchange={cardChange} onsave={passBoardSave} onnavigate={passBoardEvent}></c-kvell-teacher-card>
         </aside>
         </div>
     </div>

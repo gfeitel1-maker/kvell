@@ -1731,14 +1731,14 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
     });
 
-    test('ROOMS-705 ROOMS-707 the board\'s move, its teacher\'s card and its ask for a day\'s records go on as they came', async () => {
+    test('ROOMS-705 ROOMS-707 the board\'s move, the teacher\'s card\'s Open their week and the board\'s ask for a day\'s records go on as they came', async () => {
         const el = render();
         const got = { save: jest.fn(), navigate: jest.fn(), needdata: jest.fn() };
         for (const [name, fn] of Object.entries(got)) el.addEventListener(name, fn);
         const board = $(el, 'c-kvell-usual-rooms');
         const change = { type: 'saveRecords', changes: [], how: 'usualRoom', token: 'placing-1' };
         board.dispatchEvent(new CustomEvent('save', { detail: { change } }));
-        board.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: 't-ana' } }));
+        $(el, 'c-kvell-teacher-card').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: 't-ana' } }));
         board.dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
         expect(got.save.mock.calls[0][0].detail).toEqual({ change });
         expect(got.navigate.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ana' });
@@ -1747,5 +1747,89 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         el.saved = { token: 'placing-1', ok: true };
         await flush();
         expect($(el, 'form')).toBeNull();
+    });
+});
+
+describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the side panel, as on Teachers', () => {
+    const board = (el) => $(el, 'c-kvell-usual-rooms');
+    const nameOn = (el, name) => [...board(el).shadowRoot.querySelectorAll('.card-name')].find((b) => b.textContent === name);
+    const card = (el) => $(el, 'aside c-kvell-teacher-card');
+    const inCard = (el, s) => card(el).shadowRoot.querySelector(s);
+    const escape = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    async function opened(el, name = 'Ana Example') {
+        await flush();
+        nameOn(el, name).click();
+        await flush();
+        await flush();
+    }
+
+    test('ROOMS-712 TEACH-662 a card\'s name opens the teacher\'s card itself in the side panel, focus on their name; Close and Escape close it, focus back on that name', async () => {
+        const el = render();
+        await opened(el);
+        expect([inCard(el, '[data-editor-title]').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Lead']);
+        expect([...card(el).shadowRoot.querySelectorAll('.kv-fold-head')].length).toBeGreaterThan(0);
+        expect([$(el, 'aside').className.includes('kv-panel-open'), $(el, 'aside').getAttribute('aria-label')]).toEqual([true, 'Ana Example']);
+        expect([el.shadowRoot.activeElement, card(el).shadowRoot.activeElement]).toEqual([card(el), inCard(el, '[data-editor-title]')]);
+        // What is fixed here gives way to the card while it is open.
+        expect($(el, '[data-panel="summary"]')).toBeNull();
+        escape(inCard(el, '[data-panel="details"]'));
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside').className.includes('kv-panel-open')]).toEqual([null, false]);
+        expect([el.shadowRoot.activeElement, board(el).shadowRoot.activeElement]).toEqual([board(el), nameOn(el, 'Ana Example')]);
+        await opened(el);
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        expect(board(el).shadowRoot.activeElement).toBe(nameOn(el, 'Ana Example'));
+    });
+
+    test('ROOMS-712 D225 a room chosen puts the teacher\'s card away as Close does, saying what wasn\'t saved; a teacher chosen puts the room away', async () => {
+        const el = render();
+        await opened(el);
+        inCard(el, '[data-fold="contact"]').click();
+        await flush();
+        const email = inCard(el, '[data-field="email"]');
+        email.value = 'not an address';
+        email.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        rows(el, 'rooms')[0].click();
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, '[data-editor-title]').textContent === rows(el, 'rooms')[0].querySelector('b').textContent])
+            .toEqual([null, true]);
+        expect($(el, 'aside .kv-status').textContent).toBe("Your changes to Ana Example aren't saved yet.");
+        // And back: the room goes, the teacher comes, with the draft kept for them.
+        await opened(el);
+        expect([$(el, 'form'), chosenRows(el, 'rooms'), inCard(el, '[data-editor-title]').textContent]).toEqual([null, [], 'Ana Example']);
+    });
+
+    test('ROOMS-713 TEACH-662 what the card saves goes out as the screen\'s save, its answer is said on the panel\'s status line, also once it has closed', async () => {
+        const el = render();
+        const sent = jest.fn();
+        el.addEventListener('save', sent);
+        await opened(el);
+        inCard(el, '[data-fold="contact"]').click();
+        await flush();
+        const mobile = inCard(el, '[data-field="mobile"]');
+        mobile.value = '555-0199';
+        mobile.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        const change = sent.mock.calls[0][0].detail.change;
+        expect([change.type, change.kind, change.record.mobile, Boolean(change.token)]).toEqual(['saveRecord', 'teacher', '555-0199', true]);
+        expect($(el, 'aside .kv-status').textContent).toBe('Saving…');
+        // Closed while it waits: the answer, when it comes, is said on the same line.
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        const data = withExtras();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, mobile: '555-0199' } : t));
+        el.data = data;
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside .kv-status').textContent]).toEqual([null, 'Saved.']);
+    });
+
+    test('TEACH-58 TEACH-662 while a new school year is prepared, the card works from its first day, as on Teachers', async () => {
+        const el = render();
+        el.from = '2027-01-04';
+        await opened(el);
+        expect(card(el).from).toBe('2027-01-04');
     });
 });

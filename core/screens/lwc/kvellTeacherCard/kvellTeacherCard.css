@@ -1,7 +1,8 @@
 @import 'c/kvellStyles';
 
 /*
- * A teacher's card (TEACH-660, D211): in Teachers' side panel, and in place on the usual-rooms board (ROOMS-712).
+ * A teacher's card (TEACH-660, D211): in Teachers' side panel, and in Rooms' when chosen on the usual-rooms board
+ * (ROOMS-712, D225).
  * What the panel gives its own cards (a button's words wrapping, the drawer's frameless card) is said here too,
  * since the panel's styles stop at the card's edge.
  */
@@ -18,7 +19,7 @@
 
 /* In the side panel's drawer (below 1180px) the drawer is the surface: the card loses its frame, as the panel's cards do. */
 @media (max-width: 1179.98px) {
-    .card[data-place="panel"] {
+    .card {
         border-color: transparent;
         border-radius: 0;
     }

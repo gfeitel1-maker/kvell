@@ -86,7 +86,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
 
 /**
  * A teacher's card (TEACH-660, D211): one piece that holds itself, shown in the Teachers screen's side
- * panel beside the list and in place on the usual-rooms board (ROOMS-712, D210). At its top their name and
+ * panel beside the list and in the Rooms screen's, chosen on the usual-rooms board (ROOMS-712, D225). At its top their name and
  * role, "Open their week" and Close; then their usual schedule (blocks by weekday, added, changed and
  * removed; one row while every day is the same), then Contact and Role, each an open-and-close section
  * (TEACH-660, TEACH-661). It carries its own look (the shared styles and its own), so it looks the same
@@ -169,8 +169,6 @@ export default class KvellTeacherCard extends LightningElement {
      * @type {((teacherId: Id | null) => Element | null | undefined) | undefined}
      */
     @api focusBack;
-    /** Where the card sits: "panel" in a screen's side panel (its drawer below 1180px), "board" in place on the board. */
-    @api place = 'panel';
     /** What the page was last told (cardchange). */
     told = '';
     /** @type {Id | null} */
@@ -658,7 +656,7 @@ export default class KvellTeacherCard extends LightningElement {
     }
 
     /**
-     * The page closes the card for something else (the board's move question, a drag): put away as Close does,
+     * The page closes the card for something else (a room chosen in the same panel, D225): put away as Close does,
      * what can be saved sent and what can't kept and said, focus left to the page.
      */
     @api

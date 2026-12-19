@@ -84,7 +84,7 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
 export default class KvellRooms extends LightningElement {
     /** @type {DateText | undefined} */
     @api today;
-    /** TEACH-58, TEACH-662: a new school year's first day while one is prepared, for the teacher's card the board opens. */
+    /** TEACH-58, TEACH-662: a new school year's first day while one is prepared, for the teacher's card (D225). */
     /** @type {DateText | ''} */
     @api from = '';
     /** @type {Answer | undefined} */
@@ -134,6 +134,9 @@ export default class KvellRooms extends LightningElement {
     /** @param {Records | undefined} value */
     set data(value) {
         this.records = value;
+        // The teacher's card hears records and answers in the order they come (ROOMS-713).
+        const card = this.card;
+        if (card) card.data = value;
         this.adoptMade();
         this.refresh();
         const note = this.dropGone();
@@ -168,6 +171,9 @@ export default class KvellRooms extends LightningElement {
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
         this._saved = value;
+        // The teacher's card's own change, maybe: answered there (ROOMS-713).
+        const card = this.card;
+        if (card) card.saved = value;
         if (this.answerRemoval(value)) return;
         // An Undo makes "Saved." stale; a save of an editor closed while it waited says "Saved.", or
         // the refusal, with what was typed kept so opening it again brings it back (SHOW-134).
@@ -598,12 +604,71 @@ export default class KvellRooms extends LightningElement {
 
     /** The panel: beside the lists when wide, a drawer over them below 1180px while one is chosen. */
     get panelClass() {
-        return `side kv-panel${this.hasEditor ? ' kv-panel-open' : ''}`;
+        return `side kv-panel${this.hasEditor || this.cardTold.open ? ' kv-panel-open' : ''}`;
     }
 
     get panelLabel() {
+        if (this.cardTold.open) return this.cardTold.title;
         return this.hasEditor ? this.editorTitle : 'Editor';
     }
+
+    /** The panel's one status line: the teacher's card's while it is open, else the screen's (SHOW-190). */
+    get panelStatus() {
+        return this.cardTold.open ? this.cardTold.status : this.status;
+    }
+
+    // ---------- a teacher chosen on the board (ROOMS-712, ROOMS-713, D225) ----------
+
+    /**
+     * What the teacher's card last told the screen (its `cardchange`).
+     * @type {{ teacherId: Id | null, open: boolean, title: string, status: string, kept: string }}
+     */
+    cardTold = { teacherId: null, open: false, title: '', status: '', kept: '' };
+
+    /** @returns {(HTMLElement & { data?: Records, saved?: unknown, open: (id: Id) => void, close: () => void }) | null} the teacher's card */
+    get card() {
+        // The template is this component's shadow root (the cast).
+        return /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-teacher-card');
+    }
+
+    /**
+     * A card's name on the board: the room or age group open goes (put away as choosing another does), and that
+     * teacher's card opens in the panel.
+     * @param {CustomEvent<{ teacherId: Id }>} event
+     */
+    openTeacher(event) {
+        const kept = this.putAway();
+        // A save still waiting is handed to the screen, which says its answer once it comes, as Close does.
+        this.session = closeEditor(this.session);
+        this.asking = NOT_ASKING;
+        this.chosen = null;
+        if (kept) this.status = kept;
+        this.card?.open(event.detail.teacherId);
+    }
+
+    /**
+     * The card says what it shows: open or closed, its title (the panel's name) and its status line, said in the
+     * panel while open and on the screen's own line once it closes (a save answered after it closed included).
+     * @param {CustomEvent<{ teacherId: Id | null, open: boolean, title: string, status: string, kept: string }>} event
+     */
+    cardChange(event) {
+        const was = this.cardTold.status;
+        this.cardTold = event.detail;
+        if (!event.detail.open && event.detail.status && event.detail.status !== was) this.status = event.detail.status;
+    }
+
+    /**
+     * ROOMS-712: where focus goes back to when the card closes: the card's name on the board that opened it (or,
+     * redrawn under another, that teacher's card there).
+     * @param {Id | null} teacherId
+     * @returns {Element | null}
+     */
+    teacherBack = (teacherId) => {
+        // The template is this component's shadow root (the cast).
+        const board = /** @type {(HTMLElement & { cardName: (id: Id) => HTMLElement | null }) | null} */ (
+            /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-usual-rooms'));
+        return teacherId && board ? board.cardName(teacherId) : null;
+    };
 
     /** Changes held unsent (they can't be saved yet, or were refused): "Not saved yet" and Cancel show only then. */
     get isHeld() {
@@ -628,7 +693,7 @@ export default class KvellRooms extends LightningElement {
 
     /** SHOW-150 (D155): what is fixed here, with nothing chosen, only when there is any. */
     get summaryShown() {
-        return !this.hasEditor && this.summary.count > 0;
+        return !this.hasEditor && !this.cardTold.open && this.summary.count > 0;
     }
 
     get summary() {
@@ -849,7 +914,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * ROOMS-705: a move on the board, sent as the screen's own changes are.
+     * ROOMS-705, ROOMS-713: a move on the board, or a change made in the teacher's card, sent as the screen's own
+     * changes are.
      * @param {CustomEvent<{ change: unknown }>} event
      */
     passBoardSave(event) {
@@ -858,8 +924,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * The board's other asks, passed on as they are: a teacher's card opening Teachers, and the records of
-     * a move's first day (ROOMS-707).
+     * The other asks, passed on as they are: the teacher's card's "Open their week", and the records of a move's
+     * first day (ROOMS-707).
      * @param {CustomEvent} event
      */
     passBoardEvent(event) {
@@ -896,6 +962,21 @@ export default class KvellRooms extends LightningElement {
      * @param {string | null} opener
      */
     open(chosen, draft, opener) {
+        // A teacher's card open goes as Close does, what it can't save kept and said, unless the room has more to say (D225).
+        const card = this.card;
+        const wasOpen = this.cardTold.open;
+        card?.close();
+        const cardSaid = wasOpen ? this.cardTold.status : '';
+        this.openChosen(chosen, draft, opener);
+        if (cardSaid && !this.status) this.status = cardSaid;
+    }
+
+    /**
+     * @param {Chosen} chosen
+     * @param {RoomValues | AgeGroupValues} draft
+     * @param {string | null} opener
+     */
+    openChosen(chosen, draft, opener) {
         this.putAway();
         this.asking = NOT_ASKING;
         this.chosen = chosen;

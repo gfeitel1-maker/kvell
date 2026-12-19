@@ -1,9 +1,9 @@
 <template>
-    <!-- TEACH-660 (D211): the teacher's card, one piece that holds itself: in Teachers' side panel, and in place on the
-         usual-rooms board (ROOMS-712). Their name and role, then their usual schedule open, then Contact and Role, each the
+    <!-- TEACH-660 (D211): the teacher's card, one piece that holds itself: in Teachers' side panel, and in Rooms' when
+         chosen on the usual-rooms board (ROOMS-712, D225). Their name and role, then their usual schedule open, then Contact and Role, each the
          same open-and-close section. -->
     <template lwc:if={view.editor}>
-        <section class="kv-card kv-surface kv-panel-card card" data-panel="details" data-place={place} aria-label={view.editor.title} onkeydown={panelKey}>
+        <section class="kv-card kv-surface kv-panel-card card" data-panel="details" aria-label={view.editor.title} onkeydown={panelKey}>
             <div class="kv-panel-head">
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>

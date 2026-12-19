@@ -37,9 +37,6 @@ const all = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const column = (el, id) => $(el, `[data-column="${id}"]`);
 const names = (el, id) => [...column(el, id).querySelectorAll('.card-name')].map((b) => b.textContent);
 const cardIn = (el, id, name) => [...column(el, id).querySelectorAll('li.card')].find((c) => c.querySelector('.card-name').textContent === name);
-/** The teacher's card the board opens in place (kvellTeacherCard, ROOMS-712), and what is in it. */
-const teacherCard = (el) => $(el, '.peek-pop c-kvell-teacher-card');
-const inCard = (el, s) => teacherCard(el).shadowRoot.querySelector(s);
 
 function pointer(type, target, { x, y, id = 1, kind = 'mouse' }) {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
@@ -160,9 +157,11 @@ describe('ROOMS-702 dragging', () => {
         await flush();
         expect($(el, '.move-ask')).toBeNull();
         // The click that ends a drag opens nothing.
+        const opened = jest.fn();
+        el.addEventListener('openteacher', opened);
         ben().querySelector('.card-name').click();
         await flush();
-        expect($(el, '.peek-pop').hidden).toBe(true);
+        expect(opened).not.toHaveBeenCalled();
         const letGo = await drag(el, ben(), 'r-pre');
         $(el, 'section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await letGo();
@@ -455,59 +454,21 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         expect(opened.mock.calls[0][0].detail).toEqual({ roomId: 'r-pre' });
     });
 
-    test('ROOMS-712 TEACH-662 a card\'s name opens the teacher\'s card itself in place, to change there; Close and Escape close it, focus back on the name', async () => {
+    test('ROOMS-712 D225 a card\'s name asks for the teacher\'s card (openteacher), and cardName gives the name that opened it', async () => {
         const el = render();
-        const went = jest.fn();
-        el.addEventListener('navigate', went);
-        await flush();
-        const pop = $(el, '.peek-pop');
-        expect(pop.hidden).toBe(true);
-        const name = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
-        name.getBoundingClientRect = () => ({ left: 300, top: 200, right: 480, bottom: 240, width: 180, height: 40 });
-        name.click();
-        await flush();
-        // Within the window's height: what doesn't fit scrolls inside the pop-up, never past the window's bottom.
-        expect([pop.hidden, pop.getAttribute('style'), pop.getAttribute('role'), pop.getAttribute('aria-label')])
-            .toEqual([false, `left:488px;top:200px;max-height:${window.innerHeight - 208}px`, 'dialog', 'Ana Example']);
-        // The teacher's card itself (TEACH-660): their name and role, their week, Contact and Role, focus on their name.
-        const card = teacherCard(el);
-        expect([inCard(el, '[data-editor-title]').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Lead']);
-        expect([inCard(el, '[data-same] .day-name').textContent, inCard(el, '[data-same] .block-what').textContent, inCard(el, '[data-same] .when').textContent])
-            .toEqual(['Mon–Fri', 'Toddlers', '7:00 AM to 6:00 PM']);
-        expect([...card.shadowRoot.querySelectorAll('.kv-fold-head')].map((h) => h.textContent)).toEqual(['Usual schedule', 'Contact', 'Role']);
-        expect([el.shadowRoot.activeElement, card.shadowRoot.activeElement]).toEqual([card, inCard(el, '[data-editor-title]')]);
-        // Escape anywhere in it closes it, focus back on the name.
-        inCard(el, '[data-field="email"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
-        await flush();
-        expect([pop.hidden, el.shadowRoot.activeElement]).toEqual([true, name]);
-        // Close does the same.
-        name.click();
-        await flush();
-        inCard(el, '[data-action="close"]').click();
-        await flush();
-        expect([pop.hidden, el.shadowRoot.activeElement]).toEqual([true, name]);
-        // Open their week goes to the teacher's week.
-        name.click();
-        await flush();
-        inCard(el, '[data-action="week"]').click();
-        await flush();
-        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ana' });
-    });
-
-    test('ROOMS-712 opened low on the board, the pop-up still ends within the window, its bottom reachable by scrolling inside it', async () => {
-        const el = render();
+        const opened = jest.fn();
+        el.addEventListener('openteacher', opened);
         await flush();
         const name = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
-        name.getBoundingClientRect = () => ({ left: 300, top: window.innerHeight - 30, right: 480, bottom: window.innerHeight - 10, width: 180, height: 20 });
         name.click();
         await flush();
-        const style = $(el, '.peek-pop').getAttribute('style');
-        const top = Number(/top:(\d+)px/.exec(style)[1]);
-        const most = Number(/max-height:(\d+)px/.exec(style)[1]);
-        expect([top, top + most + 8]).toEqual([window.innerHeight - 420, window.innerHeight]);
+        expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana' }]);
+        expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, null]);
+        // Never opened from here, a teacher's first card.
+        expect(el.cardName('t-dov')).toBe(cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name'));
     });
 
-    test('ROOMS-712 ROOMS-713 records redrawing the opener\'s card under another key (a block changed from a later day): Close and Escape still go back to that teacher\'s card name', async () => {
+    test('ROOMS-712 ROOMS-713 records redrawing the opener\'s card under another key (a block changed from a later day): cardName still finds that teacher\'s card there, else their first', async () => {
         const el = render();
         await flush();
         cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
@@ -518,102 +479,13 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         el.data = data;
         await flush();
         const now = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
-        expect(now.dataset.key).toContain('2026-12-14');
-        inCard(el, '[data-action="close"]').click();
-        await flush();
-        expect([$(el, '.peek-pop').hidden, el.shadowRoot.activeElement]).toEqual([true, now]);
-        // Gone from that room altogether, focus goes to their first card elsewhere.
-        now.click();
-        await flush();
+        expect([now.dataset.key.includes('2026-12-14'), el.cardName('t-ana')]).toEqual([true, now]);
+        // Gone from that room altogether: their first card elsewhere.
         const moved = center();
         moved.usualBlocks = moved.usualBlocks.map((b) => (b.teacherId === 't-ana' ? { ...b, roomId: 'r-pre' } : b));
         el.data = moved;
         await flush();
-        inCard(el, '[data-panel="details"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
-        await flush();
-        expect(el.shadowRoot.activeElement).toBe(cardIn(el, 'r-pre', 'Ana Example').querySelector('.card-name'));
-    });
-
-    test('TEACH-58 TEACH-662 while a new school year is prepared, the card the board opens works from its first day, as on Teachers', async () => {
-        const el = render(center(), { from: '2027-01-04' });
-        await flush();
-        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
-        await flush();
-        expect([el.from, teacherCard(el).from]).toEqual(['2027-01-04', '2027-01-04']);
-        el.from = '';
-        await flush();
-        expect(teacherCard(el).from).toBe('');
-    });
-
-    test('ROOMS-713 TEACH-662 what the card saves goes out as the board\'s save, its answer is said on the pop-up and then the board, and the records that come back redraw the board', async () => {
-        const el = render();
-        const sent = jest.fn();
-        el.addEventListener('save', sent);
-        await flush();
-        const name = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
-        name.click();
-        await flush();
-        inCard(el, '[data-fold="contact"]').click();
-        await flush();
-        const mobile = inCard(el, '[data-field="mobile"]');
-        mobile.value = '555-0199';
-        mobile.dispatchEvent(new CustomEvent('change'));
-        await flush();
-        const change = sent.mock.calls[0][0].detail.change;
-        expect([change.type, change.kind, change.record.mobile, Boolean(change.token)]).toEqual(['saveRecord', 'teacher', '555-0199', true]);
-        expect($(el, '.peek-status').textContent).toBe('Saving…');
-        el.saved = { token: change.token, ok: true };
-        await flush();
-        expect($(el, '.peek-status').textContent).toBe('Saved.');
-        // Her Monday moved to Pre-K from the card: sent as one change, and once the records come back the board shows it.
-        inCard(el, '[data-action="by-day"]').click();
-        await flush();
-        inCard(el, '[data-block="ana-1"] [data-action="change"]').click();
-        await flush();
-        const room = inCard(el, '[data-form] [data-field="roomId"]');
-        room.value = 'r-pre';
-        room.dispatchEvent(new CustomEvent('change'));
-        room.dispatchEvent(new CustomEvent('focusout'));
-        await flush();
-        const moved = sent.mock.calls[1][0].detail.change;
-        expect([moved.type, Boolean(moved.token)]).toEqual(['saveRecords', true]);
-        // Closed while it waits: the answer, when it comes, is said on the board's own line.
-        inCard(el, '[data-action="close"]').click();
-        await flush();
-        const data = center();
-        data.usualBlocks = [...data.usualBlocks.filter((b) => b.id !== 'ana-1'), block('ana-1b', 't-ana', 'r-pre', 1, '07:00', '18:00', { effectiveFrom: MONDAY })];
-        el.data = data;
-        el.saved = { token: moved.token, ok: true };
-        await flush();
-        expect([$(el, '.peek-pop').hidden, $(el, '.board-status').textContent]).toEqual([true, 'Saved.']);
-        expect(names(el, 'r-pre')).toContain('Ana Example');
-    });
-
-    test('ROOMS-714 starting a move closes an open teacher\'s card as Close does, saying what wasn\'t saved', async () => {
-        const el = render();
-        await flush();
-        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
-        await flush();
-        inCard(el, '[data-fold="contact"]').click();
-        await flush();
-        const email = inCard(el, '[data-field="email"]');
-        email.value = 'not an address';
-        email.dispatchEvent(new CustomEvent('change'));
-        await flush();
-        cardIn(el, 'r-pre', 'Dov Test').querySelector('[data-action="move-to"]').click();
-        await flush();
-        expect([$(el, '.peek-pop').hidden, $(el, '.move-ask') !== null, $(el, '.board-status').textContent])
-            .toEqual([true, true, "Your changes to Ana Example aren't saved yet."]);
-        // A drag closes it too.
-        cardIn(el, 'r-tod', 'Ben Sample').querySelector('.card-name').click();
-        await flush();
-        $(el, '[data-action="cancel-move"]')?.click();
-        await flush();
-        cardIn(el, 'r-tod', 'Ben Sample').querySelector('.card-name').click();
-        await flush();
-        expect($(el, '.peek-pop').hidden).toBe(false);
-        await drag(el, cardIn(el, 'r-tod', 'Ben Sample'), 'r-pre');
-        expect($(el, '.peek-pop').hidden).toBe(true);
+        expect(el.cardName('t-ana')).toBe(cardIn(el, 'r-pre', 'Ana Example').querySelector('.card-name'));
     });
 });
 
@@ -685,7 +557,7 @@ describe('ROOMS-702 ROOMS-704 ROOMS-705 ROOMS-706 more of the move', () => {
     });
 });
 
-describe('ROOMS-700 ROOMS-703 ROOMS-712 the board\'s edges', () => {
+describe('ROOMS-700 ROOMS-703 the board\'s edges', () => {
     test('a center open on no listed day counts Mondays; a room with no name says so; no query outlines nothing', async () => {
         const data = center();
         data.rooms = [...data.rooms, { id: 'r-blank', name: ' ', displayOrder: 3, active: true, ageGroupIds: ['pre'] }];
@@ -696,15 +568,5 @@ describe('ROOMS-700 ROOMS-703 ROOMS-712 the board\'s edges', () => {
         cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]').click();
         await flush();
         expect([...$(el, 'select').options].map((o) => o.textContent)).toContain('(no name) (Pre-K)');
-    });
-
-    test('a teacher\'s card opens to the left of a card near the window\'s right edge', async () => {
-        const el = render();
-        await flush();
-        const name = cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name');
-        name.getBoundingClientRect = () => ({ left: window.innerWidth - 200, top: 100, right: window.innerWidth - 20, bottom: 140, width: 180, height: 40 });
-        name.click();
-        await flush();
-        expect($(el, '.peek-pop').getAttribute('style')).toBe(`left:${window.innerWidth - 588}px;top:100px;max-height:${window.innerHeight - 108}px`);
     });
 });
