@@ -767,7 +767,7 @@ input[type='radio'] {
 }
 
 /*
- * A day mark (D215, ROOMS-717; D227 for Setup's open days, SHOW-763): one day, filled when it is chosen
+ * A day mark (D215, ROOMS-717; D227 for Setup's open days, SHOW-762): one day, filled when it is chosen
  * and unfilled when not, the way the board's staffing dots are filled (D184), in their deep blue; never a
  * tick or a check box. A button says it with aria-pressed; a mark only shown, with day-mark_filled. The
  * usual-rooms board's and Setup's open days are the same marks, in a row (day-marks).

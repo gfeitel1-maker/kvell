@@ -277,7 +277,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     /**
-     * D227 (SHOW-763): the values the preview fills a text with for an example teacher (the first active
+     * D227 (SHOW-762): the values the preview fills a text with for an example teacher (the first active
      * teacher, today; every other name made up), also filling each row's line, so no list shows {Day}.
      * @returns {Record<string, string>}
      */

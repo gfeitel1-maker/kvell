@@ -57,7 +57,7 @@
 
         <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History and Messages. -->
         <section class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
-            <!-- D227, SHOW-763: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
+            <!-- D227, SHOW-762: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
             <div lwc:if={sharedHead} class="kv-list-head">
                 <h2 class="kv-title" tabindex="-1" data-heading>{sectionHeading}</h2>
                 <button lwc:if={isSpecial} class={addSpecialClass} onclick={addSpecial}>Add special day</button>
@@ -78,7 +78,7 @@
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>
-                        <!-- D227, SHOW-763: the open days as the house day marks (D215): filled when open, never ticks. -->
+                        <!-- D227, SHOW-762: the open days as the house day marks (D215): filled when open, never ticks. -->
                         <div class="day-marks">
                             <template for:each={weekdays} for:item="day">
                                 <button key={day.key} type="button" class="day-mark kv-focus" data-day={day.key} aria-pressed={day.pressed} aria-label={day.name} data-invalid={day.invalid} aria-describedby={day.describedBy} onclick={toggleWeekday}>{day.short}</button>

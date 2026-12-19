@@ -1737,7 +1737,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * D227 (SHOW-763): what each way means, said once under the row of ways, as a group's hint is (kv-fieldset).
+     * D227 (SHOW-762): what each way means, said once under the row of ways, as a group's hint is (kv-fieldset).
      */
     get channelsHint() {
         // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
@@ -1745,14 +1745,14 @@ export default class KvellSetup extends LightningElement {
         const later = ALL_CHANNELS.filter((c) => !BUILT_CHANNELS.includes(c)).map((c) => names[c]);
         const notYet = later.length > 1 ? `${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}` : later[0];
         return [
-            BUILT_CHANNELS.includes('email') ? `${names.email} is sent through Salesforce, which has a daily limit.` : '',
-            BUILT_CHANNELS.includes('copy') ? `With ${names.copy}, you copy the text and send it yourself.` : '',
+            BUILT_CHANNELS.includes('email') ? `${names['email']} is sent through Salesforce, which has a daily limit.` : '',
+            BUILT_CHANNELS.includes('copy') ? `With ${names['copy']}, you copy the text and send it yourself.` : '',
             notYet ? `${notYet} ${later.length > 1 ? "aren't" : "isn't"} set up yet.` : ''
         ].filter(Boolean).join(' ');
     }
 
     get channelsDescribed() {
-        return ['channels-hint', this.errors.channels ? 'channels-error' : null].filter(Boolean).join(' ');
+        return ['channels-hint', this.errors['channels'] ? 'channels-error' : null].filter(Boolean).join(' ');
     }
 
     get defaultChannelChoices() {

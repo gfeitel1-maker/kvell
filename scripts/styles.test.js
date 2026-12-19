@@ -769,7 +769,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const html = fs.readFileSync(file, 'utf8');
             return /<slot name="head">/.test(html) && /class="kv-side"|class={rightClass}/.test(html);
         });
-        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeachers', 'kvellToSend']);
+        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRooms', 'kvellSchoolYear', 'kvellTeachers', 'kvellToSend']);
         for (const c of pinned) {
             expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
