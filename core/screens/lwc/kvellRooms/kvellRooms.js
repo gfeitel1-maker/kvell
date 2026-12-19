@@ -66,6 +66,9 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * D210: the usual-rooms board (kvellUsualRooms) comes first, above the lists; a room's heading on it opens
  * that room's editor here.
  *
+ * D219: the age groups and rooms lists below it each fold behind their heading (ROOMS-740), folded once they
+ * hold entries; choosing one from elsewhere opens its editor without opening its list (ROOMS-741).
+ *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {'room' | 'ageGroup'} Kind
  * @typedef {{ kind: Kind, id: Id | null }} Chosen the room or age group open: id null for a new one
@@ -113,6 +116,8 @@ export default class KvellRooms extends LightningElement {
      * @type {Readonly<Record<Id, string>>}
      */
     removedNames = {}; // id -> name of the age groups removed here, to name them once they are gone (ROOMS-48)
+    /** @type {{ ageGroups: boolean, rooms: boolean }} */
+    folds = { ageGroups: false, rooms: false }; // which list the admin has open (ROOMS-740); an empty one is open
 
     get editing() {
         return this.session.editing;
@@ -137,6 +142,9 @@ export default class KvellRooms extends LightningElement {
         // The teacher's card hears records and answers in the order they come (ROOMS-713).
         const card = this.card;
         if (card) card.data = value;
+        // ROOMS-740 (D219): a list with nothing in it opens, and stays open once it fills, so first setup
+        // shows where to start; one that already holds entries keeps what the admin chose (folded at first).
+        if (value) this.folds = { ageGroups: this.folds.ageGroups || !value.ageGroups?.length, rooms: this.folds.rooms || !value.rooms?.length };
         this.adoptMade();
         this.refresh();
         const note = this.dropGone();
@@ -418,6 +426,39 @@ export default class KvellRooms extends LightningElement {
 
     get ageGroupsCount() {
         return String(this.groupList.length);
+    }
+
+    /**
+     * ROOMS-740 (D219): whether a list is open. A list with nothing in it is always open (held), so its
+     * "No … yet" shows; its heading is then the plain title, which carries the spoken name ("Rooms, 0")
+     * that the fold's button carries otherwise (`titleLabel`, left off while the button names it).
+     * @param {'ageGroups' | 'rooms'} list
+     * @returns {{ open: boolean, held: boolean, hidden: boolean, expanded: string, titleLabel: string | undefined }}
+     */
+    foldOf(list) {
+        const held = (list === 'rooms' ? this.roomList : this.groupList).length === 0;
+        const open = held || this.folds[list];
+        const name = list === 'rooms' ? this.roomsName : this.ageGroupsName;
+        return { open, held, hidden: !open, expanded: String(open), titleLabel: held ? name : undefined };
+    }
+
+    get ageGroupsFold() {
+        return this.foldOf('ageGroups');
+    }
+
+    get roomsFold() {
+        return this.foldOf('rooms');
+    }
+
+    /**
+     * ROOMS-740 (D219): a list's heading opens or folds it, as the teacher card's sections do (TEACH-660).
+     * @param {{ currentTarget: { dataset: { fold: 'ageGroups' | 'rooms' } } }} event a list's heading (data-fold)
+     */
+    toggleFold(event) {
+        const { fold } = event.currentTarget.dataset;
+        const shown = this.foldOf(fold);
+        if (shown.held) return;
+        this.folds = { ...this.folds, [fold]: !shown.open };
     }
 
     // No "a" or "an": the right one can't be told from the spelling ("a unit", "an hour room").
@@ -1054,11 +1095,14 @@ export default class KvellRooms extends LightningElement {
         // A room still in the records whose row the search now hides gives its focus to Add room (ROOMS-15).
         const id = this.chosen?.kind === 'room' ? this.chosen.id : null;
         const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
+        // ROOMS-741: a row in a folded list gives its focus to that list's heading, which is in view.
+        const list = this.chosen?.kind === 'room' ? 'rooms' : 'ageGroups';
+        const folded = Boolean(this.chosen && this.opener === rowOf(this.chosen) && !this.foldOf(list).open);
         // A save still waiting is handed to the screen, which says its answer once it comes.
         this.session = closeEditor(this.session);
         this.asking = NOT_ASKING;
         this.chosen = null;
-        this.focusNext = hidden ? '[data-action="add-room"]' : this.opener;
+        this.focusNext = folded ? `[data-fold="${list}"]` : hidden ? '[data-action="add-room"]' : this.opener;
     }
 
     /**
