@@ -120,6 +120,10 @@ export default class KvellDailyView extends LightningElement {
     /** @type {DateText | null} */
     openedOn = null; // the day the grid last opened on its first room under (SHOW-87)
     onResize = () => this.measure();
+    /** @type {ResizeObserver | null} */
+    sizer = null; // the board's width changing without the window's (the menu folded, SHOW-621): measured again
+    /** @type {Element | null} */
+    sized = null; // the scroller it watches
     // Added only for the details' markfine and removefine, each a CustomEvent with its detail (connectedCallback).
     onMarkFine = (/** @type {Event} */ event) => this.markFine(/** @type {CustomEvent<FineDetail>} */ (event));
     onRemoveFine = (/** @type {Event} */ event) => this.removeFine(/** @type {CustomEvent<{ overrideId: Id }>} */ (event));
@@ -221,6 +225,9 @@ export default class KvellDailyView extends LightningElement {
 
     disconnectedCallback() {
         window.removeEventListener('resize', this.onResize);
+        this.sizer?.disconnect();
+        this.sizer = null;
+        this.sized = null;
         this.removeEventListener('markfine', this.onMarkFine);
         this.removeEventListener('removefine', this.onRemoveFine);
     }
@@ -252,6 +259,7 @@ export default class KvellDailyView extends LightningElement {
     }
 
     renderedCallback() {
+        this.watchWidth();
         this.scrollToRoom();
         const drawn = this.input;
         this.measure();
@@ -363,6 +371,19 @@ export default class KvellDailyView extends LightningElement {
         if (more !== this.moreRight) this.moreRight = more;
         const above = this.countCovers();
         if (above !== this.countAbove) this.countAbove = above;
+    }
+
+    /**
+     * SHOW-621: the board's own width can change while the window's doesn't (the menu folded or opened),
+     * so the rooms in view and where their count sits are worked out again then too.
+     */
+    watchWidth() {
+        const scroller = /** @type {ShadowRoot} */ (this.template).querySelector('.scroller');
+        if (scroller === this.sized || typeof ResizeObserver === 'undefined') return;
+        this.sizer ??= new ResizeObserver(() => this.measure());
+        if (this.sized) this.sizer.unobserve(this.sized);
+        if (scroller) this.sizer.observe(scroller);
+        this.sized = scroller;
     }
 
     /**

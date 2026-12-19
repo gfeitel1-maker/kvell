@@ -228,3 +228,36 @@ describe('SHOW-621 D209 the count at the right end of the age-group row', () => 
         window.dispatchEvent(new Event('resize'));
     });
 });
+
+describe('SHOW-621 the count follows the board\'s own width', () => {
+    test('SHOW-621 the board narrowed or widened without the window (the menu folded) is measured again', async () => {
+        const watched = [];
+        let fire = () => {};
+        global.ResizeObserver = class {
+            constructor(fn) {
+                fire = fn;
+            }
+            observe(el) {
+                watched.push(el);
+            }
+            unobserve() {}
+            disconnect() {}
+        };
+        try {
+            const el = render(MONDAY);
+            await flush();
+            const scroller = el.shadowRoot.querySelector('.scroller');
+            expect(watched).toEqual([scroller]);
+            expect(el.shadowRoot.querySelector('.shown')).toBeNull(); // all fit
+            // The board narrows with no window resize: the count comes, from the board's own size.
+            Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+            fire();
+            await flush();
+            // As SHOW-117: the day opens on its first stretch under, the club's.
+            expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Special programs 1–1 of 1');
+            document.body.removeChild(el);
+        } finally {
+            delete global.ResizeObserver;
+        }
+    });
+});
