@@ -807,6 +807,13 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-1);
 }
 
+/* With motion turned off, a day mark fills at once (as the board's do, D215). */
+@media (prefers-reduced-motion: reduce) {
+    .day-mark {
+        transition: none;
+    }
+}
+
 /*
  * One drawn icon (D193, D194), a span beside words or alone in a button that is named: 1em, painted
  * in the words' colour through its mask; a screen reader is told nothing (aria-hidden on the span).
