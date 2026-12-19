@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tell_Room__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, a cover also drafts a message to the room's other teachers that day, saying who will be there and when, never why (D198, MSG-500). Unticked, the default, it doesn't. Set in Kvell's Setup, Messages.</description>
+    <inlineHelpText>Ticked, Kvell also drafts a message to a room's other teachers about a cover. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Tell Room</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

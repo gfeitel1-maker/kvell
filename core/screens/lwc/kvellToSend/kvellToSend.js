@@ -447,7 +447,8 @@ export default class KvellToSend extends LightningElement {
     /** @param {Message} m */
     row(m) {
         const chosen = m.id === this.chosenId;
-        const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : '';
+        // MSG-501: a room message is told apart from the one about the teacher's own day.
+        const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : m.kind === 'room' ? `Their ${word('room', this.words)}` : '';
         return {
             id: m.id,
             name: this.nameOf(m),
@@ -918,7 +919,7 @@ export default class KvellToSend extends LightningElement {
                 // MSG-66: one about a time-off request, for its first day.
                 : m.kind === 'timeOff'
                     ? `${Word('message', words)} about ${word('timeOff', words)} from ${longDate(m.date)}`
-                    : `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : ''}`,
+                    : `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : m.kind === 'room' ? `, about a ${word('cover', words)} in their ${word('room', words)}` : ''}`,
             closeLabel: `Close the ${word('message', words)} to ${name}`,
             open,
             sent: m.status === 'sent',

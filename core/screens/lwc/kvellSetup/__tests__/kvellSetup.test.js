@@ -1702,10 +1702,10 @@ describe('setup after the round 2 review', () => {
         expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet');
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email', draftsOff: false } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email', draftsOff: false, tellRoom: false } }]);
         await host.answer();
         await choose(field(el, 'defaultChannel'), 'copy');
-        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy', draftsOff: false } });
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy', draftsOff: false, tellRoom: false } });
         // Saved only once the records hold it.
         await host.answer();
         expect(host.data().center).toMatchObject({ channels: ['email', 'copy'], defaultChannel: 'copy' });
@@ -1721,7 +1721,7 @@ describe('setup after the round 2 review', () => {
             true, "Draft a message when a teacher's day changes", 'Turned off, Kvell starts no new messages; any already waiting are kept up to date, and you can still write one yourself.'
         ]);
         await tick(drafts(), false);
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email'], defaultChannel: 'email', draftsOff: true } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email'], defaultChannel: 'email', draftsOff: true, tellRoom: false } }]);
         await host.answer();
         expect([host.data().center.draftsOff, drafts().checked]).toEqual([true, false]);
         await tick(drafts(), true);
@@ -1733,7 +1733,32 @@ describe('setup after the round 2 review', () => {
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
         await tick($(el, '[data-field="drafts"]'), false);
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: true } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: true, tellRoom: false } }]);
+    });
+
+    test('MSG-500 Messages offers telling a room\'s other teachers about a cover: off by default, ticked saved as on, unticked off again', async () => {
+        const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
+        const sent = tokenedSaves(el, TOKEN);
+        await open(el, 'channels');
+        const room = () => $(el, '[data-field="tellRoom"]');
+        expect([room().checked, room().closest('label').textContent.trim(), room().closest('.kv-field').querySelector('.kv-label').textContent]).toEqual([
+            false, "Tell a room's other teachers about a cover",
+            'Turned on, a cover also drafts a message to the other teachers in that room that day, saying who will be there and when, never why. It needs drafting turned on.'
+        ]);
+        await tick(room(), true);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email'], defaultChannel: 'email', draftsOff: false, tellRoom: true } }]);
+        await host.answer();
+        expect([host.data().center.tellRoom, room().checked]).toEqual([true, true]);
+        await tick(room(), false);
+        expect(sent()[1].record.tellRoom).toBe(false);
+    });
+
+    test('MSG-500 a center with no way to send yet can still turn it on', async () => {
+        const { el } = hosted(center({ channels: [], defaultChannel: null }));
+        const sent = tokenedSaves(el, TOKEN);
+        await open(el, 'channels');
+        await tick($(el, '[data-field="tellRoom"]'), true);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', draftsOff: false, tellRoom: true } }]);
     });
 
     test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {

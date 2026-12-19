@@ -33,7 +33,7 @@ async function type(el, field, value) {
 afterEach(resetPage);
 
 describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and a preview; changes save themselves', () => {
-    test('each kind is listed with its first line; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
+    test('MSG-502 each kind is listed with its first line; one opens on Kvell\'s wording with its chips and a filled preview', async () => {
         const { el } = setUp();
         await flush();
         const rows = $$(el, '[data-list="kinds"] .kv-row');
@@ -41,6 +41,7 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
             "A change to a dayThere's a change to your day on {Day}.",
             'Another change, after one was sentAnother change to your day on {Day}.',
             'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.',
+            "A cover in their roomThere's a change to who's in your room on {Day}.",
             // MSG-66: time off approved or not, used once the center turns on telling the teacher.
             'Time off approvedYour time off on {Dates} is approved.',
             "Time off not approvedYour time off on {Dates} can't be approved. Please talk to {Center contact}."
@@ -55,6 +56,12 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(text(el, '[data-preview="body"]')).toMatch(/^Hi Ana,\n\nThere's a change to your day on Mon, Dec 7\.\n\nWhat changed:\n- 9:00 AM to 12:00 PM: now covering Toddlers/);
         expect(text(el, '[data-preview="body"]')).toMatch(/Thank you,\nSample Center$/);
         expect($(el, '[data-action="back-to-kvell"]')).toBeNull();
+        // MSG-502: a cover in their room has its own field, filled in the preview.
+        $$(el, '[data-list="kinds"] .kv-row')[3].click();
+        await flush();
+        expect($$(el, '[data-token]').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Covers in their room', 'Center']);
+        expect(text(el, '[data-preview="subject"]')).toBe("Who's in your room on Mon, Dec 7");
+        expect(text(el, '[data-preview="body"]')).toMatch(/^Hi Ana,\n\nThere's a change to who's in your room on Mon, Dec 7\.\n\nSam Example will be in Toddlers.* from 9:00 to 11:00 AM\./);
         // A day back to how it was has no subject and fewer fields.
         $$(el, '[data-list="kinds"] .kv-row')[2].click();
         await flush();

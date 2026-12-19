@@ -142,7 +142,7 @@ export const FIELD_LIMITS = (() => {
         center: {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
-            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
+            setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
             noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
@@ -171,10 +171,10 @@ export const FIELD_LIMITS = (() => {
         overrides: { date: DATE, start: TIME, end: TIME, note: text(255) },
         messages: {
             date: DATE, subject: text(255), body: LONG, kvellText: LONG, before: LONG, status: choice(['draft', 'sent', 'failed', 'discarded']),
-            channel: choice(['email', 'copy']), kind: choice(['new', 'update', 'written', 'timeOff']), edited: YES_NO, changedSinceEdit: YES_NO, result: text(255),
+            channel: choice(['email', 'copy']), kind: choice(['new', 'update', 'written', 'room', 'timeOff']), edited: YES_NO, changedSinceEdit: YES_NO, result: text(255),
             sentAt: { kind: 'moment' }, editedBy: { kind: 'none' }
         },
-        messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own', 'approved', 'notApproved']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
+        messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'room', 'own', 'approved', 'notApproved']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
         calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) },
         meetings: { name: text(80), key: text(40), weekday: { kind: 'weekday' }, start: TIME, end: TIME, effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates']), dates: { kind: 'dates', max: 32768 }, weeks: { kind: 'weeks', max: 40 } },
         dayChanges: { date: DATE, kind: choice(['break', 'planning', 'hours']), switchKey: text(40), usualStart: TIME, usualEnd: TIME, start: TIME, end: TIME }
@@ -518,7 +518,8 @@ function translated({ refs, many = {}, day }, record, name, loosely) {
 }
 
 /**
- * The teacher's day as it was when a message began (MSG-2) names rooms and programs, which may have been removed since.
+ * The teacher's day as it was when a message began (MSG-2) names rooms and programs, which may have been removed since;
+ * a room message's (MSG-501) also names who was covering there.
  * @param {unknown} text
  * @param {(ref: unknown) => unknown} name
  * @returns {string}
@@ -527,7 +528,9 @@ function dayTranslated(text, name) {
     try {
         // A teacher's day as its message began, its pieces each with a room or rooms; JSON.parse reads
         // anything as text, and what isn't such a list throws and is caught below (the casts).
-        return JSON.stringify(/** @type {{ roomId?: unknown, roomIds?: unknown[] }[]} */ (JSON.parse(/** @type {string} */ (text))).map((s) => ({ ...s, ...(s.roomId ? { roomId: name(s.roomId) } : {}), ...(s.roomIds ? { roomIds: s.roomIds.map(name) } : {}) })));
+        return JSON.stringify(/** @type {{ roomId?: unknown, roomIds?: unknown[], teacherId?: unknown }[]} */ (JSON.parse(/** @type {string} */ (text))).map((s) => ({
+            ...s, ...(s.roomId ? { roomId: name(s.roomId) } : {}), ...(s.roomIds ? { roomIds: s.roomIds.map(name) } : {}), ...(s.teacherId ? { teacherId: name(s.teacherId) } : {})
+        })));
     } catch {
         return ''; // not one Kvell can read: it would count as an empty day there, too
     }

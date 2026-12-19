@@ -77,7 +77,7 @@
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
                     <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
-                    <div class="kv-field">
+                    <div class="kv-field wide">
                         <label for="center-noticeHours">Notice needed, in hours</label>
                         <input id="center-noticeHours" class="kv-input" inputmode="numeric" data-field="noticeHours" value={centerDraft.noticeHours} placeholder="None" aria-invalid={invalid.noticeHours} aria-describedby={described.noticeHours} oninput={typeCenter} onchange={finishCenter} />
                         <span id="noticeHours-hint" class="kv-label">For time off other than sick time. The teacher form turns away a request with less.</span>
@@ -241,6 +241,14 @@
                         <span>{draftsLabel}</span>
                     </label>
                     <span id="drafts-hint" class="kv-label">{draftsHint}</span>
+                </div>
+                <!-- D198, MSG-500: whether a cover also drafts a message to the room's other teachers; off unless turned on. -->
+                <div class="kv-field">
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="tellRoom" checked={tellRoomOn} aria-describedby="tellRoom-hint" onchange={toggleTellRoom} />
+                        <span>{tellRoomLabel}</span>
+                    </label>
+                    <span id="tellRoom-hint" class="kv-label">{tellRoomHint}</span>
                 </div>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>

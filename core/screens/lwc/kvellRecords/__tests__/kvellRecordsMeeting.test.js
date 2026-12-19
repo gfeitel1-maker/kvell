@@ -72,3 +72,17 @@ describe('DATA-53 R47 the teacher form\'s rules and no-new-time-off days, read a
         expect(toRecordFields('specialDay', { id: 's1', noNewTimeOff: true }).fields).toEqual({ Id: 's1', No_New_Time_Off__c: true });
     });
 });
+
+describe('DATA-54 D199 telling the teacher, the center contact and the decisions, read and written', () => {
+    test('DATA-54 the center\'s two settings are read (none by default) and written; Not approved, a time-off message and its wordings are kinds Kvell knows', () => {
+        const raw = { centers: [{ Id: 'c1', Name: 'Example', Center_Contact__c: 'Robin', Tell_Teacher__c: true }] };
+        expect(toCenterData(raw).center).toMatchObject({ centerContact: 'Robin', tellTeacher: true });
+        expect(toCenterData({ centers: [{ Id: 'c1' }] }).center).toMatchObject({ centerContact: null, tellTeacher: false });
+        expect(toRecordFields('center', { id: 'c1', centerContact: '', tellTeacher: true }).fields).toEqual({ Id: 'c1', Center_Contact__c: null, Tell_Teacher__c: true });
+        expect(toRecordFields('request', { id: 'q1', status: 'notApproved' }).fields).toEqual({ Id: 'q1', Status__c: 'Not approved' });
+        expect(toRecordFields('message', { id: 'm1', kind: 'timeOff' }).fields).toEqual({ Id: 'm1', Kind__c: 'Time off' });
+        expect(toRecordFields('messageTemplate', { id: 't1', kind: 'notApproved' }).fields).toEqual({ Id: 't1', Kind__c: 'Not approved' });
+        const read = toCenterData({ centers: [{ Id: 'c1' }], requests: [{ Id: 'q1', Status__c: 'Not approved' }], messages: [{ Id: 'm1', Kind__c: 'Time off' }], messageTemplates: [{ Id: 't1', Kind__c: 'Approved', Body__c: 'Yes.' }] });
+        expect([read.requests[0].status, read.messages[0].kind, read.messageTemplates[0].kind]).toEqual(['notApproved', 'timeOff', 'approved']);
+    });
+});

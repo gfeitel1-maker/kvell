@@ -69,10 +69,10 @@ const channelKey = (c) => own(CHANNELS, c) ?? c;
 /** @type {Record<string, string>} */
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
 /** @type {Record<string, string>} */
-const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written', 'Time off': 'timeOff' };
+const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written', Room: 'room', 'Time off': 'timeOff' };
 // D116: the center's wording for each kind of Kvell's drafts, and its own ready-made messages (MSG-44, MSG-46).
 /** @type {Record<string, string>} */
-const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 'own', Approved: 'approved', 'Not approved': 'notApproved' };
+const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Room: 'room', Own: 'own', Approved: 'approved', 'Not approved': 'notApproved' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -110,6 +110,8 @@ export function toCenterData(raw = {}) {
             // The first setup's items marked done, all four once setting up is finished (SETUP-181).
             // Kvell drafts no message about a change when ticked (D185, MSG-61); off unless ticked.
             draftsOff: Boolean(center.Drafts_Off__c),
+            // D198, MSG-500: a cover also drafts a message to the room's other teachers that day; off unless ticked.
+            tellRoom: Boolean(center.Tell_Room__c),
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -472,6 +474,7 @@ const FIELDS = {
         kvellEmail: ['Kvell_Email__c', (v) => v || null],
         setupDone: ['Setup_Done__c', (list) => list.join(';') || null],
         draftsOff: ['Drafts_Off__c', (v) => Boolean(v)],
+        tellRoom: ['Tell_Room__c', (v) => Boolean(v)],
         cycleWeeks: ['Cycle_Weeks__c'],
         noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
         centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],
