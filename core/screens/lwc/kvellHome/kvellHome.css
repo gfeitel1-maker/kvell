@@ -105,7 +105,7 @@
 
 /* The day's rooms beside a small mark in the shared marks (D62), as Coverage's Week marks the day: one
    letter square, sized by the fact's own text (--kv-text-sm), so it never outgrows the line. */
-.day-mark {
+.day-look {
     flex: none;
     width: 1em;
     height: 1em;

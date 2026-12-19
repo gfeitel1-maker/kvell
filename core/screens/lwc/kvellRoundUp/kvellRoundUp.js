@@ -475,7 +475,7 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
             // Its rooms short beside the board's own mark, striped when any is (D62), as each room's square is.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-mark ${look}` : '' })),
+            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-look ${look}` : '' })),
             label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
         };
     });

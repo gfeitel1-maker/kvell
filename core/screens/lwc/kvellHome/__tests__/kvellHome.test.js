@@ -248,12 +248,12 @@ describe('This week, the short start place (D207, D214)', () => {
             [['Previous week', 'kv-link kv-link_back kv-focus'], ['Next week', 'kv-link kv-link_forward kv-focus']]
         ]);
         // The small center's usual schedule is for Mondays only, so Tuesday to Friday each have both rooms short.
-        expect(days(el).map((d) => [d.dataset.date, d.className, d.getAttribute('aria-current'), d.getAttribute('aria-label'), [...d.querySelectorAll('.day-fact')].map((f) => f.textContent), d.querySelector('.day-mark').className])).toEqual([
-            ['2026-12-07', 'day kv-target kv-focus kv-selected', 'true', 'Mon, Dec 7, today: 1 under, 1 absent', ['1 under', '1 absent'], 'day-mark kv-mark-under'],
-            ['2026-12-08', 'day kv-target kv-focus', 'false', 'Tue, Dec 8: 2 under, 0 absent', ['2 under', '0 absent'], 'day-mark kv-mark-under'],
-            ['2026-12-09', 'day kv-target kv-focus', 'false', 'Wed, Dec 9: 2 under, 0 absent', ['2 under', '0 absent'], 'day-mark kv-mark-under'],
-            ['2026-12-10', 'day kv-target kv-focus', 'false', 'Thu, Dec 10: 2 under, 0 absent', ['2 under', '0 absent'], 'day-mark kv-mark-under'],
-            ['2026-12-11', 'day kv-target kv-focus', 'false', 'Fri, Dec 11: 2 under, 0 absent', ['2 under', '0 absent'], 'day-mark kv-mark-under']
+        expect(days(el).map((d) => [d.dataset.date, d.className, d.getAttribute('aria-current'), d.getAttribute('aria-label'), [...d.querySelectorAll('.day-fact')].map((f) => f.textContent), d.querySelector('.day-look').className])).toEqual([
+            ['2026-12-07', 'day kv-target kv-focus kv-selected', 'true', 'Mon, Dec 7, today: 1 under, 1 absent', ['1 under', '1 absent'], 'day-look kv-mark-under'],
+            ['2026-12-08', 'day kv-target kv-focus', 'false', 'Tue, Dec 8: 2 under, 0 absent', ['2 under', '0 absent'], 'day-look kv-mark-under'],
+            ['2026-12-09', 'day kv-target kv-focus', 'false', 'Wed, Dec 9: 2 under, 0 absent', ['2 under', '0 absent'], 'day-look kv-mark-under'],
+            ['2026-12-10', 'day kv-target kv-focus', 'false', 'Thu, Dec 10: 2 under, 0 absent', ['2 under', '0 absent'], 'day-look kv-mark-under'],
+            ['2026-12-11', 'day kv-target kv-focus', 'false', 'Fri, Dec 11: 2 under, 0 absent', ['2 under', '0 absent'], 'day-look kv-mark-under']
         ]);
         expect(days(el)[0].querySelector('.kv-today').textContent).toBe('Today');
         // Choosing Wednesday: it is chosen, and the squares are Wednesday's, striped all day; nothing leaves the page.
