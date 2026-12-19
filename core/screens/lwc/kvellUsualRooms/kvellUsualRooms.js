@@ -51,7 +51,17 @@ function keptWords(n) {
  */
 export default class KvellUsualRooms extends LightningElement {
     /** @type {DateText | undefined} */
-    @api today;
+    _today;
+    @api
+    get today() {
+        return this._today;
+    }
+    /** @param {DateText | undefined} value */
+    set today(value) {
+        this._today = value;
+        this.rebuild();
+    }
+
     @api query = '';
     /** @type {Records | undefined} */
     _data;
@@ -85,7 +95,12 @@ export default class KvellUsualRooms extends LightningElement {
     /** @param {Records | undefined} value */
     set data(value) {
         this._data = value;
-        this.board = value && this.today ? boardOf(value, this.today) : null;
+        this.rebuild();
+    }
+
+    /** The board from the records and today, whichever came last. */
+    rebuild() {
+        this.board = this._data && this._today ? boardOf(this._data, this._today) : null;
         // A card asked about that is no longer there (moved or removed elsewhere): the question goes.
         if (this.ask && !this.board?.cards.has(this.ask.key)) this.ask = null;
     }
@@ -107,10 +122,6 @@ export default class KvellUsualRooms extends LightningElement {
         } else {
             this.status = `${p.done.replace(/^Moved /, '').replace(/\.$/, '')} wasn't saved.`;
         }
-    }
-
-    connectedCallback() {
-        if (this._data && this.today && !this.board) this.board = boardOf(this._data, this.today);
     }
 
     disconnectedCallback() {
