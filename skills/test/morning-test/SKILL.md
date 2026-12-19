@@ -55,11 +55,13 @@ For each center it opens `?center=<key>` fresh and:
    - in a room with one to spare;
    - free or spare for part of the gap;
    - someone not scheduled (who must be phoned and asked);
-   - someone whose break it takes (asked first, it presses Skip it, ACT-83);
+   - someone whose break or planning time it takes;
    - otherwise whoever's move leaves the fewest short.
    Never someone absent, already in the room or double-booked. Ties keep the cards' A to Z order. It
-   types their name, chooses their card, then the gap. A cover counts as saved when the pop-up, still
-   open, says "<name> is now covering" (D200).
+   types their name, chooses their card, then the gap. When the pop-up asks first about a break or
+   planning time in those times (ACT-83), it presses Skip it and notes the question. A cover counts as
+   saved when the pop-up, still open, says "<name> is now covering" once for each piece of the gap
+   (D200).
 4. **Reviews and sends every drafted message** in To send: opens each one, uses Kvell's text when the
    day changed after an edit, then Send, or Copy the text and Mark as sent when it can't be emailed.
 5. **Prints the daily plan** from Today (the print dialog is stubbed) and saves what would print as
@@ -81,7 +83,7 @@ Per center, on screen and in `results-<route>-<width>.json`:
 - each cover: the stretch, the teacher chosen, the facts that decided it, and how far down the list
   they were;
 - **GAP lines**: every moment the admin needed something the screen didn't give (who can be phoned,
-  whether a break can move, where to go next, a way on hidden under a panel, a message that can't be
+  where to go next, a way on hidden under a panel, a message that can't be
   emailed);
 - a numbered screenshot per step in `<outDir>/<center>/`.
 
