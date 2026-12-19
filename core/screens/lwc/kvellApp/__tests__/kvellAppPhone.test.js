@@ -201,7 +201,7 @@ describe('the frame on a phone', () => {
         expect(search).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*min-height: var\(--kv-target-touch\);/);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         const block = shared.slice(shared.lastIndexOf('@media (max-width: 599.98px)'));
-        expect(block).toMatch(/\.kv-button,\s*\.kv-link,\s*\.kv-tab,\s*\.kv-row,\s*\.kv-check,\s*\.kv-input,\s*\.kv-select \{\s*min-height: var\(--kv-target-touch\);/);
+        expect(block).toMatch(/\.kv-button,\s*\.kv-link,\s*\.kv-fold-head,\s*\.kv-tab,\s*\.kv-row,\s*\.kv-check,\s*\.kv-input,\s*\.kv-select \{\s*min-height: var\(--kv-target-touch\);/);
         expect(block).toMatch(/\.kv-panel-link \{[^}]*min-height: var\(--kv-target-touch\);/);
         expect(block).toMatch(/\.kv-panel\.kv-panel-open \{\s*width: 100%;/);
     });
