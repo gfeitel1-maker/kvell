@@ -55,6 +55,7 @@ function holder(el) {
 
 afterEach(() => {
     clearPage();
+    jest.useRealTimers(); // a test that pins the clock gives it back, even when it fails
 });
 
 describe('Kvell app shell', () => {
@@ -758,7 +759,11 @@ describe('Kvell app shell, home', () => {
     });
 
     test('SHOW-21 SHOW-112 SHOW-158 D83 setup needs are counted on Rooms and Teachers, where they are fixed and shown; Today counts nothing; Coverage its rooms', async () => {
+        // The center's clock at 7:00 AM, before it opens: every gap is still ahead, so every room short
+        // today is striped (SHOW-631) and the count and the squares agree, whatever the real time.
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 12, 0) });
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
+        data.center = { ...data.center, timeZone: 'America/New_York' };
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = await render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
