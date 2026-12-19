@@ -808,12 +808,12 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 /*
- * On a phone (below 600px, D94, SHOW-71) a day mark a thumb presses is at least 44px each way (WCAG
- * 2.5.5); wider, it keeps the board's and Setup's size. A mark only shown (a board card's) is left alone.
+ * On a phone (below 600px, D94, SHOW-71) a day mark a thumb presses is at least 44px tall (WCAG 2.5.5),
+ * as wide as its day's name, so a week of them stays on one row at 375px; wider, it keeps the board's and
+ * Setup's size. A mark only shown (a board card's) is left alone.
  */
 @media (max-width: 599.98px) {
     button.day-mark {
-        min-width: var(--kv-target-touch);
         min-height: var(--kv-target-touch);
     }
 }
