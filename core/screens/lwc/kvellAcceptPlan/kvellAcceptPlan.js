@@ -206,7 +206,7 @@ export function alreadyAbsent(absences, record, exceptId = null, data = null) {
 }
 
 /** @type {readonly (string | null | undefined)[]} A request with no status (missing or null) is none of them, so new. */
-const DONE = ['setAside', 'accepted', 'replaced'];
+const DONE = ['setAside', 'accepted', 'replaced', 'notApproved'];
 
 /**
  * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass

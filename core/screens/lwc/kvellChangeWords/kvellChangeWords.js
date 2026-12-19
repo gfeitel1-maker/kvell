@@ -265,7 +265,7 @@ function partLabel(part, data) {
         }
         case 'request':
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
-            return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+            return `${r.status === 'setAside' ? 'Set aside' : r.status === 'notApproved' ? 'Not approved:' : 'Changed'} ${teacher}'s ${word('request', words)}`;
         case 'messageTemplate': {
             // HIST-20: "Added a ready-made message, Staff meeting"; a Kvell kind's wording changed, or put back.
             if (r.kind === 'own') {

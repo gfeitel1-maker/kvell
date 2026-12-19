@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Status__c</fullName>
-    <description>New until the admin accepts it (it becomes an absence) or sets it aside; Replaced once a later request that changes it is accepted.</description>
-    <inlineHelpText>New, accepted, set aside or replaced.</inlineHelpText>
+    <description>New until the admin accepts it (it becomes an absence), marks it not approved (LEAVE-81) or sets it aside; Replaced once a later request that changes it is accepted.</description>
+    <inlineHelpText>New, accepted, set aside, replaced or not approved.</inlineHelpText>
     <label>Status</label>
     <required>true</required>
     <trackHistory>false</trackHistory>
@@ -30,6 +30,11 @@
                 <fullName>Replaced</fullName>
                 <default>false</default>
                 <label>Replaced</label>
+            </value>
+            <value>
+                <fullName>Not approved</fullName>
+                <default>false</default>
+                <label>Not approved</label>
             </value>
         </valueSetDefinition>
     </valueSet>

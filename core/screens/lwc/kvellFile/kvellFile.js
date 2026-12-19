@@ -143,7 +143,7 @@ export const FIELD_LIMITS = (() => {
             name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
-            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO
+            noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -152,7 +152,7 @@ export const FIELD_LIMITS = (() => {
             email: { kind: 'email', max: 80 }, mobile: text(40), preferredChannel: choice(CHANNELS)
         },
         requests: {
-            source: choice(['email', 'paste', 'upload', 'form']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced']),
+            source: choice(['email', 'paste', 'upload', 'form']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced', 'notApproved']),
             text: LONG, from: text(255), startDate: DATE, endDate: DATE, start: TIME, end: TIME, checked: YES_NO, separate: YES_NO
         },
         usualBlocks: {
@@ -171,10 +171,10 @@ export const FIELD_LIMITS = (() => {
         overrides: { date: DATE, start: TIME, end: TIME, note: text(255) },
         messages: {
             date: DATE, subject: text(255), body: LONG, kvellText: LONG, before: LONG, status: choice(['draft', 'sent', 'failed', 'discarded']),
-            channel: choice(['email', 'copy']), kind: choice(['new', 'update', 'written']), edited: YES_NO, changedSinceEdit: YES_NO, result: text(255),
+            channel: choice(['email', 'copy']), kind: choice(['new', 'update', 'written', 'timeOff']), edited: YES_NO, changedSinceEdit: YES_NO, result: text(255),
             sentAt: { kind: 'moment' }, editedBy: { kind: 'none' }
         },
-        messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
+        messageTemplates: { name: NAME, kind: choice(['change', 'update', 'back', 'own', 'approved', 'notApproved']), subject: text(255), body: LONG, fields: { kind: 'texts', max: 1000 } },
         calendarEvents: { name: NAME, key: text(255), first: DATE, last: DATE, eventPrint: text(20), datesPrint: text(20) },
         meetings: { name: text(80), key: text(40), weekday: { kind: 'weekday' }, start: TIME, end: TIME, effectiveFrom: DATE, effectiveUntil: DATE, repeats: choice(['weekly', 'dates']), dates: { kind: 'dates', max: 32768 }, weeks: { kind: 'weeks', max: 40 } },
         dayChanges: { date: DATE, kind: choice(['break', 'planning', 'hours']), switchKey: text(40), usualStart: TIME, usualEnd: TIME, start: TIME, end: TIME }

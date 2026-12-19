@@ -104,7 +104,7 @@ export function isEarlier(a, b) {
 /**
  * The earlier request this one most likely repeats or changes, or null:
  * { kind: 'duplicate' | 'change', request }. Only the same teacher's (teacherId, which may be the
- * one the admin has just chosen), never a replaced one, newest first. The same message is a
+ * one the admin has just chosen), never a replaced or not approved one (LEAVE-81: asked again, it is new), newest first. The same message is a
  * duplicate; the same subject, or dates that overlap or touch, is a change; a message with no
  * dates that takes a request back is a change to the newest earlier one.
  * @param {LeaveRequest | null | undefined} request
@@ -115,7 +115,7 @@ export function isEarlier(a, b) {
 export function relatedRequest(request, requests, teacherId = request?.teacherId) {
     if (!request || !teacherId) return null;
     const earlier = (requests ?? [])
-        .filter((r) => r.id !== request.id && r.teacherId === teacherId && r.status !== 'replaced' && isEarlier(r, request))
+        .filter((r) => r.id !== request.id && r.teacherId === teacherId && r.status !== 'replaced' && r.status !== 'notApproved' && isEarlier(r, request))
         .sort((a, b) => (isEarlier(a, b) ? 1 : -1));
     const body = messageBody(request.text);
     const same = body && earlier.find((r) => messageBody(r.text) === body);

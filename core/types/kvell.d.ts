@@ -80,6 +80,10 @@ export interface Center {
     formWords?: string | null;
     /** R47: Time off notes when another teacher in the room is out then; off by default. */
     noteRoomOut?: boolean;
+    /** LEAVE-81: who a teacher talks to about time off not approved; null says "the office". */
+    centerContact?: string | null;
+    /** MSG-66: Accept and Not approved draft a message to the teacher; off by default. */
+    tellTeacher?: boolean;
 }
 
 /** R45: a week numbered on the calendar ("This is week 2"): the week's Monday and its number. */
@@ -371,7 +375,7 @@ export type SpecialDayRead = Omit<SpecialDay, 'openTime' | 'closeTime' | 'skippe
     roomIds: Id[];
 };
 
-export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut'> & {
+export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' | 'specialDays' | 'absenceReasons' | 'setupDone' | 'channels' | 'defaultChannel' | 'draftsOff' | 'cycleWeeks' | 'weekMarks' | 'noticeHours' | 'formWords' | 'noteRoomOut' | 'centerContact' | 'tellTeacher'> & {
     absenceReasons: string[];
     openTime: TimeRead;
     closeTime: TimeRead;
@@ -386,6 +390,8 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     noticeHours: number | null;
     formWords: string | null;
     noteRoomOut: boolean;
+    centerContact: string | null;
+    tellTeacher: boolean;
     specialDays: SpecialDayRead[];
 };
 

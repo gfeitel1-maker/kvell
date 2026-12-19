@@ -915,7 +915,10 @@ export default class KvellToSend extends LightningElement {
             // MSG-50: one the admin wrote says so, with its day when it has one.
             kind: m.kind === 'written'
                 ? `${Word('message', words)} you wrote${m.date ? `, for ${longDate(m.date)}` : ''}`
-                : `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : ''}`,
+                // MSG-66: one about a time-off request, for its first day.
+                : m.kind === 'timeOff'
+                    ? `${Word('message', words)} about ${word('timeOff', words)} from ${longDate(m.date)}`
+                    : `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : ''}`,
             closeLabel: `Close the ${word('message', words)} to ${name}`,
             open,
             sent: m.status === 'sent',

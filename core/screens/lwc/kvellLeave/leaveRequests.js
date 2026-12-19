@@ -49,7 +49,7 @@ const STATUS_EMPTY = { new: 'No new requests.', setAside: 'No requests set aside
 
 /**
  * The tab a request is listed under (LEAVE-77, D155): New for a new one or one with a status Kvell
- * doesn't know (as Today counts them, D65), Set aside, or Done for one accepted or replaced.
+ * doesn't know (as Today counts them, D65), Set aside, or Done for one accepted, replaced or not approved.
  * @param {LeaveRequest} request
  * @returns {Tab}
  */
@@ -451,6 +451,7 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
                 ? 'Accepted: it canceled the earlier request.'
                 : `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}.`,
         replaced: status === 'replaced',
+        notApproved: status === 'notApproved',
         replacedText: replacedText(r, ctx.requests),
         related: editable && !plan ? relatedView(r, d, ctx) : null,
         notes: editable ? requestNotes(r, d, ctx) : [],
@@ -495,6 +496,16 @@ export function setAsideChange(id, current, duplicate) {
             refusal: status === 'new' ? 'Not moved back to new' : 'Not set aside'
         }
     };
+}
+
+/**
+ * LEAVE-81 (D199): Not approved, apart from Set aside: the request is done, with no absence recorded and
+ * nothing deleted. With the center telling the teacher, a message is drafted for To send (MSG-66).
+ * @param {Id} id
+ * @returns {Decision}
+ */
+export function notApprovedChange(id) {
+    return { record: { id, status: 'notApproved' }, about: { saying: 'Marked not approved.', refusal: 'Not marked not approved' } };
 }
 
 // ---------- adding a request ----------

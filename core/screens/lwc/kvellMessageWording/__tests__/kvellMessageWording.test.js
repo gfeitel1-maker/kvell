@@ -40,7 +40,10 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(rows.map((r) => r.textContent)).toEqual([
             "A change to a dayThere's a change to your day on {Day}.",
             'Another change, after one was sentAnother change to your day on {Day}.',
-            'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.'
+            'A day back to how it wasYour day on {Day} is back to how it was. Nothing has changed after all.',
+            // MSG-66: time off approved or not, used once the center turns on telling the teacher.
+            'Time off approvedYour time off on {Dates} is approved.',
+            "Time off not approvedYour time off on {Dates} can't be approved. Please talk to {Center contact}."
         ]);
         rows[0].click();
         await flush();

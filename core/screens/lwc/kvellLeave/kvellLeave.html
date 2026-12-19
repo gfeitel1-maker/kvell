@@ -169,6 +169,7 @@
 
                         <p lwc:if={detail.accepted} class="kv-label" data-note="accepted">{detail.acceptedText}</p>
                         <p lwc:if={detail.replaced} class="kv-label" data-note="replaced">{detail.replacedText}</p>
+                        <p lwc:if={detail.notApproved} class="kv-label" data-note="notApproved">Not approved. No absence was recorded.</p>
 
                         <!-- R47: what the request runs into, as notes; the admin decides. -->
                         <ul lwc:if={detail.notes.length} class="kv-ask" data-note="checks" aria-label="Notes">
@@ -251,6 +252,7 @@
                         <div lwc:if={detail.showActions} class="kv-actions">
                             <button lwc:if={detail.offersAccept} class="kv-button kv-focus" data-action="accept" disabled={detail.saving} onclick={accept}>Accept</button>
                             <button lwc:if={detail.cancelsEarlier} class="kv-button kv-focus" data-action="cancel-earlier" disabled={detail.saving} onclick={cancelEarlier}>Cancel the earlier request</button>
+                            <button lwc:if={detail.offersAccept} class="kv-button kv-button_secondary kv-focus" data-action="not-approved" disabled={detail.saving} onclick={notApproved}>Not approved</button>
                             <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
                         </div>
                     </div>

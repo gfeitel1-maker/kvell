@@ -60,7 +60,7 @@ const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form'
 /** @type {Record<string, string>} */
 const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
 /** @type {Record<string, string>} */
-const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced' };
+const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced', 'Not approved': 'notApproved' };
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
 /** @type {Record<string, string>} */
 const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
@@ -69,10 +69,10 @@ const channelKey = (c) => own(CHANNELS, c) ?? c;
 /** @type {Record<string, string>} */
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
 /** @type {Record<string, string>} */
-const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written' };
+const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written', 'Time off': 'timeOff' };
 // D116: the center's wording for each kind of Kvell's drafts, and its own ready-made messages (MSG-44, MSG-46).
 /** @type {Record<string, string>} */
-const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 'own' };
+const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 'own', Approved: 'approved', 'Not approved': 'notApproved' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -117,6 +117,8 @@ export function toCenterData(raw = {}) {
             noticeHours: center.Notice_Needed__c ?? null,
             formWords: center.Form_Words__c ?? null,
             noteRoomOut: center.Note_Room_Out__c === true,
+            centerContact: center.Center_Contact__c ?? null,
+            tellTeacher: center.Tell_Teacher__c === true,
             weekMarks: weekMarksOf(center.Week_Marks__c),
             setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
@@ -472,6 +474,7 @@ const FIELDS = {
         draftsOff: ['Drafts_Off__c', (v) => Boolean(v)],
         cycleWeeks: ['Cycle_Weeks__c'],
         noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
+        centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],
         weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },

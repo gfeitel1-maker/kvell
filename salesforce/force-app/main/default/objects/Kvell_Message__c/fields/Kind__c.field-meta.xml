@@ -26,6 +26,11 @@
                 <default>false</default>
                 <label>Written</label>
             </value>
+            <value>
+                <fullName>Time off</fullName>
+                <default>false</default>
+                <label>Time off</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>

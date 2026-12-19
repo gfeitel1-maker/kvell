@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tell_Teacher__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked, accepting a time-off request or marking it not approved drafts a message to its teacher, waiting in To send (MSG-66, D30); unticked, the default, it doesn't. Set in Kvell's Setup, The center.</description>
+    <inlineHelpText>Ticked, Kvell drafts a message to the teacher when time off is approved or not. Change it in Kvell's Setup, not here.</inlineHelpText>
+    <label>Tell Teacher</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>
