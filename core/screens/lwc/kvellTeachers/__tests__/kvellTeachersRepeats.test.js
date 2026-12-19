@@ -98,6 +98,7 @@ describe('TEACH-56 R36 how a block repeats, in the block\'s own form', () => {
         expect(dated.querySelector('.block-note').textContent).toContain('Dec 15');
         // Not on any weekday's list.
         expect([1, 2, 3, 4, 5].flatMap((d) => blocksOn(el, d)).map((b) => b[1])).not.toContain('Toddlers');
+        expect($$(el, '.day:not(.day_dates) .block')).toEqual([]);
     });
 });
 
