@@ -123,7 +123,7 @@ describe('several locations', () => {
         expect(app(el).data.teachers.length).toBeGreaterThan(0);
         for (const list of ['rooms', 'teachers', 'usualBlocks']) expect(app(el).data[list].every((r) => r.id.startsWith('maple-'))).toBe(true);
         // Focus is on the new screen's title, Today, where Kvell opens (SHOW-638); the last screen isn't carried over.
-        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['Today', 'title kv-focus']);
+        expect([inApp(el, '.title').textContent, app(el).shadowRoot.activeElement?.className]).toEqual(['This week', 'title kv-focus']);
     });
 
     test('SHOW-136 one location: no name, no switch, nothing remembered', async () => {
@@ -605,18 +605,18 @@ describe('all locations', () => {
         expect([...inApp(el, 'c-kvell-overview').shadowRoot.querySelectorAll('input, select, textarea')]).toEqual([]);
         line(el, 'birch').click();
         await settle(2);
-        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['Today', 'Birch Example']);
+        expect([inApp(el, '.title').textContent, pickerName(el)]).toEqual(['This week', 'Birch Example']);
         await all(el);
         line(el, 'maple').click();
         await settle();
-        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['Today', 'Maple Example']);
+        expect([inApp(el, '.title').textContent, app(el).data.center.name]).toEqual(['This week', 'Maple Example']);
         await all(el);
         picker(el).click();
         await settle(1);
         expect(inApp(el, '[data-action="all-locations"]').getAttribute('aria-current')).toBe('true');
         choice(el, 'maple').click(); // the one shown, from the list
         await settle(2);
-        expect(inApp(el, '.title').textContent).toBe('Today');
+        expect(inApp(el, '.title').textContent).toBe('This week');
     });
 
     test('SHOW-141 each line\'s counts are the ones its own screens show, with no name and no reason', async () => {

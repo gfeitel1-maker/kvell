@@ -266,6 +266,10 @@ describe('SETUP-40 the school year', () => {
         expect($$(el, 'button.day[tabindex="0"]').map((b) => b.dataset.date)).toEqual(['2027-09-01']);
     });
 
+    test('SHOW-640 on a closed today the year\'s Tab stop is the next open day', () => {
+        expect($$(render(center(), '2026-12-12'), 'button.day[tabindex="0"]').map((b) => b.dataset.date)).toEqual(['2026-12-14']);
+    });
+
     test('SETUP-40 a center open every day has no quiet days, and one open no day has no Tab stop', () => {
         const all = render(center({ openWeekdays: [1, 2, 3, 4, 5, 6, 7] }));
         expect($$(all, '.day_off')).toHaveLength(0);

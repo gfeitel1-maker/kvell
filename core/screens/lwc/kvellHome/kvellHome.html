@@ -1,15 +1,37 @@
 <template>
     <div class={homeClass} lwc:if={hasData}>
-        <!-- D151, SHOW-149: wider than 900px the frame's heading card ("Today", the day, the search and Undo) heads the page. -->
+        <!-- D151, SHOW-149: wider than 900px the frame's heading card ("This week", the day, the search and Undo) heads the page. -->
         <div lwc:if={framed} class="head"><slot name="head"></slot></div>
 
-        <!-- D104, ACT-2: a closed day, a day loading or one that can't be planned: one line instead of the rooms. -->
-        <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
-            <p role="status">{view.todayNote}</p>
-            <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
-        </div>
+        <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; arrows to the weeks around it. -->
+        <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
+            <div class="week-head">
+                <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                <span class="week-label" aria-live="polite">{week.label}</span>
+                <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
+            </div>
+            <!-- SHOW-640, SHOW-642: which day is shown when today is closed, or a week closed throughout. -->
+            <p lwc:if={weekNote} class="week-note" role="status" data-note="week">{weekNote}</p>
+            <div class="days" role="group" aria-label="Days">
+                <template for:each={week.days} for:item="d">
+                    <div key={d.date} class="day-slot">
+                        <!-- A closed day can't be chosen: no button, its words read as they are. -->
+                        <div lwc:if={d.closed} class={d.className} title={d.label} data-date={d.date}>
+                            <span class="day-head"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
+                            <template for:each={d.facts} for:item="f"><span key={f.key} class="day-fact">{f.text}</span></template>
+                        </div>
+                        <button lwc:else class={d.className} aria-pressed={d.pressed} aria-label={d.label} title={d.label} data-date={d.date} onclick={chooseDay}>
+                            <span class="day-head" aria-hidden="true"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
+                            <template for:each={d.facts} for:item="f">
+                                <span key={f.key} class="day-fact" aria-hidden="true"><span lwc:if={f.mark} class={f.mark}></span>{f.text}</span>
+                            </template>
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </section>
 
-        <!-- SHOW-634: the three counts, each a big number with its words, going to its screen; SHOW-632: who is out. -->
+        <!-- SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week. -->
         <div class="tiles">
             <template for:each={start.counts} for:item="c">
                 <button key={c.key} class="kv-card tile tile_count kv-focus" data-count={c.key} data-screen={c.screen} aria-label={c.label} onclick={goCount}>
@@ -19,14 +41,20 @@
                 </button>
             </template>
             <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
-                <div lwc:if={start.hasOut} class="marks" role="list">
-                    <template for:each={start.out} for:item="p">
+                <div lwc:if={week.hasOut} class="marks" role="list">
+                    <template for:each={week.out} for:item="p">
                         <span key={p.id} role="listitem"><button class="who kv-focus" data-teacher-id={p.teacherId} aria-label={p.label} title={p.label} aria-haspopup="dialog" onclick={openPerson}>{p.initials}</button></span>
                     </template>
                 </div>
                 <span lwc:else class="num" aria-hidden="true">0</span>
                 <h2 id="out-title" class="what">{outWords}</h2>
+                <button class="kv-link kv-link_forward kv-focus out-go" data-action="time-off" aria-label={timeOffLabel} onclick={openTimeOff}>{timeOffName}</button>
             </section>
+        </div>
+
+        <!-- ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. -->
+        <div lwc:if={dayNote} class="kv-card kv-surface kv-notice today-note">
+            <p role="status">{dayNote}</p>
         </div>
 
         <!-- SHOW-631: one square per room, grouped by age as Coverage's board groups them; striped when short from now on. -->
@@ -44,24 +72,26 @@
             </template>
         </section>
 
-        <!-- SHOW-635: a bar per school day ahead, as short as that day is; each opens it on Coverage. -->
-        <section class="kv-card kv-surface ahead" data-panel="ahead" aria-label="Days ahead">
-            <template for:each={start.days} for:item="d">
-                <button key={d.date} class="day kv-focus" data-date={d.date} aria-label={d.label} title={d.label} onclick={openDate}>
-                    <span class="day-number" aria-hidden="true">{d.number}{d.note}</span>
-                    <span class="day-track" aria-hidden="true"><span class={d.barClass} style={d.barStyle}></span></span>
-                    <span class="day-name" aria-hidden="true">{d.name}</span>
-                </button>
+        <!-- SHOW-643: the time-off requests that came in and wait for approval, each a way to it in Time off. -->
+        <section class="kv-card kv-surface requests" data-panel="requests" aria-labelledby="requests-title">
+            <div class="kv-list-head"><h2 id="requests-title" class="kv-title">{requestsTitle}</h2></div>
+            <template lwc:if={hasRequests}>
+                <template for:each={requests.rows} for:item="r">
+                    <button key={r.id} class="kv-row kv-focus" data-request-id={r.id} aria-label={r.label} onclick={openRequest}>
+                        <span class="kv-row-what"><b>{r.who}</b><span>{r.when} · {r.kind}</span></span>
+                    </button>
+                </template>
+                <button lwc:if={requests.more} class="kv-link kv-link_forward kv-focus requests-more" data-action="more-requests" onclick={openTimeOff}>{requests.moreText}</button>
             </template>
+            <p lwc:else class="kv-empty">{noRequestsText}</p>
         </section>
 
-        <!-- SHOW-636: after the pictures: Record absence, the one main button, and Today's plan as a quiet row beside it. -->
+        <!-- SHOW-644: the chosen day's plan, quiet, at the foot. -->
         <div class="kv-card kv-surface start-foot" data-panel="plan">
-            <button class="kv-button kv-focus" data-action="record-absence" onclick={recordAbsence}>{recordLabel}</button>
             <div class="plan-row">
-                <span class="kv-label plan-name">Today's plan</span>
+                <span class="kv-label plan-name">{planName}</span>
                 <!-- D104: a closed day has nothing to print, email or text, said in one line. -->
-                <p lwc:if={view.nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{view.nothingToPrint}</p>
+                <p lwc:if={nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{nothingToPrint}</p>
                 <template lwc:if={planOffered}>
                     <!-- SETUP-94: which plan; the choices name themselves, so the group's name is for a screen reader only. -->
                     <fieldset class="kv-fieldset plan-which" disabled={plan.disabled}>
@@ -94,14 +124,14 @@
             <textarea lwc:if={fallback} class="kv-textarea fallback" readonly aria-label="The plan, to copy">{fallback}</textarea>
         </div>
 
-        <!-- SHOW-633: a person out today, chosen: their pop-up over Today, the room pop-up's pattern (D187). -->
+        <!-- SHOW-633: a person out this week, chosen: their pop-up over the page, the room pop-up's pattern (D187). -->
         <template lwc:if={person}>
             <div class="scrim" onclick={closePerson}></div>
             <section class="kv-card kv-surface popup" role="dialog" aria-modal="true" aria-labelledby="person-title" onkeydown={personKey} data-panel="person">
                 <header class="popup-head">
                     <div>
                         <h2 id="person-title" class="popup-title" tabindex="-1" data-person-title>{person.name}</h2>
-                        <p class="popup-sub">{person.detail}</p>
+                        <template for:each={person.lines} for:item="line"><p key={line.key} class="popup-sub">{line.text}</p></template>
                     </div>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={person.closeLabel} onclick={closePerson}>Close</button>
                 </header>
@@ -112,6 +142,6 @@
                 </div>
             </section>
         </template>
-        <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today} which={chosenPlan}></c-kvell-print-plan>
+        <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today} date={shown} which={chosenPlan}></c-kvell-print-plan>
     </div>
 </template>

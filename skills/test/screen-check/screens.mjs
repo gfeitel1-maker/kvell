@@ -4,9 +4,9 @@
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
 // middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
 // person's card on a phone), that panel is what is scrolled.
-// Kvell opens on Today (SHOW-638); Today is chosen again first, which changes nothing.
-const today = `nav('Today'); await settle();`;
-// Eden's "out today" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+// Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
+const today = `nav('This week'); await settle();`;
+// Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
 const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button.who')].find((b) => b.getAttribute('aria-label').includes('Eden Cedarline')).click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;

@@ -74,7 +74,7 @@ export default class KvellPrintPlan extends LightningElement {
     get view() {
         // rulesBack is never below 0: it is read so this is drawn again once the rules are back (ACT-2).
         if (this.isSummary || this.rulesBack < 0) return null;
-        const p = dailyPlan(this.data, this.today);
+        const p = dailyPlan(this.data, this.date || this.today);
         if (!p) return null;
         return {
             ...p,

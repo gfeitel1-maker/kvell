@@ -283,11 +283,12 @@ export function summarySheet(data, today, now = today) {
  * @param {Records | null | undefined} data
  * @param {DateText | null | undefined} today
  * @param {string} which
+ * @param {DateText | null} [now] the real today, when the plan is another day's (This week's chosen day, D214)
  * @returns {{ subject: string, text: string } | null}
  */
-export function planText(data, today, which) {
+export function planText(data, today, which, now = today) {
     if (which === 'summary') {
-        const s = summarySheet(data, today);
+        const s = summarySheet(data, today, now);
         if (!s) return null;
         const head = [s.title, s.center, s.date].filter(Boolean);
         if (s.note) return { subject: s.title, text: [...head, '', s.note].join('\n') };

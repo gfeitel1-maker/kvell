@@ -1,8 +1,9 @@
 @import 'c/kvellStyles';
 
 /*
- * Today, the short start place (D207): pictures and numbers in one column beside the list of screens,
- * as the drawing has it: the counts and who is out, the rooms, the days ahead, then the quiet actions row.
+ * This week, the short start place (D207, D214): pictures and numbers in one column beside the list of
+ * screens: the week's days, the counts and who is out this week, the chosen day's rooms, the time-off
+ * requests waiting, then the chosen day's plan in a quiet row.
  */
 .home {
     display: grid;
@@ -20,13 +21,101 @@
     z-index: 1;
 }
 
-/* D104: a closed day's sentence, with the link to the next open day under it. */
-.today-note {
+/* SHOW-641: the week: its dates between the arrows, which day is shown, then a day for each the center opens. */
+.week {
     display: grid;
-    gap: var(--kv-space-2);
-    justify-items: start;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
 }
 
+.week-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2) var(--kv-space-3);
+}
+
+.week-label {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.week-note {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+/* The days side by side, as many as the center opens, each as wide as the others. */
+.days {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--kv-space-2);
+}
+
+.day-slot {
+    display: grid;
+    min-width: 0;
+}
+
+/* A day: a white tile like a day on Coverage's week; the chosen one in the shared chosen shade (kv-selected). */
+.day {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-1);
+    min-width: 0;
+    padding: var(--kv-space-2) var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+
+/* White unless chosen or closed, so the shared chosen shade and closed grey show through. */
+.day:not(.kv-selected, .kv-mark-closed) {
+    background-color: var(--kv-white);
+}
+
+.day.kv-mark-closed {
+    color: var(--kv-muted);
+}
+
+.day-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+}
+
+.day-name {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.day-fact {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+    overflow-wrap: anywhere;
+}
+
+/* The day's rooms short beside a small mark: striped when any is, as a room's square (D62). */
+.day-mark {
+    flex: none;
+    width: var(--kv-space-3);
+    height: var(--kv-space-3);
+    border-radius: var(--kv-radius-mark);
+}
+
+.day-mark.kv-mark-ok {
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+
+/* ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. */
 .today-note p {
     margin: 0;
 }
@@ -81,7 +170,12 @@
     font-size: var(--kv-text-sm);
 }
 
-/* SHOW-632: who is out, small square marks with their initials, wrapping. */
+/* SHOW-632: the absent tile's link to Time off, under its words. */
+.out-go {
+    font-size: var(--kv-text-sm);
+}
+
+/* SHOW-632: who is out this week, small square marks with their initials, wrapping. */
 .marks {
     display: flex;
     flex-wrap: wrap;
@@ -170,60 +264,18 @@
     box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 
-/* SHOW-635: a bar per school day ahead, as tall as that day is short, its name under it. */
-.ahead {
+/* SHOW-643: the time-off requests waiting: a head, then a row each, as a list card's. */
+.requests {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--kv-space-4);
-    padding: var(--kv-space-3) var(--kv-space-4);
+    overflow: hidden;
 }
 
-.day {
-    display: grid;
-    grid-template-rows: auto var(--kv-day-height) auto;
-    justify-items: center;
-    gap: var(--kv-space-1);
-    min-width: 0;
-    padding: var(--kv-space-1);
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    background: none;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
+.requests-more {
+    justify-self: start;
+    margin: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
 }
 
-.day:hover {
-    background: var(--kv-grey);
-}
-
-.day-number {
-    min-height: 1lh;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-    color: var(--kv-blue-deep);
-}
-
-.day-track {
-    display: flex;
-    align-items: flex-end;
-    width: 100%;
-    border-bottom: 1px solid var(--kv-line);
-}
-
-.bar {
-    display: block;
-    width: 100%;
-    border-radius: var(--kv-radius-mark) var(--kv-radius-mark) 0 0;
-    background: var(--kv-blue-200);
-}
-
-.day-name {
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
-
-/* SHOW-636: Record absence, the one main button, and Today's plan as a quiet row beside it. */
+/* SHOW-644: the chosen day's plan, a quiet row at the foot. */
 .start-foot {
     display: flex;
     flex-wrap: wrap;
@@ -344,7 +396,7 @@
     }
 }
 
-/* A phone (SHOW-637): the same pictures stacked, with less padding; the rooms' names over their squares. */
+/* A phone (SHOW-637): the same pictures stacked, with less padding; the days a row each; the rooms' names over their squares. */
 @media (max-width: 599.98px) {
     .home {
         gap: var(--kv-space-3);
@@ -360,8 +412,9 @@
         gap: var(--kv-space-1);
     }
 
-    .ahead {
-        gap: var(--kv-space-2);
+    /* SHOW-637: the week's days one under another, each a row as wide as the card. */
+    .days {
+        grid-auto-flow: row;
     }
 
     .who,

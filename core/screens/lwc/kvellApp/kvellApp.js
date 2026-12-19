@@ -5,11 +5,11 @@
 import { LightningElement, api } from 'lwc';
 import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
-import { roundUp, sickReason } from 'c/kvellRoundUp';
+import { roundUp, sickReason, startDay } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
-import { weekLabel, fullDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
+import { weekLabel, fullDate, shortDate, monthYear, addDays, weekdayOf } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, chooseTakeOut, answer, quiet, waysOn } from 'c/kvellCoverSession';
 import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
@@ -108,7 +108,9 @@ export default class KvellApp extends LightningElement {
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     /** @type {Panel['covers']} */
     panelCovers = []; // who is covering the pop-up's room that day: [{ id, name, start, end }]
-    dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
+    /** @type {{ data: unknown, today: unknown, start: DateText } | null} */
+    startKept = null; // SHOW-640: the start day, kept for the records and today it was worked out from
+    dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after This week it follows the start day again (today, or the next open day, SHOW-640)
     /** @type {Session} */
     cover = NEW_SESSION; // the pop-up's conversation (kvellCoverSession): the covers waiting, what was said, the ways on
     /**
@@ -544,8 +546,9 @@ export default class KvellApp extends LightningElement {
         const { kind, id, action } = event.detail;
         this.menuOpen = false;
         if (action === 'absence') {
-            // SHOW-92: Time off's Record absence, dated today, the center's own "Sick" reason handed on (never shown on Today, D25).
-            this.show({ screen: 'leave', recordAbsence: { date: this.today, reason: sickReason(this.data ?? {}), teacherId: id } });
+            // SHOW-92: Time off's Record absence, dated today (or the next open day), the center's own "Sick" reason handed on (never shown on Today, D25).
+            // SHOW-640: dated the start day, so a closed today records it for the next open day.
+            this.show({ screen: 'leave', recordAbsence: { date: this.startDate, reason: sickReason(this.data ?? {}), teacherId: id } });
             return;
         }
         const target = kind === 'room' ? { screen: 'room', roomId: id } : { screen: 'teacher', teacherId: id };
@@ -1102,7 +1105,9 @@ export default class KvellApp extends LightningElement {
      */
     get todayInView() {
         // Drawn only on Coverage, with records, so with the date shown and today (the casts).
-        const { date, today } = /** @type {State & { date: DateText, today: DateText }} */ (this.state);
+        const { date } = /** @type {State & { date: DateText, today: DateText }} */ (this.state);
+        // SHOW-640: on a closed today, the start day stands for today (the next open day).
+        const today = this.startDate;
         const unit = this.coverageView.unit;
         if (unit === 'week') return addDays(date, 1 - weekdayOf(date)) === addDays(today, 1 - weekdayOf(today));
         if (unit === 'month') return date.slice(0, 7) === today.slice(0, 7);
@@ -1122,6 +1127,28 @@ export default class KvellApp extends LightningElement {
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
     get awayFromToday() {
         return Boolean(this.state.date && this.state.today) && !this.todayInView;
+    }
+
+    /**
+     * SHOW-640: the day Coverage and This week open on: today, or the next open day when today is closed.
+     * @returns {DateText}
+     */
+    get startDate() {
+        const { data, today } = this.state;
+        // Worked out once for each records and today, so a new today arriving before its records plans nothing (ACT-15).
+        const kept = this.startKept;
+        if (kept && kept.data === data && kept.today === today) return kept.start;
+        // Asked only with today (the cast).
+        const start = startDay(data, /** @type {DateText} */ (today));
+        this.startKept = { data, today, start };
+        return start;
+    }
+
+    /** D194, SHOW-640: the mark's words: back to today, or to the next open day when today is closed. */
+    get backLabel() {
+        const { today } = this.state;
+        const start = this.startDate;
+        return start === today ? 'Back to today' : `Back to ${shortDate(start, today)}`;
     }
 
     get monthExpanded() {
@@ -1351,6 +1378,7 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;
         if (!data || !today) return;
+        // SHOW-640: back on This week, Coverage follows the start day again (update moves it there).
         if (screen === 'home' && date !== today) this.update({ date: today });
         if (screen === 'day') {
             // With today there is a date: the today setter sets it too (the casts).
@@ -1379,8 +1407,10 @@ export default class KvellApp extends LightningElement {
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
         // A phone's Today: the room's pop-up opens over Today as a sheet, not on the grid (SHOW-70).
-        if (this.phone && this.isHome && start && date === this.state.today) {
+        if (this.phone && this.isHome && start) {
             this.cover = quiet(this.cover);
+            // SHOW-641: a day chosen on This week other than the start day is a day chosen, so it stays.
+            this.dayChosen = date !== this.startDate;
             // A stretch chosen (start) comes with its room and its end (the cast).
             this.update({ date, request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             return;
@@ -1463,6 +1493,12 @@ export default class KvellApp extends LightningElement {
     update(changes) {
         const before = this.state;
         this.state = { ...this.state, ...changes };
+        // SHOW-640 (D214): until a day is chosen, Coverage shows the start day: today, or the next open day
+        // when today is closed (R34); the arrows still go back to the days before it.
+        if (!this.dayChosen && this.state.today && this.state.data) {
+            const start = this.startDate;
+            if (start !== this.state.date) this.state = { ...this.state, date: start };
+        }
         const { data, date, request, screen, view } = this.state;
         // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
         const dayView = view === 'rooms';
@@ -1538,10 +1574,14 @@ export default class KvellApp extends LightningElement {
         this.goTo(moveBy(/** @type {DateText} */ (this.state.date), this.coverageView.unit, 1));
     }
 
-    /** Back to today chosen on Coverage: it follows today again, as it does from the home; focus on the date, as the mark goes. */
+    /**
+     * Back to today chosen on Coverage: it follows the start day again (today, or the next open day when
+     * today is closed, SHOW-640), as it does from This week; focus on the date, as the mark goes.
+     */
     backToToday() {
         // Drawn only on Coverage, with records, so with today (the cast).
-        if (this.state.date !== this.state.today) this.goTo(/** @type {DateText} */ (this.state.today));
+        const start = this.startDate;
+        if (this.state.date !== start) this.goTo(start);
         this.dayChosen = false;
         this.focusNext = 'date';
     }
