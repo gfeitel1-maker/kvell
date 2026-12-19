@@ -223,7 +223,7 @@ describe('SHOW-621 D209 the count at the right end of the age-group row', () => 
         }
         const own = fs.readFileSync(path.join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
         // Above, it takes the space already between the day line and the board: the board doesn't move.
-        expect(own).toMatch(/\.shown_above \{[^}]*top: auto;[^}]*bottom: 100%;[^}]*background: none;[^}]*line-height: 14px;/);
+        expect(own).toMatch(/\.shown_above \{[^}]*top: auto;[^}]*bottom: 100%;[^}]*background: none;[^}]*line-height: calc\(4 \* var\(--kv-space-1\) - 2px\);/);
         document.body.removeChild(el);
         window.dispatchEvent(new Event('resize'));
     });

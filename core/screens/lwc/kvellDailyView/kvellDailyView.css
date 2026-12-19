@@ -244,7 +244,7 @@ ul.column_first {
     border: none;
     border-radius: 0;
     background: none;
-    line-height: 14px;
+    line-height: calc(4 * var(--kv-space-1) - 2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
