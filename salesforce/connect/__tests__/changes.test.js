@@ -141,6 +141,10 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(answer.text).toContain('Marked not approved. Find it under Done on Kvell\'s Time off screen.');
         expect((await call('not_approve_request', { teacher: 'Ana Example', first_day: '2026-12-09' })).text).toBe('Ana Example\'s request starting Wed, Dec 9 is not approved, so it isn\'t marked not approved. Nothing was saved.');
         expect((await call('accept_request', { teacher: 'Ana Example', first_day: '2026-12-09' })).text).toBe('Ana Example\'s request is already not approved. Nothing was saved.');
+        // Asked again for the same day: the new one is the one meant, not the one not approved.
+        org.records.requests.push({ Id: 'q-9', Teacher__c: 't-ana', Status__c: 'New', Source__c: 'Paste', Start_Date__c: '2026-12-09', Text__c: 'Away Dec 9, please' });
+        await call('set_aside_request', { teacher: 'Ana Example', first_day: '2026-12-09' });
+        expect(changes(org).at(-1).change.steps[0]).toMatchObject({ id: 'q-9', fields: { Status__c: 'Set aside' } });
     });
 
     test('a request: found by its teacher and first day; one that changes an earlier one, or is already decided, isn\'t accepted here', async () => {

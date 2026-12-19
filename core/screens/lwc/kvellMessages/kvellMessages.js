@@ -488,41 +488,54 @@ function fromTo(start, end) {
     return `from ${same ? a.slice(0, -3) : a} to ${b}`;
 }
 
+/** A request's statuses that are a decision the teacher may be told of (MSG-66). */
+const DECIDED = ['accepted', 'notApproved'];
+
 /**
- * MSG-66 (D199): with the center's "Telling the teacher" on, a request accepted or marked not approved by
- * this change drafts one message to its teacher, dated its first day: "Your time off on Wed, Dec 9 is
- * approved." Its dates, and its times for part of a day; not approved adds "Please talk to {Center contact}."
- * Only a request whose teacher is known, and only once: a request already decided drafts nothing. It waits
- * in To send (D30); later changes to the day never touch it, as with one the admin wrote.
+ * MSG-66 (D199): with the center's "Telling the teacher" on, a request this change accepted or marked not
+ * approved, as the records after it say, drafts one message to its teacher, dated its first day: "Your time
+ * off on Wed, Dec 9 is approved." Its dates, and its times for part of a day; not approved adds "Please talk
+ * to {Center contact}." Only a request whose teacher is known, and only once: one already decided drafts
+ * nothing, nor does a decision refused. A decision taken back (Undo) sets aside the unsent message it drafted.
+ * It waits in To send (D30); later changes to the day never touch it, as with one the admin wrote.
  * @param {Records} before
  * @param {Records} after
  * @param {Change | null | undefined} change
  * @returns {MessageSave[]}
  */
 export function timeOffDrafts(before, after, change) {
-    if (!after.center?.tellTeacher || !change) return [];
+    if (!change) return [];
     const saves = change.type === 'saveRecords' ? change.changes ?? [] : [change];
     /** @type {MessageSave[]} */
     const out = [];
     for (const c of saves) {
         if (c.type !== 'saveRecord' || c.kind !== 'request') continue;
-        const status = c.record?.status;
-        if (status !== 'accepted' && status !== 'notApproved') continue;
-        const was = (before.requests ?? []).find((r) => r.id === c.record?.id);
-        if (!was || was.status === status || was.status === 'accepted' || was.status === 'notApproved' || was.status === 'replaced') continue;
-        const request = { ...was, ...c.record };
-        const teacher = (after.teachers ?? []).find((t) => t.id === request.teacherId);
-        if (!teacher || !request.startDate) continue;
-        const kind = status === 'accepted' ? 'approved' : 'notApproved';
+        const id = c.record?.id;
+        const was = (before.requests ?? []).find((r) => r.id === id);
+        const now = (after.requests ?? []).find((r) => r.id === id);
+        if (!was || !now) continue;
+        const decidedBefore = DECIDED.includes(/** @type {string} */ (was.status));
+        const decidedNow = DECIDED.includes(/** @type {string} */ (now.status));
+        if (decidedBefore && !decidedNow) {
+            // Taken back: its unsent message goes (kept, as every message set aside is, MSG-6).
+            for (const m of after.messages ?? []) {
+                if (m.kind === 'timeOff' && m.teacherId === was.teacherId && m.date === was.startDate && (m.status === 'draft' || m.status === 'failed')) out.push(message({ id: m.id, status: 'discarded' }));
+            }
+            continue;
+        }
+        if (decidedBefore || !decidedNow || now.status !== c.record?.status || !after.center?.tellTeacher) continue;
+        const teacher = (after.teachers ?? []).find((t) => t.id === now.teacherId);
+        if (!teacher || !now.startDate) continue;
+        const kind = now.status === 'accepted' ? 'approved' : 'notApproved';
         const values = {
-            ...standardValues(after, teacher, request.startDate),
-            [FIELDS.dates]: `${datesText(request.startDate, request.endDate)}${request.start || request.end ? `, ${timesText(request.start, request.end)}` : ''}`,
+            ...standardValues(after, teacher, now.startDate),
+            [FIELDS.dates]: `${datesText(now.startDate, now.endDate)}${now.start || now.end ? `, ${timesText(now.start, now.end)}` : ''}`,
             [FIELDS.contact]: String(after.center?.centerContact ?? '').trim() || 'the office'
         };
         const wording = wordingFor(after, kind);
         const text = fill(wording.body, values);
         out.push(message({
-            teacherId: teacher.id, date: request.startDate, status: 'draft', kind: 'timeOff', channel: channelFor(teacher, after.center), before: '[]',
+            teacherId: teacher.id, date: now.startDate, status: 'draft', kind: 'timeOff', channel: channelFor(teacher, after.center), before: '[]',
             subject: oneLine(fillLine(wording.subject, values)), body: text, kvellText: text, edited: false, changedSinceEdit: false
         }));
     }

@@ -282,12 +282,12 @@ async function readMessages(session) {
     const drafts = draftsOf(data);
     const lines = [heading(session, session.today()), `${Word('messages', words)} waiting in To send: ${drafts.length}`];
     for (const m of drafts) {
-        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? 'About who is in their room' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
+        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? 'About who is in their room' : '', m.kind === 'timeOff' ? 'About their time off' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
         lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
     for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}: ${m.result || 'no reason given'}`);
-    lines.push('', `These are the drafts waiting: those Kvell made when changes moved ${word('teachers', words)}, and any the person wrote themselves; nothing has been sent. Sending is the person's: send_messages asks them first.`);
+    lines.push('', `These are the drafts waiting: those Kvell made when changes moved ${word('teachers', words)} or a time off request was decided, and any the person wrote themselves; nothing has been sent. Sending is the person's: send_messages asks them first.`);
     return { text: lines.join('\n') };
 }
 
@@ -408,10 +408,12 @@ function requestArg(session, args) {
     const teacher = teacherArg(session, args.teacher);
     const first = dateArg(session, args.first_day, true);
     const theirs = (data.requests ?? []).filter((r) => r.teacherId === teacher.id);
-    const found = theirs.filter((r) => r.startDate === first);
+    const all = theirs.filter((r) => r.startDate === first);
+    // LEAVE-81: one asked again after one not approved (or replaced) is the one meant.
+    const found = all.length > 1 ? all.filter((r) => r.status !== 'notApproved' && r.status !== 'replaced') : all;
     if (found.length === 1) return { teacher, request: found[0] };
     const known = theirs.filter((r) => r.startDate).map((r) => `${datesText(r.startDate, r.endDate)} (${STATUS_LABELS[r.status] ?? 'New'})`);
-    if (found.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('request', data.words)} starting ${shortDate(first)}, so Kvell can't tell which. Open them on Kvell's Time off screen.`);
+    if (found.length > 1 || (all.length > 1 && !found.length)) throw new Refusal(`${teacher.name.trim()} has more than one ${word('request', data.words)} starting ${shortDate(first)}, so Kvell can't tell which. Open them on Kvell's Time off screen.`);
     throw new Refusal(`Kvell has no ${word('request', data.words)} from ${teacher.name.trim()} starting ${shortDate(first)}. Theirs: ${known.length ? known.join('; ') : 'none'}.`);
 }
 
@@ -547,7 +549,7 @@ const ACTIONS = [
     },
     {
         name: 'accept_request', title: 'Accept a time off request', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: acceptRequest,
-        description: 'Accepts a time off request as Time off\'s Accept does: one absence for each open day not already recorded, and the request marked accepted and checked. A long one asks the person first. It does not accept a request that changes an earlier one (use Kvell\'s screen), and it sends nothing.'
+        description: 'Accepts a time off request as Time off\'s Accept does: one absence for each open day not already recorded, and the request marked accepted and checked. A long one asks the person first. It does not accept a request that changes an earlier one (use Kvell\'s screen), and it sends nothing; when the center tells the teacher, a message is drafted for To send.'
     },
     {
         name: 'set_aside_request', title: 'Set aside a time off request', change: true, params: { teacher: TEACHER, first_day: FIRST_DAY }, required: ['teacher', 'first_day'], run: setAsideRequest,
