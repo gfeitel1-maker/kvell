@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'kvell-test/testRules';
@@ -155,5 +157,107 @@ describe('SHOW-117 counting rooms and programs apart', () => {
         expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Rooms 1–2 of 2 · 1 special program');
         document.body.removeChild(el);
         window.dispatchEvent(new Event('resize'));
+    });
+});
+
+describe('SHOW-621 D209 the count at the right end of the age-group row', () => {
+    test('SHOW-621 the count sits in the grid\'s frame over the age-group row, with nothing above the grid', async () => {
+        const el = render(MONDAY);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const shown = el.shadowRoot.querySelector('.shown');
+        expect([shown.parentElement.classList.contains('frame'), shown.nextElementSibling, shown.getAttribute('aria-hidden')]).toEqual([true, scroller, 'true']);
+        // No band above the grid any more: the frame is the first thing drawn on the open day.
+        expect(el.shadowRoot.querySelector('.above')).toBeNull();
+        expect(el.shadowRoot.querySelector('.frame').previousElementSibling).toBeNull();
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        // At the top right of the frame, over the frozen head (z-index 4) and the scroll shade (5), on the group row's grey.
+        expect(own).toMatch(/\.shown \{[^}]*position: absolute;[^}]*top: 1px;[^}]*right: 1px;[^}]*z-index: 6;[^}]*padding: var\(--kv-space-1\)[^}]*var\(--kv-grey\)[^}]*font-size: var\(--kv-text-sm\);/);
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('resize'));
+    });
+
+    test('SHOW-621 where it would hide an age group\'s name it sits just above the board\'s right end, and back in the row once it wouldn\'t', async () => {
+        const el = render(MONDAY);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const shown = () => el.shadowRoot.querySelector('.shown');
+        expect(shown().className).toBe('shown kv-label');
+        // Laid out: the frame 0 to 600px; the count 200px wide in the row (176px of text, 24px padding).
+        let nameAt = 100; // where the last group's name starts
+        const rect = (left, right) => ({ left, right, width: right - left, top: 0, bottom: 20, height: 20 });
+        const spy = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+            if (this.classList.contains('frame')) return rect(0, 600);
+            if (this.classList.contains('room-group-name')) return rect(nameAt, nameAt + 60);
+            if (this.classList.contains('room-group')) return rect(nameAt - 8, 600);
+            return rect(0, 0);
+        });
+        const width = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() {
+            return this.classList.contains('shown') ? (this.classList.contains('shown_above') ? 176 : 200) : 0;
+        });
+        try {
+            // A name ending at 160px: clear of the count (from 399px), so it stays in the row.
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label');
+            // A group starting at 380px: its name, to 440px, would be under the count, so the count goes above.
+            nameAt = 380;
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label shown_above');
+            // Measured as in the row even while above (its padding counted), so it stays there, steady.
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label shown_above');
+            nameAt = 100;
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            expect(shown().className).toBe('shown kv-label');
+        } finally {
+            spy.mockRestore();
+            width.mockRestore();
+        }
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        // Above, it takes the space already between the day line and the board: the board doesn't move.
+        expect(own).toMatch(/\.shown_above \{[^}]*top: auto;[^}]*bottom: 100%;[^}]*background: none;[^}]*line-height: calc\(4 \* var\(--kv-space-1\) - 2px\);/);
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('resize'));
+    });
+});
+
+describe('SHOW-621 the count follows the board\'s own width', () => {
+    test('SHOW-621 the board narrowed or widened without the window (the menu folded) is measured again', async () => {
+        const watched = [];
+        let fire = () => {};
+        global.ResizeObserver = class {
+            constructor(fn) {
+                fire = fn;
+            }
+            observe(el) {
+                watched.push(el);
+            }
+            unobserve() {}
+            disconnect() {}
+        };
+        try {
+            const el = render(MONDAY);
+            await flush();
+            const scroller = el.shadowRoot.querySelector('.scroller');
+            expect(watched).toEqual([scroller]);
+            expect(el.shadowRoot.querySelector('.shown')).toBeNull(); // all fit
+            // The board narrows with no window resize: the count comes, from the board's own size.
+            Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 2 * 104 + 10 });
+            fire();
+            await flush();
+            // As SHOW-117: the day opens on its first stretch under, the club's.
+            expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Special programs 1–1 of 1');
+            document.body.removeChild(el);
+        } finally {
+            delete global.ResizeObserver;
+        }
     });
 });

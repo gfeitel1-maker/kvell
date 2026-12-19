@@ -1,19 +1,11 @@
 @import 'c/kvellStyles';
 
-/* Breaks on a day that closes early (D198): one quiet line above the board, its form under it. */
-.early {
-    display: grid;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4) 0;
-    min-width: 0;
-}
-
-/* Lined up with the board's own inset on a narrow window, as Coverage's status row is. */
-@media (max-width: 720px) {
-    .early {
-        padding-left: var(--kv-space-3);
-        padding-right: var(--kv-space-3);
-    }
+/*
+ * Breaks on a day that closes early (D198): its notice and button are pieces of Coverage's day line (D209,
+ * SHOW-620), so the host adds no box of its own; the form, when open, takes a row of its own under the line.
+ */
+:host {
+    display: contents;
 }
 
 .early-head {
@@ -21,6 +13,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-2);
+    padding-top: var(--kv-space-3);
+    min-width: 0;
 }
 
 .early-day,
@@ -29,10 +23,18 @@
     margin: 0;
 }
 
+/* The form's own row: after everything on the line, whatever comes after it there. */
+.early-below {
+    order: 1;
+    flex-basis: 100%;
+    display: grid;
+    justify-items: start;
+    padding-top: var(--kv-space-2);
+}
+
 .early-form {
     display: grid;
     gap: var(--kv-space-3);
-    justify-self: start;
 }
 
 .early-line {

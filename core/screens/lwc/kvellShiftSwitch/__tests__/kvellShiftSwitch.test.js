@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { createElement } from 'lwc';
 import KvellShiftSwitch, { switchPlan, traded, switchable, switchesOn } from 'c/kvellShiftSwitch';
 import { describeChange } from 'c/kvellChangeWords';
@@ -56,6 +58,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect($(el, '[data-switch-field="who"]')).toBe(el.shadowRoot.activeElement);
         expect([...$(el, 'select[data-row="0"]').options].map((o) => o.textContent)).toEqual(['Choose someone', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
         expect($(el, 'select[data-row="2"]').options[0].textContent).toBe('No one');
+        expect($(el, '.switches')).toBeNull(); // no switch made that day: no group
     });
 
     test('SHOW-297 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
@@ -201,6 +204,9 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         const el = render(center(made));
         const saved = listen(el, 'save');
         expect($(el, '.switch-made span').textContent).toBe('Hours switched for this day: Ana Example 10:00 AM to 6:00 PM and Dov Test 7:00 AM to 3:00 PM.');
+        // SHOW-620: on the day line the switches made are one group, named.
+        const group = $(el, '.switches');
+        expect([group.getAttribute('role'), group.getAttribute('aria-label'), group.contains($(el, '.switch-made'))]).toEqual(['group', 'Shift switches this day', true]);
         const back = $(el, '[data-action="switch-back"]');
         expect(back.getAttribute('aria-label')).toBe('Put back the hours of Ana Example and Dov Test');
         back.click();
@@ -214,5 +220,63 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         await flush();
         expect($(el, '.switch-form')).toBeNull();
         expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
+    });
+});
+
+describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
+    test('SHOW-622 the form is a dialog named by its title, with Close; the button says it opens one', async () => {
+        const el = render();
+        const button = $(el, '[data-action="switch-hours"]');
+        expect([button.getAttribute('aria-haspopup'), button.getAttribute('aria-expanded')]).toEqual(['dialog', 'false']);
+        button.click();
+        await flush();
+        const dialog = $(el, '.switch-form');
+        expect([dialog.getAttribute('role'), dialog.getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
+        const title = $(el, '.popup-title');
+        expect([dialog.getAttribute('aria-labelledby'), title.textContent]).toEqual([title.id, 'Switch hours on Mon, Dec 7, for this day only']);
+        expect($(el, '.scrim')).not.toBeNull();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect($(el, '[data-action="switch-close"]').getAttribute('aria-label')).toBe('Close Switch hours');
+    });
+
+    test('SHOW-622 Close and a click outside it close it with nothing saved, focus back on Switch hours', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        for (const close of ['switch-close', 'switch-scrim']) {
+            $(el, '[data-action="switch-hours"]').click();
+            await flush();
+            await pick(el, 0, 't-ana');
+            $(el, `[data-action="${close}"]`).click();
+            await flush();
+            expect([$(el, '.switch-form'), $(el, '.scrim'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, null, 'switch-hours']);
+        }
+        expect(saved).not.toHaveBeenCalled();
+        // Opened again: nothing chosen.
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        expect($(el, 'select[data-row="0"]').value).toBe('');
+    });
+
+    test('SHOW-622 a save refused is said in the pop-up, which covers the saved line; the pop-up stays, choices kept', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        await pick(el, 0, 't-ana');
+        await pick(el, 1, 't-dov');
+        $(el, '[data-action="switch-save"]').click();
+        await flush();
+        el.saved = { token: changes(saved)[0].token, ok: false, error: 'Something went wrong.' };
+        await flush();
+        expect($(el, '.switch-form [role="alert"]').textContent).toBe("The switch wasn't saved: Something went wrong.");
+        expect([$(el, 'select[data-row="0"]').value, $(el, 'select[data-row="1"]').value]).toEqual(['t-ana', 't-dov']);
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-save');
+    });
+
+    test('SHOW-622 on the overlay plane, as a room\'s pop-up: the ink scrim, held at the top, the whole screen on a narrow window', () => {
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellShiftSwitch.css'), 'utf8');
+        expect(own).toMatch(/\.scrim \{[^}]*position: fixed;[^}]*inset: 0;[^}]*z-index: 100;[^}]*background: var\(--kv-scrim\);/);
+        expect(own).toMatch(/\.popup \{[^}]*position: fixed;[^}]*z-index: 101;[^}]*margin: var\(--kv-space-5\) auto auto;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
+        expect(own).toMatch(/@media \(max-width: 900px\) \{\s*\.popup \{[^}]*margin: 0;/);
     });
 });
