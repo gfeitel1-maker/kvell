@@ -296,3 +296,23 @@ describe('ROOMS-709 the search jumps to a person or a room', () => {
         expect(found(board, 'zzz', plain).first).toBe(null);
     });
 });
+
+describe('ROOMS-703 ROOMS-704 the edges of counting and planning', () => {
+    test('no rooms to name, no line', () => {
+        expect(moveLine(center(), { date: MONDAY, weekday: 1, rooms: [] })).toBe('');
+    });
+
+    test('a special program\'s need is not a room\'s', () => {
+        const data = center();
+        data.programs = [{ id: 'p1', name: 'Music', date: MONDAY, start: '09:00', end: '10:00', ageGroupId: 'tod', childCount: 4 }];
+        expect(roomCounts(data, MONDAY).has('p1')).toBe(false);
+    });
+
+    test('a move the usual schedule refuses is refused in its words', () => {
+        const data = center();
+        const card = cardOf(boardOf(data, MONDAY), 't-ben');
+        const ben = data.usualBlocks.find((b) => b.id === card.blockIds[0]);
+        ben.end = '06:00';
+        expect(planPlacing(data, MONDAY, { card, to: 'r-pre', from: '2026-12-14' })).toMatchObject({ ok: false, field: 'to' });
+    });
+});

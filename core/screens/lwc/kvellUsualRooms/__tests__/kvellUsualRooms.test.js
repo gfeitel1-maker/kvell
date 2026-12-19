@@ -484,3 +484,95 @@ describe('ROOMS-709 ROOMS-710 search, a room\'s details and a teacher\'s card', 
         expect($(el, '.peek-pop')).toBeNull();
     });
 });
+
+describe('ROOMS-702 ROOMS-704 ROOMS-705 ROOMS-706 more of the move', () => {
+    test('dragged to Not placed, the column says what it would be and the ask names it; the card keeps its hours', async () => {
+        const el = render();
+        const sent = jest.fn();
+        el.addEventListener('save', sent);
+        await flush();
+        const letGo = await drag(el, cardIn(el, 'r-pre', 'Dov Test'), '');
+        expect($(el, '.column_out').className).toContain('column_over');
+        expect($(el, '.column_out .would').textContent).toBe('On Mondays: Pre-K would be 0 of 1, short at times');
+        await letGo();
+        expect($(el, '.ask-title').textContent).toBe('Move Dov Test to Not placed');
+        await pickDate(el, '2026-12-14');
+        $(el, '[data-action="confirm-move"]').click();
+        await flush();
+        expect(sent.mock.calls[0][0].detail.change).toMatchObject({ how: 'usualRoom', roomId: null });
+    });
+
+    test('several hand changes kept are counted; a date cleared waits again; a card gone from the records takes its question with it', async () => {
+        const data = center();
+        data.dayChanges = [{ id: 'dc1', teacherId: 't-ben', date: '2026-12-16', kind: 'room', roomId: 'r-pre', start: '09:00', end: '10:00' }];
+        const el = render(data);
+        await flush();
+        const letGo = await drag(el, cardIn(el, 'r-tod', 'Ben Sample'), 'r-pre');
+        await letGo();
+        await pickDate(el, '2026-12-14');
+        expect($(el, '[data-ask="kept"]').textContent).toBe('2 changes already made on Coverage for those days stay as they are.');
+        await pickDate(el, '');
+        expect($(el, '[data-action="confirm-move"]').disabled).toBe(true);
+        expect($(el, '[data-ask="kept"]')).toBeNull();
+        el.data = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.teacherId !== 't-ben') };
+        await flush();
+        expect($(el, '.move-ask')).toBeNull();
+    });
+
+    test('a center with no hours set gives a card with no days none, and says nothing of hours', async () => {
+        const data = center();
+        data.center = { ...data.center, openTime: undefined, closeTime: undefined };
+        const el = render(data);
+        await flush();
+        const letGo = await drag(el, cardIn(el, '', 'Eli Spare'), 'r-tod');
+        await letGo();
+        expect($(el, '.move-ask p.kv-label:not([data-ask])')).toBeNull();
+    });
+
+    test('held at the board\'s left edge it scrolls back; Escape with nothing held does nothing', async () => {
+        const frames = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => frames.push(fn));
+        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+        const el = render();
+        await flush();
+        layOut(el);
+        const board = $(el, '.board');
+        board.scrollLeft = 100;
+        $(el, 'section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        const ana = cardIn(el, 'r-tod', 'Ana Example');
+        pointer('pointerdown', ana, { x: 250, y: 200 });
+        pointer('pointermove', ana, { x: 30, y: 300 });
+        frames.shift()();
+        expect(board.scrollLeft).toBeLessThan(100);
+        // Moved off the edge, the scrolling stops.
+        pointer('pointermove', ana, { x: 500, y: 300 });
+        frames.shift()();
+        expect(frames).toHaveLength(0);
+        pointer('pointerup', ana, { x: 500, y: 300 });
+        await flush();
+    });
+});
+
+describe('ROOMS-700 ROOMS-703 ROOMS-710 the board\'s edges', () => {
+    test('a center open on no listed day counts Mondays; a room with no name says so; no query outlines nothing', async () => {
+        const data = center();
+        data.rooms = [...data.rooms, { id: 'r-blank', name: ' ', displayOrder: 3, active: true, ageGroupIds: ['pre'] }];
+        const el = render(data, { query: null });
+        await flush();
+        expect(all(el, '.column_found, .card_found')).toEqual([]);
+        expect(column(el, 'r-blank').querySelector('.room-name').textContent).toBe('(no name)');
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]').click();
+        await flush();
+        expect([...$(el, 'select').options].map((o) => o.textContent)).toContain('(no name) (Pre-K)');
+    });
+
+    test('a teacher\'s card opens to the left of a card near the window\'s right edge', async () => {
+        const el = render();
+        await flush();
+        const name = cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name');
+        name.getBoundingClientRect = () => ({ left: window.innerWidth - 200, top: 100, right: window.innerWidth - 20, bottom: 140, width: 180, height: 40 });
+        name.click();
+        await flush();
+        expect($(el, '.peek-pop').getAttribute('style')).toBe(`left:${window.innerWidth - 588}px;top:100px`);
+    });
+});

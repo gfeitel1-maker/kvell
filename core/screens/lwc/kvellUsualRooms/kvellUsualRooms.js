@@ -162,7 +162,7 @@ export default class KvellUsualRooms extends LightningElement {
     get shownDay() {
         const open = weekDays(this._data?.center);
         if (this.day && open.includes(this.day)) return this.day;
-        const today = this.today ?? '';
+        const today = String(this.today);
         // The first day from today the center opens: today's own weekday when it is open.
         const first = open.map((d) => ({ d, at: (d - weekdayOf(today) + 7) % 7 })).sort((a, b) => a.at - b.at)[0];
         return first?.d ?? 1;
@@ -220,7 +220,7 @@ export default class KvellUsualRooms extends LightningElement {
      */
     cardView(card, hits, pendingHere) {
         const days = cardDays(card, this._data);
-        const line = cardLine(card, this.today ?? '');
+        const line = cardLine(card, String(this.today));
         const moving = this.lifted === card.key;
         return {
             key: card.key,
@@ -257,7 +257,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get notPlaced() {
-        const cards = this.cardsFor(this.board?.notPlaced ?? [], NOT_PLACED);
+        const cards = this.cardsFor(/** @type {Board} */ (this.board).notPlaced, NOT_PLACED);
         const over = this.over === NOT_PLACED && Boolean(this.lifted);
         return {
             cards,
@@ -273,7 +273,7 @@ export default class KvellUsualRooms extends LightningElement {
         const counts = this.counts;
         const hits = this.found;
         const preview = this.preview;
-        return (this.board?.groups ?? []).map((g, gi) => ({
+        return /** @type {Board} */ (this.board).groups.map((g, gi) => ({
             key: g.key,
             name: g.name,
             headingId: `group-${gi}`,
@@ -327,7 +327,7 @@ export default class KvellUsualRooms extends LightningElement {
             this.dragged = false;
             return;
         }
-        const card = this.board?.cards.get(event.currentTarget.dataset['key'] ?? '');
+        const card = this.board?.cards.get(String(event.currentTarget.dataset['key']));
         if (!card) return;
         const at = event.currentTarget.getBoundingClientRect();
         // In place, beside the card: to its right when there is room, else to its left.
@@ -410,12 +410,17 @@ export default class KvellUsualRooms extends LightningElement {
         this.ask = { ...this.ask, to: v === NOT_PLACED ? null : v, error: '' };
     }
 
+    /** The card asked about, while its question shows (a question whose card went is dropped with it). */
+    get asked() {
+        return /** @type {Card} */ (this.askCard);
+    }
+
     get askManyDays() {
-        return (this.askCard?.weekdays.length ?? 0) > 1;
+        return this.asked.weekdays.length > 1;
     }
 
     get everyDayLabel() {
-        return `Every day here (${daysWords(this.askCard?.weekdays ?? [])})`;
+        return `Every day here (${daysWords(this.asked.weekdays)})`;
     }
 
     get askAll() {
@@ -430,12 +435,12 @@ export default class KvellUsualRooms extends LightningElement {
     chooseSome(event) {
         if (!this.ask) return;
         const some = event.target.value === 'some';
-        this.ask = { ...this.ask, some, days: some ? [...(this.askCard?.weekdays ?? [])] : this.ask.days, error: '' };
+        this.ask = { ...this.ask, some, days: some ? [...this.asked.weekdays] : this.ask.days, error: '' };
     }
 
     get dayTicks() {
         const days = this.ask?.days ?? [];
-        return (this.askCard?.weekdays ?? []).map((d) => ({ key: `tick-${d}`, day: String(d), label: DAY_NAMES[d], checked: days.includes(d) }));
+        return this.asked.weekdays.map((d) => ({ key: `tick-${d}`, day: String(d), label: DAY_NAMES[d], checked: days.includes(d) }));
     }
 
     /** @param {Event & { target: HTMLInputElement }} event */
@@ -460,7 +465,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     get noDaysText() {
         const c = this._data?.center;
-        return c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the center's hours. Change them on their card after.` : '';
+        return this.askNoDays && c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the center's hours. Change them on their card after.` : '';
     }
 
     /** @param {Event & { target: HTMLInputElement }} event */
@@ -512,7 +517,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get askError() {
-        return this.ask?.error ?? '';
+        return this.ask?.error;
     }
 
     /**
@@ -528,7 +533,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     /** @param {Event & { currentTarget: HTMLElement }} event */
     moveTo(event) {
-        const key = event.currentTarget.dataset['key'] ?? '';
+        const key = String(event.currentTarget.dataset['key']);
         this.moveOpener = `[data-key="${key}"] [data-action="move-to"]`;
         this.startAsk(key, undefined);
     }
@@ -587,7 +592,7 @@ export default class KvellUsualRooms extends LightningElement {
         this.dragged = false;
         const card = event.currentTarget;
         const at = card.getBoundingClientRect();
-        this.drag = { key: card.dataset['key'] ?? '', pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0 };
+        this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0 };
         card.setPointerCapture?.(event.pointerId);
     }
 
@@ -648,7 +653,7 @@ export default class KvellUsualRooms extends LightningElement {
             for (const el of columns) {
                 const r = el.getBoundingClientRect();
                 if (drag.x >= r.left && drag.x <= r.right && drag.y >= board.top && drag.y <= board.bottom) {
-                    hit = /** @type {HTMLElement} */ (el).dataset['column'] ?? null;
+                    hit = String(/** @type {HTMLElement} */ (el).dataset['column']);
                     break;
                 }
             }
