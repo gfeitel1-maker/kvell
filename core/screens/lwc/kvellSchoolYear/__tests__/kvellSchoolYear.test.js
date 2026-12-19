@@ -718,7 +718,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
 describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a calendar is in', () => {
     test('SETUP-43 the first time, one line and Choose a file: the kinds of file and that nothing is uploaded are said to screen readers, not on the screen', () => {
         const el = render(FIRST_TIME());
-        expect($(el, '.import').className).toBe('kv-card kv-surface import');
+        expect($(el, '.import').className).toBe('import import_panel');
         expect($(el, '.import').getAttribute('aria-label')).toBe("The school's calendar");
         expect(text(el, '.drop-words')).toBe("Drop the school's calendar here");
         const choose = $(el, '[data-action="choose-file"]');
@@ -732,14 +732,14 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
 
     test('SETUP-43 with a calendar in (a special day for the whole center in the year shown), the box is one slim line; a year without one, or only rooms\' days, has the full box', async () => {
         const el = render(); // Thanksgiving and others, for the whole center
-        expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
+        expect($(el, '.import').className).toBe('import import_panel import_small');
         expect($(el, '.drop').className).toBe('drop drop_small');
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '[data-action="choose-file"]').className).toBe('kv-button kv-button_secondary kv-focus kv-button_small');
         expect(describedBy(el, $(el, '[data-action="choose-file"]'))).toMatch(/^A calendar file \(\.ics/);
         await click(el, '[data-nav="next"]');
         expect(text(el, '.drop-words')).toBe("Drop the school's calendar here");
-        expect($(el, '.import').className).toBe('kv-card kv-surface import');
+        expect($(el, '.import').className).toBe('import import_panel');
         const rooms = render(FIRST_TIME());
         expect(text(rooms, '.drop-words')).toBe("Drop the school's calendar here");
     });
@@ -757,7 +757,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         await answer(el, held);
         expect(text(el, '.kv-status')).toBe('Added 1 day to the calendar.');
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
-        expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
+        expect($(el, '.import').className).toBe('import import_panel import_small');
     });
 
     test('SETUP-43 while a file is read, the box names it, full size, and the status line says so; read, the list takes its place and focus goes to its title', async () => {
@@ -849,6 +849,91 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Choose a calendar file/);
         await drop(el, fakeFile('school.ics', SCHOOL));
         expect($(el, '.file-problem')).toBeNull();
+    });
+});
+
+describe('SETUP-190 D217 the drop box sits in the right column; a list read opens atop the middle', () => {
+    const part = (el) => el.shadowRoot.querySelector('c-kvell-calendar-file-drop');
+    const inPanel = (el) => Boolean(part(el)?.closest('.kv-side-actions'));
+    const atopMiddle = (el) => el.shadowRoot.querySelector('.work').firstElementChild === part(el);
+
+    test('SETUP-190 the box is in the action card under Add special program, with no card of its own; the year heads the middle', () => {
+        const el = render(FIRST_TIME());
+        const card = el.shadowRoot.querySelector('.kv-side-actions');
+        expect([...card.children].map((c) => c.dataset.action ?? c.tagName.toLowerCase())).toEqual(['add-program', 'c-kvell-calendar-file-drop']);
+        expect(el.shadowRoot.querySelectorAll('c-kvell-calendar-file-drop')).toHaveLength(1);
+        expect($(el, '.import').className).toBe('import import_panel');
+        expect(text(el, '.drop-words')).toBe("Drop the school's calendar here");
+        expect(el.shadowRoot.querySelector('.work').firstElementChild.classList).toContain('year');
+    });
+
+    test('SETUP-190 a file read opens its list atop the middle, focus on its title; cleared, the box is back in the action card, focus on Choose a file', async () => {
+        const el = render(FIRST_TIME());
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        expect(inPanel(el)).toBe(false);
+        expect(atopMiddle(el)).toBe(true);
+        expect(el.shadowRoot.querySelectorAll('c-kvell-calendar-file-drop')).toHaveLength(1);
+        expect($(el, '.import').className).toBe('kv-card kv-surface import');
+        expect(text(el, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        expect(focused(el)).toBe($(el, '.review-title'));
+        await click(el, '[data-action="clear-file"]');
+        expect(inPanel(el)).toBe(true);
+        expect($(el, '.review')).toBeNull();
+        expect(text(el, '.kv-status')).toBe('List cleared.');
+        expect(focused(el)).toBe($(el, '.drop [data-action="choose-file"]'));
+    });
+
+    test('SETUP-190 a file refused over a list brings the box back in the action card, saying why, focus on Choose a file', async () => {
+        const el = render(FIRST_TIME());
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await drop(el, fakeFile('notes.pdf', '%PDF'));
+        expect(inPanel(el)).toBe(true);
+        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Choose a calendar file/);
+        expect(focused(el)).toBe($(el, '.drop [data-action="choose-file"]'));
+    });
+
+    test('SETUP-190 a file being read stays where it was taken until it is read', async () => {
+        const readers = [];
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
+            readers.push(this);
+        });
+        const el = render(FIRST_TIME());
+        await drop(el, fakeFile('school.ics', 'x'));
+        expect(inPanel(el)).toBe(true);
+        expect(text(el, '.drop-words')).toBe('Reading school.ics…');
+        Object.defineProperty(readers[0], 'result', { value: utf8Encode(SCHOOL).buffer });
+        readers[0].onload();
+        for (let k = 0; k < 4; k++) await flush();
+        expect(atopMiddle(el)).toBe(true);
+        expect(focused(el)).toBe($(el, '.review-title'));
+    });
+
+    test('SETUP-190 its days added, the box is back in the action card and focus is on the year\'s title', async () => {
+        const el = render(FIRST_TIME());
+        const sent = tokenedSaves(el, TOKEN);
+        await drop(el, fakeFile('x.csv', 'Date,Name\n11/26/2026,Thanksgiving'));
+        expect(atopMiddle(el)).toBe(true);
+        await click(el, '[data-action="add-days"]');
+        await click(el, '[data-action="add-yes"]');
+        const held = FIRST_TIME();
+        held.center.specialDays.push({ ...sent()[0].changes[0].record, id: 'n1' });
+        held.calendarEvents = eventsAfter([], sent()[0]);
+        await answer(el, held);
+        expect(inPanel(el)).toBe(true);
+        expect(focused(el)).toBe($(el, '.year-title'));
+    });
+
+    test('SETUP-190 a list not added, with the admin\'s changes, comes back atop the middle when the Calendar is shown again', async () => {
+        const el = render(FIRST_TIME());
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await type($(el, '.guess-kind'), 'none', 'change');
+        el.remove();
+        const again = render(FIRST_TIME());
+        await flush();
+        expect(atopMiddle(again)).toBe(true);
+        expect(text(again, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        expect(rows(again)[0].said).toBe('Changed by you');
+        expect(text(again, '.kv-status')).toBe("school.ics hasn't been added yet.");
     });
 });
 

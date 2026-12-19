@@ -1,24 +1,42 @@
 <template>
-    <!-- TEACH-660 (D211): the teacher's card, one piece that holds itself: in Teachers' side panel, and in place on the
-         usual-rooms board (ROOMS-712). Their name and role, then their usual schedule open, then Contact and Role, each the
-         same open-and-close section. -->
+    <!-- TEACH-660 (D211): the teacher's card, one piece that holds itself: in Teachers' side panel, and in Rooms' when
+         chosen on the usual-rooms board (ROOMS-712, D225). Their name and role, then Week, Schedule, Contact and Role, each
+         the same open-and-close section (D224). -->
     <template lwc:if={view.editor}>
-        <section class="kv-card kv-surface kv-panel-card card" data-panel="details" data-place={place} aria-label={view.editor.title} onkeydown={panelKey}>
+        <section class="kv-card kv-surface kv-panel-card card" data-panel="details" aria-label={view.editor.title} onkeydown={panelKey}>
             <div class="kv-panel-head">
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                     <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
-                    <a lwc:if={weekLink} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</a>
                 </div>
                 <button lwc:if={closable} class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                     aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
             </div>
             <p lwc:if={view.editor.summary} class="kv-error kv-error-summary" role="alert">{view.editor.summary}</p>
 
-            <section lwc:if={view.schedule} class="kv-fold" data-panel="schedule" aria-label={view.schedule.title}>
-                <h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus kv-fold-head" data-action="fold" data-fold="week"
-                    aria-expanded={view.folds.week.expanded} aria-controls="fold-week" onclick={toggleFold}>{view.schedule.title}</button></h3>
+            <!-- D224: their week at a glance, one line a day, and the way into the whole week. -->
+            <section lwc:if={view.schedule} class="kv-fold" data-fold-section="week" aria-label="Week">
+                <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="week"
+                    aria-expanded={view.folds.week.expanded} aria-controls="fold-week" onclick={toggleFold}>Week</button></h3>
                 <div class="kv-fold-body" id="fold-week" hidden={view.folds.week.hidden}>
+                    <template lwc:if={view.glance}>
+                        <p class="kv-label">{view.glance.label}</p>
+                        <ul class="kv-lines glance">
+                            <template for:each={view.glance.days} for:item="d">
+                                <li key={d.key} data-glance-day={d.date}><span class="kv-row-what"><b class="kv-part day-name">{d.name}</b><span>{d.text}</span></span></li>
+                            </template>
+                        </ul>
+                    </template>
+                    <button lwc:if={weekLink} class="kv-button kv-button_secondary kv-button_small kv-focus glance-open" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</button>
+                </div>
+            </section>
+
+            <section lwc:if={view.schedule} class="kv-fold" data-panel="schedule" aria-label={view.schedule.title}>
+                <!-- D224: held open (a block's form in it), the plain title, with no arrow and nothing to press. -->
+                <h3 lwc:if={view.folds.schedule.held} class="kv-fold-title" data-fold-held="schedule">{view.schedule.title}</h3>
+                <h3 lwc:else class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="schedule"
+                    aria-expanded={view.folds.schedule.expanded} aria-controls="fold-schedule" onclick={toggleFold}>{view.schedule.title}</button></h3>
+                <div class="kv-fold-body" id="fold-schedule" hidden={view.folds.schedule.hidden}>
                     <!-- TEACH-68, TEACH-69 (R45): with schedules over several weeks, one week shown at a time, and copying it to the others. -->
                     <div lwc:if={view.schedule.weeks.any} class="week-switch" data-weeks>
                         <div class="kv-tabs" role="tablist" aria-label="Week of the cycle shown" onkeydown={moveWeek}>
@@ -36,7 +54,7 @@
                     <!-- TEACH-661: every day the same, one row: the days, then each block, and Change to work day by day. -->
                     <section lwc:if={view.schedule.same} class="day day_same" data-same aria-label={view.schedule.same.spoken}>
                         <div class="same-head">
-                            <h4 class="day-name" aria-label={view.schedule.same.spoken}>{view.schedule.same.label}</h4>
+                            <h4 class="kv-part day-name" aria-label={view.schedule.same.spoken}>{view.schedule.same.label}</h4>
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="by-day"
                                 aria-label={view.schedule.same.changeLabel} onclick={showByDay}>Change</button>
                         </div>
@@ -58,7 +76,7 @@
                     </div>
                     <template for:each={view.schedule.sections} for:item="section">
                         <section key={section.key} class={section.className} data-day={section.day} aria-label={section.name}>
-                            <h4 class="day-name">{section.name}</h4>
+                            <h4 class="kv-part day-name">{section.name}</h4>
                             <p lwc:if={section.dropNote} class={section.dropNoteClass} aria-hidden="true">{section.dropNote}</p>
                             <p lwc:if={section.note} class="kv-label">{section.note}</p>
                             <ul lwc:if={section.hasItems} class="blocks">
@@ -174,7 +192,7 @@
                                     <li lwc:else key={row.key} class={row.className} data-block={row.id} onpointerdown={pressBlock} onpointermove={dragBlock}
                                         onpointerup={dropBlock} onpointercancel={cancelDrag} onlostpointercapture={cancelDrag} onkeydown={dragKey}>
                                         <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
-                                        <span lwc:if={row.saved} class="kv-label block-saved">Saved</span>
+                                        <span lwc:if={row.saved} class="kv-label block-saved"><span class="kv-icon kv-icon_tick" aria-hidden="true"></span>Saved</span>
                                         <span lwc:if={row.unsaved} class="kv-tag">Not saved yet</span>
                                         <button class="kv-button kv-button_secondary kv-button_small kv-focus block-change" data-action="change" data-id={row.id}
                                             aria-label={row.changeLabel} aria-expanded={row.expanded} onclick={changeBlock}>Change</button>
@@ -192,7 +210,8 @@
             </section>
 
             <section class="kv-fold" data-fold-section="contact" aria-label="Contact">
-                <h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus kv-fold-head" data-action="fold" data-fold="contact"
+                <h3 lwc:if={view.folds.contact.held} class="kv-fold-title" data-fold-held="contact">Contact</h3>
+                <h3 lwc:else class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="contact"
                     aria-expanded={view.folds.contact.expanded} aria-controls="fold-contact" onclick={toggleFold}>Contact</button></h3>
                 <div class="kv-fold-body fields" id="fold-contact" hidden={view.folds.contact.hidden} onkeydown={fieldKey}>
                     <label class="kv-field wide">
@@ -220,7 +239,8 @@
             </section>
 
             <section class="kv-fold" data-fold-section="role" aria-label="Role">
-                <h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus kv-fold-head" data-action="fold" data-fold="role"
+                <h3 lwc:if={view.folds.role.held} class="kv-fold-title" data-fold-held="role">Role</h3>
+                <h3 lwc:else class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="role"
                     aria-expanded={view.folds.role.expanded} aria-controls="fold-role" onclick={toggleFold}>Role</button></h3>
                 <div class="kv-fold-body fields" id="fold-role" hidden={view.folds.role.hidden} onkeydown={fieldKey}>
                     <label class="kv-field">

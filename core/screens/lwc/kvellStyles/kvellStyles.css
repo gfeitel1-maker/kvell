@@ -767,6 +767,54 @@ input[type='radio'] {
 }
 
 /*
+ * A day mark (D215, ROOMS-717; D227 for Setup's open days, SHOW-762): one day, filled when it is chosen
+ * and unfilled when not, the way the board's staffing dots are filled (D184), in their deep blue; never a
+ * tick or a check box. A button says it with aria-pressed; a mark only shown, with day-mark_filled. The
+ * usual-rooms board's and Setup's open days are the same marks, in a row (day-marks).
+ */
+.day-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--kv-control);
+    min-height: var(--kv-control);
+    box-sizing: border-box;
+    padding: 0 var(--kv-space-1);
+    border: 1px solid var(--kv-blue-deep);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-blue-deep);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+button.day-mark {
+    cursor: pointer;
+}
+button.day-mark:hover {
+    background-color: var(--kv-grey);
+}
+.day-mark[aria-pressed='true'],
+.day-mark_filled,
+button.day-mark[aria-pressed='true']:hover {
+    background-color: var(--kv-blue-deep);
+    color: var(--kv-white);
+}
+.day-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+/* With motion turned off, a day mark fills at once (as the board's do, D215). */
+@media (prefers-reduced-motion: reduce) {
+    .day-mark {
+        transition: none;
+    }
+}
+
+/*
  * One drawn icon (D193, D194), a span beside words or alone in a button that is named: 1em, painted
  * in the words' colour through its mask; a screen reader is told nothing (aria-hidden on the span).
  */
@@ -1145,12 +1193,13 @@ input[type='radio'] {
     font-size: var(--kv-text-sm);
 }
 /*
- * An open-and-close section of a details card (TEACH-660, D211: a teacher's usual schedule, Contact, Role):
- * a faint line above, its heading the shared forward link (kv-link kv-link_forward, the arrow always
- * pointing right, open or closed, as every arrow does), aria-expanded saying which, and what it holds
- * under it once open. One look for every section, so none keeps its own.
- *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus
- *   kv-fold-head" aria-expanded="true" aria-controls="…">Contact</button></h3>
+ * An open-and-close section (TEACH-660, D211: a teacher's usual schedule, Contact, Role; ROOMS-740, D219:
+ * the Rooms screen's lists): a faint line above (kv-fold, in a details card), its heading the house section
+ * title as a button (kv-fold-head, never a blue link, D224) whose own arrow points right while folded and
+ * down while open, aria-expanded saying which, and what it holds under it once open. A heading that can't
+ * fold is the plain title, with no button and no arrow. One look for every section, so none keeps its own.
+ *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-fold-head kv-focus"
+ *   aria-expanded="true" aria-controls="…">Contact</button></h3>
  *   <div class="kv-fold-body" id="…" hidden={closed}>…</div></section>
  */
 .kv-fold {
@@ -1163,9 +1212,43 @@ input[type='radio'] {
 .kv-fold-title {
     margin: 0;
     font-size: var(--kv-text-md);
+    font-weight: 600;
 }
+/*
+ * D224: the heading is the section title (its words and weight in ink, never a blue link) with one arrow
+ * after it, pointing right while folded and down while open (aria-expanded), drawn with empty alt text.
+ * A heading that can't fold is the plain title, with no button and no arrow: the teacher card's (kvellTeacherCard)
+ * while a section is held open (TEACH-660), the Rooms screen's lists (ROOMS-740).
+ */
 .kv-fold-head {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-2);
     justify-self: start;
+    min-height: var(--kv-target);
+    padding: 2px 0;
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    background: none;
+    font: inherit;
+    color: var(--kv-ink);
+    text-align: left;
+    cursor: pointer;
+}
+.kv-fold-head::after {
+    content: '\203A';
+    content: '\203A' / '';
+    display: inline-block;
+    color: var(--kv-muted);
+    transition: transform var(--kv-motion);
+}
+.kv-fold-head[aria-expanded='true']::after {
+    transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-fold-head::after {
+        transition: none;
+    }
 }
 .kv-fold-body {
     display: grid;
@@ -1643,6 +1726,7 @@ input[type='radio'] {
 @media (max-width: 599.98px) {
     .kv-button,
     .kv-link,
+    .kv-fold-head,
     .kv-tab,
     .kv-row,
     .kv-check,

@@ -22,7 +22,7 @@ function render(data = center()) {
 }
 
 // The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
 const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
 const special = (el, field) => $(el, `.editor [data-special="${field}"]`);
@@ -52,7 +52,8 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
     test('the repeat follows the date\'s weekday; its last day is required, after the first, and sent', async () => {
         const el = render(center([]));
         const sent = tokenedSaves(el);
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         await click(el, '.add-special');
         expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every week');
         await type(special(el, 'date'), '2026-12-11');
@@ -75,7 +76,8 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
     test('a repeat is listed under its first date with how it repeats; changing it keeps its days taken off', async () => {
         const el = render();
         const sent = tokenedSaves(el);
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         expect($$(el, '.days tbody tr td')[0].textContent).toBe('Fri, Dec 11every Friday until Fri, Jan 8, 2027 (1 day taken off)');
         await click(el, '[data-edit="s-fri"]');
         expect(special(el, 'repeats').checked).toBe(true);
@@ -86,7 +88,8 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
 
     test('a repeat that began before today but still runs is not marked past; one that ended is', async () => {
         const el = render(center([{ ...FRIDAYS, date: '2026-11-27' }, { ...FRIDAYS, id: 's-old', date: '2026-10-02', repeatUntil: '2026-11-20', label: 'Old Fridays' }]));
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         const firstCells = $$(el, '.days tbody tr').map((tr) => tr.querySelector('td').textContent);
         expect(firstCells).toEqual([
             'Fri, Nov 27every Friday until Fri, Jan 8, 2027 (1 day taken off)',
@@ -99,7 +102,8 @@ describe('SETUP-72 removing a repeat in Setup removes every day of it, and says 
     test('Remove asks about all its days and points to the Calendar for one day', async () => {
         const el = render();
         const sent = tokenedSaves(el);
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         await click(el, '[data-remove="s-fri"]');
         expect($(el, '.row-actions .kv-label').textContent).toBe('Remove all 4 days? You can remove just one on the Calendar.');
         expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Yes, remove Friday early close on all 4 days');
@@ -112,7 +116,8 @@ describe('SETUP-93 Setup shows the one special-day editor (D109)', () => {
     test('SETUP-93 a room ticked judges the date again (it may have fixed it); changing a repeat says it changes every day', async () => {
         const el = render();
         const sent = tokenedSaves(el);
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Trip');
         await type(special(el, 'date'), '2026-12-12');
@@ -130,11 +135,14 @@ describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another secti
     test('SETUP-93 SHOW-134 typed, away to The center and back: still open as it was; leaving Setup never asks', async () => {
         const el = render(center([]));
         const sent = tokenedSaves(el);
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Staff training');
-        await click(el, '[data-section="center"]');
-        await click(el, '[data-section="special"]');
+        el.openSection('center');
+        await flush();
+        el.openSection('special');
+        await flush();
         expect([special(el, 'label').value, sent()]).toEqual(['Staff training', []]);
         expect(el.isStillSaving()).toBe(false);
         await type(special(el, 'date'), '2026-12-09');
@@ -145,7 +153,8 @@ describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another secti
 
     test('SETUP-93 SETUP-70 a repeat starting in another year says its year', async () => {
         const el = render(center([{ ...FRIDAYS, id: 's-next', date: '2027-01-08', repeatUntil: '2027-02-26', skippedDates: [] }]));
-        await click(el, '[data-section="special"]');
+        el.openSection('special');
+        await flush();
         await click(el, '[data-edit="s-next"]');
         expect($(el, '.repeat-note').textContent).toBe('Changes every repeat from Fri, Jan 8, 2027.');
     });

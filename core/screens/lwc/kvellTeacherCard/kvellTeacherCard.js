@@ -10,10 +10,12 @@
 /** @import { Plan, Fields, Errors } from 'c/kvellUsualSchedule' */
 /** @import { Settled } from 'c/kvellSaveTracker' */
 import { LightningElement, api } from 'lwc';
-import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, cycleWeeks, weekOfCycle } from 'c/kvellRules';
-import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
+import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
+import { heldDay } from 'c/coverageHeld';
+import { whereWords } from 'c/kvellWhere';
+import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
-import { monthDay, shortDate, longDate, checkTimes, isDate } from 'c/kvellDateTime';
+import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
@@ -28,10 +30,10 @@ export { kindLabel };
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SHORT_DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-// TEACH-660 (D211): the card's open-and-close sections: their week open, Contact and Role closed; a new
-// teacher's Contact and Role open, since a new teacher has only those to fill in.
-const FOLDS = Object.freeze({ week: true, contact: false, role: false });
-const FOLDS_NEW = Object.freeze({ week: true, contact: true, role: true });
+// TEACH-660 (D211, D224): the card's open-and-close sections: Schedule open, Week, Contact and Role folded; a
+// new teacher's Contact and Role open to begin with, since a new teacher has only those to fill in.
+const FOLDS = Object.freeze({ week: false, schedule: true, contact: false, role: false });
+const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, role: true });
 // TEACH-61 (D163): admin is a fifth role.
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
@@ -86,10 +88,10 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
 
 /**
  * A teacher's card (TEACH-660, D211): one piece that holds itself, shown in the Teachers screen's side
- * panel beside the list and in place on the usual-rooms board (ROOMS-712, D210). At its top their name and
- * role, "Open their week" and Close; then their usual schedule (blocks by weekday, added, changed and
- * removed; one row while every day is the same), then Contact and Role, each an open-and-close section
- * (TEACH-660, TEACH-661). It carries its own look (the shared styles and its own), so it looks the same
+ * panel beside the list and in the Rooms screen's, chosen on the usual-rooms board (ROOMS-712, D225). At its top
+ * their name and role, and Close; then four open-and-close sections, each the same (TEACH-660, D224): Week, their
+ * week at a glance with "Open their week" (TEACH-665); Schedule, their usual schedule (blocks by weekday, added,
+ * changed and removed; one row while every day is the same, TEACH-661); Contact; and Role. It carries its own look (the shared styles and its own), so it looks the same
  * wherever it is put.
  *
  * Changes save themselves as the admin works (D108, SHOW-134, kvellAutosave): a teacher's field or a
@@ -141,7 +143,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * @typedef {{ data: Records | undefined, today: DateText | undefined, realToday: DateText | undefined, from: DateText | '',
  *   chosenId: Id | null, session: Session, teacher: TeacherEditor | null, block: BlockEditor | null,
  *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string,
- *   folds: { week: boolean, contact: boolean, role: boolean }, byDay: boolean }} State
+ *   folds: { week: boolean, schedule: boolean, contact: boolean, role: boolean }, byDay: boolean }} State
  *   `folds`: which of the card's sections the admin has open (TEACH-660); `byDay`: their week shown day by day, not as one row (TEACH-661)
  * @typedef {{ key?: number, blockId?: Id, done?: string, failed?: string, closedFailed?: string, lands?: Fields }} Action
  *   what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction)
@@ -170,8 +172,8 @@ export default class KvellTeacherCard extends LightningElement {
      */
     @api focusBack;
     /**
-     * Where the card sits: "panel" in a screen's side panel (its drawer below 1180px), "board" in place on the board,
-     * "week" beside their own week (TEACH-664), where it stays: no Close, and no way to the week it is beside.
+     * Where the card sits: "panel" in a screen's side panel (its drawer below 1180px), "week" beside their own
+     * week (TEACH-664), where it stays: no Close, and no way to the week it is beside.
      */
     @api place = 'panel';
 
@@ -181,7 +183,7 @@ export default class KvellTeacherCard extends LightningElement {
     }
 
     get weekLink() {
-        return Boolean(this.view.schedule) && this.place !== 'week';
+        return this.place !== 'week';
     }
     /** What the page was last told (cardchange). */
     told = '';
@@ -579,13 +581,21 @@ export default class KvellTeacherCard extends LightningElement {
     connectedCallback() {
         this.connected = true;
         this.state = { ...this.state, session: arrive(this.state.session, 'teachers:') };
+        // ACT-2: Week drawn again once the rules are back after a stop (heldDay said so meanwhile).
+        this.stopRulesBack = onRulesBack(() => this.update({}));
     }
+
+    /** @type {(() => void) | undefined} */
+    stopRulesBack;
+    /** @type {DateText | null} the day whose records Week last asked for (ACT-2) */
+    asked = null;
 
     /**
      * Leaving the screen: a draft that isn't saved is kept for when the admin comes back (D108), and
      * the saves still waiting go to the frame, which answers them (SHOW-134).
      */
     disconnectedCallback() {
+        this.stopRulesBack?.();
         this.connected = false;
         this.keepDrafts();
         handOff(merge(merge(this.away, this.state.teacher?.saves), this.state.block?.saves));
@@ -618,8 +628,12 @@ export default class KvellTeacherCard extends LightningElement {
      * options change or the admin has picked one before, so the value is set after every render.
      */
     renderedCallback() {
-        // The template is this component's shadow root; each list carries the value being edited
-        // (data-value) (the casts).
+        // ACT-2: a day of Week outside the records held: its records are asked for, once.
+        const unloaded = this.view.glance?.firstUnloaded ?? null;
+        if (unloaded && unloaded !== this.asked) {
+            this.asked = unloaded;
+            this.dispatchEvent(new CustomEvent('needdata', { detail: { date: unloaded } }));
+        }
         // The template is this component's shadow root; each list carries the value being edited
         // (data-value) (the casts).
         for (const select of /** @type {NodeListOf<HTMLSelectElement & { dataset: { value: string } }>} */ (this.root.querySelectorAll('select[data-field]'))) {
@@ -645,7 +659,7 @@ export default class KvellTeacherCard extends LightningElement {
 
     /**
      * A teacher's card opened (their row chosen, their name on the board): what was open is put away first,
-     * their week open and Contact and Role closed (TEACH-660), focus on their name, which also brings the card
+     * Schedule open and Week, Contact and Role folded (TEACH-660), focus on their name, which also brings the card
      * into view when it sits below the list.
      * @param {Id} teacherId
      */
@@ -670,7 +684,7 @@ export default class KvellTeacherCard extends LightningElement {
     }
 
     /**
-     * The page closes the card for something else (the board's move question, a drag): put away as Close does,
+     * The page closes the card for something else (a room chosen in the same panel, D225): put away as Close does,
      * what can be saved sent and what can't kept and said, focus left to the page.
      */
     @api
@@ -1000,17 +1014,17 @@ export default class KvellTeacherCard extends LightningElement {
      * @param {Event} event
      */
     openWeek(event) {
-        event.preventDefault(); // a link to another screen, never to a page address
+        event.preventDefault(); // a button to another screen, never a page address
         const teacherId = this.state.chosenId;
         this.putAway();
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId } }));
     }
 
     /**
-     * TEACH-660 (D211): one of the card's sections (their week, Contact, Role) opened or closed. While a
-     * section is held open (a block's form in it, a field's error, a new teacher), its heading does nothing,
-     * so nothing is stored to close it later under the admin's hands.
-     * @param {{ currentTarget: { dataset: { fold: 'week' | 'contact' | 'role' } } }} event a section's heading (data-fold)
+     * TEACH-660 (D211, D224): one of the card's sections (Week, Schedule, Contact, Role) opened or closed. While a
+     * section is held open (a block's form open in Schedule, a field's error in Contact or Role), its heading does
+     * nothing, so what the admin is working on is never hidden.
+     * @param {{ currentTarget: { dataset: { fold: 'week' | 'schedule' | 'contact' | 'role' } } }} event a section's heading (data-fold)
      */
     toggleFold(event) {
         const { fold } = event.currentTarget.dataset;
@@ -1785,8 +1799,53 @@ export function cardView(state) {
         activeHint: activeHint(state),
         // Only once the records and today have come is a teacher open (the page draws the card then).
         schedule: draft?.id && data && state.today ? scheduleView(state, words, rooms, roomsById) : null,
+        // D224: worked out only while Week is open.
+        glance: draft?.id && data && state.today && state.folds.week ? glanceView(data, draft.id, state.today, state.realToday, words, roomsById) : null,
         folds: foldsView(state)
     };
+}
+
+/**
+ * TEACH-665 (D224): the teacher's week at a glance, in Week: each day the center opens in the week of the day the
+ * card works from (TEACH-58), with where they are that day as Coverage plans it: each place in turn (a break or
+ * planning time left out of the places), from their first time there to their last; "Absent" when out all day,
+ * "Not scheduled".
+ * A day the plan can't be had for says why as every screen does (ACT-2): "Loading…" while its records are asked
+ * for (`firstUnloaded`), the opening hours to check, or the rules to reload.
+ * @param {Records} data
+ * @param {Id} teacherId
+ * @param {DateText} today the day the card works from
+ * @param {DateText | undefined} realToday
+ * @param {CenterWords} words
+ * @param {Map<Id, Room>} roomsById
+ */
+function glanceView(data, teacherId, today, realToday, words, roomsById) {
+    const monday = addDays(today, 1 - weekdayOf(today));
+    /** @type {DateText | null} */
+    let firstUnloaded = null;
+    const days = weekDays(data.center).map((weekday) => {
+        const date = addDays(monday, weekday - 1);
+        const held = heldDay(data, date);
+        const name = `${shortDate(date)}${date === realToday ? ' (today)' : ''}`;
+        if (held.status === 'notLoaded') {
+            firstUnloaded = firstUnloaded ?? date;
+            return { key: date, date, name, text: 'Loading…' };
+        }
+        if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held) };
+        const segments = held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? [];
+        const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
+        if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
+        // whereWords reads only the stretch's place and room (the cast).
+        const labels = shown.map((s) => whereWords(/** @type {import('c/kvellWhere').Where} */ (s), words, {
+            name: (id) => nameOf(roomsById.get(/** @type {Id} */ (id)))
+        }).label);
+        const places = labels.filter((l, i) => l !== labels[i - 1]).join(', ');
+        // The times are those they are there, a break or planning time included: out all day, only the word.
+        const there = segments.filter((sg) => sg.place !== 'absent');
+        if (!there.length) return { key: date, date, name, text: places };
+        return { key: date, date, name, text: `${places} · ${spoken(there[0].start, there[there.length - 1].end)}` };
+    });
+    return { label: `Week of ${monthDay(monday)}`, days, firstUnloaded };
 }
 
 /**
@@ -1816,22 +1875,22 @@ function activeHint(state) {
 }
 
 /**
- * TEACH-660 (D211): the card's three open-and-close sections, each the same: their week (open unless the
- * admin closed it, and always while a block's form is open in it), Contact and Role (closed unless opened,
- * open for a new teacher, and open while a field in them shows an error, so it is never hidden).
+ * TEACH-660 (D211, D224): the card's four open-and-close sections, each the same: Week (closed unless opened),
+ * Schedule (open unless the admin closed it, and held open while a block's form is open in it), Contact and Role
+ * (closed unless opened, open to begin with for a new teacher, and held open while a field in them shows an error).
  * @param {State} state
  */
 function foldsView(state) {
     const st = state.teacher;
     if (!st) return null;
-    const isNew = !st.ed.draft.id;
     const errors = /** @type {{ email?: string, mobile?: string, name?: string, role?: string }} */ (st.errors ?? {});
     /** @type {(chosen: boolean, held: boolean) => { open: boolean, held: boolean, hidden: boolean, expanded: string }} */
     const one = (chosen, held) => ({ open: chosen || held, held, hidden: !(chosen || held), expanded: String(chosen || held) });
     return {
-        week: one(state.folds.week, Boolean(state.block)),
-        contact: one(state.folds.contact, isNew || Boolean(errors.email || errors.mobile)),
-        role: one(state.folds.role, isNew || Boolean(errors.name || errors.role))
+        week: one(state.folds.week, false),
+        schedule: one(state.folds.schedule, Boolean(state.block)),
+        contact: one(state.folds.contact, Boolean(errors.email || errors.mobile)),
+        role: one(state.folds.role, Boolean(errors.name || errors.role))
     };
 }
 
@@ -2030,7 +2089,8 @@ function scheduleView(state, words, rooms, roomsById) {
     const { source, targets, ok, why } = /** @type {{ source: number, targets: number[], ok: boolean, why?: string }} */ (planChange(data, today, { action: 'copyFirstDay', teacherId: chosenId }, /** @type {DateText} */ (state.realToday)));
     const refused = ok ? '' : why;
     return {
-        title: Word('usualSchedule', words),
+        // D224: "Schedule", one word, as Week, Contact and Role are.
+        title: 'Schedule',
         same,
         sections: [...(same ? [] : sections), ...extra],
         // With a block's draft its form is open (the cast).

@@ -75,7 +75,7 @@
     padding: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
-/* The views stay one row in the bar; short of room they go under the title as a whole. */
+/* The views (and Setup's sections, D226) stay one row in the bar; short of room they go under the title as a whole. */
 .screen-head .kv-tabs {
     flex-wrap: nowrap;
 }
@@ -84,6 +84,29 @@
 .screen-head .bar-actions {
     flex-wrap: nowrap;
     white-space: nowrap;
+}
+
+/*
+ * Setup (D226): a tab's "Not saved yet" tag sits a little after its name. Where the top bar has no room
+ * for its sections, they sit in the line under it, as Coverage's views do at 900px and narrower (SHOW-760).
+ */
+.setup-page {
+    min-width: 0;
+}
+
+/* Under the bar its nine tabs are all in view on a computer, wrapping onto a second line rather than scrolling (SHOW-760). */
+.setup-page > .view-bar .kv-tabs {
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.setup-page > .view-bar .kv-tab {
+    flex: none;
+    white-space: nowrap;
+}
+
+.tab-tag {
+    margin-left: var(--kv-space-2);
 }
 
 /* Coverage (D193): the bar, then the view; no right column. */
@@ -415,6 +438,12 @@
  * full-screen sheet with Close at the top right.
  */
 @media (max-width: 599.98px) {
+    /* On a phone Setup's tabs keep one line and scroll sideways (U15), each its words' width, so the next one shows cut at the edge. */
+    .setup-page > .view-bar .kv-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
     .app {
         padding: 0 0 var(--kv-space-4);
         gap: 0;

@@ -376,8 +376,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         for (const c of ['kvellSpecialDayEditor', 'kvellSchoolYear']) {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
         }
-        // Setup is laid out by kv-split, as every screen with a heading card is.
-        expect(html('kvellSetup')).toMatch(/class="setup kv-split kv-enter"/);
+        // Setup is laid out by kv-split, as every screen with a side panel is, while a thing is chosen (D226, SHOW-761).
+        expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.js'), 'utf8')).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
@@ -769,9 +769,11 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
             const html = fs.readFileSync(file, 'utf8');
             return /class="kv-side"|class={rightClass}/.test(html);
         });
-        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellRoomWeek', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
+        expect(pinned.sort()).toEqual(['kvellLeave', 'kvellMessageWording', 'kvellRoomWeek', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
+        // In its template, or (Setup's Messages, split only while a wording is open) in the class its code gives.
+        const split = (c) => /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8')) || /'[^']*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8'));
         for (const c of pinned) {
-            expect([c, /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
+            expect([c, split(c)]).toEqual([c, true]);
         }
     });
 });
@@ -795,5 +797,20 @@ describe('SHOW-172 the tabs on a phone', () => {
         // Inside the phone's own block (below 600px), never wider.
         const before = shared.slice(0, shared.indexOf('SHOW-172'));
         expect(before.lastIndexOf('@media (max-width: 599.98px) {')).toBeGreaterThan(before.lastIndexOf('\n}\n'));
+    });
+});
+
+describe('ROOMS-740 TEACH-660 the shared fold heading (D224)', () => {
+    test('ROOMS-740 TEACH-660 a section title with its own arrow, right while folded and down while open, a thumb\'s size on a phone (SHOW-71)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        // The teacher's card (TEACH-660): every fold heading the shared one, never the blue link; held open, the plain title.
+        const card = fs.readFileSync(path.join(lwc, 'kvellTeacherCard', 'kvellTeacherCard.html'), 'utf8');
+        expect([card.match(/<button class="kv-fold-head kv-focus"/g)?.length, card.includes('kv-link_forward'), card.match(/<h3 lwc:if=\{view\.folds\.\w+\.held\} class="kv-fold-title" data-fold-held=/g)?.length])
+            .toEqual([4, false, 3]);
+        expect(shared).toMatch(/\.kv-fold-head \{[^}]*color: var\(--kv-ink\);[^}]*\}/);
+        expect(shared).toMatch(/\.kv-fold-head::after \{\s*content: '\\203A';\s*content: '\\203A' \/ '';/);
+        expect(shared).toMatch(/\.kv-fold-head\[aria-expanded='true'\]::after \{\s*transform: rotate\(90deg\);\s*\}/);
+        const phone = shared.slice(shared.indexOf('@media (max-width: 599.98px) {\n    .kv-button,'));
+        expect(phone.slice(0, phone.indexOf('min-height: var(--kv-target-touch);'))).toContain('.kv-fold-head,');
     });
 });

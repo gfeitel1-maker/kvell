@@ -146,6 +146,9 @@ export default class KvellSchoolYear extends LightningElement {
     /** @type {Id | null} */
     removingPlaced = null; // the placed day asking "Remove it?"
     leaving = false; // the screen is going: nothing more can be sent from it
+    fileListed = false; // D217: a list read from the school's calendar is shown atop the middle, not the box in the right column
+    /** @type {object | null} */
+    fileCarried = null; // D217: what the file's part held where it was drawn before, for it in its new place
 
     // The editor session (kvellEditorSession): the special day's editor, the program's and the
     // placing's, each in its slot while open; the removals and the saves of editors since closed
@@ -497,6 +500,8 @@ export default class KvellSchoolYear extends LightningElement {
         // What the file's own part keeps there: the file read and not added (kvellCalendarFileDrop).
         const held = /** @type {{ draft: { file: { name: string } } } | null | undefined} */ (kept(FILE_KEY));
         if (held) this.status = `${held.draft.file.name} hasn't been added yet.`;
+        // D217: the list comes back where a list is shown, atop the middle.
+        this.fileListed = Boolean(held);
     }
 
     get hasData() {
@@ -2111,6 +2116,23 @@ export default class KvellSchoolYear extends LightningElement {
     showStatus(event) {
         const { status, ifShowing } = event.detail;
         if (ifShowing === undefined || this.status === ifShowing) this.status = status;
+    }
+
+    /** D217: the box in the right column's action card while no list is shown. */
+    get fileInPanel() {
+        return !this.fileListed;
+    }
+
+    /**
+     * D217: a list read is shown, or gone: the part is drawn again where it goes (the list atop the
+     * middle, the box in the right column), carrying on with what it held and where focus went.
+     * @param {CustomEvent} event the file's part's `listed`
+     */
+    fileMoved(event) {
+        const listed = Boolean(event.detail.listed);
+        if (listed === this.fileListed) return;
+        this.fileCarried = /** @type {{ handOver(): object }} */ (/** @type {unknown} */ (event.target)).handOver();
+        this.fileListed = listed;
     }
 
     /** Its days added: focus goes to the year's title. */

@@ -17,11 +17,33 @@ const $ = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(resetPage);
 
-describe('SHOW-155 SHOW-158 SHOW-743 D218 Setup: the chosen section takes the middle; the side panel holds the sections, nothing else', () => {
-    test('SHOW-133 the side panel (the sections only) first, staying in view, then the form; no heading card (the top bar is the frame\'s)', () => {
+describe('SETUP-1 SHOW-158 SHOW-761 Setup: the chosen section is the page; the side panel only for a thing chosen', () => {
+    test('SHOW-761 with nothing chosen, the section alone, taking the width: no heading card, no column of sections, no side panel', () => {
         const el = render();
-        expect([...$(el, '.setup').children].map((c) => c.className.split(' ')[0]).slice(0, 2)).toEqual(['kv-side', 'form']);
-        expect([...$(el, '.setup > .kv-side').children].map((c) => c.className.split(' ')[0])).toEqual(['sections']);
+        expect([$(el, '.setup').className, [...$(el, '.setup').children].map((c) => c.className.split(' ')[0])]).toEqual(['setup kv-enter', ['form']]);
+        expect([$(el, '.kv-head'), $(el, '.sections'), $(el, '.kv-side')]).toEqual([null, null, null]);
+    });
+
+    test('SHOW-761 the panel holds only what is chosen on the tab shown: a special day being added stays out of sight, kept, on Reasons', async () => {
+        const d = data();
+        d.center = { ...d.center, absenceReasons: ['Sick', 'Vacation'] };
+        const el = render(d);
+        el.openSection('special');
+        await flush();
+        $(el, '.add-special').click();
+        await flush();
+        expect([...$(el, 'aside.kv-panel').children].map((c) => c.dataset.panel)).toEqual(['special']);
+        el.openSection('reasons');
+        await flush();
+        expect([$(el, '.kv-side'), $(el, 'c-kvell-special-day-editor')]).toEqual([null, null]);
+        $(el, '[data-reason="reason-0"]').click();
+        await flush();
+        const panel = $(el, 'aside.kv-panel');
+        expect([[...panel.children].map((c) => c.dataset.panel), panel.querySelector('c-kvell-special-day-editor')]).toEqual([['reason'], null]);
+        // Back on Special days, the day being added is there as it was left.
+        el.openSection('special');
+        await flush();
+        expect([...$(el, 'aside.kv-panel').children].map((c) => c.dataset.panel)).toEqual(['special']);
     });
 
     test('no list of setup needs, even with one: it is on the screen where it is fixed (Rooms here)', () => {
@@ -36,10 +58,10 @@ describe('HIST-12 D151 History is Setup\'s last section', () => {
         const asked = jest.fn();
         el.addEventListener('needhistory', asked);
         el.history = { day: MONDAY, area: null, entries: [], more: false, me: 'u1', loading: false };
-        $(el, '.sections [data-section="history"]').click();
+        el.openSection('history');
         await flush();
         const history = $(el, 'c-kvell-history');
-        expect([Boolean(history), history.history.day, $(el, 'section.form').className, $(el, '.sections [data-section="history"]').getAttribute('aria-current')]).toEqual([true, MONDAY, 'form kv-main kv-card kv-surface form_away', 'true']);
+        expect([Boolean(history), history.history.day, $(el, 'section.form').className, el.shadowRoot.textContent.includes('The center')]).toEqual([true, MONDAY, 'form kv-main kv-card kv-surface form_away', false]);
         history.dispatchEvent(new CustomEvent('needhistory', { detail: { day: MONDAY, area: null } }));
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: MONDAY, area: null });
         // Asked for by another screen, Setup opens on it.

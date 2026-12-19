@@ -2,9 +2,10 @@
     <div lwc:if={hasData} class="school-year kv-enter">
         <div class="kv-split">
             <div class="work kv-main">
-                <!-- D112: the school's calendar, dropped in (its own part, c-kvell-calendar-file-drop). -->
-                <c-kvell-calendar-file-drop data={data} from={from} to={to} year={year} saved={saved}
-                    onsave={passSave} onstatus={showStatus} onfocusyear={focusYear}></c-kvell-calendar-file-drop>
+                <!-- D112: the school's calendar, dropped in (its own part, c-kvell-calendar-file-drop). D217: its box sits
+                     in the right column's action card; a list read from a file comes here, atop the year, to check. -->
+                <c-kvell-calendar-file-drop lwc:if={fileListed} data={data} from={from} to={to} year={year} saved={saved} carried={fileCarried}
+                    onsave={passSave} onstatus={showStatus} onfocusyear={focusYear} onlisted={fileMoved}></c-kvell-calendar-file-drop>
 
                 <section class="kv-card kv-surface year" aria-labelledby="year-title">
                     <div class="kv-list-head">
@@ -81,6 +82,9 @@
                  so "Add special day" stays in the day chosen. -->
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
+                <!-- D217: the school's calendar's drop box, under the main button (its list, once read, opens atop the middle). -->
+                <c-kvell-calendar-file-drop lwc:if={fileInPanel} place="panel" data={data} from={from} to={to} year={year} saved={saved} carried={fileCarried}
+                    onsave={passSave} onstatus={showStatus} onfocusyear={focusYear} onlisted={fileMoved}></c-kvell-calendar-file-drop>
             </div>
             <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
             <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">

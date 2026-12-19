@@ -35,8 +35,10 @@ const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const focused = (el) => el.shadowRoot.activeElement;
 const card = (el) => $(el, '[data-panel="details"]');
+/** Week's lines (TEACH-665): each day's name and what it says. */
+const glance = (el) => $$(el, '[data-glance-day]').map((d) => [d.querySelector('b').textContent, d.querySelector('.kv-row-what span').textContent]);
 const heads = (el) => $$(el, '[data-panel="details"] .kv-fold-head');
-const bodyOf = (el, fold) => $(el, `[data-fold="${fold}"]`).closest('.kv-fold').querySelector('.kv-fold-body');
+const bodyOf = (el, fold) => $(el, `[data-fold="${fold}"], [data-fold-held="${fold}"]`).closest('.kv-fold').querySelector('.kv-fold-body');
 
 /** The page opens a teacher's card (their row chosen, their name on the board). */
 async function choose(el, id) {
@@ -54,17 +56,19 @@ afterEach(() => {
 });
 
 describe('TEACH-660 the teacher\'s card', () => {
-    test('TEACH-660 name and role, then their usual schedule open, then Contact and Role closed, each the same section', async () => {
+    test('TEACH-660 D224 name and role, then Week, Schedule (open), Contact and Role, each the same section with the same arrow', async () => {
         const el = render();
         await choose(el, 't-ana');
         // The name and their role at the top.
         expect([...card(el).querySelector('.kv-panel-heading').children].slice(0, 2).map((c) => c.textContent)).toEqual(['Ana Example', 'Lead']);
-        // Then the three sections in order, the week open, the others closed.
+        // Nothing else at the top: their week is the first section (D224), not a link.
+        expect([card(el).querySelector('.kv-panel-heading').children.length, card(el).querySelector('.kv-panel-head a')]).toEqual([2, null]);
+        // Then the four sections in order, Schedule open, the others closed.
         expect(heads(el).map((h) => [h.textContent, h.getAttribute('aria-expanded'), bodyOf(el, h.dataset.fold).hidden]))
-            .toEqual([['Usual schedule', 'true', false], ['Contact', 'false', true], ['Role', 'false', true]]);
-        // Every section is the same: one shared class, its heading the shared forward link (its arrow pointing right).
+            .toEqual([['Week', 'false', true], ['Schedule', 'true', false], ['Contact', 'false', true], ['Role', 'false', true]]);
+        // Every section is the same: one shared class, its heading the shared section title with its arrow (kv-fold-head), never a link.
         expect(new Set($$(el, '[data-panel="details"] .kv-fold').map((s) => s.className))).toEqual(new Set(['kv-fold']));
-        expect(new Set(heads(el).map((h) => h.className))).toEqual(new Set(['kv-link kv-link_forward kv-focus kv-fold-head']));
+        expect(new Set(heads(el).map((h) => h.className))).toEqual(new Set(['kv-fold-head kv-focus']));
         for (const h of heads(el)) expect(bodyOf(el, h.dataset.fold).id).toBe(h.getAttribute('aria-controls'));
         // What each holds: Contact the email, mobile and how they get messages; Role the name, role, qualified as lead and Active.
         const fieldsIn = (fold) => [...bodyOf(el, fold).querySelectorAll('[data-field]')].map((f) => f.dataset.field);
@@ -78,14 +82,95 @@ describe('TEACH-660 the teacher\'s card', () => {
         const el = render();
         await choose(el, 't-ana');
         await click(el, '[data-fold="contact"]');
-        await click(el, '[data-fold="week"]');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
-        expect([bodyOf(el, 'week').hidden, bodyOf(el, 'contact').hidden]).toEqual([true, false]);
+        await click(el, '[data-fold="schedule"]');
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'true', 'false']);
+        expect([bodyOf(el, 'schedule').hidden, bodyOf(el, 'contact').hidden]).toEqual([true, false]);
         await click(el, '[data-fold="role"]');
         await click(el, '[data-fold="contact"]');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'true']);
+        await click(el, '[data-fold="week"]');
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false', 'true']);
         await choose(el, 't-ben');
-        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']);
+        expect(heads(el).map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'false']);
+    });
+
+    test('TEACH-665 D224 Week shows their week at a glance, worked out only once opened, with the way into the whole week inside it', async () => {
+        const data = center();
+        data.absences = [...(data.absences ?? []), { id: 'ab1', teacherId: 't-ana', date: '2026-12-09', start: null, end: null }];
+        const el = render(data);
+        const went = listen(el, 'navigate');
+        await choose(el, 't-ana');
+        expect($$(el, '[data-glance-day]')).toEqual([]);
+        await click(el, '[data-fold="week"]');
+        const body = bodyOf(el, 'week');
+        expect(body.querySelector('.kv-label').textContent).toBe('Week of Dec 7');
+        // One line a day, each the shared row's words (kv-row-what): the day, then where they are and from when to when.
+        expect([...body.querySelectorAll('[data-glance-day]')].map((d) => [d.querySelector('b').textContent, d.querySelector('.kv-row-what span').textContent])).toEqual([
+            ['Mon, Dec 7 (today)', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Tue, Dec 8', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Wed, Dec 9', 'Absent'],
+            ['Thu, Dec 10', 'Toddlers · 7:30 AM to 5:30 PM'],
+            ['Fri, Dec 11', 'Toddlers · 7:30 AM to 5:30 PM']
+        ]);
+        expect(body.querySelector('[data-action="week"]').className).toBe('kv-button kv-button_secondary kv-button_small kv-focus glance-open');
+        body.querySelector('[data-action="week"]').click();
+        await flush();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ana' });
+    });
+
+    test('TEACH-665 a day with nothing, or only a break or planning time, is "Not scheduled"; a day partly out names both, timed while they are there', async () => {
+        const data = center();
+        data.usualBlocks = [
+            ...data.usualBlocks.filter((b) => !(b.teacherId === 't-ana' && (b.weekday === 2 || b.weekday === 3))),
+            block('only-break', 't-ana', 'break', 3, '10:15', '10:45')
+        ];
+        data.absences = [{ id: 'ab2', teacherId: 't-ana', date: '2026-12-10', start: '13:00', end: '17:30' }];
+        const el = render(data);
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="week"]');
+        expect(glance(el).slice(1, 4)).toEqual([
+            ['Tue, Dec 8', 'Not scheduled'],
+            ['Wed, Dec 9', 'Not scheduled'],
+            ['Thu, Dec 10', 'Toddlers, Absent · 7:30 AM to 1:00 PM']
+        ]);
+    });
+
+    test('TEACH-665 a center with no open weekdays set shows every day; while a new school year is prepared, its first week, "(today)" only on the real today', async () => {
+        const data = center();
+        data.center = { ...data.center, openWeekdays: [] };
+        const el = render(data);
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="week"]');
+        expect(glance(el).map((d) => d[0])).toEqual(['Mon, Dec 7 (today)', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11', 'Sat, Dec 12', 'Sun, Dec 13']);
+        el.from = '2026-12-09';
+        await flush();
+        expect([bodyOf(el, 'week').querySelector('.kv-label').textContent, glance(el)[0][0], glance(el).some((d) => d[0].includes('(today)'))])
+            .toEqual(['Week of Dec 7', 'Mon, Dec 7 (today)', true]);
+        el.from = '2026-12-14';
+        await flush();
+        expect([bodyOf(el, 'week').querySelector('.kv-label').textContent, glance(el)[0][0], glance(el).some((d) => d[0].includes('(today)'))])
+            .toEqual(['Week of Dec 14', 'Mon, Dec 14', false]);
+    });
+
+    test('TEACH-665 ACT-2 a day outside the records held says "Loading…" and asks for them once; folded, nothing is asked', async () => {
+        const data = center();
+        data.range = { from: '2026-12-01', to: '2026-12-09' };
+        const el = render(data);
+        const asked = listen(el, 'needdata');
+        await choose(el, 't-ana');
+        expect(asked).not.toHaveBeenCalled();
+        await click(el, '[data-fold="week"]');
+        expect(glance(el).slice(2, 4)).toEqual([['Wed, Dec 9', 'Toddlers · 7:30 AM to 5:30 PM'], ['Thu, Dec 10', 'Loading…']]);
+        await flush();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-10' }]);
+    });
+
+    test('TEACH-665 ACT-2 a day the rules can\'t plan says to check the center\'s opening hours, never that it is loading', async () => {
+        const data = center();
+        data.center = { ...data.center, openTime: 'soon', closeTime: 'later' };
+        const el = render(data);
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="week"]');
+        expect(new Set(glance(el).map((d) => d[1]))).toEqual(new Set(["Check the center's opening hours in Setup."]));
     });
 
     test('TEACH-660 a new teacher has no usual schedule yet, and Contact and Role open', async () => {
@@ -93,11 +178,14 @@ describe('TEACH-660 the teacher\'s card', () => {
         el.add();
         await flush();
         expect(heads(el).map((h) => [h.textContent, h.getAttribute('aria-expanded')])).toEqual([['Contact', 'true'], ['Role', 'true']]);
+        // Open to begin with, not held: they fold like any section (D224).
+        await click(el, '[data-fold="contact"]');
+        expect(bodyOf(el, 'contact').hidden).toBe(true);
         expect(focused(el)).toBe($(el, '[data-field="name"]'));
         expect(card(el).querySelector('.kv-panel-kind')).toBeNull();
     });
 
-    test('TEACH-660 a section holding a field\'s error stays open, so the error is never hidden', async () => {
+    test('TEACH-660 D224 a section holding a field\'s error stays open, its heading the plain title with no arrow, so the error is never hidden', async () => {
         const el = render();
         await choose(el, 't-ana');
         await click(el, '[data-fold="contact"]');
@@ -106,11 +194,12 @@ describe('TEACH-660 the teacher\'s card', () => {
         email.dispatchEvent(new CustomEvent('change'));
         await flush();
         expect(email.getAttribute('aria-invalid')).toBe('true');
-        await click(el, '[data-fold="contact"]');
-        expect([$(el, '[data-fold="contact"]').getAttribute('aria-expanded'), bodyOf(el, 'contact').hidden]).toEqual(['true', false]);
+        const held = $(el, '[data-fold-held="contact"]');
+        expect([held.tagName, held.className, held.textContent, held.querySelector('button'), $(el, '[data-fold="contact"]'), bodyOf(el, 'contact').hidden])
+            .toEqual(['H3', 'kv-fold-title', 'Contact', null, null, false]);
     });
 
-    test('TEACH-660 a section held open by an error ignores its heading, so fixing the error never snaps it shut', async () => {
+    test('TEACH-660 D224 once the error is fixed the heading folds again, left open as it was', async () => {
         const el = render();
         await choose(el, 't-ana');
         await click(el, '[data-fold="contact"]');
@@ -118,32 +207,25 @@ describe('TEACH-660 the teacher\'s card', () => {
         email.value = 'not an address';
         email.dispatchEvent(new CustomEvent('change'));
         await flush();
-        await click(el, '[data-fold="contact"]');
         email.value = 'ana@example.invalid';
         email.dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect([email.getAttribute('aria-invalid'), $(el, '[data-fold="contact"]').getAttribute('aria-expanded'), bodyOf(el, 'contact').hidden]).toEqual(['false', 'true', false]);
-        // Closed by the admin's own click once nothing holds it.
+        expect([email.getAttribute('aria-invalid'), $(el, '[data-fold-held="contact"]'), $(el, '[data-fold="contact"]').getAttribute('aria-expanded'), bodyOf(el, 'contact').hidden])
+            .toEqual(['false', null, 'true', false]);
         await click(el, '[data-fold="contact"]');
         expect(bodyOf(el, 'contact').hidden).toBe(true);
     });
 
-    test('TEACH-660 their usual schedule held open by a block\'s form ignores its heading; closing the form leaves it open, focus on Change', async () => {
+    test('TEACH-660 D224 Schedule is held open, its plain title with no arrow, while a block\'s form is open in it; closing the form makes it fold again, focus on Change', async () => {
         const el = render();
         await choose(el, 't-ben');
         await click(el, '[data-block="b2"] [data-action="change"]');
-        await click(el, '[data-fold="week"]');
+        expect([$(el, '[data-fold-held="schedule"]').textContent, $(el, '[data-fold="schedule"]'), Boolean($(el, '[data-form]')), bodyOf(el, 'schedule').hidden])
+            .toEqual(['Schedule', null, true, false]);
         await click(el, '[data-action="close-block"]');
         const change = $(el, '[data-block="b2"] [data-action="change"]');
-        expect([$(el, '[data-fold="week"]').getAttribute('aria-expanded'), bodyOf(el, 'week').hidden, focused(el)]).toEqual(['true', false, change]);
-    });
-
-    test('TEACH-660 their usual schedule stays open while a block\'s form is open in it', async () => {
-        const el = render();
-        await choose(el, 't-ben');
-        await click(el, '[data-block="b2"] [data-action="change"]');
-        await click(el, '[data-fold="week"]');
-        expect([$(el, '[data-fold="week"]').getAttribute('aria-expanded'), bodyOf(el, 'week').hidden, Boolean($(el, '[data-form]'))]).toEqual(['true', false, true]);
+        expect([$(el, '[data-fold-held="schedule"]'), $(el, '[data-fold="schedule"]').getAttribute('aria-expanded'), bodyOf(el, 'schedule').hidden, focused(el)])
+            .toEqual([null, 'true', false, change]);
     });
 });
 

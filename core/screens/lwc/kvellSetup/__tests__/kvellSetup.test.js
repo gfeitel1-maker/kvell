@@ -25,6 +25,13 @@ function center(extra = {}) {
     return data;
 }
 
+// D226 (SHOW-760): the sections Setup last told the frame, which draws them as tabs in its top bar.
+const tabsOf = new WeakMap();
+/** A section's "Not saved yet" on its tab, or null. */
+const unsavedOf = (el, key) => tabsOf.get(el)?.find((t) => t.key === key)?.unsaved || null;
+/** The sections whose tabs say "Not saved yet". */
+const unsavedTabs = (el) => (tabsOf.get(el) ?? []).filter((t) => t.unsaved).map((t) => t.key);
+
 // Every save's token, by screen, so a test can answer one as the app does (kvellSalesforceApp).
 const tokensOf = new WeakMap();
 
@@ -34,6 +41,7 @@ function render(data = center(), today = MONDAY) {
     el.today = today;
     tokensOf.set(el, []);
     el.addEventListener('save', (e) => tokensOf.get(el).push(e.detail.change.token));
+    el.addEventListener('sections', (e) => tabsOf.set(el, e.detail.sections));
     document.body.appendChild(el);
     return el;
 }
@@ -57,7 +65,7 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 // Each change carries its own token; what was asked for is the rest of it.
 const TOKEN = /^(setup|special)-\d+$/;
 // The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
 const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
 /** What has focus, inside the special-day editor too. */
@@ -65,8 +73,9 @@ const focused = (el) => {
     const at = el.shadowRoot.activeElement;
     return at?.tagName === 'C-KVELL-SPECIAL-DAY-EDITOR' ? at.shadowRoot.activeElement : at;
 };
+/** A section opened, as its tab in the frame's top bar opens it (D226). */
 async function open(el, section) {
-    $(el, `[data-section="${section}"]`).click();
+    el.openSection(section);
     await flush();
 }
 // Kvell's time and date fields (U5) are typed into as a person does, then left; a plain box is typed in, not left.
@@ -90,6 +99,12 @@ async function choose(select, value) {
     await flush();
 }
 async function tick(input, checked) {
+    // D227 (SHOW-762): an open day is a day mark, a button pressed or not (D215), pressed to change it.
+    if (input.classList.contains('day-mark')) {
+        if (pressed(input) !== checked) input.click();
+        await flush();
+        return;
+    }
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
     // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
@@ -121,6 +136,19 @@ const special = (el, name) => $(el, `[data-special="${name}"]`);
 // What must be filled: a box marked required for screen readers, or one of Kvell's fields set required.
 const required = (el, scope = '') => $$(el, `${scope}[aria-required="true"], ${scope}c-kvell-time-field, ${scope}c-kvell-date-field`)
     .filter((i) => i.required || i.getAttribute('aria-required') === 'true');
+/** D226 (SHOW-761): the reasons as their rows say them. */
+const reasonNames = (el) => $$(el, '[data-reason] b').map((b) => b.textContent);
+/** A reason chosen from its row (the `i`th), if it isn't already: its name's box, in the side panel. */
+async function reasonBox(el, i) {
+    const row = $$(el, '[data-reason]')[i];
+    if (row.getAttribute('aria-pressed') !== 'true') {
+        row.click();
+        await flush();
+    }
+    return $(el, '.reason-input');
+}
+/** A day mark pressed (an open day). */
+const pressed = (mark) => mark.getAttribute('aria-pressed') === 'true';
 /** The time zone the list shows: the option with the list's value. */
 const shownZone = (select) => [...select.options].filter((o) => o.value === select.value);
 
@@ -129,34 +157,33 @@ afterEach(() => {
 });
 
 describe('setup', () => {
-    test('SETUP-1 the sections are listed on the left; the chosen one is shaded with a full outline, marked current, and its form shows beside', async () => {
+    test('SETUP-1 SHOW-760 the sections are told to the frame for its top bar\'s tabs: names, short names, the chosen one; its form is the page', async () => {
         const el = render();
-        const sections = $$(el, '.sections button');
-        // Navigation, as the screens list is (U5): each section by its name only.
-        expect(sections.map((s) => [s.dataset.section, s.querySelector('.section-name').textContent])).toEqual([
-            ['center', 'The center'],
-            ['words', 'Words'],
-            ['reasons', 'Absence reasons'],
-            ['special', 'Special days'],
-            ['channels', 'Messages'],
-            ['import', 'Import from a spreadsheet'],
-            ['newYear', 'New school year'],
-            ['file', 'Back up or move'],
+        await flush();
+        const tabs = () => tabsOf.get(el);
+        expect(tabs().map((t) => [t.key, t.label, t.short ?? null])).toEqual([
+            ['center', 'The center', null],
+            ['words', 'Words', null],
+            ['reasons', 'Absence reasons', 'Reasons'],
+            ['special', 'Special days', null],
+            ['channels', 'Messages', null],
+            ['import', 'Import from a spreadsheet', 'Import'],
+            ['newYear', 'New school year', 'New year'],
+            ['file', 'Back up or move', 'Back up'],
             // D151: History, moved here from the list of screens, last.
-            ['history', 'History']
+            ['history', 'History', null]
         ]);
-        // U15: only a long name has a short one, for the narrow row.
-        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import', 'New year', 'Back up', null]);
-        expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
-        expect(sections[1].getAttribute('aria-current')).toBeNull();
+        expect(tabs().map((t) => t.current)).toEqual(['true', null, null, null, null, null, null, null, null]);
         expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
         expect($(el, '.form h2').textContent).toBe('The center');
         await open(el, 'special');
-        expect($(el, '[data-section="special"]').className).toBe('section kv-focus kv-selected');
-        expect($(el, '[data-section="center"]').className).toBe('section kv-focus');
+        expect(tabs().filter((t) => t.current).map((t) => t.key)).toEqual(['special']);
         expect($(el, '.form h2').textContent).toBe('Special days');
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
-        expect(css).not.toMatch(/border-left|inset \d+px 0 0/);
+        // Opened again, nothing new is told.
+        const told = tabs();
+        el.openSection('special');
+        await flush();
+        expect(tabs()).toBe(told);
     });
 
     test('FILE-9 SETUP-1 Back up or move holds the Kvell file, its work passed in and what it asks passed out', async () => {
@@ -173,10 +200,11 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'New school year', 'Back up or move', 'History']);
+        await flush();
+        expect(tabsOf.get(el).map((t) => t.label)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'New school year', 'Back up or move', 'History']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
-        expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
+        expect($$(el, '[data-day]').map(pressed)).toEqual([true, true, true, true, true, false, false]);
         await open(el, 'reasons');
         expect($(el, '.kv-empty').textContent).toBe('No reasons yet.');
         await open(el, 'special');
@@ -187,14 +215,15 @@ describe('setup', () => {
         expect(nothing.data).toBeUndefined();
     });
 
-    test('SETUP-2 SHOW-134 the center\'s name, hours, open days and time zone are saved together, as each change is finished', async () => {
+    test('SETUP-2 SHOW-134 SHOW-762 the center\'s name, hours, open days (the house day marks) and time zone are saved together, as each change is finished', async () => {
         const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'closeTime').value, field(el, 'timeZone').value])
             .toEqual(['Maple Street Early Learning', '07:00', '18:00', 'America/New_York']);
-        expect($$(el, '[data-day]').map((d) => [d.parentElement.textContent, d.checked])).toEqual([
-            ['Monday', true], ['Tuesday', true], ['Wednesday', true], ['Thursday', true], ['Friday', true], ['Saturday', false], ['Sunday', false]
-        ]);
+        // SHOW-762: the house day marks, each a button named by its day and saying whether it is pressed (D215).
+        expect($$(el, '[data-day]').map((d) => [d.tagName, d.className, d.textContent, d.getAttribute('aria-label'), pressed(d)])).toEqual([
+            ['Mon', 'Monday', true], ['Tue', 'Tuesday', true], ['Wed', 'Wednesday', true], ['Thu', 'Thursday', true], ['Fri', 'Friday', true], ['Sat', 'Saturday', false], ['Sun', 'Sunday', false]
+        ].map((d) => ['BUTTON', 'day-mark kv-focus', ...d]));
         // No Save to press: a key typed sends nothing, leaving the box sends the center as Save did.
         expect($(el, '[data-save="center"]')).toBeNull();
         await type(field(el, 'name'), '  Maple Street  ');
@@ -203,7 +232,7 @@ describe('setup', () => {
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: {
             id: 'ctr', name: 'Maple Street', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York' } }]);
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        expect($(el, '[data-section="center"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'center')).toBeNull();
         // Changes finished while it saves go once it is answered, as one change.
         await type(field(el, 'openTime'), '07:30');
         await tick($(el, '[data-day="6"]'), true);
@@ -219,7 +248,7 @@ describe('setup', () => {
         // Saved only when the records show it (SETUP-7).
         await host.answer();
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
-        expect($(el, '[data-section="center"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'center')).toBeNull();
         expect([field(el, 'name').value, field(el, 'timeZone').value]).toEqual(['Maple Street', 'America/Chicago']);
     });
 
@@ -291,13 +320,13 @@ describe('setup', () => {
     test('SETUP-2 a weekday the records hold that Kvell cannot read is shown as such and dropped on saving', async () => {
         const el = render(center({ openWeekdays: [1, 'Funday', 3] }));
         const sent = tokenedSaves(el, TOKEN);
-        expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, false, true, false, false, false, false]);
+        expect($$(el, '[data-day]').map(pressed)).toEqual([true, false, true, false, false, false, false]);
         expect($(el, '.unknown-days').textContent).toBe('An open day wasn\'t recognized and will be removed when you save.');
         await type(field(el, 'name'), 'Renamed');
         await leave(field(el, 'name'));
         expect(sent()[0].record.openWeekdays).toEqual([1, 3]);
         const none = render(center({ openWeekdays: ['Funday'] }));
-        expect($$(none, '[data-day]').every((d) => !d.checked)).toBe(true);
+        expect($$(none, '[data-day]').every((d) => !pressed(d))).toBe(true);
         await click(none, '[data-save="center"]');
         expect(errors(none)).toEqual(['One thing to fix before saving.', 'Choose at least one day the center is open.']);
         expect($(render(), '.unknown-days')).toBeNull();
@@ -305,7 +334,7 @@ describe('setup', () => {
 
     test('SETUP-2 R34 weekdays the records hold as text ("6") are read as those days, as the rules read them', async () => {
         const el = render(center({ openWeekdays: ['1', '2', 3, '6'] }));
-        expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, false, false, true, false]);
+        expect($$(el, '[data-day]').map(pressed)).toEqual([true, true, true, false, false, true, false]);
         expect($(el, '.unknown-days')).toBeNull();
     });
 
@@ -402,9 +431,11 @@ describe('setup', () => {
         const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
-        const names = () => $$(el, '.reason-input').map((i) => i.value);
+        const names = () => reasonNames(el);
         expect(names()).toEqual(['Sick', 'Vacation', 'Training']);
-        expect($$(el, '.reason-input').map((i) => i.getAttribute('aria-label'))).toEqual(['Reason 1', 'Reason 2', 'Reason 3']);
+        // SHOW-761: the reasons are house rows; none chosen, there is no side panel.
+        expect($$(el, '[data-reason]').map((r) => [r.tagName, r.className, r.getAttribute('aria-pressed')])).toEqual(Array(3).fill(['BUTTON', 'kv-row kv-focus', 'false']));
+        expect([$(el, '.kv-side'), $(el, '.reason-input'), $(el, '.setup').classList.contains('kv-split')]).toEqual([null, null, false]);
         await type($(el, '.new-reason'), ' Appointment ');
         await click(el, '[data-action="add-reason"]');
         expect(names()).toEqual(['Sick', 'Vacation', 'Training', 'Appointment']);
@@ -421,15 +452,23 @@ describe('setup', () => {
         await flush();
         expect(names()).toEqual(['Sick', 'Vacation', 'Training', 'Appointment', 'Family']);
         await host.answer();
-        await type($$(el, '.reason-input')[1], 'Planned leave');
+        // Chosen, a reason opens in the side panel beside the list, its row marked chosen, focus on its name.
+        const box = await reasonBox(el, 1);
+        expect([$(el, '[data-panel-title]').textContent, $(el, '.kv-panel-kind').textContent, focused(el), $(el, '.setup').classList.contains('kv-split')])
+            .toEqual(['Vacation', 'Reason 2 of 5', $(el, '[data-panel-title]'), true]);
+        expect([$(el, '[data-reason="reason-1"]').className, $(el, '[data-reason="reason-1"]').getAttribute('aria-pressed'), box.value, box.closest('.kv-field').querySelector('label').textContent])
+            .toEqual(['kv-row kv-focus kv-selected', 'true', 'Vacation', 'Name (required)']);
+        await type(box, 'Planned leave');
         expect(sent()).toHaveLength(2);
-        await leave($$(el, '.reason-input')[1]);
+        await leave(box);
         expect(sent()[2].record.absenceReasons).toEqual(['Sick', 'Planned leave', 'Training', 'Appointment', 'Family']);
         await host.answer();
+        await reasonBox(el, 2);
         await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect(names()).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 5.');
-        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
+        // The panel follows the reason it holds.
+        expect([focused(el).dataset.key, focused(el).dataset.by, $(el, '[data-panel-title]').textContent]).toEqual(['reason-1', '-1', 'Training']);
         expect(sent()[3].record.absenceReasons).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
         await host.answer();
         await click(el, '[data-key="reason-1"][data-by="-1"]');
@@ -439,22 +478,32 @@ describe('setup', () => {
         expect(focused(el).dataset.key).toBe('reason-0');
         expect($(el, '[data-key="reason-0"][data-by="-1"]').disabled).toBe(true);
         expect($(el, '[data-key="reason-0"][data-by="-1"]').getAttribute('aria-label')).toBe('Move Training up');
-        expect($(el, '[data-key="reason-4"][data-by="1"]').disabled).toBe(true);
         await host.answer();
+        await reasonBox(el, 4);
+        expect($(el, '[data-key="reason-4"][data-by="1"]').disabled).toBe(true);
+        await reasonBox(el, 3);
         await click(el, '[data-key="reason-3"][data-by="1"]');
         expect(names()).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
         expect(sent().at(-1).record.absenceReasons).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
         await host.answer();
         expect(host.data().center.absenceReasons).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
+        // SHOW-761: Close, or Escape, closes the panel and puts focus back on its row.
+        await click(el, '[data-action="close-reason"]');
+        expect([$(el, '.kv-side'), focused(el)]).toEqual([null, $(el, '[data-reason="reason-4"]')]);
+        await reasonBox(el, 0);
+        $(el, '.reason-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await flush();
+        expect([$(el, '.kv-side'), focused(el)]).toEqual([null, $(el, '[data-reason="reason-0"]')]);
     });
 
     test('SETUP-4 SHOW-135 removing a reason saves the list, so it asks first on its line; Keep or Escape keeps it', async () => {
         const el = render();
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
-        const names = () => $$(el, '.reason-input').map((i) => i.value);
+        const names = () => reasonNames(el);
+        await reasonBox(el, 0);
         await click(el, '[data-remove-reason="reason-0"]');
-        expect([$(el, '.reason-actions .kv-label').textContent, focused(el)]).toEqual(['Remove it?', $(el, '[data-confirm-reason="reason-0"]')]);
+        expect([$(el, '[data-panel="reason"] .kv-ask p').textContent, focused(el)]).toEqual(['Remove it?', $(el, '[data-confirm-reason="reason-0"]')]);
         expect($(el, '[data-confirm-reason="reason-0"]').getAttribute('aria-label')).toBe('Yes, remove Sick');
         await click(el, '[data-keep-reason="reason-0"]');
         expect([names(), focused(el), sent()]).toEqual([['Sick', 'Vacation', 'Training'], $(el, '[data-remove-reason="reason-0"]'), []]);
@@ -466,7 +515,8 @@ describe('setup', () => {
         await click(el, '[data-confirm-reason="reason-0"]');
         expect(names()).toEqual(['Vacation', 'Training']);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Vacation', 'Training'] } }]);
-        expect(focused(el).value).toBe('Vacation');
+        // The panel closes with it; focus goes to the reason now in its place.
+        expect([$(el, '.kv-side'), focused(el)]).toEqual([null, $(el, '[data-reason="reason-0"]')]);
     });
 
     test('SETUP-4 a blank, too long or repeated reason is refused in words and nothing is sent; removing the last leaves focus on the new one', async () => {
@@ -482,26 +532,26 @@ describe('setup', () => {
         await click(el, '[data-action="add-reason"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Use 80 characters or fewer.']);
         await type($(el, '.new-reason'), '');
-        const inputs = $$(el, '.reason-input');
-        await type(inputs[0], ' ');
-        await type(inputs[1], ' SICK ');
-        await type(inputs[2], 'z'.repeat(81));
-        await leave(inputs[2]);
+        await type(await reasonBox(el, 0), ' ');
+        await type(await reasonBox(el, 1), ' SICK ');
+        await type(await reasonBox(el, 2), 'z'.repeat(81));
+        await leave($(el, '.reason-input'));
         expect(sent()).toEqual([]);
-        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Name this reason or remove it.', 'Use 80 characters or fewer.']);
-        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
-        await type(inputs[0], 'Sick');
-        await type(inputs[2], 'Training');
-        await leave(inputs[2]);
+        // Each row says what is wrong with it; the one open says it at its box.
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Name this reason or remove it.', 'Use 80 characters or fewer.', 'Use 80 characters or fewer.']);
+        expect(unsavedOf(el, 'reasons')).toBe('Not saved yet');
+        await type(await reasonBox(el, 0), 'Sick');
+        await type(await reasonBox(el, 2), 'Training');
+        await leave($(el, '.reason-input'));
         expect(errors(el)).toEqual(['One thing to fix before saving.', '"SICK" is on the list twice.']);
-        expect($$(el, '.reason-input')[1].getAttribute('aria-invalid')).toBe('true');
+        expect((await reasonBox(el, 1)).getAttribute('aria-invalid')).toBe('true');
         // A blank row reads by its number; removing every row leaves focus on the new reason.
-        await type($$(el, '.reason-input')[1], '');
-        expect($$(el, '[data-remove-reason]')[1].getAttribute('aria-label')).toBe('Remove reason 2');
-        $$(el, '[data-by="1"]')[1].click();
-        await flush();
+        await type($(el, '.reason-input'), '');
+        expect([reasonNames(el)[1], $(el, '[data-remove-reason]').getAttribute('aria-label')]).toEqual(['reason 2', 'Remove reason 2']);
+        await click(el, '[data-by="1"]');
         expect($(el, '[role="status"]').textContent).toBe('Reason is now number 3 of 3.');
         for (let i = 0; i < 3; i++) {
+            await reasonBox(el, 0);
             await click(el, '[data-remove-reason]');
             await click(el, '[data-confirm-reason]');
         }
@@ -515,7 +565,7 @@ describe('setup', () => {
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Jury duty');
-        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'reasons')).toBeNull();
         document.body.removeChild(el);
         const back = render();
         const sentBack = tokenedSaves(back, TOKEN);
@@ -570,7 +620,7 @@ describe('setup', () => {
         await type(special(el, 'date'), '2027-01-04');
         expect(sent()).toEqual([]);
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
-        expect($(el, '[data-section="special"] .unsaved').textContent).toBe('Not saved yet');
+        expect(unsavedOf(el, 'special')).toBe('Not saved yet');
         await type(special(el, 'label'), ' Snow ');
         expect(sent()).toEqual([]);
         await leave(special(el, 'label'));
@@ -621,9 +671,9 @@ describe('setup', () => {
         // Rooms no longer in use can't be saved: each change is held, said, and Cancel puts the day back.
         await type(special(el, 'closeTime'), '12:00');
         expect(sent()).toEqual([]);
-        expect($(el, '[data-section="special"] .unsaved').textContent).toBe('Not saved yet');
+        expect(unsavedOf(el, 'special')).toBe('Not saved yet');
         await click(el, '[data-action="cancel"]');
-        expect([sent(), special(el, 'closeTime').value, $(el, '[data-section="special"] .unsaved')]).toEqual([[], '13:00', null]);
+        expect([sent(), special(el, 'closeTime').value, unsavedOf(el, 'special')]).toEqual([[], '13:00', null]);
         // Another day's Change: the open one gives way without a word.
         await click(el, '[data-edit="s-old"]');
         expect($(el, '.editor h3').textContent).toBe('Change Thanksgiving');
@@ -814,12 +864,12 @@ describe('setup', () => {
         await leave(field(el, 'name'));
         expect(sent()).toEqual([]);
         await open(el, 'reasons');
-        await type($$(el, '.reason-input')[0], '');
-        await leave($$(el, '.reason-input')[0]);
-        expect($$(el, '.sections .unsaved').map((u) => u.closest('button').dataset.section)).toEqual(['center', 'reasons']);
+        await type(await reasonBox(el, 0), '');
+        await leave($(el, '.reason-input'));
+        expect(unsavedTabs(el)).toEqual(['center', 'reasons']);
         el.data = center({ name: 'Reloaded name', absenceReasons: ['Reloaded', 'Vacation', 'Training'] });
         await flush();
-        expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['', 'Vacation', 'Training']);
+        expect([reasonNames(el), $(el, '.reason-input').value]).toEqual([['reason 1', 'Vacation', 'Training'], '']);
         expect($(el, '[role="status"]').textContent).toBe(`${'The list of reasons'} was changed elsewhere. Please check it before saving.`);
         await open(el, 'center');
         expect(field(el, 'name').value).toBe(' ');
@@ -845,7 +895,7 @@ describe('setup', () => {
         const back = render();
         const sentBack = tokenedSaves(back, TOKEN);
         await flush();
-        expect([field(back, 'name').value, $(back, '[data-section="center"] .unsaved').textContent]).toEqual(['', 'Not saved yet']);
+        expect([field(back, 'name').value, unsavedOf(back, 'center')]).toEqual(['', 'Not saved yet']);
         expect(errors(back)).toEqual(['One thing to fix before saving.', 'Give the center a name.']);
         await open(back, 'special');
         await click(back, '[data-edit="s-mid"]');
@@ -864,7 +914,7 @@ describe('setup', () => {
         const el = render(data);
         const sent = tokenedSaves(el, TOKEN);
         const status = () => $(el, '[role="status"]').textContent;
-        const unsaved = () => $$(el, '.sections .unsaved').map((u) => u.closest('button').dataset.section);
+        const unsaved = () => unsavedTabs(el);
         const unchanged = () => {
             const again = center();
             again.words = { rooms: 'classrooms' };
@@ -917,7 +967,7 @@ describe('setup', () => {
         await type(field(el, 'name'), 'First');
         await leave(field(el, 'name'));
         await answer(el, center());
-        expect([$(el, '[role="status"]').textContent, $(el, '[data-section="center"] .unsaved').textContent]).toEqual(["The center wasn't saved.", 'Not saved yet']);
+        expect([$(el, '[role="status"]').textContent, unsavedOf(el, 'center')]).toEqual(["The center wasn't saved.", 'Not saved yet']);
         expect(field(el, 'name').value).toBe('First');
         await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
@@ -929,7 +979,8 @@ describe('setup', () => {
         const data = center();
         data.words = { absence: 'time off', reason: 'cause', reasons: 'causes', rooms: 'classes', closedDay: 'snow day' };
         const el = render(data);
-        expect($(el, '[data-section="reasons"] .section-name').textContent).toBe('Time off causes');
+        await flush();
+        expect(tabsOf.get(el).find((t) => t.key === 'reasons')).toMatchObject({ label: 'Time off causes', short: 'Causes' });
         await open(el, 'reasons');
         expect($(el, '.form h2').textContent).toBe('Time off causes');
         expect($(el, '.intro').textContent).toBe("Time offs already recorded won't change.");
@@ -957,8 +1008,8 @@ describe('setup', () => {
         expect(described(field(el, 'name'))).toEqual(['Give the center a name.']);
         expect($$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'name').id).textContent).toBe('Name (required)');
         const first = $(el, '[data-day="1"]');
-        expect([first.getAttribute('aria-invalid'), described(first)]).toEqual(['true', ['Choose at least one day the center is open.']]);
-        expect($(el, '[data-day="2"]').getAttribute('aria-invalid')).toBeNull();
+        expect([first.dataset.invalid, described(first)]).toEqual(['true', ['Choose at least one day the center is open.']]);
+        expect($(el, '[data-day="2"]').dataset.invalid).toBeUndefined();
         expect($(el, 'legend').textContent).toBe('Open on (required)');
         await type(field(el, 'name'), 'Maple');
         await click(el, '[data-save="center"]');
@@ -972,12 +1023,12 @@ describe('setup', () => {
         expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", 'Use 40 characters or fewer.']);
         expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", 'A teacher who moves between rooms', 'Use 40 characters or fewer.']);
         await open(el, 'reasons');
-        await type($$(el, '.reason-input')[0], '');
-        await leave($$(el, '.reason-input')[0]);
-        expect(described($$(el, '.reason-input')[0])).toEqual(['Name this reason or remove it.']);
+        await type(await reasonBox(el, 0), '');
+        await leave($(el, '.reason-input'));
+        expect(described($(el, '.reason-input'))).toEqual(['Name this reason or remove it.']);
         await click(el, '[data-action="add-reason"]');
         expect(described($(el, '.new-reason'))).toEqual(['Type a reason to add.']);
-        expect($$(el, '.reason-input')[1].getAttribute('aria-describedby')).toBeNull();
+        expect((await reasonBox(el, 1)).getAttribute('aria-describedby')).toBeNull();
         await open(el, 'special');
         await click(el, '.add-special');
         await tick($(el, '.editor input[value="hours"]'), true);
@@ -1389,7 +1440,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         made.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
         await answer(el, made, { which: 1 });
         expect(sent()[2].record).toMatchObject({ id: 's-snow', roomIds: ['r-pre'] });
-        expect($(el, '[data-section="center"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'center')).toBeNull();
     });
 
     test('SETUP-7 a refused special day, its editor then closed or the day removed, waits for nothing: no later records settle it', async () => {
@@ -1481,7 +1532,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         escape();
         await flush();
         expect([$(el, '.editor'), sent()]).toEqual([null, []]);
-        expect($(el, '[data-section="special"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'special')).toBeNull();
         await click(el, '.add-special');
         expect(special(el, 'label').value).toBe('Staff');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
@@ -1496,15 +1547,16 @@ describe('setup, saving once and what the rules would refuse', () => {
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Jury duty');
         await type($(el, '.new-reason'), '');
-        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
-        await type($$(el, '.reason-input')[0], 'Vacation');
-        await leave($$(el, '.reason-input')[0]);
-        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
+        expect(unsavedOf(el, 'reasons')).toBeNull();
+        await type(await reasonBox(el, 0), 'Vacation');
+        await leave($(el, '.reason-input'));
+        expect(unsavedOf(el, 'reasons')).toBe('Not saved yet');
     });
 
     test('SETUP-11 moving a reason keeps focus on that reason and says where it went', async () => {
         const { el, host } = hosted();
         await open(el, 'reasons');
+        await reasonBox(el, 2);
         await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
         expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
@@ -1605,7 +1657,7 @@ describe('setup after the round 1 review', () => {
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action, sent()]).toEqual([null, 'classroom', 'default-words', []]);
     });
 
-    test('SETUP-11 SHOW-134 no section has a Save to press; Add special day is the main button until its editor opens (SHOW-142)', async () => {
+    test('SETUP-11 SHOW-134 no section has a Save to press; Add special day is the main button until its editor opens (SHOW-742)', async () => {
         const el = render();
         expect($$(el, '[data-save]')).toEqual([]);
         for (const section of ['words', 'reasons', 'channels']) {
@@ -1627,13 +1679,13 @@ describe('setup after the round 2 review', () => {
         await open(el, 'reasons');
         const actions = () => $(el, '.kv-actions').textContent;
         expect(actions()).toBe('');
-        await type($$(el, '.reason-input')[0], '');
-        await leave($$(el, '.reason-input')[0]);
+        await type(await reasonBox(el, 0), '');
+        await leave($(el, '.reason-input'));
         expect(actions()).toBe('CancelNot saved yet');
         await click(el, '[data-action="cancel-section"]');
-        expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['Sick', 'Vacation', 'Training']);
+        expect([reasonNames(el), $(el, '.reason-input').value]).toEqual([['Sick', 'Vacation', 'Training'], 'Sick']);
         expect([actions(), $(el, '.status').textContent, focused(el).dataset.heading]).toEqual(['', 'Changes discarded.', '']);
-        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
+        expect(unsavedOf(el, 'reasons')).toBeNull();
         // The center and the words: the same.
         await open(el, 'center');
         await type(field(el, 'name'), '');
@@ -1653,6 +1705,7 @@ describe('setup after the round 2 review', () => {
         expect(required(el).map((i) => i.dataset.field)).toEqual(['name', 'openTime', 'closeTime', 'timeZone']);
         expect($(el, 'legend').textContent).toBe('Open on (required)');
         await open(el, 'reasons');
+        await reasonBox(el, 0);
         expect($(el, '[data-remove-reason]').className).toBe('kv-button kv-button_text kv-focus');
         expect($(el, '[data-action="add-reason"]').textContent).toBe('Add reason');
         await open(el, 'special');
@@ -1669,39 +1722,30 @@ describe('setup after the round 2 review', () => {
         expect(css).not.toMatch(/\n\.form \{[^}]*--kv-space-5/);
     });
 
-    test('SETUP-1 SHOW-155 SHOW-743 D218 wider than 900px the form takes the middle and the sections sit in the side panel; at 900px and below the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at the wide field width', () => {
+    test('SETUP-1 SHOW-760 SHOW-761 D226 no list of sections or heading card of its own: the section is the page, the shared side panel beside it only while a thing is chosen; long inputs stop at the wide field width', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
-        // D151: wide, two columns, so the form keeps its width at 1180px and up (never squeezed by a third column).
-        // The screen audit's fix 8: the shared layout every screen with a heading card uses (kv-split), never its own copy;
-        // SHOW-133, SHOW-167: the sections sit in the right column right under the heading card, both staying in view.
         const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.html'), 'utf8');
-        // D218: the title is the frame's top bar; the side panel, first, holds the sections.
-        expect(html).toMatch(/<div lwc:if=\{hasData\} class="setup kv-split kv-enter">\s*(<!--[^]*?-->\s*)*<div class="kv-side">/);
-        expect(html).not.toMatch(/kv-head|slot name="head"/);
+        // The sections are tabs in the frame's top bar (kvellApp); none drawn here, no heading card.
+        expect([/class="sections|data-section=|<c-kvell-heading|slot="head"/.test(html), /\.sections?\b|\.section-/.test(css)]).toEqual([false, false]);
+        // The shared layout and side panel (kv-split, kv-side, kv-panel), never a copy of its own.
+        expect(html).toMatch(/<div lwc:if=\{hasPanel\} class="kv-side">\s*<aside class="side kv-panel kv-panel-open"/);
         expect(html).toMatch(/class="history kv-main"/);
-        expect(css).not.toMatch(/\.setup > |position: sticky|\.setup \{[^}]*grid/);
-        // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.
-        const narrow = css.slice(css.indexOf('@media (max-width: 900px)'));
-        expect(narrow).toMatch(/^@media \(max-width: 900px\) \{[^@]*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
-        expect(narrow).toMatch(/\.section \{[^}]*white-space: nowrap;/);
-        expect(narrow).toMatch(/\.section\.kv-selected \{\s*background-color: var\(--kv-white\);\s*color: var\(--kv-ink\);\s*box-shadow: var\(--kv-shadow-lift\);/);
-        expect(narrow).toMatch(/\.section-name_long \{\s*display: none;\s*\}\s*\.section-short \{\s*display: inline;/);
-        expect(css).toMatch(/\n\.section-short \{\s*display: none;/);
-        // Every section the same height, as the screens list's rows are.
-        expect(css).toMatch(/\n\.section \{[^}]*min-height: var\(--kv-target-touch\);/);
+        expect(css).not.toMatch(/\.setup > |position: sticky|\.setup \{[^}]*grid|@media/);
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: var\(--kv-field-wide\);/);
     });
 
-    test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
+    test('SETUP-12 SHOW-762 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
         const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
-        expect($(el, '.form h2').textContent).toBe('How messages go to teachers');
+        expect($(el, '.channels-form h2').textContent).toBe('How messages go to teachers');
         const boxes = () => $$(el, '[data-channel]');
         expect(boxes().map((b) => [b.dataset.channel, b.checked, b.disabled])).toEqual([
             ['email', true, false], ['copy', false, false], ['outlook', false, true], ['vonage', false, true], ['teams', false, true]
         ]);
-        expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet');
+        // SHOW-762: the ways on one row of choices, one hint under them saying which aren't set up yet.
+        expect([boxes()[0].closest('.kv-choices') === boxes()[4].closest('.kv-choices'), $(el, '#channels-hint, [id^="channels-hint"]').textContent])
+            .toEqual([true, "Email is sent through Salesforce, which has a daily limit. With Copy, you copy the text and send it yourself. Outlook, Vonage and Microsoft Teams aren't set up yet."]);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email', draftsOff: false, tellRoom: false } }]);
@@ -1774,7 +1818,8 @@ describe('setup after the round 2 review', () => {
         await tick(boxes()[1], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose a way above first']);
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages.']);
-        expect($(el, 'fieldset.channels').getAttribute('aria-describedby')).toMatch(/^channels-error/);
+        // SHOW-762: the ways are one row of choices with one hint under them, read with the error.
+        expect($(el, '.channels-form fieldset').getAttribute('aria-describedby').split(' ').map((id) => id.replace(/-\d+$/, ''))).toEqual(['channels-hint', 'channels-error']);
         await click(el, '[data-action="cancel-section"]');
         expect(boxes().map((b) => b.checked)).toEqual([false, true, false, false, false]);
         expect(sent()).toHaveLength(1);
@@ -2130,15 +2175,15 @@ describe('FILE-9 Setup opened at a section', () => {
         Object.assign(el, { today: MONDAY, data: center(), startSection: 'import' });
         document.body.appendChild(el);
         await flush();
-        expect([el.shadowRoot.querySelector('.kv-selected').dataset.section, el.shadowRoot.querySelector('.import-section').hidden]).toEqual(['import', false]);
+        expect(el.shadowRoot.querySelector('.import-section').hidden).toBe(false);
         el.startSection = 'file';
         await flush();
-        expect(el.shadowRoot.querySelector('.kv-selected').dataset.section).toBe('file');
+        expect([el.shadowRoot.querySelector('.import-section').hidden, el.shadowRoot.querySelector('.form h2').textContent]).toEqual([true, 'Back up or move']);
         const other = createElement('c-kvell-setup', { is: KvellSetup });
         Object.assign(other, { today: MONDAY, data: center(), startSection: 'nowhere' });
         document.body.appendChild(other);
         await flush();
-        expect(other.shadowRoot.querySelector('.kv-selected').dataset.section).toBe('center');
+        expect(other.shadowRoot.querySelector('.form h2').textContent).toBe('The center');
     });
 
     test('FILE-9 before there is a center, Back up or move only opens a Kvell file', async () => {
@@ -2149,17 +2194,17 @@ describe('FILE-9 Setup opened at a section', () => {
         expect(el.shadowRoot.querySelector('c-kvell-file-panel').openOnly).toBe(true);
         const named = render({ ...center(), center: { ...center().center, id: 'ctr' } });
         await flush();
-        named.shadowRoot.querySelector('[data-section="file"]').click();
+        named.openSection('file');
         await flush();
         expect(named.shadowRoot.querySelector('c-kvell-file-panel').openOnly).toBe(false);
     });
 });
 
-test('SHOW-142 Add special day and Add reason stay the main button whatever their list holds', async () => {
+test('SHOW-742 Add special day and Add reason stay the main button whatever their list holds', async () => {
     const add = async (data, section, button) => {
         const el = render(data);
         await flush();
-        el.shadowRoot.querySelector(`[data-section="${section}"]`).click();
+        el.openSection(section);
         await flush();
         return !el.shadowRoot.querySelector(button).classList.contains('kv-button_secondary');
     };
@@ -2174,7 +2219,7 @@ test('SHOW-142 a special day\'s blank time shows the rooms\' usual time, or "Usu
         data.rooms = data.rooms.map(change);
         const el = render(data);
         await flush();
-        el.shadowRoot.querySelector('[data-section="special"]').click();
+        el.openSection('special');
         await flush();
         el.shadowRoot.querySelector('[data-edit="s-mid"]').click();
         await flush();
@@ -2204,6 +2249,6 @@ describe('SETUP-109 New school year, a section of Setup (D153)', () => {
         expect([panel.from, $(el, 'c-kvell-import').from]).toEqual(['2027-01-04', '2027-01-04']);
         panel.dispatchEvent(new CustomEvent('openimport'));
         await flush();
-        expect([$(el, '[data-section="import"]').getAttribute('aria-current'), $(el, '.import-section').hidden]).toEqual(['true', false]);
+        expect([tabsOf.get(el).find((t) => t.current).key, $(el, '.import-section').hidden]).toEqual(['import', false]);
     });
 });

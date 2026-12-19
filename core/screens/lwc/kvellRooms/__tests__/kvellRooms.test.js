@@ -5,11 +5,14 @@ import { frameHeard } from 'c/kvellAutosave';
 import { flush, resetPage, watchBar, barButton } from 'kvell-test/testSupport';
 import { typeInto, isKvellField, shownError, labelOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
-function render(data = withExtras()) {
+function render(data = withExtras(), { folded = false } = {}) {
     const el = watchBar(createElement('c-kvell-rooms', { is: KvellRooms }));
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
+    // ROOMS-740: a list that holds entries starts folded; these tests look inside them, so they open them
+    // first, as the admin does by its heading (the fold's own tests pass folded).
+    if (!folded) for (const head of el.shadowRoot.querySelectorAll('[data-action="fold"][aria-expanded="false"]')) head.click();
     return el;
 }
 
@@ -114,7 +117,7 @@ describe('rooms list', () => {
         expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'kv-row kv-focus']));
         // Each list card says what it holds and how many (U21), as every list card does.
         // U12: the short age groups list comes first, so a chosen age group is never far from its editor.
-        expect(all(el, '.lists h2').map(heading)).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
+        expect(all(el, '.lists h2 button').map(heading)).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
     });
 
     test('ROOMS-1 odd values are shown as they are, never as a broken row', async () => {
@@ -263,7 +266,7 @@ describe('choosing and editing', () => {
 });
 
 describe('asked for a room or age group', () => {
-    test('ROOMS-14 a roomId chooses that room with its editor open once it is in the records; focus stays where the frame put it', async () => {
+    test('ROOMS-14 ROOMS-741 a roomId chooses that room with its editor open once it is in the records; focus stays where the frame put it', async () => {
         const el = watchBar(createElement('c-kvell-rooms', { is: KvellRooms }));
         el.roomId = 'r-mix';
         el.ageGroupId = null;
@@ -277,10 +280,12 @@ describe('asked for a room or age group', () => {
         expect($(el, '[data-field="name"]').value).toBe('Mixed');
         expect(el.shadowRoot.activeElement).toBeNull();
         expect([el.roomId, el.ageGroupId]).toEqual(['r-mix', null]);
-        // Closing it returns focus to its row, as if it had been chosen there.
+        // ROOMS-741: its list stays folded; closing it returns focus to that list's heading, in view, not
+        // to its hidden row.
+        expect($(el, '[data-fold="rooms"]').getAttribute('aria-expanded')).toBe('false');
         $(el, '[data-action="close"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="rooms"] button.kv-row[data-id="r-mix"]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-fold="rooms"]'));
         expect(el.roomId).toBeNull();
     });
 
@@ -1739,14 +1744,14 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
     });
 
-    test('ROOMS-705 ROOMS-707 the board\'s move, its teacher\'s card and its ask for a day\'s records go on as they came', async () => {
+    test('ROOMS-705 ROOMS-707 the board\'s move, the teacher\'s card\'s Open their week and the board\'s ask for a day\'s records go on as they came', async () => {
         const el = render();
         const got = { save: jest.fn(), navigate: jest.fn(), needdata: jest.fn() };
         for (const [name, fn] of Object.entries(got)) el.addEventListener(name, fn);
         const board = $(el, 'c-kvell-usual-rooms');
         const change = { type: 'saveRecords', changes: [], how: 'usualRoom', token: 'placing-1' };
         board.dispatchEvent(new CustomEvent('save', { detail: { change } }));
-        board.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: 't-ana' } }));
+        $(el, 'c-kvell-teacher-card').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: 't-ana' } }));
         board.dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
         expect(got.save.mock.calls[0][0].detail).toEqual({ change });
         expect(got.navigate.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ana' });
@@ -1755,5 +1760,179 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         el.saved = { token: 'placing-1', ok: true };
         await flush();
         expect($(el, 'form')).toBeNull();
+    });
+});
+
+describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the side panel, as on Teachers', () => {
+    const board = (el) => $(el, 'c-kvell-usual-rooms');
+    const nameOn = (el, name) => [...board(el).shadowRoot.querySelectorAll('.card-name')].find((b) => b.textContent === name);
+    const card = (el) => $(el, 'aside c-kvell-teacher-card');
+    const inCard = (el, s) => card(el).shadowRoot.querySelector(s);
+    const escape = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    async function opened(el, name = 'Ana Example') {
+        await flush();
+        nameOn(el, name).click();
+        await flush();
+        await flush();
+    }
+
+    test('ROOMS-712 TEACH-662 a card\'s name opens the teacher\'s card itself in the side panel, focus on their name; Close and Escape close it, focus back on that name', async () => {
+        const el = render();
+        await opened(el);
+        expect([inCard(el, '[data-editor-title]').textContent, inCard(el, '.kv-panel-kind').textContent]).toEqual(['Ana Example', 'Lead']);
+        expect([...card(el).shadowRoot.querySelectorAll('.kv-fold-head')].length).toBeGreaterThan(0);
+        expect([$(el, 'aside').className.includes('kv-panel-open'), $(el, 'aside').getAttribute('aria-label')]).toEqual([true, 'Ana Example']);
+        expect([el.shadowRoot.activeElement, card(el).shadowRoot.activeElement]).toEqual([card(el), inCard(el, '[data-editor-title]')]);
+        // What is fixed here gives way to the card while it is open.
+        expect($(el, '[data-panel="summary"]')).toBeNull();
+        escape(inCard(el, '[data-panel="details"]'));
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside').className.includes('kv-panel-open')]).toEqual([null, false]);
+        expect([el.shadowRoot.activeElement, board(el).shadowRoot.activeElement]).toEqual([board(el), nameOn(el, 'Ana Example')]);
+        await opened(el);
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        expect(board(el).shadowRoot.activeElement).toBe(nameOn(el, 'Ana Example'));
+    });
+
+    test('ROOMS-712 D225 a room chosen puts the teacher\'s card away as Close does, saying what wasn\'t saved; a teacher chosen puts the room away', async () => {
+        const el = render();
+        await opened(el);
+        inCard(el, '[data-fold="contact"]').click();
+        await flush();
+        const email = inCard(el, '[data-field="email"]');
+        email.value = 'not an address';
+        email.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        rows(el, 'rooms')[0].click();
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, '[data-editor-title]').textContent === rows(el, 'rooms')[0].querySelector('b').textContent])
+            .toEqual([null, true]);
+        expect($(el, 'aside .kv-status').textContent).toBe("Your changes to Ana Example aren't saved yet.");
+        // And back: the room goes, the teacher comes, with the draft kept for them.
+        await opened(el);
+        expect([$(el, 'form'), chosenRows(el, 'rooms'), inCard(el, '[data-editor-title]').textContent]).toEqual([null, [], 'Ana Example']);
+    });
+
+    test('ROOMS-712 a room put away to open a teacher\'s card says in the panel what of it wasn\'t saved', async () => {
+        const el = render();
+        rows(el, 'rooms')[0].click();
+        await flush();
+        const name = rows(el, 'rooms')[0].querySelector('b').textContent;
+        await type(el, 'childCount', '-1');
+        await opened(el);
+        expect([$(el, 'form'), inCard(el, '[data-editor-title]').textContent, $(el, 'aside .kv-status').textContent])
+            .toEqual([null, 'Ana Example', `Your changes to ${name} aren't saved yet.`]);
+    });
+
+    test('ROOMS-713 TEACH-662 what the card saves goes out as the screen\'s save, its answer is said on the panel\'s status line, also once it has closed', async () => {
+        const el = render();
+        const sent = jest.fn();
+        el.addEventListener('save', sent);
+        await opened(el);
+        inCard(el, '[data-fold="contact"]').click();
+        await flush();
+        const mobile = inCard(el, '[data-field="mobile"]');
+        mobile.value = '555-0199';
+        mobile.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        const change = sent.mock.calls[0][0].detail.change;
+        expect([change.type, change.kind, change.record.mobile, Boolean(change.token)]).toEqual(['saveRecord', 'teacher', '555-0199', true]);
+        expect($(el, 'aside .kv-status').textContent).toBe('Saving…');
+        // Closed while it waits: the answer, when it comes, is said on the same line.
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        const data = withExtras();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, mobile: '555-0199' } : t));
+        el.data = data;
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside .kv-status').textContent]).toEqual([null, 'Saved.']);
+    });
+
+    test('TEACH-58 TEACH-662 while a new school year is prepared, the card works from its first day, as on Teachers', async () => {
+        const el = render();
+        el.from = '2027-01-04';
+        await opened(el);
+        expect(card(el).from).toBe('2027-01-04');
+    });
+});
+
+describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () => {
+    const head = (el, list) => $(el, `[data-fold="${list}"]`);
+    /** The part a heading opens and folds, found by its aria-controls. */
+    const body = (el, list) => $(el, `[id="${head(el, list).getAttribute('aria-controls')}"]`);
+    const shown = (el, list) => [head(el, list).getAttribute('aria-expanded'), body(el, list).hidden];
+
+    test('ROOMS-740 lists that hold entries start folded behind the shared heading, their count in view; the heading opens and folds them', async () => {
+        const el = render(withExtras(), { folded: true });
+        await flush();
+        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['false', true], ['false', true]]);
+        // D224: the heading is the section title, not a blue link, its arrow drawn by kv-fold-head (right
+        // folded, down open); a real button, so Enter and Space work.
+        for (const list of ['ageGroups', 'rooms']) {
+            const button = head(el, list);
+            expect([button.tagName, button.className, button.closest('h2').className]).toEqual(['BUTTON', 'kv-fold-head kv-focus', 'kv-fold-title']);
+            expect(body(el, list).closest(`[data-list="${list}"]`)).not.toBeNull();
+        }
+        expect(['ageGroups', 'rooms'].map((list) => heading(head(el, list)))).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
+        // The button carries the spoken name; the title around it carries none of its own.
+        expect(all(el, '.lists h2').map((h) => h.getAttribute('aria-label'))).toEqual([null, null]);
+        head(el, 'rooms').click();
+        await flush();
+        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['false', true], ['true', false]]);
+        head(el, 'ageGroups').click();
+        head(el, 'rooms').click();
+        await flush();
+        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['true', false], ['false', true]]);
+        // Records arriving keep what the admin chose.
+        el.data = withExtras();
+        await flush();
+        expect([shown(el, 'ageGroups'), shown(el, 'rooms')]).toEqual([['true', false], ['false', true]]);
+    });
+
+    test('ROOMS-740 an empty list is open, its heading a plain title with no arrow, and stays open as its first entries come', async () => {
+        const data = smallCenter();
+        const el = render({ ...data, rooms: [], ageGroups: [] }, { folded: true });
+        await flush();
+        // D224: a list that can't fold has no button and no arrow; what it holds shows.
+        expect([head(el, 'ageGroups'), head(el, 'rooms')]).toEqual([null, null]);
+        expect(all(el, '.lists h2').map((h) => [h.className, h.querySelector('button'), h.getAttribute('aria-label')])).toEqual([['kv-fold-title', null, 'Age groups, 0'], ['kv-fold-title', null, 'Rooms, 0']]);
+        expect([$(el, '[id="fold-ageGroups"], [id^="fold-ageGroups"]').hidden, $(el, '[id="fold-rooms"], [id^="fold-rooms"]').hidden]).toEqual([false, false]);
+        expect($(el, '[data-list="ageGroups"]').textContent).toContain('No age groups yet.');
+        el.data = { ...data, rooms: [], ageGroups: data.ageGroups.slice(0, 1) };
+        await flush();
+        expect([shown(el, 'ageGroups'), head(el, 'rooms')]).toEqual([['true', false], null]);
+        // Once it holds entries, the admin can fold it.
+        head(el, 'ageGroups').click();
+        await flush();
+        expect(shown(el, 'ageGroups')).toEqual(['false', true]);
+    });
+
+    test('ROOMS-741 a room chosen on the board opens its editor, which works as ever, with its list left folded', async () => {
+        const el = render(withExtras(), { folded: true });
+        $(el, 'c-kvell-usual-rooms').dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-pre' } }));
+        await flush();
+        expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
+        expect(shown(el, 'rooms')).toEqual(['false', true]);
+        // The editor works as ever.
+        type(el, 'name', 'Pre-K 2');
+        await leave(el, 'name');
+        expect($(el, '[data-field="name"]').value).toBe('Pre-K 2');
+        expect(shown(el, 'rooms')).toEqual(['false', true]);
+    });
+
+    test('ROOMS-741 an age group chosen from its row, its list then folded: Close puts focus on the list\'s heading', async () => {
+        const el = render(withExtras(), { folded: true });
+        head(el, 'ageGroups').click();
+        await flush();
+        await chooseGroup(el, 'tod');
+        head(el, 'ageGroups').click();
+        await flush();
+        expect(shown(el, 'ageGroups')).toEqual(['false', true]);
+        expect($(el, '[data-editor-title]').textContent).toBe('Toddlers');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(head(el, 'ageGroups'));
     });
 });
