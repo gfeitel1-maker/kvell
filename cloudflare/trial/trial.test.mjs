@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { rollup } from 'rollup';
 import config from './rollup.config.mjs';
+import { EXAMPLE_CENTERS, exampleCenter } from '../../core/preview/centers/index.js';
+import { exampleLocations } from '../../core/preview/centers/locations.js';
+import { DEMO_DATE } from '../../core/preview/syntheticCenter.js';
+import { withoutSynthetic } from '../../core/preview/plain.js';
 
 const here = (f) => new URL(f, import.meta.url);
 const bundle = await rollup({ ...config, onwarn: () => {} });
@@ -29,7 +33,9 @@ test('CLOUD-580 the trial site asks for nothing but its own files, and the brows
     assert.deepEqual(code.match(/\bfetch\b/g), ['fetch']);
     assert.match(code, /await fetch\(\s*(\/\*.*?\*\/)?\s*RULES\)/);
     assert.ok(output.some((o) => o.fileName === 'kvellRules.wasm'));
-    for (const way of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'importScripts', 'new Worker', 'serviceWorker', 'window.open', 'RTCPeerConnection']) assert.ok(!code.includes(way), way);
+    for (const way of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'importScripts', 'Worker(', 'serviceWorker', 'window.open', 'postMessage', 'RTCPeerConnection']) assert.ok(!code.includes(way), way);
+    // No file loaded later: import( appears only in the type comments.
+    assert.deepEqual(code.replace(/\/\*\*? @type \{[^}]*\}\s*\*\//g, '').split('\n').filter((line) => line.includes('import(') && !/^\s*(\*|\/\/|\/\*)/.test(line)), []);
     // Messages go nowhere: the preview's sending marks them in the page (MSG-12), never through the door's own email.
     assert.match(code, /deliver: sendInPreview/);
     for (const p of policies) {
@@ -54,9 +60,17 @@ test('CLOUD-581 the trial site keeps nothing: no storage in the browser, and no 
 });
 
 test('CLOUD-582 the trial site has none of the preview\'s tools for builders, and no line saying it is a trial or a preview', () => {
-    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", '(until reload)', 'You (preview)', 'Invented, no Salesforce', 'sendRequest = (']) {
+    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", '(until reload)', 'You (preview)', 'Invented, no Salesforce', 'Preview only', 'sendRequest = (']) {
         assert.ok(!code.includes(tool), tool);
     }
+    // The example centers as it shows them: nothing in them says they are made up, and nothing else changed.
+    for (const center of [...Object.keys(EXAMPLE_CENTERS).map((k) => exampleCenter(k)), exampleLocations(DEMO_DATE)]) {
+        const shown = withoutSynthetic(center);
+        assert.doesNotMatch(JSON.stringify(shown), /synthetic/i);
+        assert.deepEqual(JSON.parse(JSON.stringify(shown)), JSON.parse(JSON.stringify(center).replaceAll(' (synthetic)', '')));
+    }
+    assert.equal(withoutSynthetic(exampleCenter('demo')).center.name, 'Demo Center');
+    assert.match(code, /plain = center => withoutSynthetic\(center\)/);
     // What stays: the picker of example centers, and the line about the one shown.
     assert.ok(code.includes("'Example center'"));
     assert.ok(code.includes('Opens on Monday 7 December 2026.'));

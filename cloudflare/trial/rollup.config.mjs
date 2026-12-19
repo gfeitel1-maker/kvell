@@ -1,13 +1,18 @@
 // Builds the trial site (D202): the preview with its example centers (core/preview/app.js), with
-// core/preview/trial.js swapped for on.js, so every tool for builders is left out of the build.
+// core/preview/trial.js swapped for on.js wherever it is imported, so every tool for builders is left out
+// of the build. Run from the kvell folder, as every build is (`npm run trial:build`).
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { screens } from '../../core/build/screens.mjs';
 
-const PREVIEW = path.resolve('core/preview/app.js');
+const TRIAL = fileURLToPath(new URL('../../core/preview/trial.js', import.meta.url));
+const ON = fileURLToPath(new URL('on.js', import.meta.url));
 const swap = {
     name: 'kvell-trial',
     resolveId(id, importer) {
-        return id === './trial' && importer === PREVIEW ? path.resolve('cloudflare/trial/on.js') : null;
+        if (!importer || !id.startsWith('.')) return null;
+        const asked = path.resolve(path.dirname(importer), id);
+        return asked === TRIAL || `${asked}.js` === TRIAL ? ON : null;
     }
 };
 

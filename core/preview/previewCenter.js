@@ -11,16 +11,18 @@ import { toCenterData } from 'c/kvellRecords';
 import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
 import { recordsOf } from './asRecords';
+import { TRIAL } from './trial';
 
 /**
  * Sending in the preview (MSG-12): nothing leaves the page. An email message to a teacher with an
  * address is marked sent, saying it was only the preview; with no address it fails in words, as
- * Salesforce's would; a copied one is marked sent.
+ * Salesforce's would; a copied one is marked sent. On the trial site (CLOUD-580) it says so without
+ * calling itself a preview (CLOUD-582).
  */
 export function sendInPreview(message, teacher) {
     if (message.Channel__c === 'Copy') return { status: 'Sent', result: 'Copied and sent by the admin.' };
     if (!teacher?.Email__c?.trim()) return { status: 'Failed', result: 'This teacher has no email address.' };
-    return { status: 'Sent', result: 'Preview only: nothing was really sent.' };
+    return { status: 'Sent', result: TRIAL ? 'Nothing was really sent.' : 'Preview only: nothing was really sent.' };
 }
 
 export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now() }) {

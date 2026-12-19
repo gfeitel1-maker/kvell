@@ -27,6 +27,7 @@ import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
 import { TRIAL } from './trial';
+import { withoutSynthetic } from './plain';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
@@ -44,8 +45,10 @@ try {
     document.getElementById('status').textContent = `Kvell's rules could not be loaded, so nothing can be shown. Reload the page to try again. (${e.message})`;
     throw e;
 }
-const places = several ? exampleLocations(DEMO_DATE) : null;
-const data = several ? places[0].data : exampleCenter(key);
+// The trial site says nothing of being made up (CLOUD-582).
+const plain = (center) => (TRIAL ? withoutSynthetic(center) : center);
+const places = several ? plain(exampleLocations(DEMO_DATE)) : null;
+const data = several ? places[0].data : plain(exampleCenter(key));
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });

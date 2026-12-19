@@ -26,7 +26,7 @@ still needs its own yes (rule 6).
    out, cover them and send the message from To send: each says it was saved, and the browser's console
    shows no error. Reload: the center is back as it began. Stop it.
 4. **Dry run.** In `cloudflare/`, `npx wrangler deploy --config trial/wrangler.jsonc --dry-run`: it
-   lists the files it would upload, ends without an error and sends nothing.
+   says it read 6 files and found no bindings, ends without an error and sends nothing.
 5. **Check the account.** In `cloudflare/`, `npx wrangler whoami` (or `npx wrangler login` first, the
    builder signing in themselves): it must name the builders' own account. Note its account ID.
 6. **Put it there.** In `cloudflare/`,
