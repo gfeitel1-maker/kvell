@@ -1,0 +1,7 @@
+<template>
+    <!-- D209 (SHOW-620): the day's notice, "Change breaks for this day" and "Switch hours" on one line; empty, no space. -->
+    <div class="day-line" data-day-line>
+        <c-kvell-early-breaks data={data} date={date} today={today} saved={saved} onsave={pass}></c-kvell-early-breaks>
+        <c-kvell-shift-switch data={data} date={date} today={today} saved={saved} onsave={pass}></c-kvell-shift-switch>
+    </div>
+</template>

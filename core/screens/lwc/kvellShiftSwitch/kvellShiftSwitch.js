@@ -8,6 +8,9 @@
  * already made that day are listed, each with Put back. The usual week is never touched, and Kvell never
  * suggests who should switch.
  *
+ * The form opens as a pop-up over the board, as a room's does (D209, SHOW-622): Close, Cancel, Escape or a
+ * click outside it close it with nothing saved, and focus goes back to "Switch hours".
+ *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
  * change sent). Sends `save` { change }.
  * Plain JavaScript and LWC.
@@ -24,7 +27,7 @@ import { heldDay } from 'c/coverageHeld';
 import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
-import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
 
 const ROWS = 3;
 
@@ -174,10 +177,14 @@ export default class KvellShiftSwitch extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: Settled | null }} */ (settle(this.saves, value));
         if (!settled) return;
         this.saves = saves;
-        // D200: the saved line under Coverage's bar says what was done, or why not.
+        // D200: the saved line under Coverage's bar says what was done. A refusal is said in the pop-up too,
+        // which covers that line (SHOW-622), and the pop-up stays, its choices kept, to try again.
         if (/** @type {Answer} */ (value).ok) {
             this.reset();
             this.focusNext = '[data-action="switch-hours"]';
+        } else if (this.open) {
+            this.why = failedWords("The switch wasn't saved", /** @type {Answer} */ (value).error);
+            this.focusNext = '[data-action="switch-save"]';
         }
     }
 
