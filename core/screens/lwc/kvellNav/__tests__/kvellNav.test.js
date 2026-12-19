@@ -70,17 +70,29 @@ describe('list of screens', () => {
         return flush().then(() => expect(el.shadowRoot.querySelector('.nav-item svg')).toBeNull());
     });
 
-    test('SHOW-601 the group\'s small label sits under the line between groups, and folded is kept for screen readers', async () => {
+    test('SHOW-601 the group\'s small label sits under the line between groups, outside it so screen readers read it, folded too', async () => {
         const el = createElement('c-kvell-nav', { is: KvellNav });
         el.items = [{ key: 'tosend', label: 'To send' }, { key: 'sep1', separator: true, label: 'Center' }, { key: 'rooms', label: 'Rooms' }, { key: 'sep2', separator: true }, { key: 'setup', label: 'Setup' }];
         document.body.appendChild(el);
-        const groups = [...el.shadowRoot.querySelectorAll('nav [role="separator"]')];
-        expect(groups.map((g) => g.textContent.trim())).toEqual(['Center', '']);
-        expect(groups[0].textContent).not.toBe('Setup');
-        el.shadowRoot.querySelector('[data-action="fold"]').click();
+        const root = el.shadowRoot;
+        // A separator's content is not read (its role hides it), so each line is empty and the label is its sibling.
+        const lines = [...root.querySelectorAll('nav [role="separator"]')];
+        expect(lines.map((l) => [l.className, l.childNodes.length])).toEqual([['group-line', 0], ['group-line', 0]]);
+        const label = root.querySelector('.group-label');
+        // What a screen reader is given: the label's own words, read as plain text in the list, not hidden or inside the line.
+        const readable = (node) => {
+            for (let n = node; n && n !== root; n = n.parentNode) if (n.getAttribute?.('aria-hidden') === 'true' || n.getAttribute?.('role') === 'separator') return false;
+            return true;
+        };
+        expect([label.textContent, readable(label), label.previousElementSibling === lines[0]]).toEqual(['Center', true, true]);
+        expect(label.textContent).not.toBe('Setup');
+        root.querySelector('[data-action="fold"]').click();
         await flush();
-        expect([el.shadowRoot.querySelector('.group-label').textContent, el.shadowRoot.querySelector('nav').className]).toEqual(['Center', 'nav nav_folded']);
+        const folded = root.querySelector('.group-label');
+        expect([folded.textContent, readable(folded), root.querySelector('nav').className]).toEqual(['Center', true, 'nav nav_folded']);
+        // Folded, it is hidden from the eye only (clipped), never from screen readers (no display: none).
         expect(read('kvellNav.css')).toMatch(/\.nav_folded \.nav-label,\s*\.nav_folded \.group-label \{\s*position: absolute;\s*width: 1px;\s*height: 1px;\s*overflow: hidden;\s*clip: rect\(0 0 0 0\);/);
+        expect(read('kvellNav.css')).not.toMatch(/\.group-label[^{]*\{[^}]*display: none/);
     });
 
     test('SHOW-602 the icon button at the top folds the rail to icons and opens it again, names kept for screen readers and on hover, counts on the icons', async () => {
@@ -96,7 +108,9 @@ describe('list of screens', () => {
         expect([...root.querySelectorAll('.nav-item')].map((b) => b.title)).toEqual(['', '']);
         fold.click();
         await flush();
-        expect([fold.getAttribute('aria-label'), fold.getAttribute('aria-expanded'), root.querySelector('c-kvell-logo').mark]).toEqual(['Open the menu', 'false', true]);
+        // Folded, the "k" alone shows; the whole logo is kept for 720px and narrower, where nothing folds.
+        expect([fold.getAttribute('aria-label'), fold.getAttribute('aria-expanded'), [...root.querySelectorAll('c-kvell-logo')].map((l) => [l.className, l.mark])])
+            .toEqual(['Open the menu', 'false', [['brand brand_full', false], ['brand brand_mark', true]]]);
         const [coverage, calendar] = root.querySelectorAll('.nav-item');
         // The names stay in the buttons (read aloud) and come up on hover; the count stays, read with the name.
         expect([coverage.title, coverage.getAttribute('aria-label'), coverage.querySelector('.nav-label').textContent, coverage.querySelector('.badge').textContent]).toEqual(['Coverage', 'Coverage, 2 to cover today', 'Coverage', '2']);
@@ -169,8 +183,12 @@ describe('list of screens', () => {
         const css = read('kvellNav.css');
         expect(css).toMatch(/\n\.nav \{[^}]*width: var\(--kv-rail-width, var\(--kv-nav-width\)\);/);
         expect(css).toMatch(/\n\.edge \{[^}]*cursor: col-resize;/);
-        // At 720px and narrower nothing folds or widens.
-        expect(css).toMatch(/@media \(max-width: 720px\) \{[\s\S]*?\.fold,\s*\.edge \{\s*display: none;/);
+        // At 720px and narrower nothing folds or widens, and a fold remembered from a wider window is undone there.
+        const narrow = css.slice(css.indexOf('@media (max-width: 720px)'));
+        expect(narrow).toMatch(/\.fold,\s*\.edge \{\s*display: none;/);
+        expect(narrow).toMatch(/\.brand_mark \{\s*display: none;\s*\}\s*\.nav_folded \.brand_full \{\s*display: inline-block;/);
+        expect(narrow).toMatch(/\.top,\s*\.nav_folded \.top \{\s*flex-direction: row;/);
+        expect(narrow).toMatch(/\.nav_folded \.nav-label \{\s*position: static;\s*width: auto;\s*height: auto;\s*clip: auto;/);
     });
 
     test('SHOW-602 folded and the width are remembered in this browser, and the rail opens as it was left', async () => {

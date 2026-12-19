@@ -191,7 +191,7 @@ try {
     for (const size of SIZES) {
         await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: Boolean(size.phone) });
         await send('Emulation.setTouchEmulationEnabled', { enabled: Boolean(size.phone) });
-        const screens = SCREENS.filter((s) => (!size.only || size.only.includes(s.name)) && (!only || only.some((o) => s.name.startsWith(o))));
+        const screens = SCREENS.filter((s) => (!size.only || size.only.includes(s.name)) && (!s.sizes || s.sizes.includes(size.key)) && (!only || only.some((o) => s.name.startsWith(o))));
         for (const screen of screens) {
             const where = `${size.key} ${screen.name}`;
             const steps = size.phone && screen.phone !== undefined ? screen.phone : screen.wide;

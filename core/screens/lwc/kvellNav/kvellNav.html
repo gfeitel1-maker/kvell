@@ -2,15 +2,18 @@
     <nav class={navClass} style={navStyle} aria-label="Screens">
         <!-- Kvell's logo heads the list of screens (D173); the fold button sits beside it at the top (D206). -->
         <div class="top">
-            <c-kvell-logo class="brand" mark={folded}></c-kvell-logo>
+            <!-- Folded, the "k" alone; at 720px and narrower, where nothing folds, the whole logo always (kvellNav.css). -->
+            <c-kvell-logo class="brand brand_full"></c-kvell-logo>
+            <c-kvell-logo lwc:if={folded} class="brand brand_mark" mark></c-kvell-logo>
             <button class="fold kv-focus" data-action="fold" aria-label={foldLabel} aria-expanded={foldExpanded} title={foldLabel} onclick={toggleFold}>
                 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={foldIcon}></path></svg>
             </button>
         </div>
         <template for:each={rows} for:item="item">
             <template lwc:if={item.separator}>
-                <!-- D208: a line between groups, with the group's small label when it has one. -->
-                <div key={item.key} class="group" role="separator">
+                <!-- D208: a line between groups, then the group's small label when it has one, outside the line so it is read. -->
+                <div key={item.key} class="group">
+                    <span class="group-line" role="separator"></span>
                     <span lwc:if={item.label} class="group-label">{item.label}</span>
                 </div>
             </template>

@@ -129,7 +129,11 @@
 /* D208: a faint line between groups, and the group's small label under it. */
 .group {
     margin: var(--kv-space-2) var(--kv-space-2) 0;
-    padding-top: var(--kv-space-2);
+}
+
+.group-line {
+    display: block;
+    margin-bottom: var(--kv-space-2);
     border-top: 1px solid var(--kv-line-faint);
 }
 
@@ -205,7 +209,11 @@
     padding-left: 0;
 }
 
-.nav_folded .brand {
+.nav_folded .brand_full {
+    display: none;
+}
+
+.nav_folded .brand_mark {
     height: var(--kv-space-4);
 }
 
@@ -226,7 +234,10 @@
 
 .nav_folded .group {
     margin: var(--kv-space-1) var(--kv-space-1) 0;
-    padding-top: var(--kv-space-1);
+}
+
+.nav_folded .group-line {
+    margin-bottom: var(--kv-space-1);
 }
 
 .nav_folded .badge {
@@ -256,9 +267,21 @@
     }
 
     /* Here the list is a row that wraps: the logo keeps a line of its own above the screens; nothing folds or widens. */
-    .top {
+    .top,
+    .nav_folded .top {
+        flex-direction: row;
         flex-basis: 100%;
         margin: var(--kv-space-2) 0;
+        padding-left: var(--kv-space-3);
+    }
+
+    /* A fold remembered from a wider window changes nothing here: the whole logo, every name. */
+    .brand_mark {
+        display: none;
+    }
+
+    .nav_folded .brand_full {
+        display: inline-block;
     }
 
     .fold,
