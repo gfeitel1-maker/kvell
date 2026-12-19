@@ -278,7 +278,10 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(written).toContain('- Didn\'t go: to Dov Test, not about one day: bad address');
         expect(written).toContain('and any the person wrote themselves; nothing has been sent.');
         expect(written).not.toContain('null');
-        org.records.messages = org.records.messages.filter((m) => !['m6', 'm7'].includes(m.Id));
+        // MSG-501: a room message is marked as one.
+        org.records.messages.push({ Id: 'm8', Teacher__c: 't-ben', Date__c: '2026-12-08', Status__c: 'Draft', Kind__c: 'Room', Channel__c: 'Copy', Body__c: 'Cara Float will be in Infants 3.' });
+        expect((await call('read_messages_to_send', {})).text).toContain('- To Ben Sample, Tue, Dec 8, 2026. Copy it and send it yourself. About who is in their room.\n    Cara Float will be in Infants 3.');
+        org.records.messages = org.records.messages.filter((m) => !['m6', 'm7', 'm8'].includes(m.Id));
         org.history = [
             { id: 'e2', label: 'Added a cover, Cara Float in Infants 3', at: '2026-12-07T14:12:00.000Z', byId: 'u1', by: 'Dana', undone: true },
             { id: 'e1', label: 'Recorded an absence, Ben Sample', at: '2026-12-07T13:05:00.000Z', byId: 'u2', by: 'Jordan' },

@@ -145,6 +145,18 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
     });
 });
 
+describe('MSG-501 a room message waits in To send with the others', () => {
+    test('MSG-501 it is listed by its teacher and day, and its panel says it is about a cover in their room', async () => {
+        const el = render(centerWith([msg('m1', 't-ana'), msg('n1', 't-dov', { kind: 'room', subject: "Who's in your room on Mon, Dec 7" })]));
+        await flush();
+        expect($$(el, '.kv-row[data-id]').map((row) => row.dataset.id)).toEqual(['m1', 'n1']);
+        // Tagged, so it is told apart from a message about the teacher's own day in the list.
+        expect($$(el, '.kv-row[data-id]').map((row) => text(row.querySelector('.kv-tag')) ?? '')).toEqual(['', 'Their room']);
+        await choose(el, 'n1');
+        expect(text($('.kv-panel-kind'))).toBe('Message for Mon, Dec 7, about a cover in their room');
+    });
+});
+
 describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the admin\'s', () => {
     test('SHOW-134 MSG-42 a changed text saves itself when left, marked edited; an empty one is held with its error, kept while away, and Cancel drops it', async () => {
         const el = render();

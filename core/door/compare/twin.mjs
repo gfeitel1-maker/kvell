@@ -210,7 +210,9 @@ const entryAsRust = (e) => ({ ...e, records: (e.records ?? []).map((x) => ({ ...
 /** memoryDoor's answer to a call, with what it keeps as the keeper in Rust keeps it. */
 function answerAsRust(call, answer) {
     if (!answer || typeof answer !== 'object') return answer;
-    if (answer.records && !Array.isArray(answer.records)) return { ...answer, records: listsAsRust(answer.records) };
+    // A load's locations carry each center's Name, kept as the center is (CLOUD-7).
+    const named = (l) => ({ ...l, name: asRustKeeps('Kvell_Center__c', { Name: l?.name }).Name });
+    if (answer.records && !Array.isArray(answer.records)) return { ...answer, records: listsAsRust(answer.records), ...(Array.isArray(answer.locations) ? { locations: answer.locations.map(named) } : {}) };
     if (call.call === 'filePart' && Array.isArray(answer.records) && OBJECT_OF(call.args[1])) return { ...answer, records: answer.records.map((x) => asRustKeeps(OBJECT_OF(call.args[1]), x)) };
     if (Array.isArray(answer.entries)) return { ...answer, entries: answer.entries.map(entryAsRust) };
     if (Array.isArray(answer.touched)) return { ...answer, touched: entryAsRust({ records: answer.touched }).records };

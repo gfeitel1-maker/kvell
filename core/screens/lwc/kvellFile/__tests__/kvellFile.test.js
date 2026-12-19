@@ -462,6 +462,30 @@ describe('FILE-4 reading a Kvell file', () => {
     });
 });
 
+describe('MSG-500 MSG-501 telling a room in a Kvell file', () => {
+    test('MSG-500 MSG-501 the setting travels with the center, and a room message keeps who was covering where, in the file\'s names and back', async () => {
+        const data = everything();
+        data.center = { ...data.center, tellRoom: true };
+        const pre = data.rooms.find((r) => r.name === 'Pre-K').id;
+        data.messages = [...data.messages, {
+            id: 'm2', teacherId: 't-ben', date: '2026-12-07', subject: "Who's in your room", body: 'Ana Example will be in Pre-K.', status: 'draft', channel: 'copy', kind: 'room',
+            before: JSON.stringify([{ teacherId: 't-ana', name: 'Ana Example', roomId: pre, start: '09:00', end: '10:00' }])
+        }];
+        const { file } = await saved(data);
+        expect(file.records.center.tellRoom).toBe(true);
+        const note = file.records.messages.find((m) => m.kind === 'room');
+        const [kept] = JSON.parse(note.before);
+        expect([kept.teacherId, kept.roomId]).toEqual([file.records.teachers.find((t) => t.name === 'Ana Example').ref, file.records.rooms.find((r) => r.name === 'Pre-K').ref]);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0].Tell_Room__c).toBe(true);
+        const opened = door.records.messages.find((m) => m.Kind__c === 'Room');
+        const [back] = JSON.parse(opened.Before__c);
+        expect([back.teacherId, back.roomId]).toEqual([door.records.teachers.find((t) => t.Name === 'Ana Example').Id, door.records.rooms.find((r) => r.Name === 'Pre-K').Id]);
+    });
+});
+
 describe('opening a Kvell file', () => {
     test('FILE-5 FILE-6 a file opens in an empty Kvell with everything it holds, and the check says so', async () => {
         const { file } = await saved();
