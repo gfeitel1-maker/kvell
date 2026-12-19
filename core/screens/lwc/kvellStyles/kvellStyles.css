@@ -1145,6 +1145,37 @@ input[type='radio'] {
     font-size: var(--kv-text-sm);
 }
 /*
+ * An open-and-close section of a details card (TEACH-660, D211: a teacher's usual schedule, Contact, Role):
+ * a faint line above, its heading the shared forward link (kv-link kv-link_forward, the arrow always
+ * pointing right, open or closed, as every arrow does), aria-expanded saying which, and what it holds
+ * under it once open. One look for every section, so none keeps its own.
+ *   <section class="kv-fold"><h3 class="kv-fold-title"><button class="kv-link kv-link_forward kv-focus
+ *   kv-fold-head" aria-expanded="true" aria-controls="…">Contact</button></h3>
+ *   <div class="kv-fold-body" id="…" hidden={closed}>…</div></section>
+ */
+.kv-fold {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    padding-top: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+.kv-fold-title {
+    margin: 0;
+    font-size: var(--kv-text-md);
+}
+.kv-fold-head {
+    justify-self: start;
+}
+.kv-fold-body {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+}
+.kv-fold-body[hidden] {
+    display: none;
+}
+/*
  * A quiet action in a row (Remove, "Add to Monday"): blue words with no outline, so a row of them
  * stays calm beside the outlined Change. At least 24px tall to press (WCAG 2.2, 2.5.8).
  */
