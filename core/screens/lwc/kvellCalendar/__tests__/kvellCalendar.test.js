@@ -114,7 +114,7 @@ describe('calendar', () => {
 
     test('SHOW-211 the week is set tight, so a day\'s short counts stay on one line beside the panel at 1280px', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
-        expect(css).toMatch(/\n\.week \{[^}]*gap: var\(--kv-space-1\);[^}]*padding: var\(--kv-space-2\);/);
+        expect(css).toMatch(/\n\.week \{[^}]*gap: calc\(var\(--kv-space-1\) \/ 2\);[^}]*padding: var\(--kv-space-2\) var\(--kv-space-1\);/);
         expect(css).toMatch(/\n\.day \{[^}]*padding: var\(--kv-space-2\) calc\(var\(--kv-space-1\) \/ 2\);/);
         // The words themselves are never cut or shrunk: they wrap between words when they must.
         expect(css).toMatch(/\.day-fact \{\s*overflow-wrap: break-word;\s*\}/);

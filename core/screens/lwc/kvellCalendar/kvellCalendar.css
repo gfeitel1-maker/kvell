@@ -17,15 +17,15 @@
 }
 
 /*
- * SHOW-211: set tight (4px between days, 2px inside each day's sides), so beside the 380px panel at 1280px
+ * SHOW-211: set tight (2px between days, 4px at the week's sides, 2px inside each day's sides), so beside the 380px panel at 1280px
  * a day's short counts ("Closed day", "Fully staffed", "3 under") stay on one line; a longer one ("1 special
  * program") breaks between words.
  */
 .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--kv-space-1);
-    padding: var(--kv-space-2);
+    gap: calc(var(--kv-space-1) / 2);
+    padding: var(--kv-space-2) var(--kv-space-1);
 }
 
 /*
