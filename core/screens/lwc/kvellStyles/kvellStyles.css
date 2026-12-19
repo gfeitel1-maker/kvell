@@ -1212,15 +1212,13 @@ input[type='radio'] {
  * A side panel put first in the page (Setup's sections, read and tabbed to before the form) still sits on
  * the right while there are two columns; at 900px and narrower it is the line above the middle.
  */
-@media (min-width: 900.02px) {
-    .kv-split > .kv-side:first-child {
-        grid-column: 2;
-        grid-row: 1;
-    }
-    .kv-split > .kv-side:first-child ~ .kv-main {
-        grid-column: 1;
-        grid-row: 1;
-    }
+.kv-split > .kv-side:first-child {
+    grid-column: 2;
+    grid-row: 1;
+}
+.kv-split > .kv-side:first-child ~ .kv-main {
+    grid-column: 1;
+    grid-row: 1;
 }
 /*
  * D218: a side panel with no card in it (nothing chosen, no tools or needs of its own) takes no room:
@@ -1591,6 +1589,12 @@ input[type='radio'] {
  * column never takes a row. A phone keeps its own layout, the tools where they fall.
  */
 @media (max-width: 900px) {
+    /* A side panel placed first is the line above the middle again (see .kv-split > .kv-side:first-child). */
+    .kv-split > .kv-side:first-child,
+    .kv-split > .kv-side:first-child ~ .kv-main {
+        grid-column: auto;
+        grid-row: auto;
+    }
     .kv-split {
         grid-template-columns: minmax(0, 1fr);
     }
