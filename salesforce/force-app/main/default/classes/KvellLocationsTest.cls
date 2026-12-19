@@ -647,6 +647,21 @@ private class KvellLocationsTest {
         Assert.areEqual(theirAna, r.Teacher__c, 'matched inside the location, though the address is in both');
     }
 
+    // FORM-24 FORM-22
+    @IsTest
+    static void aLocationThatTurnedTheFormOffTakesNothingByItsLinkUntilTurnedOnAgain() {
+        Id mapleId = maple();
+        update new Kvell_Center__c(Id = mapleId, Form_Off__c = true);
+        System.runAs(admin()) {
+            Assert.areEqual('closed', ask(mapleId), 'turned off: as a form not turned on');
+        }
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Center__c = :mapleId]);
+        update new Kvell_Center__c(Id = mapleId, Form_Off__c = false);
+        System.runAs(admin()) {
+            Assert.areEqual('sent', ask(mapleId), 'on again, taken');
+        }
+    }
+
     // FORM-22
     @IsTest
     static void aLinkGivenOutBeforeThereWereSeveralStillReachesTheFirst() {
