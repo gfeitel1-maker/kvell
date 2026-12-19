@@ -5,6 +5,11 @@
  * scrolls sideways, with "Not placed" first and pinned at the left. People are Kvell's square-cornered
  * cards (D184), dragged with a pointer; colour only where a room is short.
  */
+:host {
+    display: block;
+    min-width: 0;
+}
+
 .board-card {
     min-width: 0;
 }

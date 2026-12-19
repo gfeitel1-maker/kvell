@@ -140,7 +140,7 @@ describe('ROOMS-703 the counts come from the rules, on a usual day', () => {
             { id: 'r-tod', now: { have: 3, need: 2, short: true }, then: { have: 2, need: 2, short: true } },
             { id: 'r-pre', now: { have: 2, need: 1, short: false }, then: { have: 3, need: 1, short: false } }
         ]);
-        expect(moveLine(data, counts)).toBe('On Mondays: Toddlers would be 2 of 2, short · Pre-K would be 3 of 1');
+        expect(moveLine(data, counts)).toBe('On Mondays: Toddlers would be 2 of 2, short at times · Pre-K would be 3 of 1');
         // Kim's Toddlers piece covers Monday and Wednesday: shown on Wednesday when Wednesday is the day shown, else its first.
         const kim = cardOf(board, 't-kim', 'r-tod');
         expect(moveCounts(data, MONDAY, kim, 'r-pre', 3).weekday).toBe(3);
@@ -149,7 +149,7 @@ describe('ROOMS-703 the counts come from the rules, on a usual day', () => {
         const both = moveCounts(data, MONDAY, cardOf(board, 't-ana'), null, 1);
         const lessBen = moveCounts({ ...data, usualBlocks: data.usualBlocks.filter((b) => !b.id.startsWith('kim') && b.teacherId !== 't-ben') }, MONDAY, cardOf(board, 't-ana'), null, 1);
         expect(both.rooms.map((r) => r.id)).toEqual(['r-tod']);
-        expect(moveLine(data, lessBen)).toBe('On Mondays: Toddlers would be 0 of 2, short');
+        expect(moveLine(data, lessBen)).toBe('On Mondays: Toddlers would be 0 of 2, short at times');
         expect(moveLine(data, { date: null, weekday: 1, rooms: [] })).toBe('');
     });
 

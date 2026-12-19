@@ -128,8 +128,8 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         expect(ben.className).toContain('card_lifted');
         expect(column(el, 'r-pre').className).toContain('column_over');
         expect(column(el, 'r-pre').querySelector('.would').textContent).toBe('would be 2 of 1');
-        expect(column(el, 'r-tod').querySelector('.would').textContent).toBe('would be 1 of 2, short');
-        expect($(el, '.move-line').textContent).toBe('On Mondays: Toddlers would be 1 of 2, short · Pre-K would be 2 of 1');
+        expect(column(el, 'r-tod').querySelector('.would').textContent).toBe('would be 1 of 2, short at times');
+        expect($(el, '.move-line').textContent).toBe('On Mondays: Toddlers would be 1 of 2, short at times · Pre-K would be 2 of 1');
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 1 of 2, short at times. Open its details.');
         await letGo();
         expect($(el, '.card_ghost')).toBeNull();
@@ -213,7 +213,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         expect(names(el, 'r-pre')).toEqual(['Dov Test', 'Ben Sample']);
         expect(cardIn(el, 'r-pre', 'Ben Sample').className).toContain('card_pending');
         expect(names(el, 'r-tod')).toEqual(['Ana Example']);
-        expect($(el, '[data-ask="counts"]').textContent).toBe('On Mondays: Toddlers would be 1 of 2, short · Pre-K would be 2 of 1');
+        expect($(el, '[data-ask="counts"]').textContent).toBe('On Mondays: Toddlers would be 1 of 2, short at times · Pre-K would be 2 of 1');
         $(el, '[data-action="cancel-move"]').click();
         await flush();
         expect($(el, '.move-ask')).toBeNull();
@@ -324,9 +324,10 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         await host.settle();
         expect($(el, '.board-status').textContent).toBe("Ben Sample to Pre-K from Mon, Dec 14 wasn't saved.");
         expect(names(el, 'r-tod')).toEqual(['Ana Example', 'Ben Sample']);
-        // An answer to another change is not this one's.
+        // An answer to another change afterwards (an Undo, say) clears what the board said.
         el.saved = { token: 'other', ok: true };
         await flush();
+        expect($(el, '.board-status').textContent).toBe('');
     });
 
     test('a day refused in words: before today', async () => {

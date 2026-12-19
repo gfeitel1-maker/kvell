@@ -12,6 +12,7 @@
 
 .lists {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* the board scrolls inside itself, never the page (D210) */
     gap: var(--kv-space-4);
     min-width: 0;
 }

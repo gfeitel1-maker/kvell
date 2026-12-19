@@ -296,7 +296,7 @@ export function countWords(c) {
 
 /**
  * ROOMS-703: the line a move shows before it is let go, naming both rooms: "On Mondays: Infants 3 would be
- * 2 of 2 · Infants 1 would be 1 of 2, short".
+ * 2 of 2 · Infants 1 would be 1 of 2, short at times".
  * @param {Records} data
  * @param {ReturnType<typeof moveCounts>} counts
  */
@@ -304,7 +304,7 @@ export function moveLine(data, counts) {
     if (!counts.date) return '';
     const parts = counts.rooms.map((r) => {
         const room = (data.rooms ?? []).find((x) => x.id === r.id);
-        return `${nameOf(room)} would be ${countWords(r.then)}${r.then?.short ? ', short' : ''}`;
+        return `${nameOf(room)} would be ${countWords(r.then)}${r.then?.short ? ', short at times' : ''}`;
     });
     return parts.length ? `On ${DAY_NAMES[counts.weekday]}s: ${parts.join(' · ')}` : '';
 }

@@ -113,9 +113,14 @@ export default class KvellUsualRooms extends LightningElement {
     }
     /** @param {{ token?: string, ok?: boolean, error?: string } | undefined} value */
     set saved(value) {
+        const was = this._saved;
         this._saved = value;
         const p = this.pending;
-        if (!p || value?.token !== p.token) return;
+        if (!p || value?.token !== p.token) {
+            // Another change answered since (an Undo in the saved line, say): what the board said is old news.
+            if (!p && value && value !== was) this.status = '';
+            return;
+        }
         this.pending = null;
         if (value.ok) {
             this.status = [p.done, keptWords(p.kept)].filter(Boolean).join(' ');
@@ -284,7 +289,7 @@ export default class KvellUsualRooms extends LightningElement {
                     dots: dotsOf(c, col.id),
                     countWords: countWords(c),
                     short: Boolean(c?.short),
-                    would: after ? `would be ${countWords(after)}${after.short ? ', short' : ''}` : '',
+                    would: after ? `would be ${countWords(after)}${after.short ? ', short at times' : ''}` : '',
                     className: `column${over ? ' column_over' : ''}${hits.rooms.has(col.id) ? ' column_found' : ''}${after ? ' column_would' : ''}${col.inactive ? ' column_inactive' : ''}`,
                     dotsClass: `dots${c?.short ? ' dots_short' : ''}`,
                     headLabel: `${col.name}${c ? `, ${countWords(c)}${c.short ? ', short at times' : ''}` : ''}${col.inactive ? ', inactive' : ''}. Open its details.`
