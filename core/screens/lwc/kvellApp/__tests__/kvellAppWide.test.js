@@ -206,12 +206,23 @@ describe('SHOW-149 SHOW-143 wider than 900px every screen opens like Today: no t
         expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
     });
 
+    test('SHOW-641 This week\'s heading says the day it shows: today, then the day chosen', async () => {
+        const el = await render();
+        await flush();
+        const head = q(el, 'c-kvell-heading');
+        const before = head.day;
+        q(el, 'c-kvell-home').shadowRoot.querySelector('button.day[data-date="2026-12-08"]').click();
+        await flush();
+        await flush();
+        expect([before, head.day]).toEqual(['Mon, Dec 7, 2026', 'Tue, Dec 8, 2026']);
+    });
+
     test('SHOW-645 the start page is named This week in the list of screens and its heading, the word written once', async () => {
         const el = await render();
         await flush();
         const { START_PAGE, SCREENS } = require('../screens');
-        const item = [...q(el, 'c-kvell-nav').shadowRoot.querySelectorAll('button')].find((b) => b.dataset.screen === 'home' || b.textContent.trim().startsWith(START_PAGE));
-        expect([START_PAGE, SCREENS.find((x) => x.key === 'home').label, q(el, 'c-kvell-heading').heading, item.textContent.trim().startsWith('This week')]).toEqual(['This week', 'This week', 'This week', true]);
+        const item = q(el, 'c-kvell-nav').shadowRoot.querySelector('button[data-screen="home"]');
+        expect([START_PAGE, SCREENS.find((x) => x.key === 'home').label, q(el, 'c-kvell-heading').heading, item.textContent.trim()]).toEqual(['This week', 'This week', 'This week', 'This week']);
         // Written once: no other screen file says the old or new name as a label.
         const fs = require('fs');
         const code = fs.readFileSync(require('path').join(__dirname, '..', 'kvellApp.js'), 'utf8');

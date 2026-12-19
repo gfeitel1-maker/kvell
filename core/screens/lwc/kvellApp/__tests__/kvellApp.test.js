@@ -881,6 +881,19 @@ describe('Kvell app shell, home', () => {
         expect(words.shadowRoot.querySelector('.toolbar c-kvell-search').absence).toBe('Record leave');
     });
 
+    test('SHOW-640 on a closed today the Coverage count in the list of screens is the next open day\'s, the day Coverage opens on', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: NEXT_MONDAY, start: '07:00', end: '18:00' }] });
+        el.today = '2026-12-12'; // a Saturday
+        document.body.appendChild(el);
+        await flush();
+        const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
+        const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
+        const item = el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'day');
+        expect(rooms).toBeGreaterThan(0);
+        expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
+    });
+
     test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();

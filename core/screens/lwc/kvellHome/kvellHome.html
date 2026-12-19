@@ -12,15 +12,16 @@
             </div>
             <!-- SHOW-640, SHOW-642: which day is shown when today is closed, or a week closed throughout. -->
             <p lwc:if={weekNote} class="week-note" role="status" data-note="week">{weekNote}</p>
-            <div class="days" role="group" aria-label="Days">
-                <template for:each={week.days} for:item="d">
+            <!-- SHOW-641: one Tab stop, the arrow keys moving between the days (U18), as Coverage's Week. -->
+            <div class="days" role="group" aria-label="Days" onkeydown={moveDay}>
+                <template for:each={days} for:item="d">
                     <div key={d.date} class="day-slot">
                         <!-- A closed day can't be chosen: no button, its words read as they are. -->
                         <div lwc:if={d.closed} class={d.className} title={d.label} data-date={d.date}>
                             <span class="day-head"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
                             <template for:each={d.facts} for:item="f"><span key={f.key} class="day-fact">{f.text}</span></template>
                         </div>
-                        <button lwc:else class={d.className} aria-pressed={d.pressed} aria-label={d.label} title={d.label} data-date={d.date} onclick={chooseDay}>
+                        <button lwc:else class={d.className} aria-current={d.current} aria-label={d.label} title={d.label} tabindex={d.tabIndex} data-date={d.date} onclick={chooseDay}>
                             <span class="day-head" aria-hidden="true"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
                             <template for:each={d.facts} for:item="f">
                                 <span key={f.key} class="day-fact" aria-hidden="true"><span lwc:if={f.mark} class={f.mark}></span>{f.text}</span>

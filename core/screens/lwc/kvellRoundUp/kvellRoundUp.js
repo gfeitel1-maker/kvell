@@ -417,7 +417,7 @@ export function startPlace({ data, today, from = today, now = null, view: asked 
  * them; and who is out on any open day of it, one person each with every day they are out.
  * The chosen day is `chosen` when it is in the week and not closed, else the first day of the week that
  * isn't closed, else null (a week the center is closed throughout).
- *   days    { date, name, short, out, closed, chosen, today, className, label, facts }
+ *   days    { date, name, short, out, closed, chosen, current (aria-current), today, className, label, facts }
  *   out     { teacherId, initials, name, days: { date, when, detail, allDay }[], label }, in name order
  *   label   the week's dates ("Dec 21 to 27, 2026"); from, to: its Monday and Sunday
  * @param {{ data: Records, today: DateText, week: DateText, chosen?: DateText | null }} asked
@@ -427,6 +427,7 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
     const monday = addDays(week, 1 - weekdayOf(week));
     const sunday = addDays(monday, 6);
     const opens = openWeekdays(data.center);
+    const leadCheck = data.center?.leadRequired === true;
     const dates = (opens.length ? opens : [1, 2, 3, 4, 5]).map((d) => addDays(monday, d - 1));
     if (asked && asked >= monday && asked <= sunday && !dates.includes(asked)) dates.push(asked);
     dates.sort();
@@ -453,11 +454,14 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             person.days.push({ date, when, detail: r.detail, allDay: Boolean(r.standIn) });
             people.set(teacherId, person);
         }
-        const short = view ? view.roomsShort : null;
+        // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
+        const counts = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
+        const short = counts ? counts.roomsUnder : null;
         const facts = held.status === 'unworkable' ? [UNWORKABLE_SHORT] : !held.plan ? ['Loading…'] : closed ? [Word('closedDay', words)] : [
-            `${status === 'programsOnly' ? count(/** @type {number} */ (short), 'program', words) : count(/** @type {number} */ (short), 'room', words)} short`,
+            ...roomFacts(/** @type {Counts} */ (counts), words, true),
             `${rows.length} ${word('absent', words)}`
         ];
+        const look = counts ? (markOf(counts, '').trim() || 'kv-mark-ok') : '';
         const isChosen = date === chosen;
         return {
             date,
@@ -466,12 +470,12 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             out: rows.length,
             closed,
             chosen: isChosen,
-            pressed: String(isChosen),
+            current: String(isChosen),
             today: date === today,
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
             // Its rooms short beside the board's own mark, striped when any is (D62), as each room's square is.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && short !== null ? `day-mark ${short ? 'kv-mark-under' : 'kv-mark-ok'}` : '' })),
+            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-mark ${look}` : '' })),
             label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
         };
     });
@@ -615,15 +619,8 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const sunday = addDays(monday, 6);
     // A day's counts, with no lead left out while the lead check is off (D74, SHOW-91).
     // SHOW-131: the special programs among them, so a day's words count rooms and programs apart.
-    /** @type {(plan: Plan, has: (r: Frozen<PlannedPlace>) => boolean) => number} */
-    const programs = (plan, has) => plan.rooms.filter((r) => r.kind === 'program' && has(r)).length;
     /** @type {Counter} */
-    const counted = (plan) => ({
-        ...daySummary(plan),
-        ...(leadCheck ? {} : { roomsNoLead: 0 }),
-        programsUnder: programs(plan, (r) => r.under.length > 0),
-        programsUnknown: programs(plan, (r) => r.required.some((q) => q.need === null))
-    });
+    const counted = (plan) => dayCounts(plan, leadCheck);
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, dayOf(date), specials.get(date), today, words, counted));
     const month = monthAfter(today, months);
     const first = `${month}-01`;
@@ -643,6 +640,25 @@ function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
             weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
             days
         }
+    };
+}
+
+/**
+ * A day's counts as Coverage's Week and Month count them, and This week's days too (SHOW-19, SHOW-641):
+ * with no lead left out while the lead check is off (D74, SHOW-91), and the special programs among them
+ * (SHOW-131), so a day's words count rooms and programs apart.
+ * @param {Plan} plan
+ * @param {boolean} leadCheck
+ * @returns {Counts}
+ */
+function dayCounts(plan, leadCheck) {
+    /** @type {(has: (r: Frozen<PlannedPlace>) => boolean) => number} */
+    const programs = (has) => plan.rooms.filter((r) => r.kind === 'program' && has(r)).length;
+    return {
+        ...daySummary(plan),
+        ...(leadCheck ? {} : { roomsNoLead: 0 }),
+        programsUnder: programs((r) => r.under.length > 0),
+        programsUnknown: programs((r) => r.required.some((q) => q.need === null))
     };
 }
 

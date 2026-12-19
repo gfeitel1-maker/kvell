@@ -67,8 +67,13 @@ export default class KvellHome extends LightningElement {
     /** @type {DateText | null} */
     weekFrom = null; // SHOW-641: the Monday of the week moved to with the arrows; null is the start day's
     /** @type {DateText | null} */
+    focusDate = null; // SHOW-641: the days' one Tab stop (roving), once the admin has moved it with the arrows
+    focusDay = false; // the Tab stop takes focus once drawn
+    /** @type {DateText | null} */
     shown = null; // the chosen day as worked out: the day the squares, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
+    /** @type {DateText | null | undefined} */
+    told = undefined; // the day the frame was last told this page shows (shown), for its heading's date
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
     @api phone = false;
@@ -198,8 +203,38 @@ export default class KvellHome extends LightningElement {
         this.moveWeek(7);
     }
 
+    /**
+     * SHOW-641: the week's days, one Tab stop among them (U18): the day the arrows moved to, else the chosen
+     * day, else the first that can be chosen. A closed day is no button, so it is never the Tab stop.
+     */
+    get days() {
+        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
+        const stop = open.includes(/** @type {DateText} */ (this.focusDate)) ? this.focusDate : open.includes(/** @type {DateText} */ (this.week.chosen)) ? this.week.chosen : open[0];
+        return this.week.days.map((d) => ({ ...d, tabIndex: d.date === stop ? '0' : '-1' }));
+    }
+
+    /**
+     * SHOW-641: the arrow keys move between the days that can be chosen, Home and End to the first and last
+     * (U18), as Coverage's Week; Enter or Space chooses one.
+     * @param {KeyboardEvent & { target: { dataset?: { date?: DateText } } }} event a key on a day (data-date)
+     */
+    moveDay(event) {
+        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
+        const at = open.indexOf(/** @type {DateText} */ (event.target.dataset?.date));
+        if (at < 0) return;
+        /** @type {Record<string, number>} */
+        const moves = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: open.length - 1 };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        const next = open[moves[event.key]];
+        if (!next) return;
+        this.focusDate = next;
+        this.focusDay = true;
+    }
+
     /** @param {number} days */
     moveWeek(days) {
+        this.focusDate = null;
         this.weekFrom = addDays(this.week.from, days);
         this.picked = null;
         this.change({});
@@ -211,6 +246,7 @@ export default class KvellHome extends LightningElement {
      */
     chooseDay(event) {
         this.picked = event.currentTarget.dataset.date;
+        this.focusDate = this.picked;
         this.weekFrom = null;
         this.change({});
     }
@@ -252,10 +288,14 @@ export default class KvellHome extends LightningElement {
         return `No ${word('rooms', this.words)} open ${this.shown === this.input.today ? 'today' : `on ${shortDate(this.shown, this.input.today)}`}`;
     }
 
-    /** SHOW-644: the chosen day's plan: "Today's plan", or the day's when it is another ("Plan for Mon, Dec 21"). */
+    /**
+     * SHOW-644: the chosen day's plan: "Today's plan", or the day's when it is another ("Plan for Mon, Dec 21");
+     * a week closed throughout has none ("Plan for the week", beside "No plan this week.").
+     */
     get planName() {
         const { today } = this.input;
-        return !this.shown || this.shown === today ? "Today's plan" : `Plan for ${shortDate(this.shown, today)}`;
+        if (!this.shown) return 'Plan for the week';
+        return this.shown === today ? "Today's plan" : `Plan for ${shortDate(this.shown, today)}`;
     }
 
     get hasData() {
@@ -500,6 +540,15 @@ export default class KvellHome extends LightningElement {
     renderedCallback() {
         // The template is this component's shadow root, and each is an element that takes focus (the casts).
         const root = /** @type {ShadowRoot} */ (this.template);
+        // SHOW-641: the frame's heading says the day shown, so it is told when that changes.
+        if (this.told !== this.shown) {
+            this.told = this.shown;
+            this.dispatchEvent(new CustomEvent('shown', { detail: { date: this.shown } }));
+        }
+        if (this.focusDay) {
+            this.focusDay = false;
+            /** @type {HTMLElement | null} */ (root.querySelector('.days button[tabindex="0"]'))?.focus();
+        }
         // SHOW-633: a person no longer out (a reload) takes their pop-up with them; focus goes back to their mark.
         if (this.personId && !this.person) this.closePerson();
         const open = Boolean(this.person);
@@ -519,10 +568,11 @@ export default class KvellHome extends LightningElement {
             this.dialogSaid = open;
             this.dispatchEvent(new CustomEvent('popup', { detail: { open, lost } }));
         }
-        // SHOW-641: a week moved to that isn't held asks for its records, once each (ACT-2); the start
-        // day's week is the frame's to hold, with today's records.
+        // SHOW-641: a week shown that isn't held asks for its records, once each (ACT-2): one moved to, or
+        // the start day's after a long closure (SHOW-640). Today's own week is the frame's to hold.
         const range = this.input.data?.range;
-        if (range && this.weekFrom && this.week.from && !holdsAll(range, this.week.from, this.week.to)) {
+        const today = this.input.today;
+        if (range && today && this.week.from && this.week.from !== mondayOf(today) && !holdsAll(range, this.week.from, this.week.to)) {
             const key = `${this.week.from}|${this.week.to}`;
             if (key !== this.asked) {
                 this.asked = key;

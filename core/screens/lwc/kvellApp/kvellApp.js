@@ -108,8 +108,10 @@ export default class KvellApp extends LightningElement {
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     /** @type {Panel['covers']} */
     panelCovers = []; // who is covering the pop-up's room that day: [{ id, name, start, end }]
-    /** @type {{ data: unknown, today: unknown, start: DateText } | null} */
-    startKept = null; // SHOW-640: the start day, kept for the records and today it was worked out from
+    /** @type {{ last: { data: unknown, today: unknown, start: DateText } | null }} */
+    startKept = { last: null }; // SHOW-640: the start day, kept for the records and today it was worked out from
+    /** @type {DateText | null} */
+    homeShown = null; // SHOW-641: the day This week shows (its chosen day), for the heading's date
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after This week it follows the start day again (today, or the next open day, SHOW-640)
     /** @type {Session} */
     cover = NEW_SESSION; // the pop-up's conversation (kvellCoverSession): the covers waiting, what was said, the ways on
@@ -1043,6 +1045,10 @@ export default class KvellApp extends LightningElement {
         const counts = this.state.data && this.state.today ? /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>} */ (roundUp({ data: this.state.data, today: this.state.today })) : {};
         const current = screenOf(this.screen);
         const { drafts = 0, failed = 0 } = counts;
+        const startAt = this.state.data && this.state.today ? this.startDate : this.state.today;
+        /** @type {Partial<Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>>} */
+        const start = startAt === this.state.today ? counts : /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>} */ (roundUp({ data: /** @type {Records} */ (this.state.data), today: /** @type {DateText} */ (startAt) }));
+        const startOn = startAt === this.state.today ? 'today' : `on ${shortDate(/** @type {DateText} */ (startAt), /** @type {DateText} */ (this.state.today))}`;
         /** @type {(n: number | undefined, said: string) => { badge?: string, badgeWords?: string }} */
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         // Looked up by each screen's key in SCREENS, none named like something every object has.
@@ -1051,7 +1057,8 @@ export default class KvellApp extends LightningElement {
             // D155: Today has no count of its own: each thing it lists is counted on the screen where it is dealt with.
             // D105: a count of what needs the admin there, never a description; nothing when nothing does.
             // SHOW-122: special programs short today are counted too, and named ("1 room and 1 special program to cover today").
-            day: counts.roomsShort ? { badge: String(counts.roomsShort), badgeWords: `, ${counts.shortSaid} to cover today` } : {},
+            // SHOW-640: on a closed day, the day Coverage opens on (the next open day), so the badge matches it.
+            day: start.roomsShort ? { badge: String(start.roomsShort), badgeWords: `, ${start.shortSaid} to cover ${startOn}` } : {},
             // SHOW-158: each setup need counted once, beside the screen where it is fixed.
             calendar: badge(counts.calendarCount, 'to fix'),
             rooms: badge(counts.roomsCount, 'to fix'),
@@ -1087,7 +1094,9 @@ export default class KvellApp extends LightningElement {
 
     /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
     get dateLabel() {
-        const date = this.isHome ? this.state.today : this.state.date;
+        // SHOW-641: This week's heading says the day it shows: the chosen day, else the start day (SHOW-640).
+        const { data, today } = this.state;
+        const date = this.isHome ? (this.homeShown ?? (data && today ? this.startDate : today)) : this.state.date;
         if (!date || !(this.isHome || this.isDay)) return '';
         const unit = this.isHome ? 'day' : this.coverageView.unit;
         if (unit === 'week') {
@@ -1136,12 +1145,20 @@ export default class KvellApp extends LightningElement {
     get startDate() {
         const { data, today } = this.state;
         // Worked out once for each records and today, so a new today arriving before its records plans nothing (ACT-15).
-        const kept = this.startKept;
+        const kept = this.startKept.last;
         if (kept && kept.data === data && kept.today === today) return kept.start;
         // Asked only with today (the cast).
         const start = startDay(data, /** @type {DateText} */ (today));
-        this.startKept = { data, today, start };
+        this.startKept.last = { data, today, start };
         return start;
+    }
+
+    /**
+     * SHOW-641: This week says which day it shows, for the heading's date.
+     * @param {CustomEvent<{ date: DateText | null }>} event
+     */
+    homeDay(event) {
+        this.homeShown = event.detail.date;
     }
 
     /** D194, SHOW-640: the mark's words: back to today, or to the next open day when today is closed. */

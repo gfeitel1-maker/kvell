@@ -611,7 +611,8 @@ export default class KvellSchoolYear extends LightningElement {
         const open = (d) => this.choosable(d, programDates);
         if (open(this.focusDate)) return this.focusDate;
         if (open(this.chosen)) return this.chosen;
-        if (this.today) for (let d = /** @type {DateText} */ (this.today); d <= this.to; d = plusDays(d, 1)) if (open(d)) return d;
+        // SHOW-640: a weekday a special day closes is no open day, so the search passes it.
+        if (this.today) for (let d = /** @type {DateText} */ (this.today); d <= this.to; d = plusDays(d, 1)) if (open(d) && isOpenOn(this.center, d)) return d;
         for (let d = this.from; d <= this.to; d = plusDays(d, 1)) if (open(d)) return d;
         return null;
     }
