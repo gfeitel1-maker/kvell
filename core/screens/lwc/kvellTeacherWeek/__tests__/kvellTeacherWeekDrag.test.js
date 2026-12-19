@@ -239,7 +239,7 @@ describe('dragging a usual block on a teacher\'s week', () => {
         await flush();
         expect([preview(el), saves.mock.calls.length]).toEqual([null, 0]);
         const ended = render(center({ usualBlocks: [{ id: 'old', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', effectiveFrom: '2026-11-01', effectiveUntil: '2026-12-04' }] }));
-        $(ended, '[data-nav="previous"]').click();
+        ended.barAction('previous');
         await flush();
         expect($$(ended, 'button[data-block-id]').length).toBe(0);
         expect($$(ended, '.seg_room').map((s) => s.tagName)).toEqual(['LI']);
@@ -318,7 +318,7 @@ describe('saving a move', () => {
         const later = { id: 'f1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00', effectiveFrom: NEXT_MONDAY, effectiveUntil: '2027-06-30' };
         const el = render(center({ usualBlocks: [later] }));
         const saves = listen(el, 'save');
-        $(el, '[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
         lay(el);
         await drag(el, 'f1', { dx: 120 });
@@ -431,7 +431,7 @@ describe('a block\'s Move… and Copy…', () => {
         expect([$(el, '.block-menu'), el.shadowRoot.activeElement, saves.mock.calls.length]).toEqual([null, block(el, 'm2'), 0]);
     });
 
-    test('TEACH-43 moving it to where it is sends nothing; a cover, Make inactive, another week or the block going elsewhere put the actions away', async () => {
+    test('TEACH-43 moving it to where it is sends nothing; a cover, Assign cover, another week or the block going elsewhere put the actions away', async () => {
         const el = render();
         const saves = listen(el, 'save');
         block(el, 'm1').click();
@@ -443,16 +443,17 @@ describe('a block\'s Move… and Copy…', () => {
         expect([saves.mock.calls.length, status(el), $(el, '.block-menu')]).toEqual([0, 'Nothing changed.', null]);
         block(el, 'm1').click();
         await flush();
-        $(el, '[data-action="inactive"]').click();
+        el.barAction('assign');
         await flush();
-        expect($(el, '.block-menu')).toBeNull();
-        $(el, '[data-action="inactive-no"]').click();
+        expect($(el, '[data-action="block-move"]')).toBeNull();
+        $(el, '[data-action="assign-cancel"]').click();
+        await flush();
         block(el, 'm1').click();
         await flush();
-        $(el, '[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
         expect($(el, '.block-menu')).toBeNull();
-        $(el, '[data-nav="this"]').click();
+        el.barAction('today');
         await flush();
         block(el, 'm3').click();
         await flush();

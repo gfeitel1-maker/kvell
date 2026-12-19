@@ -236,7 +236,7 @@ test('SHOW-184 a message\'s text is one height wherever it is written, and its f
     for (const [dir, cls] of tokens) expect([dir, cls]).toEqual([dir, 'kv-button kv-button_secondary kv-button_small kv-focus']);
 });
 
-test.each(['kvellRoomWeek'])('SHOW-741 %s has no head of its own: its week moves by the top bar\'s arrows (D218)', (dir) => {
+test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-741 %s has no head of its own: its week moves by the top bar\'s arrows (D218)', (dir) => {
     const { html } = screens.find((s) => s.dir === dir);
     expect(['data-nav=', 'week-head', 'data-action="back"', 'Previous week', 'This week', 'Next week'].filter((part) => html.includes(part))).toEqual([]);
 });

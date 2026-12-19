@@ -810,7 +810,7 @@ describe('a teacher\'s details', () => {
         expect(saved).toHaveBeenCalledTimes(1);
     });
 
-    test('TEACH-19 opened with a teacherId, that teacher is chosen, whether it comes before or after the records; once only', async () => {
+    test('SHOW-740 opened with a teacherId (the way back from their week), that teacher is chosen, whether it comes before or after the records; once only', async () => {
         const before = createElement('c-kvell-teachers', { is: KvellTeachers });
         before.teacherId = 't-ben';
         expect(before.teacherId).toBe('t-ben');

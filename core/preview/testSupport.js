@@ -29,8 +29,9 @@ export async function settle(turns = 6) {
     for (let i = 0; i < turns; i++) await flushTask();
 }
 
+/** A screen put on the page with its inputs, what it says to the top bar heard (watchBar). */
 export function mount(tag, is, props = {}) {
-    const el = createElement(tag, { is });
+    const el = watchBar(createElement(tag, { is }));
     Object.assign(el, props);
     document.body.appendChild(el);
     return el;

@@ -579,11 +579,12 @@ describe('Kvell app shell, home', () => {
         expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
     });
 
-    test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
+    test('SHOW-740 TEACH-663 the way back from a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="schedule"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-action="back"]').click();
         await flush();
         const teachers = el.shadowRoot.querySelector('c-kvell-teachers');
         expect(teachers.teacherId).toBe('t-ben');
@@ -599,7 +600,8 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
@@ -621,7 +623,8 @@ describe('Kvell app shell, home', () => {
         el.addEventListener('needdata', asked);
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-nav="next"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-nav="next"]').click();
         await flush();
         // Opening the week may first ask for today's records (SHOW-22); the week then asks for its own days.
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: '2026-12-14' });
@@ -642,7 +645,7 @@ describe('Kvell app shell, home', () => {
             await flush();
             expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
-        // A teacher's week settles Make inactive on the answer too (TEACH-20).
+        // A teacher's week, and their card beside it, settle their saves on the answer too (TEACH-664).
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
         el.saved = { token: 'teacher-1', ok: true, error: null };
@@ -819,7 +822,8 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
@@ -831,7 +835,8 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');

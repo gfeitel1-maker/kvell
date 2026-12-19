@@ -8,9 +8,9 @@
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                     <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
-                    <a lwc:if={view.schedule} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</a>
+                    <a lwc:if={weekLink} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</a>
                 </div>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                <button lwc:if={closable} class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                     aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
             </div>
             <p lwc:if={view.editor.summary} class="kv-error kv-error-summary" role="alert">{view.editor.summary}</p>
