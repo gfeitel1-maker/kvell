@@ -1204,6 +1204,10 @@ input[type='radio'] {
     gap: var(--kv-space-5);
     align-items: start;
 }
+/* The split's middle: never wider than its column, so a long line wraps instead of pushing the side panel off. */
+.kv-main {
+    min-width: 0;
+}
 /*
  * D218: a side panel with no card in it (nothing chosen, no tools or needs of its own) takes no room:
  * the list takes the width, and what the panel says (its status line) comes first, above the list.

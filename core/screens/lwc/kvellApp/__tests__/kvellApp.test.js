@@ -600,7 +600,8 @@ describe('Kvell app shell, home', () => {
         expect(leave.teacherId).toBe('t-ben');
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
         expect([leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'), record.querySelector('[data-field="teacherId"]').dataset.chosen]).toEqual(['true', 't-ben']);
-        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]').dataset.chosen).toBe('t-ben');
+        // D221: no list filter of its own; the top bar's search narrows the list.
+        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]')).toBeNull();
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen and it opens on the requests
@@ -681,7 +682,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         const week = el.shadowRoot.querySelector('c-kvell-room-week');
         for (let i = 0; i < 5; i++) {
-            week.shadowRoot.querySelector('[data-nav="next"]').click();
+            week.barAction('next'); // the top bar's forward arrow (D218)
             await flush();
             await flush();
         }
@@ -925,7 +926,7 @@ describe('Kvell app shell, home', () => {
         expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-34 D193 D194 no Today button: the date between big square arrows; on another day a "Back to today" mark after the forward arrow goes back, focus on the date', async () => {
+    test('SHOW-34 D193 D194 D222 the date between big square arrows; on another day the Today button after the forward arrow goes back, focus on the date', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
@@ -942,7 +943,7 @@ describe('Kvell app shell, home', () => {
         const said = el.shadowRoot.querySelector('.date-nav [aria-live="polite"]');
         expect([said.className, said.textContent]).toEqual(['sr', 'Tue, Dec 8, 2026']);
         const mark = nav(el, 'today');
-        expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, Boolean(mark.querySelector('.kv-icon_today'))]).toEqual(['Back to today', 'Back to today', true, true]);
+        expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, mark.textContent, mark.className]).toEqual(['Back to today', 'Back to today', true, 'Today', 'kv-button kv-button_secondary kv-focus today']);
         mark.click();
         await flush();
         expect([view(el).plan.date, nav(el, 'today'), el.shadowRoot.activeElement === date()]).toEqual([MONDAY, null, true]);
@@ -1155,14 +1156,14 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
             const host = testHost(el, data);
             await choose(el, 't-cara');
             await host.settle();
-            const heading = q(el, '.coverage-head c-kvell-heading');
+            const heading = q(el, '.screen-head c-kvell-heading');
             expect([
                 heading.ways,
                 heading.shadowRoot.querySelector('.line').className,
                 el.shadowRoot.querySelectorAll('[data-action="to-send"]').length,
-                Boolean(q(el, '.coverage-head [slot="ways"] [data-action="to-send"]')),
+                Boolean(q(el, '.screen-head [slot="ways"] [data-action="to-send"]')),
                 q(el, '.saved-line'),
-                q(el, '.coverage-head [slot="ways"] .day-status').textContent
+                q(el, '.screen-head [slot="ways"] .day-status').textContent
             ]).toEqual([true, 'line', 1, true, null, 'A message to Cara Float is ready to send.']);
         } finally {
             window.matchMedia = before;

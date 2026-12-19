@@ -22,7 +22,7 @@ afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
-describe('SHOW-149 the heading card: the screen\'s title, its day, the location, the search and Undo', () => {
+describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the screen\'s title, its day, the location, the search and Undo', () => {
     test('the title, the day where there is one, the search, and under the card the saved line: the frame\'s note with Undo only while it is offered (D194)', async () => {
         const el = render({ day: 'Mon, Dec 7, 2026', undoDisabled: 'false', undoTitle: 'Undo: Added a cover', note: 'Undone.' });
         expect([$(el, 'h1').textContent, $(el, '.day').textContent, $(el, '[data-action="undo"]'), Boolean($(el, 'section c-kvell-search')), $(el, 'section [data-note="frame"]'), $(el, '.line [data-note="frame"]').textContent])

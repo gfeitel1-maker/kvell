@@ -6,7 +6,6 @@
 .kv-main {
     display: grid;
     gap: var(--kv-space-4);
-    min-width: 0;
 }
 
 /* D223: the room's facts in the side panel, one to a line. */

@@ -5,7 +5,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 
 /**
- * The heading card at the top of every screen's right column on a wide screen (D151, SHOW-149): the
+ * Today's heading card on a wide screen (D151, SHOW-630), and the top bar of every other screen (`bar`, SHOW-740): the
  * screen's title (in the center's words where the list of screens uses them), its day where it has
  * one, the location shown with the way to another (SHOW-136),
  * anything the screen puts in it, and the one search (SHOW-65). Under it the saved line (D194): what

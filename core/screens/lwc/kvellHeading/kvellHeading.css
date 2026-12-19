@@ -1,8 +1,8 @@
 @import 'c/kvellStyles';
 
 /*
- * D151, SHOW-149: the heading card at the top of a screen's right column: the title, the day under it,
- * the location, then the search; the saved line under the card (D194).
+ * D151, SHOW-630: Today's heading card: the title, the day under it, the location, then the search; the
+ * saved line under the card (D194). As `bar` (D193, D218, SHOW-740) the top bar of every other screen.
  * It sits over the cards under it, so the search's matches and the list of locations open over them.
  */
 :host {

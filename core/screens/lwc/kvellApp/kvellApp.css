@@ -53,8 +53,8 @@
 }
 
 /*
- * D151, SHOW-149: wider than 900px there is no title row: the screen's middle and its right column
- * (headed by the screen's heading card) start on one line at the top, beside the rail.
+ * D151, D218: wider than 900px there is no title row: the top bar (SHOW-740), or Today's heading card,
+ * starts at the top, beside the rail, the screen under it.
  */
 .app_wide .main {
     display: block;

@@ -12,7 +12,7 @@
             <c-kvell-nav class="nav" items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
         </div>
         <main class={mainClass}>
-            <!-- Below 900px (D151): the title row over the screen; wider, each screen's heading card holds it (SHOW-149). -->
+            <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
             <header lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
@@ -53,14 +53,14 @@
                 </div>
             </template>
             <!-- D218, 900px and narrower: under the title row, the way back, the date between its arrows and the main actions. -->
-            <div lwc:if={showNarrowBar} class="view-bar screen-bar">
+            <div lwc:if={showNarrowBar} class="view-bar">
                 <button lwc:if={backLabel} class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                 <template lwc:if={barDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
                     <span class="date-shown" aria-live="polite">{barDates.label}</span>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                    <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" title={barDates.today} onclick={barToday}>Today</button>
+                    <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
                 </span>
                 </template>
                 <span lwc:if={hasBarActions} class="kv-actions bar-actions">
@@ -102,8 +102,8 @@
                             <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
                         </span>
                         <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                        <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                        <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" title="Back to today" onclick={backToToday}>Today</button>
+                        <!-- D194, D222: on another day, the Today button after the arrow goes back to today (its spoken name says where it goes and holds "today"). -->
+                        <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}>Today</button>
                     </span>
                     <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                     <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
@@ -114,7 +114,7 @@
                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
                 <span class="date-shown" aria-live="polite">{barDates.label}</span>
                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" title={barDates.today} onclick={barToday}>Today</button>
+                <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
             </span>
                     </template>
                     <!-- D218: the screen's main actions, the shared buttons, at most one solid (kvellBar). -->
@@ -150,8 +150,8 @@
                                     <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
                                 </span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                                <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" title="Back to today" onclick={backToToday}>Today</button>
+                                <!-- D194, D222: on another day, the Today button after the arrow goes back to today (its spoken name says where it goes and holds "today"). -->
+                                <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label="Back to today" title="Back to today" onclick={backToToday}>Today</button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>

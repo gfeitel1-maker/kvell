@@ -27,14 +27,15 @@ const VIEWS = [
 ];
 // A phone (D94): below 600px wide the frame becomes a top bar with a menu (SHOW-68).
 const PHONE = '(max-width: 599.98px)';
-// D151: 900px and narrower the title row stays over the screen; wider, each screen's heading card holds it (SHOW-149).
+// D151: 900px and narrower the title row stays over the screen; wider, the top bar holds it (D218, SHOW-740).
 const NARROW = '(max-width: 900px)';
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
- * of every page (D72), and the screen itself. Wider than 900px each screen's right column opens with
- * its heading card (kvellHeading: the title and day, the location, the search and Undo, D151,
- * SHOW-149), given to the screen in its `head` slot; 900px and narrower the title row sits over the
+ * of every page (D72), and the screen itself. Wider than 900px every screen but Today opens under the
+ * frame's one top bar (kvellHeading as a `bar`: the way back, the title, the dates, the screen's main
+ * actions, the location, the search and Undo, D218, SHOW-740), and Today keeps its heading card in its
+ * `head` slot (SHOW-630); 900px and narrower the title row sits over the
  * screen (SHOW-143), and on a phone it is the top bar (SHOW-68). Whatever holds
  * the records sits outside it and answers its events, so the same frame runs in Salesforce
  * (kvellSalesforceApp) and in the local preview.
@@ -249,7 +250,7 @@ export default class KvellApp extends LightningElement {
         else /** @type {SearchBox} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-search.search')).focusInput();
     }
 
-    // ---------- the heading card (D151, SHOW-149) ----------
+    // ---------- the top bar and Today's heading card (D218, SHOW-740, SHOW-630) ----------
 
     get appClass() {
         return `app${this.wide ? ' app_wide' : ''}`;
@@ -297,7 +298,11 @@ export default class KvellApp extends LightningElement {
     /** @param {CustomEvent<import('c/kvellBar').Bar>} event */
     takeBar(event) {
         event.stopPropagation();
-        this.screenBar = { ...event.detail, screen: this.screen };
+        const bar = { ...event.detail, screen: this.screen };
+        // Said as the screen is drawn (its renderedCallback), when a change to the frame would be lost: taken just after.
+        Promise.resolve().then(() => {
+            this.screenBar = bar;
+        });
     }
 
     get shownBar() {
@@ -406,12 +411,21 @@ export default class KvellApp extends LightningElement {
      */
     focusBarAction(event) {
         event.stopPropagation();
-        const { key } = event.detail;
-        // After the bar is drawn again with what the screen just said (its render is queued first).
-        Promise.resolve().then(() => {
-            // The template is this component's shadow root; a button found is focusable (the casts).
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-bar="${key}"]`))?.focus();
-        });
+        // Once the bar shows it: now, if it is already there, else when the bar is drawn again with what the screen just said.
+        this.barFocusKey = event.detail.key;
+        Promise.resolve().then(() => this.focusBarNow());
+    }
+
+    /** @type {string | null} the action in the bar to focus once it shows */
+    barFocusKey = null;
+
+    focusBarNow() {
+        if (!this.barFocusKey) return;
+        // The template is this component's shadow root; a button found is focusable (the casts).
+        const button = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`[data-bar="${this.barFocusKey}"]`));
+        if (!button) return;
+        this.barFocusKey = null;
+        button.focus();
     }
 
     barPrevious() {
@@ -1761,6 +1775,7 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        this.focusBarNow();
         if (this.focusMonth) {
             this.focusMonth = false;
             // The template is this component's shadow root; the month is drawn while open (the cast).

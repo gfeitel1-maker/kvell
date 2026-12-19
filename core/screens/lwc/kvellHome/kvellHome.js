@@ -54,7 +54,7 @@ export default class KvellHome extends LightningElement {
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
     @api phone = false;
-    @api framed = false; // D151: the frame's heading card heads the page (SHOW-149)
+    @api framed = false; // D151: the frame's heading card heads the page (SHOW-630)
     /** @type {unknown} passed on to the stand-in, which reads it */
     @api saved;
     /** @type {unknown[]} */
