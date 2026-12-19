@@ -837,7 +837,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * ROOMS-710 (D210): a room's heading on the usual-rooms board opens its details, as its row does.
+     * ROOMS-712 (D210): a room's heading on the usual-rooms board opens its details, as its row does.
      * @param {CustomEvent<{ roomId: Id }>} event
      */
     openBoardRoom(event) {

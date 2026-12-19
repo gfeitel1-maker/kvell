@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { flush, listen, changes, resetPage, withCard } from 'kvell-test/testSupport';
 
 // D197, R45: a usual schedule over several weeks (TEACH-68, TEACH-69). Every name is invented.
 // The center repeats over 2 weeks; Mon, Dec 7 (today) is in week 1. Cara is on shift every week, in Toddlers
@@ -26,8 +26,8 @@ function render(data) {
     document.body.appendChild(el);
     return el;
 }
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const $ = (el, selector) => withCard(el).$(selector);
+const $$ = (el, selector) => withCard(el).$$(selector);
 const tuesday = (el) => [...$(el, '.day[data-day="2"]').querySelectorAll('.block')].map((li) => [li.querySelector('.block-what').textContent, li.querySelector('.block-note')?.textContent ?? '']);
 
 async function choose(el, id) {
@@ -53,7 +53,7 @@ describe('TEACH-68 R45 the usual schedule one week of the cycle at a time', () =
         $(el, '[data-weeks] [role="tablist"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
         await flush();
         expect(tuesday(el)).toEqual([['Toddlers', 'Week 1']]);
-        expect(el.shadowRoot.activeElement?.dataset.week).toBe('1');
+        expect(withCard(el).focused()?.dataset.week).toBe('1');
         // Monday's every-week block is in each week.
         expect($(el, '.day[data-day="1"]').textContent).toContain('On shift');
     });
