@@ -50,7 +50,7 @@ const HELD = {
  * HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change").
  * @type {Record<string, string>}
  */
-const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was' };
+const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was', room: 'a cover in their room' };
 
 /**
  * What a kind of Kvell's drafts is about. A missing kind, or one Kvell doesn't know whatever its name
