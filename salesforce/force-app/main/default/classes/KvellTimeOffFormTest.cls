@@ -29,7 +29,9 @@ private class KvellTimeOffFormTest {
     private static User guest(List<String> formFields) {
         User u = minimumUser();
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + Crypto.getRandomInteger().toString().replace('-', 'n'), Label = 'Kvell form test');
+            // Named and labelled anew each time: a test may make more than one guest.
+            String mark = Crypto.getRandomInteger().toString().replace('-', 'n');
+            PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + mark, Label = 'Kvell form test ' + mark);
             insert form;
             // Salesforce makes reading a kind of record depend on reading the kind it belongs to (a request, its location).
             insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Center__c', PermissionsRead = true);
@@ -140,8 +142,10 @@ private class KvellTimeOffFormTest {
             Assert.isNull(requests[i].Teacher__c, requests[i].From__c + ' is saved with no teacher, so Time off shows it unmatched');
             Assert.areEqual('Form', requests[i].Source__c);
         }
-        Assert.areEqual(new Set<String>{ 'outcome', 'errors' }, ((Map<String, Object>) JSON.deserializeUntyped(known)).keySet(),
-            'the answer carries an outcome and field errors, nothing read from the org');
+        Map<String, Object> told = (Map<String, Object>) JSON.deserializeUntyped(known);
+        Assert.areEqual(new Set<String>{ 'outcome', 'errors', 'message' }, told.keySet(),
+            'the answer carries an outcome, field errors and a refusal\'s words (FORM-23), nothing read from the org');
+        Assert.isNull(told.get('message'), 'a request that goes has no refusal\'s words');
     }
 
     // FORM-4
