@@ -8,6 +8,9 @@
 // until the page is reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
+//
+// Built as the public trial site (D202, cloudflare/trial), TRIAL is true: the picker stays, and every
+// tool for builders (?screen=, ?form=, ?other=, the load time, the "until reload" notes) is left out.
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
@@ -23,10 +26,11 @@ import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
+import { TRIAL } from './trial';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
-const PEOPLE = { [ME]: 'You (preview)', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
+const PEOPLE = { [ME]: TRIAL ? 'You' : 'You (preview)', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
@@ -42,7 +46,7 @@ try {
 }
 const places = several ? exampleLocations(DEMO_DATE) : null;
 const data = several ? places[0].data : exampleCenter(key);
-const alone = new URLSearchParams(location.search).get('screen') === 'year';
+const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
 if (alone) {
@@ -99,7 +103,7 @@ function listen() {
     });
     app.addEventListener('needdata', (e) => {
         // The synthetic center's usual weeks cover every date already.
-        status.textContent = `Showing ${e.detail.date}.`;
+        if (!TRIAL) status.textContent = `Showing ${e.detail.date}.`;
     });
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
@@ -127,9 +131,10 @@ function listen() {
         // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens; a refusal
         // with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
         const refusal = result.message || 'Something went wrong. Please try again.';
+        const untilReload = TRIAL ? '' : ' (until reload)';
         const said = change.type === 'undo'
-            ? (result.ok ? `${result.said} (until reload)` : `Not undone: ${refusal}`)
-            : (result.ok ? 'Saved (until reload).' : `Not saved: ${refusal}`);
+            ? (result.ok ? `${result.said}${untilReload}` : `Not undone: ${refusal}`)
+            : (result.ok ? `Saved${untilReload}.` : `Not saved: ${refusal}`);
         status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
         // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
         // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
@@ -155,7 +160,7 @@ function showLocation(id) {
 }
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
-if (new URLSearchParams(location.search).has('form')) {
+if (!TRIAL && new URLSearchParams(location.search).has('form')) {
     document.querySelector('header p').textContent = "The teacher's time-off form, as a teacher sees it from the link. Nothing is sent.";
     const form = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
     form.today = DEMO_DATE;
@@ -165,15 +170,18 @@ if (new URLSearchParams(location.search).has('form')) {
 } else {
     document.getElementById('app').appendChild(app);
     // How long the chosen center took to build and show, for checking the large one (D95).
-    requestAnimationFrame(() => {
-        window.kvellPreviewLoadMs = Math.round(performance.now() - started);
-    });
+    if (!TRIAL) {
+        requestAnimationFrame(() => {
+            window.kvellPreviewLoadMs = Math.round(performance.now() - started);
+        });
+    }
 }
 
 /** The banner's line about the center, and a picker that reloads the preview with another one. */
 function showPicker(chosen) {
     const header = document.querySelector('header');
-    header.querySelector('p').textContent = `${several ? 'Three locations: a small center, one of split shifts, and one just added.' : EXAMPLE_CENTERS[chosen].about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
+    const about = several ? 'Three locations: a small center, one of split shifts, and one just added.' : EXAMPLE_CENTERS[chosen].about;
+    header.querySelector('p').textContent = TRIAL ? `${about} Opens on Monday 7 December 2026.` : `${about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
     const style = document.createElement('style');
     style.textContent = `.picker { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 .picker select { font: inherit; padding: 4px 8px; border: 1px solid #dcd9d2; border-radius: 8px; background: #ffffff; color: #2b2a27; }
@@ -196,7 +204,7 @@ function showPicker(chosen) {
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the
 // page opens, through the same door, so the notice for changes made elsewhere (D93) can be seen.
-if (new URLSearchParams(window.location.search).get('other')) {
+if (!TRIAL && new URLSearchParams(window.location.search).get('other')) {
     setTimeout(() => {
         const held = center.data();
         const free = held.teachers.filter((t) => t.role === 'float').slice(0, 2);
