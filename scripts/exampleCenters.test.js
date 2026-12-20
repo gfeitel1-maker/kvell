@@ -40,7 +40,7 @@ describe('the example centers', () => {
         expect(centerKey('toString')).toBe('demo');
         expect(exampleCenter('demo')).toEqual(demoCenter());
         expect(exampleCenter()).toEqual(demoCenter());
-        for (const key of KEYS) expect(EXAMPLE_CENTERS[key].label && EXAMPLE_CENTERS[key].about).toBeTruthy();
+        for (const key of KEYS) expect(EXAMPLE_CENTERS[key].label).toBeTruthy();
     });
 
     test.each(KEYS)('DATA-20 %s is invented: made-up names, unreachable addresses, marked synthetic', (key) => {
@@ -57,14 +57,6 @@ describe('the example centers', () => {
         // The invented surnames aren't the demo center's, so the centers don't share people by accident.
         expect(SURNAMES.filter((s) => LAST.includes(s))).toEqual([]);
         expect(personName(0)).toBe('Ari Acornvale');
-    });
-
-    test.each(KEYS)('the banner\'s counts for %s match its data (rooms, teachers)', (key) => {
-        const { about } = EXAMPLE_CENTERS[key];
-        const data = exampleCenter(key);
-        const said = (noun) => Number(about.match(new RegExp(`(\\d+) ${noun}\\b`))?.[1] ?? NaN);
-        if (/\d+ rooms/.test(about)) expect([key, said('rooms')]).toEqual([key, data.rooms.length]);
-        if (/\d+ teachers/.test(about)) expect([key, said('teachers')]).toEqual([key, data.teachers.length]);
     });
 
     test('the same input gives the same center', () => {

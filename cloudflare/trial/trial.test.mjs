@@ -55,14 +55,14 @@ test('CLOUD-581 the trial site keeps nothing: no storage in the browser, and no 
     assert.equal(wrangler.preview_urls, false);
 });
 
-test('CLOUD-582 the trial site has none of the preview\'s tools for builders, and no line saying it is a trial or a preview', () => {
-    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", '(until reload)', 'You (preview)', 'Invented, no Salesforce', 'Preview only', 'sendRequest = (']) {
+test('CLOUD-582 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
+    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'sendRequest = (']) {
         assert.ok(!code.includes(tool), tool);
     }
-    // What stays: the picker of example centers, and the line about the one shown.
+    // What stays: the picker of example centers.
     assert.ok(code.includes("'Example center'"));
-    assert.ok(code.includes('Opens on Monday 7 December 2026.'));
-    assert.match(page, /<title>Kvell<\/title>/);
-    assert.match(page, /<h1>Kvell<\/h1>/);
-    assert.doesNotMatch(page, /preview|trial|made.up|invented/i);
+    // The title says it is a preview, and nothing else on the page describes it: the header holds the title alone.
+    assert.match(page, /<title>Kvell Preview<\/title>/);
+    assert.match(page, /<header>\s*<h1>Kvell \(preview\)<\/h1>\s*<\/header>/);
+    assert.doesNotMatch(page.replace(/<title>Kvell Preview<\/title>|<h1>Kvell \(preview\)<\/h1>/g, ''), /preview|trial|made.up|invented|synthetic|salesforce|reload/i);
 });
