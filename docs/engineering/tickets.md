@@ -236,3 +236,39 @@ Written as each phase starts:
   analyses a date); deriving it from the first is not safe (meetings change the usual blocks). The
   remaining time is in preparing the day and placing each teacher, which T7's typed records address.
 
+## Phase 4. Rust domain types, JavaScript ways only at the edges
+
+### T7. The JavaScript-style reading audited; the first internal state typed
+
+- **Issue:** the review asked which of the engine's JavaScript-style ways (loose values, fields looked
+  up by name, truthiness, missing versus null, JavaScript numbers and sorting, text standing for a fixed
+  set of states) are needed and which are only convenient, and for typed values inside the engine.
+- **Why it matters:** loose values inside the engine let mistakes through that types would stop, and
+  reading the same field again on every question costs time.
+- **Decision:** the full read is written down in `docs/engineering/rust-audit.md`. Its finding: most of
+  the JavaScript-style reading is needed, because saved records really arrive loose (Salesforce writes
+  blank text, numbers come as text, lists are stored as one text field, old repeats are still saved)
+  and every part must answer every record the same. What isn't needed is doing that reading over and
+  over inside the planner. The way forward is to read each record once, at the edge, into typed values
+  built by the same readers, keeping the original value wherever an answer, an error message or a sort
+  order depends on it. The audit lists the steps in order, each one small, and the traps where a typed
+  version would change answers: errors must still come in the same order, rooms and special programs
+  share one set of ids, and some keys join ids whose text is the same. Serde stays out of the shipped
+  engine: it would need custom code for every JavaScript reading and would only add size.
+  This ticket takes step 1: the place in a teacher's day (`Segment.place`) was a text standing for a
+  fixed set of states, read back by matching text; it is now the engine's existing `WhereKind` enum,
+  written as its name only in the answer. The hours wording now says the plan's order is used, not
+  the order sent.
+- **Files:** `core/engine/rules/src/plan.rs`, `cover.rs`, `hours.rs` (a comment),
+  `docs/engineering/rust-audit.md` (new), the rebuilt `kvellRules.resource`.
+- **Tests added:** none new. The change is internal, and the case files and the random comparison pin
+  every answer that reads it (the coverage panel's facts and the stand-in pieces).
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass; the random comparison finds no
+  difference on its 3,000 centers; the case files pass (807).
+- **Performance effect:** none measurable; the WebAssembly is 76 bytes smaller.
+- **Remaining risks:** the larger typed steps (times, blocks, absences, teachers and rooms, and the
+  split of `prepare` into a date-free part and a per-date part) are written down but not done here;
+  each is its own change behind the same checks. One small difference is noted but not changed: the
+  weeks field trims a few unusual space characters differently from the rest of the engine (Q12); no
+  real record is known to hold one, and changing it would change answers.
+

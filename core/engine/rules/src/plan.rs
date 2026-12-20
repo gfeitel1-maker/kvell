@@ -199,7 +199,8 @@ impl Whereabouts {
 /// One stretch of a teacher's day (a plan's `segments`).
 #[derive(Clone, Debug)]
 pub struct Segment {
-    pub place: &'static str,
+    /// Where they are: a finite state inside the rules, written as its name only in the answer (T7).
+    pub place: WhereKind,
     pub start: i32,
     pub end: i32,
     pub room_id: Option<Value>,
@@ -2940,7 +2941,7 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
         .map(|(f, t)| {
             let p = &slots[f];
             Segment {
-                place: p.kind.name(),
+                place: p.kind.clone(),
                 start: f as i32 * SLOT_MINUTES,
                 end: t as i32 * SLOT_MINUTES,
                 room_id: p.place_id.truthy().then(|| p.place_id.clone()),
@@ -2959,7 +2960,7 @@ fn segments_of(slots: &[Whereabouts]) -> Vec<Segment> {
 
 fn segment_value(seg: &Segment) -> Value {
     let mut fields = vec![
-        ("place", s(seg.place)),
+        ("place", s(seg.place.name())),
         ("start", Value::from(to_time(seg.start))),
         ("end", Value::from(to_time(seg.end))),
     ];

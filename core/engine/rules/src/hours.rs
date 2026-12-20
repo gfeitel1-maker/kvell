@@ -24,7 +24,7 @@ fn worked(w: &Whereabouts) -> bool {
 
 /// R60: `[{ teacherId, worked, break, timeOut: [{ absenceId, minutes }], usual, beyond, asNeeded, breakLost,
 /// breakLostMinutes, breakLostTo }]`, in minutes, one for each person with any of them that day, in the
-/// records' order.
+/// plan's order of teachers (by id, then by the whole record: `sort_records`), not the order sent.
 /// - worked: every minute worked, as the day stands.
 /// - break: the minutes of a break they take. A break a scheduled duty takes, in whole or in part (a cover,
 ///   R10, or a meeting, R44), is worked; the day is marked `breakLost`, with the break minutes taken
