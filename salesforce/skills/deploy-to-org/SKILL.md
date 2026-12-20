@@ -177,6 +177,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.
 
+For a center's security settings (form links, email addresses, overseers) step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
+
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 
 Things an org refused that local checks missed, now guarded by `salesforce/metadata.test.js`:

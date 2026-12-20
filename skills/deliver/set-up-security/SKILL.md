@@ -1,0 +1,208 @@
+---
+name: set-up-security
+description: Set up a center's Kvell security settings, one confirmed change at a time - the teacher form's private link, each location's own Kvell email address, and who oversees every location - on Salesforce or Cloudflare, then check them and replace them later. Use after Kvell is deployed for a center (deploy-to-org or put-kvell-on-cloudflare), when a center turns the form or forwarded mail on, or when a link, an address or an overseer has to be replaced.
+---
+
+# Set up Kvell's security settings for a center
+
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+What these settings protect, and why, is `docs/SECURITY.md`. The statements they serve: FORM-25 to
+FORM-28 (the form's private link), ACCESS-49 to ACCESS-51 (each location's own email address, and
+mail from anyone else), CLOUD-4 and CLOUD-8 (overseers named by email), CLOUD-551 and CLOUD-552 (the
+form key on Cloudflare). This skill strings together the steps already written in
+[deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) (steps 4, 4a and 7) and
+[put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md) (steps 6, 7
+and "The teacher form"); where they say more, they win.
+
+## How to read the steps
+
+- **[agent]** the agent runs it, with a shell and the `sf` or `wrangler` command line.
+- **[person]** only a person can do it: a sign-in, a Setup screen with no command, or choosing who
+  gets access. The agent says exactly what to click and what the screen should show, then waits.
+- **Every [agent] step that changes anything is asked first, one setting at a time.** Show the person
+  exactly what will change (which org or account, which location, which setting, from what to what),
+  and wait for their own yes to that setting. A yes to one setting is not a yes to the next.
+  Reads change nothing and need no yes.
+- Putting a public form online, and who may oversee, are the center's decisions (and, for the
+  builders' own org, the project's owner's too). The agent never decides them.
+
+## Rules for this skill
+
+1. **No secret is written down.** A form key, a full Kvell email address or a token never goes in a
+   file, a commit, a chat message, a ticket, or a URL that the agent's own log keeps. A key the
+   agent makes stays in a shell variable and goes straight to the platform; the agent never prints
+   it. The person keeps the form link in the center's password manager.
+2. **Name the org or account every time.** Every `sf` command carries `--target-org <alias>` (the
+   center's org, as its person logged it in; `kvell` only for the builders' own). Every `wrangler`
+   command starts with `CLOUDFLARE_ACCOUNT_ID=<id>`. Never the command line's default.
+3. **One job at a time on an org.** Before the first `sf` command, ask whoever runs that org's jobs
+   (deploys, test runs, imports) whether one is running, and wait until none is. The `sf data`
+   and `sf apex run` commands here are single calls that answer at once; they have no `--async`.
+   Never put them in a loop; between reads that check whether something took effect, wait at least
+   5 minutes, as deploy-to-org does for its jobs.
+4. **Example data only.** Location names such as `Maple` and `Birch`, addresses ending in
+   `example.invalid`. Never a real center, person or address in this repository.
+5. **Kvell's own records change through Kvell.** A location's Kvell email address is typed in Kvell's
+   Setup (so its history keeps it), never written with `sf data update`.
+
+## 1. Read the state first [agent]
+
+Nothing changes in this section. Report what it found, in a short list, before step 2.
+
+On Salesforce (`<alias>` is the center's org):
+
+1. `sf org display --target-org <alias>`: the org is the center's (its username and instance), not
+   another. If it isn't, stop.
+2. Locations: `sf data query --target-org <alias> --query "SELECT Id, Name FROM Kvell_Center__c ORDER BY Name"`.
+3. Which already have an email address, without printing it:
+   `sf data query --target-org <alias> --query "SELECT Id, Name FROM Kvell_Center__c WHERE Kvell_Email__c != null"`.
+4. Which already have a form link, without the key:
+   `sf data query --target-org <alias> --query "SELECT Name, Location__c FROM Kvell_Form_Link__c"`.
+   Never select `Key__c`.
+5. The email service's addresses:
+   `sf data query --target-org <alias> --query "SELECT LocalPart, IsActive, RunAsUserId FROM EmailServicesAddress WHERE Function.FunctionName = 'Kvell_Requests'"`.
+   (`LocalPart` is the short name only; the random part that keeps the address secret is not selected.)
+6. Who oversees, by name only:
+   `sf data query --target-org <alias> --query "SELECT Assignee.Name FROM PermissionSetAssignment WHERE PermissionSet.Name = 'Kvell_Overseer'"`.
+7. Whether the form's site exists, and is on:
+   `sf data query --target-org <alias> --query "SELECT Name, Status FROM Site WHERE Name = 'Kvell_Time_Off'"`.
+
+On Cloudflare (in `cloudflare/`, `<id>` from `npx wrangler whoami`, which must name the center's
+account):
+
+8. `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list`: lists the secrets' names only (never their
+   values). Note whether `KVELL_FORM_KEY` and `KVELL_OVERSEERS` are there. The overseers' emails
+   can't be read back from Cloudflare: ask the center's person who they set.
+
+## 2. Who oversees [person decides, agent sets]
+
+1. **[person]** The center names the overseers: each one's own email, in full. Never `everyone`,
+   `*`, or a domain such as `@example.org` (CLOUD-8: that makes nobody an overseer).
+2. **Salesforce [agent, after a yes for each person]:** show "give Kvell Overseer to <name>
+   (<username>) in org <alias>", wait for the yes, then
+   `sf org assign permset --name Kvell_Overseer --on-behalf-of <their username> --target-org <alias>`.
+   Removing someone is a person's step: Setup, Users, the person, Permission Set Assignments, Edit
+   Assignments, move Kvell Overseer out, Save.
+3. **Cloudflare [agent, after a yes]:** show the full list that will replace the current one
+   ("KVELL_OVERSEERS on account <id> becomes: a@example.invalid, b@example.invalid"), wait for the
+   yes, then in `cloudflare/`:
+   `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`.
+   The list isn't a secret, but it is kept only in Cloudflare, never in a file.
+
+## 3. Each location's own email address (Salesforce only)
+
+Only for locations that take forwarded requests. The service `Kvell_Requests` arrives with the
+deploy; its addresses don't.
+
+1. **[agent] Can the command line make an address in this org?** A read:
+   `sf sobject describe --sobject EmailServicesAddress --target-org <alias> --json`. Look at the
+   object's `createable` and, under `fields`, `createable` for `LocalPart`, `FunctionId`,
+   `RunAsUserId` and `IsActive`. If any is `false`, or the command fails, step 3 is the person's
+   (deploy-to-org step 4a, sub-steps 1 to 5); skip to step 4.
+2. **[person]** Name the Context User: someone who holds Kvell Admin and, with more than one
+   location, Kvell Overseer (deploy-to-org 4a, sub-step 4, says why).
+3. **[agent, after a yes for each location]** Find the service and the user:
+   `sf data query --target-org <alias> --query "SELECT Id FROM EmailServicesFunction WHERE FunctionName = 'Kvell_Requests'"` and
+   `sf data query --target-org <alias> --query "SELECT Id FROM User WHERE Username = '<context user>'"`.
+   Show "make a new active address `maple@…` for service Kvell_Requests in org <alias>, running as
+   <name>", wait for the yes, then
+   `sf data create record --target-org <alias> --sobject EmailServicesAddress --values "LocalPart=maple FunctionId=<service id> RunAsUserId=<user id> IsActive=true"`.
+   Deploy-to-org step 4a was written for a person; until the project's owner has seen this command
+   work in a real org, an agent uses it only on the owner's yes, and otherwise hands over 4a.
+4. **[person] Type it into Kvell.** The person copies the full address (Setup, Email Services,
+   Kvell_Requests, under Email Addresses, ending in `apex.salesforce.com`), opens Kvell with that
+   location open, **Setup**, **The center**, **Kvell's email address**, pastes it and saves. Until
+   then mail to it is dropped. The agent never sees or types the full address. Give it to that
+   location's admins only.
+5. **[agent] Check, a read:** step 1.3's query lists the location.
+
+## 4. The teacher form's private link
+
+Only when the center asks for the form, and only after the steps in deploy-to-org step 7 (1 to 3,
+the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
+
+**On Salesforce**, one link per location (FORM-25):
+
+1. **[agent, after a yes for each location]** Show "make a new form key for <location> (<Id>) in
+   org <alias>; any old link for it stops at once", wait for the yes. Then let Kvell make the key
+   itself (FORM-27: Salesforce makes it, it never passes through the agent, and the location's
+   history notes the change): write a file in your scratchpad, `replace-link.apex`, holding only
+   `KvellFormLink.replaceLink('<location Id>');` (no `System.debug`), and run
+   `sf apex run --target-org <alias> --file <that file> --json > /dev/null && echo done`, so nothing
+   it answers reaches the log. The running user must be a Kvell admin who can open that location.
+   Delete the file after.
+2. **[person] Keep the link.** In Setup, Custom Settings, Kvell Form Link, **Manage**: the
+   location's line holds the key. The link is the site's Default Web Address, then `?key=` and that
+   key (deploy-to-org step 7, sub-step 5). The person saves it in the center's password manager and
+   shares it with that location's staff only.
+3. **[person] Turn the site on**, if not already: deploy-to-org step 7, sub-step 5.
+
+**On Cloudflare**, one key for the center (CLOUD-551):
+
+4. **[agent, after a yes]** Show "set KVELL_FORM_KEY on account <id>; any old form link stops at
+   once", wait for the yes. On a Mac, where the person sits at the same computer, in `cloudflare/`:
+   `KEY=$(openssl rand -hex 32); printf '%s' "$KEY" | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_FORM_KEY && printf '%s' "$KEY" | pbcopy; unset KEY`.
+   The key goes to Cloudflare and to the clipboard, and nowhere the agent's log shows. Anywhere else,
+   this step is the person's: they run put-kvell-on-cloudflare step 0's line in their own terminal.
+5. **[person] Keep the key.** Paste it at once into the center's password manager, then copy
+   something else so the clipboard no longer holds it. The link is `<address>/form/<the key>`.
+6. **[person] Let the form's addresses past Access.** Cloudflare documents this on the dashboard
+   (Zero Trust, Access controls, Applications, the Kvell application, Destinations, Public path
+   overrides): put-kvell-on-cloudflare, "The teacher form", step B. It needs the key typed in, so
+   it stays the person's. An API call for it is not given here: it would need an API token, and
+   no Kvell step has used Access's API yet.
+7. **[person] Turn each location's form on** in Kvell: Setup, The center, "Teachers can send
+   requests on the form page", Save (put-kvell-on-cloudflare step A; on Salesforce FORM-24's box).
+
+## 5. Check it
+
+Report each check as passed, failed, or not run (and why). A check not run is never a pass.
+
+1. **The form shows nothing without the key [agent].**
+   Salesforce: `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site address>/timeoff'` and
+   `curl -s 'https://<site address>/timeoff' | grep -c 'Ask for time off'`, which must print `0`.
+   Cloudflare: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' '<address>/form'` says `302`
+   and a `cloudflareaccess.com` address; the same for `<address>/form/wrong-key-for-testing-0000000000000000`.
+2. **The form opens with the key [person].** In their own terminal, so the key stays out of the
+   agent's log: `read -rs KEY; curl -s "<the link without the key>$KEY" | grep -c 'Ask for time off'; unset KEY`
+   (Salesforce: the link ends in `?key=`; Cloudflare: in `/form/`), pasting the key from the
+   password manager. It must print `1` or more. Then open the link in a private window and send one
+   request from `test@example.invalid`: "Thanks, your request was sent.", and Time off shows it
+   under New, from the teacher form. Set it aside.
+3. **Mail is routed to its location [person sends, agent reads].** An admin of one location
+   forwards an invented email ("Out tomorrow, sick") from the address on their Salesforce user to
+   that location's Kvell address. After at least 5 minutes, the agent reads
+   `sf data query --target-org <alias> --query "SELECT Center__r.Name, Source__c, CreatedDate FROM Kvell_Request__c ORDER BY CreatedDate DESC LIMIT 1"`:
+   the newest request is at that location. The person also sees it on Time off under New, "Forwarded
+   by email". With two locations, mail to Birch's address from an admin who can open only Maple
+   saves nothing (ACCESS-51): it shows as "Suspicious mail" in the support log.
+4. **The overseers are named emails [agent].** Salesforce: step 1.6 lists only the people the center
+   named. Cloudflare: the list set in section 2 holds only full addresses (no `*`, `everyone` or
+   `@domain`), and the Worker's log has no "KVELL_OVERSEERS must list admins' emails"
+   (`CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` for a minute while an overseer opens Kvell;
+   it prints requests, not secrets). An overseer signing in sees every location.
+5. **The security scanners [agent].** From the kvell folder:
+   `python3 ~/.claude/skills/security-architect/scripts/scan_salesforce.py .` and
+   `python3 ~/.claude/skills/security-architect/scripts/scan_web.py .`. Each finding is fixed or has
+   a recorded decision (in `docs/SECURITY.md`, or the pull request that accepted it). These scanners
+   live in the project owner's own setup, not in this repository; whoever takes Kvell over may not
+   have them. If `~/.claude/skills/security-architect/scripts/` isn't there, skip this check and say
+   it was skipped and why.
+
+## 6. Replacing them later
+
+Replace a setting when it reached someone it shouldn't (a link shared beyond staff, a log or a shared
+computer that showed it, someone who left). Each is asked first, as above.
+
+- **The form link.** Salesforce: section 4, step 1 again for that location; the old link stops at
+  once; give staff the new one. Cloudflare: section 4, steps 4 and 5 again, then replace the two form
+  paths in Access with the new key's (put-kvell-on-cloudflare, "Replacing the link"), then give
+  teachers the new link.
+- **A location's email address.** Make a new one (section 3, steps 3 and 4), tell that location's
+  admins, then **[person]** turn the old one off: Setup, Email Services, Kvell_Requests, **Edit** on
+  the old address, untick **Active**, **Save** (deploy-to-org 4a, sub-step 5b). Mail to the old
+  address stops at once.
+- **Overseers.** Section 2 again. On Cloudflare the new list replaces the whole old one, so show
+  the person the full new list before the yes. On Salesforce, removing someone is the person's step
+  in section 2.
