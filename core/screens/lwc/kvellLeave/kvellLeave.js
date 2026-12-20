@@ -543,7 +543,7 @@ export default class KvellLeave extends LightningElement {
     /** What a refusal just answered put on a status line (SHOW-134), or null. */
     answerSaid = /** @type {string | null} */ (null);
 
-    /** @param {Answer | undefined} value */
+    /** @param {Answer | null | undefined} value */
     hearSaved(value) {
         this._saved = value;
         if (undid(value) && this.note?.text.startsWith('Saved: ')) this.note = null; // SHOW-134: an Undo makes "Saved: …" stale

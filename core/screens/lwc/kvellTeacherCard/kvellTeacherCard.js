@@ -353,7 +353,6 @@ export default class KvellTeacherCard extends LightningElement {
     /** What a refusal just answered put on the status line (SHOW-134), or null. */
     answerSaid = /** @type {string | null} */ (null);
 
-
     /**
      * The teacher (or block) open under `key`, as the records hold it now, in its editor's shape.
      * @param {string} key
