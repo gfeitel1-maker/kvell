@@ -89,13 +89,21 @@ export function hourMarks(range) {
 }
 
 /**
+ * The rooms and special programs under at some time in a day's plan: what the day's "under" counts (D83).
+ * @param {Plan} plan
+ */
+export function placesUnder(plan) {
+    return plan.rooms.filter((r) => r.under.length > 0);
+}
+
+/**
  * What happened today across the center, for the summary above the grid. Teachers absent counts only
  * those scheduled to work today; teachers covering counts those in a room by a cover at some point.
  * @param {Plan} plan
  */
 export function daySummary(plan) {
     return {
-        roomsUnder: plan.rooms.filter((r) => r.under.length > 0).length,
+        roomsUnder: placesUnder(plan).length,
         // R33: a special program is never counted for leads.
         roomsNoLead: plan.rooms.filter((r) => r.kind !== 'program' && r.noLead.length > 0).length,
         roomsUnknown: plan.rooms.filter((r) => r.required.some((q) => q.need === null)).length,

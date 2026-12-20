@@ -18,7 +18,8 @@ const VALUES = {
     recordAbsence: { date: MONDAY, reason: 'Sick', teacherId: 't-cara' },
     messageId: 'm-1',
     write: true,
-    startSection: 'import'
+    startSection: 'import',
+    startTab: 'absences'
 };
 
 afterEach(() => {

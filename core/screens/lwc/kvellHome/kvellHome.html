@@ -1,5 +1,35 @@
 <template>
     <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus} onfocusout={noteFocusOut}>
+        <!-- D237, SHOW-634: the four counts for the week shown, or what is new, each one button named with its count. Coverage and Time off
+             open their screens; Messages and Requests open their lists in a pop-up over the page. SHOW-632: who is out this week, as marks. -->
+        <div class="tiles" data-panel="tiles">
+            <button class="kv-card tile tile_count kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
+                <span class="num" aria-hidden="true">{counts.coverage.number}</span>
+                <span class="what" aria-hidden="true">{counts.coverage.words}</span>
+                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.coverage.go}</span>
+            </button>
+            <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
+                <div lwc:if={week.hasOut} class="marks" role="list">
+                    <template for:each={week.out} for:item="p">
+                        <span key={p.id} role="listitem"><button class="who kv-focus" data-teacher-id={p.teacherId} aria-label={p.label} title={p.label} aria-haspopup="dialog" onclick={openPerson}>{p.initials}</button></span>
+                    </template>
+                </div>
+                <span lwc:else class="num" aria-hidden="true">0</span>
+                <h2 id="out-title" class="what">{counts.timeOff.words}</h2>
+                <button class="kv-link kv-link_forward kv-focus out-go" data-count="timeOff" aria-label={counts.timeOff.label} onclick={openTimeOff}>{counts.timeOff.go}</button>
+            </section>
+            <button class="kv-card tile tile_count kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
+                <span class="num" aria-hidden="true">{counts.messages.number}</span>
+                <span class="what" aria-hidden="true">{counts.messages.words}</span>
+                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.messages.go}</span>
+            </button>
+            <button class="kv-card tile tile_count kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
+                <span class="num" aria-hidden="true">{counts.requests.number}</span>
+                <span class="what" aria-hidden="true">{counts.requests.words}</span>
+                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.requests.go}</span>
+            </button>
+        </div>
+
         <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; its dates, the arrows to
              the weeks around it and Today are in the frame's top bar (D218, SHOW-741). -->
         <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
@@ -42,41 +72,6 @@
                 </template>
             </ul>
             <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
-        </section>
-
-        <!-- SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week. -->
-        <div class="tiles">
-            <template for:each={start.counts} for:item="c">
-                <button key={c.key} class="kv-card tile tile_count kv-focus" data-count={c.key} data-screen={c.screen} aria-label={c.label} onclick={goCount}>
-                    <span class="num" aria-hidden="true">{c.number}</span>
-                    <span class="what" aria-hidden="true">{c.words}</span>
-                    <span class="go kv-link kv-link_forward" aria-hidden="true">{c.go}</span>
-                </button>
-            </template>
-            <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
-                <div lwc:if={week.hasOut} class="marks" role="list">
-                    <template for:each={week.out} for:item="p">
-                        <span key={p.id} role="listitem"><button class="who kv-focus" data-teacher-id={p.teacherId} aria-label={p.label} title={p.label} aria-haspopup="dialog" onclick={openPerson}>{p.initials}</button></span>
-                    </template>
-                </div>
-                <span lwc:else class="num" aria-hidden="true">0</span>
-                <h2 id="out-title" class="what">{outWords}</h2>
-                <button class="kv-link kv-link_forward kv-focus out-go" data-action="time-off" aria-label={timeOffLabel} onclick={openTimeOff}>{timeOffName}</button>
-            </section>
-        </div>
-
-        <!-- SHOW-643: the time-off requests that came in and wait for approval, each a way to it in Time off. -->
-        <section class="kv-card kv-surface requests" data-panel="requests" aria-labelledby="requests-title">
-            <div class="kv-list-head"><h2 id="requests-title" class="kv-title">{requestsTitle}</h2></div>
-            <template lwc:if={hasRequests}>
-                <template for:each={requests.rows} for:item="r">
-                    <button key={r.id} class="kv-row kv-focus" data-request-id={r.id} aria-label={r.label} onclick={openRequest}>
-                        <span class="kv-row-what"><b>{r.who}</b><span>{r.when} · {r.kind}</span></span>
-                    </button>
-                </template>
-                <button lwc:if={requests.more} class="kv-link kv-link_forward kv-focus requests-more" data-action="more-requests" onclick={openTimeOff}>{requests.moreText}</button>
-            </template>
-            <p lwc:else class="kv-empty">{noRequestsText}</p>
         </section>
 
         <!-- SHOW-644: the chosen day's plan, quiet, at the foot. -->
@@ -132,6 +127,26 @@
                     <button class="kv-link kv-link_forward kv-focus" data-action="teacher" onclick={openWeek}>Open their week</button>
                     <!-- SHOW-161 (D163): someone out the whole day: who is in their place, or could be. -->
                     <c-kvell-stand-in-day lwc:if={person.standIn} data={data} date={person.standIn.date} teacher-id={person.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in-day>
+                </div>
+            </section>
+        </template>
+        <!-- D237, SHOW-643: Messages' or Requests' list in a pop-up over the page, the person's pattern: To send's own list, or Time off's New list. -->
+        <template lwc:if={sheet}>
+            <div class="scrim" onclick={closeSheet}></div>
+            <section class="kv-card kv-surface popup popup_list" role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="sheet" data-sheet={sheet}>
+                <header class="popup-head">
+                    <h2 id="sheet-title" class="popup-title kv-focus" tabindex="-1" data-sheet-title>{sheetView.title}</h2>
+                    <div class="kv-actions popup-head-actions">
+                        <template for:each={sheetActions} for:item="a">
+                            <button key={a.key} class="kv-button kv-button_small kv-focus" data-key={a.key} disabled={a.disabled} onclick={pressSheetAction}>{a.label}</button>
+                        </template>
+                        <button lwc:if={messagesOpen} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>Open To send</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={sheetView.closeLabel} onclick={closeSheet}>Close</button>
+                    </div>
+                </header>
+                <div class="popup-body popup-list">
+                    <c-kvell-to-send lwc:if={messagesOpen} in-popup data={data} today={today} saved={saved} onbar={takeSheetBar} onbarfocus={focusSheetAction} onsave={passSave} onnavigate={passOn}></c-kvell-to-send>
+                    <c-kvell-leave lwc:if={requestsOpen} in-popup data={data} today={today} saved={saved} onsave={passSave} onnavigate={passOn} onopenday={passOn} onneeddata={passNeedData}></c-kvell-leave>
                 </div>
             </section>
         </template>

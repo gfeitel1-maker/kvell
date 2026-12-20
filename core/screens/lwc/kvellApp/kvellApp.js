@@ -1708,10 +1708,11 @@ export default class KvellApp extends LightningElement {
 
     /**
      * Open a day on Coverage's Day view: the room chosen, and the room's pop-up if a stretch was chosen.
-     * @param {CustomEvent<{ date: DateText, roomId?: Id, start?: TimeText, end?: TimeText }>} event
+     * This week's Coverage count asks for the week, on Coverage's Week view (D237, SHOW-634).
+     * @param {CustomEvent<{ date: DateText, roomId?: Id, start?: TimeText, end?: TimeText, view?: 'week' }>} event
      */
     openDay(event) {
-        const { date, roomId, start, end } = event.detail;
+        const { date, roomId, start, end, view } = event.detail;
         // D222: a day opened from Coverage's Week or Month view has its way back to that week or month.
         const from = this.isDay && this.coverageView.unit !== 'day' ? this.coverageNow() : null;
         // This week's room short: its pop-up opens over This week at every width, not on the grid (SHOW-70, D236).
@@ -1723,7 +1724,7 @@ export default class KvellApp extends LightningElement {
             this.update({ date, request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             return;
         }
-        this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
+        this.update({ screen: 'day', view: view ?? 'rooms', focusRoom: roomId ?? null });
         this.cameFrom = from;
         // SHOW-32: arriving to open the room's pop-up (a stretch chosen), focus goes there, not to the title,
         // unless it isn't drawn or doesn't take it (SHOW-24).

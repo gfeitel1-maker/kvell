@@ -31,8 +31,8 @@ export const SCREENS = [
     { key: 'home', label: START_PAGE, group: 1, component: 'c-kvell-home', takes: [] },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
     { key: 'calendar', label: 'Calendar', group: 1, component: 'c-kvell-school-year', takes: [] },
-    // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
-    { key: 'leave', label: 'Time off', group: 1, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
+    // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23), This week's Time off count startTab (D237).
+    { key: 'leave', label: 'Time off', group: 1, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence', 'startTab'] },
     // Today's failed message asks To send to open it (MSG-14, U3).
     { key: 'tosend', label: 'To send', group: 1, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },

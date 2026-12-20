@@ -5,10 +5,10 @@
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor, openWeekdays } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
+import { NO_NAME, daySummary, placesUnder, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
-import { isNew, oneTimeAbsenceText, datesText, timesText } from 'c/kvellAcceptPlan';
+import { isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 
 /**
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -344,20 +344,16 @@ export function backToWeek(data, today) {
 /**
  * The start page's chosen day (D207, D214, SHOW-630): pictures and numbers worked out from that day's
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
- *   counts  the three counts with where each goes (SHOW-634): rooms short that day (on today, Coverage's own
- *           count, SHOW-112), new time-off requests (Time off's) and messages to send (To send's)
  *   short   the rooms short that day, each by its name, in the board's order, the special programs short
  *           after them (SHOW-631, D236): short at any time from now to the day's end
  *   title   the row's title ("Rooms short today", "Rooms short on Tue, Dec 8"); calm: its one line with none short
- * `today` is the day shown and `view` roundUp's view for the same records and day; `from` is the real
+ * `today` is the day shown; `from` is the real
  * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
  * it isn't known or the day shown isn't today, when every room short at any time that day is short.
- * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null, view: ReturnType<typeof roundUp> }} asked
+ * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null }} asked
  */
-export function startPlace({ data, today, from = today, now = null, view: asked }) {
+export function startPlace({ data, today, from = today, now = null }) {
     const words = data.words;
-    // With its records and today, the round-up is today's, never the empty view (the cast).
-    const view = /** @type {Exclude<ReturnType<typeof roundUp>, ReturnType<typeof emptyView>>} */ (asked);
     const plan = heldDay(data, today).plan;
     const status = plan ? dayStatus(plan) : null;
     const open = Boolean(plan) && status !== 'closed';
@@ -398,17 +394,32 @@ export function startPlace({ data, today, from = today, now = null, view: asked 
     const what = programsOnly ? word('program', words) : anyPrograms ? `${word('room', words)} and ${word('program', words)}` : word('room', words);
     const calm = `Every ${what} is fully staffed${earlier ? ' from now on' : ''}.`;
 
-    // SHOW-634: the three counts, each the same number as beside its screen in the list (SHOW-112).
-    const shortCount = view.roomsShort;
-    const shortWords = programsOnly ? `${plural('program', words)} short` : `${shortCount === 1 ? word('room', words) : plural('room', words)} short`;
-    const toSend = view.drafts + view.failed;
-    const counts = [
-        { key: 'short', number: String(shortCount), words: shortWords, screen: 'day', go: 'Coverage', label: `${view.shortSaid} short ${today === from ? 'today' : `on ${shortDate(today, from)}`}, open Coverage` },
-        { key: 'leave', number: String(view.requestsWaiting), words: Word('timeOff', words).toLowerCase(), screen: 'leave', go: Word('timeOff', words), label: `${view.requestsWaiting} new ${word(view.requestsWaiting === 1 ? 'request' : 'requests', words)}, open ${Word('timeOff', words)}` },
-        { key: 'tosend', number: String(toSend), words: 'to send', screen: 'tosend', go: 'To send', label: `${[`${view.drafts} to send`, view.failed && `${view.failed} failed`].filter(Boolean).join(', ')}, open To send` }
-    ];
+    return { open, short, title, calm, noRooms: open && places === 0 };
+}
 
-    return { open, short, title, calm, counts, noRooms: open && places === 0 };
+/**
+ * This week's four counts (D237, SHOW-634), each for the week shown or what is new, in this order: Coverage, the
+ * rooms and special programs short on any open day of the week, each once however many days (D83), named as
+ * programs when only programs are (SHOW-122, SHOW-129); Time off, the people out in it (SHOW-632); Messages, the messages to send and those that failed
+ * (To send's own count, MSG-10); Requests, the time-off requests to approve (Time off's New count). Each
+ * { number, words, go, label }: the big number, its words under it, the tile's name, and what a screen
+ * reader is told, its count in words and where it goes.
+ * @param {{ data: Records, week: { roomsShort: number, programsShort: number, out: readonly unknown[] }, view: { drafts: number, failed: number, requestsWaiting: number } }} asked
+ */
+export function weekCounts({ data, week, view }) {
+    const words = data.words;
+    const short = week.roomsShort + week.programsShort;
+    const place = week.programsShort && !week.roomsShort ? 'program' : 'room';
+    const out = week.out.length;
+    const toSend = view.drafts + view.failed;
+    const failed = view.failed ? `, ${view.failed} failed` : '';
+    const waiting = view.requestsWaiting;
+    return {
+        coverage: { number: String(short), words: `${short === 1 ? word(place, words) : plural(place, words)} short this week`, go: 'Coverage', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
+        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week, open ${Word('timeOff', words)}` },
+        messages: { number: String(toSend), words: `${word(toSend === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), label: `${count(view.drafts, 'message', words)} to send${failed}` },
+        requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), label: `${count(waiting, 'request', words)} to approve` }
+    };
 }
 
 /**
@@ -421,6 +432,7 @@ export function startPlace({ data, today, from = today, now = null, view: asked 
  *   days    { date, name, short, out, closed, chosen, current (aria-current), today, className, label, facts }
  *   out     { teacherId, initials, name, days: { date, when, detail, allDay }[], label }, in name order
  *   label   the week's dates ("Dec 21 to 27, 2026"); from, to: its Monday and Sunday
+ *   roomsShort, programsShort  the rooms and the special programs short on any open day of it, each once (D83, D237)
  * @param {{ data: Records, today: DateText, week: DateText, chosen?: DateText | null }} asked
  */
 export function weekPlace({ data, today, week, chosen: asked = null }) {
@@ -441,6 +453,8 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
     const chosen = asked && dates.includes(asked) && !closedOn(asked) ? asked : (dates.find((d) => !closedOn(d)) ?? null);
     /** @type {Map<Id, { teacherId: Id, name: string, days: { date: DateText, when: string, detail: string, allDay: boolean }[] }>} */
     const people = new Map();
+    /** @type {Map<Id, boolean>} D237: each place short on any day of the week, once (D83), and whether it is a program */
+    const shortPlaces = new Map();
     const days = dates.map((date) => {
         const held = heldDay(data, date);
         const status = held.plan ? dayStatus(held.plan) : null;
@@ -488,33 +502,16 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             initials: initialsOf(p.name),
             label: `${p.name}, ${word('absent', words)} ${p.days.map((d) => `${d.when}: ${d.detail}`).join('; ')}`
         }));
-    return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday };
-}
-
-/** D214, SHOW-643: how many waiting requests This week lists before "N more in Time off". */
-export const REQUESTS_SHOWN = 5;
-
-/**
- * D214, SHOW-643: the time-off requests still waiting (D65: new, or with a status Kvell doesn't know, as
- * Time off's New list and its count have them), undated first, then by first day, as Time off lists
- * them: who, which dates and whether for the whole day or some hours; never the message or the reason
- * (D25). At most REQUESTS_SHOWN, with how many more.
- * @param {Records} data
- */
-export function waitingRequests(data) {
-    const words = data.words;
-    const names = new Map((data.teachers ?? []).map((t) => [t.id, t.name?.trim() || NO_NAME]));
-    const all = (data.requests ?? [])
-        .filter(isNew)
-        .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
-        .map((r) => {
-            const who = r.teacherId ? names.get(r.teacherId) ?? NO_NAME : r.from?.trim() ? `${r.from.trim()} (no ${word('teacher', words)} matched)` : `No ${word('teacher', words)} matched`;
-            const when = datesText(r.startDate, r.endDate);
-            const kind = timesText(r.start, r.end);
-            return { id: r.id, who, when, kind, label: `${who}, ${when}, ${kind.charAt(0).toLowerCase()}${kind.slice(1)}, open in ${Word('timeOff', words)}` };
-        });
-    const more = Math.max(0, all.length - REQUESTS_SHOWN);
-    return { rows: all.slice(0, REQUESTS_SHOWN), more, moreText: more ? `${more} more in ${Word('timeOff', words)}` : '' };
+    // D237, SHOW-634: every day of the week with a plan counts, as Coverage's Week counts it, whichever day is
+    // chosen: a special program's day outside the open weekdays too, and on a closed day its programs alone (R30).
+    for (let i = 0; i < 7; i++) {
+        const plan = heldDay(data, addDays(monday, i)).plan;
+        if (!plan) continue;
+        const closed = dayStatus(plan) === 'closed';
+        for (const r of placesUnder(plan)) if (!closed || r.kind === 'program') shortPlaces.set(r.roomId, r.kind === 'program');
+    }
+    const programsShort = [...shortPlaces.values()].filter(Boolean).length;
+    return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday, roomsShort: shortPlaces.size - programsShort, programsShort };
 }
 
 /**

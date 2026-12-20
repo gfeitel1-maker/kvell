@@ -1,10 +1,11 @@
 import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import KvellApp from 'c/kvellApp';
-import { roundUp, startPlace } from 'c/kvellRoundUp';
+import { roundUp, startPlace, weekPlace, weekCounts } from 'c/kvellRoundUp';
 import { daySheet, planText } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'kvell-test/testRules';
+import { dayStatus } from 'c/kvellRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
@@ -30,7 +31,7 @@ describe('special programs on Today', () => {
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const view = roundUp({ data, today: SATURDAY });
         expect(view.todayNote).toBe("Not open today. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
-        const start = startPlace({ data, today: SATURDAY, view });
+        const start = startPlace({ data, today: SATURDAY });
         expect([start.title, start.short.map((q) => [q.id, q.name, q.className, q.label, q.start, q.end])]).toEqual([
             'Special programs short today',
             [['p-gym', 'Saturday Family Gym', 'room kv-focus kv-mark-under', 'Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM', '09:00', '12:00']]
@@ -40,7 +41,7 @@ describe('special programs on Today', () => {
         // Covered in full: one line saying so, in the center's words.
         const covered = programCenter({ covers: [gymCover('09:00', '12:00'), { ...gymCover('09:00', '12:00'), id: 'cg2', teacherId: 't-ben' }], words: { program: 'event', programs: 'events' } });
         // None short: the calm line, in the center's word for programs.
-        const calm = startPlace({ data: covered, today: SATURDAY, view: roundUp({ data: covered, today: SATURDAY }) });
+        const calm = startPlace({ data: covered, today: SATURDAY });
         expect([calm.title, calm.short, calm.calm]).toEqual(['Events short today', [], 'Every event is fully staffed.']);
 
         // Two running: both named, in time order.
@@ -49,10 +50,10 @@ describe('special programs on Today', () => {
 
         // On an open day the programs short come after the rooms short; the calm line, shown when none is short, names both.
         const both = programCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] });
-        const monday = startPlace({ data: both, today: MONDAY, view: roundUp({ data: both, today: MONDAY }) });
+        const monday = startPlace({ data: both, today: MONDAY });
         expect([monday.title, monday.short.map((q) => q.name)]).toEqual(['Rooms short today', ['Toddlers', 'After-School Club']]);
         const open = programCenter({ childCount: 0 });
-        const fine = startPlace({ data: open, today: MONDAY, view: roundUp({ data: open, today: MONDAY }) });
+        const fine = startPlace({ data: open, today: MONDAY });
         expect([fine.short.map((q) => q.name), fine.calm]).toEqual([['After-School Club'], 'Every room and special program is fully staffed.']);
         // Only a program short on an open day: the row is titled for programs.
         expect(fine.title).toBe('Special programs short today');
@@ -66,14 +67,23 @@ describe('special programs on Today', () => {
         expect([el.shadowRoot.querySelector('.room').textContent, el.shadowRoot.querySelector('.room').getAttribute('aria-label')]).toEqual(['Saturday Family Gym', 'Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM']);
     });
 
-    test('SHOW-122 SHOW-634 Today\'s and Coverage\'s counts include special programs short, each named', async () => {
+    test('SHOW-122 SHOW-634 D237 This week\'s Coverage count and Coverage\'s count include special programs short, each named', async () => {
         const saturday = roundUp({ data: programCenter(), today: SATURDAY });
         expect(saturday.roomsShort).toBe(1);
-        expect(startPlace({ data: programCenter(), today: SATURDAY, view: saturday }).counts[0]).toMatchObject({ number: '1', words: 'special programs short', label: '1 special program short today, open Coverage' });
-        // Monday: Toddlers short while Ben is out, and the club short.
+        // The week holding Saturday, its program day shown: the gym short Saturday, the club on Monday, each room once
+        // however many days (Toddlers and Pre-K, with no usual schedule after Monday).
         const data = programCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] });
+        const week = weekPlace({ data, today: MONDAY, week: MONDAY, chosen: SATURDAY });
+        expect([week.roomsShort, week.programsShort]).toEqual([2, 2]);
+        // The same whichever day is chosen: Saturday, outside the open weekdays and running only its program, counts
+        // with Monday chosen, or none, as Coverage's Week counts it (SHOW-634).
+        expect(dayStatus(planDay(data, SATURDAY))).toBe('programsOnly');
+        for (const chosen of [MONDAY, null]) {
+            const other = weekPlace({ data, today: MONDAY, week: MONDAY, chosen });
+            expect([chosen, other.roomsShort, other.programsShort, other.days.some((d) => d.date === SATURDAY)]).toEqual([chosen, 2, 2, false]);
+        }
+        expect(weekCounts({ data, week, view: roundUp({ data, today: MONDAY }) }).coverage).toEqual({ number: '4', words: 'rooms short this week', go: 'Coverage', label: "2 rooms and 2 special programs short this week, open Coverage's week" });
         const monday = roundUp({ data, today: MONDAY });
-        expect(startPlace({ data, today: MONDAY, view: monday }).counts[0]).toMatchObject({ number: '2', words: 'rooms short', label: '1 room and 1 special program short today, open Coverage' });
         expect(monday.roomsShort).toBe(2);
 
         const el = createElement('c-kvell-app', { is: KvellApp });
@@ -141,14 +151,18 @@ describe('special programs on Today', () => {
         expect(typed('')).toBe('');
     });
 
-    test('SHOW-129 on a closed day with only special programs running and none short, Today\'s count says "special programs short", never rooms', () => {
-        const covered = programCenter({ covers: [gymCover('09:00', '12:00'), { ...gymCover('09:00', '12:00'), id: 'cg2', teacherId: 't-ben' }] });
-        const count = (data, today) => startPlace({ data, today, view: roundUp({ data, today }) }).counts[0];
-        expect(count(covered, SATURDAY)).toMatchObject({ number: '0', words: 'special programs short', label: '0 special programs short today, open Coverage' });
-        expect(roundUp({ data: covered, today: SATURDAY }).shortSaid).toBe('0 special programs');
-        expect(count({ ...covered, words: { program: 'event', programs: 'events' } }, SATURDAY).words).toBe('events short');
-        // An open day with none short still counts rooms.
-        expect(count(programCenter({ programDays: [] }), MONDAY)).toMatchObject({ number: '0', words: 'rooms short' });
+    test('SHOW-129 D237 with only special programs short in the week, This week\'s Coverage count says "special programs short", never rooms', () => {
+        const data = programCenter();
+        const view = roundUp({ data, today: MONDAY });
+        const count = (week, words) => weekCounts({ data: { ...data, words }, week: { out: [], ...week }, view }).coverage;
+        expect(count({ roomsShort: 0, programsShort: 2 })).toMatchObject({ number: '2', words: 'special programs short this week', label: "2 special programs short this week, open Coverage's week" });
+        expect(count({ roomsShort: 0, programsShort: 1 }, { program: 'event', programs: 'events' })).toMatchObject({ words: 'event short this week', label: "1 event short this week, open Coverage's week" });
+        // Rooms short too, or none short: rooms.
+        expect(count({ roomsShort: 1, programsShort: 1 })).toMatchObject({ number: '2', words: 'rooms short this week' });
+        expect(count({ roomsShort: 0, programsShort: 0 })).toMatchObject({ number: '0', words: 'rooms short this week', label: "0 rooms short this week, open Coverage's week" });
+        // Counted from the week's plans: with only the gym placed, one program short, on Saturday.
+        const gymOnly = programCenter({ programDays: programCenter().programDays.filter((d) => d.programId === 'p-gym') });
+        expect(weekPlace({ data: gymOnly, today: MONDAY, week: MONDAY, chosen: MONDAY }).programsShort).toBe(1);
     });
 
     test('SHOW-130 SHOW-158 a cover naming a special program on a day it doesn\'t run, or naming a room too, and a day naming no program, are setup needs in plain words, counted beside the Calendar', () => {

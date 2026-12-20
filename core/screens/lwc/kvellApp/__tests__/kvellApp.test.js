@@ -749,7 +749,7 @@ describe('Kvell app shell, home', () => {
         expect(none).not.toHaveBeenCalled();
     });
 
-    test('SHOW-634 SHOW-21 Today\'s time off count is the one beside Time off and the New list\'s; its tile opens Time off with nothing chosen', async () => {
+    test('SHOW-634 SHOW-643 SHOW-21 D237 This week\'s Requests count is the one beside Time off; it opens the New list over This week; Coverage opens its Week, Time off its absences', async () => {
         const requests = [
             { id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY, text: 'Out Tuesday' },
             { id: 'q2', status: '', from: 'pat@example.org', text: 'Out' },
@@ -760,17 +760,33 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-count="leave"] .num').textContent).toBe('2');
-        // Nothing is counted beside Today itself; requests are counted beside Time off (U7).
+        expect(home().shadowRoot.querySelector('[data-count="requests"] .num').textContent).toBe('2');
+        // Nothing is counted beside This week itself; requests are counted beside Time off (U7).
         expect(navItem('home').badge).toBeUndefined();
-        home().shadowRoot.querySelector('[data-count="leave"]').click();
+        home().shadowRoot.querySelector('[data-count="requests"]').click();
         await flush();
-        const leave = el.shadowRoot.querySelector('c-kvell-leave');
-        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId ?? null]).toEqual(['Time off', null]);
+        // Still This week, the New list in its pop-up, nothing chosen, the frame around it out of reach.
+        const leave = home().shadowRoot.querySelector('[data-panel="sheet"] c-kvell-leave');
+        expect([el.shadowRoot.querySelector('.title').textContent, el.shadowRoot.querySelector('c-kvell-leave'), leave.requestId ?? null]).toEqual(['This week', null, null]);
         const rows = [...leave.shadowRoot.querySelectorAll('button.kv-row[data-id]')];
         expect(rows.map((r) => r.dataset.id).sort()).toEqual(['q1', 'q2']);
         expect(rows).toHaveLength(Number(navItem('leave').badge));
         expect(leave.shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
+        expect(el.shadowRoot.querySelector('.side').inert).toBe(true);
+        home().shadowRoot.querySelector('[data-panel="sheet"] [data-action="close"]').click();
+        await flush();
+        expect([home().shadowRoot.querySelector('[data-panel="sheet"]'), Boolean(el.shadowRoot.querySelector('.side').inert)]).toEqual([null, false]);
+        // Time off's count opens Time off on its absences.
+        home().shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        const timeOff = el.shadowRoot.querySelector('c-kvell-leave');
+        expect([el.shadowRoot.querySelector('.title').textContent, timeOff.shadowRoot.querySelector('[role="tab"][aria-selected="true"]').dataset.tab]).toEqual(['Time off', 'absences']);
+        // Coverage's count opens Coverage's Week on the week shown.
+        go(el, 'home');
+        await flush();
+        home().shadowRoot.querySelector('[data-count="coverage"]').click();
+        await flush();
+        expect([el.shadowRoot.querySelector('.title').textContent, el.shadowRoot.querySelector('[data-view][aria-selected="true"]')?.dataset.view]).toEqual(['Coverage', 'week']);
     });
 
     test('SHOW-21 SHOW-112 SHOW-158 D83 setup needs are counted on Rooms and Teachers, where they are fixed and shown; Today counts nothing; Coverage its rooms', async () => {
@@ -783,9 +799,8 @@ describe('Kvell app shell, home', () => {
         const el = await render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        // Coverage counts rooms (D83): a room under at several times is one, as This week's count and rooms short say.
-        const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
-        expect([rooms, home.querySelectorAll('.room.kv-mark-under').length]).toEqual([rooms, rooms]);
+        // Coverage counts rooms (D83): a room under at several times is one, as This week's rooms short show them.
+        const rooms = home.querySelectorAll('.room.kv-mark-under').length;
         expect(rooms).toBeGreaterThan(0);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
@@ -905,7 +920,7 @@ describe('Kvell app shell, home', () => {
         document.body.appendChild(el);
         await flush();
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
+        const rooms = home.querySelectorAll('.room.kv-mark-under').length;
         const item = el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'day');
         expect(rooms).toBeGreaterThan(0);
         expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);

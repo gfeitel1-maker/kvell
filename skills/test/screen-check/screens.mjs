@@ -28,6 +28,11 @@ export const SCREENS = [
     // R40, SHOW-177: a split-shift teacher out all day, in the split-shift center, whose whole day nobody can
     // take: one list for each shift, under the day's heading (kvellStandInDay's h3), in their pop-up.
     { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}` },
+    // SHOW-643, D237: Requests' and Messages' pop-ups over This week, on a computer and filling a phone; a request
+    // chosen opens beside its list on a computer and under it on a phone.
+    { name: 'today-requests', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=requests]').click(); await settle();
+        const row = sr('c-kvell-leave').querySelector('button.kv-row'); if (!row) throw new Error('no request waiting'); row.click(); await settle(); blurAll();` },
+    { name: 'today-messages', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=messages]').click(); await settle(); blurAll();` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
     // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.
