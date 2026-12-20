@@ -327,7 +327,8 @@ Written as each phase starts:
   own change with a browser check, and none is blocking work now.
 - **Files:** `core/engine/rules/src/plan.rs` → `plan/mod.rs`, `prepare.rs`, `times.rs`, `locate.rs`,
   `judge.rs`; a comment in `kvellTeacherWeek.js`; a note in `rust-audit.md`; the rebuilt
-  `kvellRules.resource`.
+  `kvellRules.resource`, and `kvellDoor.wasm` (the record keeper uses the rules; its twin run finds no
+  difference in 450 runs).
 - **Tests added:** none; it moves code only.
 - **Regression results:** `cargo fmt`, `clippy` and `test` pass; the random comparison finds no difference
   on 3,000 centers; the case files pass (807).
