@@ -14,7 +14,7 @@
  */
 import { LightningElement, api } from 'lwc';
 import { holdsAll } from 'c/coverageHeld';
-import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords } from 'c/kvellHours';
+import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords, sameNameWarnings } from 'c/kvellHours';
 import { writeWorkbook, toBase64 } from 'c/kvellSheets';
 import { shortDate, weekLabel } from 'c/kvellDateTime';
 import { Word } from 'c/kvellWords';
@@ -121,6 +121,16 @@ export default class KvellPayrollHours extends LightningElement {
         return '';
     }
 
+    /** D230: people with hours who share a name and can't be told apart, one line each. */
+    get sameNames() {
+        return sameNameWarnings(this.hours?.sameNames ?? [], this.personWord).map((text, i) => ({ key: String(i), text }));
+    }
+
+    /** D230: an employee number column, while anyone in the period has one. */
+    get hasNumbers() {
+        return Boolean(this.hours?.totals.some((t) => t.employeeNumber));
+    }
+
     get hasRows() {
         return Boolean(this.hours?.totals.length);
     }
@@ -150,6 +160,7 @@ export default class KvellPayrollHours extends LightningElement {
         return (this.hours?.totals ?? []).map((t) => ({
             teacherId: t.teacherId,
             name: t.name,
+            employeeNumber: t.employeeNumber,
             open: String(t.teacherId === this.openId),
             worked: hoursWords(t.worked),
             rest: hoursWords(t.break),
