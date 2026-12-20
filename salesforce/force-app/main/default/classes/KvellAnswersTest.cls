@@ -62,7 +62,7 @@ private class KvellAnswersTest {
         String sent;
         System.runAs(dana) {
             try {
-                throw new NullPointerException('Ana Example typed: my private note');
+                throw new DmlException('Ana Example typed: my private note');
             } catch (Exception e) {
                 code = KvellAnswers.supportCode('Changed Toddlers 1', e);
             }
@@ -70,7 +70,7 @@ private class KvellAnswersTest {
         }
         Kvell_Support_Log__c log = [SELECT Where__c, Detail__c FROM Kvell_Support_Log__c WHERE Code__c = :code];
         Assert.areEqual('Changed Toddlers 1', log.Where__c);
-        Assert.isTrue(Pattern.matches('System\\.NullPointerException( at (Class|Trigger)\\.[A-Za-z0-9_.]+: line \\d+, column \\d+)?', log.Detail__c), log.Detail__c);
+        Assert.isTrue(Pattern.matches('System\\.DmlException( at (Class|Trigger)\\.[A-Za-z0-9_.]+: line \\d+, column \\d+)?', log.Detail__c), log.Detail__c);
         Assert.isFalse(log.Detail__c.contains('Ana') || log.Detail__c.contains('private') || log.Detail__c.contains('\n'), 'no message, no trace: ' + log.Detail__c);
         Assert.areEqual('Kvell\'s own words', [SELECT Detail__c FROM Kvell_Support_Log__c WHERE Code__c = :sent].Detail__c);
     }
