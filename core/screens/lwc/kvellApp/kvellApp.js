@@ -800,7 +800,7 @@ export default class KvellApp extends LightningElement {
     /**
      * The answer to the last change sent with a token: { token, ok, error } (the Time off screen's
      * Accept, a cover, Undo). Each cover waited for is answered where it was chosen, in the center's
-     * words (kvellCoverSession's answer): on Coverage's Day view, or on Today for a phone's sheet;
+     * words (kvellCoverSession's answer): on Coverage's Day view, or on This week for its room's pop-up;
      * an answer arriving while another screen is shown is not said (the line clears there anyway).
      */
     @api
@@ -855,12 +855,12 @@ export default class KvellApp extends LightningElement {
         return waysOn(this.cover, { data: /** @type {Records} */ (this.state.data), plan: this.plan, date: /** @type {DateText} */ (this.state.date) });
     }
 
-    /** Today's room under on a phone: the room's pop-up as a full-screen sheet over Today (SHOW-70). */
+    /** This week's room short on a phone: the room's pop-up as a full-screen sheet over This week (SHOW-70, SHOW-88). */
     get coverSheet() {
-        return this.isHome && this.hasPanel;
+        return this.phone && this.isHome && this.hasPanel;
     }
 
-    /** What Today's room pop-up (a phone's sheet) said, on Today (SHOW-70). */
+    /** What This week's room pop-up said, on This week, at every width (SHOW-70, D236). */
     get homeCoverStatus() {
         return this.isHome ? this.cover.status : '';
     }
@@ -1700,8 +1700,8 @@ export default class KvellApp extends LightningElement {
         const { date, roomId, start, end } = event.detail;
         // D222: a day opened from Coverage's Week or Month view has its way back to that week or month.
         const from = this.isDay && this.coverageView.unit !== 'day' ? this.coverageNow() : null;
-        // A phone's Today: the room's pop-up opens over Today as a sheet, not on the grid (SHOW-70).
-        if (this.phone && this.isHome && start) {
+        // This week's room short: its pop-up opens over This week at every width, not on the grid (SHOW-70, D236).
+        if (this.isHome && start) {
             this.cover = quiet(this.cover);
             // SHOW-641: a day chosen on This week other than the start day is a day chosen, so it stays.
             this.dayChosen = date !== this.startDate;
@@ -1797,7 +1797,7 @@ export default class KvellApp extends LightningElement {
         const { data, date, request, screen, view } = this.state;
         // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
         const dayView = view === 'rooms';
-        // The day is planned on Coverage's day views, and on Today while the room's pop-up on a phone is open (SHOW-70).
+        // The day is planned on Coverage's day views, and on This week while the room's pop-up is open over it (SHOW-70).
         const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
         // ACT-2: planned only when its records are held; asked again only when what it depends on changed.
         const again = !this.plan || data !== before.data || date !== before.date || screen !== before.screen;
@@ -1967,7 +1967,7 @@ export default class KvellApp extends LightningElement {
             changes.push(!changes.length && event.detail.dayChanges?.length ? { ...sent.change, dayChanges: event.detail.dayChanges } : sent.change);
         }
         // On Coverage the pop-up stays open: it says what was saved and moves on to the room's next short time
-        // (D191). Today's sheet closes, and Today says it (SHOW-70).
+        // (D191). Over This week it closes, and This week says it (SHOW-70).
         this.cover = session;
         if (this.isHome) {
             this.focusNext = { stretch: { roomId } };
@@ -2051,7 +2051,8 @@ export default class KvellApp extends LightningElement {
         else if (to === 'menu-button') /** @type {HTMLElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.menu-button')).focus();
         else if (to.stretch) {
             const home = /** @type {HomeScreen | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-home'));
-            // Today's sheet closed: back to that room on Today, or the title once the room is covered.
+            // The pop-up over This week closed: back to that room, or the row's title once it isn't short (SHOW-70);
+            // the page's title when neither is drawn.
             if (home) {
                 if (!home.focusAssign(to.stretch.roomId)) this.focusTitle();
             } else {

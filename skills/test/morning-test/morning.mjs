@@ -194,7 +194,7 @@ async function recordAbsence(teacher) {
 }
 
 async function coverRooms(way) {
-    // ROUTE=today goes by Today's striped squares; otherwise the admin follows the way on that Time off offered.
+    // ROUTE=today goes by This week's rooms short; otherwise the admin follows the way on that Time off offered.
     if (!way || process.env.ROUTE === 'today') return coverFromToday();
     const wayOn = `return [...sr('c-kvell-leave').querySelectorAll('button')].find(b=>say(b)===${JSON.stringify(way)})`;
     try {
@@ -221,11 +221,12 @@ async function coverRooms(way) {
 async function coverFromToday() {
     await click('This week in the screens list', `return navButton('This week')`);
     await shot('today-after-absence');
-    // Today shows a square per room, striped when short (SHOW-631); choosing one opens its pop-up on Coverage.
-    const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.square.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
-    run.notes.push(`Today showed ${listed.length} room(s) short after the absence.`);
+    // This week lists the rooms short by name (SHOW-631, D236); choosing one opens its pop-up over This week (SHOW-70),
+    // which closes after one cover.
+    const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.room.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
+    run.notes.push(`This week showed ${listed.length} room(s) short after the absence.`);
     if (!listed.length) return;
-    await click('the first striped room on Today', `return sr('c-kvell-home').querySelector('button.square.kv-mark-under')`);
+    await click('the first room short on This week', `return sr('c-kvell-home').querySelector('button.room.kv-mark-under')`);
     return coverLoop();
 }
 

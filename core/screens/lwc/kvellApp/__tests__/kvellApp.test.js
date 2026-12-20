@@ -32,6 +32,13 @@ async function renderDay(data) {
 }
 
 const view = (el) => el.shadowRoot.querySelector('c-kvell-daily-view');
+/** A stretch chosen on a room's week, which opens it on Coverage (This week opens its own over itself, SHOW-70). */
+async function fromRoomWeek(el, detail) {
+    go(el, 'room', { roomId: detail.roomId });
+    await flush();
+    el.shadowRoot.activeElement?.blur();
+    el.shadowRoot.querySelector('c-kvell-room-week').dispatchEvent(new CustomEvent('openday', { detail }));
+}
 const nav = (el, which) => el.shadowRoot.querySelector(`[data-nav="${which}"]`);
 // What a holder loads around today (Mon, Dec 7): the month from its 1st, and 31 days on.
 const TODAYS = { from: '2026-12-01', to: '2027-01-07' };
@@ -374,16 +381,12 @@ describe('Kvell app shell, home', () => {
         expect(view(el).plan.date).toBe('2026-12-14');
     });
 
-    test('SHOW-631 choosing a short room\'s square on Today opens its pop-up on Coverage at its gap; choosing a day opens that day', async () => {
+    test('SHOW-631 SHOW-70 D236 choosing a room short on This week opens its pop-up over This week at its gap; choosing a day opens that day on Coverage', async () => {
         const el = await render();
-        const needed = jest.fn();
-        el.addEventListener('needdata', needed);
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
-        expect(view(el).focusRoom).toBe('r-pre');
-        expect(el.shadowRoot.querySelector('c-kvell-room-popup').request).toEqual({ roomId: 'r-pre', start: '09:00', end: '10:00', fine: null });
-        expect(needed.mock.calls[0][0].detail).toEqual({ date: MONDAY });
-        go(el, 'home');
+        expect([el.shadowRoot.querySelector('c-kvell-home') !== null, view(el), el.shadowRoot.querySelector('c-kvell-room-popup').request]).toEqual([true, null, { roomId: 'r-pre', start: '09:00', end: '10:00', fine: null }]);
+        el.shadowRoot.querySelector('c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
         await flush();
@@ -407,7 +410,7 @@ describe('Kvell app shell, home', () => {
         ];
         for (const [data, date, said] of cases) {
             const el = await render(data);
-            el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+            await fromRoomWeek(el, { date, roomId: 'r-pre', start: '09:00', end: '10:00' });
             await flush();
             expect([el.shadowRoot.querySelector('p.loading')?.textContent, el.shadowRoot.querySelector('c-kvell-room-popup'), where(el)]).toEqual([said, null, 'the title']);
             document.body.removeChild(el);
@@ -416,7 +419,7 @@ describe('Kvell app shell, home', () => {
 
     test('SHOW-24 SHOW-32 arriving with a stretch chosen while the records load: the title, then the pop-up takes focus once they come', async () => {
         const el = await render({ ...smallCenter(), range: TODAYS });
-        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: '2027-03-01', roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await fromRoomWeek(el, { date: '2027-03-01', roomId: 'r-pre', start: '09:00', end: '10:00' });
         await flush();
         expect(el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')).toBe(true);
         el.data = { ...smallCenter(), range: { from: TODAYS.from, to: '2027-04-01' } };
@@ -427,7 +430,7 @@ describe('Kvell app shell, home', () => {
 
     test('SHOW-32 arriving from another screen to open the room\'s pop-up, focus goes to its Search, not to the title, and the screen behind is out of reach', async () => {
         const el = await render();
-        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await fromRoomWeek(el, { date: MONDAY, roomId: 'r-pre', start: '09:00', end: '10:00' });
         await flush();
         const panel = el.shadowRoot.querySelector('c-kvell-room-popup');
         const title = el.shadowRoot.querySelector('.title');
@@ -707,8 +710,8 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
         const home = el.shadowRoot.querySelector('c-kvell-home');
-        // Today shown, not loading: its rooms drawn, no Loading… in their place.
-        expect([home.shadowRoot.querySelectorAll('.square').length, home.shadowRoot.querySelector('.kv-notice')]).toEqual([2, null]);
+        // Today shown, not loading: its rooms row drawn, no Loading… in its place.
+        expect([home.shadowRoot.querySelector('[data-panel="rooms"]') !== null, home.shadowRoot.querySelector('.kv-notice')]).toEqual([true, null]);
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'home').badge).toBeUndefined();
     });
 
@@ -772,7 +775,7 @@ describe('Kvell app shell, home', () => {
 
     test('SHOW-21 SHOW-112 SHOW-158 D83 setup needs are counted on Rooms and Teachers, where they are fixed and shown; Today counts nothing; Coverage its rooms', async () => {
         // The center's clock at 7:00 AM, before it opens: every gap is still ahead, so every room short
-        // today is striped (SHOW-631) and the count and the squares agree, whatever the real time.
+        // today is in This week's rooms short (SHOW-631) and the count and the row agree, whatever the real time.
         jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 12, 0) });
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.center = { ...data.center, timeZone: 'America/New_York' };
@@ -780,9 +783,9 @@ describe('Kvell app shell, home', () => {
         const el = await render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        // Coverage counts rooms (D83): a room under at several times is one, as Today's count and striped squares say.
+        // Coverage counts rooms (D83): a room under at several times is one, as This week's count and rooms short say.
         const rooms = Number(home.querySelector('[data-count="short"] .num').textContent);
-        expect([rooms, home.querySelectorAll('.square.kv-mark-under').length]).toEqual([rooms, rooms]);
+        expect([rooms, home.querySelectorAll('.room.kv-mark-under').length]).toEqual([rooms, rooms]);
         expect(rooms).toBeGreaterThan(0);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],

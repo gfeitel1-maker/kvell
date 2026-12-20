@@ -244,7 +244,7 @@ describe('Today\'s room pop-up on a phone', () => {
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();
         const home = q(el, 'c-kvell-home');
-        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('.square[data-room-id="r-tod"]')]);
+        expect([q(el, 'c-kvell-room-popup'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('.room[data-room-id="r-tod"]')]);
     });
 
     test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
@@ -295,12 +295,31 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toBe('');
     });
 
-    test('SHOW-70 SHOW-641 only on a phone, for whichever day This week shows: on a wide screen the room\'s pop-up opens over Coverage', async () => {
+    test('SHOW-70 SHOW-641 D236 at every width, for whichever day This week shows: wider than a phone the pop-up opens over This week, a dialog not a sheet, and closing stays there', async () => {
         mockWidth(false);
         const wide = await render();
         await flush();
         await openSheet(wide);
-        expect([q(wide, 'c-kvell-heading').heading, q(wide, 'c-kvell-room-popup')?.sheet]).toEqual(['Coverage', false]);
+        const popup = q(wide, 'c-kvell-room-popup');
+        expect([q(wide, 'c-kvell-heading').heading, popup?.sheet, popup.shadowRoot.querySelector('[role="dialog"]').getAttribute('aria-modal'), q(wide, '.main').inert]).toEqual(['This week', false, 'true', true]);
+        // Placing someone saves the cover, closes the pop-up and This week says it, with the way to To send.
+        const saves = jest.fn();
+        wide.addEventListener('save', saves);
+        placeIn(popup, 't-cara');
+        await flush();
+        const { change } = saves.mock.calls[0][0].detail;
+        wide.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
+        wide.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect([q(wide, 'c-kvell-room-popup'), q(wide, 'c-kvell-heading').heading, q(wide, '[data-note="cover"]').textContent, q(wide, '.home-ways .kv-link')?.textContent]).toEqual([
+            null,
+            'This week',
+            'Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.',
+            'Open in To send'
+        ]);
+        // Toddlers is no longer short: focus went to the rooms row's title.
+        const home = q(wide, 'c-kvell-home');
+        expect(home.shadowRoot.activeElement?.dataset.roomsTitle).toBe('');
         document.body.removeChild(wide);
         mockWidth(true);
         const phone = await render();

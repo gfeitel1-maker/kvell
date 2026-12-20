@@ -45,7 +45,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
 | `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, the room's pop-up; its screens described once in `screens.js` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
-| `kvellHome` | This week, the start page Kvell opens on (D207, D214): the school week's days, the counts for the chosen day, who is out this week, one square per room, the time-off requests waiting, and the day's plan to print, email or text |
+| `kvellHome` | This week, the start page Kvell opens on (D207, D214): the counts for the chosen day and who is out this week, the school week's days, the rooms short on the chosen day (each opening its pop-up there, D236), the time-off requests waiting, and the day's plan to print, email or text |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellRoomPopup` | The Coverage board's pop-up for one room: its people on one clock, its gaps, Search for who to put in (each with one plain fact), placing by dragging or choosing; who covers there, and "It's fine: fewer children" |

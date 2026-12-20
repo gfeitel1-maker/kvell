@@ -1,5 +1,26 @@
 <template>
-    <div class={homeClass} lwc:if={hasData}>
+    <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus}>
+        <!-- D236: the counts first. SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week. -->
+        <div class="tiles">
+            <template for:each={start.counts} for:item="c">
+                <button key={c.key} class="kv-card tile tile_count kv-focus" data-count={c.key} data-screen={c.screen} aria-label={c.label} onclick={goCount}>
+                    <span class="num" aria-hidden="true">{c.number}</span>
+                    <span class="what" aria-hidden="true">{c.words}</span>
+                    <span class="go kv-link kv-link_forward" aria-hidden="true">{c.go}</span>
+                </button>
+            </template>
+            <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
+                <div lwc:if={week.hasOut} class="marks" role="list">
+                    <template for:each={week.out} for:item="p">
+                        <span key={p.id} role="listitem"><button class="who kv-focus" data-teacher-id={p.teacherId} aria-label={p.label} title={p.label} aria-haspopup="dialog" onclick={openPerson}>{p.initials}</button></span>
+                    </template>
+                </div>
+                <span lwc:else class="num" aria-hidden="true">0</span>
+                <h2 id="out-title" class="what">{outWords}</h2>
+                <button class="kv-link kv-link_forward kv-focus out-go" data-action="time-off" aria-label={timeOffLabel} onclick={openTimeOff}>{timeOffName}</button>
+            </section>
+        </div>
+
         <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; its dates, the arrows to
              the weeks around it and Today are in the frame's top bar (D218, SHOW-741). -->
         <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
@@ -25,45 +46,23 @@
             </div>
         </section>
 
-        <!-- SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week. -->
-        <div class="tiles">
-            <template for:each={start.counts} for:item="c">
-                <button key={c.key} class="kv-card tile tile_count kv-focus" data-count={c.key} data-screen={c.screen} aria-label={c.label} onclick={goCount}>
-                    <span class="num" aria-hidden="true">{c.number}</span>
-                    <span class="what" aria-hidden="true">{c.words}</span>
-                    <span class="go kv-link kv-link_forward" aria-hidden="true">{c.go}</span>
-                </button>
-            </template>
-            <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
-                <div lwc:if={week.hasOut} class="marks" role="list">
-                    <template for:each={week.out} for:item="p">
-                        <span key={p.id} role="listitem"><button class="who kv-focus" data-teacher-id={p.teacherId} aria-label={p.label} title={p.label} aria-haspopup="dialog" onclick={openPerson}>{p.initials}</button></span>
-                    </template>
-                </div>
-                <span lwc:else class="num" aria-hidden="true">0</span>
-                <h2 id="out-title" class="what">{outWords}</h2>
-                <button class="kv-link kv-link_forward kv-focus out-go" data-action="time-off" aria-label={timeOffLabel} onclick={openTimeOff}>{timeOffName}</button>
-            </section>
-        </div>
-
         <!-- ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. -->
         <div lwc:if={dayNote} class="kv-card kv-surface kv-notice today-note">
             <p role="status">{dayNote}</p>
         </div>
 
-        <!-- SHOW-631: one square per room, grouped by age as Coverage's board groups them; striped when short from now on. -->
-        <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-label={roomsName}>
+        <!-- SHOW-631 (D236): directly under the days, one row across the card of the rooms short on the chosen day, each by
+             its name in the board's under mark, the special programs short after them; choosing one opens its pop-up over the
+             page (SHOW-70). With none short, one calm line. -->
+        <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-labelledby="rooms-title">
+            <h2 id="rooms-title" class="kv-title kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
             <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
-            <template for:each={start.groups} for:item="g">
-                <div key={g.key} class="row" role="group" aria-label={g.name}>
-                    <span class="group-name" title={g.name} aria-hidden="true">{g.name}</span>
-                    <span class="squares">
-                        <template for:each={g.squares} for:item="s">
-                            <button key={s.id} class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} onclick={openRoom}></button>
-                        </template>
-                    </span>
-                </div>
-            </template>
+            <ul lwc:elseif={hasShort} class="rooms" role="list">
+                <template for:each={start.short} for:item="s">
+                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span></button></li>
+                </template>
+            </ul>
+            <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
         </section>
 
         <!-- SHOW-643: the time-off requests that came in and wait for approval, each a way to it in Time off. -->

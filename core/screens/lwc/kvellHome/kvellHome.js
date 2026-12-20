@@ -27,24 +27,25 @@ export const openApp = {
 
 /**
  * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
- * numbers, never a place to do work. Under the frame's top bar (D218), which holds its week's dates: the school
+ * numbers, its work done in the pop-ups over it. Under the frame's top bar (D218), which holds its week's dates,
+ * in this order (D236): the three counts for the chosen day with arrows to where each is dealt with (SHOW-634)
+ * and who is out this week as square marks with initials, a link away from Time off (SHOW-632); the school
  * week, a day for each day the center opens, each with its rooms short and who is out, one of them chosen
  * (SHOW-641: today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before
- * and after; the three counts for the chosen day with arrows to where each is dealt with (SHOW-634) and
- * who is out this week as square marks with initials, a link away from Time off (SHOW-632); one square per
- * room on the chosen day, grouped by age as Coverage's board groups them, striped when short (SHOW-631);
- * the time-off requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark
- * chosen opens that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole
- * day, who is in their place or could be (SHOW-161). Everything shown is worked out by the round-up
+ * and after; right under the days, one row of the rooms short on the chosen day, each by its name in the
+ * board's under mark (SHOW-631), a room chosen opening its pop-up over This week (SHOW-70); the time-off
+ * requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark chosen opens
+ * that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole day, who is in
+ * their place or could be (SHOW-161). Everything shown is worked out by the round-up
  * (kvellRoundUp's roundUp, startPlace, weekPlace and waitingRequests) from the rules' plans; nothing is
  * counted here. The plan is All rooms or Daily summary, to print, email or text (D111): Email and Text
  * open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `now` (the center's clock, "09:30", or null),
  * `phone`, `saved` (the answer to a change sent with a token, for the stand-in), `locations`.
- * Events: `openday` { date, roomId?, start?, end? }: a room square opens Coverage on the chosen day at that
- * room, with its pop-up at its first gap still to come (start, end) when it is short; the rooms short count
- * opens the chosen day. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
+ * Events: `openday` { date, roomId?, start?, end? }: a room short opens its pop-up over This week at its first
+ * gap still to come (start, end) on the chosen day (the frame draws it, SHOW-70); the rooms short count
+ * opens the chosen day on Coverage. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
  * week opens `teacher`; the absent tile's link opens Time off, a request opens it chosen in Time off.
  * `needdata` { date, to }: a week moved to that isn't held. `save` { change }: the stand-in's changes, passed on.
  *
@@ -72,7 +73,7 @@ export default class KvellHome extends LightningElement {
     focusDate = null; // SHOW-641: the days' one Tab stop (roving), once the admin has moved it with the arrows
     focusDay = false; // the Tab stop takes focus once drawn
     /** @type {DateText | null} */
-    shown = null; // the chosen day as worked out: the day the squares, the counts and the plan are for
+    shown = null; // the chosen day as worked out: the day the rooms short, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
@@ -95,6 +96,8 @@ export default class KvellHome extends LightningElement {
     /** @type {string | null} */
     focusAfter = null; // what takes focus once drawn: 'person' (the pop-up's title) or a mark's teacher id
     dialogSaid = false; // SHOW-633: whether the frame was last told a person's pop-up is open
+    /** @type {Id | null} */
+    focusedRoom = null; // SHOW-70: the room short that has focus, so focus can go to the row's title if it stops being short
     afterPrint = () => {
         this.printing = false;
     };
@@ -117,7 +120,7 @@ export default class KvellHome extends LightningElement {
         this.change({ today: value });
     }
 
-    /** The center's clock ("09:30"), so a room short only earlier today is calm (SHOW-631). */
+    /** The center's clock ("09:30"), so a room short only earlier today isn't in the rooms short (SHOW-631). */
     @api
     get now() {
         return this.input.now;
@@ -260,7 +263,7 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-641: another day chosen: the squares, the counts and the plan follow it; it doesn't leave the page.
+     * SHOW-641: another day chosen: the rooms short, the counts and the plan follow it; it doesn't leave the page.
      * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day (data-date)
      */
     chooseDay(event) {
@@ -297,9 +300,9 @@ export default class KvellHome extends LightningElement {
         return `No ${word('requests', this.words)} waiting.`;
     }
 
-    /** SHOW-631: the rooms' card, named for a screen reader. */
-    get roomsName() {
-        return Word('rooms', this.words);
+    /** SHOW-631: whether any room or special program is short on the chosen day; with none, the calm line. */
+    get hasShort() {
+        return this.start.short.length > 0;
     }
 
     /** SHOW-6: an open day with no rooms says so. */
@@ -336,15 +339,13 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-631: a room's square opens Coverage on the chosen day at that room, its pop-up at the first gap still to come.
-     * @param {{ currentTarget: { dataset: { roomId: Id, start?: string, end?: string } } }} event a square
+     * SHOW-631, SHOW-70 (D236): a room short opens its pop-up over This week on the chosen day, at its first gap
+     * still to come; the frame draws the pop-up.
+     * @param {{ currentTarget: { dataset: { roomId: Id, start: string, end: string } } }} event a room short
      */
     openRoom(event) {
         const { roomId, start, end } = event.currentTarget.dataset;
-        /** @type {{ date: DateText | undefined, roomId: Id, start?: string, end?: string }} */
-        const detail = { date: this.shown ?? this.input.today, roomId };
-        if (start && end) Object.assign(detail, { start, end });
-        this.dispatchEvent(new CustomEvent('openday', { detail }));
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today, roomId, start, end } }));
     }
 
     // ---------- SHOW-633: a person's pop-up ----------
@@ -425,16 +426,27 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-70: after a phone's room sheet closes, focus goes back to that room's square; false when it isn't drawn.
+     * SHOW-70: after the room's pop-up over This week closes, focus goes back to that room, or to the row's title
+     * once the room is no longer short; false when neither is drawn (a day not open).
      * @param {Id} roomId
      * @returns {boolean}
      */
     @api
     focusAssign(roomId) {
-        // The template is this component's shadow root, and a square is a button (the casts).
-        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`.square[data-room-id="${roomId}"]`));
+        // The template is this component's shadow root; a room is a button and the title takes focus (the casts).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const target = /** @type {HTMLElement | null} */ (root.querySelector(`.room[data-room-id="${roomId}"]`) ?? root.querySelector('[data-rooms-title]'));
         target?.focus();
         return Boolean(target);
+    }
+
+    /**
+     * SHOW-70: which room short has focus, if any (focus put back on it after its pop-up closed, or moved there).
+     * @param {{ target: { classList?: DOMTokenList, dataset?: { roomId?: Id } } }} event focus arriving anywhere on the page
+     */
+    noteFocus(event) {
+        const { classList, dataset } = event.target;
+        this.focusedRoom = (classList?.contains('room') && dataset?.roomId) || null;
     }
 
     // ---------- SHOW-644: the chosen day's plan ----------
@@ -592,6 +604,12 @@ export default class KvellHome extends LightningElement {
             this.focusDay = false;
             /** @type {HTMLElement | null} */ (root.querySelector('.days button[tabindex="0"]'))?.focus();
         }
+        // SHOW-70: the room that had focus is no longer short (the cover placed in its pop-up saved): focus goes to the
+        // row's title, unless something else has taken it meanwhile.
+        if (this.focusedRoom && !root.querySelector(`.room[data-room-id="${this.focusedRoom}"]`)) {
+            this.focusedRoom = null;
+            if (!root.activeElement) /** @type {HTMLElement | null} */ (root.querySelector('[data-rooms-title]'))?.focus();
+        }
         // SHOW-633: a person no longer out (a reload) takes their pop-up with them; focus goes back to their mark.
         if (this.personId && !this.person) this.closePerson();
         const open = Boolean(this.person);
@@ -633,7 +651,7 @@ export default class KvellHome extends LightningElement {
  * @returns {Start}
  */
 function emptyStart() {
-    return { open: false, groups: [], counts: [], noRooms: false };
+    return { open: false, short: [], title: '', calm: '', counts: [], noRooms: false };
 }
 
 /**

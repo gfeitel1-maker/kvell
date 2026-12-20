@@ -11,13 +11,13 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  * Assign cover's conversation, without any screen: what Assign cover is given for a stretch, the
  * change sent when a teacher is chosen or a cover removed, and, once each answer comes back, what
  * is said and what is offered next (the message waiting, the next room under, "Also cover").
- * Both Coverage's grid and Today's phone sheet use it (SHOW-70); the frame holds the session,
+ * Both Coverage's grid and the room's pop-up over This week use it (SHOW-70); the frame holds the session,
  * decides where an answer is said, and moves focus.
  *
  * A session is { pending, status, board, next, also }, never changed in place:
  * - pending: the covers sent and not yet answered, by token: { home, removing?, teacher, teacherId?,
  *   room, roomId?, date, start, end }, or for a stand-in taken out (ACT-77) { home, removing, takeOut,
- *   teacher, absent, date } (home: sent from Today's sheet, answered on Today);
+ *   teacher, absent, date } (home: sent from the room's pop-up over This week, answered there);
  * - status: what has been said about the covers chosen, sentence after sentence;
  * - board: what the grid shows of it (D200): a change saved there is said in the frame's saved line
  *   (SHOW-291), so only what that line doesn't say: a refusal, a message waiting;

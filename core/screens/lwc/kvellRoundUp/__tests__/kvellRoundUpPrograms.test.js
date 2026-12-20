@@ -9,7 +9,7 @@ import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
-// Special programs (D106) on Today: a square and counted like a room, said on a closed day, printed.
+// Special programs (D106) on This week: in the rooms short and counted like a room, said on a closed day, printed.
 
 const gymCover = (start, end) => ({ id: 'cg', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start, end });
 
@@ -26,38 +26,42 @@ describe('special programs on Today', () => {
         expect(view.roomsShort).toBe(1);
     });
 
-    test('SHOW-121 SHOW-631 a closed day with a special program running says the closed-day sentence, then the program, and shows it as a square, striped when short', async () => {
+    test('SHOW-121 SHOW-631 a closed day with a special program running says the closed-day sentence, then the program, and shows it in the row when short', async () => {
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const view = roundUp({ data, today: SATURDAY });
         expect(view.todayNote).toBe("Not open today. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         const start = startPlace({ data, today: SATURDAY, view });
-        expect(start.groups.map((g) => [g.name, g.squares.map((q) => [q.id, q.short, q.label, q.start, q.end])])).toEqual([
-            ['Special programs', [['p-gym', true, 'Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM', '09:00', '12:00']]]
+        expect([start.title, start.short.map((q) => [q.id, q.name, q.className, q.label, q.start, q.end])]).toEqual([
+            'Special programs short today',
+            [['p-gym', 'Saturday Family Gym', 'room kv-focus kv-mark-under', 'Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM', '09:00', '12:00']]
         ]);
         expect(view.nextOpenDay).toBe('2026-12-14');
 
         // Covered in full: one line saying so, in the center's words.
         const covered = programCenter({ covers: [gymCover('09:00', '12:00'), { ...gymCover('09:00', '12:00'), id: 'cg2', teacherId: 't-ben' }], words: { program: 'event', programs: 'events' } });
-        // None short: a calm square, under the center's word for programs.
+        // None short: the calm line, in the center's word for programs.
         const calm = startPlace({ data: covered, today: SATURDAY, view: roundUp({ data: covered, today: SATURDAY }) });
-        expect(calm.groups.map((g) => [g.name, g.squares.map((q) => q.className)])).toEqual([['Events', ['square kv-focus kv-mark-ok']]]);
+        expect([calm.title, calm.short, calm.calm]).toEqual(['Events short today', [], 'Every event is fully staffed.']);
 
         // Two running: both named, in time order.
         const two = programCenter({ programDays: [...programCenter().programDays, { id: 'pd-club2', programId: 'p-club', date: SATURDAY, start: '13:00', end: '15:00' }] });
         expect(roundUp({ data: two, today: SATURDAY }).todayNote).toBe("Not open today. 2 special programs run today: Saturday Family Gym in the Gym, 9:00 AM to 12:00 PM; After-School Club in Pre-K, 1:00 PM to 3:00 PM.");
 
-        // On an open day a program's square comes after the rooms'.
+        // On an open day the programs short come after the rooms short; the calm line, shown when none is short, names both.
+        const both = programCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] });
+        const monday = startPlace({ data: both, today: MONDAY, view: roundUp({ data: both, today: MONDAY }) });
+        expect([monday.title, monday.short.map((q) => q.name)]).toEqual(['Rooms short today', ['Toddlers', 'After-School Club']]);
         const open = programCenter({ childCount: 0 });
-        const monday = startPlace({ data: open, today: MONDAY, view: roundUp({ data: open, today: MONDAY }) });
-        expect([monday.groups.at(-1).name, monday.groups.at(-1).squares.map((q) => q.name)]).toEqual(['Special programs', ['After-School Club']]);
+        const fine = startPlace({ data: open, today: MONDAY, view: roundUp({ data: open, today: MONDAY }) });
+        expect([fine.short.map((q) => q.name), fine.calm]).toEqual([['After-School Club'], 'Every room and special program is fully staffed.']);
 
-        // Drawn on Today: the sentence, then the program's square.
+        // Drawn on This week: the sentence, then the program in the rooms short.
         const el = createElement('c-kvell-home', { is: KvellHome });
         Object.assign(el, { data, today: SATURDAY });
         document.body.appendChild(el);
         await flush();
         expect(el.shadowRoot.querySelector('.today-note p').textContent).toContain('Saturday Family Gym runs today in the Gym');
-        expect(el.shadowRoot.querySelector('.square').getAttribute('aria-label')).toBe('Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM');
+        expect([el.shadowRoot.querySelector('.room').textContent, el.shadowRoot.querySelector('.room').getAttribute('aria-label')]).toEqual(['Saturday Family Gym', 'Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM']);
     });
 
     test('SHOW-122 SHOW-634 Today\'s and Coverage\'s counts include special programs short, each named', async () => {
