@@ -4,7 +4,10 @@ import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, placeIn } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is under then; Cara is free to cover. Invented names only.
-const busy = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });
+const busy = (extra = {}) => {
+    const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });
+    return { ...data, center: { ...data.center, timeZone: 'America/New_York' } };
+};
 
 let phoneQuery;
 /** The window's width as matchMedia reports it: a phone (below 600px) or not, with its change listener. */
@@ -208,6 +211,14 @@ describe('the frame on a phone', () => {
 });
 
 describe('Today\'s room pop-up on a phone', () => {
+    // The center's clock at 7:00 AM, before Ben's gap: Toddlers is short from now on, wherever the tests run.
+    beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 7, 12, 0));
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
     async function openSheet(el) {
         q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
         await flush();
