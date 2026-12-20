@@ -104,7 +104,7 @@ describe('SHOW-134 the Calendar\'s status line while several saves are out', () 
         await click(el, '[data-change="s-early"]');
         await type($(el, '[data-special="label"]'), 'Early');
         await answer(el, 0, center(), false, 'No.');
-        expect(status(el)).toBe("Early wasn't saved.");
+        expect(status(el)).toBe('');
         await click(el, '[data-action="close-special"]');
         expect(status(el)).toBe("Early wasn't saved. Open it again to finish.");
         await changeLateStart(el);

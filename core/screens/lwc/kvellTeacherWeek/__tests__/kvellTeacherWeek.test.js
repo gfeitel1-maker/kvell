@@ -681,9 +681,10 @@ describe('TEACH-664 D216 their card beside their week', () => {
         expect([change.type, change.kind, change.record.id, change.record.name, change.token]).toEqual(['saveRecord', 'teacher', 't-ana', 'Ana Renamed', expect.stringMatching(/^teacher-/)]);
         expect($(el, 'aside .kv-status').textContent).toBe('Saving…');
         el.saved = { token: change.token, ok: true, error: null };
-        // Handed on to the card as the week is drawn, then said by it (cardchange).
+        // Handed on to the card as the week is drawn, which then has nothing more to say: "Saved." is the
+        // frame's, with Undo (SHOW-134, D200).
         await settle();
-        expect($(el, 'aside .kv-status').textContent).toBe('Saved.');
+        expect($(el, 'aside .kv-status').textContent).toBe('');
         // The week's own status line says nothing of it.
         expect($(el, '.kv-main .status').textContent).toBe('');
     });

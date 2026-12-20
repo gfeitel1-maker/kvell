@@ -1,5 +1,5 @@
 // Autosave for one editor (D108). Every name here is invented.
-import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, frameHeard, forgetOrphans, SAVING, SAVED } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, frameHeard, forgetOrphans, lineWords, SAVING, SAVED } from 'c/kvellAutosave';
 import { NO_SAVES } from 'c/kvellSaveTracker';
 import { edit, edited, keep, kept, forgetKept } from 'c/kvellDraft';
 
@@ -296,5 +296,19 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(st.making).toBeUndefined();
         expect(madeFrom(st, [{ id: 'r9', name: 'Blue' }])).toBeNull();
         expect(answerAway(made.st.saves, { token: made.change.token, ok: false, error: 'No.' }).kept.making).toBeUndefined();
+    });
+});
+
+describe('SHOW-134 D200 what a screen\'s status line shows: the answer to a save is the frame\'s to say, once', () => {
+    test('SHOW-134 D200 never "Saved."; the refusal just answered goes, the frame saying it; what the frame doesn\'t say stays', () => {
+        expect(lineWords(SAVED)).toBe('');
+        expect(lineWords("Ana Example wasn't saved.", "Ana Example wasn't saved.")).toBe('');
+        expect(lineWords('Ana Example may not have saved. Please check before trying again.', 'Ana Example may not have saved. Please check before trying again.')).toBe('');
+        // Another save's failure, carried while this one was answered yes: the frame no longer says it.
+        expect(lineWords("The block on Monday wasn't saved.", null)).toBe("The block on Monday wasn't saved.");
+        for (const own of [SAVING, "Ana Example wasn't saved. Open it again to finish.", 'Ana Example was changed elsewhere. Please check it before saving.', 'Ana Example was changed elsewhere, so it wasn\'t saved. Please check it.', '']) {
+            expect(lineWords(own, own)).toBe(own);
+        }
+        expect(lineWords(undefined)).toBe('');
     });
 });

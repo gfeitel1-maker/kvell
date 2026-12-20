@@ -179,6 +179,7 @@ export default class KvellApp extends LightningElement {
     _undoable; // what Undo would take back next: { label, entryId }, or null (R15)
     frameNote = ''; // a change just saved, what Undo did, or whose changes just arrived (HIST-9, HIST-11, D194)
     lineUndo = false; // D194: a change of this tab's was saved on the screen shown, so its line offers Undo
+    noteRefused = false; // SHOW-134: the line says a change wasn't saved: the warning's look, never the saved tick
     monthOpen = false; // D194: Coverage's month, opened from its date
     focusMonth = false; // the month just opened: focus on the day shown once it is drawn
     /** @type {string | null} */
@@ -286,7 +287,12 @@ export default class KvellApp extends LightningElement {
 
     /** What the frame says, in the heading card: an import still saving (SHOW-35), what Undo did, changes that arrived. */
     get headNote() {
-        return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
+        return [this.leaveNote, this.noteRefused ? '' : this.frameNote].filter(Boolean).join(' ');
+    }
+
+    /** A refusal the frame says in the heading's line, apart from the rest, in the warning's look (SHOW-134). */
+    get headRefusal() {
+        return this.noteRefused ? this.frameNote : '';
     }
 
     /**
@@ -730,10 +736,17 @@ export default class KvellApp extends LightningElement {
     get notice() {
         return this._notice;
     }
-    /** @param {{ text?: string } | null | undefined} value */
+    /**
+     * `refused`: the words say a change wasn't saved (the preview's frame, as Salesforce's alert says
+     * it): shown in the warning's look, with no tick beside them (SHOW-134, SHOW-291). Undo stays for the
+     * last change that did save, as it does in Salesforce beside its alert.
+     * @param {{ text?: string, refused?: boolean } | null | undefined} value
+     */
     set notice(value) {
         this._notice = value;
-        if (value?.text) this.frameNote = value.text;
+        if (!value?.text) return;
+        this.frameNote = value.text;
+        this.noteRefused = Boolean(value.refused);
     }
 
     /**
@@ -752,12 +765,23 @@ export default class KvellApp extends LightningElement {
         this._undoable = value;
         if (!value?.label || this.undoToken || (value.entryId ?? value.label) === before) return;
         this.frameNote = `${value.label}. Saved.`;
+        this.noteRefused = false;
         this.lineUndo = true;
     }
 
     /** D194: Undo shows in the saved line while a change saved on this screen can still be taken back. */
     get undoShown() {
         return this.lineUndo && Boolean(this._undoable);
+    }
+
+    /** The saved tick: beside a change saved, never beside a refusal (SHOW-291). */
+    get tickShown() {
+        return this.undoShown && !this.noteRefused;
+    }
+
+    /** The saved line under the title row: a refusal in the warning's look (SHOW-134). */
+    get frameNoteClass() {
+        return `kv-card kv-surface kv-status leave-status${this.noteRefused ? ' kv-warning' : ''}`;
     }
 
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
@@ -779,10 +803,12 @@ export default class KvellApp extends LightningElement {
         if (this.undoToken) return;
         if (!this._undoable) {
             this.frameNote = 'Nothing to undo.';
+            this.noteRefused = false;
             return;
         }
         this.undoToken = `undo-${++tokens}`;
         this.frameNote = '';
+        this.noteRefused = false;
         // What the grid said about the last cover may be what is being undone: it isn't said on.
         this.cover = quiet(this.cover, { ways: true });
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo', token: this.undoToken } } }));
@@ -836,6 +862,7 @@ export default class KvellApp extends LightningElement {
         if (value && value.token === this.undoToken) {
             this.undoToken = null;
             this.frameNote = value.ok ? value.said || 'Undone.' : value.error || "It couldn't be undone.";
+            this.noteRefused = false;
             return;
         }
         const where = this.isHome ? 'home' : this.isRoomsView ? 'grid' : null;
@@ -1678,6 +1705,7 @@ export default class KvellApp extends LightningElement {
         this.cover = quiet(this.cover);
         this.leaveNote = '';
         this.frameNote = '';
+        this.noteRefused = false;
         this.lineUndo = false;
         this.monthOpen = false;
         this.leavingTo = null;

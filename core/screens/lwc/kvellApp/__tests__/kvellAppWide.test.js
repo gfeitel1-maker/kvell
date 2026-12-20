@@ -610,3 +610,20 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         expect(tabs(el)).toHaveLength(9);
     });
 });
+
+describe('SHOW-134 SHOW-291 wider than 900px, a refusal in the heading\'s saved line', () => {
+    test('SHOW-134 SHOW-291 the refusal goes to the heading apart from its note, so only it takes the warning\'s look; Undo stays for what saved', async () => {
+        const el = await render();
+        await flush();
+        const heading = () => q(el, 'c-kvell-heading');
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-1' };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['Changed Ana Example. Saved.', '', true]);
+        el.notice = { text: 'Not saved: No.', refused: true };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['', 'Not saved: No.', true]);
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-2' };
+        await flush();
+        expect([heading().note, heading().refusal]).toEqual(['Changed Ana Example. Saved.', '']);
+    });
+});
