@@ -194,7 +194,7 @@ async function recordAbsence(teacher) {
 }
 
 async function coverRooms(way) {
-    // ROUTE=today goes by Today's striped squares; otherwise the admin follows the way on that Time off offered.
+    // ROUTE=today goes by This week's rooms short; otherwise the admin follows the way on that Time off offered.
     if (!way || process.env.ROUTE === 'today') return coverFromToday();
     const wayOn = `return [...sr('c-kvell-leave').querySelectorAll('button')].find(b=>say(b)===${JSON.stringify(way)})`;
     try {
@@ -221,11 +221,12 @@ async function coverRooms(way) {
 async function coverFromToday() {
     await click('This week in the screens list', `return navButton('This week')`);
     await shot('today-after-absence');
-    // Today shows a square per room, striped when short (SHOW-631); choosing one opens its pop-up on Coverage.
-    const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.square.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
-    run.notes.push(`Today showed ${listed.length} room(s) short after the absence.`);
+    // This week lists the rooms short by name (SHOW-631, D236); choosing one opens its pop-up over This week (SHOW-70),
+    // which closes after one cover.
+    const listed = await js(`return [...sr('c-kvell-home').querySelectorAll('button.room.kv-mark-under')].map((b) => b.getAttribute('aria-label'))`);
+    run.notes.push(`This week showed ${listed.length} room(s) short after the absence.`);
     if (!listed.length) return;
-    await click('the first striped room on Today', `return sr('c-kvell-home').querySelector('button.square.kv-mark-under')`);
+    await click('the first room short on This week', `return sr('c-kvell-home').querySelector('button.room.kv-mark-under')`);
     return coverLoop();
 }
 
@@ -265,8 +266,9 @@ async function coverLoop() {
         run.optionsRead += pick.index + 1; run.thinks++;
         if (pick.why) gap('Coverage', `${head}: ${pick.why}`);
         if (pick.note) run.notes.push(`${head}: ${pick.note}`);
-        // What the pop-up said before this cover, so its answer is told from an earlier one.
-        const popupLine = () => js(`return say(sr('c-kvell-room-popup')?.querySelector('.preview-idle'))`);
+        // What the pop-up said before this cover, so its answer is told from an earlier one. Over This week the
+        // pop-up closes on placing, and This week's saved line under the top bar says it (SHOW-70, D236).
+        const popupLine = () => js(`const p=sr('c-kvell-room-popup'); return p ? say(p.querySelector('.preview-idle')) : say(sr('c-kvell-app').querySelector('[data-note=cover]'))`);
         const lineBefore = await popupLine();
         await clearSearch();
         await type(pick.row.name);
@@ -285,7 +287,7 @@ async function coverLoop() {
             run.notes.push(`${head}: placing ${pick.row.name} asked "${asked}"; the admin chose Skip it.`);
             await click('Skip it', `return sr('c-kvell-room-popup').querySelector('[data-skip-ask] [data-action=skip-yes]')`);
         }
-        // Only the pop-up, still open, says what was saved: one sentence per piece of the gap the teacher
+        // Only the pop-up, still open (on This week, its saved line once it closes), says what was saved: one sentence per piece of the gap the teacher
         // takes (D200: the grid and the frame's saved line don't say it). Waited for, as each save is
         // answered; the other two lines are only clues for the failure below.
         const pieces = Math.max(1, (/ · (.*)$/.exec(pick.row.facts[0] ?? '')?.[1].match(/\d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M/g) ?? []).length);
@@ -306,6 +308,13 @@ async function coverLoop() {
         for (let w = 0; w < 30 && (await js(`return [...(sr('c-kvell-room-popup')?.querySelectorAll('button.gap') ?? [])].map(g=>g.title).join(';')`)) === gapsBefore; w++) await settle(100);
         const more = await js(`const p=sr('c-kvell-room-popup'); return !!p && !!p.querySelector('button.gap')`);
         if (more) continue;
+        // Over This week the pop-up closed on placing: the admin chooses the next room short there, if any.
+        if (await js(`return !sr('c-kvell-room-popup') && !!sr('c-kvell-home')`)) {
+            const nextRoom = `return sr('c-kvell-home').querySelector('button.room.kv-mark-under')`;
+            if (!(await js(`return !!(${nextRoom.replace('return ', '')})`))) break;
+            await click('the next room short on This week', nextRoom);
+            continue;
+        }
         if (await js(`return !!sr('c-kvell-room-popup')`)) await click('Close (the room is covered)', `return sr('c-kvell-room-popup').querySelector('[data-action=close]')`);
         const next = await js(`return !!sr('c-kvell-app').querySelector('[data-action=next-under]')`);
         if (!next) {

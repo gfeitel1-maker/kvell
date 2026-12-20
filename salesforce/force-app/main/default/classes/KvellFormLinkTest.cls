@@ -151,7 +151,11 @@ private class KvellFormLinkTest {
     static void aFailedReplacingChangesNothingAndLogsNoKey() {
         User admin = person(true);
         Id here = KvellTestLocations.here();
-        insert new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY);
+        // Two lines, so the failure comes after one is removed and the other is saved with the new key.
+        insert new List<Kvell_Form_Link__c>{
+            new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY),
+            new Kvell_Form_Link__c(Name = 'Here too', Location__c = here, Key__c = OLD_KEY + 'x')
+        };
         KvellFormLink.siteForTest = SITE;
         KvellFormLink.failForTest = true;
         // As the screen calls it: an answer, never a throw, so the support log's line is kept.
@@ -163,6 +167,9 @@ private class KvellFormLinkTest {
         String code = message.substringAfter('For support: ').removeEnd('.');
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Code__c = :code], 'the code has its line behind it');
         Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Here').Key__c, 'nothing replaced');
+        Assert.isNotNull(Kvell_Form_Link__c.getInstance('Here too'), 'the removed line is back');
+        Assert.areEqual(OLD_KEY + 'x', Kvell_Form_Link__c.getInstance('Here too').Key__c);
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Form_Link__c], 'both lines, as they were');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c = :KvellFormLink.REPLACED], 'nothing in the history');
         List<Kvell_Support_Log__c> logged = [SELECT Detail__c FROM Kvell_Support_Log__c WHERE Where__c = :KvellFormLink.REPLACED];
         Assert.areEqual(1, logged.size());

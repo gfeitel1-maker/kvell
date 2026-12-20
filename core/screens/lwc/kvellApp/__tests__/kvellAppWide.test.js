@@ -271,7 +271,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         await flush();
         const head = q(el, '.screen-head c-kvell-heading');
         expect([head.bar, head.heading, head.shadowRoot.querySelector('ul'), q(el, 'c-kvell-home').shadowRoot.querySelector('slot')]).toEqual([true, 'This week', null, null]);
-        expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(3);
+        expect(q(el, 'c-kvell-home').shadowRoot.querySelectorAll('[data-count]')).toHaveLength(4);
     });
 
     test('SHOW-641 SHOW-646 D214 This week moves by the top bar\'s arrows; Today goes back to the start day\'s week, the start day chosen, focus on the dates', async () => {

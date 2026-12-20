@@ -68,8 +68,10 @@ describe('SHOW-620 D209 one day line above the board', () => {
     });
 
     test('SHOW-620 the line takes no space of its own: the pieces lie on it directly and bring their own space above', () => {
-        // The line itself has side insets only, so with nothing on it it has no height.
-        expect(css('kvellDayLine')).toMatch(/\.day-line \{[^}]*display: flex;[^}]*flex-wrap: wrap;[^}]*padding: 0 var\(--kv-space-4\);/);
+        // The line itself has no space of its own (its sides are the frame's, D239, SHOW-763), so with nothing on it
+        // it has no height.
+        expect(css('kvellDayLine')).toMatch(/\.day-line \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
+        expect(css('kvellDayLine')).not.toMatch(/padding|margin/);
         // Each piece's host adds no box, so its parts sit on the line side by side.
         expect(css('kvellEarlyBreaks')).toMatch(/:host \{\s*display: contents;\s*\}/);
         expect(css('kvellShiftSwitch')).toMatch(/:host \{\s*display: contents;\s*\}/);

@@ -2,7 +2,6 @@
 
 /* Every location, one line each (SHOW-140): its name, then today's counts in columns. */
 .overview {
-    margin: var(--kv-space-4);
     overflow: hidden;
 }
 
@@ -51,11 +50,5 @@
     .name,
     .note {
         grid-column: 1 / -1;
-    }
-}
-
-@media (max-width: 599.98px) {
-    .overview {
-        margin: var(--kv-space-3);
     }
 }

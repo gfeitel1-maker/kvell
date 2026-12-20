@@ -1711,6 +1711,32 @@ button.day-mark[aria-pressed='true']:hover {
         order: 0;
     }
 }
+/*
+ * D237: a screen's list held in a pop-up over This week (.kv-in-popup: To send's lists, Time off's New list).
+ * Below 1180px what is chosen opens under its list, in the pop-up's own scroll, never as a drawer over it.
+ */
+@media (max-width: 1179.98px) {
+    .kv-in-popup .kv-side:has(.kv-panel-open) {
+        z-index: auto;
+    }
+    .kv-in-popup .kv-panel.kv-panel-open {
+        position: static;
+        z-index: auto;
+        width: auto;
+        gap: var(--kv-space-4);
+        overflow: visible;
+        background: transparent;
+        box-shadow: none;
+        animation: none;
+    }
+    .kv-in-popup .kv-panel.kv-panel-open > .kv-card {
+        border-color: var(--kv-line);
+        border-radius: var(--kv-radius);
+    }
+    .kv-in-popup .kv-panel.kv-panel-open > .kv-status:not(:empty) {
+        padding: 0;
+    }
+}
 @keyframes kv-drawer {
     from {
         opacity: 0;
