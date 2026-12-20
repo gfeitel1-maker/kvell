@@ -1859,7 +1859,7 @@ describe('SETUP-50 Special days point at the Calendar', () => {
         el.addEventListener('navigate', go);
         await open(el, 'special');
         const link = $(el, '[data-action="calendar"]');
-        expect(link.className).toBe('kv-link kv-link_forward kv-focus to-calendar');
+        expect(link.className).toBe('kv-link kv-link_forward kv-screen-only kv-focus to-calendar');
         expect(link.textContent).toBe("Set up the school year on the Calendar");
         link.click();
         expect(go.mock.calls[0][0].detail).toEqual({ screen: 'calendar' });

@@ -22,6 +22,8 @@
                 </div>
             </div>
         </div>
+        <!-- PRINT-1 (D248): on paper, what the bar above has chosen, as one plain line. -->
+        <p class="kv-label print-filters" data-print-filters>{printFilters}</p>
         <p class="kv-status kv-label board-status" role="status">{status}</p>
         <!-- ROOMS-718: a search match the age group chosen hides, said where it is. -->
         <p class="kv-label board-status board-hidden" aria-live="polite">{hiddenText}</p>
@@ -95,6 +97,7 @@
                                             <span class={col.dotsClass} aria-hidden="true">
                                                 <template for:each={col.dots} for:item="dot"><span key={dot.key} class={dot.className}></span></template>
                                             </span>
+                                            <span lwc:if={col.printCount} class="print-count" aria-hidden="true">{col.printCount}</span>
                                             <span lwc:if={col.shortLine} class="short-line kv-warning" aria-hidden="true">{col.shortLine}</span>
                                         </button>
                                         <p lwc:if={col.would} class="would kv-label">{col.would}</p>

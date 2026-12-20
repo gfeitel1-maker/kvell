@@ -43,10 +43,13 @@ Some are taken at two more sizes, listed in `SIZES`:
 On paper too (D248, `PRINTS` in `screens.mjs`): This week, Coverage's day (which prints the Daily summary), week
 and month, the Calendar, Rooms, Teachers and a teacher chosen, Time off, To send, Setup, and This week's two plans
 (All rooms and Daily summary). Each is opened at 1440 by 900, then laid out as a print is: print media, 720 by 960
-(a Letter page inside its half-inch margins). The picture, `print-letter-<name>.png`, is the first page. Before it
-is taken the run stops if anything that only works on a screen shows on paper (a button, tabs, the search, the list
-of screens, a pop-up: PRINT-1) or anything runs past the paper's edge (PRINT-8). The Daily summary, and Coverage's
-day, are also printed for real on Letter paper and must come to one page (PRINT-6).
+(a Letter page inside its half-inch margins). The picture, `print-letter-<name>.png`, is the top 720 by 960 of that
+print-styled view: it is never split into pages, so it shows how the page is set out, not where the pages break.
+Before it is taken the run stops if anything that only works on a screen shows on paper (a button, tabs, a row of
+choices, a link that only goes on, an arrow, the search, the list of screens, a pop-up: PRINT-1), if a list prints
+empty or the words a print must show (`text`) are missing (PRINT-1), or if anything runs past the paper's edge
+(PRINT-8). Only the page count comes from a real print: the Daily summary, and Coverage's day, are printed on Letter
+paper and must come to one page, ending at least half an inch (`spare`, 48px) above the page's foot (PRINT-6).
 
 A page longer than the window is also taken at its bottom, and a very long one at its middle. The names
 say which: `1440-today-stand-in-middle.png`. Where a window is open over the page and its content doesn't
@@ -194,4 +197,5 @@ won't match its own computer's. Pick one, and write the choice in the copy's `OU
 2. To take it at the 1024 or Salesforce size too, add its name to that size's `only` in `SIZES`.
 3. Push. GitHub's screen check fails with its pictures as **new**; accept them from the run (section 3).
 4. To take it on paper too, add a line to `PRINTS`: its `name`, the `steps` that open it at a computer's size, and
-   `pages` only if it must print to that many Letter pages. Push, and accept its `print-letter-` picture the same way.
+   `pages` only if it must print to that many Letter pages (with `spare` for the room left at the foot), `text` for
+   words that must show on paper. Push, and accept its `print-letter-` picture the same way.

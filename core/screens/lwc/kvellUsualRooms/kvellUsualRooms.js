@@ -249,6 +249,16 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     /**
+     * PRINT-1 (D248): on paper the bar of choices is left off and what is chosen prints as one plain line, such as
+     * "Every day · All age groups".
+     */
+    get printFilters() {
+        const day = this.dayChoices.find((c) => c.checked === 'true')?.label;
+        const group = this.hasAgeGroups ? this.ageGroupChoices.find((c) => c.checked === 'true')?.label : undefined;
+        return [day, group].filter(Boolean).join(' · ');
+    }
+
+    /**
      * ROOMS-718: the search names nothing among the rooms shown but a room or person the age group chosen hides: it
      * says where ("Bumblebees is in Toddlers, not shown."), so the admin knows to choose All.
      */
@@ -414,6 +424,8 @@ export default class KvellUsualRooms extends LightningElement {
                     shortLine: !after && c?.shortDays && c.short ? shortWords(c).replace(/^, s/, 'S') : '',
                     className: `column${over ? ' column_over' : ''}${hits.rooms.has(col.id) ? ' column_found' : ''}${after ? ' column_would' : ''}${col.inactive ? ' column_inactive' : ''}`,
                     dotsClass: `dots${c?.short ? ' dots_short' : ''}`,
+                    // PRINT-4 (D248): on paper the dots' meaning in words beside them, "2 of 3", and short when no line under says so.
+                    printCount: countWords(c) + (c?.short && !(!after && c.shortDays) ? shortWords(c) : ''),
                     headLabel: `${col.name}${c ? `, ${countWords(c)}${shortWords(c)}` : ''}${col.inactive ? ', inactive' : ''}. Open its details.`
                 };
             })

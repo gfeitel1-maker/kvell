@@ -92,7 +92,7 @@
                                         </label>
                                     </template>
                                     <span lwc:if={panel.channelHint} id="channel-hint" class="kv-label">{panel.channelHint}</span>
-                                    <a lwc:if={panel.showAddEmail} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="add-email" onclick={addEmailLink}>{panel.addEmailLabel}</a>
+                                    <a lwc:if={panel.showAddEmail} href="#" class="kv-link kv-link_forward kv-screen-only kv-focus kv-panel-link" data-action="add-email" onclick={addEmailLink}>{panel.addEmailLabel}</a>
                                 </fieldset>
 
                                 <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">

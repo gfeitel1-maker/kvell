@@ -6,7 +6,7 @@
             <button class="kv-card tile tile_count kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
                 <span class="num" aria-hidden="true">{counts.coverage.number}</span>
                 <span class="what" aria-hidden="true">{counts.coverage.words}</span>
-                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.coverage.go}</span>
+                <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.coverage.go}</span>
             </button>
             <section class="kv-card kv-surface tile" data-panel="out" aria-labelledby="out-title">
                 <div lwc:if={week.hasOut} class="marks" role="list">
@@ -16,17 +16,17 @@
                 </div>
                 <span lwc:else class="num" aria-hidden="true">0</span>
                 <h2 id="out-title" class="what">{counts.timeOff.words}</h2>
-                <button class="kv-link kv-link_forward kv-focus out-go" data-count="timeOff" aria-label={counts.timeOff.label} onclick={openTimeOff}>{counts.timeOff.go}</button>
+                <button class="kv-link kv-link_forward kv-screen-only kv-focus out-go" data-count="timeOff" aria-label={counts.timeOff.label} onclick={openTimeOff}>{counts.timeOff.go}</button>
             </section>
             <button class="kv-card tile tile_count kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class="num" aria-hidden="true">{counts.messages.number}</span>
                 <span class="what" aria-hidden="true">{counts.messages.words}</span>
-                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.messages.go}</span>
+                <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.messages.go}</span>
             </button>
             <button class="kv-card tile tile_count kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class="num" aria-hidden="true">{counts.requests.number}</span>
                 <span class="what" aria-hidden="true">{counts.requests.words}</span>
-                <span class="go kv-link kv-link_forward" aria-hidden="true">{counts.requests.go}</span>
+                <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.requests.go}</span>
             </button>
         </div>
 
@@ -124,7 +124,7 @@
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={person.closeLabel} onclick={closePerson}>Close</button>
                 </header>
                 <div class="popup-body">
-                    <button class="kv-link kv-link_forward kv-focus" data-action="teacher" onclick={openWeek}>Open their week</button>
+                    <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="teacher" onclick={openWeek}>Open their week</button>
                     <!-- SHOW-161 (D163): someone out the whole day: who is in their place, or could be. -->
                     <c-kvell-stand-in-day lwc:if={person.standIn} data={data} date={person.standIn.date} teacher-id={person.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in-day>
                 </div>
@@ -140,7 +140,7 @@
                         <template for:each={sheetActions} for:item="a">
                             <button key={a.key} class="kv-button kv-button_small kv-focus" data-key={a.key} disabled={a.disabled} onclick={pressSheetAction}>{a.label}</button>
                         </template>
-                        <button lwc:if={messagesOpen} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>Open To send</button>
+                        <button lwc:if={messagesOpen} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>Open To send</button>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={sheetView.closeLabel} onclick={closeSheet}>Close</button>
                     </div>
                 </header>

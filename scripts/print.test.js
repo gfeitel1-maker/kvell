@@ -39,10 +39,30 @@ const shared = printRules(lwc('kvellStyles'));
 const frame = printRules(lwc('kvellApp'));
 
 describe('PRINT-1 nothing that only works on a screen prints', () => {
-    test('PRINT-1 every screen leaves off its buttons, tabs, links on, side panel tools and pop-ups', () => {
-        for (const selector of ['.kv-button', '.kv-tabs', '.kv-popover', '.kv-link_forward', '.kv-link_back', '.kv-panel-close', '.kv-side-actions', '.kv-card:has(> .kv-tabs:only-child)', "[role='dialog'][aria-modal='true']"]) {
+    test('PRINT-1 every screen leaves off its buttons, tabs, filtering choices, links that only go on or back, side panel tools and pop-ups', () => {
+        for (const selector of ['.kv-button', '.kv-tabs', '.kv-popover', '.kv-screen-only', '.kv-link_back', '.kv-panel-close', '.kv-side-actions', '.kv-card:has(> .kv-tabs:only-child)', "[role='radiogroup']", "[role='dialog'][aria-modal='true']"]) {
             expect([selector, ruleFor(shared, selector)]).toEqual([selector, expect.stringMatching(/display: none !important;/)]);
         }
+        // A link is never hidden for being a link: one whose words are content prints.
+        expect(ruleFor(shared, '.kv-link_forward')).toBeNull();
+    });
+
+    test('PRINT-1 a link whose words are content prints as plain words, in ink, with no arrow', () => {
+        expect(ruleFor(shared, '.kv-link')).toMatch(/color: var\(--kv-ink\);[\s\S]*text-decoration: none;/);
+        expect(ruleFor(shared, '.kv-link_forward::after')).toMatch(/content: none;/);
+        expect(ruleFor(shared, '.kv-fold-head::after')).toMatch(/content: none;/);
+        // Needs you's names (Teachers), Setup needs' rooms (Rooms) and the day's rooms (Coverage) are content, never kv-screen-only.
+        const content = { kvellTeachers: 'data-id={n.id} onclick={choose}', kvellRooms: 'onclick={chooseRoom}', kvellDailyView: 'class="room-name kv-link' };
+        for (const [name, marker] of Object.entries(content)) {
+            const html = read(`core/screens/lwc/${name}/${name}.html`);
+            const line = html.split('\n').find((l) => l.includes(marker));
+            expect([name, Boolean(line), line?.includes('kv-screen-only')]).toEqual([name, true, false]);
+        }
+    });
+
+    test('PRINT-1 the usual rooms\' bar of choices is left off, what it chose printed as one line', () => {
+        const board = printRules(lwc('kvellUsualRooms'));
+        expect([ruleFor(board, '.board-filters'), ruleFor(board, '.print-filters')]).toEqual([expect.stringMatching(/display: none;/), expect.stringMatching(/display: block;/)]);
     });
 
     test('PRINT-1 the frame leaves off the list of screens, the top bar, the title row, the saved line and its ways on', () => {
@@ -84,6 +104,10 @@ describe('PRINT-4 colour is never the only signal on paper', () => {
     test('PRINT-4 fills, stripes and drawn icons print as drawn, whatever the browser\'s background setting', () => {
         expect(ruleFor(shared, ':host')).toMatch(/-webkit-print-color-adjust: exact;\s*print-color-adjust: exact;/);
     });
+
+    test('PRINT-4 Rooms\' staffing dots print with their count in words beside them', () => {
+        expect(ruleFor(printRules(lwc('kvellUsualRooms')), '.print-count')).toMatch(/display: inline;/);
+    });
 });
 
 describe('PRINT-6 half-inch margins on the printer\'s own paper', () => {
@@ -92,7 +116,7 @@ describe('PRINT-6 half-inch margins on the printer\'s own paper', () => {
             'core/build/page.html': read('core/build/page.html'),
             'core/preview/index.html': read('core/preview/index.html'),
             'cloudflare/trial/index.html': read('cloudflare/trial/index.html'),
-            // Salesforce draws the screens' styles into the page itself, so the frame's and the plan's own count there.
+            // The frame's and the plan's own, where a screen's styles reach the page itself.
             'kvellApp.css': lwc('kvellApp'),
             'kvellPrintPlan.css': lwc('kvellPrintPlan')
         };

@@ -12,7 +12,7 @@
                 <span class="day-nav" role="group" aria-label="Choose a day">
                     <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
                     <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={goToday}>Today</button>
-                    <button lwc:if={canGoNext} class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
+                    <button lwc:if={canGoNext} class="kv-link kv-link_forward kv-screen-only kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
                 </span>
             </div>
             <!-- One filter row, its label in view: one choice of the shared filter chips (U5, D73). -->

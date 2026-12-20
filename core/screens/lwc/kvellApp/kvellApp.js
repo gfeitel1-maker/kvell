@@ -1421,14 +1421,14 @@ export default class KvellApp extends LightningElement {
         return date === today;
     }
 
-    /** The title row's date: Today's; Coverage says its own between its arrows (D193). */
     /** D248, PRINT-5: the line that heads a printed screen: its name, then its date where it moves through dates. */
     get printTitle() {
         const date = this.isDay ? this.dateLabel : this.barDates?.label;
         return date ? `${this.title} · ${date}` : this.title;
     }
 
-        get toolbarDate() {
+    /** The title row's date: Today's; Coverage says its own between its arrows (D193). */
+    get toolbarDate() {
         return this.isDay ? '' : this.dateLabel;
     }
 

@@ -267,6 +267,12 @@ try {
             await send('Emulation.setEmulatedMedia', { media: 'print', features: motion });
             await send('Emulation.setDeviceMetricsOverride', { width: PAPER.width, height: PAPER.height, deviceScaleFactor: 1, mobile: false });
             await js(`blurAll(); window.scrollTo(0, 0); await settle(); ${PRINT_CLEAN}`);
+            // PRINT-1: what must be on paper is there, in words that show (never a list printed empty).
+            if (print.text) await js(`const missing = ${JSON.stringify(print.text)}.filter((t) => !deep(document, '*').some((e) => !e.children.length && e.textContent.includes(t) && e.getBoundingClientRect().height > 0));
+                if (missing.length) throw new Error('PRINT-1: not on paper: ' + missing.join(', '));`);
+            // PRINT-6: a one-page summary ends with room to spare on the page, for a fuller day than this one.
+            if (print.spare) await js(`const end = Math.max(0, ...deep(document, '.sheet').map((e) => e.getBoundingClientRect().bottom + scrollY));
+                if (${PAPER.height} - end < ${print.spare}) throw new Error('PRINT-6: the summary ends ' + Math.round(${PAPER.height} - end) + 'px from the page\\'s foot, not ${print.spare}px or more');`);
         } catch (e) {
             throw new Error(`${where}: ${e.message}`, { cause: e });
         }

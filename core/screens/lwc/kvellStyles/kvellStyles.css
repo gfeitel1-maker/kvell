@@ -222,7 +222,9 @@
 /*
  * Going to another screen or another week is a link, never a button (buttons do things, links go
  * places): blue words with an arrow, underlined on hover, the same focus ring. It may stay a button
- * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹.
+ * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹. kv-screen-only marks
+ * a link whose words are only a way on, left off paper; a link whose words are content (a name) prints as
+ * plain words (PRINT-1).
  */
 .kv-link {
     display: inline-flex;
@@ -1831,17 +1833,35 @@ button.day-mark[aria-pressed='true']:hover {
         print-color-adjust: exact;
     }
 
-    /* PRINT-1: nothing that only works on a screen: buttons, tabs, links on to elsewhere, a side panel's tools, pop-ups and their lists. */
+    /*
+     * PRINT-1: nothing that only works on a screen: buttons, tabs, choices that filter what shows, links that only
+     * go elsewhere or back (kv-screen-only marks a link whose words are no more than a way on), a side panel's
+     * tools, pop-ups and their lists.
+     */
     .kv-button,
     .kv-side-actions,
     .kv-tabs,
     .kv-popover,
-    .kv-link_forward,
+    .kv-screen-only,
     .kv-link_back,
     .kv-panel-close,
     .kv-card:has(> .kv-tabs:only-child),
+    [role='radiogroup'],
     [role='dialog'][aria-modal='true'] {
         display: none !important;
+    }
+
+    /* PRINT-1: a link whose words are content (a teacher's name, a room) prints as plain words: ink, no arrow. */
+    .kv-link,
+    .kv-fold-head {
+        min-height: 0;
+        color: var(--kv-ink);
+        text-decoration: none;
+    }
+
+    .kv-link_forward::after,
+    .kv-fold-head::after {
+        content: none;
     }
 
     /*

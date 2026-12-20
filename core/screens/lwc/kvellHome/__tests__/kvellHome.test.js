@@ -117,7 +117,7 @@ describe('This week, the short start place (D207, D214)', () => {
         // The link under it goes to Time off, where absences are recorded.
         const nav = heard(el, 'navigate');
         const go = panel(el, 'out').querySelector('[data-count="timeOff"]');
-        expect([go.textContent, go.className, go.getAttribute('aria-label')]).toEqual(['Time off', 'kv-link kv-link_forward kv-focus out-go', '2 away this week, open Time off']);
+        expect([go.textContent, go.className, go.getAttribute('aria-label')]).toEqual(['Time off', 'kv-link kv-link_forward kv-screen-only kv-focus out-go', '2 away this week, open Time off']);
         go.click();
         expect(nav.mock.calls[0][0].detail).toEqual({ screen: 'leave', startTab: 'absences' });
         // Someone out only on a day of the week other than today is out this week too.
@@ -179,7 +179,7 @@ describe('This week, the short start place (D207, D214)', () => {
         await flush();
         const nav = heard(el, 'navigate');
         const week = panel(el, 'person').querySelector('[data-action="teacher"]');
-        expect([week.textContent, week.className]).toEqual(['Open their week', 'kv-link kv-link_forward kv-focus']);
+        expect([week.textContent, week.className]).toEqual(['Open their week', 'kv-link kv-link_forward kv-screen-only kv-focus']);
         week.click();
         await flush();
         expect([nav.mock.calls[0][0].detail, panel(el, 'person')]).toEqual([{ screen: 'teacher', teacherId: 't-ben' }, null]);
@@ -222,9 +222,9 @@ describe('This week, the short start place (D207, D214)', () => {
         };
         // Coverage counts each room short on any day of the week once (D83): Toddlers on Monday, Pre-K on Tuesday.
         expect([said('coverage'), said('messages'), said('requests')]).toEqual([
-            ['BUTTON', '2', 'rooms short this week', 'Coverage', 'go kv-link kv-link_forward', "2 rooms short this week, open Coverage's week", null],
-            ['BUTTON', '2', 'messages to send', 'Messages', 'go kv-link kv-link_forward', '1 message to send, 1 failed', 'dialog'],
-            ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward', '1 request to approve', 'dialog']
+            ['BUTTON', '2', 'rooms short this week', 'Coverage', 'go kv-link kv-link_forward kv-screen-only', "2 rooms short this week, open Coverage's week", null],
+            ['BUTTON', '2', 'messages to send', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
+            ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward kv-screen-only', '1 request to approve', 'dialog']
         ]);
         expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => t.dataset.count ?? t.dataset.panel)).toEqual(['coverage', 'out', 'messages', 'requests']);
         // Messages and Requests are the numbers beside To send and Time off (SHOW-112).

@@ -19,13 +19,13 @@
             <p class="sr" role="status" data-said="person">{personOnly}</p>
             <div lwc:if={personOnly} class="kv-card kv-surface kv-status person" data-note="person">
                 <span aria-hidden="true">{personOnly}</span>
-                <button class="kv-link kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
+                <button class="kv-link kv-screen-only kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
             </div>
 
             <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
                 <span>{noteText}</span>
-                <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
-                <button lwc:if={bringBackShown} class="kv-link kv-focus" data-action="bring-back" disabled={bringBackWaits} onclick={bringBack}>Bring it back</button>
+                <button lwc:if={noteDate} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
+                <button lwc:if={bringBackShown} class="kv-link kv-screen-only kv-focus" data-action="bring-back" disabled={bringBackWaits} onclick={bringBack}>Bring it back</button>
             </div>
 
             <!--
