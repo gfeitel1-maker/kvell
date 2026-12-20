@@ -11,7 +11,6 @@ import { plain } from 'c/kvellSearch';
 import { word } from 'c/kvellWords';
 import { shortDate } from 'c/kvellDateTime';
 import { youngestFirst, nameOf } from 'c/kvellRoomFacts';
-import { moveChoice } from 'c/kvellChoiceKeys';
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
 const GHOST_GAP_PX = 12; // the dragged card rides this far above the pointer, clear of what it is over
@@ -36,7 +35,7 @@ function keptWords(n) {
  * role, the days the card covers), with "Not placed" first and always in view. A card is dragged to another
  * room with a mouse, a finger or a pen (pointer events, never the browser's own drag and drop); before it is
  * let go both rooms show what would happen, in counts the rules give (kvellPlacing), on every day or one day as
- * chosen at the top (D215). Letting go asks the day it starts (no day filled in), and, for a card of more
+ * chosen in the Day list on the title line (D215, D258). Letting go asks the day it starts (no day filled in), and, for a card of more
  * than one day, its days as day marks, all filled, unfilling one to leave it where it is (D215); nothing is
  * saved until the day is picked and Move pressed, and Cancel puts the card back. Each
  * card also has "Move to…" for the keyboard, asking the room too. A room's heading opens its details
@@ -143,6 +142,12 @@ export default class KvellUsualRooms extends LightningElement {
             this.lastQuery = q;
             this.jump();
         }
+        // D258: each pick list shows its choice (data-value). Marking an option selected isn't enough once the options
+        // change or the admin has picked one, so the value is set after every render, as the house's lists do.
+        for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (this.root.querySelectorAll('.board-pick select'))) {
+            const value = select.dataset['value'] ?? '';
+            if (select.value !== value) select.value = value;
+        }
         if (!this.focusNext) return;
         const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector(this.focusNext));
         this.focusNext = null;
@@ -170,52 +175,24 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     /**
-     * ROOMS-703, ROOMS-717 (D215, D238): "Every day", then each day the center opens, as day marks in one choice (a
-     * radio group): every one filled on every day, else the one chosen. Only the real choice is checked and takes Tab;
-     * on every day the days are filled as well, as a look.
+     * ROOMS-703, ROOMS-717 (D258): the Day pick list on the board's title line: "Every day", where the board starts,
+     * then each day the center opens, by its whole name, the one shown selected.
      */
     get dayChoices() {
         const shown = this.shownDay;
-        const every = this.choice('day-every', '', 'Every day', 'Every day', shown === null, shown === null, ' board-choice_wide');
-        const days = weekDays(this._data?.center).map((d) => this.choice(`day-${d}`, String(d), DAY_SHORT[d], DAY_NAMES[d], d === shown, shown === null, ' board-choice_day'));
+        const every = { key: 'day-every', value: '', label: 'Every day', selected: shown === null };
+        const days = weekDays(this._data?.center).map((d) => ({ key: `day-${d}`, value: String(d), label: DAY_NAMES[d], selected: d === shown }));
         return [every, ...days];
     }
 
-    /**
-     * One choice in the bar above the board (ROOMS-717, ROOMS-718): a day mark that is a radio, filled when chosen or
-     * as the look of "Every day" or "All", focused by Tab only when it is the one chosen (the arrow keys move along).
-     * @param {string} key
-     * @param {string} value
-     * @param {string} short what it shows
-     * @param {string} label what a screen reader hears
-     * @param {boolean} checked
-     * @param {boolean} filledAll the bar's first choice is chosen, so every choice is filled as its look
-     * @param {string} size
-     */
-    choice(key, value, short, label, checked, filledAll, size) {
-        return {
-            key, value, short, label, checked: String(checked), tabIndex: checked ? '0' : '-1',
-            className: `day-mark board-choice${size} kv-focus${checked || filledAll ? ' day-mark_filled' : ''}`
-        };
+    /** The Day list's value: the weekday shown, or '' for Every day. */
+    get dayValue() {
+        return this.shownDay === null ? '' : String(this.shownDay);
     }
 
-    /** ROOMS-717: on a phone the days stay on one row for a week of five or fewer; more than five wrap (board-days_many). */
-    get countsOnClass() {
-        return `board-days board-choices${weekDays(this._data?.center).length > 5 ? ' board-days_many' : ''}`;
-    }
-
-    /** @param {Event & { currentTarget: HTMLElement }} event */
+    /** @param {Event & { currentTarget: HTMLSelectElement }} event */
     chooseDay(event) {
-        this.day = Number(event.currentTarget.dataset['value']) || null;
-    }
-
-    /**
-     * ROOMS-717, ROOMS-718: the arrow keys, Home and End move along a row of the bar's choices and choose, as the house
-     * chip groups do (kvellChoiceKeys); Tab leaves the row.
-     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
-     */
-    moveChoice(event) {
-        moveChoice(event);
+        this.day = Number(event.currentTarget.value) || null;
     }
 
     // ---------- the age groups shown (ROOMS-718, D238) ----------
@@ -234,17 +211,18 @@ export default class KvellUsualRooms extends LightningElement {
         return this.ageGroups.length > 0;
     }
 
-    get ageGroupsLabel() {
-        const w = word('ageGroups', this.words);
+    /** The Age group list's label, in the center's words ("Age group", "Class"). */
+    get ageGroupLabel() {
+        const w = word('ageGroup', this.words);
         return w.charAt(0).toUpperCase() + w.slice(1);
     }
 
-    /** ROOMS-718: "All", then a choice for each age group in the center's order. */
+    /** ROOMS-718 (D258): the Age group pick list: "All", then each age group in the center's order, the one shown selected. */
     get ageGroupChoices() {
         const shown = this.shownAgeGroup;
-        const all = this.choice('group-all', '', 'All', `All ${word('ageGroups', this.words)}`, shown === null, shown === null, ' board-choice_wide');
-        // A group with no name is "(no name)", as Move to… says it, never a blank button.
-        const groups = this.ageGroups.map((g) => this.choice(`group-${g.id}`, g.id, nameOf(g), nameOf(g), g.id === shown, shown === null, ' board-choice_wide'));
+        const all = { key: 'group-all', value: '', label: 'All', selected: shown === null };
+        // A group with no name is "(no name)", as Move to… says it, never a blank choice.
+        const groups = this.ageGroups.map((g) => ({ key: `group-${g.id}`, value: g.id, label: nameOf(g), selected: g.id === shown }));
         return [all, ...groups];
     }
 
@@ -264,9 +242,14 @@ export default class KvellUsualRooms extends LightningElement {
         return `${name} is in ${group.name}, not shown.`;
     }
 
-    /** @param {Event & { currentTarget: HTMLElement }} event */
+    /** The Age group list's value: the age group shown, or '' for All. */
+    get ageGroupValue() {
+        return this.shownAgeGroup ?? '';
+    }
+
+    /** @param {Event & { currentTarget: HTMLSelectElement }} event */
     chooseAgeGroup(event) {
-        this.ageGroup = event.currentTarget.dataset['value'] || null;
+        this.ageGroup = event.currentTarget.value || null;
     }
 
     /** @returns {Map<Id, Count>} */

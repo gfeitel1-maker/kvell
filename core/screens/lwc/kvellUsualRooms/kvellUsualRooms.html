@@ -2,23 +2,23 @@
     <section lwc:if={hasData} class="kv-card kv-surface board-card" aria-labelledby="board-title" onkeydown={boardKey}>
         <div class="kv-list-head board-head">
             <h2 class="kv-title board-title" id="board-title" tabindex="-1">{title}</h2>
-            <!-- ROOMS-703, ROOMS-717, ROOMS-718 (D215, D238): one bar of choices, day marks filled when chosen: the days the counts are on, then the age groups shown. Each row is one choice (a radio group): the arrow keys move along it, Tab leaves it. -->
-            <div class="board-filters">
-                <div class="board-filter">
-                    <span class="kv-label board-filter-label" id="counts-on">Counts on</span>
-                    <div class={countsOnClass} role="radiogroup" aria-labelledby="counts-on" onkeydown={moveChoice}>
+            <!-- ROOMS-703, ROOMS-717, ROOMS-718 (D258): two pick lists on the title line, each showing its choice: the day the counts are on, and the age group shown. The house's own select, each named by its label in view. -->
+            <div class="board-picks">
+                <div class="kv-field board-pick">
+                    <label for="board-day">Day</label>
+                    <select id="board-day" class="kv-select" data-field="day" data-value={dayValue} onchange={chooseDay}>
                         <template for:each={dayChoices} for:item="d">
-                            <button key={d.key} type="button" role="radio" class={d.className} data-value={d.value} aria-checked={d.checked} tabindex={d.tabIndex} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
+                            <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
                         </template>
-                    </div>
+                    </select>
                 </div>
-                <div lwc:if={hasAgeGroups} class="board-filter board-filter_groups">
-                    <span class="kv-label board-filter-label" id="age-groups">{ageGroupsLabel}</span>
-                    <div class="board-groups board-choices" role="radiogroup" aria-labelledby="age-groups" onkeydown={moveChoice}>
+                <div lwc:if={hasAgeGroups} class="kv-field board-pick">
+                    <label for="board-group">{ageGroupLabel}</label>
+                    <select id="board-group" class="kv-select" data-field="ageGroup" data-value={ageGroupValue} onchange={chooseAgeGroup}>
                         <template for:each={ageGroupChoices} for:item="g">
-                            <button key={g.key} type="button" role="radio" class={g.className} data-value={g.value} aria-checked={g.checked} tabindex={g.tabIndex} aria-label={g.label} onclick={chooseAgeGroup}>{g.short}</button>
+                            <option key={g.key} value={g.value} selected={g.selected}>{g.label}</option>
                         </template>
-                    </div>
+                    </select>
                 </div>
             </div>
         </div>

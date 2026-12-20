@@ -23,82 +23,53 @@
 }
 
 /*
- * The bar of choices under the board's title (D215, D238; ROOMS-717, ROOMS-718): "Counts on" and its days, then the
- * age groups on a row of their own, the two labels in one column so both rows start together. Every gap is wider
- * than the focus halo (5px, --kv-focus-ring), so a filled or focused choice never touches its neighbour or its label.
+ * The two pick lists on the title line (D258; ROOMS-717, ROOMS-718): the house's own field and select (kvellStyles:
+ * kv-field, kv-select), each label beside its list, right after the title. The title line is the house's list head,
+ * which wraps.
  */
-.board-filters {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    flex-basis: 100%;
-    gap: var(--kv-space-3);
+.board-head {
+    justify-content: flex-start;
+    column-gap: var(--kv-space-4);
 }
 
-.board-filter {
-    display: contents;
-}
-
-/* A label sits level with its row's first choice, also when the choices wrap. */
-.board-filter-label {
-    align-self: start;
-    font-weight: 600;
-    line-height: var(--kv-control);
-}
-
-/*
- * On a phone (below 600px) each label sits over its row, and "Every day" and the days share one row at 375px, as a
- * week of day marks does (kvellStyles): the days split what is left equally, so they stay one width, with a gap still
- * wider than the focus halo, their words at the smallest size (--kv-text-xs) so six fit. A center open more than five
- * days gets a row that wraps instead (board-days_many), each day one fixed width. A choice is a thumb's height (kvellStyles: button.day-mark).
- */
-@media (max-width: 599.98px) {
-    .board-filters {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--kv-space-2) 0;
-    }
-
-    .board-filter-label {
-        line-height: normal;
-    }
-
-    .board-days {
-        flex-wrap: nowrap;
-        gap: var(--kv-space-2);
-        margin-bottom: var(--kv-space-2);
-    }
-
-    /* The days share what is left equally (flex from nothing, no minimum), in the house's smallest words, so all six fit. */
-    .board-days .day-mark {
-        font-size: var(--kv-text-xs);
-    }
-
-    .board-days .board-choice_day {
-        flex: 1 1 0;
-        min-width: 0;
-        padding: 0;
-    }
-
-    .board-days .board-choice_wide {
-        flex: none;
-        padding: 0 var(--kv-space-2);
-    }
-
-    /* A center open six or seven days: the row wraps, each day one fixed width, so no day's words spill. */
-    .board-days_many {
-        flex-wrap: wrap;
-    }
-
-    .board-days_many .board-choice_day {
-        flex: 0 0 calc(var(--kv-control) + var(--kv-space-4));
-    }
-}
-
-.board-choices {
+.board-picks {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--kv-space-2) var(--kv-space-3);
+    gap: var(--kv-space-2) var(--kv-space-4);
+}
+
+.board-pick {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.board-pick .kv-select {
+    width: auto;
+}
+
+/*
+ * On a phone (below 600px) the two lists sit under the title, side by side, each label over its list as every house
+ * field is, so they share the row; they wrap only when they can't fit.
+ */
+@media (max-width: 599.98px) {
+    .board-picks {
+        flex-basis: 100%;
+        align-items: end;
+        gap: var(--kv-space-2) var(--kv-space-3);
+    }
+
+    .board-pick {
+        flex: 1 1 auto;
+        grid-auto-flow: row;
+        align-items: stretch;
+        gap: var(--kv-space-1);
+    }
+
+    .board-pick .kv-select {
+        width: 100%;
+    }
 }
 
 .board-status,
@@ -334,19 +305,9 @@ button.column-head:hover {
 
 /*
  * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
- * when its day is chosen or covered. Here only its two board sizes: a card's marks are small and share its width.
+ * when its day is chosen or covered. Here only the board's own size: a card's marks are small and share its width.
+ * A filled day mark stays filled under the pointer, so its white words stay readable.
  */
-/* A choice in the bar: the days all one width, two controls wide; "Every day", "All" and an age group as wide as their words. */
-.board-choice_day {
-    min-width: calc(var(--kv-control) * 2);
-}
-
-.board-choice_wide {
-    min-width: calc(var(--kv-control) * 2);
-    padding: 0 var(--kv-space-3);
-}
-
-/* A filled choice stays filled under the pointer, so its white words stay readable. */
 button.day-mark_filled:hover {
     background-color: var(--kv-blue-deep);
 }
