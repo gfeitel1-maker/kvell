@@ -17,6 +17,12 @@ public with sharing class KvellFormLink {
     private static String siteForTest;
     @TestVisible
     private static final String REPLACED = 'Replaced the teacher form link';
+    /** For tests: the save fails, with the new key in Salesforce's words, as some save errors repeat a value. */
+    @TestVisible
+    private static Boolean failForTest = false;
+
+    /** What the support log keeps of a failed replacing: its kind alone, never Salesforce's words, which may hold the key. */
+    public class NotReplaced extends Exception {}
 
     /** FORM-26: the location's form link, as it is now. */
     @AuraEnabled
@@ -38,6 +44,7 @@ public with sharing class KvellFormLink {
         Savepoint before = Database.setSavepoint();
         try {
             if (!lines.isEmpty()) Database.delete(lines, AccessLevel.SYSTEM_MODE);
+            if (Test.isRunningTest() && failForTest) throw new DmlException('duplicate value found: Key__c duplicates value on record with id: ' + line.Key__c);
             Database.upsert(line, AccessLevel.SYSTEM_MODE);
             Database.insert(new Kvell_Change__c(
                 Center__c = here, Label__c = REPLACED, Area__c = 'Setup', Action__c = 'Changed',
@@ -46,7 +53,7 @@ public with sharing class KvellFormLink {
             ), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(before);
-            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, e) + '.');
+            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, new NotReplaced('Saving the teacher form link failed: ' + e.getTypeName())) + '.');
         }
         return answer(here);
     }

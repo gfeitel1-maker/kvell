@@ -118,4 +118,76 @@ private class KvellFormLinkTest {
         Assert.areEqual(String.valueOf(here), made.Location__c);
         Assert.isTrue(KvellFormLink.newKey().length() >= 43);
     }
+
+    // FORM-26 FORM-27 ACCESS-42
+    @IsTest
+    static void aLocationKeptFromTheAdminIsRefusedAndItsKeyStays() {
+        User admin = person(true);
+        KvellTestLocations.here();
+        Id elsewhere;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            // Owned by someone else, kept to the people chosen, and nobody chosen: no share for the admin.
+            elsewhere = KvellTestLocations.forPeopleChosen('Elsewhere Example', 'America/New_York');
+            update new Kvell_Center__c(Id = elsewhere, Only_People_Chosen__c = true);
+            delete [SELECT Id FROM Kvell_Center__Share WHERE ParentId = :elsewhere AND RowCause != 'Owner'];
+        }
+        insert new Kvell_Form_Link__c(Name = 'Elsewhere', Location__c = elsewhere, Key__c = OLD_KEY);
+        System.runAs(admin) {
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :elsewhere WITH USER_MODE],
+                'Salesforce doesn\'t keep locations private here yet: deploy salesforce/skills/private-locations, step 2, first');
+        }
+        for (Boolean replace : new List<Boolean>{ false, true }) {
+            Boolean refused = false;
+            try {
+                asPerson(admin, replace, elsewhere);
+            } catch (AuraHandledException e) {
+                refused = true;
+            }
+            Assert.isTrue(refused, 'refused: ' + (replace ? 'replace' : 'read'));
+        }
+        Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Elsewhere').Key__c, 'the key stays');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c = :KvellFormLink.REPLACED]);
+    }
+
+    // FORM-27
+    @IsTest
+    static void aFailedReplacingChangesNothingAndLogsNoKey() {
+        User admin = person(true);
+        Id here = KvellTestLocations.here();
+        insert new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY);
+        KvellFormLink.failForTest = true;
+        Boolean refused = false;
+        try {
+            asPerson(admin, true, here);
+        } catch (AuraHandledException e) {
+            refused = true;
+        }
+        Assert.isTrue(refused);
+        Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Here').Key__c, 'nothing replaced');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c = :KvellFormLink.REPLACED], 'nothing in the history');
+        List<Kvell_Support_Log__c> logged = [SELECT Detail__c FROM Kvell_Support_Log__c WHERE Where__c = :KvellFormLink.REPLACED];
+        Assert.areEqual(1, logged.size());
+        Assert.isTrue(logged[0].Detail__c.contains('Saving the teacher form link failed: System.DmlException'), logged[0].Detail__c);
+        Assert.isFalse(logged[0].Detail__c.contains('duplicate value'), 'none of Salesforce\'s words, which may hold the key');
+        Assert.isFalse(Pattern.compile('[A-Za-z0-9_-]{43}').matcher(logged[0].Detail__c).find(), 'no key');
+    }
+
+    // FORM-27 HIST-8
+    @IsTest
+    static void undoingAReplacingIsRefusedCleanly() {
+        User admin = person(true);
+        Id here = KvellTestLocations.here();
+        KvellFormLink.siteForTest = SITE;
+        String key = ((String) asPerson(admin, true, here).get('link')).substringAfter('?key=');
+        Id entry = [SELECT Id FROM Kvell_Change__c WHERE Label__c = :KvellFormLink.REPLACED].Id;
+        Map<String, Object> undone;
+        System.runAs(admin) {
+            undone = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry }));
+        }
+        Assert.areEqual('refused', undone.get('kind'), String.valueOf(undone));
+        Assert.areEqual('That change can\'t be undone.', undone.get('message'));
+        Assert.areEqual(key, Kvell_Form_Link__c.getAll().values()[0].Key__c, 'the new key stays');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Undoes__c = :entry], 'nothing recorded as undone');
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Change__c], 'nothing else written');
+    }
 }
