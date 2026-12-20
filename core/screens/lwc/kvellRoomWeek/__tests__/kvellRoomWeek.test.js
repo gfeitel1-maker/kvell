@@ -38,6 +38,29 @@ afterEach(() => {
 });
 
 describe("one room's week", () => {
+    test('ROOMS-8 SHOW-741 D214 on a weekday holiday that closes a Friday, the coming week shows, and the Today button names the day it goes back to', async () => {
+        const FRIDAY = '2026-12-11';
+        const data = smallCenter();
+        data.center = { ...data.center, specialDays: [{ id: 'hol', date: FRIDAY, label: 'Winter break', closed: true }] };
+        const el = render(data, { today: FRIDAY });
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.today, el.barSaid.dates.away]).toEqual(['Dec 14 to 18, 2026', 'Back to Mon, Dec 14', false]);
+        el.barAction('previous');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', true]);
+        el.barAction('today');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 14 to 18, 2026', false]);
+    });
+
+    test('ROOMS-8 D214 a center open on Saturdays: on a Saturday the week holding it stays', async () => {
+        const data = smallCenter();
+        data.center = { ...data.center, openWeekdays: [1, 2, 3, 4, 5, 6] };
+        const el = render(data, { today: '2026-12-12' });
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.today]).toEqual(['Dec 7 to 12, 2026', "Back to today's week"]);
+    });
+
     test('ROOMS-8 D214 on a day the center is closed (a Sunday), this week is the next open day\'s, as This week shows (SHOW-640)', async () => {
         const el = render(smallCenter(), { today: '2026-12-13' });
         await flush();
