@@ -4,16 +4,16 @@
  * calls the review named: a pay period's hours (LEAVE-500, R60), and every teacher's usual hours on a
  * day (the shift switch's list, R46). Not part of the test suite: it runs on its own, one job at a time,
  * with `npm run -s bench`, and writes what it measured to the console as one JSON line per measure.
- * GitHub runs it on every pull request (T6). Times differ from one machine to the next, so it fails on
- * none of them; it fails when a call grows many times slower than planning the same days, timed in the
- * same run, which is what the slowness T8 fixed looked like on any machine.
+ * GitHub runs it on every pull request and every push to main (T6). Times differ from one machine to the
+ * next, so it compares no time with a fixed number; it fails when a call grows many times slower than
+ * its yardstick timed beside it, which is what the slowness T8 fixed looked like on any machine.
  * Every name is invented; nothing here is random.
  */
 import { hoursFor } from 'c/kvellHours';
 import { switchable } from 'c/kvellShiftSwitch';
 import { planDay, usualDay } from 'c/kvellRules';
-import { MONTH, sizedCenter } from './centers';
 import { addDays } from 'c/kvellDateTime';
+import { MONTH, sizedCenter } from './centers';
 import fs from 'fs';
 import path from 'path';
 
@@ -30,6 +30,27 @@ const SIZES = [
     ['medium', 30, 95],
     ['large', 60, 140]
 ];
+
+/**
+ * A call and its yardstick, timed by turns (call, yardstick, call, ...) five times each on fresh data
+ * sets, so a slow moment on a shared machine falls on both alike: the middle of each, in milliseconds.
+ */
+function timedBeside(fresh, work, yardstick) {
+    const once = (job) => {
+        const data = fresh();
+        const start = performance.now();
+        job(data);
+        return performance.now() - start;
+    };
+    const a = [];
+    const b = [];
+    for (let i = 0; i < 5; i++) {
+        a.push(once(work));
+        b.push(once(yardstick));
+    }
+    const middle = (runs) => Math.round(runs.sort((x, y) => x - y)[2] * 10) / 10;
+    return [middle(a), middle(b)];
+}
 
 /** The middle of three timings of `work`, in milliseconds; `fresh` gives each run its own data set. */
 function timed(fresh, work) {
@@ -58,14 +79,13 @@ describe('engine benchmark', () => {
             results.push({ size, measure: 'hours, 31 days, warm', ...timed(warm, (d) => hoursFor(d, MONTH)) });
             results.push({ size, measure: 'usual hours, every teacher, cold', ...timed(cold, (d) => switchable(d, '2026-12-09')) });
             results.push({ size, measure: 'usual hours, every teacher, warm', ...timed(warm, (d) => switchable(d, '2026-12-09')) });
-            // The yardsticks, timed here and now: every day of the period planned, and one usual day.
-            const planned = timed(cold, (d) => days.forEach((date) => planDay(d, date)));
-            const usual = timed(cold, (d) => usualDay(d, '2026-12-09'));
-            results.push({ size, measure: 'a day planned, 31 days, cold', ...planned });
-            results.push({ size, measure: 'the usual day, cold', ...usual });
-            const at = (m) => results.find((x) => x.size === size && x.measure === m).ms;
-            ratios.push({ size, measure: 'hours per day planned', ratio: at('hours, 31 days, cold') / Math.max(planned.ms, 0.1), most: LIMITS.hours });
-            ratios.push({ size, measure: 'usual hours per usual day', ratio: at('usual hours, every teacher, cold') / Math.max(usual.ms, 0.1), most: LIMITS.usual });
+            // The yardsticks, timed by turns with their call: every day of the period planned, and one usual day.
+            const [hours, planned] = timedBeside(cold, (d) => hoursFor(d, MONTH), (d) => days.forEach((date) => planDay(d, date)));
+            const [usualAll, usual] = timedBeside(cold, (d) => switchable(d, '2026-12-09'), (d) => usualDay(d, '2026-12-09'));
+            results.push({ size, measure: 'a day planned, 31 days, cold', ms: planned });
+            results.push({ size, measure: 'the usual day, cold', ms: usual });
+            ratios.push({ size, measure: 'hours per day planned', ratio: hours / Math.max(planned, 0.1), most: LIMITS.hours });
+            ratios.push({ size, measure: 'usual hours per usual day', ratio: usualAll / Math.max(usual, 0.1), most: LIMITS.usual });
         }
         const wasm = fs.statSync(path.join(__dirname, '../../core/screens/staticresources/kvellRules.resource')).size;
         results.push({ measure: 'rules WebAssembly, bytes', bytes: wasm });
