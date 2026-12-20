@@ -376,7 +376,8 @@ describe('TEACH-662 one card, wherever a page shows it', () => {
         const told = listen(el, 'cardchange');
         el.saved = { token: change.token, ok: true };
         await flush();
-        expect(told.mock.calls.at(-1)[0].detail.status).toBe('Saved.');
+        // Answered: no longer "Saving…"; "Saved." is the frame's to say, with Undo (SHOW-134, D200).
+        expect(told.mock.calls.at(-1)[0].detail.status).toBe('');
     });
 
     test('TEACH-662 Close and Escape put focus back where the page says it was opened from; close() leaves focus to the page', async () => {

@@ -575,7 +575,7 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
         await answer(el, sent()[0]);
-        expect(text($(el, '[data-status="request"]'))).toBe('Saved.');
+        expect(text($(el, '[data-status="request"]'))).toBe('');
         el.data = { ...data };
         await flush();
         expect(text($(el, '[data-status="request"]'))).toBe('');

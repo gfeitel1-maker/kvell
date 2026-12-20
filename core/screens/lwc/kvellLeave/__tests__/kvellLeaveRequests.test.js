@@ -263,7 +263,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, { token: 'other' });
         expect(text($(el, '[data-status="request"]'))).not.toBe('Saved.');
         await answer(el, sent()[0]);
-        expect([text($(el, '[data-status="request"]')), held(el)]).toEqual(['Saved.', ['Cancel', 'Not saved yet']]);
+        expect([text($(el, '[data-status="request"]')), held(el)]).toEqual(['', ['Cancel', 'Not saved yet']]);
         await setField(p, '[data-field="endDate"]', '2026-12-11');
         expect(sent()[1].record).toMatchObject({ startDate: '2026-12-11', endDate: null });
         // A teacher chosen while that save waits goes once it is answered, as one more change.
@@ -273,7 +273,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(sent()[2].record).toMatchObject({ id: 'rq-5', teacherId: 't-cara', startDate: '2026-12-11' });
         expect(sent()[2].record.status).toBeUndefined();
         await answer(el, sent()[2]);
-        expect([text($(el, '[data-status="request"]')), $(el, '[data-note="held"]')]).toEqual(['Saved.', null]);
+        expect([text($(el, '[data-status="request"]')), $(el, '[data-note="held"]')]).toEqual(['', null]);
     });
 
     test('SHOW-134 a refusal keeps what was typed, says it wasn\'t saved (Salesforce\'s words are the frame\'s), and Try again sends it again', async () => {
@@ -290,7 +290,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await flush();
         expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         await answer(el, sent()[0], false, 'Insufficient access to change requests.');
-        expect(text($(el, '[data-status="request"]'))).toBe("The request wasn't saved.");
+        expect(text($(el, '[data-status="request"]'))).toBe('');
         expect(text(el.shadowRoot)).not.toContain('Insufficient access');
         expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
@@ -301,7 +301,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, teacherId: 't-cara', endDate: '2026-12-22', checked: true } : r)) };
         await flush();
         await answer(el, sent()[1]);
-        expect([text($(el, '[data-status="request"]')), $(el, '[data-note="held"]')]).toEqual(['Saved.', null]);
+        expect([text($(el, '[data-status="request"]')), $(el, '[data-note="held"]')]).toEqual(['', null]);
     });
 
     test('SHOW-134 Undo takes back an autosave: the records arriving with the old values make the form follow', async () => {
@@ -361,10 +361,10 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(sent()).toHaveLength(2);
         await click(el, '[data-panel="request"] [data-action="try-again"]');
         expect(sent()[2].record).toMatchObject({ endDate: '2026-12-22', reason: 'Sick' });
-        // Answered yes after being left: "Saved." is said where the admin now is.
+        // Answered yes after being left: the refusal's words go, and "Saved." is the frame's to say (SHOW-134, D200).
         await choose(el, 'rq-1');
         await answer(el, sent()[2]);
-        expect(text($(el, '.note'))).toBe('Saved.');
+        expect($(el, '.note')).toBeNull();
     });
 
     test('SHOW-134 choosing another request never asks: a finished change is saved, one that can\'t be saved yet is kept for when it is chosen again', async () => {

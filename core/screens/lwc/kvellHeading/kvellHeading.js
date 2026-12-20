@@ -20,7 +20,7 @@ import { word, Word } from 'c/kvellWords';
  *
  * It holds nothing of its own: the frame (kvellApp) gives it everything and answers its events.
  * Inputs: `heading`, `kind` (D218: what the chosen person or room is, after the name), `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
- * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
+ * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `refusal` (words saying a change wasn't saved, after the note, SHOW-134), `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `bar`.
  * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`.
  *
@@ -57,6 +57,8 @@ export default class KvellHeading extends LightningElement {
     @api undoTitle = '';
     /** @type {string} */
     @api note = '';
+    /** @type {string} */
+    @api refusal = '';
     /** @type {readonly Location[]} */
     @api locations = [];
     /** @type {Id | undefined} */
@@ -84,9 +86,19 @@ export default class KvellHeading extends LightningElement {
         return Boolean(this.day) && !this.bar;
     }
 
+    /** A refusal, after the note: in the warning's look, never the saved line's quiet words (SHOW-134). */
+    get refusalText() {
+        return this.refusal ? `${this.note ? ' ' : ''}${this.refusal}` : '';
+    }
+
+    /** The saved tick: beside a change saved, never beside a refusal (SHOW-291). */
+    get tickShown() {
+        return this.undoShown && !this.refusal;
+    }
+
     /** The saved line takes no room while it has nothing to say. */
     get lineClass() {
-        return this.note || this.undoShown || this.ways ? 'line' : 'line line_empty';
+        return this.note || this.refusal || this.undoShown || this.ways ? 'line' : 'line line_empty';
     }
 
     connectedCallback() {

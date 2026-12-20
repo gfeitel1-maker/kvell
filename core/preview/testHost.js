@@ -35,7 +35,8 @@ export function testHost(el, start, { today = MONDAY, me = 'u1', users = {}, lat
 
     // A refusal asked for is the door's own answer, so the save sequence reloads and says it as Salesforce's.
     const apply = door.apply.bind(door);
-    door.apply = (change) => (refusals.length ? { ok: false, kind: 'refused', message: refusals.shift() } : apply(change));
+    // Who a call is from (`{ by }`, another admin a test plays) is passed on.
+    door.apply = (change, options) => (refusals.length ? { ok: false, kind: 'refused', message: refusals.shift() } : apply(change, options));
 
     /** What the frame does once a change and its reloads are done (kvellSalesforceApp.saidAfter). */
     function deliver(change, result) {
