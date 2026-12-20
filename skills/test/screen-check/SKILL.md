@@ -12,6 +12,10 @@ line. This check catches that kind of change. Every picture must match its appro
 
 What it takes is listed in `screens.mjs`:
 
+- The preview's whole page as it opens, its bar and Kvell under it (SHOW-780, D254), at 1440 and 375 only: before the
+  picture the check measures that the bar runs the window's full width at its top in one line, its title one space in
+  (where Kvell's own margin is), and the list of screens, or on a phone the title row, starts right under it. Every
+  other picture shows the bar too.
 - This week, and This week with an absent person's pop-up open, holding the stand-in list
 - This week in the split-shift center, with a split-shift teacher's pop-up open: nobody can take their whole day, so one list for each shift (R40)
 - Coverage's day board and its week
@@ -109,8 +113,9 @@ start so.
      sits empty, or columns out of line.
    - **Not meant:** fix the screen, then run it again.
 
-The check is steady: the same screens give the same pictures. It uses the preview's own day (Monday
-7 December 2026) at 8:00 AM New York time, reduced motion, no focus, no caret, and no scroll bars. If a
+The check is steady: the same screens give the same pictures. It opens the preview on a fixed day (`?today=2026-12-07`,
+Monday 7 December 2026, where every example center's records sit as they always have; the preview otherwise takes the
+computer's date, D255) at 8:00 AM New York time, reduced motion, no focus, no caret, and no scroll bars. If a
 picture changes when nothing was changed, that is a fault in the check, not in Kvell. Report it rather
 than accepting it.
 
