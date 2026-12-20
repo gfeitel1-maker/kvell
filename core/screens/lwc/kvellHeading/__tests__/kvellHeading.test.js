@@ -40,6 +40,16 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         expect(render({ heading: 'Teachers' }).shadowRoot.querySelector('.line').className).toBe('line line_empty');
     });
 
+    test('SHOW-134 D194 a note saying a change wasn\'t saved has the warning\'s look, with no tick', async () => {
+        const el = render({ note: 'Not saved: No.', refused: true });
+        expect([$(el, '.line [data-note="frame"]').classList.contains('kv-warning'), $(el, '.line .kv-icon_tick')]).toEqual([true, null]);
+        el.refused = false;
+        el.note = 'Added a cover. Saved.';
+        el.undoShown = true;
+        await flush();
+        expect([$(el, '.line [data-note="frame"]').classList.contains('kv-warning'), Boolean($(el, '.line .kv-icon_tick'))]).toEqual([false, true]);
+    });
+
     test('D193 as Coverage\'s bar: the title with its views, the date in the middle, the search at the end, the day not said again', () => {
         const el = render({ heading: 'Coverage', day: 'Mon, Dec 7, 2026', bar: true });
         expect([$(el, 'section').className, $(el, '.day'), Boolean($(el, '.head-row slot[name="start"]')), Boolean($(el, '.middle slot:not([name])')), Boolean($(el, '.end c-kvell-search'))])

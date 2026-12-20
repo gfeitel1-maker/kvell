@@ -20,7 +20,7 @@ import { word, Word } from 'c/kvellWords';
  *
  * It holds nothing of its own: the frame (kvellApp) gives it everything and answers its events.
  * Inputs: `heading`, `kind` (D218: what the chosen person or room is, after the name), `day`, `words`, `teachers`, `rooms`, `absence` (the search's Record absence, on
- * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `locations`, `location`, `overview` (All locations is
+ * Today), `undoShown`, `undoDisabled`, `undoTitle`, `note`, `refused` (the note says a change wasn't saved, SHOW-134), `locations`, `location`, `overview` (All locations is
  * shown), `leaving`, `bar`.
  * Events: `choose` and `query` (the search's, passed on), `undo`, `location` { id }, `overview`.
  *
@@ -57,6 +57,8 @@ export default class KvellHeading extends LightningElement {
     @api undoTitle = '';
     /** @type {string} */
     @api note = '';
+    /** @type {boolean} */
+    @api refused = false;
     /** @type {readonly Location[]} */
     @api locations = [];
     /** @type {Id | undefined} */
@@ -82,6 +84,11 @@ export default class KvellHeading extends LightningElement {
 
     get showDay() {
         return Boolean(this.day) && !this.bar;
+    }
+
+    /** The note: a refusal in the warning's look, never the saved line's quiet words (SHOW-134). */
+    get noteClass() {
+        return `kv-status kv-label note${this.refused ? ' kv-warning' : ''}`;
     }
 
     /** The saved line takes no room while it has nothing to say. */

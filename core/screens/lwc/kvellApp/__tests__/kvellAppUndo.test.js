@@ -147,6 +147,27 @@ describe('HIST-11 HIST-12 D93 notices, and History in Setup', () => {
         expect(note(el)).toBe('');
     });
 
+    test('SHOW-134 SHOW-291 D194 a refusal said in the saved line has the warning\'s look, never the saved tick or Undo; the next change saved brings them back', async () => {
+        const el = render();
+        await flush();
+        const line = () => el.shadowRoot.querySelector('[data-note="frame"]');
+        const heading = () => el.shadowRoot.querySelector('c-kvell-heading');
+        const tick = () => el.shadowRoot.querySelector('.saved-mark');
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-1' };
+        await flush();
+        expect([note(el), Boolean(tick()), Boolean(undoButton(el)), line().classList.contains('kv-warning')]).toEqual(['Changed Ana Example. Saved.', true, true, false]);
+        // The next change refused: its words in the line, as a warning, with no tick and no Undo beside them.
+        el.notice = { text: 'Not saved: Jordan changed Ana Example at 1:48 PM since you opened it. Nothing was saved.', refused: true };
+        await flush();
+        expect([note(el), tick(), undoButton(el), line().classList.contains('kv-warning')]).toEqual(['Not saved: Jordan changed Ana Example at 1:48 PM since you opened it. Nothing was saved.', null, null, true]);
+        expect([heading()?.refused ?? true, heading()?.undoShown ?? false]).toEqual([true, false]);
+        // A change saved after it: "Saved", the tick and Undo again, in the line's own look.
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-2' };
+        await flush();
+        expect([note(el), Boolean(tick()), Boolean(undoButton(el)), line().classList.contains('kv-warning')]).toEqual(['Changed Ana Example. Saved.', true, true, false]);
+        expect(heading()?.refused ?? false).toBe(false);
+    });
+
     test('HIST-12 D151 History is Setup\'s last section: asked for by name it opens Setup there, asks for its day through the frame and is handed the answer', async () => {
         const el = render();
         const asked = jest.fn();
