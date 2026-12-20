@@ -386,7 +386,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         expect(draftsFor({ before: data, after: data, change, today: MONDAY })).toEqual([]);
     });
 
-    test('a refusal says it wasn\'t saved and puts the card back', async () => {
+    test('SHOW-134 D200 a refusal puts the card back; it is said once, by the frame, not again on the board', async () => {
         const el = render();
         const host = testHost(el, center(), { today: MONDAY });
         await flush();
@@ -396,7 +396,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         await pickDate(el, '2026-12-14');
         $(el, '[data-action="confirm-move"]').click();
         await host.settle();
-        expect($(el, '.board-status').textContent).toBe("Ben Sample to Pre-K from Mon, Dec 14 wasn't saved.");
+        expect($(el, '.board-status').textContent).toBe('');
         expect(names(el, 'r-tod')).toEqual(['Ana Example', 'Ben Sample']);
         // An answer to another change afterwards (an Undo, say) clears what the board said.
         el.saved = { token: 'other', ok: true };

@@ -56,7 +56,7 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         el.data = center({ kvellEmail: 'kvell@requests.example.invalid' });
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
-        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, '.kv-status').textContent).toBe('');
         expect($(el, 'input[data-field="kvellEmail"]').value).toBe('kvell@requests.example.invalid');
         expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[0]).toBe('Admins can forward time-off emails here.');
     });

@@ -125,11 +125,8 @@ export default class KvellUsualRooms extends LightningElement {
             return;
         }
         this.pending = null;
-        if (value.ok) {
-            this.status = [p.done, keptWords(p.kept)].filter(Boolean).join(' ');
-        } else {
-            this.status = `${p.done.replace(/^Moved /, '').replace(/\.$/, '')} wasn't saved.`;
-        }
+        // Refused: said once, by the frame (SHOW-134, D200); the card goes back where it was.
+        this.status = value.ok ? [p.done, keptWords(p.kept)].filter(Boolean).join(' ') : '';
     }
 
     disconnectedCallback() {

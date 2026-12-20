@@ -42,7 +42,7 @@
                 <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->
                 <div class="saved-line">
-                    <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status"><span lwc:if={undoShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
+                    <p class={frameNoteClass} data-note="frame" role="status"><span lwc:if={tickShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
                     <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
                     <!-- D200: on Coverage's Day view, after Undo: what the saved line doesn't say, and the ways on (U12). -->
                     <span lwc:if={isRoomsView} class="day-ways">
@@ -90,7 +90,7 @@
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
             <div lwc:if={showBar} class="screen-head">
-                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                     <!-- D218: the way back, on a chosen person's or room's screen. -->
                     <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
