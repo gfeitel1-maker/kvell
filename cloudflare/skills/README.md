@@ -59,9 +59,13 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 Email isn't built yet: no email goes out (an email message is marked failed, saying to copy it and
 send it another way, CLOUD-5), and forwarded requests don't come in.
 
-The teacher's time-off form is built (CLOUD-550, FORM): `/form` is a page holding only the form,
-and `/form/send` its one call; both answer without a sign-in once the center lets them past Access,
-and nothing else does. It ships off twice over: Access stands in front of both addresses until the
+The teacher's time-off form is built (CLOUD-550, FORM): `/form/<the form key>` is a page holding
+only the form, and `/form/<the form key>/send` its one call; both answer without a sign-in once the
+center lets them past Access, and nothing else does. The form key is the center's secret
+`KVELL_FORM_KEY` (D241, CLOUD-551): the link is private, a wrong or missing key is answered as an
+address that isn't there, and making a new key replaces the link. Search engines are asked to list
+nothing (a header on every answer, the page's own tag, `/robots.txt`). It ships off three times over:
+no key until the center makes one, Access stands in front of both addresses until the
 center's person adds them as public paths, and each location's form is off until Setup's "Teachers can
 send requests on the form page" is ticked. Both are the center's own steps, in
 [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), "The teacher form". The checks, the limits

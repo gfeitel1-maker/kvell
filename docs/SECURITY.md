@@ -42,9 +42,13 @@ in [protocol/access.md](protocol/access.md).
 
 The same form, the same checks and the same answers, with Cloudflare's pieces in place of Salesforce's:
 
-- Kvell on Cloudflare answers anyone at two addresses only: `/form` (a page holding only the form, its
+- Kvell on Cloudflare answers anyone at two addresses only: `/form/<key>` (a page holding only the form, its
   script written into it and allowed by its hash alone, so the page can load nothing else and can't
-  be framed) and `/form/send` (its one call). Everything else still answers only someone Cloudflare
+  be framed) and `/form/<key>/send` (its one call). The key is the center's secret `KVELL_FORM_KEY`
+  (D241, CLOUD-551), compared in constant time; without it, or with a wrong one, the form's addresses
+  are answered as any address that isn't Kvell's, so a stranger can't tell there is a form. Making a
+  new key replaces the link. Every answer, `/robots.txt` and the page's own tag ask search engines to
+  list nothing. Everything else still answers only someone Cloudflare
   Access signed in (CLOUD-1). Both stay behind Access, and each location's form stays off, until the
   center lets the two addresses past Access as exact public paths and ticks the form on in Setup.
 - `/form/send` takes only a POST of JSON (any other type is refused, so another site's page can't
