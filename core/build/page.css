@@ -1,0 +1,126 @@
+/*
+ * The page around Kvell (D254, SHOW-780): house tokens only, as on every screen. scripts/pageStyles.test.js fails
+ * a raw colour, size, font or space here, or in any page that holds Kvell.
+ */
+body {
+    margin: 0;
+    font-family: var(--kv-font);
+    background: var(--kv-grey);
+    color: var(--kv-ink);
+}
+
+/*
+ * The preview's and the trial's bar (D228, D254): one slim line across the whole width, its words starting one space
+ * (Kvell's 16px margin) from the left, the example centers' picker after the title and any note after that. It stays
+ * at the top, as a host's header does, and Kvell is told its height (--kv-host-top), so the list of screens and every
+ * sticky column start right under it (SHOW-133).
+ */
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-4);
+    box-sizing: border-box;
+    height: var(--kv-target-touch);
+    padding: 0 var(--kv-space-4);
+    background: var(--kv-white);
+    border-bottom: 1px solid var(--kv-line);
+    white-space: nowrap;
+}
+
+.bar header {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+.bar h1 {
+    flex: none;
+    margin: 0;
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+    line-height: var(--kv-leading-tight);
+}
+
+.picker {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.picker select {
+    min-width: 0;
+    font: inherit;
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-ink);
+}
+
+.picker select:focus-visible {
+    outline: none;
+    box-shadow: var(--kv-focus-ring);
+}
+
+/* A note from the preview (what was saved, a builder's tool): the rest of the line, cut short rather than wrapped. */
+#status {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.bar ~ #app {
+    --kv-host-top: var(--kv-target-touch);
+}
+
+/*
+ * On a phone the bar is still one line, its words a step smaller, and the picker's own words ("Example center") are
+ * read to a screen reader but not shown, so the center chosen shows whole beside the title.
+ */
+@media (max-width: 599.98px) {
+    .bar,
+    .bar header {
+        gap: var(--kv-space-3);
+    }
+
+    .bar h1 {
+        font-size: var(--kv-text-sm);
+    }
+
+    .picker {
+        font-size: var(--kv-text-xs);
+    }
+
+    .picker-words {
+        position: absolute;
+        clip-path: inset(100%);
+        white-space: nowrap;
+    }
+}
+
+/* Nothing could be shown (the preview's rules didn't load, the Windows program's page closed): said as a screen says it. */
+.page-note {
+    max-width: var(--kv-measure);
+    margin: var(--kv-space-5) auto;
+    padding: 0 var(--kv-space-4);
+    font-size: var(--kv-text-md);
+    line-height: var(--kv-leading);
+}
+
+/* The teacher's time-off form (FORM-2, CLOUD-550): one column, a readable width. */
+#form {
+    max-width: var(--kv-measure);
+    margin: var(--kv-space-5) auto;
+    padding: 0 var(--kv-space-4);
+}

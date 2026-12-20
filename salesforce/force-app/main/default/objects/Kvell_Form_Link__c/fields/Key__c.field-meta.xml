@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Key__c</fullName>
+    <description>The secret in the location's form link (?key=...), at least 32 letters, digits, - or _ (FORM-25, D241). Anything shorter, or blank, opens nothing. Typing a new one replaces the link at once.</description>
+    <inlineHelpText>A long random secret, such as 64 letters and digits from a password manager. Replace it to stop the old link working.</inlineHelpText>
+    <label>Key</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

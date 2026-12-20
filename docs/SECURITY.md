@@ -7,7 +7,7 @@ How Kvell keeps a center's records safe. Each protection is a statement in
 
 A teacher opens a link, with no login, and asks for time off (D65). It is Kvell's only public page that
 takes anything in (the trial site, D202, is public but holds and sends nothing), so the spec asked for this review and spam protection before it was built. What it does is in
-[protocol/form.md](protocol/form.md) (FORM-1 to FORM-12, FORM-22 to FORM-24); who may do what is ACCESS-28 to ACCESS-30
+[protocol/form.md](protocol/form.md) (FORM-1 to FORM-12, FORM-22 to FORM-25); who may do what is ACCESS-28 to ACCESS-30
 in [protocol/access.md](protocol/access.md).
 
 ### How it is put together
@@ -28,6 +28,7 @@ in [protocol/access.md](protocol/access.md).
 | Someone reads the center's records through the public page: staff names, schedules, absences, reasons. | The page loads nothing. The guest has no access to any object except creating a request and, because Salesforce requires it of whoever makes a record that belongs to a location, read on the location object with none of its fields readable. Every location is private to people outside the org, and so is everything that belongs to one, so the guest can read no location, nor even the request it made. The server answers only with an outcome and the fields to fix. | FORM-2, ACCESS-28, ACCESS-30, ACCESS-40 |
 | Someone finds out who works at the center by trying addresses. | Every request that goes gets the same "Thanks, your request was sent.", matched or not. The limit per address counts any address the same way, so its message says nothing about who works there. | FORM-5, FORM-9 |
 | Someone learns which locations there are by trying links. | A link that names a location that isn't there gets the same answer as a form that is turned off; one that names none is for the first location there was, and says nothing of the others. | FORM-22 |
+| Anyone on the internet finds the form, or a link spreads beyond staff (D241). | The form is reached only by a private link: on Salesforce each location's own key (`?key=`), kept in the Kvell Form Link custom setting, which no permission set grants, so the guest can't read it; on Cloudflare the center's secret key in the address (CLOUD-551). The key is compared whole, by digest, in constant time. Without it the page answers as an address the site doesn't have and the call as a form not turned on. A new key, typed in Setup (or sent to Cloudflare), replaces the link at once. The key sits in the address, so it is written in Cloudflare's and Salesforce's site logs and in the browser history of anyone who opened the form; no referrer is sent, so it isn't passed to other sites. Replace the key when a log or a shared computer may have shown it to someone who shouldn't have it. Every answer, the page's own tag and the site's robots.txt ask search engines to list nothing. | FORM-25, CLOUD-551 |
 | Someone changes or deletes requests, or makes an absence directly. | The guest can create a request and nothing else: no edit, no delete, no other object. A request does nothing until an admin accepts it. | FORM-3, ACCESS-28, ACCESS-30 |
 | The Apex is tricked into doing more than saving a request. | It runs with sharing as the guest and checks that the guest may create the request and every field it fills. Only its inner `Guarded` class steps outside the guest's access, for four fixed jobs (find the location the link names, count today's form requests there, find one active teacher's Id by address there, save the checked request), and it returns nothing it read. Field values are bound, never pasted into a query. | ACCESS-29 |
 | Bad or oversized input: very long text, fake dates, odd times, script in the note. | Every field is checked on the server whatever the page did: lengths, real dates within a week back and a year ahead, at most 60 days at a time, times on 5-minute marks with the end after the start, one of three kinds, control characters removed. Kvell's screens show text as text, never as markup (Lightning escapes it). | FORM-4 |
@@ -42,9 +43,13 @@ in [protocol/access.md](protocol/access.md).
 
 The same form, the same checks and the same answers, with Cloudflare's pieces in place of Salesforce's:
 
-- Kvell on Cloudflare answers anyone at two addresses only: `/form` (a page holding only the form, its
+- Kvell on Cloudflare answers anyone at two addresses only: `/form/<key>` (a page holding only the form, its
   script written into it and allowed by its hash alone, so the page can load nothing else and can't
-  be framed) and `/form/send` (its one call). Everything else still answers only someone Cloudflare
+  be framed) and `/form/<key>/send` (its one call). The key is the center's secret `KVELL_FORM_KEY`
+  (D241, CLOUD-551), compared in constant time; without it, or with a wrong one, the form's addresses
+  are answered as any address that isn't Kvell's, so a stranger can't tell there is a form. Making a
+  new key replaces the link. Every answer, `/robots.txt` and the page's own tag ask search engines to
+  list nothing. Everything else still answers only someone Cloudflare
   Access signed in (CLOUD-1). Both stay behind Access, and each location's form stays off, until the
   center lets the two addresses past Access as exact public paths and ticks the form on in Setup.
 - `/form/send` takes only a POST of JSON (any other type is refused, so another site's page can't
@@ -83,7 +88,9 @@ apart (`docs/data.md`, Locations), so a wall doesn't rest on Kvell's own code as
 | An admin of one location reads or changes another's records, in Kvell or past it (a report, a list, Salesforce's own pages). | Locations are private, and every record is controlled by its location. Kvell's Apex reads and saves as the admin; the door also refuses any record of another location. | ACCESS-42, HIST-21 |
 | An admin lets themselves, or a friend, in. | Only a Kvell overseer's change is taken, checked on the server; the field and the owner can't be set through the door, and Kvell Admin can't edit the field. | ACCESS-43 |
 | Someone learns which locations there are, or who could be let in. | One they can't open is answered exactly as one that isn't there; having none to open says only that. Who could be chosen is told to overseers alone. | ACCESS-42, ACCESS-46, ACCESS-47 |
-| A forwarded email lands in another location because the address runs as someone who opens them all. | The location is chosen from those the forwarder can open. | LEAVE-76 |
+| Someone who isn't an admin of the location (a stranger, or an admin of another location) mails its address. | No reply and nothing saved; one support-log line flags it as suspicious with the sender's address only, at most 20 an hour. | ACCESS-51 |
+| A forwarded email lands in another location because the address runs as someone who opens them all. | Each location has its own secret address (D242); mail acts only on the location whose address it came to, and only from an admin who can open that location. | LEAVE-76, ACCESS-50 |
+| Someone outside learns or guesses Kvell's address, or forges a sender. | Each address's local part is generated by Salesforce; mail to an address no location holds, or two hold, is dropped unanswered and logged without its content. Forged senders are stopped by Salesforce's SPF and DKIM check, which drops mail that fails it, and the sender must then still be an active Kvell admin who can open that location (or, where allowed, one active teacher there). The envelope's sender isn't compared with the From line: forwarding and mail gateways rewrite it, and a forger can set both. A center replaces an address by making a new one and turning the old one off. | ACCESS-50, ACCESS-25, ACCESS-49 |
 | A location, and its history, is deleted. | Kvell's door removes only an empty one, or one that same admin opened from a Kvell file and nobody has changed since (in Kvell or past it), for an admin who can open it and another. An overseer could from Salesforce's own pages, since Salesforce gives Delete with Modify All. Either way it is refused while the location has teachers, rooms or time-off requests. | ACCESS-45, ACCESS-48, DATA-41, FILE-10 |
 
 What this doesn't cover: a Salesforce administrator (or anyone with View All Data) sees everything, as

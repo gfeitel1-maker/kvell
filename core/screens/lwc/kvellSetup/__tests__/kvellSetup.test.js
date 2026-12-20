@@ -386,7 +386,7 @@ describe('setup', () => {
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
         // No placeholder that could pass for a typed word (U17): Kvell's word is its label, and only a word that needs it has a hint under it.
         expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));
-        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label')?.textContent ?? null).slice(0, 4)).toEqual(['What Kvell calls your whole program, as in "the center is closed"', null, 'More than one', null]);
+        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label')?.textContent ?? null).slice(0, 4)).toEqual(['What Kvell calls your whole organization, as in "the center is closed"', null, 'More than one', null]);
         expect(inputs.slice(1, 4).map((i) => Boolean(i.getAttribute('aria-describedby')?.includes('-hint')))).toEqual([false, true, false]);
         expect(inputs.slice(0, 3).map((i) => [i.closest('.kv-field').querySelector('label').textContent, i.value])).toEqual([['Center', ''], ['Room', 'classroom'], ['Rooms', 'classrooms']]);
         await type($(el, '[data-key="teacher"]'), ' educator ');
@@ -413,6 +413,19 @@ describe('setup', () => {
         await type($(el, '[data-key="center"]'), 'collaborative');
         await click(el, '[data-save="words"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: { center: 'collaborative' } } });
+    });
+
+    test('SETUP-191 the tab capitalises every word of the center\'s word, as every tab is; a hyphenated word keeps its own', async () => {
+        const data = center();
+        data.words = { center: 'early learning collaborative' };
+        const el = render(data);
+        await flush();
+        expect(tabsOf.get(el)[0].label).toBe('Your Early Learning Collaborative');
+        data.words = { center: 'co-op' };
+        resetPage();
+        const other = render(data);
+        await flush();
+        expect(tabsOf.get(other)[0].label).toBe('Your Co-op');
     });
 
     test('SETUP-191 before the center is saved, words wait for it in its own word', async () => {

@@ -45,7 +45,7 @@ const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter
 // Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
 /** @type {Readonly<Record<string, string>>} */
 const WORD_HINTS = {
-    center: 'what Kvell calls your whole program, as in "the center is closed"',
+    center: 'what Kvell calls your whole organization, as in "the center is closed"',
     rooms: 'more than one',
     teachers: 'more than one',
     reasons: 'more than one',
@@ -563,8 +563,9 @@ export default class KvellSetup extends LightningElement {
     /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
     get sections() {
         return [
-            // D265, D266: the center's own word for itself ("Your Co-op").
-            { key: 'center', label: `Your ${Word('center', this.words)}` },
+            // D265, D266: the center's own word for itself, each word capitalised as every tab is ("Your Co-op",
+            // "Your Early Learning Collaborative").
+            { key: 'center', label: `Your ${word('center', this.words).split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}` },
             { key: 'words', label: 'Words' },
             // D226: "reasons" in the tabs, as Greg named the section.
             { key: 'reasons', label: this.reasonsTitle, short: Word('reasons', this.words) },

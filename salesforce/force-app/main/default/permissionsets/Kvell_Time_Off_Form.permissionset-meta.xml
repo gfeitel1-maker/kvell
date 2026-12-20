@@ -61,6 +61,10 @@
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <pageAccesses>
+        <apexPage>KvellRobots</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
+    <pageAccesses>
         <apexPage>KvellTimeOff</apexPage>
         <enabled>true</enabled>
     </pageAccesses>
