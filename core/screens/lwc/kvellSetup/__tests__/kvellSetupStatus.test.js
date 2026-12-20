@@ -1,6 +1,5 @@
 /*
- * Setup's one status line while several saves are out: a section, a special day's editor, the saves
- * of editors since closed, and removals. In one editor session (kvellEditorSession), "Saved." never
+ * Setup's one status line while several saves are out: each section's. In one editor session (kvellEditorSession), "Saved." never
  * stands while a save waits ("Saving…") or one isn't saved and isn't dealt with (its words), until it
  * is opened again (SHOW-134). Every name here is invented.
  */
@@ -38,7 +37,7 @@ function render(data = center()) {
     return el;
 }
 const sent = (el) => sentOf.get(el);
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor, c-kvell-message-wording')].map((e) => e.shadowRoot)];
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-message-wording')].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
 const status = (el) => $(el, '[role="status"]').textContent;
 async function click(el, s) {
@@ -62,12 +61,6 @@ async function answer(el, i, data, ok = true) {
     el.saved = { token: sent(el)[i].token, ok, error: ok ? null : 'Salesforce said no.' };
     await flush();
 }
-/** Staff training's name changed in its editor: sent. */
-async function changeStaffTraining(el) {
-    await open(el, 'special');
-    await click(el, '[data-edit="s-new"]');
-    await typeAndLeave($(el, '[data-special="label"]'), 'Staff day');
-}
 /** The center's name changed: sent; answered yes with the records holding it. */
 async function saveCenterName(el, i, data) {
     await open(el, 'center');
@@ -78,49 +71,6 @@ async function saveCenterName(el, i, data) {
 
 afterEach(() => {
     resetPage();
-});
-
-describe('SHOW-134 Setup\'s status line while several saves are out', () => {
-    test('SETUP-7 SHOW-134 a special day\'s save refused after its editor closed, then the center saved: the refusal stays until it is opened again', async () => {
-        const el = render();
-        await changeStaffTraining(el);
-        await click(el, '[data-action="close-special"]');
-        await answer(el, 0, center(), false);
-        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
-        await saveCenterName(el, 1, center());
-        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
-        await open(el, 'special');
-        await click(el, '[data-edit="s-new"]');
-        expect(status(el)).not.toBe("Staff day wasn't saved. Open it again to finish.");
-    });
-
-    test('SETUP-7 SHOW-134 a special day refused while open, then closed, then the center saved: the line says which wasn\'t saved', async () => {
-        const el = render();
-        await changeStaffTraining(el);
-        await answer(el, 0, center(), false);
-        expect(status(el)).toBe('');
-        await click(el, '[data-action="close-special"]');
-        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
-        await saveCenterName(el, 1, center());
-        expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
-    });
-
-    test('SETUP-7 SHOW-134 the center saved while a removal still waits: "Saving…"', async () => {
-        const el = render();
-        await open(el, 'special');
-        await click(el, '[data-remove="s-mid"]');
-        await click(el, '[data-confirm="s-mid"]');
-        await saveCenterName(el, 1, center());
-        expect(status(el)).toBe('Saving…');
-    });
-
-    test('SETUP-7 SHOW-134 the center saved while a closed editor\'s save still waits: "Saving…"', async () => {
-        const el = render();
-        await changeStaffTraining(el);
-        await click(el, '[data-action="close-special"]');
-        await saveCenterName(el, 1, center());
-        expect(status(el)).toBe('Saving…');
-    });
 });
 
 describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messages', () => {
@@ -195,31 +145,6 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         words.words = { room: 'classroom' };
         await answer(el, sent(el).length - 1, words);
         expect(status(el)).toBe('Not saved yet');
-    });
-});
-
-describe('SETUP-7 SHOW-134 a new special day made after its editor closed, with a change kept after it', () => {
-    test('SETUP-7 SHOW-134 "Your last change … isn\'t saved yet" is said, and goes once the day made is opened and saved', async () => {
-        const el = render();
-        await open(el, 'special');
-        await click(el, '.add-special');
-        await typeInto($(el, '[data-special="label"]'), 'Snow');
-        await typeInto($(el, '[data-special="date"]'), '2026-12-21');
-        el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
-        await flush();
-        expect(sent(el)).toHaveLength(1);
-        await typeAndLeave($(el, '[data-special="label"]'), 'Snow day');
-        await click(el, '[data-action="close-special"]');
-        const made = center();
-        made.center.specialDays.push({ ...sent(el)[0].record, id: 's-snow' });
-        await answer(el, 0, made);
-        expect(status(el)).toBe("Your last change to Snow isn't saved yet. Open it again to finish.");
-        await click(el, '[data-edit="s-snow"]');
-        expect($(el, '[data-special="label"]').value).toBe('Snow day');
-        expect(sent(el)).toHaveLength(2);
-        made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-snow' ? { ...x, label: 'Snow day' } : x));
-        await answer(el, 1, made);
-        expect(status(el)).toBe('');
     });
 });
 

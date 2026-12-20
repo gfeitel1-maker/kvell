@@ -1537,12 +1537,12 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect(saved.mock.calls[1][0].detail.change.firstSetup).toBeUndefined();
     });
 
-    test('SETUP-180 SETUP-170 SHOW-638 FILE-9 finishing opens Coverage, as the fifth card says; Open a Kvell file steps aside to Setup\'s Back up or move until another screen is asked for', async () => {
+    test('SETUP-180 SETUP-170 SHOW-638 FILE-9 finishing opens Coverage, as the fifth card says; Open a Kvell file steps aside to Setup\'s History, which holds Back up or move (D262), until another screen is asked for', async () => {
         const el = await render(emptyCenter({ ...CENTER, setupDone: ['center'] }), { onToday: false });
         await flush();
         first(el).dispatchEvent(new CustomEvent('openfile'));
         await flush();
-        expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'file']);
+        expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'history']);
         // Backing out to another screen without opening a file: the first setup is back.
         el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
         await flush();

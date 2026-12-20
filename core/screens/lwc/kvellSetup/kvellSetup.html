@@ -2,7 +2,14 @@
     <div lwc:if={hasData} class={setupClass}>
         <!-- D226: Setup's sections are tabs in the frame's top bar (kvellApp, SHOW-760); the page is the section, and the side
              panel, only while something in it is chosen, holds that thing (SHOW-761). History is the last section (HIST-12). -->
-        <c-kvell-history lwc:if={isHistory} class="history kv-main" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
+        <!-- D262: History holds the day's changes, then Back up or move in a card of its own (FILE-9). -->
+        <div lwc:if={isHistory} class="history-page kv-main">
+            <c-kvell-history class="history" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
+            <section class="kv-card kv-surface backup" aria-labelledby="backup-title">
+                <div class="kv-list-head"><h2 id="backup-title" class="kv-title">Back up or move</h2></div>
+                <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
+            </section>
+        </div>
 
         <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
         <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} outer-status={statusShown} onsave={passImportSave}>
@@ -60,7 +67,6 @@
             <!-- D227, SHOW-762: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
             <div lwc:if={sharedHead} class="kv-list-head">
                 <h2 class="kv-title" tabindex="-1" data-heading>{sectionHeading}</h2>
-                <button lwc:if={isSpecial} class={addSpecialClass} onclick={addSpecial}>Add special day</button>
             </div>
             <p lwc:if={summaryHere} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
             <p lwc:if={formStatus} class="kv-label kv-status status" role="status">{statusShown}</p>
@@ -273,45 +279,6 @@
                 </div>
             </template>
 
-            <template lwc:if={isSpecial}>
-                <p class="kv-label intro">Days you close, open late or close early.</p>
-                <button class="kv-link kv-link_forward kv-screen-only kv-focus to-calendar" data-action="calendar" onclick={openCalendar}>Set up the school year on the Calendar</button>
-
-
-                <table lwc:if={hasSpecialDays} class="kv-table days">
-                    <caption class="sr">Special days, latest date first</caption>
-                    <thead>
-                        <tr><th scope="col">Date</th><th scope="col">Name</th><th scope="col">What changes</th><th scope="col">{roomsLegend}</th><th scope="col"><span class="sr">Actions</span></th></tr>
-                    </thead>
-                    <tbody>
-                        <template for:each={specialRows} for:item="d">
-                            <tr key={d.id} class={d.className} data-id={d.id}>
-                                <td><span class="kv-nowrap">{d.date}</span><span lwc:if={d.past} class="kv-label"> (past)</span><span lwc:if={d.repeat} class="kv-label repeat-words">{d.repeat}</span></td>
-                                <td class="name">{d.label}</td>
-                                <td>{d.change}</td>
-                                <td class="name">{d.rooms}</td>
-                                <td class="row-actions" data-id={d.id} onkeydown={removeKey}>
-                                    <template lwc:if={d.asking}>
-                                        <span class="kv-label">{d.ask}</span>
-                                        <button class="kv-button kv-focus kv-button_small" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-keep={d.id} onclick={keepSpecialDay}>Keep</button>
-                                    </template>
-                                    <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-edit={d.id} data-id={d.id} aria-label={d.editLabel} onclick={editSpecial}>Change</button>
-                                        <button class="kv-button kv-button_text kv-focus" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
-                                    </template>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-                <p lwc:else class="kv-empty">No special days yet.</p>
-            </template>
-
-            <template lwc:if={isFile}>
-                <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
-            </template>
-
             <template lwc:if={isNewYear}>
                 <c-kvell-new-year data={data} today={today} from={from} saved={saved} onsave={passImportSave} onnewyear={passNewYear}
                     onopenimport={openImport} onnavigate={passNavigate}></c-kvell-new-year>
@@ -323,8 +290,7 @@
             </div>
         </section>
 
-        <!-- D226, SHOW-761: the side panel, only while a thing in the section is chosen: the reason, or the special day
-             (the one special-day editor, D109, as the Calendar's panel holds it). -->
+        <!-- D226, SHOW-761: the side panel, only while a thing in the section is chosen: the reason. -->
         <div lwc:if={hasPanel} class="kv-side">
             <aside class="side kv-panel kv-panel-open" aria-label={panelLabel}>
                 <section lwc:if={chosenReasonRow} class="kv-card kv-surface kv-panel-card" data-panel="reason" aria-label={chosenReasonRow.name} onkeydown={reasonPanelKey}>
@@ -352,10 +318,6 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-key={chosenReasonRow.key} data-by="1" disabled={chosenReasonRow.last} aria-label={chosenReasonRow.downLabel} onclick={moveReason}>Move down</button>
                         <button class="kv-button kv-button_text kv-focus" data-key={chosenReasonRow.key} data-remove-reason={chosenReasonRow.key} aria-label={chosenReasonRow.removeLabel} onclick={askRemoveReason}>Remove</button>
                     </div>
-                </section>
-                <section lwc:if={specialOpen} class="kv-card kv-surface kv-panel-card" data-panel="special" aria-label="Special day">
-                    <c-kvell-special-day-editor draft={specialDraft} errors={specialErrors} held={specialHeld} data={data} words={words} today={today}
-                        ondraftchange={editDraft} onfinish={finishSpecialEvent} oncancel={cancelSpecial} onclose={closeSpecial}></c-kvell-special-day-editor>
                 </section>
             </aside>
         </div>
