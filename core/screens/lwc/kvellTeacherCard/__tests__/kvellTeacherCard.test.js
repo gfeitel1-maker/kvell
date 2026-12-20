@@ -197,6 +197,16 @@ describe('TEACH-660 the teacher\'s card', () => {
             .toEqual(['Week of Dec 14', 'Mon, Dec 14', false]);
     });
 
+    test('TEACH-665 on a day the center is closed (a Sunday), Week shows the next open day\'s week, as This week does', async () => {
+        const el = render();
+        el.today = '2026-12-13';
+        await flush();
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="week"]');
+        expect([bodyOf(el, 'week').querySelector('.kv-label').textContent, glance(el)[0][0], glance(el).some((d) => d[0].includes('(today)'))])
+            .toEqual(['Week of Dec 14', 'Mon, Dec 14', false]);
+    });
+
     test('TEACH-665 ACT-2 a day outside the records held says "Loading…" and asks for them once; folded, nothing is asked', async () => {
         const data = center();
         data.range = { from: '2026-12-01', to: '2026-12-09' };
