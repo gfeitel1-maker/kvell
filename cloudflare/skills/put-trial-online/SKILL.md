@@ -12,6 +12,9 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 visitor's browser only, kept nowhere. It is its own Worker, `kvell-try`, serving files only
 (`cloudflare/trial/wrangler.jsonc`); it never touches Kvell on Cloudflare (`kvell`) or anything it keeps.
 
+After a merge, putting main live on the builders' own places (the trial among them) is
+[deploy-main](../../../skills/deliver/deploy-main/SKILL.md); it follows the steps here for the trial.
+
 **Whose yes.** The trial site is open to anyone with the link: the project's owner said yes to that (D202). It goes on
 the builders' own account only, never a center's. Opening anything else to people who aren't signed in
 still needs its own yes (rule 6).
