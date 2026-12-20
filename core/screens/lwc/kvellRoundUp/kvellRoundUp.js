@@ -8,7 +8,6 @@ import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
-import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
 import { isNew, oneTimeAbsenceText, datesText, timesText } from 'c/kvellAcceptPlan';
 
 /**
@@ -347,11 +346,12 @@ export function backToWeek(data, today) {
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
  *   counts  the three counts with where each goes (SHOW-634): rooms short that day (on today, Coverage's own
  *           count, SHOW-112), new time-off requests (Time off's) and messages to send (To send's)
- *   groups  one square per room and special program running that day, a row per age group as Coverage's
- *           board names its groups (SHOW-631): striped when short at any time from now to the day's end
+ *   short   the rooms short that day, each by its name, in the board's order, the special programs short
+ *           after them (SHOW-631, D236): short at any time from now to the day's end
+ *   title   the row's title ("Rooms short today", "Rooms short on Tue, Dec 8"); calm: its one line with none short
  * `today` is the day shown and `view` roundUp's view for the same records and day; `from` is the real
  * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
- * it isn't known or the day shown isn't today, when every room short at any time that day is striped.
+ * it isn't known or the day shown isn't today, when every room short at any time that day is short.
  * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null, view: ReturnType<typeof roundUp> }} asked
  */
 export function startPlace({ data, today, from = today, now = null, view: asked }) {
@@ -362,63 +362,53 @@ export function startPlace({ data, today, from = today, now = null, view: asked 
     const status = plan ? dayStatus(plan) : null;
     const open = Boolean(plan) && status !== 'closed';
     const roomsById = placesById(data);
-    const youngest = youngestFirst(data.ageGroups ?? [], data.rooms ?? []);
     // `open` holds only with a plan, and an open day has its hours (R32).
     const hours = open ? /** @type {Hours} */ (/** @type {Plan} */ (plan).hours) : null;
     const day = hours ? { start: toMinutes(hours.open), end: toMinutes(hours.close) } : { start: 0, end: 0 };
     const nowAt = now ? toMinutes(now) : null;
+    const programsOnly = status === 'programsOnly';
+    const on = today === from ? 'today' : `on ${shortDate(today, from)}`;
 
-    // SHOW-631: the squares, in the board's order (R35), grouped by age as the board names its groups (D184):
-    // all the rooms sharing their age groups on one row, named once, the special programs after them together.
-    /** @type {{ key: string, name: string, squares: { id: Id, name: string, short: boolean, className: string, label: string, start: TimeText | null, end: TimeText | null }[] }[]} */
-    const groups = [];
+    // SHOW-631 (D236): the rooms short, by name, in the board's order (R35), the special programs short after them.
+    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText }} ShortPlace */
+    /** @type {ShortPlace[]} */
+    const rooms = [];
+    /** @type {ShortPlace[]} */
+    const programs = [];
+    let places = 0;
+    let anyPrograms = false;
+    let earlier = false; // a place short only earlier today, so the calm line says "from now on"
     for (const planned of open ? inPlaceOrder(/** @type {Plan} */ (plan).rooms, roomsById) : []) {
         const program = planned.kind === 'program';
-        // Every planned place is a room or program of the records (the cast).
-        const record = /** @type {{ ageGroupIds?: Id[] }} */ (roomsById.get(planned.roomId));
-        const name = placeName(data, planned.roomId);
-        const group = program ? Word('programs', words) : groupNames(record, youngest, words);
-        const key = `${program ? 'program' : 'room'}|${group}`;
-        const stretches = problemStretches(planned, day);
-        const under = stretches.filter((s) => s.short > 0);
+        places += 1;
+        if (program) anyPrograms = true;
+        const under = problemStretches(planned, day).filter((s) => s.short > 0);
         // Short from now on: a gap that hasn't ended yet. Before now is known, any gap today.
         const ahead = under.filter((s) => nowAt === null || toMinutes(s.end) > nowAt);
-        const unknown = stretches.some((s) => s.unknown);
-        const said = ahead.length
-            ? underLine(ahead, planned, words)
-            : unknown
-              ? needUnknownWords(planned, words).fix
-              : under.length
-                ? `Fully staffed from now on`
-                : 'Fully staffed';
-        const square = {
-            id: planned.roomId,
-            name,
-            short: ahead.length > 0,
-            className: `square kv-focus ${ahead.length ? 'kv-mark-under' : unknown ? 'kv-mark-unknown' : 'kv-mark-ok'}`,
-            label: `${name}: ${said}`,
-            start: ahead[0]?.start ?? null,
-            end: ahead[0]?.end ?? null
-        };
-        // Every room of an age group on its one row, in the center's order, even when the center's order
-        // runs through the groups more than once (two buildings, each from Infants up).
-        const same = groups.find((g) => g.key === key);
-        if (same) same.squares.push(square);
-        else groups.push({ key, name: group, squares: [square] });
+        if (!ahead.length) {
+            if (under.length) earlier = true;
+            continue;
+        }
+        const name = placeName(data, planned.roomId);
+        (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-focus kv-mark-under', label: `${name}: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
     }
+    const short = [...rooms, ...programs];
+    // Titled for programs on a day only they run, or when only programs are short (SHOW-121).
+    const title = `${Word(programsOnly || (programs.length > 0 && !rooms.length) ? 'programs' : 'rooms', words)} short ${on}`;
+    const what = programsOnly ? word('program', words) : anyPrograms ? `${word('room', words)} and ${word('program', words)}` : word('room', words);
+    const calm = `Every ${what} is fully staffed${earlier ? ' from now on' : ''}.`;
 
     // SHOW-634: the three counts, each the same number as beside its screen in the list (SHOW-112).
-    const short = view.roomsShort;
-    const programsOnly = status === 'programsOnly';
-    const shortWords = programsOnly ? `${plural('program', words)} short` : `${short === 1 ? word('room', words) : plural('room', words)} short`;
+    const shortCount = view.roomsShort;
+    const shortWords = programsOnly ? `${plural('program', words)} short` : `${shortCount === 1 ? word('room', words) : plural('room', words)} short`;
     const toSend = view.drafts + view.failed;
     const counts = [
-        { key: 'short', number: String(short), words: shortWords, screen: 'day', go: 'Coverage', label: `${view.shortSaid} short ${today === from ? 'today' : `on ${shortDate(today, from)}`}, open Coverage` },
+        { key: 'short', number: String(shortCount), words: shortWords, screen: 'day', go: 'Coverage', label: `${view.shortSaid} short ${today === from ? 'today' : `on ${shortDate(today, from)}`}, open Coverage` },
         { key: 'leave', number: String(view.requestsWaiting), words: Word('timeOff', words).toLowerCase(), screen: 'leave', go: Word('timeOff', words), label: `${view.requestsWaiting} new ${word(view.requestsWaiting === 1 ? 'request' : 'requests', words)}, open ${Word('timeOff', words)}` },
         { key: 'tosend', number: String(toSend), words: 'to send', screen: 'tosend', go: 'To send', label: `${[`${view.drafts} to send`, view.failed && `${view.failed} failed`].filter(Boolean).join(', ')}, open To send` }
     ];
 
-    return { open, groups, counts, noRooms: open && groups.length === 0 };
+    return { open, short, title, calm, counts, noRooms: open && places === 0 };
 }
 
 /**

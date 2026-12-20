@@ -29,7 +29,7 @@ saved anywhere; the preview forgets every change on reload.
    ```
    - `CENTERS=demo,small` runs some centers only (default: demo, small, split, large, messy).
      `cycle` and `locations` can be named too; `locations` plays the morning in the first location the preview opens on.
-   - `ROUTE=today` goes from Time off to This week's striped room squares instead of the link Time off offers after Save.
+   - `ROUTE=today` goes from Time off to This week's rooms short instead of the link Time off offers after Save; a room chosen there opens its pop-up over This week, which closes after one cover (SHOW-70).
    - `AX=1` also writes, per screenshot, what a screen reader is told and anything cut off; a line
      `CUT OFF on …` is a defect.
    - Run it again at `1024 768`: narrower windows change the panels.
