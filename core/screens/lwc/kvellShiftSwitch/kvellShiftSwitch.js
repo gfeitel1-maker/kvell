@@ -29,7 +29,7 @@ import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
-import { keepTabInside } from 'c/kvellKeepFocus';
+import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 
 const ROWS = 3;
 
@@ -205,15 +205,27 @@ export default class KvellShiftSwitch extends LightningElement {
         });
         // Heard on the window, so a key still reaches the pop-up when focus has dropped out of it (SHOW-623).
         window.addEventListener('keydown', this.onKey);
+        window.addEventListener('focusin', this.onFocusIn);
     }
 
     disconnectedCallback() {
         this.stopRules?.();
         window.removeEventListener('keydown', this.onKey);
+        window.removeEventListener('focusin', this.onFocusIn);
     }
 
     /** @param {KeyboardEvent} event */
     onKey = (event) => this.keydown(event);
+
+    /**
+     * SHOW-623: a Tab the browser took out of the open form, behind the scrim, comes straight back.
+     * @param {FocusEvent} event
+     */
+    onFocusIn = (event) => {
+        if (!this.open) return;
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        keepFocusIn(event, /** @type {HTMLElement | null} */ (root.querySelector('[role="dialog"]')));
+    };
 
     renderedCallback() {
         if (!this.focusNext) return;
