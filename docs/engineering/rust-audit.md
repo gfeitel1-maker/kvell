@@ -132,7 +132,7 @@ three name sorts. Check: `cargo test` (cases, recorded fingerprints) unchanged.
 
 **Step 1: internal finite states become enums (zero answer risk).**
 - `Segment.place: &'static str` to `WhereKind` (plan.rs:201, 2869; consumers cover.rs:148-154, 313;
-  `segment_value` plan.rs:2888 writes `kind.name()`).
+  `segment_value` plan.rs:2888 writes the text `segments_of` stored from `kind.name()`).
 - Cover groups: `group_kind` returns an enum (cover.rs:677-686); `COVER_GROUPS` index replaces the
   string round trip (cover.rs:731-742). Careful: `cover_group_of` is also a question whose `order`
   argument is a caller list of group names (cover.rs:698-722) and whose answer `group` can be missing,
