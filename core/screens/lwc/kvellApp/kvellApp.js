@@ -153,6 +153,8 @@ export default class KvellApp extends LightningElement {
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     /** @type {unknown} passed on to Setup, which reads it */
     @api access; // who can open the one shown, for Setup (SETUP-100)
+    /** @type {unknown} passed on to Setup, which reads it */
+    @api formLink; // the teacher form's link, for Setup (FORM-29)
     @api arrived = false; // shown by switching: focus starts on the title
     _leaving = false;
 
@@ -665,6 +667,14 @@ export default class KvellApp extends LightningElement {
     /** Setup's Who can open this location asks who can (SETUP-100). */
     passNeedAccess() {
         this.dispatchEvent(new CustomEvent('needaccess'));
+    }
+
+    /**
+     * Setup's teacher form link asks for it, or for a new one (FORM-29).
+     * @param {CustomEvent} event
+     */
+    passNeedFormLink(event) {
+        this.dispatchEvent(new CustomEvent('needformlink', { detail: event.detail }));
     }
 
     /**

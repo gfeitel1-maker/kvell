@@ -58,12 +58,13 @@ test('CLOUD-581 the trial site keeps nothing: no storage in the browser, and no 
     assert.equal(wrangler.preview_urls, false);
 });
 
-test('CLOUD-582 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
-    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "get('today')", "createElement('c-kvell-time-off-form'", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'really sent', 'sendRequest = (']) {
+test('CLOUD-582 FORM-30 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
+    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "get('today')", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'really sent', 'sendRequest = (']) {
         assert.ok(!code.includes(tool), tool);
     }
-    // What stays: the picker of example centers.
+    // What stays: the picker of example centers, and the teacher form a link made in Setup opens (FORM-30).
     assert.ok(code.includes("'Example center'"));
+    assert.ok(code.includes('#form='));
     // The title says it is a preview, and nothing else on the page describes it: the header holds the title alone.
     assert.match(page, /<title>Kvell \(preview\)<\/title>/);
     // The preview it is built from has the same title (D228).

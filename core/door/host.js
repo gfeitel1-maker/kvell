@@ -5,10 +5,15 @@
  * kept: windows/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
  * another backend can use it as it is.
  *
- * kvellHost(door, { me, deliver, formLink }) -> { call(name, params), changes(name) }: every call is answered as `me`,
+ * kvellHost(door, { me, deliver, formLink, formLinks }) -> { call(name, params), changes(name) }: every call is answered as `me`,
  * the admin it is from, and tells the door so. `call` answers one Apex method by its name
  * ("KvellController.loadCenter") with its parameters, or throws as Apex throws a refusal
  * ({ body: { message } }); `changes` says whether a method can change what is kept.
+ *
+ * The teacher form's link (FORM-26 to FORM-28): where Kvell keeps each location's key itself (on Cloudflare,
+ * D269), `formLinks` is { read(locationId) -> link or null, replace(locationId) -> link, note? }, called only
+ * for a location this admin can open, its `note` (what only the one running Kvell can do) answered with the
+ * link; where there is no form (one computer), `formLink` is the words said instead.
  */
 
 /** DESK-5: no email from here. An email is marked failed, saying how to send it; one copied is sent. */
@@ -62,7 +67,10 @@ function zoneOf(center) {
 /** FORM-28: where there is no teacher form at all (Kvell on one computer). */
 export const NO_FORM_LINK = 'There is no teacher form here.';
 
-export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_LINK }) {
+/** FORM-27, as KvellFormLink says it: a replacing that failed changed nothing, and is answered, not thrown. */
+export const NOT_REPLACED = "The form link wasn't replaced. Please try again.";
+
+export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_LINK, formLinks = null }) {
     const GONE = () => refusal("That location isn't available. Please reload the page.");
     const as = { by: me }; // who each call to the door is from (CLOUD-3)
 
@@ -149,12 +157,28 @@ export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_
                 throw GONE();
             }
         },
-        // FORM-26, FORM-28 (D245): the form link is kept outside the door here (on Cloudflare a Worker secret,
-        // CLOUD-551), which no screen can read or change: said so, never pretended.
-        'KvellFormLink.readLink': ({ locationId }) => ({ location: locationOf(locationId).id, state: 'elsewhere', link: null, message: formLink }),
+        // FORM-26, FORM-27 (D269): where Kvell keeps the location's key, its link, read or made new, only for
+        // a location this admin can open. FORM-28: where there is no form, said so, never pretended.
+        'KvellFormLink.readLink': ({ locationId }) => {
+            const here = locationOf(locationId).id;
+            if (!formLinks) return { location: here, state: 'elsewhere', link: null, message: formLink };
+            const link = formLinks.read(here);
+            return { location: here, state: link ? 'set' : 'none', link: link ?? null, message: null, note: formLinks.note ?? null };
+        },
         'KvellFormLink.replaceLink': ({ locationId }) => {
-            locationOf(locationId);
-            throw refusal(formLink);
+            const here = locationOf(locationId).id;
+            if (!formLinks) throw refusal(formLink);
+            try {
+                return { location: here, state: 'set', link: formLinks.replace(here), message: null, note: formLinks.note ?? null };
+            } catch {
+                let link = null;
+                try {
+                    link = formLinks.read(here);
+                } catch {
+                    // Read back failing too: the message alone, still never thrown.
+                }
+                return { location: here, state: link ? 'set' : 'none', link: link ?? null, message: NOT_REPLACED, note: formLinks.note ?? null };
+            }
         },
         'KvellFile.readPart': async ({ locationId, kind, afterId }) => {
             if (afterId) return { records: [], more: false }; // every part comes at once here

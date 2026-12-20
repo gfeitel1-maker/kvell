@@ -219,6 +219,8 @@ export default class KvellSetup extends LightningElement {
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     /** @type {unknown} */
     @api access; // who can open this one (kvellWhoOpens)
+    /** @type {unknown} */
+    @api formLink; // the teacher form's link for this one (kvellFormLink, FORM-29)
     /** @type {string | null} */
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
@@ -1027,6 +1029,19 @@ export default class KvellSetup extends LightningElement {
     toggleFormOn(event) {
         this.typeIn('center', 'formOn', event.target.checked);
         this.finishSection('center');
+    }
+
+    /** FORM-29 (D269): ticked here while saved off, so the link is made at once if there is none. */
+    get formJustOn() {
+        return this.centerDraft?.formOn === true && this.source?.center?.formOff === true;
+    }
+
+    /**
+     * The form's link asks for it, or for a new one (FORM-29), passed on as asked.
+     * @param {CustomEvent} event
+     */
+    passNeedFormLink(event) {
+        this.dispatchEvent(new CustomEvent('needformlink', { detail: event.detail }));
     }
 
     /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */

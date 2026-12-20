@@ -127,28 +127,25 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    3. *The org's owner: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
       Default Owner** should be your own name. (A request belongs to its location, which the guest
       can't open, so the guest can't read one back.)
-   4. *The org's owner: give each location its private link (D241, FORM-25).* Without one, the form
-      reaches no location. In Setup, type **Custom Settings** in Quick Find and open it. On the line
-      **Kvell Form Link** click **Manage**, then **New**:
-      - **Name**: the location's name (only for you to tell the lines apart).
-      - **Location**: the location's Salesforce id: open the location's record (in the App Launcher,
-        search **Kvell Centers**, open it) and copy the 15 or 18 letters and digits after
-        `/Kvell_Center__c/` in the browser's address bar.
-      - **Key**: a long random secret, at least 32 letters and digits (`-` and `_` allowed too). Use
-        your password manager's generator at 64 characters with no symbols, or, on a Mac, run
-        `openssl rand -hex 32` in Terminal and copy what it prints. Never reuse one, never put it in a
-        file or a ticket.
-      Click **Save**. One line for each location that takes the form. The keys are readable only in
-      Setup: no permission set grants them, so the site's guest can't read them.
+   4. *An admin: give each location its private link (D241, D269, FORM-25, FORM-29).* Without one, the
+      form reaches no location. In Kvell, Setup, the center's section, for each location that takes the
+      form: tick **Teachers can send requests on the form page** (Kvell makes the link at once), or, where
+      it is already ticked and says "This location has no form link yet.", press **Make a link**. Kvell
+      makes the key itself (32 random bytes from Salesforce's Crypto) and keeps it in the **Kvell Form
+      Link** custom setting, which no permission set grants, so the site's guest can't read it. Until the
+      site is active (step 5) Setup says the form's page isn't online yet and shows no link.
+      (By hand instead, in Setup, **Custom Settings**, **Kvell Form Link**, **Manage**, **New**: **Name**
+      the location's name, **Location** its Salesforce id, **Key** at least 32 letters and digits, `-` and
+      `_` allowed, from your password manager's generator or `openssl rand -hex 32`. Never put one in a
+      file or a ticket.)
    5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
-      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`), with `?key=`
-      and that location's key after it, for example `https://<site address>/timeoff?key=<the key>`. Share it
+      link teachers use is then shown in Kvell's Setup under the switch, with **Copy**: the site's
+      **Default Web Address** (it ends in `/timeoff`) with `?key=` and that location's key. Share it
       with that location's staff only. Without a key, or with a wrong one, the address shows an empty page, and search engines are asked not to list it (its robots.txt says so too).
-   6. *To replace a link* (it went further than staff, or someone left): in step 4's **Manage** list click
-      **Edit** on that location's line, type a new **Key**, **Save**, and give staff the new link. The old
-      link stops at once.
-      Once Kvell's Setup shows the form link (D245), an admin who can open the location can replace it
-      there instead (FORM-27); it makes the key itself.
+   6. *To replace a link* (it went further than staff, or someone left): in Kvell's Setup, under the link,
+      **Make a new link**, and answer its question (FORM-27). The old link stops at once; give staff the
+      new one. Unticking the switch stops the link taking requests and keeps it, so ticking it again
+      brings the same link back (FORM-24).
    7. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
       `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off

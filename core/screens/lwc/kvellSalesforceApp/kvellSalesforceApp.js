@@ -11,6 +11,8 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import whoCanOpen from '@salesforce/apex/KvellAccess.whoCanOpen';
+import readLink from '@salesforce/apex/KvellFormLink.readLink';
+import replaceLink from '@salesforce/apex/KvellFormLink.replaceLink';
 import readPart from '@salesforce/apex/KvellFile.readPart';
 import soFar from '@salesforce/apex/KvellFile.soFar';
 import USER_ID from '@salesforce/user/Id';
@@ -64,6 +66,7 @@ const LAST_LOCATION = 'kvell.location'; // where this browser remembers the loca
  * @typedef {{ ended: number | null }} Reading
  * @typedef {{ day: string, area: string | null, entries: unknown[], more: boolean, loading: boolean, me?: unknown, error?: string }} History
  * @typedef {{ error?: string }} Access who can open the location, as whoCanOpen answers it (only the screens read the rest)
+ * @typedef {{ state?: string, error?: string }} FormLink the teacher form's link, as readLink and replaceLink answer it (only the screens read the rest)
  * @typedef {{ now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, records?: SalesforceLists }} CenterAnswer loadCenter's answer
  * @typedef {Answer & { ids?: Record<string, Id>, more?: boolean }} DoorAnswer applyChange's answer (`more`: a location removed over several calls, FILE-10)
  * @typedef {{ now?: string, me?: Id, entries?: (Entry & { id: Id })[] }} ChangesAnswer changesSince's answer
@@ -131,6 +134,9 @@ export default class KvellSalesforceApp extends LightningElement {
     /** @type {Promise<void> | null} */
     accessRead = null; // the newest asking of who can open it
     accessTicket = 0;
+    /** @type {FormLink | null} */
+    formLink = null; // the teacher form's link, once Setup asks (FORM-29)
+    formLinkTicket = 0;
     /** @type {string | null} */
     accessOutOfDate = null; // SETUP-101: the location whose list a saved change made out of date, until one is read
     announced = ''; // the location now shown, once its records are there, for screen readers
@@ -332,6 +338,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.shut = '';
         this.nowhere = false;
         this.access = null;
+        this.formLink = null;
         this.overview = null;
         this.reading = null;
         this.error = undefined;
@@ -771,6 +778,35 @@ export default class KvellSalesforceApp extends LightningElement {
             access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
+    }
+
+    // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------
+
+    /** @param {CustomEvent<{ make?: 'new' | 'ifNone' | null }> & { currentTarget: { dataset?: { visit?: string } } }} event */
+    handleNeedFormLink(event) {
+        if (this.isStale(event)) return;
+        this.askFormLink(event.detail?.make ?? null);
+    }
+
+    /**
+     * Read, or made new ('new'), or made only when there is none ('ifNone': the switch just ticked, D269),
+     * through KvellFormLink, which allows only an admin who can open the location. The newest asking's
+     * answer is shown; one landing late, or for another location, changes nothing.
+     * @param {'new' | 'ifNone' | null} make
+     */
+    async askFormLink(make) {
+        const { here } = this;
+        const ticket = ++this.formLinkTicket;
+        /** @type {FormLink} */
+        let link;
+        try {
+            // Apex answers `unknown`; these methods answer the link (a FormLink).
+            link = /** @type {FormLink} */ (await (make === 'new' ? replaceLink : readLink)({ locationId: here.id }));
+            if (make === 'ifNone' && link?.state === 'none') link = /** @type {FormLink} */ (await replaceLink({ locationId: here.id }));
+        } catch (e) {
+            link = { error: messageOf(e) };
+        }
+        if (here === this.here && ticket === this.formLinkTicket) this.formLink = link;
     }
 
     /**

@@ -1,5 +1,5 @@
 // Kvell on one computer answers the screens' calls as Salesforce's Apex answers them (docs/protocol/desktop.md).
-import { kvellHost, deliverHere, midnightIn, NO_EMAIL } from '../host.js';
+import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED } from '../host.js';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { smallCenter } from 'kvell-test/testCenters';
@@ -30,9 +30,7 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         ]);
         const frame = require('fs').readFileSync(require('path').join(__dirname, '../../screens/lwc/kvellSalesforceApp/kvellSalesforceApp.js'), 'utf8');
         const imported = [...frame.matchAll(/from '@salesforce\/apex\/(\w+\.\w+)'/g)].map((m) => m[1]).sort();
-        // D245: Setup's form link calls are answered before the screen that makes them is built.
-        const ahead = ['KvellFormLink.readLink', 'KvellFormLink.replaceLink'];
-        expect(imported).toEqual(host.names.filter((n) => imported.includes(n) || !ahead.includes(n)).sort());
+        expect(imported).toEqual([...host.names].sort());
         expect(host.changes('KvellController.applyChange') && host.changes('KvellController.sendMessages') && !host.changes('KvellController.loadCenter')).toBe(true);
         return expect(host.call('Nothing.here')).rejects.toMatchObject({ body: { message: "That isn't something Kvell does." } });
     });
@@ -42,8 +40,39 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         expect(await host.call('KvellFormLink.readLink', { locationId: here })).toEqual({ location: here, state: 'elsewhere', link: null, message: 'There is no teacher form here.' });
         await expect(host.call('KvellFormLink.replaceLink', { locationId: here })).rejects.toMatchObject({ body: { message: 'There is no teacher form here.' } });
         await expect(host.call('KvellFormLink.readLink', { locationId: 'not-a-location' })).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
-        const cloud = kvellHost(door, { me: 'u1', formLink: 'Replaced in Cloudflare settings.' });
-        expect((await cloud.call('KvellFormLink.readLink', { locationId: here })).message).toBe('Replaced in Cloudflare settings.');
+        const other = kvellHost(door, { me: 'u1', formLink: 'Said elsewhere.' });
+        expect((await other.call('KvellFormLink.readLink', { locationId: here })).message).toBe('Said elsewhere.');
+    });
+
+    test('FORM-26 FORM-27 where Kvell keeps the key itself, reading and replacing answer the link, only for a location the admin can open', async () => {
+        const { door, here } = setUp();
+        const keys = {};
+        let n = 0;
+        let failing = false;
+        const formLinks = {
+            note: 'Let the address past Access.',
+            read: (id) => (keys[id] ? `https://kvell.example/form/${keys[id]}` : null),
+            replace: (id) => {
+                if (failing) throw new Error('storage is full');
+                keys[id] = `key-${++n}`;
+                return `https://kvell.example/form/${keys[id]}`;
+            }
+        };
+        const host = kvellHost(door, { me: 'u1', formLinks });
+        expect(await host.call('KvellFormLink.readLink', { locationId: here })).toEqual({ location: here, state: 'none', link: null, message: null, note: 'Let the address past Access.' });
+        expect(await host.call('KvellFormLink.replaceLink', { locationId: here })).toEqual({ location: here, state: 'set', link: 'https://kvell.example/form/key-1', message: null, note: 'Let the address past Access.' });
+        expect((await host.call('KvellFormLink.readLink', { locationId: here })).link).toBe('https://kvell.example/form/key-1');
+        // A replacing that fails changes nothing and is answered, not thrown, with the link as it still is.
+        failing = true;
+        expect(await host.call('KvellFormLink.replaceLink', { locationId: here })).toMatchObject({ state: 'set', link: 'https://kvell.example/form/key-1', message: NOT_REPLACED });
+        // A location that isn't there, or one this admin can't open, is refused in the same words, and nothing is made.
+        await expect(host.call('KvellFormLink.replaceLink', { locationId: 'not-a-location' })).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
+        door.records.centers[0].Only_People_Chosen__c = true;
+        const outsider = kvellHost(door, { me: 'u2', formLinks });
+        failing = false;
+        await expect(outsider.call('KvellFormLink.replaceLink', { locationId: here })).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
+        await expect(outsider.call('KvellFormLink.readLink', { locationId: here })).rejects.toBeTruthy();
+        expect(n).toBe(1);
     });
 
     test('DESK-6 a change and the records come back in the door\'s shapes', async () => {
