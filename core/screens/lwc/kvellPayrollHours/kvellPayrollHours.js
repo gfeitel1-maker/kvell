@@ -175,7 +175,7 @@ export default class KvellPayrollHours extends LightningElement {
                 usual: hoursWords(d.usual),
                 beyond: hoursWords(d.beyond),
                 asNeeded: hoursWords(d.asNeeded),
-                note: d.breakLost ? 'Break lost to a cover' : ''
+                note: d.breakLost ? `Break lost (${hoursWords(d.breakLostMinutes)}) to ${d.breakLostTo.map((w) => (w === 'meeting' ? 'a meeting' : 'a cover')).join(' and ')}` : ''
             }))
         };
     }

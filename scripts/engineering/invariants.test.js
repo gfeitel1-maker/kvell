@@ -102,7 +102,7 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 describe('R60 a day\'s hours: what holds for any center (T5)', () => {
     test('R60 the varied centers hold what the checks need: time off, work beyond the usual day, someone in a meeting', () => {
         const all = SEEDS.flatMap((seed) => DATES.flatMap((date) => dayHours(variedCenter(seed), date)));
-        expect([all.some((h) => h.timeOut.length), all.some((h) => h.beyond > 0), all.some((h) => h.asNeeded > 0)]).toEqual([true, true, true]);
+        expect([all.some((h) => h.timeOut.length), all.some((h) => h.beyond > 0), all.some((h) => h.asNeeded > 0), all.some((h) => h.breakLostMinutes > 0)]).toEqual([true, true, true, true]);
         const meetingsRead = SEEDS.some((seed) => DATES.some((date) => planDay(variedCenter(seed), date).teachers.some((t) => t.segments.some((g) => g.meetingId))));
         expect(meetingsRead).toBe(true);
     });
@@ -126,6 +126,19 @@ describe('R60 a day\'s hours: what holds for any center (T5)', () => {
                 expect(h.beyond).toBeLessThanOrEqual(h.worked);
                 if (h.asNeeded > 0) expect([h.usual, h.beyond, h.asNeeded]).toEqual([0, 0, h.worked]);
             }
+        }
+    });
+
+    test.each(SEEDS)('R60 seed %i: a break is lost only to a cover or a meeting, with its minutes and what took it, never on a plain day (D230)', (seed) => {
+        const data = variedCenter(seed);
+        const plain = { ...data, absences: [], covers: [], meetings: [] };
+        for (const date of DATES) {
+            for (const h of dayHours(data, date)) {
+                expect([h.teacherId, h.breakLost, h.breakLostTo.length > 0]).toEqual([h.teacherId, h.breakLostMinutes > 0, h.breakLostMinutes > 0]);
+                for (const to of h.breakLostTo) expect(['cover', 'meeting']).toContain(to);
+                expect(h.breakLostMinutes % 5).toBe(0);
+            }
+            for (const h of dayHours(plain, date)) expect([h.teacherId, h.breakLostMinutes, h.breakLostTo]).toEqual([h.teacherId, 0, []]);
         }
     });
 

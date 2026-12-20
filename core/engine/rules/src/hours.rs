@@ -22,11 +22,16 @@ fn worked(w: &Whereabouts) -> bool {
     )
 }
 
-/// R60: `[{ teacherId, worked, break, timeOut: [{ absenceId, minutes }], usual, beyond, asNeeded, breakLost }]`,
-/// in minutes, one for each person with any of them that day, in the records' order.
+/// R60: `[{ teacherId, worked, break, timeOut: [{ absenceId, minutes }], usual, beyond, asNeeded, breakLost,
+/// breakLostMinutes, breakLostTo }]`, in minutes, one for each person with any of them that day, in the
+/// records' order.
 /// - worked: every minute worked, as the day stands.
-/// - break: the minutes of a break they take. A break a cover takes over (R10) is worked, and the day is
-///   marked `breakLost`; planning time a cover takes is just worked.
+/// - break: the minutes of a break they take. A break a scheduled duty takes, in whole or in part (a cover,
+///   R10, or a meeting, R44), is worked; the day is marked `breakLost`, with the break minutes taken
+///   (`breakLostMinutes`) and what took them (`breakLostTo`: "cover", "meeting", in that order). The break
+///   is the one their day has once one-day changes apply (R43): moving or skipping a break for the day
+///   doesn't lose it (a duty at its new time does), and a day with no break has none to lose. Planning
+///   time a duty takes is just worked.
 /// - timeOut: the worked minutes of their usual day an absence took away, by absence (the screens find its
 ///   reason; the rules never read one, D25). A break inside an absence is neither time out nor break.
 /// - usual: the minutes their usual day works on that date (its week in the cycle, special days and one-day
@@ -49,7 +54,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
         let (mut work, mut rest, mut usual_work, mut beyond) = (0, 0, 0, 0);
         let mut out_by: KeyMap<i32> = KeyMap::new();
         let mut out_order: Vec<Value> = Vec::new();
-        let mut break_lost = false;
+        let (mut lost_minutes, mut lost_to_cover, mut lost_to_meeting) = (0, false, false);
         for (now, was) in slots.iter().zip(usual_slots.iter()) {
             let was_worked = worked(was);
             if was_worked {
@@ -57,13 +62,17 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
             }
             if worked(now) {
                 work += SLOT_MINUTES;
-                // R10: a cover over a break (not planning time) takes it.
-                if now
-                    .usual
-                    .as_ref()
-                    .is_some_and(|u| u.kind == WhereKind::Break)
-                {
-                    break_lost = true;
+                // R10, R44: a duty over their break (not planning time) takes it.
+                if was.kind == WhereKind::Break {
+                    lost_minutes += SLOT_MINUTES;
+                    // A cover over their meeting over their break: both took it.
+                    let under = now.usual.as_ref().map(|u| &u.kind);
+                    if now.kind == WhereKind::Meeting || under == Some(&WhereKind::Meeting) {
+                        lost_to_meeting = true;
+                    }
+                    if now.kind != WhereKind::Meeting {
+                        lost_to_cover = true;
+                    }
                 }
                 if !was_worked {
                     beyond += SLOT_MINUTES;
@@ -102,7 +111,18 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
             ("usual", Value::from(usual_work)),
             ("beyond", Value::from(if usual_week { beyond } else { 0 })),
             ("asNeeded", Value::from(if usual_week { 0 } else { work })),
-            ("breakLost", Value::Bool(break_lost)),
+            ("breakLost", Value::Bool(lost_minutes > 0)),
+            ("breakLostMinutes", Value::from(lost_minutes)),
+            (
+                "breakLostTo",
+                list(
+                    [(lost_to_cover, "cover"), (lost_to_meeting, "meeting")]
+                        .into_iter()
+                        .filter(|(took, _)| *took)
+                        .map(|(_, what)| Value::from(what))
+                        .collect(),
+                ),
+            ),
         ]));
     }
     Ok(list(out))

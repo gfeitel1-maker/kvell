@@ -62,11 +62,22 @@ describe('LEAVE-500 the Hours tab', () => {
         name.click();
         await flush();
         expect(name.getAttribute('aria-expanded')).toBe('true');
-        expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost to a cover');
+        expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost (30 min) to a cover');
         name.click();
         await flush();
         expect($(el, '[data-table="days"]')).toBeNull();
         expect(name.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('LEAVE-500 R44 a break lost to a meeting and a cover is noted with both (D230)', async () => {
+        const el = render(center({
+            meetings: [{ id: 'm1', teacherId: 't-ana', name: 'Staff meeting', repeats: 'dates', dates: ['2026-12-07'], start: '11:00', end: '11:10' }],
+            covers: [{ id: 'c1', teacherId: 't-ana', roomId: 'r-pre', date: '2026-12-07', start: '11:20', end: '11:30' }]
+        }));
+        await flush();
+        $(el, '[data-action="open"]').click();
+        await flush();
+        expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost (20 min) to a cover and a meeting');
     });
 
     test('LEAVE-500 dates dropped by a later read are asked for again', async () => {

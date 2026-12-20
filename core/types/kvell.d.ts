@@ -766,8 +766,12 @@ export interface DayHours {
     beyond: number;
     /** Someone with no usual week: every minute worked, in place of beyond. */
     asNeeded: number;
-    /** A cover took (some of) their break (R10). */
+    /** A scheduled duty took all or part of their break: a cover (R10) or a meeting (R44). */
     breakLost: boolean;
+    /** The break minutes taken. */
+    breakLostMinutes: number;
+    /** What took them, in this order. */
+    breakLostTo: ('cover' | 'meeting')[];
 }
 
 export interface UsualRoomBlock extends Stretch {
