@@ -13,8 +13,15 @@ import { fileURLToPath } from 'node:url';
 
 const SERIOUS = new Set(['high', 'critical']);
 
-/** The advisories in `npm audit --json` output, each { id, url, name, severity }, once each. */
+/**
+ * The advisories in `npm audit --json` output, each { id, url, name, severity }, once each. A report npm
+ * couldn't finish (it prints `error`, or lacks `vulnerabilities` or `metadata`, as when the advisory service
+ * can't be reached) throws: the check fails closed, never reads "nothing found".
+ */
 export function advisoriesOf(report) {
+    if (!report || typeof report !== 'object' || report.error || typeof report.vulnerabilities !== 'object' || typeof report.metadata !== 'object') {
+        throw new Error(`npm audit did not finish: ${report?.error?.summary ?? report?.message ?? 'no vulnerabilities or metadata in its report'}`);
+    }
     const seen = new Map();
     for (const vuln of Object.values(report.vulnerabilities ?? {})) {
         for (const via of vuln.via ?? []) {
@@ -30,8 +37,8 @@ export function advisoriesOf(report) {
 export function allowProblems(allow, today) {
     const problems = [];
     for (const [i, e] of allow.entries()) {
-        const label = e?.id ?? `entry ${i + 1}`;
-        if (!e?.id || !e?.reason || !/^\d{4}-\d{2}-\d{2}$/.test(e?.expires ?? '')) problems.push(`${label}: needs id, reason and expires (YYYY-MM-DD)`);
+        const label = typeof e?.id === 'string' ? e.id : `entry ${i + 1}`;
+        if (typeof e?.id !== 'string' || !e.id || !e?.reason || !/^\d{4}-\d{2}-\d{2}$/.test(e?.expires ?? '')) problems.push(`${label}: needs id, reason and expires (YYYY-MM-DD)`);
         else if (e.expires < today) problems.push(`${label}: waiver expired on ${e.expires}`);
     }
     return problems;
@@ -39,7 +46,7 @@ export function allowProblems(allow, today) {
 
 /** The high or critical advisories not waived by a live allow-list entry. */
 export function unwaived(advisories, allow, today) {
-    const live = allow.filter((e) => e?.id && e?.reason && e?.expires >= today);
+    const live = allow.filter((e) => typeof e?.id === 'string' && e.id && e?.reason && e?.expires >= today);
     const waived = (a) => live.some((e) => e.id === a.url || e.id.toUpperCase() === a.id.toUpperCase());
     return advisories.filter((a) => SERIOUS.has(a.severity) && !waived(a));
 }
