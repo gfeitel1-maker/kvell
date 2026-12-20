@@ -15,16 +15,24 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    `sf org display --target-org kvell`.
 2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
-   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
-   It changes nothing. Fix every component failure it lists, then repeat.
+   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --async`, once per
+   commit tried. It changes nothing, and prints a job id. Read it with
+   `sf project deploy report --job-id <id> --target-org kvell` **no more than once every 5 minutes**:
+   reading it nonstop once used up the org's daily API limit. Fix every component failure it lists,
+   then repeat. For a pull request (one that changes what Salesforce deploys), run it on the pull
+   request's latest commit and write the result on the pull request: the commit, the job id, the
+   components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
-3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
-   `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
+3. **Deploy.** The same command without `--dry-run`, read the same way, at most every 5 minutes. Then run the Apex tests on their own:
+   `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
+   read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
+   minutes, as the deploy. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
    Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
    with all their tests (`sf project deploy start --target-org kvell --dry-run --source-dir
-   salesforce/force-app/main/default/classes --test-level RunLocalTests --wait 20`): Apex can't be run
+   salesforce/force-app/main/default/classes --test-level RunLocalTests --async`, read with
+   `sf project deploy report` at most every 5 minutes): Apex can't be run
    locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
    a few test classes no longer covers them all.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
@@ -33,7 +41,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
 4a. **Kvell's email address, once per org (D65).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
-   org setting, so a person makes it (Greg, or the center's Salesforce admin). An agent never does.
+   org setting, so a person makes it (the org's owner, or the center's Salesforce admin). An agent never does.
    Hand them these steps:
    1. In Salesforce, click the gear at the top right, then **Setup**. In **Quick Find** (top left),
       type `Email Services` and click **Email Services**.
@@ -74,35 +82,36 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    group, or special day and room) it left blank; saving that room or special day in Kvell removes
    the copy. Running it again is harmless. Done means the output's `Keys filled:` line and a
    `Copies left blank:` count, which goes in the report.
-6. **Open the real screens, then report.** Open Kvell in the org (the Kvell app), then Today, Coverage
+6. **Open the real screens, then report.** Open Kvell in the org (the Kvell app), then This week, Coverage
    (a day with someone out) and Assign cover, with the browser's console open: each must draw, with no
    error there. Always after a change to the doorway to the rules (`kvellRules`, `kvellEngine`) or the
    frame (`kvellSalesforceApp`): only a real Lightning page loads the rules as the org does. Then
    report what deployed, the test count, what you opened and saw, and anything not checked (for
    example, the screens were not opened by a person).
 
-7. **Turn on the teacher's time-off form (only on the owner's yes: Greg's for the builders' org, the center's for theirs).** The form (D65) is a public
+7. **Turn on the teacher's time-off form (only on the owner's yes: the project's owner for the builders' org, the center for theirs).** The form (D65) is a public
    page, so it ships turned off: a normal deploy adds its page, Apex and the Kvell Time Off Form
    permission set, but no site, so nothing is online (FORM-11). Read `docs/SECURITY.md` first.
-   Never do these steps on your own: putting a public page online is Greg's decision (D88), and for
-   a center, that center's.
+   Never do these steps on your own: putting a public page online is the project's owner's decision
+   for the builders' org (D88), and for a center, that center's.
    1. *Agent: create the site, inactive.* Make a folder in your scratchpad holding
       `sites/Kvell_Time_Off.site` (a copy of `salesforce/skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml`
       with both `REPLACE_WITH_ADMIN_USERNAME` set to the admin's username from
       `sf org display --target-org kvell`) and a `package.xml` listing `Kvell_Time_Off` as a
       `CustomSite` (version 62.0). Never commit the username: the repository is public (D87). Run
-      `sf project deploy start --target-org kvell --metadata-dir <that folder> --dry-run --wait 20`,
-      then the same without `--dry-run`. The site exists but is not active.
-   2. *Greg: give the site's guest user the form's permission set.* In Salesforce, Setup (the gear,
+      `sf project deploy start --target-org kvell --metadata-dir <that folder> --dry-run --async`,
+      then the same without `--dry-run`, each read with `sf project deploy report --job-id <id>
+      --target-org kvell` at most every 5 minutes. The site exists but is not active.
+   2. *The org's owner: give the site's guest user the form's permission set.* In Salesforce, Setup (the gear,
       top right), type **Sites** in Quick Find and open **Sites**. Click the label **Kvell Time Off**.
       Click **Public Access Settings**, then **View Users**, then the one user listed (its name ends in
       "Site Guest User"). Scroll to **Permission Set Assignments**, click **Edit Assignments**, move
       **Kvell Time Off Form** to the right-hand list and click **Save**. That list should now show
       only Kvell Time Off Form.
-   3. *Greg: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
+   3. *The org's owner: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
       Default Owner** should be your own name. (A request belongs to its location, which the guest
       can't open, so the guest can't read one back.)
-   4. *Greg: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+   4. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
       link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
       locations, each has its own link: that address with `?location=` and the location's Salesforce
       id after it (FORM-22); without it the form is for the first location. Share it
@@ -127,7 +136,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      ValidationRule WHERE ValidationName = 'First_Date_Needed'"` finds one): that old rule still asks a block
      repeating every 2, 3 or 4 weeks for a First date, so a usual schedule or a Kvell file from before D163 is
      refused. Remove the rule alone, never the field: `sf project deploy start --target-org kvell --metadata-dir
-     salesforce/skills/deploy-to-org/retire-first-date --dry-run --wait 20`, then the same without `--dry-run`.
+     salesforce/skills/deploy-to-org/retire-first-date --dry-run --async`, then the same without `--dry-run`, each
+     read with `sf project deploy report --job-id <id> --target-org kvell` at most every 5 minutes.
      It deletes only the rule (`destructiveChanges.xml`); the First Date field and what it holds stay in the
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.

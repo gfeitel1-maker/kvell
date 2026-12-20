@@ -95,6 +95,11 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
   screens do (room, cover, stand-in, time off, location).
 - **Skills and instructions** (writing-for-agents): a skill folder or a `CLAUDE.md` is written for an
   agent that opens it cold: numbered steps, each meaning said once.
+- **Measure a speed change** (D229): a change made to be faster is measured before and after with
+  `npm run -s bench` (`scripts/engineering/bench.js`), on a quiet computer, one heavy job at a time.
+  Write both sets of numbers in the pull request and add a row to `docs/engineering/benchmarks.md`,
+  with the rules' WebAssembly size; a speed change never changes an answer, so the rules' cases and
+  the random comparison must pass unchanged. GitHub's run guards the ratios, not the times.
 - **Kvell's own rules come first** wherever one of these skills asks for more: change only what the
   task needs, and mention, rather than fix, anything else you notice.
 
@@ -110,8 +115,10 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
 4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
 5. Check: push the branch and open its pull request. GitHub runs every check (D168,
-   `.github/workflows/ci.yml`: lint, the tests with their coverage, the Node tests of one computer,
-   Cloudflare and the connector, `npm run build:all`, Rust's checks of `core/engine`, and the screen check on GitHub's Linux machine). A copy kept
+   `.github/workflows/ci.yml`: lint, the screens' type check, the tests with their coverage, the
+   benchmark's ratio guard, the Node tests of one computer, Cloudflare, the trial site, the connector,
+   the browser tools and same-code, `npm run build:all`, Rust's checks of `core/engine`, and the screen
+   check on GitHub's Linux machine). A copy kept
    off GitHub runs each `run:` command in that file from Kvell's folder (`npm install` once first) instead,
    the Rust ones from `core/engine`, which need [rustup](https://rustup.rs) installed: the folder's
    `rust-toolchain.toml` has it fetch the right Rust.

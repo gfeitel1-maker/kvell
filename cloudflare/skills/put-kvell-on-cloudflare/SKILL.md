@@ -9,8 +9,11 @@ First read [the rules for every skill](../../../skills/README.md#rules-for-every
 
 For an agent or a builder with a shell and Node, in the kvell folder, working with someone from the
 center who can sign in to its Cloudflare account. What it promises is `docs/protocol/cloud.md`
-(CLOUD-1 to CLOUD-6). Done for real once, on 2026-12-12, on the builders' own account, at its
-`workers.dev` address.
+(CLOUD-1 to CLOUD-6). Done for real on 2026-12-12, and a newer Kvell put over it on 2026-12-20,
+both on the builders' own account, at its `workers.dev` address.
+
+**For a center's own account only.** The builders' own Kvell on Cloudflare, and the trial site, are
+put live from main by [deploy-main](../../../skills/deliver/deploy-main/SKILL.md), not by this skill.
 
 **Whose step is whose.** The center makes its Cloudflare account and agrees to Cloudflare's terms;
 the center chooses who may sign in. A builder or agent never makes the account, accepts terms, types
@@ -65,7 +68,7 @@ Access works; that is the center's to decide (above).
    with `keys`. A `403` means Access isn't in front: go back to step 6. This doesn't check step 7's
    values; step 9 does.
 9. **The center signs in.** The center's person opens the address, signs in as Access asks, and sees
-   the first setup's box (or Coverage, when Kvell was there before). If Kvell says "Sign in to Kvell
+   the first setup's box (or This week, when Kvell was there before). If Kvell says "Sign in to Kvell
    to go on" after they signed in, a value in step 7 is wrong: send it again. Never sign in as one
    of them.
    Then work through the first setup with them (their spreadsheet in the box, then the four cards),
@@ -81,7 +84,7 @@ Access works; that is the center's to decide (above).
 A public page where teachers ask for time off without signing in (CLOUD-550, FORM). Kvell answers
 anyone at exactly two addresses, `/form` and `/form/send`, and at nothing else; until the center does
 the two steps below, Access keeps both closed and the form is off. Putting a public form online is
-the center's decision, and for Kvell's builders Greg's too: never start this without both. The
+the center's decision, and for Kvell's builders the project's owner's too: never start this without both. The
 builder or agent only explains; the center's person does every step on their own screen.
 
 A. **Turn the form on for each location that wants it.** In Kvell, Setup, The center: tick "Teachers

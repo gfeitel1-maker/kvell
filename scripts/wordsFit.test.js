@@ -225,15 +225,14 @@ describe('SHOW-175 the search box shows its words whole', () => {
         return { placeholder, fits: input.scrollWidth <= input.clientWidth, size, ending };
     }`;
 
-    // The boxes Kvell has (the search box's own width): Coverage's bar, 280px at any width (222px, D193);
-    // the other heading cards, Today's 260px and the rest 280px below 1180px (202px, 222px), then
-    // their usual 380px (322px); and the title row between 601 and 900px, which has room and keeps full size.
+    // Boxes of 200px and more (the search box's own width), as the top bar's search (`card`, SHOW-740) and
+    // the title row between 601 and 900px, which has room and keeps full size. These prove only those widths:
+    // the bar's search can be narrower (it starts at 144px, kvellHeading.css), where the words end in "…".
     test.each([
-        [1440, 222, 'Coverage\'s bar', { card: true }, '16px'],
-        [1024, 222, 'Coverage\'s bar', { card: true }, '13.6px'],
-        [1024, 202, 'a heading card', { card: true }, '13.6px'],
-        [1024, 222, 'a heading card', { card: true }, '13.6px'],
-        [1440, 322, 'a heading card', { card: true }, '16px'],
+        [1440, 222, 'drawn as the top bar\'s', { card: true }, '16px'],
+        [1024, 222, 'drawn as the top bar\'s', { card: true }, '13.6px'],
+        [1024, 202, 'drawn as the top bar\'s', { card: true }, '13.6px'],
+        [1440, 322, 'drawn as the top bar\'s', { card: true }, '16px'],
         [800, 360, 'the title row', {}, '16px']
     ])('SHOW-175 at %ipx, in a box %ipx wide (%s), "Find teachers and rooms" fits whole', async (width, box, where, props, size) => {
         needChrome();
@@ -244,7 +243,7 @@ describe('SHOW-175 the search box shows its words whole', () => {
         expect(layOut({ markup, component: 'kvellSearch', width, box, probe: PROBE }).ending).toBe('ellipsis');
     }, 60000);
 
-    test('SHOW-175 Coverage\'s bar gives its search a heading card\'s box (D193), and every heading card says it is one', () => {
+    test('SHOW-175 every screen\'s top bar draws its search as the bar\'s (card), so its words go a step smaller below 1180px', () => {
         const app = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8');
         const head = app.slice(app.indexOf('class="screen-head"'));
         expect(head.slice(0, head.indexOf('>', head.indexOf('<c-kvell-heading')))).toMatch(/<c-kvell-heading bar (?![^>]*\bnarrow\b)/);

@@ -457,12 +457,14 @@ describe('Kvell app shell, home', () => {
         expect(needed.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
     });
 
-    test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
+    test('SHOW-21 SHOW-601 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = await render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
         // SHOW-601 (D208): daily work first, then the center's own setup under its small label.
         expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'leave', 'tosend', 'sep1', 'rooms', 'teachers', 'setup']);
         expect(nav().items.find((i) => i.separator).label).toBe('Center');
+        // The first is named "This week" (SHOW-645), never "Today".
+        expect(nav().items.find((i) => i.key === 'home').label).toBe('This week');
         // The room short is counted beside Coverage only, not again beside Today (D155).
         expect(nav().items.find((i) => i.key === 'home').badge).toBeFalsy();
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['day']);

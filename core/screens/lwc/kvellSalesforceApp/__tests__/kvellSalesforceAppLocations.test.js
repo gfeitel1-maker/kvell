@@ -647,9 +647,30 @@ describe('all locations', () => {
             expect([id, parseInt(own.requests, 10)]).toEqual([id, parseInt(badge('leave').replace(', ', '') || '0', 10)]);
             expect([id, own.send]).toEqual([id, (badge('tosend') || ', 0 to send').slice(2)]);
             await openScreen(el, 'home');
-            // Today's marks for who is out count them as this line does (SHOW-632).
+            // With everyone out today, This week's marks for who is out (SHOW-632) count them as this line does.
             const marks = inApp(el, 'c-kvell-home').shadowRoot.querySelectorAll('.who').length;
             expect([id, marks]).toEqual([id, parseInt(own.out, 10)]);
+        }
+    });
+
+    test('SHOW-141 a line counts the teachers absent today, as This week\'s round-up does, not the week\'s marks', async () => {
+        // One more out today and another out on Wednesday, at each of two (their records hold some out today already).
+        for (const id of ['birch', 'maple']) {
+            const at = door.records.teachers.filter((t) => t.Center__c === id);
+            door.records.absences.push({ Id: `${id}-today`, Teacher__c: at[0].Id, Date__c: DAY },
+                { Id: `${id}-later`, Teacher__c: at[1].Id, Date__c: '2026-12-09' });
+        }
+        const el = await opened();
+        await all(el);
+        const seen = Object.fromEntries(lines(el).map((b) => [b.dataset.id, counts(b)]));
+        for (const id of ['birch', 'maple']) {
+            if (app(el).location !== id) await choose(el, id, 30);
+            await openScreen(el, 'home');
+            const marks = inApp(el, 'c-kvell-home').shadowRoot.querySelectorAll('.who').length;
+            // Today's absent (the line, as the round-up counts them) are marked too; Wednesday's is the one more mark.
+            const later = door.records.absences.find((a) => a.Id === `${id}-later`).Teacher__c;
+            const marked = inApp(el, 'c-kvell-home').shadowRoot.querySelector(`[data-teacher-id="${later}"]`);
+            expect([id, marked !== null, marks - parseInt(seen[id].out, 10)]).toEqual([id, true, 1]);
         }
     });
 

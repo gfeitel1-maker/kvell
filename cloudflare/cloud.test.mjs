@@ -541,7 +541,7 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     const part = skill.slice(skill.indexOf('## The teacher form'));
     assert.match(part, /Public path overrides[\s\S]*- `\/form`\n\s*- `\/form\/send`\n/);
     assert.match(part, /Never a pattern with `\*`/);
-    assert.match(part, /Greg's too/);
+    assert.match(part, /the project's owner's too/);
 });
 
 test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it on, and Setup shows it so', async () => {

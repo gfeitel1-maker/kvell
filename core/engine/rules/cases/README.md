@@ -61,8 +61,8 @@ list and the answers of the cases it names, not the whole difference.
 ## Misshapen records
 
 Records not shaped as `docs/data.md` says (a list entry that is null, a list that is text, records that
-aren't a record) can't come from Kvell's own screens and doors, but the rules still meet them. Once the
-screens move to the rules in Rust (the Rust plan, step 2c), only Rust remains, so copying JavaScript's
+aren't a record) can't come from Kvell's own screens and doors, but the rules still meet them. Since the
+screens moved to the rules in Rust (the Rust plan, step 2c), only Rust remains, so copying JavaScript's
 accidents on such records is not worth it. One rule holds instead:
 
 - **Where the rules in JavaScript refuse, Rust refuses.** It never quietly answers where JavaScript

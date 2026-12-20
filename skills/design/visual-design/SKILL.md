@@ -28,9 +28,10 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
 
 1. **Name the job.** Write one sentence: who uses this screen, what they decide on it, and what they do next. If you can't, stop and read the spec (`wiki/product/spec.md`).
 2. **Lay out the shell before the details.** The order is fixed:
-   - the screens list on the left (kvellApp)
+   - the screens list on the left, a full-height rail that folds (`kvellNav`, D206)
+   - the top bar over every screen: its name (or the chosen person's or room's), the way back, the date arrows and Today where it moves through dates, the search at its right end (D218)
    - the work area
-   - the panel on the right, if the screen has one
+   - the side panel on the right, if the screen has one, holding only the chosen item and the screen's own tools (D218)
    Then decide where this screen's one point of emphasis is. Only one element may be the loudest thing on the screen.
 3. **Use only tokens** (the full catalogue of tokens, shared classes and layout patterns is `skills/design/styling-conventions/SKILL.md`). Use only the tokens and classes in `core/screens/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
 4. **Choose where details open, using the rule below.** Write the choice in the component's CSS comment.
@@ -50,7 +51,7 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    line `CUT OFF on <screen>` in its output is a defect to fix before showing anyone. `ONLY=05,10` limits it to
    some screens. Served on another port, say so with `PORT=5313` (and `CHROME_PORT` if another
    shoot is running).
-8. **Run the review checklist and the anti-pattern list** at the end of this file. Fix, re-shoot, check again. Do at least two rounds before showing Greg (D77).
+8. **Run the review checklist and the anti-pattern list** at the end of this file. Fix, re-shoot, check again. Do at least two rounds before showing the project's owner (D77).
 9. **Learn from it (double loop).** After a review, ask two questions:
    - Which finding would have been caught earlier by a rule?
    - Did a rule here produce a bad result?
@@ -238,13 +239,14 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - **The right-hand panel:**
   - One width (380px, `--kv-panel-width`), sticky, with its own scroll.
   - Its title names the chosen thing, and Close sits top right.
+  - It holds the chosen item and the screen's own tools (D218), never the screen's name over a search box.
   - The list or grid beside it stays put, with the chosen item shaded and outlined.
   - Escape closes the panel and returns focus to the item.
 - **On the line:** Remove/Keep, a yes/no, or a short expansion (D79) appears inside the row or stretch that was pressed. Never put it above the grid or somewhere else on the page.
-- **On the day grid, in place (D80):** choosing a stretch widens its room's column inside the grid by whole columns and shows Assign cover (or who is covering) beside the stretch; the time scale never changes; Close, choosing the stretch again or Escape puts it back and returns focus to the stretch (SHOW-32).
+- **On the day board (D184, D191, SHOW-32):** choosing a stretch that is under, or has a cover in it, opens the room's pop-up over the board, never inside it; the board keeps its columns and its scale.
 - **Modal:** only for a blocking decision that can't be undone. Sending messages asks first on the line ("Send 5 messages?") rather than in a modal. Never for browsing.
 - **Narrow windows:** below 1180px the panel becomes an overlay drawer from the right (overlay elevation). It never drops below a long list.
-- **Setup's sub-list is navigation, not a list of items.** It is styled as navigation, the same as the screens list.
+- **Setup's sections are tabs in its top bar** (`kv-tabs`, D226). Choosing a thing to change in a section, such as a message's wording, opens it in the side panel.
 
 ## States (every interactive thing)
 

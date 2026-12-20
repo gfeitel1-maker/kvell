@@ -13,14 +13,14 @@ listed in [MENU.md](../MENU.md).
 | [design](design/README.md) | How Kvell looks and reads | `visual-design`, `styling-conventions` |
 | [move](move/README.md) | Backups, and moving from one place to another | `move-kvell` |
 | [test](test/README.md) | Trying Kvell the way a center would, and the screen check | `morning-test`, `screen-check` |
-| [deliver](deliver/README.md) | Building the Kvell a center picked from the menu | `build-to-order` |
+| [deliver](deliver/README.md) | Building the Kvell a center picked from the menu, and putting main live on the builders' own places | `build-to-order`, `deploy-main` |
 
 `tools/` holds scripts more than one skill uses. What Kvell does is not here: that is its protocol
 (`docs/protocol/README.md`), which wins wherever a skill disagrees with it.
 
 **The line between them:** *use* changes the center's day. *Change* changes what Kvell does; *design*,
 only how it looks. *Move* changes where Kvell is kept, and nothing it does. *Test* changes nothing.
-*Deliver* builds a center's own Kvell from what is already there. Anything only one part needs is in
+*Deliver* builds a center's own Kvell from what is already there, and puts main live on the builders' own places. Anything only one part needs is in
 that part's folder, and the sections point to it.
 
 ## Rules for every section
