@@ -46,10 +46,36 @@
     line-height: var(--kv-control);
 }
 
-/* On a phone a choice is a thumb's height (kvellStyles: button.day-mark), and so is its label's line. */
+/*
+ * On a phone (below 600px) each label sits over its row, and "Every day" and the days share one row at 375px, as a
+ * week of day marks does (kvellStyles): the days split what is left equally, so they stay one width, with a gap still
+ * wider than the focus halo. A choice is a thumb's height (kvellStyles: button.day-mark).
+ */
 @media (max-width: 599.98px) {
+    .board-filters {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--kv-space-1) 0;
+    }
+
     .board-filter-label {
-        line-height: var(--kv-target-touch);
+        line-height: normal;
+    }
+
+    .board-days {
+        flex-wrap: nowrap;
+        gap: var(--kv-space-2);
+        margin-bottom: var(--kv-space-2);
+    }
+
+    .board-days .board-choice_day {
+        flex: 1 1 0;
+        min-width: min-content;
+        padding: 0;
+    }
+
+    .board-days .board-choice_wide {
+        flex: none;
+        padding: 0 var(--kv-space-1);
     }
 }
 

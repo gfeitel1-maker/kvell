@@ -23,6 +23,8 @@
             </div>
         </div>
         <p class="kv-status kv-label board-status" role="status">{status}</p>
+        <!-- ROOMS-718: a search match the age group chosen hides, said where it is. -->
+        <p class="kv-label board-status board-hidden" aria-live="polite">{hiddenText}</p>
 
         <!-- ROOMS-704: the day a move starts, asked once a card is let go or Move to… is pressed; nothing is saved until Move. -->
         <div lwc:if={asking} class="kv-box kv-box_quiet move-ask" role="group" aria-label={askTitle} onkeydown={askKey}>

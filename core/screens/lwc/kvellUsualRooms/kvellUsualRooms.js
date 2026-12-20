@@ -10,7 +10,7 @@ import { weekDays } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
 import { word } from 'c/kvellWords';
 import { shortDate } from 'c/kvellDateTime';
-import { youngestFirst } from 'c/kvellRoomFacts';
+import { youngestFirst, nameOf } from 'c/kvellRoomFacts';
 import { moveChoice } from 'c/kvellChoiceKeys';
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
@@ -176,8 +176,8 @@ export default class KvellUsualRooms extends LightningElement {
      */
     get dayChoices() {
         const shown = this.shownDay;
-        const every = this.choice('day-every', '', 'Every day', 'Counts on every day', shown === null, shown === null, ' board-choice_wide');
-        const days = weekDays(this._data?.center).map((d) => this.choice(`day-${d}`, String(d), DAY_SHORT[d], `Counts on a usual ${DAY_NAMES[d]}`, d === shown, shown === null, ' board-choice_day'));
+        const every = this.choice('day-every', '', 'Every day', 'Every day', shown === null, shown === null, ' board-choice_wide');
+        const days = weekDays(this._data?.center).map((d) => this.choice(`day-${d}`, String(d), DAY_SHORT[d], DAY_NAMES[d], d === shown, shown === null, ' board-choice_day'));
         return [every, ...days];
     }
 
@@ -238,8 +238,25 @@ export default class KvellUsualRooms extends LightningElement {
     get ageGroupChoices() {
         const shown = this.shownAgeGroup;
         const all = this.choice('group-all', '', 'All', `All ${word('ageGroups', this.words)}`, shown === null, shown === null, ' board-choice_wide');
-        const groups = this.ageGroups.map((g) => this.choice(`group-${g.id}`, g.id, String(g.name ?? ''), String(g.name ?? ''), g.id === shown, shown === null, ' board-choice_wide'));
+        // A group with no name is "(no name)", as Move to… says it, never a blank button.
+        const groups = this.ageGroups.map((g) => this.choice(`group-${g.id}`, g.id, nameOf(g), nameOf(g), g.id === shown, shown === null, ' board-choice_wide'));
         return [all, ...groups];
+    }
+
+    /**
+     * ROOMS-718: the search names nothing among the rooms shown but a room or person the age group chosen hides: it
+     * says where ("Bumblebees is in Toddlers, not shown."), so the admin knows to choose All.
+     */
+    get hiddenText() {
+        if (!this.board || this.shownAgeGroup === null || this.found.first !== null) return '';
+        const all = found(this.board, this.query, plain);
+        if (all.first === null) return '';
+        const group = this.board.groups.find((g) => g.rooms.some((c) => c.id === all.first));
+        const column = group?.rooms.find((c) => c.id === all.first);
+        if (!group || !column) return '';
+        const card = column.cards.find((c) => all.cards.has(c.key));
+        const name = all.rooms.has(column.id) ? column.name : card?.name ?? column.name;
+        return `${name} is in ${group.name}, not shown.`;
     }
 
     /** @param {Event & { currentTarget: HTMLElement }} event */
@@ -863,8 +880,8 @@ export default class KvellUsualRooms extends LightningElement {
         const id = this.shownAgeGroup;
         if (id !== null && this.board?.groups.length) {
             // ROOMS-718: rooms there are, none of them in the age group chosen.
-            const name = this.ageGroups.find((g) => g.id === id)?.name ?? '';
-            return `No ${word('rooms', this.words)} in ${name}.`;
+            const name = this.ageGroups.find((g) => g.id === id)?.name;
+            return `No ${word('rooms', this.words)} in ${nameOf({ name })}.`;
         }
         return `No ${word('rooms', this.words)} yet. Add a ${word('room', this.words)} to place ${word('teachers', this.words)}.`;
     }
