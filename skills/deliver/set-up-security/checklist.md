@@ -283,7 +283,7 @@ Covers: V6.3.2, V6.4.5, V13.2.2, V13.3.2, V16.4.2 (5)
 
 ### CF-4 The address's TLS and HTTPS (a)
 
-Covers: V3.4.1, V3.7.4, V4.1.2, V12.1.1, V12.1.2 (5)
+Covers: V3.7.4, V4.1.2, V12.1.1, V12.1.2 (4)
 
 On a `workers.dev` address these are Cloudflare's own: `.dev` names are all on the browsers' HSTS
 preload list, and only HTTPS is answered. Pass, and say so. On the center's own domain:
@@ -433,7 +433,7 @@ any requirement is missing here.
 | V3.2.1 | b: the site's content-sniffing protection is on (FORM-11, salesforce/skills/deploy-to-org/time-off-site) | b: nosniff on every answer the Worker gives, the place's included (CLOUD-10, front.js:28), and on every /apex answer (CLOUD-11, front.js:37) | b: nosniff, typed answers (windows/server.mjs:109) |
 | V3.2.3 | b: Lightning Web Components, each in its own module (core/screens) | b (gap): the screens are the same modules, but the page sets one global, window.KVELL_ME (front.js:240); a code change if wanted | b (gap): the same global (windows/server.mjs:76) |
 | V3.3.5 | c: Kvell sets no cookie; Salesforce's are its own | c: Kvell sets no cookie; Access's is Cloudflare's | c: no cookie; the key travels in a header (DESK-1) |
-| V3.4.1 | SF-5 | CF-4 | c: plain http on 127.0.0.1, never leaves the computer (DESK-1) |
+| V3.4.1 | SF-5 | b: every answer the Worker gives, the place's included, carries HSTS for a year with subdomains (CLOUD-10, front.js:29); the domain's own TLS and HTTPS settings are CF-4 | c: plain http on 127.0.0.1, never leaves the computer (DESK-1) |
 | V3.4.4 | b: content-sniffing protection on the site (FORM-11); Salesforce's pages set it | b: every answer, the place's /apex answers included, carries nosniff (CLOUD-10, CLOUD-11; front.js:28, front.js:37) | b: windows/server.mjs:109 |
 | V3.4.5 | b: FORM-25; the site's referrer policy (FORM-11) | b: no-referrer on the Worker's own answers (front.js:14) and on every /apex answer (CLOUD-11, front.js:37) | b: no-referrer (windows/server.mjs:109) |
 | V3.4.6 | SF-5 | b: frame-ancestors 'none' on the Worker's own answers (front.js:19) and on every /apex answer (CLOUD-11, front.js:37) | c: only reachable from the same computer, and calls need the page's key (DESK-1) |

@@ -132,12 +132,26 @@ deploy; its addresses don't.
 Only when the center asks for the form, and only after the steps in deploy-to-org step 7 (1 to 3,
 the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
 
-**On Salesforce**, one link per location (FORM-25):
+**On Salesforce**, one link per location (FORM-25). Kvell makes each key itself (32 random bytes
+from Salesforce's Crypto, FORM-27) and keeps it in the Kvell Form Link custom setting, which no
+permission set grants, so the form's guest can't read it; the location's history notes each
+replacement, with nothing of the key. Setup is the usual way to make, read and replace a link
+(FORM-29); nobody needs to open Custom Settings.
 
-1. **[agent, after a yes for each location]** Show "make a new form key for <location> (<Id>) in
-   org <alias>; any old link for it stops at once", wait for the yes. Then let Kvell make the key
-   itself (FORM-27: Salesforce makes it, it never passes through the agent, and the location's
-   history notes the change): write a file in your scratchpad, `replace-link.apex`, holding only
+1. **[person, any Kvell admin who can open the location] Make the link in Setup.** In Kvell, Setup,
+   Your Center, with that location open, under **Teachers can send requests on the form page**:
+   - If it says the form's page isn't online yet (no link, no **Make a link**), no form Site is
+     online, so Kvell has no address to give: turn the site on first (deploy-to-org step 7,
+     sub-step 5), then come back. Turning it on before any key is made lets nobody in: an active
+     site with no key answers every address with an empty page.
+   - Then tick the box (Kvell makes the link at once), or, where it is ticked and says "This location
+     has no form link yet.", press **Make a link**. This is deploy-to-org step 7, sub-step 4.
+   - To replace a link, press **Make a new link** under it and answer its question; the old link
+     stops at once (deploy-to-org step 7, sub-step 6).
+2. **[agent, after a yes for each location] Only if the person asks the agent to do it instead.**
+   Setup's button is the usual way; this does the same through the same call. Show "make a new form
+   key for <location> (<Id>) in org <alias>; any old link for it stops at once", wait for the yes.
+   Then write a file in your scratchpad, `replace-link.apex`, holding only
    `String m = (String) KvellFormLink.replaceLink('<location Id>').get('message'); System.debug(LoggingLevel.ERROR, 'KVELL-' + 'RESULT ' + (m == null ? 'replaced' : m));`
    (the marker is split so the log's echo of this code never matches it; only the message is printed, never the answer itself, which holds the new link; and nothing is
    thrown, so a failure's support line stays logged), and run
@@ -146,13 +160,11 @@ the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
    exactly `KVELL-RESULT replaced`, means the link was replaced. Anything else (no line, the command failed, or Kvell's "The form link wasn't
    replaced… For support: <code>") means the old link is still live: stop, and tell the person it
    wasn't replaced, with the support code word for word. The running user must be a Kvell admin who
-   can open that
-   location. Delete the file after.
-2. **[person] Keep the link.** In Setup, Custom Settings, Kvell Form Link, **Manage**: the
-   location's line holds the key. The link is the site's Default Web Address, then `?key=` and that
-   key (deploy-to-org step 7, sub-step 5). The person saves it in the center's password manager and
-   shares it with that location's staff only.
-3. **[person] Turn the site on**, if not already: deploy-to-org step 7, sub-step 5.
+   can open that location. Delete the file after. The person then takes the link from Setup (step 3).
+3. **[person] Keep the link.** In Setup, under the switch, the box "The form's link for teachers"
+   holds the whole link (the site's Default Web Address, then `?key=` and the location's key).
+   **Copy** it, paste it at once into the center's password manager, then copy something else so the
+   clipboard no longer holds it. Share it with that location's staff only.
 
 **On Cloudflare**, one link per location, made and kept by Kvell itself (CLOUD-551, CLOUD-552);
 nothing is set in Cloudflare's settings for it:
@@ -211,8 +223,9 @@ Report each check as passed, failed, or not run (and why). A check not run is ne
 Replace a setting when it reached someone it shouldn't (a link shared beyond staff, a log or a shared
 computer that showed it, someone who left). Each is asked first, as above.
 
-- **The form link.** Salesforce: section 4, step 1 again for that location; the old link stops at
-  once; give staff the new one. Cloudflare: in Setup, under the location's link, **Make a new link**,
+- **The form link.** Salesforce: in Setup, under the location's link, **Make a new link**, and answer
+  its question (section 4, step 1); the old link stops at once; keep it as in section 4, step 3, then
+  give staff the new one. Cloudflare: in Setup, under the location's link, **Make a new link**,
   and answer its question; the old link stops at once and nothing changes in Access
   (put-kvell-on-cloudflare, "Replacing the link"); keep it as in section 4, step 5, then give
   teachers the new link.
