@@ -237,11 +237,11 @@ function already(days, one, many) {
 export function alreadyClosed(d, data, others, words) {
     const day = weekdayOf(d.date);
     if (!openWeekdays(data.center).includes(day)) {
-        return `The center is already closed on ${WEEKDAYS[day - 1]}s.`;
+        return `The ${word('center', words)} is already closed on ${WEEKDAYS[day - 1]}s.`;
     }
     const closing = others.filter((x) => x.closed);
     const whole = closing.find((x) => !(x.roomIds ?? []).length);
-    if (whole) return sentence(`${named(whole)} already closes the center that day`);
+    if (whole) return sentence(`${named(whole)} already closes the ${word('center', words)} that day`);
     if (!d.roomIds.length) return null;
     // No closing day is for the whole center (whole, above), so each names its rooms (the casts, both lines).
     const these = closing.filter((x) => /** @type {Id[]} */ (x.roomIds).some((r) => d.roomIds.includes(r)));
@@ -287,7 +287,7 @@ export function alreadyShortened(d, data, others, words) {
     const days = [...used];
     /** @type {[string, string]} */
     const verb = days.some((x) => x.closed) ? ['closes or shortens', 'close or shorten'] : ['shortens', 'shorten'];
-    const what = d.roomIds.length ? `the hours of those ${word('rooms', words)}` : "the center's hours";
+    const what = d.roomIds.length ? `the hours of those ${word('rooms', words)}` : `the ${word('center', words)}'s hours`;
     return sentence(`${already(days, ...verb)} ${what} that day at least as much`);
 }
 

@@ -18,13 +18,16 @@ import {
 } from 'c/kvellRoomFacts';
 import { clock, checkTimes } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
-import { SAVING, SAVED, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { SAVING, SAVED, lineWords, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, questionFor, escapeKeeps } from 'c/kvellAskFirst';
 import { tellBar, focusBar } from 'c/kvellBar';
+import { weekDays } from 'c/kvellGrid';
+
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -179,6 +182,16 @@ export default class KvellRooms extends LightningElement {
     }
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         // The teacher's card's own change, maybe: answered there (ROOMS-713).
         const card = this.card;
@@ -594,7 +607,55 @@ export default class KvellRooms extends LightningElement {
     get bar() {
         const room = { key: 'add-room', label: this.addRoomLabel };
         const group = { key: 'add-age-group', label: this.addAgeGroupLabel };
-        return { actions: this.hasAgeGroups ? [{ ...room, main: true }, group] : [{ ...group, main: true }, room] };
+        return { actions: this.hasAgeGroups ? [{ ...room, main: true }, group] : [{ ...group, main: true }, room], picks: this.boardPicks };
+    }
+
+    // ---------- the board's two pick lists, in the top bar (D258, D260; ROOMS-717, ROOMS-718) ----------
+
+    /** @type {number | null} the weekday the board's counts are on; null for every day (ROOMS-703). Not kept once Rooms is left. */
+    boardDay = null;
+    /** @type {Id | null} the age group whose rooms the board shows; null for all of them (ROOMS-718). Not kept once Rooms is left. */
+    boardAgeGroup = null;
+
+    /** The day shown: one the center opens, else every day. */
+    get shownDay() {
+        return this.boardDay && weekDays(this.data?.center).includes(this.boardDay) ? this.boardDay : null;
+    }
+
+    /** The age group shown, while the center still has it; else all of them (one removed while chosen puts it back on All). */
+    get shownAgeGroup() {
+        return this.boardAgeGroup && this.groupList.some((g) => g.id === this.boardAgeGroup) ? this.boardAgeGroup : null;
+    }
+
+    /**
+     * D258, D260: Day ("Every day", then each day the center opens by its whole name) and, while the center has any,
+     * Age group ("All", then each in the center's order, youngest first; one with no name "(no name)"), each showing
+     * its choice, for the frame's top bar.
+     * @returns {import('c/kvellBar').BarPick[]}
+     */
+    get boardPicks() {
+        const day = {
+            key: 'day', label: 'Day', value: this.shownDay === null ? '' : String(this.shownDay),
+            choices: [{ value: '', label: 'Every day' }, ...weekDays(this.data?.center).map((d) => ({ value: String(d), label: DAY_NAMES[d] }))]
+        };
+        if (!this.hasAgeGroups) return [day];
+        const w = word('ageGroup', this.words);
+        const group = {
+            key: 'ageGroup', label: w.charAt(0).toUpperCase() + w.slice(1), value: this.shownAgeGroup ?? '',
+            choices: [{ value: '', label: 'All' }, ...this.youngestFirst.map((g) => ({ value: g.id, label: nameOf(g) }))]
+        };
+        return [day, group];
+    }
+
+    /**
+     * A choice in one of the board's pick lists in the top bar (D260).
+     * @param {string} key
+     * @param {string} value
+     */
+    @api
+    barPick(key, value) {
+        if (key === 'day') this.boardDay = Number(value) || null;
+        else if (key === 'ageGroup') this.boardAgeGroup = value || null;
     }
 
     /**
@@ -685,7 +746,9 @@ export default class KvellRooms extends LightningElement {
      * the room or age group put away to open it left unsaved (ROOMS-712); else the screen's.
      */
     get panelStatus() {
-        return this.cardTold.open ? this.cardTold.status || this.status : this.status;
+        // The answer to a save is the frame's to say, once (SHOW-134, D200); the card's words come so already.
+        const own = lineWords(this.status, this.answerSaid);
+        return this.cardTold.open ? this.cardTold.status || own : own;
     }
 
     // ---------- a teacher chosen on the board (ROOMS-712, ROOMS-713, D225) ----------

@@ -134,7 +134,7 @@ export function dailyPlan(data, today) {
     /** @type {DailyPlan} */
     const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', dayNote: '' };
     const held = heldDay(data, today);
-    if (held.status === 'unworkable') return { ...base, note: unworkableText('Today', held) };
+    if (held.status === 'unworkable') return { ...base, note: unworkableText('Today', held, words) };
     if (held.status === 'notLoaded') return { ...base, note: 'Today is still loading.' };
     // Neither unworkable nor still loading: the day is planned, so it has its plan.
     const { plan } = /** @type {{ plan: Plan }} */ (held);
@@ -251,7 +251,7 @@ export function summarySheet(data, today, now = today) {
     const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
     // ACT-2: a held day the rules can't plan says so, as Today and Coverage say it, never that it is loading.
     const held = heldDay(data, today);
-    if (held.status === 'unworkable') return { ...base, note: unworkableText(isToday ? 'Today' : 'This day', held) };
+    if (held.status === 'unworkable') return { ...base, note: unworkableText(isToday ? 'Today' : 'This day', held, words) };
     const day = daySheet(data, today, now);
     if (!day) return { ...base, note: isToday ? 'Today is still loading.' : `${longDate(today)} is still loading.` };
     if (day.closed) return { ...base, note: closedDayText(data, today, now) };

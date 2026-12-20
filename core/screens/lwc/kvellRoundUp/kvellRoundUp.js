@@ -291,7 +291,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
         // ACT-2: unworkable only because the rules themselves stopped (heldDay), said as such.
         stopped: Boolean(todayHeld.stopped),
         // SHOW-121: a special program running on a closed day is said after the closed-day sentence.
-        todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today', todayHeld) : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
+        todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today', todayHeld, words) : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
         // D104: on a closed day, the next day the center opens, to open in Coverage (R34).
         nextOpenDay: status && status !== 'open' ? nextOpenDay(data, today) : null,
         // D104: a closed day has no plan to print, email or text, so Today's plan says so instead of
@@ -345,11 +345,12 @@ export function backToWeek(data, today) {
  * The start page's chosen day (D207, D214, SHOW-630): pictures and numbers worked out from that day's
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
  *   short   the rooms short that day, each by its name, in the board's order, the special programs short
- *           after them (SHOW-631, D236): short at any time from now to the day's end
+ *           after them (SHOW-631, D236, D268): short at any time that day, as the day's own count; on today
+ *           one whose gaps all ended before `now` is `earlier` ("Earlier today")
  *   title   the row's title ("Rooms short today", "Rooms short on Tue, Dec 8"); calm: its one line with none short
  * `today` is the day shown; `from` is the real
  * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
- * it isn't known or the day shown isn't today, when every room short at any time that day is short.
+ * it isn't known or the day shown isn't today, when no room is short only earlier.
  * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null }} asked
  */
 export function startPlace({ data, today, from = today, now = null }) {
@@ -365,34 +366,43 @@ export function startPlace({ data, today, from = today, now = null }) {
     const programsOnly = status === 'programsOnly';
     const on = today === from ? 'today' : `on ${shortDate(today, from)}`;
 
-    // SHOW-631 (D236): the rooms short, by name, in the board's order (R35), the special programs short after them.
-    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText }} ShortPlace */
+    // SHOW-631 (D236, D268): the rooms short at any time on the day, by name, in the board's order (R35), the special
+    // programs short after them, so the row always agrees with the day's own count; on today, one short only earlier
+    // (all its gaps ended before now) says "Earlier today".
+    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText, earlier: boolean }} ShortPlace */
     /** @type {ShortPlace[]} */
     const rooms = [];
     /** @type {ShortPlace[]} */
     const programs = [];
     let places = 0;
     let anyPrograms = false;
-    let earlier = false; // a place short only earlier today, so the calm line says "from now on"
     for (const planned of open ? inPlaceOrder(/** @type {Plan} */ (plan).rooms, roomsById) : []) {
         const program = planned.kind === 'program';
         places += 1;
         if (program) anyPrograms = true;
         const under = problemStretches(planned, day).filter((s) => s.short > 0);
-        // Short from now on: a gap that hasn't ended yet. Before now is known, any gap today.
+        if (!under.length) continue;
+        // Still to come: a gap that hasn't ended yet. Before now is known, every gap is.
         const ahead = under.filter((s) => nowAt === null || toMinutes(s.end) > nowAt);
-        if (!ahead.length) {
-            if (under.length) earlier = true;
-            continue;
-        }
+        const earlier = !ahead.length;
+        const said = earlier ? under : ahead;
         const name = placeName(data, planned.roomId);
-        (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-focus kv-mark-under', label: `${name}: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
+        (program ? programs : rooms).push({
+            id: planned.roomId,
+            name,
+            className: 'room kv-card kv-focus',
+            label: `${name}, short on coverage${earlier ? ' earlier today' : ''}: ${underLine(said, planned, words)}`,
+            start: said[0].start,
+            end: said[0].end,
+            earlier
+        });
     }
     const short = [...rooms, ...programs];
     // Titled for programs on a day only they run, or when only programs are short (SHOW-121).
     const title = `${Word(programsOnly || (programs.length > 0 && !rooms.length) ? 'programs' : 'rooms', words)} short ${on}`;
     const what = programsOnly ? word('program', words) : anyPrograms ? `${word('room', words)} and ${word('program', words)}` : word('room', words);
-    const calm = `Every ${what} is fully staffed${earlier ? ' from now on' : ''}.`;
+    // Said only when nothing was short at any time on the day (D268).
+    const calm = `Every ${what} is fully staffed.`;
 
     return { open, short, title, calm, noRooms: open && places === 0 };
 }
@@ -416,7 +426,7 @@ export function weekCounts({ data, week, view }) {
     const waiting = view.requestsWaiting;
     return {
         coverage: { number: String(short), words: `${short === 1 ? word(place, words) : plural(place, words)} short this week`, go: 'Coverage', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
-        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week, open ${Word('timeOff', words)}` },
+        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week` },
         messages: { number: String(toSend), words: `${word(toSend === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), label: `${count(view.drafts, 'message', words)} to send${failed}` },
         requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), label: `${count(waiting, 'request', words)} to approve` }
     };
@@ -476,7 +486,6 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             ...roomFacts(/** @type {Counts} */ (counts), words, true),
             `${rows.length} ${word('absent', words)}`
         ];
-        const look = counts ? (markOf(counts, '').trim() || 'kv-mark-ok') : '';
         const isChosen = date === chosen;
         return {
             date,
@@ -489,8 +498,9 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             today: date === today,
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
-            // Its rooms short beside the board's own mark, striped when any is (D62), as each room's square is.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-look ${look}` : '' })),
+            // D252 (SHOW-641): its numbers in a row in words ("10 under · 0 absent"), with no mark.
+            facts: facts.map((text, i) => ({ key: `f${i}`, text })),
+            line: facts.join(' · '),
             label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
         };
     });
@@ -678,20 +688,9 @@ function specialName(specials) {
 const lines = (texts) => texts.filter(Boolean).map((text, i) => ({ key: `f${i}`, text }));
 
 /**
- * A day's look in the shared marks: striped when a room is under, dashed when one has no lead, else plain.
- * @param {Counts} counts
- * @param {string} heavy
- * @returns {string}
- */
-function markOf(counts, heavy) {
-    if (counts.roomsUnder) return counts.roomsUnder > 2 ? ` kv-mark-under ${heavy}` : ' kv-mark-under';
-    return counts.roomsNoLead ? ' kv-mark-nolead' : '';
-}
-
-/**
  * One day of the week (D58), in words so no legend is needed (D55): how many are out, how many
- * rooms are under (or "Fully staffed"), any with no lead, and a closed or special day's name; the
- * day itself in the shared marks by its problems, as the month marks it.
+ * rooms are under (or "Fully staffed"), any with no lead, and a closed or special day's name; never
+ * striped (D251): a closed day keeps the sunken well. Coverage's Week builds its columns from it (SHOW-211).
  * @param {DateText} date
  * @param {HeldDay} held
  * @param {readonly SpecialDay[] | undefined} special
@@ -712,7 +711,7 @@ function dayTile(date, held, special, today, words, counted) {
     let facts;
     if (held.status === 'unworkable') {
         // ACT-2: held, but the rules can't plan it.
-        label += `: ${unworkableText(undefined, held)}`;
+        label += `: ${unworkableText(undefined, held, words)}`;
         facts = lines([unworkableShort(held)]);
     } else if (!plan) {
         label += ': not loaded yet';
@@ -723,7 +722,6 @@ function dayTile(date, held, special, today, words, counted) {
         facts = lines([Word('closedDay', words)]);
     } else {
         const counts = counted(plan);
-        className += markOf(counts, 'day_heavy');
         // The same short words as the month ("3 under", U18); the full words are in its label and title.
         facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words, true)]);
         label += `: ${countsLabel(counts, words)}`;
@@ -769,8 +767,8 @@ function countsLabel(counts, words) {
 }
 
 /**
- * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
- * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
+ * One day of the month (D58), in words: how many are out, how many rooms are short ("3 short", never a
+ * stripe, D251), any with no lead, and a special day's name; a closed day on the sunken well. A day with nothing to see is blank.
  * @typedef {{ key: DateText, date: DateText, number: string, today: boolean, className: string, label: string, facts: Line[] }} MonthCell
  * @param {DateText} date
  * @param {HeldDay} held
@@ -790,7 +788,7 @@ function monthCell(date, held, special, today, words, counted) {
     let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
     if (held.status === 'unworkable') {
         // ACT-2: held, but the rules can't plan it; the cell says so briefly.
-        label += `: ${unworkableText(undefined, held)}`;
+        label += `: ${unworkableText(undefined, held, words)}`;
         facts.push(unworkableShort(held));
     } else if (!plan) {
         label += ': not loaded yet';
@@ -799,9 +797,10 @@ function monthCell(date, held, special, today, words, counted) {
         label += `: ${word('closedDay', words)}`;
     } else {
         const counts = counted(plan);
-        className += markOf(counts, 'cell_heavy');
+        // D251: no stripe or outline; a short day says so in words ("3 short"), and a room with no lead too.
         if (counts.teachersAbsent) facts.push(`${counts.teachersAbsent} ${word('absent', words)}`);
-        if (counts.roomsUnder) facts.push(`${counts.roomsUnder} ${word('under', words)}`);
+        if (counts.roomsUnder) facts.push(`${counts.roomsUnder} short`);
+        if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${word('lead', words)}`);
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) {

@@ -390,6 +390,21 @@ test('the keeper\'s clock: none moves only with changes; a real one is never beh
     assert.equal(real.now(), '2027-01-04T09:30:00.000Z');
 });
 
+test('D93 TEACH-4 HIST-3 the keeper\'s clock started part way through a second keeps whole seconds, as memoryDoor\'s: the admin\'s own save, read again, never refuses their next', () => {
+    const start = Date.UTC(2026, 11, 7, 14, 0, 0, 456);
+    const records = { centers: [{ Id: 'c1', Name: 'Example Center' }], teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }] };
+    const rust = rustDoor(JSON.parse(JSON.stringify(records)), { wasm, start, me: 'u1', users: { u1: 'Dana' } });
+    const js = memoryDoor(JSON.parse(JSON.stringify(records)), { start, me: 'u1', users: { u1: 'Dana' } });
+    for (const door of [rust, js]) {
+        assert.equal(door.now(), '2026-12-07T14:00:00.000Z');
+        for (const on of [false, true]) {
+            const { now } = door.load(null, null, null);
+            const answer = door.apply({ seen: now, label: 'Changed Ana Example', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't1', name: 'Ana Example', fields: { Active__c: on } }] });
+            assert.equal(answer.ok, true, JSON.stringify(answer));
+        }
+    }
+});
+
 test('HIST-3 "changed since you opened it" in the center\'s time zone, as memoryDoor says it; a zone Intl doesn\'t know reads as UTC', () => {
     for (const zone of ['America/Chicago', 'Not/A_Zone']) {
         const say = (make) => {

@@ -11,7 +11,6 @@ import { plain } from 'c/kvellSearch';
 import { word } from 'c/kvellWords';
 import { shortDate } from 'c/kvellDateTime';
 import { youngestFirst, nameOf } from 'c/kvellRoomFacts';
-import { moveChoice } from 'c/kvellChoiceKeys';
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
 const GHOST_GAP_PX = 12; // the dragged card rides this far above the pointer, clear of what it is over
@@ -36,7 +35,7 @@ function keptWords(n) {
  * role, the days the card covers), with "Not placed" first and always in view. A card is dragged to another
  * room with a mouse, a finger or a pen (pointer events, never the browser's own drag and drop); before it is
  * let go both rooms show what would happen, in counts the rules give (kvellPlacing), on every day or one day as
- * chosen at the top (D215). Letting go asks the day it starts (no day filled in), and, for a card of more
+ * chosen in Rooms' Day list in the top bar (`day`, D215, D260). Letting go asks the day it starts (no day filled in), and, for a card of more
  * than one day, its days as day marks, all filled, unfilling one to leave it where it is (D215); nothing is
  * saved until the day is picked and Move pressed, and Cancel puts the card back. Each
  * card also has "Move to…" for the keyboard, asking the room too. A room's heading opens its details
@@ -44,7 +43,7 @@ function keptWords(n) {
  * ROOMS-712), the same card Teachers shows; what it saves comes back as new records, and the counts with them.
  * `cardName(teacherId)` gives the name focus goes back to when that card closes.
  *
- * Inputs: `data`, `today`, `saved` (the answer to a change sent with a token), `query` (the screen's one
+ * Inputs: `data`, `today`, `day` and `ageGroup` (from Rooms' top bar, ROOMS-717, ROOMS-718), `saved` (the answer to a change sent with a token), `query` (the screen's one
  * search: the board jumps to the first room or person it names). Events: `save` { change } (one
  * saveRecords change with a token, ROOMS-705), `openroom` { roomId }, `openteacher` { teacherId },
  * `needdata` { date } when the first day a move applies is outside the records held (ROOMS-707).
@@ -72,10 +71,10 @@ export default class KvellUsualRooms extends LightningElement {
     _data;
     /** @type {Board | null} */
     board = null;
-    /** @type {number | null} */
-    day = null; // the weekday the counts are for; null for every day (ROOMS-703, D215)
-    /** @type {Id | null} */
-    ageGroup = null; // the age group whose rooms the board shows; null for all of them (ROOMS-718, D238)
+    /** @type {number | null} the weekday the counts are for; null for every day (ROOMS-703), picked in the top bar (D260) */
+    @api day = null;
+    /** @type {Id | null} the age group whose rooms the board shows; null for all of them (ROOMS-718), picked in the top bar (D260) */
+    @api ageGroup = null;
     /** @type {Drag | null} */
     drag = null;
     /** @type {string | null} the column a dragged card is over */
@@ -126,11 +125,8 @@ export default class KvellUsualRooms extends LightningElement {
             return;
         }
         this.pending = null;
-        if (value.ok) {
-            this.status = [p.done, keptWords(p.kept)].filter(Boolean).join(' ');
-        } else {
-            this.status = `${p.done.replace(/^Moved /, '').replace(/\.$/, '')} wasn't saved.`;
-        }
+        // Refused: said once, by the frame (SHOW-134, D200); the card goes back where it was.
+        this.status = value.ok ? [p.done, keptWords(p.kept)].filter(Boolean).join(' ') : '';
     }
 
     disconnectedCallback() {
@@ -169,55 +165,6 @@ export default class KvellUsualRooms extends LightningElement {
         return this.day && open.includes(this.day) ? this.day : null;
     }
 
-    /**
-     * ROOMS-703, ROOMS-717 (D215, D238): "Every day", then each day the center opens, as day marks in one choice (a
-     * radio group): every one filled on every day, else the one chosen. Only the real choice is checked and takes Tab;
-     * on every day the days are filled as well, as a look.
-     */
-    get dayChoices() {
-        const shown = this.shownDay;
-        const every = this.choice('day-every', '', 'Every day', 'Every day', shown === null, shown === null, ' board-choice_wide');
-        const days = weekDays(this._data?.center).map((d) => this.choice(`day-${d}`, String(d), DAY_SHORT[d], DAY_NAMES[d], d === shown, shown === null, ' board-choice_day'));
-        return [every, ...days];
-    }
-
-    /**
-     * One choice in the bar above the board (ROOMS-717, ROOMS-718): a day mark that is a radio, filled when chosen or
-     * as the look of "Every day" or "All", focused by Tab only when it is the one chosen (the arrow keys move along).
-     * @param {string} key
-     * @param {string} value
-     * @param {string} short what it shows
-     * @param {string} label what a screen reader hears
-     * @param {boolean} checked
-     * @param {boolean} filledAll the bar's first choice is chosen, so every choice is filled as its look
-     * @param {string} size
-     */
-    choice(key, value, short, label, checked, filledAll, size) {
-        return {
-            key, value, short, label, checked: String(checked), tabIndex: checked ? '0' : '-1',
-            className: `day-mark board-choice${size} kv-focus${checked || filledAll ? ' day-mark_filled' : ''}`
-        };
-    }
-
-    /** ROOMS-717: on a phone the days stay on one row for a week of five or fewer; more than five wrap (board-days_many). */
-    get countsOnClass() {
-        return `board-days board-choices${weekDays(this._data?.center).length > 5 ? ' board-days_many' : ''}`;
-    }
-
-    /** @param {Event & { currentTarget: HTMLElement }} event */
-    chooseDay(event) {
-        this.day = Number(event.currentTarget.dataset['value']) || null;
-    }
-
-    /**
-     * ROOMS-717, ROOMS-718: the arrow keys, Home and End move along a row of the bar's choices and choose, as the house
-     * chip groups do (kvellChoiceKeys); Tab leaves the row.
-     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
-     */
-    moveChoice(event) {
-        moveChoice(event);
-    }
-
     // ---------- the age groups shown (ROOMS-718, D238) ----------
 
     /** The age groups the center has, in its order (youngest first, ROOMS-6). */
@@ -228,24 +175,6 @@ export default class KvellUsualRooms extends LightningElement {
     /** The age group the board is narrowed to, while the center still has it; null for all of them. */
     get shownAgeGroup() {
         return this.ageGroup && this.ageGroups.some((g) => g.id === this.ageGroup) ? this.ageGroup : null;
-    }
-
-    get hasAgeGroups() {
-        return this.ageGroups.length > 0;
-    }
-
-    get ageGroupsLabel() {
-        const w = word('ageGroups', this.words);
-        return w.charAt(0).toUpperCase() + w.slice(1);
-    }
-
-    /** ROOMS-718: "All", then a choice for each age group in the center's order. */
-    get ageGroupChoices() {
-        const shown = this.shownAgeGroup;
-        const all = this.choice('group-all', '', 'All', `All ${word('ageGroups', this.words)}`, shown === null, shown === null, ' board-choice_wide');
-        // A group with no name is "(no name)", as Move to… says it, never a blank button.
-        const groups = this.ageGroups.map((g) => this.choice(`group-${g.id}`, g.id, nameOf(g), nameOf(g), g.id === shown, shown === null, ' board-choice_wide'));
-        return [all, ...groups];
     }
 
     /**
@@ -262,11 +191,6 @@ export default class KvellUsualRooms extends LightningElement {
         const card = column.cards.find((c) => all.cards.has(c.key));
         const name = all.rooms.has(column.id) ? column.name : card?.name ?? column.name;
         return `${name} is in ${group.name}, not shown.`;
-    }
-
-    /** @param {Event & { currentTarget: HTMLElement }} event */
-    chooseAgeGroup(event) {
-        this.ageGroup = event.currentTarget.dataset['value'] || null;
     }
 
     /** @returns {Map<Id, Count>} */
@@ -309,10 +233,6 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     // ---------- the columns (ROOMS-700, ROOMS-701) ----------
-
-    get title() {
-        return `Usual ${word('rooms', this.words)}`;
-    }
 
     get found() {
         // ROOMS-709, ROOMS-718: the search jumps among the rooms shown.
@@ -482,13 +402,13 @@ export default class KvellUsualRooms extends LightningElement {
         return names.find((n) => n.dataset['key'] === opener.key)
             ?? names.find((n) => placeOf(String(n.dataset['key'])) === placeOf(opener.key))
             ?? names.find((n) => String(n.dataset['key']).split('|')[0] === teacherId)
-            // The board's heading (tabindex -1), there whenever the board is drawn (the cast).
-            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board-title'));
+            // The board itself (tabindex -1), there whenever it is drawn (the cast).
+            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board'));
     }
 
     /**
      * ROOMS-712: where focus goes back to when a room opened from its heading closes: that heading, or, with the
-     * room no longer on the board, the board's own heading, so focus is never lost.
+     * room no longer on the board, the board itself, so focus is never lost.
      * @param {string} roomId
      * @returns {HTMLElement | null}
      */
@@ -497,8 +417,8 @@ export default class KvellUsualRooms extends LightningElement {
         // The template is this component's shadow root; each heading is a button with its room's id (the cast).
         const heads = [.../** @type {NodeListOf<HTMLElement>} */ (this.root.querySelectorAll('.column-head[data-id]'))];
         return heads.find((h) => h.dataset['id'] === roomId)
-            // The board's heading (tabindex -1), there whenever the board is drawn (the cast).
-            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board-title'));
+            // The board itself (tabindex -1), there whenever it is drawn (the cast).
+            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board'));
     }
 
     // ---------- the move's question (ROOMS-704, ROOMS-705) ----------
@@ -605,7 +525,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     get noDaysText() {
         const c = this._data?.center;
-        return this.askNoDays && c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the center's hours. Change them on their card after.` : '';
+        return this.askNoDays && c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the ${word('center', this.words)}'s hours. Change them on their card after.` : '';
     }
 
     /** @param {Event & { target: HTMLInputElement }} event */
@@ -717,7 +637,7 @@ export default class KvellUsualRooms extends LightningElement {
         this.pending = { token, key: card.key, to: a.to, done: plan.done, kept: plan.kept };
         this.ask = null;
         this.status = plan.said;
-        this.focusNext = '.board-title';
+        this.focusNext = '.board';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...plan.change, token } } }));
     }
 
@@ -878,7 +798,8 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get boardLabel() {
-        return `Usual ${word('rooms', this.words)}: drag a card to another ${word('room', this.words)}, or use its Move to…`;
+        const rooms = word('rooms', this.words);
+        return `${rooms.charAt(0).toUpperCase()}${rooms.slice(1)}: drag a card to another ${word('room', this.words)}, or use its Move to…`;
     }
 
     get emptyText() {

@@ -376,14 +376,14 @@ describe('asked for a room or age group', () => {
         const now = withExtras();
         el.data = { ...now, rooms: now.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: 'Toddler room', childCount: 9, displayOrder: null, napStart: null, napEnd: null, ageGroupIds: ['inf', 'pre'] } : r)) };
         await answer(el, handler, 1);
-        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, '.kv-status').textContent).toBe('');
         expect($(el, 'form h2').textContent).toBe('Toddler room');
-        // A change refused: said without repeating Salesforce's words (the frame's alert says them),
+        // A change refused: said once, by the frame (its alert, SHOW-134), not again on the line;
         // the form kept, marked not saved, with Try again.
         await type(el, 'childCount', '10');
         await leave(el, 'childCount');
         await answer(el, handler, 2, false, 'Child count is too high!');
-        expect($(el, '.kv-status').textContent).toBe("Toddler room wasn't saved.");
+        expect($(el, '.kv-status').textContent).toBe('');
         expect($(el, '[data-field="childCount"]').value).toBe('10');
         expect($(el, '.kv-actions').textContent).toBe('Try againCancelNot saved yet');
         $(el, '[data-action="try-again"]').click();
@@ -394,7 +394,7 @@ describe('asked for a room or age group', () => {
         await answer(el, handler, 3, false);
         await leave(el, 'name');
         expect(handler).toHaveBeenCalledTimes(4);
-        expect($(el, '.kv-status').textContent).toBe("Toddler room wasn't saved.");
+        expect($(el, '.kv-status').textContent).toBe('');
     });
 
     test('ROOMS-3 SHOW-134 Add room opens an empty editor next in order; the room is made only by its press, once, and the editor then changes it', async () => {
@@ -466,7 +466,7 @@ describe('asked for a room or age group', () => {
         el.data = withExtras();
         await answer(el, handler, 0, false, '  Name: a room called Garden already exists. ');
         expect(handler).toHaveBeenCalledTimes(1);
-        expect($(el, '.kv-status').textContent).toBe("Garden wasn't saved.");
+        expect($(el, '.kv-status').textContent).toBe('');
         expect([$(el, 'form h2').textContent, $(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value]).toEqual(['New room', 'Garden', '5']);
         expect($(el, '.kv-actions').textContent).toBe('Add roomCancelNot saved yet');
         // A box ticked makes nothing: only Add room does.
@@ -482,11 +482,11 @@ describe('asked for a room or age group', () => {
         const same = withExtras();
         el.data = { ...same, rooms: [...same.rooms, { id: 'r-g', name: 'Garden', active: true, childCount: 5, ageGroupIds: ['tod'] }] };
         await answer(el, handler, 1);
-        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Saved.']);
-        // The frame's Undo takes it back: "Saved." no longer describes the records, so it goes; a refused Undo leaves it.
+        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, '']);
+        // "Saved." is the frame's to say, with Undo (SHOW-134, D200): the line says nothing of it, before or after an Undo.
         el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
         await flush();
-        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, '.kv-status').textContent).toBe('');
         el.saved = { token: 'undo-2', ok: true, said: 'Undone: added Garden.' };
         await flush();
         expect($(el, '.kv-status')?.textContent ?? '').toBe('');
@@ -509,7 +509,7 @@ describe('asked for a room or age group', () => {
         const before = withExtras();
         el.data = { ...before, rooms: [...before.rooms, { id: 'r-g', name: 'Garden', displayOrder: 3, active: true, childCount: 4, ageGroupIds: [] }] };
         await answer(el, handler, 0, false, 'Age group: insufficient access.');
-        expect($(el, '.kv-status').textContent).toBe("Garden wasn't saved.");
+        expect($(el, '.kv-status').textContent).toBe('');
         expect([$(el, 'form h2').textContent, $(el, '[data-field="childCount"]').value]).toEqual(['Garden', '5']);
         expect($(el, 'fieldset input[data-id="tod"]').checked).toBe(true);
         expect(chosenRows(el, 'rooms').map((r) => r.dataset.id)).toEqual(['r-g']);
@@ -531,7 +531,7 @@ describe('asked for a room or age group', () => {
         await flush();
         expect($(el, '.kv-status').textContent).toBe('Saving…');
         await answer(el, handler, 0);
-        expect([$(el, '.kv-status').textContent, $(el, 'form')]).toEqual(['Saved.', null]);
+        expect([$(el, '.kv-status').textContent, $(el, 'form')]).toEqual(['', null]);
         // Refused after Close: said, and what was typed comes back when it is opened again.
         await chooseRoom(el, 'r-tod');
         await type(el, 'childCount', '7');
@@ -702,7 +702,7 @@ describe('the editor and the records', () => {
         el.data = changed({ childCount: 14, name: 'Pre-K Blue' });
         await flush();
         await answer(el, handler, 0);
-        expect(status()).toBe('Saved.');
+        expect(status()).toBe('');
         // Undo of that change: the records bring back the old values and, nothing typed, the form
         // follows them quietly, age groups included; there is nothing to save.
         el.data = changed({ childCount: 12, name: 'Pre-K', ageGroupIds: ['pre', 'tod'] });
@@ -1079,7 +1079,7 @@ describe('the side panel', () => {
         expect($(el, 'form')).toBeNull();
         expect($(el, '.kv-status').textContent).toBe('Saving…');
         await answer(el, handler, 0);
-        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, '.kv-status').textContent).toBe('');
         expect(el.shadowRoot.activeElement).toBe($(el, 'button.kv-row[data-id="r-pre"]'));
         expect($(el, 'aside').className).toBe('side kv-panel');
         // What can't be saved yet is kept, said, and marked on its row; choosing it again brings it back.
@@ -1167,7 +1167,7 @@ describe('SHOW-134 Rooms save as the admin works', () => {
         await answer(el, handler, 0);
         await leave(el, 'childCount');
         expect(handler).toHaveBeenCalledTimes(1);
-        expect([$(el, '.kv-status').textContent, $(el, '.kv-status').getAttribute('role')]).toEqual(['Saved.', 'status']);
+        expect([$(el, '.kv-status').textContent, $(el, '.kv-status').getAttribute('role')]).toEqual(['', 'status']);
     });
 
     test('SHOW-134 a draft that can\'t be saved sends nothing, shows its error tied to its field, and survives leaving the screen and coming back', async () => {
@@ -1227,7 +1227,7 @@ describe('SHOW-134 review: nothing typed is lost, nothing old written back', () 
         expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ id: 'r-tod', name: 'Renamed', childCount: 9 });
         expect($(el, '.kv-status').textContent).toBe('Saving…');
         await answer(el, handler, 1);
-        expect([$(el, '.kv-status').textContent, cells($(el, 'button.kv-row[data-id="r-tod"]'))[2]]).toEqual(['Saved.', '']);
+        expect([$(el, '.kv-status').textContent, cells($(el, 'button.kv-row[data-id="r-tod"]'))[2]]).toEqual(['', '']);
     });
 
     test('SHOW-134 choosing another room while a save waits: its answer is still said, and a refusal keeps every change typed', async () => {
@@ -1330,14 +1330,14 @@ describe('SHOW-134 review: nothing typed is lost, nothing old written back', () 
         expect($(el, 'form')).toBeNull();
     });
 
-    test('SHOW-134 "Saved." goes once an edit can\'t be saved', async () => {
+    test('SHOW-134 D200 the line never says "Saved." (the frame does, once), nor after an edit that can\'t be saved', async () => {
         const el = render();
         const handler = saved(el);
         await chooseRoom(el, 'r-pre');
         await type(el, 'childCount', '11');
         await leave(el, 'childCount');
         await answer(el, handler, 0);
-        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, '.kv-status').textContent).toBe('');
         await type(el, 'childCount', '-1');
         await leave(el, 'childCount');
         expect($(el, '.kv-status').textContent).toBe('');
@@ -1483,7 +1483,7 @@ describe('SHOW-134 round 4: a new room made after all is adopted, never added tw
         const handler = saved(el);
         await startBlue(el);
         await answer(el, handler, 0, false, "That may not have saved. Please check before trying again.");
-        expect($(el, '.kv-status').textContent).toBe('Blue may not have saved. Please check before trying again.');
+        expect($(el, '.kv-status').textContent).toBe('');
         expect($(el, '[data-action="add-new"]')).not.toBeNull();
         await type(el, 'displayOrder', '7');
         el.data = blue();
@@ -1742,7 +1742,7 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
     });
 
-    test('ROOMS-712 a room opened from its heading on the board gives focus back to that heading as it closes, or to the board\'s heading with the room gone', async () => {
+    test('ROOMS-712 a room opened from its heading on the board gives focus back to that heading as it closes, or to the board with the room gone', async () => {
         const el = render();
         const board = $(el, 'c-kvell-usual-rooms');
         const heading = () => board.shadowRoot.querySelector('.column-head[data-id="r-pre"]');
@@ -1752,8 +1752,8 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         $(el, '[data-action="close"]').click();
         await flush();
         expect([el.shadowRoot.activeElement === board, board.shadowRoot.activeElement === heading()]).toEqual([true, true]);
-        // A room no longer on the board: the board's own heading, so focus is never lost.
-        expect(board.roomHead('r-gone') === board.shadowRoot.querySelector('.board-title')).toBe(true);
+        // A room no longer on the board: the board itself, so focus is never lost.
+        expect(board.roomHead('r-gone') === board.shadowRoot.querySelector('.board')).toBe(true);
     });
 
     test('ROOMS-705 ROOMS-707 the board\'s move, the teacher\'s card\'s Open their week and the board\'s ask for a day\'s records go on as they came', async () => {
@@ -1874,7 +1874,7 @@ describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the si
         el.data = data;
         el.saved = { token: change.token, ok: true };
         await flush();
-        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside .kv-status').textContent]).toEqual([null, 'Saved.']);
+        expect([inCard(el, '[data-panel="details"]'), $(el, 'aside .kv-status').textContent]).toEqual([null, '']);
     });
 
     test('TEACH-58 TEACH-662 while a new school year is prepared, the card works from its first day, as on Teachers', async () => {
@@ -1961,5 +1961,111 @@ describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () =
         $(el, '[data-action="close"]').click();
         await flush();
         expect(el.shadowRoot.activeElement).toBe(head(el, 'ageGroups'));
+    });
+});
+
+describe('ROOMS-717 ROOMS-718 D258 D260 the board\'s Day and Age group pick lists, in the top bar', () => {
+    const picks = (el) => el.barSaid?.picks ?? [];
+    const pickOf = (el, key) => picks(el).find((p) => p.key === key);
+    const board = (el) => el.shadowRoot.querySelector('c-kvell-usual-rooms');
+    const columns = (el) => [...board(el).shadowRoot.querySelectorAll('[data-column]')].map((c) => c.dataset.column);
+    const toddlersSaid = (el) => board(el).shadowRoot.querySelector('[data-column="r-tod"] .column-head').getAttribute('aria-label');
+    const pick = async (el, key, value) => {
+        el.barPick(key, value);
+        await flush();
+    };
+    /** smallCenter's whole weeks: Ana and Ben in Toddlers, Dov in Pre-K, Ben away on Tuesdays. */
+    const placed = () => {
+        const data = withExtras();
+        const blocks = [];
+        for (const d of [1, 2, 3, 4, 5]) {
+            blocks.push({ id: `ana-${d}`, teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: d, start: '07:00', end: '18:00' });
+            if (d !== 2) blocks.push({ id: `ben-${d}`, teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: d, start: '07:00', end: '18:00' });
+            blocks.push({ id: `dov-${d}`, teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: d, start: '07:00', end: '18:00' });
+        }
+        return { ...data, usualBlocks: blocks };
+    };
+
+    test('ROOMS-717 ROOMS-718 the top bar gets Day then Age group after Rooms\' actions are said, each showing its choice: Every day and All to start', async () => {
+        const el = render(placed());
+        await flush();
+        expect(picks(el).map((p) => [p.key, p.label, p.value])).toEqual([['day', 'Day', ''], ['ageGroup', 'Age group', '']]);
+        expect(pickOf(el, 'day').choices).toEqual([
+            { value: '', label: 'Every day' }, { value: '1', label: 'Monday' }, { value: '2', label: 'Tuesday' },
+            { value: '3', label: 'Wednesday' }, { value: '4', label: 'Thursday' }, { value: '5', label: 'Friday' }
+        ]);
+        // The center's order, youngest first (ROOMS-6).
+        expect(pickOf(el, 'ageGroup').choices).toEqual([{ value: '', label: 'All' }, { value: 'tod', label: 'Toddlers' }, { value: 'pre', label: 'Pre-K' }, { value: 'inf', label: 'Infants' }]);
+        // Rooms' actions stay as they were.
+        expect(el.barSaid.actions.map((a) => a.key)).toEqual(['add-room', 'add-age-group']);
+    });
+
+    test('ROOMS-717 only the days the center opens, in the week\'s order', async () => {
+        const data = placed();
+        const el = render({ ...data, center: { ...data.center, openWeekdays: [1, 3, 5, 6] } });
+        await flush();
+        expect(pickOf(el, 'day').choices.map((c) => c.label)).toEqual(['Every day', 'Monday', 'Wednesday', 'Friday', 'Saturday']);
+    });
+
+    test('ROOMS-717 a day picked: the list shows it and the board counts that day; Every day again counts the week', async () => {
+        const el = render(placed());
+        await flush();
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short on Tue. Open its details.');
+        await pick(el, 'day', '2');
+        expect(pickOf(el, 'day').value).toBe('2');
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short at times. Open its details.');
+        await pick(el, 'day', '1');
+        expect(toddlersSaid(el)).toBe('Toddlers, 2 of 2. Open its details.');
+        await pick(el, 'day', '');
+        expect([pickOf(el, 'day').value, toddlersSaid(el)]).toEqual(['', 'Toddlers, 1 of 2, short on Tue. Open its details.']);
+    });
+
+    test('ROOMS-718 an age group picked: the list shows it and the board shows only its rooms; it works with the day; All shows every room', async () => {
+        const el = render(placed());
+        await flush();
+        const all = columns(el);
+        await pick(el, 'day', '2');
+        await pick(el, 'ageGroup', 'pre');
+        expect([pickOf(el, 'ageGroup').value, pickOf(el, 'day').value]).toEqual(['pre', '2']);
+        expect(columns(el)).toEqual(['', 'r-mix', 'r-pre']);
+        await pick(el, 'ageGroup', 'tod');
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short at times. Open its details.');
+        await pick(el, 'ageGroup', '');
+        expect([pickOf(el, 'ageGroup').value, columns(el)]).toEqual(['', all]);
+    });
+
+    test('ROOMS-718 the label in the center\'s words; a group with no name "(no name)"; with no age groups no Age group list', async () => {
+        const data = placed();
+        let el = render({ ...data, words: { ...(data.words ?? {}), ageGroup: 'class' }, ageGroups: [...data.ageGroups, { id: 'blank', name: ' ', childrenPerTeacher: 5 }] });
+        await flush();
+        expect(pickOf(el, 'ageGroup').label).toBe('Class');
+        expect(pickOf(el, 'ageGroup').choices.find((c) => c.value === 'blank')).toEqual({ value: 'blank', label: '(no name)' });
+        el.remove();
+        el = render({ ...data, ageGroups: [] });
+        await flush();
+        expect(picks(el).map((p) => p.key)).toEqual(['day']);
+    });
+
+    test('ROOMS-718 an age group removed while chosen puts the list and the board back on All', async () => {
+        const data = placed();
+        const el = render(data);
+        await flush();
+        await pick(el, 'ageGroup', 'pre');
+        el.data = { ...data, ageGroups: data.ageGroups.filter((g) => g.id !== 'pre') };
+        await flush();
+        expect(pickOf(el, 'ageGroup').value).toBe('');
+        expect(columns(el)).toContain('r-tod');
+    });
+
+    test('ROOMS-718 neither choice is kept when Rooms is left: back, the lists start on Every day and All', async () => {
+        let el = render(placed());
+        await flush();
+        await pick(el, 'day', '3');
+        await pick(el, 'ageGroup', 'pre');
+        el.remove();
+        el = render(placed());
+        await flush();
+        expect(picks(el).map((p) => p.value)).toEqual(['', '']);
+        expect(board(el).day).toBeNull();
     });
 });

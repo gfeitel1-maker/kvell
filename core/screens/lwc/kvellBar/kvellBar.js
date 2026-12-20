@@ -7,14 +7,18 @@
  * - `kind`: what the chosen person or room is, said after the name (a teacher's role, a room's facts);
  * - `dates`: the date it shows, the words for its arrows and its Today button, where it moves through dates (a year, a
  *   week), drawn between the same arrow buttons as Coverage's, with the same Today button while away;
- * - `actions`: its main actions, at most one of them `main` (solid blue), the others outlined.
+ * - `actions`: its main actions, at most one of them `main` (solid blue), the others outlined;
+ * - `picks`: pick lists after the title (Rooms' Day and Age group, D260), each the house's own select with its
+ *   label in view beside it, showing its `value`.
  * The frame answers a press by calling the screen's `barAction(key)`: an action's key, or `previous`,
- * `next` and `today` for the arrows and the Today button.
+ * `next` and `today` for the arrows and the Today button; a choice in a pick list by calling its `barPick(key, value)`.
  *
  * @typedef {{ key: string, label: string, main?: boolean, disabled?: boolean, name?: string, hint?: string }} BarAction an action; `hint`, words
  *   said after its name (its aria-describedby), as a line beside a button would be
  * @typedef {{ label: string, previous: string, next: string, group: string, today: string, away: boolean }} BarDates
- * @typedef {{ kind?: string, dates?: BarDates | null, actions?: BarAction[] }} Bar
+ * @typedef {{ key: string, label: string, value: string, choices: { value: string, label: string }[] }} BarPick a pick list;
+ *   `value` the choice it shows, one of its choices' values
+ * @typedef {{ kind?: string, dates?: BarDates | null, actions?: BarAction[], picks?: BarPick[] }} Bar
  */
 
 /** @type {WeakMap<EventTarget, string>} */

@@ -17,7 +17,7 @@ import { holdsAll } from 'c/coverageHeld';
 import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords, sameNameWarnings } from 'c/kvellHours';
 import { writeWorkbook, toBase64 } from 'c/kvellSheets';
 import { shortDate, weekLabel } from 'c/kvellDateTime';
-import { Word } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -116,7 +116,7 @@ export default class KvellPayrollHours extends LightningElement {
         if (!this.period) return '';
         if (!this.held) return 'Reading the records for these dates…';
         const hours = this.hours;
-        if (!hours) return "The hours for these dates can't be worked out. Check the center's hours in Setup.";
+        if (!hours) return `The hours for these dates can't be worked out. Check the ${word('center', this.data?.words)}'s hours in Setup.`;
         if (!hours.totals.length) return 'Nobody has hours in this pay period.';
         return '';
     }

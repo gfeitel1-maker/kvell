@@ -313,10 +313,12 @@ describe('MSG-55 SHOW-161 each shift\'s stand-in is told their shift, and Today\
         expect(drafts[0].record.body).toContain('You\'re in for Ana Example that day: Toddlers, 3:00 PM to 6:00 PM.');
     });
 
-    test('SHOW-161 SHOW-632 R40 Today\'s mark for them names each person in their place, by their shift\'s time', () => {
+    test('SHOW-161 SHOW-632 R40 Time off\'s pop-up on This week names each person in their place, by their shift\'s time', async () => {
         const data = twoShifts({ covers: [cover('cv-max', 't-max', AFTERNOON), cover('cv-sol', 't-sol', MORNING)] });
         const el = mount('c-kvell-home', KvellHome, { data, today: MONDAY });
-        const mark = el.shadowRoot.querySelector('.who');
-        expect(mark.getAttribute('aria-label')).toMatch(/; Sol Substitute and Max Substitute in their place$/);
+        el.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await Promise.resolve();
+        const day = el.shadowRoot.querySelector('.out-day');
+        expect(day.textContent).toMatch(/; Sol Substitute and Max Substitute in their place$/);
     });
 });

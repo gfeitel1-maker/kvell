@@ -3,7 +3,7 @@
 /** @import { Session, CoverRequest, Saved } from 'c/kvellCoverSession' */
 /** @import { Target } from './screens' */
 import { LightningElement, api } from 'lwc';
-import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
+import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack, cycleWeeks } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason, startDay } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -177,6 +177,7 @@ export default class KvellApp extends LightningElement {
     _undoable; // what Undo would take back next: { label, entryId }, or null (R15)
     frameNote = ''; // a change just saved, what Undo did, or whose changes just arrived (HIST-9, HIST-11, D194)
     lineUndo = false; // D194: a change of this tab's was saved on the screen shown, so its line offers Undo
+    noteRefused = false; // SHOW-134: the line says a change wasn't saved: the warning's look, never the saved tick
     monthOpen = false; // D194: Coverage's month, opened from its date
     focusMonth = false; // the month just opened: focus on the day shown once it is drawn
     /** @type {string | null} */
@@ -284,7 +285,12 @@ export default class KvellApp extends LightningElement {
 
     /** What the frame says, in the heading card: an import still saving (SHOW-35), what Undo did, changes that arrived. */
     get headNote() {
-        return [this.leaveNote, this.frameNote].filter(Boolean).join(' ');
+        return [this.leaveNote, this.noteRefused ? '' : this.frameNote].filter(Boolean).join(' ');
+    }
+
+    /** A refusal the frame says in the heading's line, apart from the rest, in the warning's look (SHOW-134). */
+    get headRefusal() {
+        return this.noteRefused ? this.frameNote : '';
     }
 
     /**
@@ -340,7 +346,7 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions);
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks);
     }
 
     get barKind() {
@@ -364,6 +370,47 @@ export default class KvellApp extends LightningElement {
 
     get hasBarActions() {
         return this.barActions.length > 0;
+    }
+
+    /**
+     * D260: the screen's pick lists after the title (Rooms' Day and Age group), each the house's select with its label
+     * beside it; `id` ties the label to its list, `value` is what it shows (set after each render, as the house's lists do).
+     */
+    get barPicks() {
+        return (this.shownBar?.picks ?? []).map((p) => ({
+            ...p,
+            id: `bar-pick-${p.key}`,
+            choices: p.choices.map((c) => ({ ...c, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
+        }));
+    }
+
+    get hasBarPicks() {
+        return this.barPicks.length > 0;
+    }
+
+    /** Wide, the pick lists sit after the title where Coverage's views and Setup's sections would. */
+    get barPicksInBar() {
+        return this.hasBarPicks && !this.isDay && !this.setupTabsInBar;
+    }
+
+    /**
+     * A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`).
+     * @param {{ currentTarget: HTMLSelectElement & { dataset: { pick: string } } }} event
+     */
+    barPick(event) {
+        const tag = screenOf(this.screen)?.component;
+        // The template is this component's shadow root; the screen shown is drawn (the casts).
+        const screen = /** @type {(Element & { barPick?: (key: string, value: string) => void }) | null} */ (tag ? /** @type {ShadowRoot} */ (this.template).querySelector(tag) : null);
+        screen?.barPick?.(event.currentTarget.dataset.pick, event.currentTarget.value);
+    }
+
+    /** Each pick list shows its choice: marking an option selected isn't enough once options change, so the value is set. */
+    showBarPicks() {
+        // The template is this component's shadow root; each list carries the value it shows (data-value) (the cast).
+        for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('select[data-pick]'))) {
+            const value = select.dataset['value'] ?? '';
+            if (select.value !== value) select.value = value;
+        }
     }
 
     /**
@@ -720,10 +767,17 @@ export default class KvellApp extends LightningElement {
     get notice() {
         return this._notice;
     }
-    /** @param {{ text?: string } | null | undefined} value */
+    /**
+     * `refused`: the words say a change wasn't saved (the preview's frame, as Salesforce's alert says
+     * it): shown in the warning's look, with no tick beside them (SHOW-134, SHOW-291). Undo stays for the
+     * last change that did save, as it does in Salesforce beside its alert.
+     * @param {{ text?: string, refused?: boolean } | null | undefined} value
+     */
     set notice(value) {
         this._notice = value;
-        if (value?.text) this.frameNote = value.text;
+        if (!value?.text) return;
+        this.frameNote = value.text;
+        this.noteRefused = Boolean(value.refused);
     }
 
     /**
@@ -742,12 +796,23 @@ export default class KvellApp extends LightningElement {
         this._undoable = value;
         if (!value?.label || this.undoToken || (value.entryId ?? value.label) === before) return;
         this.frameNote = `${value.label}. Saved.`;
+        this.noteRefused = false;
         this.lineUndo = true;
     }
 
     /** D194: Undo shows in the saved line while a change saved on this screen can still be taken back. */
     get undoShown() {
         return this.lineUndo && Boolean(this._undoable);
+    }
+
+    /** The saved tick: beside a change saved, never beside a refusal (SHOW-291). */
+    get tickShown() {
+        return this.undoShown && !this.noteRefused;
+    }
+
+    /** The saved line under the title row: a refusal in the warning's look (SHOW-134). */
+    get frameNoteClass() {
+        return `kv-card kv-surface kv-status leave-status${this.noteRefused ? ' kv-warning' : ''}`;
     }
 
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
@@ -769,10 +834,12 @@ export default class KvellApp extends LightningElement {
         if (this.undoToken) return;
         if (!this._undoable) {
             this.frameNote = 'Nothing to undo.';
+            this.noteRefused = false;
             return;
         }
         this.undoToken = `undo-${++tokens}`;
         this.frameNote = '';
+        this.noteRefused = false;
         // What the grid said about the last cover may be what is being undone: it isn't said on.
         this.cover = quiet(this.cover, { ways: true });
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo', token: this.undoToken } } }));
@@ -826,6 +893,7 @@ export default class KvellApp extends LightningElement {
         if (value && value.token === this.undoToken) {
             this.undoToken = null;
             this.frameNote = value.ok ? value.said || 'Undone.' : value.error || "It couldn't be undone.";
+            this.noteRefused = false;
             return;
         }
         const where = this.isHome ? 'home' : this.isRoomsView ? 'grid' : null;
@@ -1356,7 +1424,7 @@ export default class KvellApp extends LightningElement {
         let group = null;
         for (const screen of SCREENS.filter((s) => s.group)) {
             // A line between groups, and a group's small label when it has one (D208).
-            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)] });
+            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)]?.(words) });
             // Filtered to those with a group (the cast).
             group = /** @type {number} */ (screen.group);
             items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === this.withinKey });
@@ -1412,7 +1480,8 @@ export default class KvellApp extends LightningElement {
 
     /** SHOW-295: the week of the cycle beside the date, on Coverage's day and week (the month shows it on each week). */
     get showCycleWeek() {
-        return this.isDay && this.coverageView.unit !== 'month';
+        // D257: only where schedules repeat, so an empty piece never takes a gap beside the date.
+        return this.isDay && this.coverageView.unit !== 'month' && cycleWeeks(this.data?.center) > 1;
     }
 
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
@@ -1534,7 +1603,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get unworkableNote() {
-        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
+        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped }, this.words);
     }
 
     /** SHOW-633: a person's pop-up is open on Today (only while Today is shown). */
@@ -1668,6 +1737,7 @@ export default class KvellApp extends LightningElement {
         this.cover = quiet(this.cover);
         this.leaveNote = '';
         this.frameNote = '';
+        this.noteRefused = false;
         this.lineUndo = false;
         this.monthOpen = false;
         this.leavingTo = null;
@@ -1735,6 +1805,20 @@ export default class KvellApp extends LightningElement {
             this.update({ request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             this.awaitingCover = true;
         }
+    }
+
+    /** D253 (SHOW-620): the board's corner "Switch hours" pressed: the day line's switch opens its form. */
+    openSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const line = /** @type {{ openSwitch?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-day-line')));
+        line?.openSwitch?.();
+    }
+
+    /** D253: the switch's form closed, or a switch saved or put back: focus back on the corner's "Switch hours". */
+    focusSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const corner = /** @type {{ focusButton?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-shift-switch[slot="corner"]')));
+        corner?.focusButton?.();
     }
 
     /**
@@ -2003,6 +2087,7 @@ export default class KvellApp extends LightningElement {
 
     renderedCallback() {
         this.focusBarNow();
+        this.showBarPicks();
         if (this.focusMonth) {
             this.focusMonth = false;
             // The template is this component's shadow root; the month is drawn while open (the cast).

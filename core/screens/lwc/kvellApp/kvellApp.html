@@ -42,7 +42,7 @@
                 <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->
                 <div class="saved-line">
-                    <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status"><span lwc:if={undoShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
+                    <p class={frameNoteClass} data-note="frame" role="status"><span lwc:if={tickShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
                     <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
                     <!-- D200: on Coverage's Day view, after Undo: what the saved line doesn't say, and the ways on (U12). -->
                     <span lwc:if={isRoomsView} class="day-ways">
@@ -57,6 +57,19 @@
             <div lwc:if={showNarrowBar} class="view-bar">
                 <button lwc:if={backLabel} class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                 <span lwc:if={barKind} class="kv-label" data-bar-kind>{barKind}</span>
+                <!-- D260: the screen's pick lists (Rooms' Day and Age group): the house's select, its label in view beside it. -->
+                <div lwc:if={hasBarPicks} class="bar-picks">
+                    <template for:each={barPicks} for:item="p">
+                        <div key={p.key} class="kv-field bar-pick">
+                            <label for={p.id}>{p.label}</label>
+                            <select id={p.id} class="kv-select" data-pick={p.key} data-value={p.value} onchange={barPick}>
+                                <template for:each={p.choices} for:item="c">
+                                    <option key={c.key} value={c.value} selected={c.selected}>{c.label}</option>
+                                </template>
+                            </select>
+                        </div>
+                    </template>
+                </div>
                 <template lwc:if={barDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
@@ -77,7 +90,7 @@
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
             <div lwc:if={showBar} class="screen-head">
-                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                     <!-- D218: the way back, on a chosen person's or room's screen. -->
                     <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
@@ -95,6 +108,19 @@
                     <div lwc:elseif={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                         <template for:each={setupTabs} for:item="t">
                             <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
+                        </template>
+                    </div>
+                    <!-- D260: the screen's pick lists (Rooms' Day and Age group): the house's select, its label in view beside it. -->
+                    <div lwc:elseif={barPicksInBar} slot="start" class="bar-picks">
+                        <template for:each={barPicks} for:item="p">
+                            <div key={p.key} class="kv-field bar-pick">
+                                <label for={p.id}>{p.label}</label>
+                                <select id={p.id} class="kv-select" data-pick={p.key} data-value={p.value} onchange={barPick}>
+                                    <template for:each={p.choices} for:item="c">
+                                        <option key={c.key} value={c.value} selected={c.selected}>{c.label}</option>
+                                    </template>
+                                </select>
+                            </div>
                         </template>
                     </div>
                     <template lwc:if={isDay}>
@@ -176,8 +202,8 @@
                                 <button lwc:if={ways.also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{ways.also.allLabel}</button>
                             </div>
                         </div>
-                        <!-- D209: one day line: the day's notice, "Change breaks for this day" (D198) and "Switch hours" (D203). -->
-                        <c-kvell-day-line lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave}></c-kvell-day-line>
+                        <!-- D209: one day line: the day's notice, "Change breaks for this day" (D198) and the switches made (D203); D253: "Switch hours" is in the board's corner. -->
+                        <c-kvell-day-line lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave} onswitchdone={focusSwitchHours}></c-kvell-day-line>
                         <c-kvell-calendar lwc:if={isCalendarView} class="page" data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
@@ -198,6 +224,8 @@
                                 onshowcovers={showCovers}
                                 onopenroom={openRoom}
                             >
+                                <!-- D253 (SHOW-620): "Switch hours" as an icon button in the board's top-left corner; its form opens from the day line. -->
+                                <c-kvell-shift-switch slot="corner" corner data={data} date={date} today={today} onswitchhours={openSwitchHours}></c-kvell-shift-switch>
                             </c-kvell-daily-view>
                         </div>
                     </div>

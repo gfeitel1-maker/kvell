@@ -1,7 +1,7 @@
 <template>
     <!-- SHOW-295 (D197): the week of the cycle beside the date, and setting it. -->
     <span lwc:if={shown} class="cycle" onkeydown={key} onfocusout={leave}>
-        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cycle-week" aria-controls="cycle-pop" aria-expanded={expanded} aria-label={buttonLabel} onclick={toggle}>{label}</button>
+        <button class="kv-button kv-button_secondary kv-focus" data-action="cycle-week" aria-controls="cycle-pop" aria-expanded={expanded} aria-label={buttonLabel} onclick={toggle}>{label}</button>
         <span lwc:if={open} id="cycle-pop" class="cycle-pop kv-popover" role="group" aria-label={question}>
             <span class="kv-label">{question}</span>
             <template for:each={choices} for:item="c">

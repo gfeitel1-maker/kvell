@@ -6,7 +6,14 @@ import { flush, resetPage, mount } from 'kvell-test/testSupport';
 import { reachable } from 'c/kvellKeepFocus';
 
 const absent = (teacherId, start, end) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end });
-const mark = (el, teacherId) => el.shadowRoot.querySelector(`.who[data-teacher-id="${teacherId}"]`);
+const tile = (el) => el.shadowRoot.querySelector('[data-count="timeOff"]');
+// D256: a person's pop-up opens from their name in Time off's pop-up.
+const openFor = async (el, teacherId) => {
+    tile(el).click();
+    await flush();
+    el.shadowRoot.querySelector(`.out-name[data-teacher-id="${teacherId}"]`).click();
+    await flush();
+};
 const pop = (el) => el.shadowRoot.querySelector('[data-panel="person"]');
 const standIn = (el) => el.shadowRoot.querySelector('c-kvell-stand-in-day');
 
@@ -18,8 +25,7 @@ describe('SHOW-161 a stand-in on Today', () => {
     test('SHOW-161 SHOW-633 someone out the whole day: their pop-up shows who could be put in their place, once; out for part of the day it does not', async () => {
         const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null), absent('t-ana', '13:00', '14:00')] }), today: MONDAY });
         await flush();
-        mark(el, 't-ben').click();
-        await flush();
+        await openFor(el, 't-ben');
         expect(el.shadowRoot.querySelectorAll('c-kvell-stand-in-day')).toHaveLength(1);
         expect(pop(el).querySelector('c-kvell-stand-in-day')).toBe(standIn(el));
         expect([standIn(el).teacherId, standIn(el).date]).toEqual(['t-ben', MONDAY]);
@@ -33,19 +39,20 @@ describe('SHOW-161 a stand-in on Today', () => {
         // Someone out for part of the day: their pop-up, with no stand-in.
         pop(el).querySelector('[data-action="close"]').click();
         await flush();
-        mark(el, 't-ana').click();
-        await flush();
+        await openFor(el, 't-ana');
         expect([pop(el).querySelector('h2').textContent, standIn(el)]).toEqual(['Ana Example', null]);
     });
 
-    test('SHOW-161 SHOW-632 once someone is in their place, the mark and the pop-up say so', async () => {
+    test('SHOW-161 SHOW-632 once someone is in their place, Time off\'s pop-up and theirs say so', async () => {
         const data = smallCenter({
             absences: [absent('t-ben', null, null)],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00', standsInFor: 't-ben' }]
         });
         const el = mount('c-kvell-home', KvellHome, { data, today: MONDAY });
-        expect(mark(el, 't-ben').getAttribute('aria-label')).toBe('Ben Sample, absent Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
-        mark(el, 't-ben').click();
+        tile(el).click();
+        await flush();
+        expect(el.shadowRoot.querySelector('.out-day').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
+        el.shadowRoot.querySelector('.out-name[data-teacher-id="t-ben"]').click();
         await flush();
         expect(pop(el).querySelector('.popup-sub').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
         expect(standIn(el)).not.toBeNull();
@@ -65,8 +72,7 @@ describe('SHOW-161 a stand-in on Today', () => {
     test('SHOW-633 SHOW-623 the pop-up keeps Tab inside it, its stand-in list included; focus dropped out comes back in, and Escape still closes it', async () => {
         const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null)] }), today: MONDAY });
         await flush();
-        mark(el, 't-ben').click();
-        await flush();
+        await openFor(el, 't-ben');
         const deep = () => {
             let a = document.activeElement;
             while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
@@ -105,7 +111,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         close.blur();
         key('Escape');
         await flush();
-        expect([pop(el), el.shadowRoot.activeElement === mark(el, 't-ben')]).toEqual([null, true]);
+        expect([pop(el), el.shadowRoot.activeElement === tile(el)]).toEqual([null, true]);
         // Closed, the window's keys are left alone.
         expect(key('Tab')).toBe(false);
     });
@@ -115,8 +121,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         document.body.appendChild(behind);
         const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null)] }), today: MONDAY });
         await flush();
-        mark(el, 't-ben').click();
-        await flush();
+        await openFor(el, 't-ben');
         pop(el).querySelector('[data-action="teacher"]').focus();
         const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
         window.dispatchEvent(tab);

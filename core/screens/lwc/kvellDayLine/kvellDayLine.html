@@ -1,7 +1,8 @@
 <template>
-    <!-- D209 (SHOW-620): the day's notice, "Change breaks for this day" and "Switch hours" on one line; empty, no space. -->
+    <!-- D209, D253 (SHOW-620): the day's notice with "Change breaks for this day", and the switches made that day with their
+         Put back, on one line; empty, no space. "Switch hours" itself is the icon in the board's corner. -->
     <div class="day-line" data-day-line>
         <c-kvell-early-breaks data={data} date={date} today={today} saved={saved} onsave={pass}></c-kvell-early-breaks>
-        <c-kvell-shift-switch data={data} date={date} today={today} saved={saved} onsave={pass}></c-kvell-shift-switch>
+        <c-kvell-shift-switch data={data} date={date} today={today} saved={saved} onsave={pass} onswitchdone={passDone}></c-kvell-shift-switch>
     </div>
 </template>

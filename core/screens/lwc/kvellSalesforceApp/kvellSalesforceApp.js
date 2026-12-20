@@ -4,6 +4,7 @@
 /** @import { Answer, Change } from 'c/kvellSave' */
 /** @import { Work, Adapter } from 'c/kvellFile' */
 /** @import { Entry } from 'c/kvellChangeWords' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement } from 'lwc';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import applyChange from '@salesforce/apex/KvellController.applyChange';
@@ -515,7 +516,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 this.announced = `Now showing ${this.nameOf(arrived) ?? data.center.name}.`;
             }
             this.error = undefined;
-            this.today = this.centerToday(data.center.timeZone);
+            this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
             this.data = { ...data, me: USER_ID, range: { from, to } };
             this.seen = answer?.now ?? null;
@@ -555,13 +556,14 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden.
      * @param {string | null | undefined} timeZone
+     * @param {CenterWords} [words]
      * @returns {DateText}
      */
-    centerToday(timeZone) {
+    centerToday(timeZone, words) {
         try {
             return todayIn(timeZone, Date.now());
         } catch {
-            this.error = "The center's time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.";
+            this.error = `The ${word('center', words)}'s time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.`;
             return todayIn(undefined, Date.now());
         }
     }

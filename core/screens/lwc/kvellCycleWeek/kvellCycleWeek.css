@@ -1,9 +1,14 @@
 @import 'c/kvellStyles';
 
-/* SHOW-295: the week beside the date; its choices float under it, on the overlay plane. */
+/*
+ * SHOW-295 (D257): the week beside the date, the house's own outlined button (as Today beside it), nothing of
+ * its own drawn for it; the bar sets it apart from the date. Its choices float under it, on the overlay plane.
+ */
 .cycle {
     position: relative;
     display: inline-flex;
+    flex: none;
+    align-items: center;
 }
 
 .cycle-pop {

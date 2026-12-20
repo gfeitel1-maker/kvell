@@ -12,8 +12,14 @@
  * click outside it close it with nothing saved, and focus goes back to "Switch hours". While it is open, Tab
  * and Shift+Tab stay inside it (SHOW-623).
  *
+ * D253 (SHOW-620): "Switch hours" is never a line of its own: it is an icon button (two arrows trading places)
+ * in the board's top-left corner, drawn by this component with `corner` set, which sends `switchhours` when
+ * pressed. The one in Coverage's day line (no `corner`) holds the switches made that day and the form: the
+ * frame opens it (`openSwitch()`), and when it closes, or a switch is saved or put back, it sends `switchdone`
+ * so the frame puts focus back on the corner's button. The rules for when either shows are the same.
+ *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
- * change sent). Sends `save` { change }.
+ * change sent), `corner`. Sends `save` { change }, `switchhours`, `switchdone`.
  * Plain JavaScript and LWC.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -32,6 +38,9 @@ import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 
 const ROWS = 3;
+
+/** D253: "Switch hours" drawn as two arrows trading places, in kvellNav's line icon set (16 by 16, one path). */
+export const SWITCH_ICON = 'M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13';
 
 /** A new switch's key, Kvell's own: what joins its people's records. */
 function newKey() {
@@ -140,7 +149,10 @@ export default class KvellShiftSwitch extends LightningElement {
     _date = '';
     /** @type {DateText} */
     @api today = '';
+    /** D253: the corner's icon button only, not the day line's switches and form. */
+    @api corner = false;
 
+    icon = SWITCH_ICON;
     open = false;
     /** The people chosen, by row ('' none). */
     /** @type {Id[]} */
@@ -184,8 +196,9 @@ export default class KvellShiftSwitch extends LightningElement {
         // D200: the saved line under Coverage's bar says what was done. A refusal is said in the pop-up too,
         // which covers that line (SHOW-622), and the pop-up stays, its choices kept, to try again.
         if (/** @type {Answer} */ (value).ok) {
+            const was = this.open;
             this.reset();
-            this.focusNext = '[data-action="switch-hours"]';
+            if (was) this.done();
         } else if (this.open) {
             this.why = failedWords("The switch wasn't saved", /** @type {Answer} */ (value).error);
             this.focusNext = '[data-action="switch-save"]';
@@ -241,6 +254,38 @@ export default class KvellShiftSwitch extends LightningElement {
         if (!this.data || !this.date || !this.today || this.date < this.today) return false;
         const held = heldDay(this.data, this.date);
         return held.status === 'planned' && !!held.plan && dayStatus(held.plan) === 'open';
+    }
+
+    /** D253: the corner's icon button, on a day it applies to. */
+    get showsButton() {
+        return this.corner && this.shown;
+    }
+
+    /** The day line's switches and form, on a day it applies to. */
+    get showsLine() {
+        return !this.corner && this.shown;
+    }
+
+    /** D253: the corner's button pressed: the frame opens the day line's form. */
+    askToOpen() {
+        this.dispatchEvent(new CustomEvent('switchhours'));
+    }
+
+    /** D253: the form opened by the frame, from the corner's button. */
+    @api
+    openSwitch() {
+        if (this.shown) this.openForm();
+    }
+
+    /** D253: the corner's button takes focus (the frame asks, after the form closes). */
+    @api
+    focusButton() {
+        /** @type {HTMLElement | null} */ (/** @type {ParentNode} */ (/** @type {unknown} */ (this.template)).querySelector('[data-action="switch-hours"]'))?.focus();
+    }
+
+    /** The form closed, or a switch saved or put back: the frame puts focus back on the corner's button (D253). */
+    done() {
+        this.dispatchEvent(new CustomEvent('switchdone', { bubbles: true }));
     }
 
     get title() {
@@ -306,7 +351,7 @@ export default class KvellShiftSwitch extends LightningElement {
 
     cancel() {
         this.reset();
-        this.focusNext = '[data-action="switch-hours"]';
+        this.done();
     }
 
     /**
@@ -382,7 +427,7 @@ export default class KvellShiftSwitch extends LightningElement {
         const changes = found.people.map((p) => ({ type: 'removeRecord', kind: 'dayChange', id: p.change.id }));
         const out = track(this.saves, { type: 'saveRecords', how: 'shiftSwitchRemoved', date: this.date, names: found.people.map((p) => p.name), changes }, {}, 'shift-switch');
         this.saves = out.saves;
-        this.focusNext = '[data-action="switch-hours"]';
+        this.done();
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 }

@@ -432,7 +432,10 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         const home = q(el, 'c-kvell-home');
         const before = tabbable(el.shadowRoot).map(said);
         expect(tabbable(el.shadowRoot).some((n) => within(n, q(el, '.side')))).toBe(true);
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         const pop = home.shadowRoot.querySelector('[data-panel="person"]');
         const reach = tabbable(el.shadowRoot);
@@ -444,24 +447,30 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
         expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
         // Their week, from the pop-up: the frame around it is back in reach.
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         q(el, 'c-kvell-home').shadowRoot.querySelector('[data-action="teacher"]').click();
         await flush();
         expect([q(el, 'c-kvell-home') === null, q(el, '.side').inert, q(el, '.main').inert]).toEqual([true, false, false]);
     });
 
-    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going to Today\'s title as their mark is gone', async () => {
+    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going back to the Time off count', async () => {
         const el = await render();
         await flush();
         const home = q(el, 'c-kvell-home');
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         el.data = busy({ absences: [] });
         await flush();
         await flush();
         expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
-        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('This week');
+        expect(home.shadowRoot.activeElement?.dataset.count).toBe('timeOff');
     });
 });
 
@@ -479,9 +488,9 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         const el = await opened();
         const list = q(el, '.screen-head c-kvell-heading > [slot="start"].kv-tabs[role="tablist"]');
         expect([Boolean(list), list.getAttribute('aria-label'), q(el, '.setup-page > .view-bar')]).toEqual([true, 'Setup sections', null]);
-        expect(tabs(el).map((t) => t.textContent)).toEqual(['The center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
+        expect(tabs(el).map((t) => t.textContent)).toEqual(['Your Center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
         expect(tabs(el).map((t) => [t.className, t.getAttribute('aria-label'), t.getAttribute('aria-selected'), t.tabIndex]).slice(0, 3)).toEqual([
-            ['kv-tab kv-focus', 'The center', 'true', 0],
+            ['kv-tab kv-focus', 'Your Center', 'true', 0],
             ['kv-tab kv-focus', 'Words', 'false', -1],
             ['kv-tab kv-focus', 'Absence reasons', 'false', -1]
         ]);
@@ -522,7 +531,7 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         await flush();
         await flush(); // Setup tells the frame, which draws its tabs again
         const center = tabs(el)[0];
-        expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'The center, Not saved yet', null]);
+        expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'Your Center, Not saved yet', null]);
     });
 
     test('where the bar has no room they move under it; a wider window, once it has settled and no tab has focus, tries the bar again', async () => {
@@ -608,5 +617,89 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         const el = await opened(false);
         expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);
         expect(tabs(el)).toHaveLength(9);
+    });
+});
+
+describe('SHOW-740 SHOW-744 ROOMS-717 ROOMS-718 D260 Rooms\' Day and Age group sit in the top bar', () => {
+    const board = (el) => q(el, 'c-kvell-rooms').shadowRoot.querySelector('c-kvell-usual-rooms');
+    const choose = async (select, value) => {
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+        await flush();
+    };
+
+    test('SHOW-740 wide, after the title: two house pick lists, each label in view beside its list and tied to it, showing its choice; a choice reaches the board', async () => {
+        const el = await render();
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        const picks = q(el, '.screen-head .bar-picks');
+        expect(picks.slot).toBe('start');
+        const fields = [...picks.querySelectorAll('.bar-pick')];
+        expect(fields.map((f) => [f.className, f.querySelector('label').textContent, f.querySelector('select').className])).toEqual([
+            ['kv-field bar-pick', 'Day', 'kv-select'], ['kv-field bar-pick', 'Age group', 'kv-select']
+        ]);
+        // Each label tied to its list (label for), so a screen reader names the list by it.
+        expect(fields.every((f) => f.querySelector('label').htmlFor === f.querySelector('select').id && f.querySelector('select').id)).toBe(true);
+        const [day, group] = fields.map((f) => f.querySelector('select'));
+        expect([day.value, day.options[day.selectedIndex].textContent, group.options[group.selectedIndex].textContent]).toEqual(['', 'Every day', 'All']);
+        expect([...day.options].map((o) => o.textContent)).toEqual(['Every day', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+        // D260: the board has no title line of its own.
+        expect(board(el).shadowRoot.querySelector('.board-title')).toBeNull();
+        await choose(day, '3');
+        await choose(group, 'pre');
+        expect([board(el).day, board(el).ageGroup]).toEqual([3, 'pre']);
+        expect([q(el, 'select[data-pick="day"]').value, q(el, 'select[data-pick="ageGroup"]').value]).toEqual(['3', 'pre']);
+        // Another screen has no pick lists; coming back, they start on Every day and All.
+        go(el, 'teachers');
+        await flush();
+        expect(q(el, '.bar-picks')).toBeNull();
+        go(el, 'rooms');
+        await flush();
+        expect([q(el, 'select[data-pick="day"]').value, q(el, 'select[data-pick="ageGroup"]').value]).toEqual(['', '']);
+    });
+
+    test('SHOW-744 at 900px and narrower the lists sit in the row under the title row, with Rooms\' actions, wrapping as it does', async () => {
+        mockWide(false);
+        const el = await render();
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        expect(q(el, '.screen-head')).toBeNull();
+        expect(qq(el, '.view-bar .bar-pick label').map((l) => l.textContent)).toEqual(['Day', 'Age group']);
+        expect(qq(el, '.view-bar .bar-actions button').map((b) => b.textContent)).toEqual(['Add room', 'Add age group']);
+        await choose(q(el, '.view-bar select[data-pick="day"]'), '1');
+        expect(board(el).day).toBe(1);
+    });
+
+    test('SHOW-744 D258 the lists\' own rules: label beside its list; on a phone side by side, each label over its list, wrapping only when they can\'t fit; nothing drawn for them', () => {
+        // Jest draws no layout: the rules themselves. The screen check's pictures show them drawn.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        const phoneAt = css.indexOf('@media (max-width: 599.98px) {');
+        const wide = css.slice(0, phoneAt);
+        expect(wide).toMatch(/\n\.bar-picks \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
+        expect(wide).toMatch(/\n\.bar-pick \{[^}]*grid-auto-flow: column;/);
+        const phone = css.slice(phoneAt);
+        expect(phone).toMatch(/\.bar-picks \{[^}]*flex: 1 1 100%;/);
+        expect(phone).toMatch(/\.bar-pick \{[^}]*flex: 1 1 auto;[^}]*grid-auto-flow: row;/);
+        const own = [...css.matchAll(/\.bar-pick[^{]*\{[^}]*\}/g)].map((m) => m[0]).join('\n');
+        expect(own).not.toMatch(/background|border|color:|appearance|::after/);
+    });
+});
+
+describe('SHOW-134 SHOW-291 wider than 900px, a refusal in the heading\'s saved line', () => {
+    test('SHOW-134 SHOW-291 the refusal goes to the heading apart from its note, so only it takes the warning\'s look; Undo stays for what saved', async () => {
+        const el = await render();
+        await flush();
+        const heading = () => q(el, 'c-kvell-heading');
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-1' };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['Changed Ana Example. Saved.', '', true]);
+        el.notice = { text: 'Not saved: No.', refused: true };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['', 'Not saved: No.', true]);
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-2' };
+        await flush();
+        expect([heading().note, heading().refusal]).toEqual(['Changed Ana Example. Saved.', '']);
     });
 });

@@ -575,7 +575,7 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
         await answer(el, sent()[0]);
-        expect(text($(el, '[data-status="request"]'))).toBe('Saved.');
+        expect(text($(el, '[data-status="request"]'))).toBe('');
         el.data = { ...data };
         await flush();
         expect(text($(el, '[data-status="request"]'))).toBe('');
@@ -584,5 +584,29 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         await answer(el, sent()[1]);
         await setField(panel(el, 'request'), '[data-field="start"]', '18:00');
         expect(text($(el, '[data-status="request"]'))).toBe('');
+    });
+});
+
+describe('SHOW-634 D256 This week\'s links open Time off on the tab they name', () => {
+    test('SHOW-634 startTab "absences" opens the Absences tab; "new" the New requests, from another tab too', async () => {
+        const selected = (el) => $$(el, '[role="tab"]').filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.dataset.tab);
+        const el = render();
+        el.startTab = 'absences';
+        await flush();
+        expect(selected(el)).toEqual(['absences']);
+        el.startTab = 'new';
+        await flush();
+        expect(selected(el)).toEqual(['new']);
+        // On another requests tab, "new" brings it back to New.
+        await click(el, '[role="tab"][data-tab="setAside"]');
+        expect(selected(el)).toEqual(['setAside']);
+        el.startTab = 'absences';
+        el.startTab = 'new';
+        await flush();
+        expect([selected(el), el.startTab]).toEqual([['new'], 'new']);
+        // Anything else leaves the tab as it is.
+        el.startTab = 'other';
+        await flush();
+        expect(selected(el)).toEqual(['new']);
     });
 });

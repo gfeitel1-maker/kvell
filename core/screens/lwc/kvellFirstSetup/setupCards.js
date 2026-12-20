@@ -156,7 +156,7 @@ export function cardsOf(data, today) {
     return [
         {
             key: 'center',
-            label: 'Center',
+            label: Word('center', words),
             complete: centerDone,
             missing: 0,
             count: 0,

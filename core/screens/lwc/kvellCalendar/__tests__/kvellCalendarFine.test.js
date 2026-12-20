@@ -25,11 +25,12 @@ afterEach(() => {
 describe('SHOW-61 the calendar does not count a room marked fine as under', () => {
     test('SHOW-61 marked fine for the whole stretch: the day is not under; marked for part of it: still under', () => {
         const fine = monday(render([mark('11:00')]), '.week .day');
-        expect(fine.querySelector('.fact-mark')).toBeNull();
-        expect(fine.getAttribute('aria-label')).not.toMatch(/under/);
+        expect([fine.querySelector('.day-room'), fine.className]).toEqual([null, 'day kv-card kv-focus']);
+        expect(fine.getAttribute('aria-label')).not.toMatch(/short/);
         const part = monday(render([mark('10:00')]), '.week .day');
-        expect(part.querySelector('.fact-mark').className).toBe('fact-mark kv-mark-under');
-        expect(monday(render([mark('11:00')], 'month'), '.month .cell').className).not.toContain('kv-mark-under');
-        expect(monday(render([], 'month'), '.month .cell').className).toContain('kv-mark-under');
+        expect([part.querySelector('.day-room').textContent, part.className]).toEqual(['Toddlers 10–11 AM', 'day kv-card kv-focus day_short']);
+        const facts = (cell) => [...cell.querySelectorAll('.cell-fact')].map((f) => f.textContent);
+        expect(facts(monday(render([mark('11:00')], 'month'), '.month .cell'))).toEqual(['1 absent']);
+        expect(facts(monday(render([], 'month'), '.month .cell'))).toEqual(['1 absent', '1 short']);
     });
 });
