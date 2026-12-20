@@ -11,7 +11,7 @@ import { smallCenter, programCenter, MONDAY } from '../core/preview/testCenters'
 
 const AT = Date.UTC(2026, 11, 7, 14, 0);
 const ME = 'preview-you';
-const open = (data) => previewCenter(data, { me: ME, users: { [ME]: 'You (preview)' }, today: MONDAY, at: AT });
+const open = (data) => previewCenter(data, { me: ME, users: { [ME]: 'You' }, today: MONDAY, at: AT });
 const withChannels = (data) => ({
     ...data,
     center: { ...data.center, channels: ['email', 'copy'], defaultChannel: 'email' },
@@ -164,9 +164,9 @@ describe('preview saves', () => {
         const sent = await center.saver.save({ type: 'sendMessages', ids: ['m1', 'm2', 'm3'] });
         expect(sent.ok).toBe(true);
         expect(center.data().messages.map((m) => [m.id, m.status, m.result, m.sentBy])).toEqual([
-            ['m1', 'sent', 'Sent by email.', 'You (preview)'],
-            ['m2', 'failed', 'This teacher has no email address.', 'You (preview)'],
-            ['m3', 'sent', 'Copied and sent by the admin.', 'You (preview)']
+            ['m1', 'sent', 'Sent by email.', 'You'],
+            ['m2', 'failed', 'This teacher has no email address.', 'You'],
+            ['m3', 'sent', 'Copied and sent by the admin.', 'You']
         ]);
         expect(center.history()[0]).toMatchObject({ label: 'Sent 3 messages', action: 'Sent', by: 'You' });
         expect(center.saver.undoable()).toBeNull(); // sent messages are never offered to Undo (HIST-7)

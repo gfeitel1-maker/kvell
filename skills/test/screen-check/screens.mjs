@@ -2,8 +2,10 @@
 // `center` is the preview's ?center= (the demo center when left out); `wide` and `phone` are what to do in
 // the page first (script text, with the helpers in check.mjs's PRELUDE); `phoneTop`, where to start a phone's
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
-// middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
-// person's card on a phone), that panel is what is scrolled.
+// middle and bottom; the names say which. A long page whose pictures would all be the same (its content stays
+// put while it scrolls) is taken once, with no position in its name. Where a panel opens over the page and scrolls by itself (a
+// person's card on a phone), that panel is what is scrolled; where a window opens over the page and its content
+// doesn't fit in its own frame (a person's pop-up), that window is.
 // SHOW-760: on a computer every one of Setup's tabs is in view, in the top bar or wrapped under it; one cut off or
 // scrolled out of sight fails the check (U15 lets only a phone scroll them sideways).
 const setupTabsInView = `if (innerWidth >= 1024) { const cut = [...sr('c-kvell-app').querySelectorAll('[role=tab][data-section]')].filter((t) => { const r = t.getBoundingClientRect(); const l = t.parentElement.getBoundingClientRect(); const hit = r.width >= 1 && t.getRootNode().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !t.contains(hit) || r.left < Math.max(0, l.left) - 1 || r.right > Math.min(innerWidth, l.right) + 1; }); if (cut.length) throw new Error('Setup tabs out of view: ' + cut.map((t) => t.textContent.trim()).join(', ')); }`;
