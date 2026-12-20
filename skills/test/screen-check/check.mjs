@@ -80,6 +80,7 @@ function view(key) { sr('c-kvell-app').querySelector('[data-view=' + key + ']').
 function clickText(host, re) { const b = [...sr(host).querySelectorAll('button,[role=button],a')].find((x) => re.test(x.textContent.trim()) || re.test(x.getAttribute('aria-label') || '')); if (!b) throw new Error('no ' + re + ' in ' + host); b.click(); }
 function blurAll() { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; if (e && e.blur) e.blur(); }`;
 
+const DAY = '2026-12-07';
 // The same moment on every run: the preview's own day (Monday 7 December 2026) at 8:00 AM in New York,
 // the clock running on from there as the page does.
 const FIXED_CLOCK = `(() => { const base = Date.UTC(2026, 11, 7, 13, 0, 0); const start = performance.now(); const Real = Date;
@@ -196,7 +197,8 @@ try {
             const where = `${size.key} ${screen.name}`;
             const steps = size.phone && screen.phone !== undefined ? screen.phone : screen.wide;
             const errorsBefore = pageErrors.length;
-            await send('Page.navigate', { url: `${base}${screen.center ? `?center=${screen.center}` : ''}` });
+            // The preview's own day, fixed (D255): it would otherwise take the computer's date (the clock above is fixed too).
+            await send('Page.navigate', { url: `${base}?today=${DAY}${screen.center ? `&center=${screen.center}` : ''}` });
             // Kvell's frame, or the first setup in its place (SETUP-180).
             const loaded = await js(`const up = () => deep(document, 'c-kvell-nav').length + deep(document, 'c-kvell-first-setup').length > 0;
                 for (let i = 0; i < 100 && !up(); i++) await wait(100); return up();`);
@@ -258,7 +260,7 @@ try {
         await send('Emulation.setEmulatedMedia', { media: 'screen', features: motion });
         await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
         await send('Emulation.setTouchEmulationEnabled', { enabled: false });
-        await send('Page.navigate', { url: base });
+        await send('Page.navigate', { url: `${base}?today=${DAY}` });
         const loaded = await js(`for (let i = 0; i < 100 && !deep(document, 'c-kvell-nav').length; i++) await wait(100); return deep(document, 'c-kvell-nav').length > 0;`);
         if (!loaded) throw new Error(`${where}: the preview didn't load`);
         await sleep(800);

@@ -71,10 +71,9 @@ describe('PRINT-1 nothing that only works on a screen prints', () => {
         for (const selector of ['.side', '.toolbar', '.view-bar', '.screen-head', '.saved-line', '.leave-status', '.home-ways']) {
             expect([selector, ruleFor(frame, selector)]).toEqual([selector, expect.stringMatching(/display: none !important;/)]);
         }
-        // The preview's and the trial's own header, over Kvell, is the page's, not Kvell's.
-        for (const page of ['core/preview/index.html', 'cloudflare/trial/index.html']) {
-            expect([page, /@media print \{ header, #status \{ display: none; \}/.test(read(page))]).toEqual([page, true]);
-        }
+        // The preview's and the trial's bar, over Kvell, is the page's, not Kvell's; every page takes page.css (SHOW-780).
+        const page = printRules(read('core/build/page.css'));
+        expect([ruleFor(page, '.bar'), ruleFor(page, '.bar ~ #app')]).toEqual([expect.stringMatching(/display: none;/), expect.stringMatching(/--kv-host-top: 0;/)]);
     });
 });
 
@@ -115,9 +114,8 @@ describe('PRINT-4 colour is never the only signal on paper', () => {
 describe('PRINT-6 half-inch margins on the printer\'s own paper', () => {
     test('PRINT-6 every page Kvell opens in sets the same margins, and none forces a paper size', () => {
         const pages = {
-            'core/build/page.html': read('core/build/page.html'),
-            'core/preview/index.html': read('core/preview/index.html'),
-            'cloudflare/trial/index.html': read('cloudflare/trial/index.html'),
+            // Every page that holds Kvell (the preview, the trial, the Windows and Cloudflare page) takes page.css (SHOW-780).
+            'core/build/page.css': read('core/build/page.css'),
             // The frame's and the plan's own, where a screen's styles reach the page itself.
             'kvellApp.css': lwc('kvellApp'),
             'kvellPrintPlan.css': lwc('kvellPrintPlan')

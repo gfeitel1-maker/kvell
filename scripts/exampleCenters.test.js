@@ -5,7 +5,9 @@
  */
 const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('../core/preview/centers');
 const { FIRST_NAMES, SURNAMES, personName } = require('../core/preview/centers/people');
-const { FIRST, LAST, DEMO_DATE, demoCenter } = require('../core/preview/syntheticCenter');
+const { FIRST, LAST, DEMO_DATE, demoCenter, shownDay, openDaysFrom } = require('../core/preview/syntheticCenter');
+const fs = require('fs');
+const path = require('path');
 const { demoTreeFiles, refOf } = require('../core/preview/demoRecords');
 const { exampleLocations } = require('../core/preview/centers/locations');
 const { recordsOfLocations } = require('../core/preview/previewCenter');
@@ -309,5 +311,94 @@ describe('DATA-40 D126 three example locations, nothing shared between them', ()
             expect(underOn(found, day)).toEqual(underOn(data, day));
             expect(found.teachers.length).toBe(data.teachers.length);
         }
+    });
+});
+
+describe('DATA-60 the preview runs on the real date, its made-up records placed from the day shown (D255)', () => {
+    const weekday = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
+    const open = (date) => weekday(date) >= 1 && weekday(date) <= 5;
+
+    test('the day shown is today when the center is open, else the next open day', () => {
+        expect(shownDay('2026-12-07')).toBe('2026-12-07');
+        expect(shownDay('2026-12-10')).toBe('2026-12-10');
+        expect(shownDay('2026-12-19')).toBe('2026-12-21'); // a Saturday
+        expect(shownDay('2026-12-20')).toBe('2026-12-21'); // a Sunday
+        expect(openDaysFrom('2026-12-10', 2)).toBe('2026-12-14');
+        expect(openDaysFrom('2026-12-07', -1)).toBe('2026-12-04');
+    });
+
+    test('with the demo day (the tests and the screen check), every record is where it always was', () => {
+        const data = demoCenter(DEMO_DATE);
+        expect(data).toEqual(demoCenter());
+        expect(data.requests.map((r) => [r.startDate, r.endDate, r.added])).toEqual([
+            ['2026-12-08', null, '2026-12-06T21:10:00.000Z'],
+            ['2026-12-21', '2026-12-23', '2026-12-05T14:00:00.000Z'],
+            ['2026-12-14', '2026-12-16', '2026-12-02T15:00:00.000Z'],
+            ['2026-12-15', '2026-12-18', '2026-12-06T16:30:00.000Z']
+        ]);
+        expect(data.requests.map((r) => r.text)).toEqual([
+            "Hi, I'm not feeling well and won't be in tomorrow. Sorry!",
+            'Family trip, back on the 28th.',
+            'Subject: Time off\n\nCould I take Mon Dec 14 to Wed Dec 16 off? Thank you!',
+            'Subject: Re: Time off\n\nSorry to change it: could I move that to Tue Dec 15 to Fri Dec 18 instead?'
+        ]);
+        expect(data.messages.map((m) => [m.date, m.subject, m.sentAt])).toEqual([
+            ['2026-12-07', 'A change to your day on Mon, Dec 7', '2026-12-06T21:05:00.000Z'],
+            ['2026-12-07', 'A change to your day on Mon, Dec 7', null],
+            ['2026-12-07', 'A change to your day on Mon, Dec 7', null],
+            ['2026-12-04', 'A change to your day on Fri, Dec 4', '2026-12-03T22:40:00.000Z']
+        ]);
+        expect(data.programDays.map((d) => [d.date, d.repeatUntil])).toEqual([['2026-12-12', '2026-12-19'], ['2026-12-07', null]]);
+        expect(data.usualBlocks.find((b) => b.id === 'ub-s04').dates).toEqual(['2026-12-10', '2026-12-17']);
+    });
+
+    test.each(['2026-12-10', '2026-12-18', '2027-03-01'])('built around %s, the demo center keeps the same mix there, on open days', (day) => {
+        const data = demoCenter(day);
+        const before = demoCenter(DEMO_DATE);
+        // The day's absences, covers, special day, club and drafts are on the day shown, as many as on the demo day.
+        expect(data.absences.filter((a) => a.date === day)).toHaveLength(before.absences.filter((a) => a.date === DEMO_DATE).length);
+        expect(data.covers.every((c) => c.date === day)).toBe(true);
+        expect(data.center.specialDays.map((d) => d.date)).toEqual([day]);
+        expect(data.messages.slice(0, 3).every((m) => m.date === day)).toBe(true);
+        // Everything else lands on an open day after it (the failed message the open day before), never a weekend.
+        const dates = [...data.absences.map((a) => a.date), ...data.requests.flatMap((r) => [r.startDate, r.endDate]).filter(Boolean),
+            ...data.messages.map((m) => m.date), ...data.usualBlocks.flatMap((b) => b.dates ?? [])];
+        expect(dates.filter((d) => !open(d))).toEqual([]);
+        expect(data.messages[3].date).toBe(openDaysFrom(day, -1));
+        expect(data.requests[0].startDate).toBe(openDaysFrom(day, 1));
+        expect(data.absences.filter((a) => a.requestId === 'rq-03').map((a) => a.date)).toEqual([5, 6, 7].map((n) => openDaysFrom(day, n)));
+        // The words name the same days the records hold.
+        const words = (date, comma) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', comma ? ',' : '');
+        expect(data.messages[0].subject).toBe(`A change to your day on ${words(day, true)}`);
+        expect(data.messages[3].body).toContain(words(openDaysFrom(day, -1), true));
+        expect(data.requests[2].text).toContain(`${words(openDaysFrom(day, 5), false)} to ${words(openDaysFrom(day, 7), false)}`);
+        // The Saturday gym is the shown week's Saturday and the next; what was sent or asked for came before the day.
+        expect(weekday(data.programDays[0].date)).toBe(6);
+        expect(data.programDays[0].repeatUntil).toBe(addDays(data.programDays[0].date, 7));
+        expect([...data.requests.map((r) => r.added), ...data.messages.map((m) => m.sentAt).filter(Boolean)].every((at) => at.slice(0, 10) < day)).toBe(true);
+    });
+
+    test.each(KEYS.filter((k) => k !== 'empty'))('%s, built around a Thursday, has the demo day\'s absences and covers on that day', (key) => {
+        const day = '2027-01-14';
+        const data = exampleCenter(key, day);
+        const ref = exampleCenter(key);
+        expect(data.absences.filter((a) => a.date === day)).toHaveLength(ref.absences.filter((a) => a.date === DEMO_DATE).length);
+        expect(data.covers.filter((c) => c.date === day)).toHaveLength(ref.covers.filter((c) => c.date === DEMO_DATE).length);
+    });
+
+    test('the preview takes the computer\'s date, or outside the trial a fixed ?today=, and places every center from the day shown', () => {
+        const app = fs.readFileSync(path.join(__dirname, '..', 'core/preview/app.js'), 'utf8');
+        expect(app).toMatch(/const TODAY = todayAsked\(\) \?\? localToday\(\);/);
+        expect(app).toMatch(/const SHOWN = shownDay\(TODAY\);/);
+        expect(app).toMatch(/const asked = TRIAL \? null : new URLSearchParams\(window\.location\.search\)\.get\('today'\);/);
+        expect(app).toMatch(/exampleLocations\(SHOWN\)/);
+        expect(app).toMatch(/exampleCenter\(key, SHOWN\)/);
+        expect(app).toMatch(/app\.today = TODAY;/);
+        expect(app).not.toMatch(/DEMO_DATE/);
+        // The screen check and the morning test fix the day, so their pictures and counts never follow the clock.
+        const check = fs.readFileSync(path.join(__dirname, '..', 'skills/test/screen-check/check.mjs'), 'utf8');
+        expect(check).toMatch(/const DAY = '2026-12-07';/);
+        expect(check).toMatch(/url: `\$\{base\}\?today=\$\{DAY\}/);
+        expect(fs.readFileSync(path.join(__dirname, '..', 'skills/test/morning-test/morning.mjs'), 'utf8')).toMatch(/&today=\$\{DAY\}/);
     });
 });

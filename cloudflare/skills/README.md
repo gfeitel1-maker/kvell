@@ -37,8 +37,9 @@ put there from main on 2026-12-20 (D231). The builders' own app and the trial si
 Cloudflare Access signs each admin in, with the ways the center turns on there (a one-time code by
 email is the simplest); Kvell checks Access's signed note on every request and answers nobody else
 (CLOUD-1). Each admin is known by their email; their first name is its first part, up to a dot,
-dash, underscore or plus. The overseers are the emails in the `KVELL_OVERSEERS` setting, or every
-admin when it says `everyone`; when it is empty, nobody (CLOUD-4). The settings are kept in
+dash, underscore or plus. The overseers are the emails named in the `KVELL_OVERSEERS` setting (D243);
+when it is empty, nobody (CLOUD-4), and when it holds anything but emails (`everyone`, `*`, a domain),
+nobody either, said in the Worker's log (CLOUD-8). The settings are kept in
 Cloudflare, sent there by [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), and putting
 Kvell there again keeps them. Kvell's address is its `workers.dev` one, with Access in front of it. Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
 the admins who have signed in at least once. Someone taken out of Access can't get in, but stays in
@@ -58,9 +59,13 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 Email isn't built yet: no email goes out (an email message is marked failed, saying to copy it and
 send it another way, CLOUD-5), and forwarded requests don't come in.
 
-The teacher's time-off form is built (CLOUD-550, FORM): `/form` is a page holding only the form,
-and `/form/send` its one call; both answer without a sign-in once the center lets them past Access,
-and nothing else does. It ships off twice over: Access stands in front of both addresses until the
+The teacher's time-off form is built (CLOUD-550, FORM): `/form/<the form key>` is a page holding
+only the form, and `/form/<the form key>/send` its one call; both answer without a sign-in once the
+center lets them past Access, and nothing else does. The form key is the center's secret
+`KVELL_FORM_KEY` (D241, CLOUD-551): the link is private, a wrong or missing key is answered as an
+address that isn't there, and making a new key replaces the link. Search engines are asked to list
+nothing (a header on every answer, the page's own tag, `/robots.txt`). It ships off three times over:
+no key until the center makes one, Access stands in front of both addresses until the
 center's person adds them as public paths, and each location's form is off until Setup's "Teachers can
 send requests on the form page" is ticked. Both are the center's own steps, in
 [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), "The teacher form". The checks, the limits

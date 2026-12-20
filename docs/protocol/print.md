@@ -10,7 +10,7 @@ not a concern (D259).
 Where it lives: the shared style file's print rules (`core/screens/lwc/kvellStyles`), which every screen
 takes; the frame's (`kvellApp`), which leave out its own parts and head the page; a screen's own only where
 its page needs a layout of its own (This week, Rooms' usual rooms, the Calendar's year, the printed plan).
-The page every part opens in sets the paper's margins (`core/build/page.html`, the preview's, the trial's).
+The style sheet of every page that holds Kvell sets the paper's margins and leaves off the preview's and the trial's bar (`core/build/page.css`).
 The screen check takes each key screen and both plans in print, Letter width, and stops if anything that only
 works on a screen shows, if a list prints empty, or if the Daily summary leaves too little room on its page
 (`skills/test/screen-check`).

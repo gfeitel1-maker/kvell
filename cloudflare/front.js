@@ -2,8 +2,10 @@
  * The front of Kvell on Cloudflare (CLOUD-1): it answers the browser. It lets in only someone Cloudflare
  * Access signed in (signin.js), gives them Kvell's screens, and passes each call their screens make to
  * the place (place.js), with who is asking. Two addresses alone are answered before that, to anyone: the
- * teacher's time-off form (`/form`) and its one call (`/form/send`), which read no sign-in and reach no
- * admin's data (CLOUD-550).
+ * teacher's time-off form (`/form/<key>`) and its one call (`/form/<key>/send`), which read no sign-in and
+ * reach no admin's data (CLOUD-550). The key is the center's secret KVELL_FORM_KEY (D241, CLOUD-551):
+ * without it the form's addresses are answered as any other unknown address. `/robots.txt` asks search
+ * engines to list nothing.
  */
 import { whoIs } from './signin.js';
 
@@ -12,7 +14,9 @@ const HEADERS = {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "frame-ancestors 'none'"
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    // CLOUD-551 (D241): no page of Kvell's, the form's least of all, is for search engines.
+    'X-Robots-Tag': 'noindex, nofollow'
 };
 
 const SIGN_IN = 'Sign in to Kvell to go on. If you did, ask whoever looks after your Kvell to let you in.';
@@ -61,6 +65,37 @@ async function bodyUpTo(request, limit) {
     }
     return new TextDecoder().decode(all);
 }
+
+/** CLOUD-551: the shortest a form key may be, and the shape it must have, or there is no form. */
+export const FORM_KEY_MIN = 32;
+const FORM_KEY = /^[A-Za-z0-9_-]+$/;
+
+async function digestOf(text) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+}
+
+/**
+ * CLOUD-551 (D241): whether the key in the address is the center's, compared in constant time (both
+ * hashed first, so neither its length nor where it first differs shows in the time taken). With no
+ * key set, or one too short, nothing matches, so there is no form at all.
+ */
+export async function formKeyMatches(given, env) {
+    const key = String(env.KVELL_FORM_KEY ?? '');
+    if (key.length < FORM_KEY_MIN || !FORM_KEY.test(key) || typeof given !== 'string') return false;
+    const [a, b] = await Promise.all([digestOf(given), digestOf(key)]);
+    let differ = 0;
+    for (let i = 0; i < a.length; i++) differ |= a[i] ^ b[i];
+    return differ === 0;
+}
+
+/** CLOUD-551: the form's address it is, 'page' or 'send', with its key checked; otherwise null. */
+async function formAddress(pathname, env) {
+    const m = /^\/form\/([^/]+)(\/send)?$/.exec(pathname);
+    if (!m || !(await formKeyMatches(m[1], env))) return null;
+    return m[2] ? 'send' : 'page';
+}
+
+const ROBOTS = 'User-agent: *\nDisallow: /\n';
 
 let formMade = null; // the form's page and its policy, made once for each copy of the Worker
 
@@ -122,11 +157,15 @@ async function sendForm(request, env) {
 export const front = {
     async fetch(request, env, ctx, { signIn = whoIs } = {}) {
         const url = new URL(request.url);
-        // CLOUD-550: the form's two addresses, before any sign-in, which they never read.
-        if (url.pathname === '/form') {
+        // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
+        if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
+        // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
+        // never read. Without the key they are answered as any address that isn't Kvell's, below.
+        const form = await formAddress(url.pathname, env);
+        if (form === 'page') {
             return request.method === 'GET' ? formPage(url, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
         }
-        if (url.pathname === '/form/send') {
+        if (form === 'send') {
             return request.method === 'POST' ? sendForm(request, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
         }
         const signed = await signIn(request, env);

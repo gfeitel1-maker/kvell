@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customSettingsType>List</customSettingsType>
+    <description>The teacher form's private link for each location (D241, FORM-25): one entry per location, holding the location's Id and its secret key. Changed only in Setup, Custom Settings, by whoever manages the org; never granted to anyone, so the form's guest can't read it and only the form's Apex checks it. Replace the key to replace the link.</description>
+    <enableFeeds>false</enableFeeds>
+    <label>Kvell Form Link</label>
+    <visibility>Protected</visibility>
+</CustomObject>

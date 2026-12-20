@@ -45,7 +45,22 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
     if (Math.abs(r.left - bar) > 0.5) throw new Error('SHOW-763: the top bar starts at ' + Math.round(bar) + 'px but the cards under it (' + first.className + ') at ' + Math.round(r.left) + 'px');
 }`;
 
+// SHOW-780 (D254): the preview's whole page as it opens, its bar and Kvell under it. The bar runs the window's full width
+// at its top, one line, its title one space in (where the frame's own margin is); the list of screens, or on a phone
+// the title row, starts right under it.
+const page = `const bar = document.querySelector('.bar'); const b = bar.getBoundingClientRect();
+    if (b.top !== 0 || b.left !== 0 || Math.abs(b.width - innerWidth) > 0.5) throw new Error('SHOW-780: the bar is not across the top: ' + JSON.stringify(b));
+    if (bar.scrollWidth > bar.clientWidth + 0.5) throw new Error('SHOW-780: the bar runs past the window');
+    for (const e of bar.querySelectorAll('h1, .picker, #status')) { const r = e.getBoundingClientRect(); if (r.height > 0 && (r.top < b.top || r.bottom > b.bottom)) throw new Error('SHOW-780: the bar takes more than one line'); }
+    const app = sr('c-kvell-app'); const margin = parseFloat(getComputedStyle(app.querySelector('.app')).paddingLeft);
+    const title = bar.querySelector('h1').getBoundingClientRect().left;
+    if (Math.abs(title - margin) > 0.5) throw new Error('SHOW-780: the bar starts its words at ' + title + 'px, Kvell at ' + margin + 'px');
+    const under = innerWidth < 600 ? app.querySelector('.toolbar') : app.querySelector('.side');
+    const top = under.getBoundingClientRect().top;
+    if (Math.abs(top - b.bottom) > 0.5) throw new Error('SHOW-780: Kvell starts at ' + top + 'px, the bar ends at ' + b.bottom + 'px');`;
+
 export const SCREENS = [
+    { name: 'page', sizes: ['1440', '375'], wide: page },
     { name: 'today', wide: today, phone: today },
     // SHOW-161, SHOW-633: the person's pop-up with the stand-in list, every group open; on a phone it fills the screen.
     { name: 'today-stand-in', wide: `${eden} ${allOfThem}` },
@@ -146,9 +161,9 @@ export const PRINTS = [
 
 // PRINT-1, PRINT-8: on paper nothing that only works on a screen shows (the page's own header over Kvell included), and
 // nothing is cut off at the paper's edge, the page's or a box's that scrolls sideways on screen.
-export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .board-filters, .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > header';
+export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .board-filters, .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > .bar';
     const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
-    const shown = [...document.querySelectorAll('body > header'), ...deep(document, screenOnly)].filter(seen);
+    const shown = [...document.querySelectorAll('body > .bar'), ...deep(document, screenOnly)].filter(seen);
     if (shown.length) throw new Error('PRINT-1: on paper, ' + [...new Set(shown.map((e) => (e.className || e.tagName.toLowerCase()) + ' "' + e.textContent.trim().slice(0, 30) + '"'))].join('; '));
     const arrows = deep(document, '.kv-link_forward, .kv-fold-head').filter((e) => seen(e) && getComputedStyle(e, '::after').content !== 'none');
     if (arrows.length) throw new Error('PRINT-1: an arrow on paper: ' + arrows.map((e) => '"' + e.textContent.trim().slice(0, 30) + '"').join('; '));
