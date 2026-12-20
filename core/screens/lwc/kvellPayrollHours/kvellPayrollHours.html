@@ -17,6 +17,9 @@
         </div>
         <p class="kv-label" data-note="what">{whatText}</p>
         <p class="kv-label kv-status" role="status">{statusText}</p>
+        <template for:each={sameNames} for:item="w">
+            <p key={w.key} class="kv-warning" data-note="same-name">{w.text}</p>
+        </template>
         <template lwc:if={hasRows}>
             <div class="table-wrap">
                 <table class="kv-table" data-table="totals">
@@ -24,6 +27,7 @@
                     <thead>
                         <tr>
                             <th scope="col">{personWord}</th>
+                            <th lwc:if={hasNumbers} scope="col">Employee number</th>
                             <th scope="col" class="num">{workedHead}</th>
                             <th scope="col" class="num">Break</th>
                             <template for:each={reasonHeads} for:item="r">
@@ -38,6 +42,7 @@
                         <template for:each={totalRows} for:item="row">
                             <tr key={row.teacherId} data-id={row.teacherId}>
                                 <th scope="row" class="name"><button class="kv-link kv-focus" data-action="open" data-id={row.teacherId} aria-expanded={row.open} onclick={openPerson}>{row.name}</button></th>
+                                <td lwc:if={hasNumbers}>{row.employeeNumber}</td>
                                 <td class="num">{row.worked}</td>
                                 <td class="num">{row.rest}</td>
                                 <template for:each={row.out} for:item="o">

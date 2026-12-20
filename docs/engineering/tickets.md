@@ -89,7 +89,38 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 
 ### T3. Two people with the same name
 
-- **Issue:** 3.1. **Decision (planned):** the optional employee number, and the warning by name.
+- **Issue:** 3.1. The hours export named each person only by name, so two "Jordan Lee" rows couldn't be
+  told apart.
+- **Why it matters:** payroll matches people by number, not by name. A wrong match pays the wrong
+  person.
+- **Decision:** as answered on 2026-12-19. A teacher may have an optional employee number
+  (`Employee_Number__c`, text up to 40 characters, DATA-57). The center types it on the teacher's card,
+  under Role, which asks for it while the center works out hours for payroll, or while the teacher
+  already has one (TEACH-666). The Hours tab shows it in its own column while anyone has one. Both
+  sheets and the .csv carry it beside the name. Where two people with hours share a name (letter case
+  and spaces at either end aside) and either has no number, the Hours tab, both sheets and the .csv say
+  so by name. Kvell shows no system ids and makes up no code of its own.
+- **Files:** the new Salesforce field and its access in the Kvell Admin permission set, `KvellController`
+  and `KvellFile` (read with the teacher), the field contract `core/door/fields.json` and the rebuilt
+  `kvellDoor.wasm` (the record keeper of the Windows and Cloudflare parts), `kvellRecords`, `kvellFile`,
+  `kvell.d.ts`, `kvellTeacherCard`, `kvellHours`, `kvellPayrollHours`, `docs/data.md`, DATA-57,
+  TEACH-666, LEAVE-500, LEAVE-501, their tests, and `scripts/engineering/baseline.test.js` (3.1 now
+  pins the fix).
+- **Tests added:** DATA-57 read and written; a file with a number over 40 characters refused;
+  TEACH-666 asked only while payroll hours are on or one is held, saved trimmed, cleared, too long
+  refused; LEAVE-500 and LEAVE-501 numbers and the same-name warning in the sheets, the .csv and on
+  the Hours tab, with none when everyone is told apart.
+- **Regression results:** the Jest files touched pass locally (about 1,400 tests). The full suite,
+  Rust, the screen check and the Salesforce dry run are on the pull request.
+- **Performance effect:** none.
+- **Remaining risks:** the spreadsheet import doesn't read an employee number column yet, so a center
+  types numbers on each card. That would be a new import column, which is new product function. The
+  numbers are not checked for being unique: payroll may share one between two jobs, and Kvell judges
+  nothing about pay.
+  A number with leading zeros (`00123`) is text in the spreadsheet, but a program that opens the .csv
+  may drop the zeros; a payroll program reading it as text keeps them. The record keepers' side-by-side
+  comparison (`core/door/compare/twin.mjs`) doesn't try the new field yet: adding it changes that
+  comparison's random records, so it waits for its own change.
 
 ### T4. What counts as a lost break
 

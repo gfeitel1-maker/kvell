@@ -171,6 +171,7 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a name of 81 characters', (f) => (f.records.teachers[0].name = 'N'.repeat(81))],
         ['a note of 256 characters', (f) => (f.records.overrides[0].note = 'N'.repeat(256))],
         ['a mobile number of 41 characters', (f) => (f.records.teachers[0].mobile = '5'.repeat(41))],
+        ['an employee number of 41 characters (DATA-57)', (f) => (f.records.teachers[0].employeeNumber = '7'.repeat(41))],
         ['children per teacher of 4 digits', (f) => (f.records.ageGroups[0].childrenPerTeacher = 1000)],
         ['a part of a number', (f) => (f.records.programs[0].staffNeeded = 1.5)],
         ['a message channel a message can\'t have', (f) => (f.records.messages[0].channel = 'outlook')],
