@@ -13,6 +13,9 @@ import { keptIn } from '../core/door/kept.js';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
+/** CLOUD-552 (D245): the form's key is a Worker secret, which no screen can read or change. */
+export const FORM_LINK_HERE = "The teacher form's link is replaced in Cloudflare settings (the KVELL_FORM_KEY secret), not in Kvell. Whoever looks after your Kvell can replace it.";
+
 /** CLOUD-5: no email from here yet. An email is marked failed, saying how to send it; one copied is sent. */
 export const NO_EMAIL = "This Kvell can't send email yet. Open the message, choose Copy, send it your own way, then mark it as sent.";
 export function deliverCloud(message) {
@@ -21,12 +24,25 @@ export function deliverCloud(message) {
 }
 
 /**
- * CLOUD-4: the overseers the center named (KVELL_OVERSEERS: emails, or "everyone"); when it named
- * nobody, or the setting was lost, nobody oversees, so a lost setting never lets everyone in everywhere.
+ * CLOUD-4 (D243): the overseers the center named in KVELL_OVERSEERS, by email alone, compared without case
+ * once trimmed. A setting that isn't only named emails ("everyone", "*", a domain such as "@example.org",
+ * a pattern) makes nobody an overseer, and says so in Cloudflare's log, so a slip never lets everyone in
+ * everywhere; when it names nobody, or the setting was lost, nobody oversees too.
  */
+const NAMED_EMAIL = /^[^\s@,*?]+@[^\s@,*?]+\.[^\s@,*?]+$/;
+export function overseersOf(setting, log = console.error) {
+    const named = String(setting ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const wrong = named.filter((e) => !NAMED_EMAIL.test(e));
+    if (wrong.length) {
+        log(`Kvell: KVELL_OVERSEERS must list admins' emails, separated by commas; it holds ${wrong.length} that isn't one, so nobody oversees until it is fixed.`);
+        return new Set();
+    }
+    return new Set(named);
+}
+
 function overseerTest(env) {
-    const named = String(env.KVELL_OVERSEERS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-    return (email) => named.includes('everyone') || named.includes(email);
+    const named = overseersOf(env.KVELL_OVERSEERS);
+    return (email) => named.has(String(email ?? '').trim().toLowerCase());
 }
 
 /**
@@ -107,7 +123,7 @@ export class Place {
         this.know(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud });
+        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLink: FORM_LINK_HERE });
         let value;
         try {
             value = await host.call(name, params);

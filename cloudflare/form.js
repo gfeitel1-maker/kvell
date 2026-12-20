@@ -1,5 +1,5 @@
 // The teacher's time-off form on Cloudflare (CLOUD-550, FORM-2): only the form, built on its own into
-// public/form.js, which the front writes into the form's page. Its one call goes to /form/send
+// public/form.js, which the front writes into the form's page. Its one call goes to /form/<key>/send
 // (formSend.js), never to Kvell's admin calls.
 import { createElement } from 'lwc';
 import KvellTimeOffPage from 'c/kvellTimeOffPage';

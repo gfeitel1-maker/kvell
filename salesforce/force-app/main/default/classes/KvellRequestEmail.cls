@@ -1,16 +1,22 @@
 /**
  * Kvell's email address (D65): an admin forwards a teacher's email to it, and it becomes a new
  * time-off request on the Time off screen. Only mail from an active Salesforce user who holds Kvell
- * Admin is taken (ACCESS-25); anything else, too large, or without text is refused in a reply in
+ * Admin is taken (ACCESS-25); anyone else's is flagged as suspicious in the support log, unanswered
+ * (ACCESS-51); an admin's too large or without text is refused in a reply in
  * plain words and nothing is saved (LEAVE-51). Attachments are never kept (ACCESS-26).
  *
  * Nothing is guessed here (D66): the request keeps the email's subject and text, with the forwarded
  * lines ("From:", "Date:") as they came, and the Time off screen reads the teacher, days and times
  * from that text when it is shown, marked unchecked, as it does for pasted text (LEAVE-50).
  *
- * A request belongs to one location (D126), among those the person forwarding it can open, whatever
- * the user this runs as can: the only one, else the one whose active teacher the email is from or
- * names; none, or more than one, is refused (LEAVE-76), never guessed.
+ * Each location has its own secret address (D242, ACCESS-50): one of the service's addresses, each with a
+ * local part Salesforce generates, typed in that location's Setup (Kvell_Email__c). The address the mail
+ * was delivered to (its envelope's To) names the one location it may act on, and a request belongs there
+ * (D126) only when the admin forwarding it can open that location, whatever the user this runs as can
+ * (LEAVE-76). Mail to an address no location has, or that two locations share, is dropped unanswered,
+ * with a line in the support log that holds nothing of the message. Who sent it is proven by the
+ * service's sender authentication (ACCESS-49) and then checked as an admin (ACCESS-25); the envelope's
+ * sender is not compared, since forwarding (SRS) and mail gateways rewrite it.
  *
  * A center may also take requests from its teachers' own addresses (LEAVE-82, D199, Teachers_Email__c):
  * then mail from anyone who isn't an admin is taken only from an address that matches exactly one active
@@ -28,11 +34,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     /** The most text a request keeps, as Add request allows (LEAVE-13). */
     @TestVisible
     private static final Integer MAX_TEXT = 32000;
-    private static final Pattern ADDRESS = Pattern.compile('[^\\s<>()\\[\\],;:"]+@[^\\s<>()\\[\\],;:"]+');
 
-    @TestVisible
-    private static final String NOT_ALLOWED = 'This request wasn\'t saved. Only the center\'s Kvell admins can forward requests, '
-        + 'from the email address on their Salesforce account.';
     @TestVisible
     private static final String NO_TEXT = 'This request wasn\'t saved because the email had no text. '
         + 'Please forward it with the message in the body.';
@@ -43,12 +45,24 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String NOT_SAVED = 'This request wasn\'t saved. '
         + 'Please ask whoever manages Kvell at your center to check the permissions on its email address.';
 
+    /**
+     * ACCESS-51 (Greg: "Flag it. As suspicious"): mail from someone who isn't an admin of the address's location
+     * gets no reply and is saved nowhere; the support log keeps this line and the sender's address, nothing else.
+     */
     @TestVisible
-    private static final String NO_CENTER = 'This request wasn\'t saved because your center isn\'t set up in Kvell yet. '
-        + 'Please set it up, then forward this again.';
+    private static final String SUSPICIOUS = 'Suspicious mail to a location\'s Kvell address from a sender who is not its admin: ';
     @TestVisible
-    private static final String WHICH_LOCATION = 'This request wasn\'t saved because it wasn\'t clear which location it\'s for. '
-        + 'Please forward it with the teacher\'s full name, or paste it into Time off in Kvell.';
+    private static final String SUSPICIOUS_WHERE = 'Suspicious mail';
+    /** ACCESS-51: the most such lines an hour, so a flood of mail can't fill the support log. */
+    @TestVisible
+    private static final Integer SUSPICIOUS_PER_HOUR = 20;
+
+    /** ACCESS-50: why mail was dropped unanswered, as the support log keeps it (nothing of the message). */
+    @TestVisible
+    private static final String UNKNOWN_ADDRESS = 'Mail came to an address no location has as its Kvell address. Dropped.';
+    @TestVisible
+    private static final String SHARED_ADDRESS = 'Mail came to an address two locations share as their Kvell address. Dropped; give each its own.';
+
 
     /** LEAVE-82: what every sender who isn't an admin is told, once a location takes teachers' mail. */
     @TestVisible
@@ -57,18 +71,28 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     @TestVisible
     private static final Integer PER_TEACHER_PER_DAY = 3;
 
-    @TestVisible
-    private static final String NONE_OPEN = 'This request wasn\'t saved because you don\'t have access to Kvell. '
-        + 'Please ask whoever manages it at your center.';
-
     public Messaging.InboundEmailResult handleInboundEmail(Messaging.InboundEmail email, Messaging.InboundEnvelope envelope) {
         Messaging.InboundEmailResult result = new Messaging.InboundEmailResult();
-        String sender = email == null ? null : email.fromAddress;
+        if (email == null) {
+            result.success = false;
+            return result;
+        }
+        String sender = email.fromAddress;
+        // ACCESS-50 (D242): the address it was delivered to names its one location; otherwise it is dropped,
+        // unanswered, and only the support log says so.
+        List<Id> holders = new ByAddress().locations(envelope == null ? null : envelope.toAddress);
+        Id here = holders.size() == 1 ? holders[0] : null;
+        String dropped = holders.isEmpty() ? UNKNOWN_ADDRESS : holders.size() > 1 ? SHARED_ADDRESS : null;
+        if (dropped != null) {
+            KvellAnswers.supportLine('Kvell email address', dropped, 50);
+            result.success = true;
+            return result;
+        }
         Set<Id> forwarders = admins(sender);
-        // LEAVE-82: with a location taking teachers' own mail, anyone else's is taken or dropped, and thanked alike.
-        if (forwarders.isEmpty() && email != null && new AsTeacher().taken()) {
+        // LEAVE-82: with this location taking teachers' own mail, anyone else's is taken or dropped, and thanked alike.
+        if (forwarders.isEmpty() && new AsTeacher().taken(here)) {
             try {
-                new AsTeacher().save(sender, requestText(email));
+                new AsTeacher().save(sender, requestText(email), here);
             } catch (Exception e) {
                 // Not saved; the reply is the same whatever happened, so it tells nothing.
                 System.debug(LoggingLevel.WARN, 'A teacher\'s email was not saved: ' + e.getTypeName());
@@ -77,8 +101,14 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             result.success = true;
             return result;
         }
-        String refusal = forwarders.isEmpty() ? NOT_ALLOWED : null;
-        String text = refusal == null ? requestText(email) : null;
+        // ACCESS-51: not an admin here, or an admin who can't open this location: flagged as suspicious, never answered.
+        if (forwarders.isEmpty() || !KvellLocations.openTo(forwarders).contains(here)) {
+            flagSuspicious(sender);
+            result.success = true;
+            return result;
+        }
+        String refusal = null;
+        String text = requestText(email);
         if (refusal == null && String.isBlank(text)) {
             refusal = NO_TEXT;
         } else if (refusal == null && text.length() > MAX_TEXT) {
@@ -86,15 +116,9 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                Set<Id> theirs = KvellLocations.openTo(forwarders);
-                Id here = new AsForwarder().locationFor(theirs, text);
-                if (here == null) {
-                    refusal = !theirs.isEmpty() ? WHICH_LOCATION : KvellLocations.any() ? NONE_OPEN : NO_CENTER;
-                } else {
-                    Database.insert(new Kvell_Request__c(
-                        Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
-                    ), AccessLevel.USER_MODE);
-                }
+                Database.insert(new Kvell_Request__c(
+                    Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
+                ), AccessLevel.USER_MODE);
             } catch (Exception e) {
                 refusal = NOT_SAVED;
             }
@@ -106,46 +130,44 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
-     * The location the email is for, among those the person forwarding it can open; null when they can
-     * open none, or there is no telling which, so nothing is saved. Without sharing, because the
-     * choice is the forwarder's, never the user's this runs as: that user's own access only decides,
-     * after, whether the request can be saved.
+     * ACCESS-51: one support-log line that suspicious mail came, with the sender's address (cut to 254) so an
+     * admin can tell a coworker on the wrong account from a stranger; never its subject, text or attachments,
+     * nor the location's own address. At most SUSPICIOUS_PER_HOUR an hour.
      */
-    private without sharing class AsForwarder {
-        Id locationFor(Set<Id> theirs, String text) {
-            if (theirs.size() < 2) return theirs.isEmpty() ? null : new List<Id>(theirs)[0];
-            // Its own "From:" lines first, as the Time off screen reads them, then a teacher's whole name anywhere.
-            Set<String> addresses = new Set<String>();
-            for (String line : text.split('\n')) {
-                if (!line.trim().toLowerCase().startsWith('from:')) continue;
-                Matcher m = ADDRESS.matcher(line);
-                while (m.find()) addresses.add(m.group());
-            }
-            Set<Id> byAddress = new Set<Id>();
-            Set<Id> byName = new Set<Id>();
-            for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true AND (Inactive_From__c = null OR Inactive_From__c > TODAY) AND Center__c IN :theirs WITH SYSTEM_MODE]) {
-                for (String a : addresses) if (a.equalsIgnoreCase(t.Email__c)) byAddress.add(t.Center__c);
-                if (named(text, t.Name)) byName.add(t.Center__c);
-            }
-            Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
-            return matched.size() == 1 ? new List<Id>(matched)[0] : null;
+    private static void flagSuspicious(String sender) {
+        String who = String.isBlank(sender) ? '(none given)' : KvellText.clip(sender.trim(), 254);
+        KvellAnswers.supportLine(SUSPICIOUS_WHERE, SUSPICIOUS + who, SUSPICIOUS_PER_HOUR);
+    }
+
+    /**
+     * ACCESS-50 (D242): the locations whose own Kvell address this is (compared without case), at most two:
+     * one is the location the mail is for; none, or two, and it is dropped. Without sharing: which address
+     * is whose is a check, never shown, whatever the user this runs as can see.
+     */
+    private without sharing class ByAddress {
+        List<Id> locations(String address) {
+            List<Id> ids = new List<Id>();
+            if (String.isBlank(address)) return ids;
+            String wanted = address.trim();
+            for (Kvell_Center__c c : [SELECT Id FROM Kvell_Center__c WHERE Kvell_Email__c = :wanted WITH SYSTEM_MODE LIMIT 2]) ids.add(c.Id);
+            return ids;
         }
     }
 
     /**
      * LEAVE-82: a teacher's own email, matched by address (compared without case) to exactly one active
-     * teacher among every location's; saved only when that teacher's location takes teachers' mail and they
-     * haven't reached the day's limit. Without sharing to find the teacher, never shown; saved as the user
+     * teacher among every location's; saved only when that teacher is at the location whose address it came
+     * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Without sharing to find the teacher, never shown; saved as the user
      * the address runs as (user mode, ACCESS-5).
      */
     @TestVisible
     private without sharing class AsTeacher {
-        /** Whether any location takes teachers' own mail. */
-        Boolean taken() {
-            return [SELECT COUNT() FROM Kvell_Center__c WHERE Teachers_Email__c = true WITH SYSTEM_MODE] > 0;
+        /** Whether this location takes teachers' own mail. */
+        Boolean taken(Id here) {
+            return [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :here AND Teachers_Email__c = true WITH SYSTEM_MODE] > 0;
         }
 
-        void save(String sender, String text) {
+        void save(String sender, String text, Id here) {
             if (String.isBlank(sender) || String.isBlank(text)) return;
             String address = sender.trim();
             List<Kvell_Teacher__c> found = [
@@ -153,7 +175,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
                 WHERE Email__c = :address AND Active__c = true AND (Inactive_From__c = null OR Inactive_From__c > TODAY)
                 WITH SYSTEM_MODE LIMIT 2
             ];
-            if (found.size() != 1 || found[0].Center__r.Teachers_Email__c != true) return;
+            if (found.size() != 1 || found[0].Center__c != here || found[0].Center__r.Teachers_Email__c != true) return;
             Kvell_Teacher__c teacher = found[0];
             Integer today = [
                 SELECT COUNT() FROM Kvell_Request__c WHERE Teacher__c = :teacher.Id AND Source__c = 'Teacher email' AND CreatedDate = TODAY WITH SYSTEM_MODE
@@ -232,11 +254,6 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         return false;
     }
 
-    /** A whole name in the text ("Ana Li", never inside "Dana Lin"). */
-    private static Boolean named(String text, String name) {
-        return String.isNotBlank(name) && Pattern.compile('(?is)(^|.*\\W)' + Pattern.quote(name.trim()) + '(\\W.*|$)').matcher(text).matches();
-    }
-
     /**
      * The active Salesforce users holding Kvell Admin whose address sent it (compared without case):
      * none, and it isn't taken. KvellAccess answers, without sharing: who holds the set (ACCESS-1, ACCESS-25)
@@ -244,7 +261,20 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
      */
     @TestVisible
     private static Set<Id> admins(String address) {
-        return String.isBlank(address) ? new Set<Id>() : KvellAccess.holders(KvellAccess.ADMIN_SET, address.trim());
+        if (String.isBlank(address)) return new Set<Id>();
+        // Read once a transaction, so a run of mail costs no query per email.
+        if (adminsByEmail == null) adminsByEmail = KvellAccess.holdersByEmail(KvellAccess.ADMIN_SET);
+        Set<Id> found = adminsByEmail.get(address.trim().toLowerCase());
+        return found == null ? new Set<Id>() : found.clone();
+    }
+
+    /** The Kvell admins by email address, read once a transaction (admins). */
+    private static Map<String, Set<Id>> adminsByEmail;
+
+    /** Forgets the admins read, for a test that changes who holds Kvell Admin after mail was handled. */
+    @TestVisible
+    private static void forgetAdmins() {
+        adminsByEmail = null;
     }
 
     /**
