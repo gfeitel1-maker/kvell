@@ -1,10 +1,14 @@
 <template>
-    <!-- D195, D203 (R46): a shift switch, each person's hours set for this day only. D209 (SHOW-620): "Switch hours",
-         then each switch made that day, are pieces of Coverage's day line. -->
-    <template lwc:if={shown}>
-        <div class="switch-head" data-shift-switch>
-            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="switch-hours" aria-haspopup="dialog" aria-expanded={open} onclick={openForm}>Switch hours</button>
-        </div>
+    <!-- D195, D203 (R46): a shift switch, each person's hours set for this day only. D253 (SHOW-620): "Switch hours" is an
+         icon button in the board's corner (corner); the switches made that day, with Put back, and the form are pieces of
+         Coverage's day line. -->
+    <template lwc:if={showsButton}>
+        <button class="corner-button kv-focus" data-action="switch-hours" aria-label="Switch hours" title="Switch hours" aria-haspopup="dialog" onclick={askToOpen}>
+            <!-- Two arrows trading places, in the house's line icons (kvellNav's set: 16 by 16, strokes in the words' colour). -->
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={icon}></path></svg>
+        </button>
+    </template>
+    <template lwc:elseif={showsLine}>
         <div lwc:if={hasSwitches} class="switches" role="group" aria-label="Shift switches this day">
             <template for:each={switches} for:item="s">
                 <p key={s.key} class="switch-made" data-switch={s.key}>

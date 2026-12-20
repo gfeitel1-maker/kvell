@@ -17,6 +17,9 @@
  */
 .corner {
     grid-row: 1 / span 2;
+    /* D253: "Switch hours" sits centred in it, never a line of its own (SHOW-620). */
+    display: grid;
+    place-items: center;
 }
 
 .room-group {

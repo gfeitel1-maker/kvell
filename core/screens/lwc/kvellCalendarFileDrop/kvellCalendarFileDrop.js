@@ -8,6 +8,7 @@ import { nameList } from 'c/kvellCalendarRules';
 import { handOff } from 'c/kvellAutosave';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker';
+import { word } from 'c/kvellWords';
 /** @import { Id, DateText, TimeText } from 'kvell/types' */
 /** @import { Added, CalendarData, DayRecord, Edit, Kind } from 'c/kvellCalendarPlan' */
 /** @import { CalendarEvent } from 'c/kvellCalendarFile' */
@@ -496,7 +497,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
             notes: notes.map((text, i) => ({ key: `n${i}`, text })),
             days,
             addLabel: `Add ${plural(days, 'day', 'days')} to the calendar`,
-            askText: `Add ${plural(days, 'day', 'days')} for the whole center?`,
+            askText: `Add ${plural(days, 'day', 'days')} for the whole ${word('center', this.data?.words)}?`,
             yesLabel: `Add ${plural(days, 'day', 'days')}`,
             nothing: days === 0,
             // Said beside Add, so an unavailable Add always has its reason in view.
@@ -552,7 +553,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
             days,
             ready,
             addLabel: `Apply ${plural(n, 'change', 'changes')} to the calendar`,
-            askText: `${capital(andList(parts))} for the whole center?`,
+            askText: `${capital(andList(parts))} for the whole ${word('center', this.data?.words)}?`,
             yesLabel: `Apply ${plural(n, 'change', 'changes')}`,
             nothing: n === 0,
             needTime: needTime ? `${plural(needTime, 'row needs', 'rows need')} a time.` : n === 0 ? 'Nothing ticked to apply.' : ''

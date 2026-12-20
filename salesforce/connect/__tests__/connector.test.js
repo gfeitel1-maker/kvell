@@ -77,6 +77,12 @@ describe('API-3 API-4 reads are the screens\' own, and every answer names the ce
         expect(longDate('2026-12-24')).toBe('Thu, Dec 24, 2026');
     });
 
+    test('SETUP-191 every answer\'s heading says today at the center in its own word for itself', async () => {
+        const { org, call } = setup();
+        org.records.centers[0].Words__c = '{"center":"co-op"}';
+        expect((await call('read_day', {})).text.split('\n')[0]).toBe('Maple Test Center · Mon, Dec 7, 2026 (today at the co-op)');
+    });
+
     test('a center Kvell can\'t read is said in Kvell\'s words, and a time zone it doesn\'t know falls back to the computer\'s', async () => {
         const { org, session, call } = setup();
         org.next = [];

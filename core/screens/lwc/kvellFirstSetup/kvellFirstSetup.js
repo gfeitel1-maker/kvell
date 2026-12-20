@@ -361,7 +361,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     get panelTitle() {
         const key = this.shownCard;
-        if (key === 'center') return 'Your center';
+        if (key === 'center') return `Your ${word('center', this.words)}`;
         if (key === 'rooms') return Word('rooms', this.words);
         if (key === 'teachers') return Word('teachers', this.words);
         return `${Word('usualSchedule', this.words)}s`;
@@ -444,14 +444,14 @@ export default class KvellFirstSetup extends LightningElement {
         const name = d.name.trim();
         const openTime = timeOf(d.openTime);
         const closeTime = timeOf(d.closeTime);
-        if (!name) errors.name = 'Give the center a name.';
+        if (!name) errors.name = `Give the ${word('center', this.words)} a name.`;
         if (!openTime) errors.openTime = 'Write when it opens.';
         else if (oneTimeWords(openTime)) errors.openTime = /** @type {string} */ (oneTimeWords(openTime));
         if (!closeTime) errors.closeTime = 'Write when it closes.';
         else if (oneTimeWords(closeTime)) errors.closeTime = /** @type {string} */ (oneTimeWords(closeTime));
         else if (openTime && checkTimes(openTime, closeTime)) errors.closeTime = 'Closing must be after opening.';
-        if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
-        if (!d.timeZone) errors.timeZone = "Choose the center's time zone.";
+        if (!d.openWeekdays.length) errors.openWeekdays = `Choose at least one day the ${word('center', this.words)} is open.`;
+        if (!d.timeZone) errors.timeZone = `Choose the ${word('center', this.words)}'s time zone.`;
         this.centerErrors = errors;
         if (Object.values(errors).some(Boolean)) {
             this.focusAfter = '.kv-error-summary';
@@ -460,7 +460,7 @@ export default class KvellFirstSetup extends LightningElement {
         const marked = setupDoneOf(this.source);
         const record = { name, openTime, closeTime, openWeekdays: d.openWeekdays, timeZone: d.timeZone, setupDone: [...new Set([...marked, 'center', STARTED])] };
         this.send({ type: 'saveRecord', kind: 'center', record: this.center.id ? { id: this.center.id, ...record } : record }, {
-            what: 'The center',
+            what: `The ${word('center', this.words)}`,
             label: `${name} saved.`,
             then: () => {
                 this.centerDraft = null;
@@ -765,7 +765,7 @@ export default class KvellFirstSetup extends LightningElement {
     get atHoursLine() {
         const n = atCenterHours(this.source ?? {}, this.today);
         const c = this.center;
-        return n ? `${n} at the center's hours, ${clock(c.openTime)} to ${clock(c.closeTime)}` : '';
+        return n ? `${n} at the ${word('center', this.words)}'s hours, ${clock(c.openTime)} to ${clock(c.closeTime)}` : '';
     }
 
     /** Substitutes and admins need no usual week (TEACH-52, TEACH-61): said once. */
@@ -830,7 +830,7 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     get importWaits() {
-        return !this.center.id ? 'Add your center first; then the file can be saved.' : '';
+        return !this.center.id ? `Add your ${word('center', this.words)} first; then the file can be saved.` : '';
     }
 
     /**

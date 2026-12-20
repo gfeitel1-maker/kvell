@@ -1225,7 +1225,7 @@ function weeksOfRow(ctx, r) {
     if (!t) return [];
     const cycle = cycleWeeks(ctx.data.center);
     if (cycle <= 1) {
-        problem(r.section, r.row, `Weeks ("${t}") are read only when schedules repeat over several weeks. Choose how many in Setup, The center, then import again. The row was left out.`);
+        problem(r.section, r.row, `Weeks ("${t}") are read only when schedules repeat over several weeks. Choose how many in Setup, Your ${Word('center', ctx.words)}, then import again. The row was left out.`);
         return null;
     }
     const parts = t.split(/\s*(?:,|;|&|\band\b|\s)\s*/i).map((x) => x.replace(/^weeks?\s*/i, '').trim()).filter(Boolean);
@@ -1391,7 +1391,7 @@ function planBlocks(ctx, sources, rosterSources = []) {
         const inFile = (b) => list.some((x) => sameBlock(x.block, heldBlock(b)));
         const fresh = list.filter((x) => !held.some((b) => sameBlock(x.block, heldBlock(b))));
         /** @type {(x: Wanted) => string} */
-        const hoursSaid = (x) => (x.source === 'room' ? ` (the ${ctx.w('room')}'s hours)` : x.source === 'center' ? " (the center's hours)" : '');
+        const hoursSaid = (x) => (x.source === 'room' ? ` (the ${ctx.w('room')}'s hours)` : x.source === 'center' ? ` (the ${ctx.w('center')}'s hours)` : '');
         /** @type {(x: Wanted) => string} */
         const said = (x) => `${KIND_SAID(ctx, x.block.kind, roomName(x.block.room))} ${clock(x.block.start)} to ${clock(x.block.end)}${hoursSaid(x)}${repeatWords(x.block, today)}`;
         byRow(list.filter((y) => !fresh.includes(y)), (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}, ${said(x)}` }));
@@ -1534,7 +1534,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
         if (!given) continue;
         const own = item.room.hours.open || item.room.hours.close;
         const hours = { start: hhmm(item.room.hours.open || center.openTime), end: hhmm(item.room.hours.close || center.closeTime) };
-        const whose = own ? `the ${room}` : 'the center';
+        const whose = own ? `the ${room}` : `the ${ctx.w('center')}`;
         /** @type {Candidate[]} */
         const mine = [];
         let refused = false;
@@ -1572,7 +1572,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
         if (outside) problem(r.section, r.row, `${clock(outside.start)} to ${clock(outside.end)} is outside ${whose}'s hours (${clock(hours.start)} to ${clock(hours.end)}). It's placed; Kvell will show it as outside opening hours.`);
         // IMPORT-38: said once, one way: what is saved for a closed day places nobody until the center opens then.
         const closed = [...new Set(mine.map((x) => x.weekday))].filter((d) => d !== null && !open.includes(d));
-        if (closed.length) problem(r.section, r.row, `the center is closed on ${daysPhrase(closed)}, so it is saved in their usual week and counts only if the center opens on ${closed.length === 1 ? 'that day' : 'those days'}.`);
+        if (closed.length) problem(r.section, r.row, `the ${ctx.w('center')} is closed on ${daysPhrase(closed)}, so it is saved in their usual week and counts only if the ${ctx.w('center')} opens on ${closed.length === 1 ? 'that day' : 'those days'}.`);
         candidates.set(nameKey(teacher.name), [...(candidates.get(nameKey(teacher.name)) ?? []), ...mine]);
     }
     // Rows of one teacher that would put them in two places at once, on the roster or against the usual
@@ -1649,10 +1649,10 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
                     const sources = new Set(pairs.flat().filter((y) => y.item === x).map((y) => y.source));
                     /** @type {string[]} */
                     const parts = [];
-                    if (x.daysFrom === 'open') parts.push('every day the center is open');
+                    if (x.daysFrom === 'open') parts.push(`every day the ${ctx.w('center')} is open`);
                     if (sources.has('kvell')) parts.push(`the times Kvell holds for them in ${x.roomSaid}`);
                     if (sources.has('room')) parts.push(`the ${room}'s hours`);
-                    if (sources.has('center')) parts.push("the center's hours");
+                    if (sources.has('center')) parts.push(`the ${ctx.w('center')}'s hours`);
                     if (parts.length) tookBy.set(andList(parts), [...(tookBy.get(andList(parts)) ?? []), x]);
                 });
             const took = [...tookBy].map(([what, xs]) => `${said(xs)} took ${what}`);
@@ -1687,7 +1687,7 @@ function placeRoster(ctx, source, items, place, heldOf, wanted) {
     if (noHours.length) {
         source.section.problems.push({
             row: noHours[0],
-            text: `${noHours.length === 1 ? 'Row' : 'Rows'} ${noHours.join(', ')}: no times, and the center has no opening and closing times yet, so ${noHours.length === 1 ? 'this row places' : 'these rows place'} nobody. Write the Starts and Ends, or add the center's hours in Setup and import the file again.`
+            text: `${noHours.length === 1 ? 'Row' : 'Rows'} ${noHours.join(', ')}: no times, and the ${ctx.w('center')} has no opening and closing times yet, so ${noHours.length === 1 ? 'this row places' : 'these rows place'} nobody. Write the Starts and Ends, or add the ${ctx.w('center')}'s hours in Setup and import the file again.`
         });
     }
 }

@@ -460,6 +460,12 @@ describe('Kvell app shell, home', () => {
         expect(needed.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
     });
 
+    test('SETUP-191 the list of screens labels the center\'s own screens with its word for itself', async () => {
+        const el = await render({ ...smallCenter(), words: { center: 'co-op' } });
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.separator).label).toBe('Co-op');
+    });
+
     test('SHOW-21 SHOW-601 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = await render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
@@ -776,8 +782,11 @@ describe('Kvell app shell, home', () => {
         home().shadowRoot.querySelector('[data-panel="sheet"] [data-action="close"]').click();
         await flush();
         expect([home().shadowRoot.querySelector('[data-panel="sheet"]'), Boolean(el.shadowRoot.querySelector('.side').inert)]).toEqual([null, false]);
-        // Time off's count opens Time off on its absences.
+        // D256: Time off's count opens who is out over This week; its "Open Absences" opens Time off on its absences.
         home().shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        expect([el.shadowRoot.querySelector('.title').textContent, home().shadowRoot.querySelector('[data-panel="sheet"]').dataset.sheet]).toEqual(['This week', 'out']);
+        home().shadowRoot.querySelector('[data-panel="sheet"] [data-action="time-off"]').click();
         await flush();
         const timeOff = el.shadowRoot.querySelector('c-kvell-leave');
         expect([el.shadowRoot.querySelector('.title').textContent, timeOff.shadowRoot.querySelector('[role="tab"][aria-selected="true"]').dataset.tab]).toEqual(['Time off', 'absences']);
@@ -800,7 +809,7 @@ describe('Kvell app shell, home', () => {
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
         // Coverage counts rooms (D83): a room under at several times is one, as This week's rooms short show them.
-        const rooms = home.querySelectorAll('.room.kv-mark-under').length;
+        const rooms = home.querySelectorAll('.room').length;
         expect(rooms).toBeGreaterThan(0);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
@@ -920,7 +929,7 @@ describe('Kvell app shell, home', () => {
         document.body.appendChild(el);
         await flush();
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const rooms = home.querySelectorAll('.room.kv-mark-under').length;
+        const rooms = home.querySelectorAll('.room').length;
         const item = el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'day');
         expect(rooms).toBeGreaterThan(0);
         expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
@@ -1628,5 +1637,15 @@ describe('R5 a leaver on the days before they stopped (D153)', () => {
         const el = await renderDay(data);
         // The search finds active ones only: as of today, Ben is not.
         expect(el.shadowRoot.querySelector('c-kvell-search.search').teachers.find((t) => t.id === 't-ben').active).toBe(false);
+    });
+});
+
+describe('SHOW-295 D257 the week of the cycle in Coverage\'s top bar', () => {
+    test('SHOW-295 drawn only where schedules repeat, so no empty piece takes a gap beside the date; never on the Month', async () => {
+        const plain = await renderDay(smallCenter());
+        expect(plain.shadowRoot.querySelector('c-kvell-cycle-week')).toBeNull();
+        const base = smallCenter();
+        const cycled = await renderDay({ ...base, center: { ...base.center, id: 'ctr', cycleWeeks: 2, weekMarks: [{ date: MONDAY, week: 1 }] } });
+        expect(cycled.shadowRoot.querySelectorAll('c-kvell-cycle-week').length).toBeGreaterThan(0);
     });
 });

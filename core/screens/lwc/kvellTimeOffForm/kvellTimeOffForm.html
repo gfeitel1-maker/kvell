@@ -5,7 +5,7 @@
             <div class="intro">
                 <h1 id="form-title" class="title kv-focus" tabindex="-1">{heading}</h1>
                 <p lwc:if={sent} class="lead">It isn't approved until the office confirms.</p>
-                <p lwc:else class="lead">Your request goes to your center's office.</p>
+                <p lwc:else class="lead">{leadText}</p>
             </div>
             <template lwc:if={sent}>
                 <div class="kv-actions">
@@ -19,7 +19,7 @@
                         <span>Your email (required)</span>
                         <input class="kv-input" type="email" autocomplete="email" data-field="email" data-error-for="email"
                             value={form.email} aria-required="true" aria-invalid={emailInvalid} aria-describedby="email-hint email-error" onchange={edit} />
-                        <span id="email-hint" class="kv-label">The one your center has on file</span>
+                        <span id="email-hint" class="kv-label">{emailHint}</span>
                         <span lwc:if={errors.email} id="email-error" data-error="email" class="kv-error">{errors.email}</span>
                     </label>
 

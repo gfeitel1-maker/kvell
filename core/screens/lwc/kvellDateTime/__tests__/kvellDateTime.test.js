@@ -1,4 +1,4 @@
-import { readTime, readDate, clock, shortDate, shortDateYear, longDate, fullDate, monthDay, monthYear, weekdayName, weekLabel, isDate, timeWords, oneTimeWords, localToday } from 'c/kvellDateTime';
+import { readTime, readDate, clock, clockSpan, shortDate, shortDateYear, longDate, fullDate, monthDay, monthYear, weekdayName, weekLabel, isDate, timeWords, oneTimeWords, localToday } from 'c/kvellDateTime';
 import * as plain from 'c/kvellDateTime';
 import { encode, decode } from 'c/kvellEngine';
 import fs from 'fs';
@@ -87,6 +87,13 @@ describe('SETUP-77 times and dates shown one way', () => {
         ['24:00', '12:00 AM'], [450, '7:30 AM'], [1440, '12:00 AM'], ['', ''], [undefined, ''], ['soon', ''], [-5, ''], [7.5, '']
     ])('clock(%p) is %p', (time, shown) => {
         expect(clock(time)).toBe(shown);
+    });
+
+    test.each([
+        ['08:00', '09:00', '8–9 AM'], ['08:30', '09:00', '8:30–9 AM'], ['11:00', '13:00', '11 AM–1 PM'], ['15:00', '16:15', '3–4:15 PM'],
+        ['07:00', '18:00', '7 AM–6 PM'], ['', '09:00', ''], ['08:00', 'soon', '']
+    ])('SHOW-211 clockSpan(%p, %p) is %p, a stretch written short as Coverage\'s Week lists it (D251)', (start, end, shown) => {
+        expect(clockSpan(start, end)).toBe(shown);
     });
 
     test('date labels, with the year only when it is not this year where today is given (U11)', () => {

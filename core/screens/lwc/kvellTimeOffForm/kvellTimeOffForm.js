@@ -155,6 +155,14 @@ export default class KvellTimeOffForm extends LightningElement {
         return this.sent ? 'Thanks, your request was sent.' : `Ask for ${word('timeOff', this.words)}`;
     }
 
+    get leadText() {
+        return `Your request goes to your ${word('center', this.words)}'s office.`;
+    }
+
+    get emailHint() {
+        return `The one your ${word('center', this.words)} has on file`;
+    }
+
     get againLabel() {
         return `Ask for more ${word('timeOff', this.words)}`;
     }

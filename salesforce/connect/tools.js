@@ -34,8 +34,9 @@ const nameOf = (records, id) => (records ?? []).find((r) => r.id === id)?.name?.
 
 /** API-4: every answer starts with the center and the date it is about, on the center's clock. */
 function heading(session, date) {
-    const name = session.data?.center?.name?.trim() || 'The center';
-    return `${name} · ${fullDate(date)}${date === session.today() ? ' (today at the center)' : ''}`;
+    const center = word('center', session.data?.words);
+    const name = session.data?.center?.name?.trim() || `The ${center}`;
+    return `${name} · ${fullDate(date)}${date === session.today() ? ` (today at the ${center})` : ''}`;
 }
 
 // ---------- inputs ----------
@@ -352,7 +353,7 @@ async function recordAbsence(session, args, ctx) {
     if (args.reason) {
         const reasons = (data.center.absenceReasons ?? []).map((r) => r.trim()).filter(Boolean);
         reason = reasons.find((r) => norm(r) === norm(args.reason)) ?? null;
-        if (!reason) throw new Refusal(`"${String(args.reason).trim()}" isn't one of the center's ${word('reasons', words)}. ${reasons.length ? `They are: ${reasons.join(', ')}.` : `The center has none set up; leave it out.`}`);
+        if (!reason) throw new Refusal(`"${String(args.reason).trim()}" isn't one of the ${word('center', words)}'s ${word('reasons', words)}. ${reasons.length ? `They are: ${reasons.join(', ')}.` : `The ${word('center', words)} has none set up; leave it out.`}`);
     }
     const record = { teacherId: teacher.id, date, start, end, reason };
     if (alreadyAbsent(data.absences, record, null, data)) {

@@ -80,6 +80,24 @@ describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOM
 });
 
 describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond the table', () => {
+    // Greg found it in the preview, which starts the door's clock part way through a second: unticking
+    // Active and ticking it again refused the second as "You changed Ana Example … since you opened it".
+    test('D93 TEACH-4 TEACH-59 HIST-3 a clock started part way through a second keeps whole seconds: the admin\'s own save, read again, never refuses their next', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, start: Date.UTC(2026, 11, 7, 14, 0, 0, 456) });
+        expect(door.now()).toBe('2026-12-07T14:00:00.000Z');
+        const active = (on) => ({ label: 'Changed Ana Example', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't1', name: 'Ana Example', fields: { Active__c: on } }] });
+        for (const on of [false, true, false, true]) {
+            const { now } = door.load(null, null, null);
+            expect(door.apply({ seen: now, ...active(on) })).toMatchObject({ ok: true });
+        }
+        expect(door.records.teachers.find((t) => t.Id === 't1').Active__c).toBe(true);
+        // Another admin's change since the read is still refused, in their name.
+        const { now: seen } = door.load(null, null, null);
+        expect(door.apply({ seen: door.now(), label: 'Changed Ana Example', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't1', name: 'Ana Example', fields: { Mobile__c: '555-0100' } }] }, { by: 'u2' })).toMatchObject({ ok: true });
+        expect(door.apply({ seen, ...active(false) })).toEqual({ ok: false, kind: 'changed', message: 'Jordan changed Ana Example at 9:00 AM since you opened it. Nothing was saved.' });
+        expect(door.records.teachers.find((t) => t.Id === 't1').Active__c).toBe(true);
+    });
+
     // Rust-plan follow-up 14 (D174, R39): an absence with one time counts as the shift it falls in, which
     // the screen works out from the rules; the door only knows it was recorded since, so it says that.
     test.each([

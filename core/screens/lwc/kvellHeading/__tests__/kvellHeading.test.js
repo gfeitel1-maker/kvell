@@ -40,6 +40,17 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         expect(render({ heading: 'Teachers' }).shadowRoot.querySelector('.line').className).toBe('line line_empty');
     });
 
+    test('SHOW-134 SHOW-291 D194 a refusal has the warning\'s look, apart from any other note, with no tick; Undo stays for what saved', async () => {
+        const el = render({ note: 'Importing 3 of 40…', refusal: 'Not saved: No.', undoShown: true, undoDisabled: 'false', undoTitle: 'Undo: Added a cover' });
+        const line = $(el, '.line [data-note="frame"]');
+        expect([line.textContent, line.classList.contains('kv-warning'), $(el, '.line .refusal.kv-warning').textContent, $(el, '.line .kv-icon_tick'), Boolean($(el, '.line [data-action="undo"]'))])
+            .toEqual(['Importing 3 of 40… Not saved: No.', false, ' Not saved: No.', null, true]);
+        el.refusal = '';
+        el.note = 'Added a cover. Saved.';
+        await flush();
+        expect([$(el, '.line .refusal'), Boolean($(el, '.line .kv-icon_tick'))]).toEqual([null, true]);
+    });
+
     test('D193 as Coverage\'s bar: the title with its views, the date in the middle, the search at the end, the day not said again', () => {
         const el = render({ heading: 'Coverage', day: 'Mon, Dec 7, 2026', bar: true });
         expect([$(el, 'section').className, $(el, '.day'), Boolean($(el, '.head-row slot[name="start"]')), Boolean($(el, '.middle slot:not([name])')), Boolean($(el, '.end c-kvell-search'))])

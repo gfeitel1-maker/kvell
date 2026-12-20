@@ -97,7 +97,7 @@ builder or agent only explains; the center's person does every step on their own
    It prints 64 letters and digits: the center's person keeps them where they keep passwords, since the
    steps below and the teachers' link need them. Kvell takes no key shorter than 32 characters, or with
    anything but letters, digits, `-` and `_`; with none, there is no form.
-A. **Turn the form on for each location that wants it.** In Kvell, Setup, The center: tick "Teachers
+A. **Turn the form on for each location that wants it.** In Kvell, Setup, Your Center: tick "Teachers
    can send requests on the form page", then Save. Until then that location's form says "The form
    isn't taking requests right now. Please contact the office." and saves nothing.
 B. **Let the form's two addresses past Access**, and nothing else. In the center's Cloudflare

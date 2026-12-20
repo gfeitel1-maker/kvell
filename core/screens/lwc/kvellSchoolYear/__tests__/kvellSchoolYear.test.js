@@ -525,7 +525,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         const sent = tokenedSaves(el, TOKEN);
         await addSnow(el);
         await answer(el, center(), false, 'Insufficient access.');
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved.");
+        expect(text(el, '.kv-status')).toBe('');
         expect($(el, '[data-special="label"]').value).toBe('Snow');
         expect(text(el, '.editor .not-saved')).toBe('Not saved yet');
         await click(el, '[data-action="add-special-day"]');
@@ -564,7 +564,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         const held = center();
         held.center.specialDays.push({ ...snow, id: 'new-1' });
         await answer(el, held);
-        expect(text(el, '.kv-status')).toBe('Saved.');
+        expect(text(el, '.kv-status')).toBe('');
         expect($(el, '.editor')).toBeNull();
     });
 

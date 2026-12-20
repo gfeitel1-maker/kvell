@@ -12,7 +12,7 @@ import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { timeProblem } from 'c/kvellCalendarRules';
 import { isDate, checkTimes } from 'c/kvellDateTime';
 import { PAY_PERIOD_NAMES, payPeriodOf } from 'c/kvellHours';
-import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, lineWords, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, inSlot, withAway } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, merge, aboutFor, outcomeUnknown } from 'c/kvellSaveTracker';
@@ -32,8 +32,8 @@ const FORM_WORDS_LENGTH = 255; // the center's Form_Words__c is Text(255)
 const CONTACT_LENGTH = 255; // the center's Center_Contact__c is Text(255)
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
-// one would change nothing.
-const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
+// one would change nothing. No screen says more than one center (D265); its plural is made from the word.
+const UNUSED_WORDS = ['timeOff', 'request', 'requests', 'centers'];
 const LOCATION_WORDS = ['location', 'locations'];
 // Object.keys gives DEFAULT_WORDS's own keys, each a word of Kvell's (the cast).
 const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter((k) => !UNUSED_WORDS.includes(k));
@@ -42,6 +42,7 @@ const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter
 // Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
 /** @type {Readonly<Record<string, string>>} */
 const WORD_HINTS = {
+    center: 'what Kvell calls your whole organization, as in "the center is closed"',
     rooms: 'more than one',
     teachers: 'more than one',
     reasons: 'more than one',
@@ -366,7 +367,7 @@ export default class KvellSetup extends LightningElement {
      * @returns {string}
      */
     sectionLabel(key) {
-        return { center: 'The center', words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
+        return { center: `The ${word('center', this.words)}`, words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
     }
 
     /**
@@ -381,6 +382,21 @@ export default class KvellSetup extends LightningElement {
     }
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** The status line as shown: the answer to a save is the frame's to say, once (SHOW-134, D200). */
+    get statusShown() {
+        return lineWords(this.status, this.answerSaid);
+    }
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;
@@ -462,6 +478,14 @@ export default class KvellSetup extends LightningElement {
     // ---------- the list of sections ----------
 
     // The center's own plural, never one built from its word: "category" + "s" would read wrongly (U15).
+    get formOnHint() {
+        return `The page is online only where it has been set up for the ${word('center', this.words)}. Unticked, it takes no requests.`;
+    }
+
+    get wordsIntro() {
+        return `Use your ${word('center', this.words)}'s own words.`;
+    }
+
     get reasonsTitle() {
         return `${Word('absence', this.words)} ${word('reasons', this.words)}`;
     }
@@ -469,8 +493,9 @@ export default class KvellSetup extends LightningElement {
     /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
     get sections() {
         return [
-            // D266, D267: "Your Center", capitalized as every tab is.
-            { key: 'center', label: 'Your Center' },
+            // D265, D266, D267: the center's own word for itself, each word capitalized as every tab is ("Your Center",
+            // "Your Co-op").
+            { key: 'center', label: `Your ${word('center', this.words).split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}` },
             { key: 'words', label: 'Words' },
             // D263, D267: its tab named as the Time Off screen is, its full name read with it.
             { key: 'reasons', label: this.reasonsTitle, short: 'Time Off' },
@@ -1114,7 +1139,7 @@ export default class KvellSetup extends LightningElement {
         const name = d.name.trim();
         const typedZone = d.timeZone.trim();
         const timeZone = canonicalTimeZone(typedZone);
-        if (!name) errors.name = 'Give the center a name.';
+        if (!name) errors.name = `Give the ${word('center', this.words)} a name.`;
         else if (lengthOf(name) > NAME_MAX) errors.name = `Use ${NAME_MAX} characters or fewer.`;
         // Two of one name couldn't be told apart; one named so already never blocks the section.
         else if (!sameName(this.source?.center?.name, name) && this.isLocation(name)) errors.name = this.alreadyCalled(name);
@@ -1123,9 +1148,9 @@ export default class KvellSetup extends LightningElement {
         if (openProblem) errors.openTime = openProblem;
         if (closeProblem) errors.closeTime = closeProblem;
         if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
-        if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
+        if (!d.openWeekdays.length) errors.openWeekdays = `Choose at least one day the ${word('center', this.words)} is open.`;
         // Chosen from a list, so only a value the records already held can be wrong.
-        if (!typedZone) errors.timeZone = "Choose the center's time zone.";
+        if (!typedZone) errors.timeZone = `Choose the ${word('center', this.words)}'s time zone.`;
         // One the browser doesn't know, or a short form: a short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
         else if (!timeZone || (!typedZone.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = 'Choose a time zone from the list.';
@@ -1326,7 +1351,7 @@ export default class KvellSetup extends LightningElement {
      * @returns {Made | null}
      */
     needsCenter() {
-        return this.centerId ? null : { errors: { center: "Save the center's details first." }, record: null };
+        return this.centerId ? null : { errors: { centerFirst: `Save the ${word('center', this.words)}'s details first.` }, record: null };
     }
 
     /** @returns {Made} */

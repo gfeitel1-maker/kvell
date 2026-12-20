@@ -244,7 +244,7 @@ function dayColumn({ date, plan, unworkable = null, room, name, range, today, da
         openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} in Coverage`
     };
     // ACT-2: held, but the rules can't plan it: said so, never "Not loaded yet".
-    if (unworkable) return { ...base, needs: unworkableText(undefined, unworkable), segments: [], columnClass: 'column column_unloaded', note: unworkableShort(unworkable) };
+    if (unworkable) return { ...base, needs: unworkableText(undefined, unworkable, words), segments: [], columnClass: 'column column_unloaded', note: unworkableShort(unworkable) };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }

@@ -97,6 +97,19 @@
     max-width: var(--kv-side-width);
 }
 
+/*
+ * D257: what the middle holds (the date between its arrows, then any week of the cycle, SHOW-295) set apart by
+ * the house spacing, never touching, each centred on the row; short of room a control wraps whole, never squeezed.
+ */
+.heading_bar .middle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--kv-space-3) var(--kv-space-4);
+    min-width: 0;
+}
+
 /* A window too narrow for one line: the date moves under the title and the search, which share the first. */
 @media (max-width: 1179.98px) {
     .heading_bar {

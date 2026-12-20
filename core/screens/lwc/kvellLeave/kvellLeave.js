@@ -17,7 +17,7 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, SAVING, undid } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, lineWords, SAVED, SAVING, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, withActions, hearAway, failedAway, forgetFailed, moved } from 'c/kvellEditorSession';
 
 // Where new absences not saved wait when Record absence opened afresh over them (SHOW-134).
@@ -123,7 +123,7 @@ const ADDING = 'Adding the request…';
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token, `requestId` (a request to open on Requests), `teacherId`
- * (a teacher to choose in Record absence), `startTab` ('absences': open on Absences, D237) and `inPopup`
+ * (a teacher to choose in Record absence), `startTab` ('absences': open on Absences, D256; 'new': on the New requests, D252) and `inPopup`
  * (held in This week's Requests pop-up: the New list only, SHOW-643).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record, token },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
@@ -288,7 +288,8 @@ export default class KvellLeave extends LightningElement {
      */
     get note() {
         const text = this.session.status;
-        if (!text) return null;
+        // A plain "Saved." is the frame's to say, once, with Undo (SHOW-134, D200).
+        if (!text || text === SAVED) return null;
         return { text, date: text === this.noteSaid ? this.noteDay : null };
     }
     /** @param {Note | null} value */
@@ -534,6 +535,16 @@ export default class KvellLeave extends LightningElement {
     }
     /** @param {Answer | null | undefined} value */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the request's or absence's line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? [this.req?.status, this.rec?.status].find((w) => w && w !== SAVED && !lineWords(w, w)) ?? null : null;
+    }
+
+    /** What a refusal just answered put on a status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** @param {Answer | null | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         if (undid(value) && this.note?.text.startsWith('Saved: ')) this.note = null; // SHOW-134: an Undo makes "Saved: …" stale
         if (!value) return;
@@ -706,7 +717,7 @@ export default class KvellLeave extends LightningElement {
 
     /** @type {string | null | undefined} */
     _startTab;
-    /** D237: This week's Time off count opens on the absences (SHOW-632). */
+    /** D256: This week's Time off pop-up opens on the absences; D252: its Requests pop-up on the New requests (SHOW-643). */
     @api
     get startTab() {
         return this._startTab;
@@ -715,6 +726,7 @@ export default class KvellLeave extends LightningElement {
     set startTab(value) {
         this._startTab = value;
         if (value === 'absences') Object.assign(this, { section: 'absences', note: null });
+        else if (value === 'new') Object.assign(this, { section: 'requests', statusFilter: 'new', note: null });
     }
 
     /** A request opened by name from another screen (SHOW-110): chosen under the tab holding it, New for one not held yet (LEAVE-77). */
@@ -1188,7 +1200,7 @@ export default class KvellLeave extends LightningElement {
     get detail() {
         // Drawn only when showDetail: a request chosen, with its draft.
         const r = /** @type {LeaveRequest} */ (this.chosenRequest);
-        return requestDetail(r, /** @type {RequestDraft} */ (this.draft), this.requestCtx, {
+        const detail = requestDetail(r, /** @type {RequestDraft} */ (this.draft), this.requestCtx, {
             req: /** @type {Editor} */ (this.req),
             // A plan is worked out only for the request chosen, so it names it.
             plan: /** @type {(Plan & { id: Id }) | null} */ (this.plan),
@@ -1197,6 +1209,8 @@ export default class KvellLeave extends LightningElement {
             saving: this.acceptWaiting(r.id),
             separateDays: () => this.listsSeparateDays(r.text, this.readingDay(r))
         });
+        // The answer to a save is the frame's to say, once (SHOW-134, D200).
+        return { ...detail, status: lineWords(detail.status, this.answerSaid) };
     }
 
     /**
@@ -1888,7 +1902,9 @@ export default class KvellLeave extends LightningElement {
     }
 
     get formView() {
-        return recordFormView(this.form, this.rec, { reasons: this.reasons, words: this.words, teacher: this.comboSource('record'), editingId: this.editingId });
+        const view = recordFormView(this.form, this.rec, { reasons: this.reasons, words: this.words, teacher: this.comboSource('record'), editingId: this.editingId });
+        // The answer to a save is the frame's to say, once (SHOW-134, D200).
+        return { ...view, status: lineWords(view.status, this.answerSaid) };
     }
 
     /**

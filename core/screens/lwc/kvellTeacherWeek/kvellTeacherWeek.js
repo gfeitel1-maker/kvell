@@ -1297,7 +1297,7 @@ function problemText(p, data, words, roomsById) {
         return every ? `A block of their ${schedule} repeats every ${every} weeks, which Kvell no longer does, so it isn't counted. Change it to every week or chosen dates in ${Word('teachers', words)}.` : null;
     }
     // R45 (D197): a block in a week the center's cycle doesn't have counts on no day until it is changed.
-    if (p.kind === 'badWeeks') return `A block of their ${schedule} is in a week the center's schedules don't have, so it isn't counted. Change its weeks in ${Word('teachers', words)}.`;
+    if (p.kind === 'badWeeks') return `A block of their ${schedule} is in a week the ${word('center', words)}'s schedules don't have, so it isn't counted. Change its weeks in ${Word('teachers', words)}.`;
     // R44 (D195): a cover during one of their meetings puts them in two places.
     if (p.kind === 'coverOverMeeting') {
         const name = (data.meetings ?? []).find((m) => m.id === p.meetingId)?.name?.trim();
@@ -1434,7 +1434,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             Object.assign(column.segments[0], { said: sentence, title: sentence });
         }
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
-        else if (day.state === 'unworkable') whole('unworkable', unworkableText(undefined, day.held));
+        else if (day.state === 'unworkable') whole('unworkable', unworkableText(undefined, day.held, words));
         else {
             // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
             // An open day has its hours (the casts).

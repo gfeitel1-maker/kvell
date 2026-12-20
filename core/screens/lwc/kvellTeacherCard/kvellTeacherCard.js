@@ -20,7 +20,7 @@ import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf }
 import { word, Word } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
-import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
@@ -241,7 +241,8 @@ export default class KvellTeacherCard extends LightningElement {
             teacherId: st ? this.state.chosenId : null,
             open: Boolean(st),
             title: this.view.editor?.title ?? '',
-            status: this.state.status,
+            // The answer to a save is the frame's to say, once (SHOW-134, D200).
+            status: lineWords(this.state.status, this.answerSaid),
             kept: keptKeys('teachers:').join('\n')
         };
         const told = JSON.stringify(detail);
@@ -344,7 +345,13 @@ export default class KvellTeacherCard extends LightningElement {
         else if (heard.away) this.answerClosed(settled, heard.change);
         else if (heard.slot === 'block') this.answerBlockSave(settled);
         else this.answerTeacher(settled);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value.ok === false ? this.state.status : null;
+        this.tell();
     }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
 
     /**
      * The teacher (or block) open under `key`, as the records hold it now, in its editor's shape.
@@ -1849,7 +1856,7 @@ function glanceView(data, teacherId, today, realToday, words, roomsById) {
             firstUnloaded = firstUnloaded ?? date;
             return { key: date, date, name, text: 'Loading…' };
         }
-        if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held) };
+        if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held, words) };
         const segments = held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? [];
         const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
         if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
@@ -1975,7 +1982,7 @@ function channelView(draft, center, words) {
     /** @type {(c: string) => string} */
     const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
     const channels = [
-        { key: 'default', value: '', label: `The center's default (${nameOf(fallback)})`, selected: !chosen },
+        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${nameOf(fallback)})`, selected: !chosen },
         ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
     ];
     if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
@@ -2078,7 +2085,7 @@ function scheduleView(state, words, rooms, roomsById) {
             // Why it can't is said as a warning (the drawn ⚠ and blue words), never by colour alone.
             dropNoteClass: `kv-label drop-note${target?.refused ? ' kv-warning' : ''}`,
             name: DAY_NAMES[day],
-            note: open.includes(day) ? '' : 'The center is closed on this day.',
+            note: open.includes(day) ? '' : `The ${word('center', words)} is closed on this day.`,
             blocks,
             items,
             hasItems: items.length > 0,
