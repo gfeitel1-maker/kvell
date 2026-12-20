@@ -41,7 +41,7 @@
  * - standInFor(data, date, teacherId): someone in an absent teacher's place, { allDay, covers,
  *   pieces, blockIds, options, shifts, byShift } (R38, R40), all but the first two worked out only when read;
  * - couldGoIn(data, date, placeId, start, end): who could go in to a gap, everyone with their facts (R41);
- * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualRoomBlocks, teachersAsOf, requestChecks (R47),
+ * - and for screens looking about a day: nextOpenDay, usualDay, usualHours, usualHoursOf (several teachers at once), usualRoomBlocks, teachersAsOf, requestChecks (R47),
  *   problemSubjects, programWhere, dayHours (R60, hours for payroll).
  * The small calls:
  * - an answer's: dayStatus(plan), the cover and stand-in lists in Assign cover's groups
@@ -317,6 +317,16 @@ function kept(data, question, rest, work) {
     return /** @type {T} */ (answers.get(key));
 }
 
+/**
+ * Whether an answer is kept for this data set, question and arguments.
+ * @param {Records | null | undefined} data
+ * @param {string} question
+ * @param {unknown[]} rest
+ */
+function isKept(data, question, rest) {
+    return data !== null && typeof data === 'object' && Boolean(keptByData.get(data)?.has(JSON.stringify([question, ...rest])));
+}
+
 // ---------- the large calls ----------
 
 /**
@@ -373,6 +383,26 @@ export function usualDay(data, date) {
  */
 export function usualHours(data, teacherId, date) {
     return kept(data, 'usualHours', [teacherId, date], () => frozen(/** @type {{ start: TimeText, end: TimeText } | null} */ (askAbout('usualHours', data, teacherId, date))));
+}
+
+/**
+ * R46 (D203): `usualHours` for each teacher named, in order, from one question (T8): the rules prepare the
+ * day once for all of them. Each answer is kept as `usualHours` keeps its own, so asking one after is free.
+ * @param {Records} data
+ * @param {readonly Id[]} teacherIds
+ * @param {DateText} date
+ * @returns {({ start: TimeText, end: TimeText } | null)[]}
+ */
+export function usualHoursOf(data, teacherIds, date) {
+    // Ids that aren't a list, or none, are the rules' to answer (refused, or the records checked).
+    // any: the rules' answer to a misshapen call is a refusal or an empty list, typed below as the list.
+    if (!Array.isArray(teacherIds) || !teacherIds.length) return /** @type {any} */ (askAbout('usualHoursOf', data, teacherIds, date));
+    const missing = teacherIds.filter((id) => !isKept(data, 'usualHours', [id, date]));
+    if (missing.length) {
+        const answers = /** @type {({ start: TimeText, end: TimeText } | null)[]} */ (askAbout('usualHoursOf', data, [...missing], date));
+        missing.forEach((id, i) => kept(data, 'usualHours', [id, date], () => frozen(answers[i])));
+    }
+    return teacherIds.map((id) => usualHours(data, id, date));
 }
 
 /**

@@ -88,7 +88,7 @@ impl Thrown {
 pub type Answer<T> = Result<T, Thrown>;
 
 /// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
-pub const QUESTIONS: [&str; 43] = [
+pub const QUESTIONS: [&str; 44] = [
     "planDay",
     "dayStatus",
     "problemSubjects",
@@ -132,6 +132,7 @@ pub const QUESTIONS: [&str; 43] = [
     "couldGoIn",
     "groupCouldGoIn",
     "dayHours",
+    "usualHoursOf",
 ];
 
 /// Asks the rules one question. `args` are its arguments in order (a missing one is `Value::Undefined`);
@@ -147,6 +148,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "nextOpenDay" => plan::next_open_day(&a, &b, order)?,
         "usualDay" => plan::usual_day(&a, &b, order)?,
         "usualHours" => plan::usual_hours(&a, &b, &c, order)?,
+        "usualHoursOf" => plan::usual_hours_of(&a, &b, &c, order)?,
         "requestChecks" => requests::request_checks(&a, &b, &c, order)?,
         "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
         "coverOptions" => cover::cover_options(&a, &b, &c, &d, &e, order)?,

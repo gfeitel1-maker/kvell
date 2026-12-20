@@ -14,7 +14,7 @@ public with sharing class KvellFile {
         'ageGroups' => new List<String>{ 'Kvell_Age_Group__c', 'Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c' },
         'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c' },
         'roomAgeGroups' => new List<String>{ 'Kvell_Room_Age_Group__c', 'Room__c, Age_Group__c' },
-        'teachers' => new List<String>{ 'Kvell_Teacher__c', 'Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c' },
+        'teachers' => new List<String>{ 'Kvell_Teacher__c', 'Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c' },
         'usualBlocks' => new List<String>{ 'Kvell_Usual_Block__c', 'Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c, Repeats__c, Dates__c, Weeks__c' },
         'absences' => new List<String>{ 'Kvell_Absence__c', 'Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c' },
         'covers' => new List<String>{ 'Kvell_Cover__c', 'Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c, Stands_In_For__c' },

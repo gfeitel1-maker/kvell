@@ -150,7 +150,7 @@ export const FIELD_LIMITS = (() => {
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
         teachers: {
             name: NAME, role: choice(['lead', 'assistant', 'float', 'substitute', 'admin']), active: YES_NO, inactiveFrom: DATE, qualifiedLead: YES_NO,
-            email: { kind: 'email', max: 80 }, mobile: text(40), preferredChannel: choice(CHANNELS)
+            email: { kind: 'email', max: 80 }, mobile: text(40), employeeNumber: text(40), preferredChannel: choice(CHANNELS)
         },
         requests: {
             source: choice(['email', 'paste', 'upload', 'form', 'teacherEmail']), kind: text(80), reason: text(80), status: choice(['new', 'accepted', 'setAside', 'replaced', 'notApproved']),

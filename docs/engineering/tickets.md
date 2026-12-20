@@ -89,7 +89,38 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 
 ### T3. Two people with the same name
 
-- **Issue:** 3.1. **Decision (planned):** the optional employee number, and the warning by name.
+- **Issue:** 3.1. The hours export named each person only by name, so two "Jordan Lee" rows couldn't be
+  told apart.
+- **Why it matters:** payroll matches people by number, not by name. A wrong match pays the wrong
+  person.
+- **Decision:** as answered on 2026-12-19. A teacher may have an optional employee number
+  (`Employee_Number__c`, text up to 40 characters, DATA-57). The center types it on the teacher's card,
+  under Role, which asks for it while the center works out hours for payroll, or while the teacher
+  already has one (TEACH-666). The Hours tab shows it in its own column while anyone has one. Both
+  sheets and the .csv carry it beside the name. Where two people with hours share a name (letter case
+  and spaces at either end aside) and either has no number, the Hours tab, both sheets and the .csv say
+  so by name. Kvell shows no system ids and makes up no code of its own.
+- **Files:** the new Salesforce field and its access in the Kvell Admin permission set, `KvellController`
+  and `KvellFile` (read with the teacher), the field contract `core/door/fields.json` and the rebuilt
+  `kvellDoor.wasm` (the record keeper of the Windows and Cloudflare parts), `kvellRecords`, `kvellFile`,
+  `kvell.d.ts`, `kvellTeacherCard`, `kvellHours`, `kvellPayrollHours`, `docs/data.md`, DATA-57,
+  TEACH-666, LEAVE-500, LEAVE-501, their tests, and `scripts/engineering/baseline.test.js` (3.1 now
+  pins the fix).
+- **Tests added:** DATA-57 read and written; a file with a number over 40 characters refused;
+  TEACH-666 asked only while payroll hours are on or one is held, saved trimmed, cleared, too long
+  refused; LEAVE-500 and LEAVE-501 numbers and the same-name warning in the sheets, the .csv and on
+  the Hours tab, with none when everyone is told apart.
+- **Regression results:** the Jest files touched pass locally (about 1,400 tests). The full suite,
+  Rust, the screen check and the Salesforce dry run are on the pull request.
+- **Performance effect:** none.
+- **Remaining risks:** the spreadsheet import doesn't read an employee number column yet, so a center
+  types numbers on each card. That would be a new import column, which is new product function. The
+  numbers are not checked for being unique: payroll may share one between two jobs, and Kvell judges
+  nothing about pay.
+  A number with leading zeros (`00123`) is text in the spreadsheet, but a program that opens the .csv
+  may drop the zeros; a payroll program reading it as text keeps them. The record keepers' side-by-side
+  comparison (`core/door/compare/twin.mjs`) doesn't try the new field yet: adding it changes that
+  comparison's random records, so it waits for its own change.
 
 ### T4. What counts as a lost break
 
@@ -170,6 +201,73 @@ Written as each phase starts:
   caught. The varied centers are well formed. Misshapen records stay the random
   comparison's job (`core/engine/compare`). Lost breaks got their invariants with T4 (D230): lost
   only with its minutes and what took it, never on a plain day.
+
+## Phase 5. Faster calculations
+
+### T8a. Everyone's usual hours from one question
+
+- **Issue:** the shift switch's list of who can switch hours asks each teacher's usual hours on the
+  day (R46). The rules prepared the whole center again for each teacher: 140 people meant 140
+  preparations, 237 ms on the large center the first time.
+- **Why it matters:** opening the shift switch on a larger center stalled the screen for a quarter of
+  a second, and a center with more people stalls longer, in step with its size.
+- **Decision:** a new question, `usualHoursOf(records, teacher ids, date)`, answers each teacher in
+  order from one preparation. A teacher plays no part in preparing the day, so each answer is the one
+  `usualHours` gives (the same function reads it). The screens' doorway (`kvellRules`) keeps each
+  answer as `usualHours` keeps its own, so asking one teacher afterwards costs nothing; the shift switch
+  asks once for everyone. Algorithm before caching: nothing new is kept.
+- **Files:** `core/engine/rules/src/plan.rs` (`usual_hours_of`), `lib.rs` (the question),
+  `scripts/coverCases/questions.js`, `kvellRules.js` (`usualHoursOf`), `kvellShiftSwitch.js`,
+  `core/preview/testRules.js`, the rebuilt `kvellRules.resource`, the shift switch cases, the random
+  comparison (`compare.mjs`, `recorded.json`), `invariants.test.js`, `benchmarks.md`.
+- **Tests added:** two recorded cases (`shiftSwitch.json`); an invariant on the eight varied centers,
+  six days each (a Wednesday a special day closes, though everyone has usual blocks, and a Saturday): everyone asked at once gets exactly what each gets asked
+  alone, in the order asked. The random comparison asks it 9,000 times.
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass. Before adding the new question's asks,
+  the comparison found the 43 existing questions' answers identical on all 3,000 centers; it was then
+  recorded again with the new asks, and the 43 existing questions' fingerprints in the new recording
+  match the old one center for center. The Jest files touched pass (1,089 tests).
+- **Performance effect:** every teacher's usual hours, cold: large 237 → 4.4 ms (54 times faster),
+  medium 105 → 3.1 ms, small 2.7 → 0.6 ms. The WebAssembly grows 1,802 bytes (0.4%). Memory unchanged.
+- **Remaining risks:** the recording was made again rather than updated, because the comparison
+  refuses to update one whose questions changed; the check above stands in for that. Hours for a pay
+  period are unchanged (T8b).
+
+### T8b. Hours for a pay period without the parts nobody reads
+
+- **Issue:** a day's hours (R60) worked the day out twice, as it stands and as it usually runs, and each
+  time built the whole plan the coverage screens show: every room's slots with their numbers written as
+  text, every teacher's segments, the problems sorted. Hours read none of it, only where each person is.
+  Separately, every question sorted the center's records by writing each one out as text and copying
+  those texts at every step of the sort. A native profile of the large center's day put the public plan
+  at over half of a day's hours, and the sort at over a third of what was left.
+- **Why it matters:** a pay period's hours took over half a second to open on the large center, and grow
+  with the center and the period.
+- **Decision:** two changes, neither changing any answer.
+  1. `analyse_whereabouts` (`plan.rs`) works the day out as far as where everyone is, for hours. Every
+     step that can refuse the records still runs, in the same order, including the check of rooms
+     marked fine that the public plan makes, so records refused before are refused the same way.
+  2. Records are sorted by id, and written out as text only when another record shares the id. The
+     order is the same: "id, a NUL, the record" is the ids' order and then the records' own, unless an
+     id holds a NUL, when the old way is kept. Long lists are merged by their places in the list, not
+     by copying items, with one copy of that code for every kind of list.
+- **Files:** `core/engine/rules/src/plan.rs` (`analyse_whereabouts`, `sort_records` and its test),
+  `hours.rs`, `sort.rs`, the rebuilt `kvellRules.resource`, `benchmarks.md`.
+- **Tests added:** `sort_records` against the order as first written, on ids alike, prefixes, numbers
+  beside text, missing ids, letters past ASCII and past the first 65,536, an id holding a NUL, and a
+  list past 64. The case files, the invariants and the random comparison stand guard on the rest.
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass. The random comparison finds no
+  difference in any answer of any of the 44 questions on its 3,000 centers, misshapen ones included.
+  The case files and the Jest files touched pass (1,923 tests). The record keeper shares the sort, so
+  `kvellDoor.wasm` is rebuilt too; its random twin run against memoryDoor finds no difference in 450
+  runs (21,288 calls), and its shared cases pass.
+- **Performance effect:** a pay period's hours, cold: large 551 → 215 ms, medium 348 → 144 ms, small
+  58 → 24 ms (about 2.5 times faster). Every other question gains from the sort: a day planned, large,
+  14.4 → 13.4 ms; the usual day 4.3 → 3.3 ms. The WebAssembly grows 3,716 bytes over T8a (440,958 in
+  all, 1.4% over the baseline). Memory unchanged within measurement.
+- **Remaining risks:** the day's usual run is still worked out apart from the day as it stands (two
+  analyses a date); deriving it from the first is not safe (meetings change the usual blocks). The
+  remaining time is in preparing the day and placing each teacher, which T7's typed records address.
 
 ## Phase 7. Shared cross-platform checks and documentation
 

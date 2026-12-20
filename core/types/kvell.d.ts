@@ -154,6 +154,8 @@ export interface Teacher {
     inactiveFrom?: DateText | null;
     email?: string;
     mobile?: string;
+    /** D230: the center's own employee or payroll number (Employee_Number__c; screens only: the hours export). */
+    employeeNumber?: string | null;
     /** The channel the teacher's messages go by (D29, R19; screens only). */
     preferredChannel?: string | null;
 }

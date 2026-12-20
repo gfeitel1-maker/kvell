@@ -1,5 +1,5 @@
 // R46 (D203): a shift switch gives each person new hours for the day. Every name is invented.
-import { planDay, usualHours, usualRoomBlocks } from 'kvell-test/testRules';
+import { planDay, usualHours, usualHoursOf, usualRoomBlocks } from 'kvell-test/testRules';
 import { smallCenter, MONDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
 
 // Ana opens in Toddlers, 7:00 to 3:00 with a break at 11:00; Dov closes in Pre-K, 10:00 to 6:00 with a break at 1:00.
@@ -32,6 +32,9 @@ describe('R46 a shift switch: each person\'s hours set for the day', () => {
         expect(usualHours(center(), 't-nobody', MONDAY)).toBeNull();
         // The usual hours stay the usual ones once switched.
         expect(usualHours(center(whole), 't-ana', MONDAY)).toEqual({ start: '07:00', end: '15:00' });
+        // Asked for several at once (T8): the same answers, in the order asked, from one question.
+        expect(usualHoursOf(center(), ['t-dov', 't-nobody', 't-ana'], MONDAY)).toEqual([{ start: '10:00', end: '18:00' }, null, { start: '07:00', end: '15:00' }]);
+        expect(usualHoursOf(center(), ['t-ana'], '2026-12-08')).toEqual([null]);
     });
 
     test('R46 R1 switched whole days: each works the other\'s hours in their own room, their break moved with them', () => {

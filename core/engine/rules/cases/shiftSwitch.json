@@ -1835,6 +1835,54 @@
    }
   },
   {
+   "name": "R46 a shift switch: each person's hours set for the day R46 a teacher's usual hours on a date run from their first usual block to their last; none on a day they have none or a closed one",
+   "rules": [
+    "R46"
+   ],
+   "ask": "usualHoursOf",
+   "with": [
+    {
+     "$center": "2cb55b60ad"
+    },
+    [
+     "t-dov",
+     "t-nobody",
+     "t-ana"
+    ],
+    "2026-12-07"
+   ],
+   "answer": [
+    {
+     "start": "10:00",
+     "end": "18:00"
+    },
+    null,
+    {
+     "start": "07:00",
+     "end": "15:00"
+    }
+   ]
+  },
+  {
+   "name": "R46 a shift switch: each person's hours set for the day R46 a teacher's usual hours on a date run from their first usual block to their last; none on a day they have none or a closed one",
+   "rules": [
+    "R46"
+   ],
+   "ask": "usualHoursOf",
+   "with": [
+    {
+     "$center": "2cb55b60ad"
+    },
+    [
+     "t-ana"
+    ],
+    "2026-12-08"
+   ],
+   "answer": [
+    null
+   ]
+  },
+  {
    "name": "R46 a shift switch: each person's hours set for the day R46 R1 switched whole days: each works the other's hours in their own room, their break moved with them",
    "rules": [
     "R46",

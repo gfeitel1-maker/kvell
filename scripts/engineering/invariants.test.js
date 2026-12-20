@@ -6,7 +6,7 @@
  * off, extra covers and meetings added on 5-minute marks. Every name is invented; the same seed gives
  * the same center.
  */
-import { dayHours, planDay } from 'c/kvellRules';
+import { dayHours, planDay, usualHours, usualHoursOf } from 'c/kvellRules';
 import { sizedCenter } from './centers';
 
 const DATES = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
@@ -181,6 +181,23 @@ describe('R60 a day\'s hours: what holds for any center (T5)', () => {
         const data = variedCenter(seed);
         const unname = (x) => x.replace(/^z-/, '');
         for (const date of DATES) expect(byTeacher(dayHours(renamed(data), date), unname)).toEqual(byTeacher(dayHours(data, date)));
+    });
+});
+
+describe('R46 usual hours: what holds for any center (T5, T8)', () => {
+    test.each(SEEDS)('R46 seed %i: everyone asked at once gets the answers each gets asked alone, in the order asked, a closed day too', (seed) => {
+        // Wednesday the 9th closed by a special day, though everyone has usual blocks then.
+        const records = () => {
+            const data = variedCenter(seed);
+            return { ...data, center: { ...data.center, specialDays: [{ id: 'sd-closed', date: '2026-12-09', label: 'Closed', closed: true }] } };
+        };
+        for (const date of [...DATES, '2026-12-12']) {
+            const ids = [...records().teachers.map((t) => t.id).reverse(), 't-nobody'];
+            // Each from its own copy of the records, so no answer kept for one is read for the other.
+            const alone = ids.map((id) => usualHours(records(), id, date));
+            expect(usualHoursOf(records(), ids, date)).toEqual(alone);
+            expect([date, alone.some(Boolean)]).toEqual([date, !['2026-12-09', '2026-12-12'].includes(date)]);
+        }
     });
 });
 
