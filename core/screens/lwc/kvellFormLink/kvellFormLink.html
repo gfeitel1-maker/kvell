@@ -1,0 +1,32 @@
+<template>
+    <!-- FORM-29 (D245, D269): the location's form link, while the form is turned on. -->
+    <div class="form-link" data-panel="form-link">
+        <p lwc:if={isLoading} class="kv-label" role="status">Getting the form's link…</p>
+        <p lwc:if={problem} class="kv-error" role="alert" data-problem tabindex="-1">{problem}</p>
+        <template lwc:if={isSet}>
+            <div class="kv-field link-field">
+                <label for="form-link">The form's link for teachers</label>
+                <div class="link-line">
+                    <input id="form-link" class="kv-input link" data-field="form-link" value={address} readonly aria-describedby="form-link-hint" />
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-link" onclick={copy}>Copy</button>
+                    <button class="kv-button kv-button_text kv-button_small kv-focus" data-action="new-link" aria-expanded={askingExpanded} aria-disabled={makingAria} onclick={askNew}>Make a new link</button>
+                </div>
+                <span id="form-link-hint" class="kv-label">Teachers open it to ask for time off, with no sign-in. Share it only with staff.</span>
+            </div>
+            <p class="kv-label status" role="status">{copied}{said}</p>
+            <!-- SHOW-181: asked in the shared question box, focus on its yes; Keep or Escape go back to the button. -->
+            <div lwc:if={asking} class="kv-ask new-link-ask" role="group" aria-label="Make a new link" onkeydown={askKey}>
+                <p>{question}</p>
+                <button class="kv-button kv-button_small kv-focus" data-action="new-link-yes" onclick={makeNew}>Make a new link</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="new-link-keep" onclick={keep}>Keep</button>
+            </div>
+        </template>
+        <template lwc:if={isNone}>
+            <p class="kv-label">{noLinkYet}</p>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="make-link" aria-disabled={makingAria} onclick={makeNew}>{makeLabel}</button>
+        </template>
+        <p lwc:if={isNoSite} class="kv-label" data-note="no-site">{noSite}</p>
+        <p lwc:if={elsewhere} class="kv-label" data-note="elsewhere">{elsewhere}</p>
+        <p lwc:if={note} class="kv-label" data-note="access">{note}</p>
+    </div>
+</template>

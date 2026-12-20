@@ -13,8 +13,50 @@ import { keptIn } from '../core/door/kept.js';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
-/** CLOUD-552 (D245): the form's key is a Worker secret, which no screen can read or change. */
-export const FORM_LINK_HERE = "The teacher form's link is replaced in Cloudflare settings (the KVELL_FORM_KEY secret), not in Kvell. Whoever looks after your Kvell can replace it.";
+/** CLOUD-551 (D241, D269): the shortest a location's form key may be, and the shape it must have. */
+export const FORM_KEY_MIN = 32;
+const FORM_KEY = /^[A-Za-z0-9_-]+$/;
+export const keyShaped = (key) => typeof key === 'string' && key.length >= FORM_KEY_MIN && FORM_KEY.test(key);
+
+/** CLOUD-552 (D269): said in Setup under the link, since only whoever runs this Kvell can do it. */
+export const PAST_ACCESS = 'Teachers can open the link only once whoever runs your Kvell on Cloudflare lets the form\'s address past Cloudflare Access (the put-kvell-on-cloudflare skill, "The teacher form", step B).';
+
+/** CLOUD-552: a new key, 32 random bytes from the Worker's crypto, written URL-safe (43 characters), as KvellFormLink makes one. */
+export function newFormKey() {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function digestOf(text) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+}
+
+/** CLOUD-551 (FORM-25): said in Cloudflare's log when two locations share a key, naming no key and no location. */
+export const SHARED_KEY = 'Kvell: two locations share a teacher form key, so neither takes requests. Make a new link for each in Setup.';
+
+/**
+ * CLOUD-551 (FORM-25): the location whose form key `given` is, among `keys` ({ location id: key }), or null.
+ * Each key is compared whole by its digest, in constant time (both hashed first, every byte compared, so
+ * neither length nor where it first differs shows in the time taken), and every location's is compared.
+ * A key two locations share opens neither, and the log says so in words that hold neither.
+ */
+export async function locationOfKey(given, keys, log = console.error) {
+    if (!keyShaped(given)) return null;
+    const mine = await digestOf(given);
+    const found = [];
+    for (const [location, key] of Object.entries(keys ?? {})) {
+        if (!keyShaped(key)) continue;
+        const theirs = await digestOf(key);
+        let differ = 0;
+        for (let i = 0; i < mine.length; i++) differ |= mine[i] ^ theirs[i];
+        if (differ === 0) found.push(location);
+    }
+    if (found.length > 1) {
+        log(SHARED_KEY);
+        return null;
+    }
+    return found[0] ?? null;
+}
 
 /** CLOUD-5: no email from here yet. An email is marked failed, saying how to send it; one copied is sent. */
 export const NO_EMAIL = "This Kvell can't send email yet. Open the message, choose Copy, send it your own way, then mark it as sent.";
@@ -74,6 +116,21 @@ function formStartsOff(name, params) {
     return { ...params, change: text ? JSON.stringify(change) : change };
 }
 
+/** The location a change removes (ACCESS-48), or null. */
+function removedLocation(name, params) {
+    if (name !== 'KvellController.applyChange') return null;
+    let change = params?.change;
+    if (typeof change === 'string') {
+        try {
+            change = JSON.parse(change);
+        } catch {
+            return null;
+        }
+    }
+    const step = Array.isArray(change?.steps) ? change.steps[0] : null;
+    return step?.op === 'removeLocation' && typeof step.id === 'string' ? step.id : null;
+}
+
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
@@ -90,6 +147,32 @@ export class Place {
         this.overseer = overseerTest(env);
         this.clock = clock;
         this.door = null;
+        this.keys = null; // each location's form key, read from what is kept (CLOUD-552)
+    }
+
+    /** CLOUD-552 (D269): each location's form key, kept beside the records, never in them: { location id: key }. */
+    formKeys() {
+        this.keys ??= this.kept.recall('formKeys') ?? {};
+        return this.keys;
+    }
+
+    /**
+     * CLOUD-552: the form's link for Setup (FORM-26, FORM-27), at this Kvell's own address (`origin`): read,
+     * or a new key made and kept before it is answered, so the old link stops at once. A key that can't be
+     * kept changes nothing.
+     */
+    formLinks(origin) {
+        const linkOf = (key) => (keyShaped(key) ? `${origin}/form/${key}` : null);
+        return {
+            note: PAST_ACCESS,
+            read: (location) => linkOf(this.formKeys()[location]),
+            replace: (location) => {
+                const next = { ...this.formKeys(), [location]: newFormKey() };
+                this.kept.remember('formKeys', next);
+                this.keys = next;
+                return linkOf(next[location]);
+            }
+        };
     }
 
     /** The door, from what is kept, when this place has none in memory (first call, or after a failed write). */
@@ -113,7 +196,7 @@ export class Place {
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
     }
 
-    async answer(name, params_, person) {
+    async answer(name, params_, person, origin = '') {
         const params = formStartsOff(name, params_);
         try {
             this.open(); // tried again on every call until it reads
@@ -123,7 +206,7 @@ export class Place {
         this.know(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLink: FORM_LINK_HERE });
+        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin) });
         let value;
         try {
             value = await host.call(name, params);
@@ -149,6 +232,8 @@ export class Place {
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
         }
+        const removed = removedLocation(name, params);
+        if (removed && value?.ok) this.dropKeyOf(removed);
         // CLOUD-550 (FORM-24): the teacher form is off until a location turns it on, so Setup shows it unticked
         // until then (on Salesforce, putting the page online is the center's own step, and the switch starts on).
         if (name === 'KvellController.loadCenter' && Array.isArray(value?.records?.centers)) {
@@ -159,9 +244,46 @@ export class Place {
     }
 
     /**
-     * CLOUD-550: one request from the teacher's time-off form, from no admin, answered by the one door
-     * (FORM-1 to FORM-24) and kept before it is said sent (CLOUD-2): { outcome, errors, message }.
+     * CLOUD-551: the location whose form key this is, or null. Read only here, by the form's own calls,
+     * which never answer it: the front is told only whether the key opens a form.
      */
+    async keyOpens(key) {
+        const location = await locationOfKey(key, this.formKeys());
+        if (!location) return null;
+        try {
+            this.open();
+        } catch {
+            return null; // nothing read, nothing opened
+        }
+        // A key left for a location that is gone opens nothing (CLOUD-552).
+        return this.door.records.centers.some((c) => c.Id === location) ? location : null;
+    }
+
+    /** CLOUD-552: a removed location's key goes with it, kept only once the removal is. */
+    dropKeyOf(location) {
+        const keys = this.formKeys();
+        if (!Object.hasOwn(keys, location)) return;
+        const next = Object.fromEntries(Object.entries(keys).filter(([id]) => id !== location));
+        try {
+            this.kept.remember('formKeys', next);
+            this.keys = next;
+        } catch {
+            // Not kept: keyOpens still opens nothing for a location that is gone.
+        }
+    }
+
+    /**
+     * CLOUD-550: one request from the teacher's time-off form, from no admin, answered by the one door
+     * (FORM-1 to FORM-24) at the location its key names (CLOUD-551), and kept before it is said sent
+     * (CLOUD-2): { outcome, errors, message }. A key that opens no location now (made new since the page
+     * opened) answers as a form not turned on (FORM-24).
+     */
+    async formAt(key, fields) {
+        const location = await this.keyOpens(key);
+        if (!location) return { outcome: 'closed', errors: {}, message: null };
+        return this.form({ ...fields, location });
+    }
+
     form(params) {
         try {
             this.open();
@@ -192,15 +314,20 @@ export class Place {
     }
 
     async fetch(request) {
-        // CLOUD-550: the form's one call, which names nobody and reaches nothing else.
-        if (new URL(request.url).pathname === '/form') {
+        // CLOUD-550, CLOUD-551: the form's calls, which name nobody and reach nothing else: whether a key opens a
+        // form (the page), and one request at the location its key names. Neither answers the location or a key.
+        const path = new URL(request.url).pathname;
+        if (path === '/formKey' || path === '/form') {
             try {
-                return answered({ ok: true, value: this.form(JSON.parse(await request.text())) });
+                const { key, fields } = JSON.parse(await request.text());
+                if (path === '/formKey') return answered({ ok: true, value: Boolean(await this.keyOpens(key)) });
+                return answered({ ok: true, value: await this.formAt(key, fields) });
             } catch {
                 return answered({ ok: false });
             }
         }
         const person = JSON.parse(decodeURIComponent(request.headers.get('X-Kvell-Person')));
+        const origin = request.headers.get('X-Kvell-Origin') ?? '';
         const name = new URL(request.url).pathname.slice(1);
         let params;
         try {
@@ -209,7 +336,7 @@ export class Place {
             return answered({ ok: false, error: { message: "That didn't go through. Please reload the page and try again." } });
         }
         try {
-            const value = await this.answer(name, params, person);
+            const value = await this.answer(name, params, person, origin);
             return answered({ ok: true, value: value ?? null });
         } catch (e) {
             return answered({ ok: false, error: { message: e.body?.message ?? 'Something went wrong. Please try again.' } });

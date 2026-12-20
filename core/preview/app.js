@@ -10,6 +10,9 @@
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 //
+// Setup's teacher form link (D269, FORM-30) works here and in the trial: the link is this page with #form=<key>,
+// which shows only the form while the key is one this page made; a request sent lands in Time off (previewForm.js).
+//
 // Built as the public trial site (D202, cloudflare/trial), TRIAL is true: the picker stays, and every
 // tool for builders (?screen=, ?form=, ?other=, the load time) is left out. Both say only that they are
 // a preview, in the page's title, with no line describing the center or what the preview is (D228).
@@ -29,6 +32,7 @@ import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
 import { TRIAL } from './trial';
+import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
@@ -74,11 +78,14 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, today: TODAY });
+// The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins.
+const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, overseers: [ME, FORM_BY], today: TODAY });
 const { door, saver } = center;
 const status = document.getElementById('status');
 const firstLocation = center.location();
-const history = () => [...center.history(), ...(center.location() === firstLocation ? earlier : [])];
+const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
+const history = () => [...center.history().map(named), ...(center.location() === firstLocation ? earlier : [])];
+const form = previewForm(door, { today: TODAY, base: () => `${window.location.origin}${window.location.pathname}${window.location.search}` });
 listen();
 
 /** Hands the frame its records, and answers its events. */
@@ -119,6 +126,14 @@ function listen() {
     });
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
+    });
+    // FORM-29, FORM-30: the location's form link, read or made new, as Salesforce's KvellFormLink answers.
+    app.addEventListener('needformlink', (e) => {
+        const here = center.location();
+        const link = form.link(here, e.detail?.make ?? null);
+        queueMicrotask(() => {
+            if (center.location() === here) app.formLink = link;
+        });
     });
     app.addEventListener('shown', (e) => {
         if (e.detail.screen !== 'locations') return;
@@ -186,6 +201,37 @@ if (!TRIAL && new URLSearchParams(location.search).has('form')) {
         });
     }
 }
+
+/**
+ * FORM-30: #form=<key>, a key this page made, shows only the teacher's form in Kvell's place, as a teacher sees it
+ * from the link; going back shows Kvell again, its records read again so Time off holds what was sent. Any other
+ * address shows Kvell, as a form's address with no key shows nothing of the form elsewhere (FORM-25).
+ */
+let formShown = null;
+function showForm() {
+    const key = keyIn(window.location.hash);
+    const holder = document.getElementById('app');
+    const wanted = key && form.opens(key) ? key : null;
+    if (formShown && formShown.dataset.key === wanted) return;
+    if (formShown) {
+        formShown.remove();
+        formShown = null;
+        for (const child of holder.children) child.hidden = false;
+        app.data = center.read();
+    }
+    if (!wanted) return;
+    formShown = document.createElement('div');
+    formShown.id = 'form';
+    formShown.dataset.key = wanted;
+    const page = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
+    page.today = TODAY;
+    page.sendRequest = async (request) => form.send(wanted, request);
+    formShown.append(page);
+    for (const child of holder.children) child.hidden = true;
+    holder.append(formShown);
+    window.scrollTo(0, 0);
+}
+if (!alone) window.addEventListener('hashchange', showForm);
 
 /** A picker beside the title, in the page's bar (D254, its look in core/build/page.css), that reloads the preview with another example center. */
 function showPicker(chosen) {

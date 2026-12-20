@@ -1,0 +1,34 @@
+@import 'c/kvellStyles';
+
+/* FORM-29: the form's link under its switch: the box takes the room, Copy and Make a new link beside it. */
+.form-link {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-2);
+    margin-top: var(--kv-space-2);
+}
+
+.form-link p {
+    margin: 0;
+}
+
+.link-field,
+.new-link-ask {
+    justify-self: stretch;
+}
+
+.link-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.link {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.status:empty {
+    display: none;
+}

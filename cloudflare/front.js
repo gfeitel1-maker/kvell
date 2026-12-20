@@ -3,11 +3,12 @@
  * Access signed in (signin.js), gives them Kvell's screens, and passes each call their screens make to
  * the place (place.js), with who is asking. Two addresses alone are answered before that, to anyone: the
  * teacher's time-off form (`/form/<key>`) and its one call (`/form/<key>/send`), which read no sign-in and
- * reach no admin's data (CLOUD-550). The key is the center's secret KVELL_FORM_KEY (D241, CLOUD-551):
- * without it the form's addresses are answered as any other unknown address. `/robots.txt` asks search
- * engines to list nothing.
+ * reach no admin's data (CLOUD-550). The key is a location's own, made and kept by Kvell (D241, D269,
+ * CLOUD-551, CLOUD-552), and the place alone says whether it opens a form: without one that does, the
+ * form's addresses are answered as any other unknown address. `/robots.txt` asks search engines to list nothing.
  */
 import { whoIs } from './signin.js';
+import { keyShaped } from './place.js';
 
 const LIMIT = 10 * 1024 * 1024; // a Kvell file's largest part comes in one call; the place has 128 MB to read it in
 const HEADERS = {
@@ -36,7 +37,8 @@ export async function personOf(email) {
 /** CLOUD-550: the most a form request may be (a note of 1000 characters, each escaped, is under 7 KB). */
 export const FORM_LIMIT = 16 * 1024;
 /** What the form sends, as KvellTimeOffForm.send takes it: nothing else reaches the place. */
-const FORM_FIELDS = ['email', 'kind', 'firstDay', 'lastDay', 'wholeDay', 'startTime', 'endTime', 'note', 'extra', 'elapsedMs', 'location'];
+// The location is never one of them: the place finds it from the key in the address (CLOUD-551).
+const FORM_FIELDS = ['email', 'kind', 'firstDay', 'lastDay', 'wholeDay', 'startTime', 'endTime', 'note', 'extra', 'elapsedMs'];
 const OUTCOMES = new Set(['sent', 'check', 'tooMany', 'full', 'closed', 'refused']);
 const ERROR_KEYS = ['email', 'kind', 'firstDay', 'lastDay', 'times', 'note'];
 
@@ -66,33 +68,22 @@ async function bodyUpTo(request, limit) {
     return new TextDecoder().decode(all);
 }
 
-/** CLOUD-551: the shortest a form key may be, and the shape it must have, or there is no form. */
-export const FORM_KEY_MIN = 32;
-const FORM_KEY = /^[A-Za-z0-9_-]+$/;
-
-async function digestOf(text) {
-    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-}
+const placeOf = (env) => env.KVELL.get(env.KVELL.idFromName('kvell'));
 
 /**
- * CLOUD-551 (D241): whether the key in the address is the center's, compared in constant time (both
- * hashed first, so neither its length nor where it first differs shows in the time taken). With no
- * key set, or one too short, nothing matches, so there is no form at all.
+ * CLOUD-551: the form's address it is, { kind: 'page' or 'send', key }, when its key opens a location's form
+ * (the place compares it, CLOUD-552); otherwise null. A path not shaped as a key never reaches the place.
  */
-export async function formKeyMatches(given, env) {
-    const key = String(env.KVELL_FORM_KEY ?? '');
-    if (key.length < FORM_KEY_MIN || !FORM_KEY.test(key) || typeof given !== 'string') return false;
-    const [a, b] = await Promise.all([digestOf(given), digestOf(key)]);
-    let differ = 0;
-    for (let i = 0; i < a.length; i++) differ |= a[i] ^ b[i];
-    return differ === 0;
-}
-
-/** CLOUD-551: the form's address it is, 'page' or 'send', with its key checked; otherwise null. */
 async function formAddress(pathname, env) {
     const m = /^\/form\/([^/]+)(\/send)?$/.exec(pathname);
-    if (!m || !(await formKeyMatches(m[1], env))) return null;
-    return m[2] ? 'send' : 'page';
+    if (!m || !keyShaped(m[1])) return null;
+    let got;
+    try {
+        got = await (await placeOf(env).fetch('https://kvell/formKey', { method: 'POST', body: JSON.stringify({ key: m[1] }) })).json();
+    } catch {
+        return null;
+    }
+    return got?.ok && got.value === true ? { kind: m[2] ? 'send' : 'page', key: m[1] } : null;
 }
 
 const ROBOTS = 'User-agent: *\nDisallow: /\n';
@@ -123,7 +114,7 @@ async function makeFormPage(url, env) {
  * CLOUD-550: one request from the form, sent on to the place with only the form's fields, and answered
  * with only an outcome, the fields to fix, or a refusal's words. Only POST, only JSON, at most FORM_LIMIT.
  */
-async function sendForm(request, env) {
+async function sendForm(request, env, key) {
     const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
     if (type !== 'application/json') return reply(415, 'text/plain; charset=utf-8', 'Not here.');
     const text = await bodyUpTo(request, FORM_LIMIT);
@@ -140,10 +131,9 @@ async function sendForm(request, env) {
     const bot = (typeof sent.extra === 'string' && sent.extra !== '') || typeof sent.elapsedMs !== 'number' || !(sent.elapsedMs >= 3000);
     if (bot) return reply(200, 'application/json', JSON.stringify({ outcome: 'sent', errors: {}, message: null }));
     const fields = Object.fromEntries(FORM_FIELDS.map((f) => [f, Object.hasOwn(sent, f) ? sent[f] : null]));
-    const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
     let got;
     try {
-        got = await (await place.fetch('https://kvell/form', { method: 'POST', body: JSON.stringify(fields) })).json();
+        got = await (await placeOf(env).fetch('https://kvell/form', { method: 'POST', body: JSON.stringify({ key, fields }) })).json();
     } catch {
         got = null;
     }
@@ -159,14 +149,14 @@ export const front = {
         const url = new URL(request.url);
         // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
         if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
-        // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
-        // never read. Without the key they are answered as any address that isn't Kvell's, below.
+        // CLOUD-550, CLOUD-551: the form's two addresses, with a location's key, before any sign-in, which they
+        // never read. Without a key that opens one they are answered as any address that isn't Kvell's, below.
         const form = await formAddress(url.pathname, env);
-        if (form === 'page') {
+        if (form?.kind === 'page') {
             return request.method === 'GET' ? formPage(url, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
         }
-        if (form === 'send') {
-            return request.method === 'POST' ? sendForm(request, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
+        if (form?.kind === 'send') {
+            return request.method === 'POST' ? sendForm(request, env, form.key) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
         }
         const signed = await signIn(request, env);
         if (!signed) return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
@@ -198,7 +188,7 @@ export const front = {
         }
         const body = await request.arrayBuffer();
         if (body.byteLength > LIMIT) return reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
-        const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
-        return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body });
+        // X-Kvell-Origin: this Kvell's own address, for the form's link Setup shows (CLOUD-552).
+        return placeOf(env).fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)), 'X-Kvell-Origin': url.origin }, body });
     }
 };

@@ -200,7 +200,10 @@ Three steps, each in one place:
 Kvell on one computer holds the same Salesforce-shaped records in the in-memory door
 (`core/door/memoryDoor.js`), and Kvell on Cloudflare in the record keeper in Rust (`core/door/rustDoor.js`,
 which keeps them as memoryDoor does, CLOUD-7); `core/door/host.js` answers step 1 from either, so steps 2 and 3 are the
-same code everywhere.
+same code everywhere. The teacher form's keys are never among the records: on Salesforce in the Kvell Form Link
+custom setting (FORM-25); on Cloudflare in the place's own storage beside the records, under
+`formKeys`, one key per location id (CLOUD-552), read only by Setup's form link and the form's own
+check; in the preview and the trial only in the page's memory (FORM-30).
 
 Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce
 imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
