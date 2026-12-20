@@ -34,7 +34,7 @@ the one recorded from the rules in JavaScript before they were removed. Its `REA
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, a child count that can't be judged, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
-| R14 | The rules' grouped list (the connector's who could cover, API-19, and the stand-in list, R38) gives every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98); a teacher's availability that day is one more fact, never a group or an order (R37) | built |
+| R14 | The rules' grouped list (a teacher's Assign cover, TEACH-21, and the connector's who could cover, API-19) gives every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98); a teacher's availability that day is one more fact, never a group or an order (R37); the stand-in list (R38) groups those it lists the same way | built |
 | R15 | Undo, one step at a time | built |
 | R16 | Every change recorded in history | built |
 | R17 | Removing an absence never removes a cover | later (server) |
@@ -189,8 +189,8 @@ later. The crate's doc comment (`core/engine/rules/src/lib.rs`) says where each 
   kvellAcceptPlan.
 - **Cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. They are grouped beside `coverFor` here
-  (`groupCoverOptions`, `coverGroupOf`, `COVER_GROUPS`, R14), so the room's pop-up, the stand-in list and the connector group
-  alike. Every screen, the messages and the connector word a teacher's place and facts through one
+  (`groupCoverOptions`, `coverGroupOf`, `COVER_GROUPS`, R14), so a teacher's Assign cover (`kvellTeacherWeek`), the stand-in list and the
+  connector group alike; the room's pop-up lists people A to Z instead (R41, SHOW-206). Every screen, the messages and the connector word a teacher's place and facts through one
   module, `kvellWhere`, in the center's own words.
 
 - **Special programs are entries of the day's rooms** (D106, R27 to R32). A program running that day

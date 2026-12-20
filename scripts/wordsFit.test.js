@@ -225,14 +225,14 @@ describe('SHOW-175 the search box shows its words whole', () => {
         return { placeholder, fits: input.scrollWidth <= input.clientWidth, size, ending };
     }`;
 
-    // The boxes Kvell has (the search box's own width): the top bar's search on every screen (SHOW-740,
-    // D218), which starts at its short width and grows into the room left (kvellHeading.css), here 202px,
-    // 222px and 322px; and the title row between 601 and 900px, which has room and keeps full size.
+    // Boxes of 200px and more (the search box's own width), as the top bar's search (`card`, SHOW-740) and
+    // the title row between 601 and 900px, which has room and keeps full size. These prove only those widths:
+    // the bar's search can be narrower (it starts at 144px, kvellHeading.css), where the words end in "…".
     test.each([
-        [1440, 222, 'the top bar', { card: true }, '16px'],
-        [1024, 222, 'the top bar', { card: true }, '13.6px'],
-        [1024, 202, 'the top bar', { card: true }, '13.6px'],
-        [1440, 322, 'the top bar', { card: true }, '16px'],
+        [1440, 222, 'drawn as the top bar\'s', { card: true }, '16px'],
+        [1024, 222, 'drawn as the top bar\'s', { card: true }, '13.6px'],
+        [1024, 202, 'drawn as the top bar\'s', { card: true }, '13.6px'],
+        [1440, 322, 'drawn as the top bar\'s', { card: true }, '16px'],
         [800, 360, 'the title row', {}, '16px']
     ])('SHOW-175 at %ipx, in a box %ipx wide (%s), "Find teachers and rooms" fits whole', async (width, box, where, props, size) => {
         needChrome();
