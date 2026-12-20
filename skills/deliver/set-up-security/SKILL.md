@@ -117,6 +117,8 @@ deploy; its addresses don't.
    `sf data create record --target-org <alias> --sobject EmailServicesAddress --values "LocalPart=maple FunctionId=<service id> RunAsUserId=<user id> IsActive=true"`.
    Who makes a location's address: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
    Without that yes, hand the person deploy-to-org step 4a.
+   Until the project's owner has seen this command work in a real org, an agent uses it only on the
+   owner's yes, and otherwise hands over 4a.
 4. **[person] Type it into Kvell.** The person copies the full address (Setup, Email Services,
    Kvell_Requests, under Email Addresses, ending in `apex.salesforce.com`), opens Kvell with that
    location open, **Setup**, **The center**, **Kvell's email address**, pastes it and saves. Until
@@ -135,12 +137,12 @@ the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
    org <alias>; any old link for it stops at once", wait for the yes. Then let Kvell make the key
    itself (FORM-27: Salesforce makes it, it never passes through the agent, and the location's
    history notes the change): write a file in your scratchpad, `replace-link.apex`, holding only
-   `String m = (String) KvellFormLink.replaceLink('<location Id>').get('message'); System.debug(LoggingLevel.ERROR, 'KVELL-RESULT ' + (m == null ? 'replaced' : m));`
-   (only the message is printed, never the answer itself, which holds the new link; and nothing is
+   `String m = (String) KvellFormLink.replaceLink('<location Id>').get('message'); System.debug(LoggingLevel.ERROR, 'KVELL-' + 'RESULT ' + (m == null ? 'replaced' : m));`
+   (the marker is split so the log's echo of this code never matches it; only the message is printed, never the answer itself, which holds the new link; and nothing is
    thrown, so a failure's support line stays logged), and run
    `sf apex run --target-org <alias> --file <that file> --json | grep -o 'KVELL-RESULT [^"\\]*'`, so
-   only that one line reaches you, never the rest of the log. Only `KVELL-RESULT replaced` means the
-   link was replaced. Anything else (no line, the command failed, or Kvell's "The form link wasn't
+   only that one line reaches you, never the rest of the log. Only exactly one line, and that line
+   exactly `KVELL-RESULT replaced`, means the link was replaced. Anything else (no line, the command failed, or Kvell's "The form link wasn't
    replaced… For support: <code>") means the old link is still live: stop, and tell the person it
    wasn't replaced, with the support code word for word. The running user must be a Kvell admin who
    can open that
