@@ -98,3 +98,20 @@
         width: auto;
     }
 }
+
+/* PRINT-1 (D248): on paper the row of chips is left off and what it chose prints as one plain line. */
+.print-filter {
+    display: none;
+}
+
+@media print {
+    .filter-row {
+        display: none;
+    }
+
+    .print-filter {
+        display: block;
+        margin: 0;
+        padding: 0 var(--kv-space-4) var(--kv-space-3);
+    }
+}

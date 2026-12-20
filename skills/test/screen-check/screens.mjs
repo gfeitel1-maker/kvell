@@ -127,8 +127,8 @@ export const PRINTS = [
     { name: 'coverage-week', steps: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'coverage-month', steps: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', steps: `nav('Calendar'); await settle();` },
-    // PRINT-8: every room, wrapped to the page.
-    { name: 'rooms', steps: `nav('Rooms'); await settle();` },
+    // PRINT-8: every room, wrapped to the page; PRINT-1: the choices as one line, the age groups and rooms lists open.
+    { name: 'rooms', steps: `nav('Rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Every day · All age groups', 'used by 4 rooms', '8 children'] },
     // PRINT-1: a link whose words are content prints as words: Needs you's names, never blank rows.
     { name: 'teachers', steps: `nav('Teachers'); await settle();`, text: ['Needs you', 'Not placed in rooms', 'Morgan Elmstead', 'Quinn Elmstead'] },
     // PRINT-3: the person chosen prints alone.
@@ -137,6 +137,8 @@ export const PRINTS = [
     { name: 'time-off', steps: `nav('Time off'); await settle();` },
     { name: 'to-send', steps: `nav('To send'); await settle();` },
     { name: 'setup', steps: `nav('Setup'); await settle();` },
+    // PRINT-1: History's chips left off, the area chosen printed as one line.
+    { name: 'history', steps: `nav('Setup'); await settle(); deep(document, '[role=tab][data-section=history]')[0].click(); await settle();`, text: ['Show: All'] },
     // SETUP-9, SETUP-76: This week's Print, both plans; PRINT-6: the Daily summary of the demo's 30 rooms on one page.
     { name: 'plan-all-rooms', steps: printPlan('all') },
     { name: 'plan-summary', steps: printPlan('summary'), pages: 1, spare: 48 }
@@ -144,7 +146,7 @@ export const PRINTS = [
 
 // PRINT-1, PRINT-8: on paper nothing that only works on a screen shows (the page's own header over Kvell included), and
 // nothing is cut off at the paper's edge, the page's or a box's that scrolls sideways on screen.
-export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .board-filters, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > header';
+export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .board-filters, .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > header';
     const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const shown = [...document.querySelectorAll('body > header'), ...deep(document, screenOnly)].filter(seen);
     if (shown.length) throw new Error('PRINT-1: on paper, ' + [...new Set(shown.map((e) => (e.className || e.tagName.toLowerCase()) + ' "' + e.textContent.trim().slice(0, 30) + '"'))].join('; '));

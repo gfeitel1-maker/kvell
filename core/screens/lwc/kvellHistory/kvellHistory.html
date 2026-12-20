@@ -24,6 +24,8 @@
                     </template>
                 </div>
             </div>
+            <!-- PRINT-1 (D248): on paper, the area chosen above, as one plain line. -->
+            <p class="kv-label print-filter" data-print-filter>{printFilter}</p>
             <p lwc:if={isLoading} class="kv-empty" role="status">Loading…</p>
             <p lwc:elseif={error} class="kv-empty kv-warning" role="alert">{error}</p>
             <template lwc:elseif={hasRows}>

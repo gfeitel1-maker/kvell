@@ -4,9 +4,9 @@ import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, resetPage } from 'kvell-test/testSupport';
 
 // D248: a chosen teacher's card on paper. Invented names only.
-function render() {
+function render(data = smallCenter()) {
     const el = createElement('c-kvell-teacher-card', { is: KvellTeacherCard });
-    el.data = smallCenter();
+    el.data = data;
     el.today = MONDAY;
     el.focusBack = jest.fn(() => null);
     document.body.appendChild(el);
@@ -39,6 +39,20 @@ describe('PRINT-3 a chosen teacher prints every section of their card', () => {
         window.dispatchEvent(new Event('afterprint'));
         await flush();
         expect(folds(el)).toEqual(before);
+    });
+
+    test('PRINT-3 a day of Week not loaded yet prints "Loading…", never a blank line', async () => {
+        const data = { ...smallCenter(), range: { from: '2026-12-01', to: '2026-12-08' } };
+        const el = render(data);
+        el.open(data.teachers[0].id);
+        await flush();
+        window.dispatchEvent(new Event('beforeprint'));
+        await flush();
+        const days = [...el.shadowRoot.querySelectorAll('[data-glance-day]')].map((d) => d.textContent.trim());
+        expect(days.length).toBeGreaterThan(2);
+        expect(days.every((d) => d.length > 0)).toBe(true);
+        expect(days.some((d) => d.endsWith('Loading…'))).toBe(true);
+        window.dispatchEvent(new Event('afterprint'));
     });
 
     test('PRINT-3 with no teacher chosen, Print changes nothing', async () => {

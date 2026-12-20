@@ -41,7 +41,7 @@ Some are taken at two more sizes, listed in `SIZES`:
   must stick below it. This week, the stand-in list, and Teachers with a person open.
 
 On paper too (D248, `PRINTS` in `screens.mjs`): This week, Coverage's day (which prints the Daily summary), week
-and month, the Calendar, Rooms, Teachers and a teacher chosen, Time off, To send, Setup, and This week's two plans
+and month, the Calendar, Rooms, Teachers and a teacher chosen, Time off, To send, Setup, its History, and This week's two plans
 (All rooms and Daily summary). Each is opened at 1440 by 900, then laid out as a print is: print media, 720 by 960
 (a Letter page inside its half-inch margins). The picture, `print-letter-<name>.png`, is the top 720 by 960 of that
 print-styled view: it is never split into pages, so it shows how the page is set out, not where the pages break.

@@ -368,13 +368,33 @@ export default class KvellRooms extends LightningElement {
         // Saves handed to the frame when this screen last went, still waiting: back here, so a
         // room opened again takes its save back rather than send it twice (SHOW-134).
         this.session = arrive(this.session, 'rooms:');
+        window.addEventListener('beforeprint', this.beforePrint);
+        window.addEventListener('afterprint', this.afterPrint);
     }
+
+    /** @type {{ ageGroups: boolean, rooms: boolean } | null} the lists open before the browser's Print opened both (PRINT-1) */
+    foldsBeforePrint = null;
+
+    /** PRINT-1 (D248): on paper both lists print whole, never a heading and a count over nothing; after, as they were. */
+    beforePrint = () => {
+        if (this.foldsBeforePrint) return;
+        this.foldsBeforePrint = this.folds;
+        this.folds = { ageGroups: true, rooms: true };
+    };
+
+    afterPrint = () => {
+        if (!this.foldsBeforePrint) return;
+        this.folds = this.foldsBeforePrint;
+        this.foldsBeforePrint = null;
+    };
 
     disconnectedCallback() {
         // Leaving the screen never loses what was typed: a draft not saved is kept for when the
         // admin comes back to it, and the saves still waiting go to the frame, which answers them
         // (SHOW-134).
         this.session = leave(this.session);
+        window.removeEventListener('beforeprint', this.beforePrint);
+        window.removeEventListener('afterprint', this.afterPrint);
     }
 
     renderedCallback() {

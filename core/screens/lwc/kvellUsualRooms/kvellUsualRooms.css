@@ -402,10 +402,6 @@ button.day-mark_filled:hover {
     }
 }
 
-/*
- * D248: on paper the board can't scroll sideways, so nothing is left past the page's edge: Not placed first, its
- * cards three to a line, then each age group under its name, its rooms wrapping three to a line (PRINT-8).
- */
 /* PRINT-1, PRINT-4 (D248): on paper only, what the bar of choices has chosen, and each room's count in words. */
 .print-filters,
 .print-count {
@@ -427,6 +423,10 @@ button.day-mark_filled:hover {
         display: inline;
     }
 
+    /*
+     * D248: on paper the board can't scroll sideways, so nothing is left past the page's edge: Not placed first, its
+     * cards three to a line, then each age group under its name, its rooms wrapping three to a line (PRINT-8).
+     */
     .board {
         overflow: visible;
     }
