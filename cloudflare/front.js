@@ -40,7 +40,11 @@ export const APEX = {
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'"
 };
 
-/** CLOUD-12: the most a policy-violation report may be; the address answers anyone, signed in or not. */
+/**
+ * CLOUD-12: the most a policy-violation report may be. The address reads no sign-in itself, but reports reach
+ * it only where Access lets them through: an admin page's carry the Access cookie, and the form page's are
+ * stopped by Access unless the center adds /csp-report as a public path.
+ */
 const REPORT_LIMIT = 8 * 1024;
 
 /**
@@ -65,10 +69,11 @@ async function cspReport(request) {
 
 /**
  * CLOUD-9: one line in the Worker's log for each refusal, with only the reason and the path: never an
- * email, an address, a token or a query. A form's path is cut at /form, so no key, right or guessed, is kept.
+ * email, an address, a token or a query. Any path holding "form", in any case or shape (/Form/<key>,
+ * //form/<key>, /forms/<key>), is logged as /form/…, so no key, right or guessed, is kept.
  */
 export function logRefusal(reason, pathname) {
-    const path = pathname.startsWith('/form/') ? '/form/…' : pathname;
+    const path = /form/i.test(pathname) ? '/form/…' : pathname;
     console.warn(`Kvell refused (403): ${reason} at ${path}`);
 }
 
@@ -168,7 +173,7 @@ async function makeFormPage(url, env) {
     const code = (await script.text()).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '\\x3C!--').replace(/\r\n?/g, '\n');
     const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))));
     const html = (await page.text()).replace('<!--FORM-->', () => `<script type="module">${code}</script>`);
-    const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri /csp-report; report-to csp`;
+    const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri /csp-report; report-to csp`; // reports reach /csp-report only if Access lets them (CLOUD-12)
     return { html, policy };
 }
 
@@ -221,7 +226,8 @@ async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
     const url = new URL(request.url);
     // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
     if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
-    // CLOUD-12: the form's page is anyone's, so its reports come unsigned too.
+    // CLOUD-12: read before any sign-in, so reports come in wherever Access lets them through (an admin page's
+    // with the Access cookie; the form page's only if the center made /csp-report a public path).
     if (url.pathname === '/csp-report' && request.method === 'POST') return cspReport(request);
     // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
     // never read. Without the key they are answered as any address that isn't Kvell's, below.

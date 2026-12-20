@@ -1,16 +1,33 @@
 # Weekly pull requests for dependencies with updates or advisories: the root's and Cloudflare's npm
-# lockfiles, and the Rust engine's Cargo.lock. Each one goes through the same checks as any change.
+# lockfiles, the Rust engine's Cargo.lock and the GitHub Actions the workflows use, one grouped pull
+# request per ecosystem. Each one goes through the same checks as any change.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    groups:
+      npm-root:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /cloudflare
     schedule:
       interval: weekly
+    groups:
+      npm-cloudflare:
+        patterns: ["*"]
   - package-ecosystem: cargo
     directory: /core/engine
     schedule:
       interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -763,15 +763,22 @@ test('CLOUD-9 each refusal writes one line with its reason and path only: no ema
         await k.call(DANA, 'KvellController.changesSince', { since: null }, { 'X-Forwarded-For': '203.0.113.9' });
         await k.request('/form/aGuessedKeyThatIsNotTheCentersOwn_0000');
         await k.request('/', { as: DANA }); // let in: nothing written
+        // near-misses of the form's address: the key is never logged
+        await k.request('/Form/nearMissKeyOne_0000000000000000000000');
+        await k.request('//form/nearMissKeyTwo_0000000000000000000000');
+        await k.request('/forms/nearMissKeyThree_00000000000000000000');
     } finally {
         console.warn = warn;
     }
     assert.deepEqual(lines, [
         'Kvell refused (403): not signed in at /',
         "Kvell refused (403): not from Kvell's own page at /apex/KvellController.changesSince",
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…',
         'Kvell refused (403): not signed in at /form/…'
     ]);
-    for (const line of lines) for (const secret of [DANA, 'madeUpToken', '203.0.113.9', 'aGuessedKey', '?']) assert.ok(!line.includes(secret), line);
+    for (const line of lines) for (const secret of [DANA, 'madeUpToken', '203.0.113.9', 'aGuessedKey', 'nearMissKey', '?']) assert.ok(!line.includes(secret), line);
 });
 
 test('CLOUD-10 every answer carries HSTS and nosniff: refusals, pages, the form, robots.txt and the place\'s own', async () => {

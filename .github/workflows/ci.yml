@@ -33,9 +33,12 @@ jobs:
       - run: npm ci
       # Known high or critical advisories in the root's and Cloudflare's locked dependencies fail the check.
       # Rust's (core/engine/Cargo.lock) are watched by Dependabot (.github/dependabot.yml), not here yet.
-      - run: npm audit --audit-level=high
-      - run: npm audit --audit-level=high
+      # To waive one that has no fix yet, add its advisory URL, a reason and an expiry date to
+      # scripts/audit-allow.json (scripts/audit.mjs says how); an expired waiver fails the check again.
+      - run: node scripts/audit.mjs
+      - run: node ../scripts/audit.mjs
         working-directory: cloudflare
+      - run: node --no-warnings --test scripts/audit.test.mjs
       - run: npm run lint
       # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen).
       - run: npm run -s types
