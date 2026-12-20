@@ -12,9 +12,7 @@
             <c-kvell-nav class="nav" items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
         </div>
         <main class={mainClass}>
-            <!-- SHOW-185: measures the room a scrolling column keeps for its scrollbar, so the heading card keeps the same. -->
-            <div lwc:if={wide} class="scrollbar-probe" aria-hidden="true"></div>
-            <!-- Below 900px (D151): the title row over the screen; wider, each screen's heading card holds it (SHOW-149). -->
+            <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
             <header lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
@@ -54,52 +52,96 @@
                     </span>
                 </div>
             </template>
+            <!-- D218, 900px and narrower: under the title row, the way back, what a chosen teacher is (their role), the date
+                 between its arrows and the main actions. -->
+            <div lwc:if={showNarrowBar} class="view-bar">
+                <button lwc:if={backLabel} class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
+                <span lwc:if={barKind} class="kv-label" data-bar-kind>{barKind}</span>
+                <template lwc:if={barDates}>
+                <span class="date-nav" role="group" aria-label={barDates.group}>
+                    <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                    <span class="date-shown kv-focus" tabindex="-1" aria-live="polite">{barDates.label}</span>
+                    <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                    <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
+                </span>
+                </template>
+                <span lwc:if={hasBarActions} class="kv-actions bar-actions">
+                <template for:each={barActions} for:item="a">
+                    <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} aria-describedby={a.hintId} onclick={barAct}>{a.label}</button>
+                    <span lwc:if={a.hint} key={a.hintId} id={a.hintId} class="sr">{a.hint}</span>
+                </template>
+                </span>
+            </div>
             <p class="sr" data-note="location" role="status">{announced}</p>
             <!-- On a phone, what Today's room pop-up said once its save was answered, with the way to To send (SHOW-70). -->
             <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
             <div lwc:if={showHomeToSend} class="home-ways">
                 <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
-            <div lwc:if={isWaiting} class={pageClass}>
-                <!-- D151: while loading or moving to another location, the heading card stays, as the title row did. -->
-                <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
-                <p class="loading kv-card kv-surface kv-notice page-main" role="status">Loading…</p>
+            <!-- D218: one top bar on every screen wider than 900px, Coverage's (D193): the way back, the title and what
+                 it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
+                 search at the right end, the saved line under it; the screen takes the width under it. -->
+            <div lwc:if={showBar} class="screen-head">
+                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                    <!-- D218: the way back, on a chosen person's or room's screen. -->
+                    <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
+                    <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
+                    <span lwc:if={isRoomsView} slot="ways" class="day-ways">
+                        <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                    </span>
+                    <div lwc:if={isDay} slot="start" class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
+                        <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
+                        <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
+                        <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
+                    </div>
+                    <!-- D226: Setup's sections, after the title, while the bar has room for them (SHOW-760). -->
+                    <div lwc:elseif={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
+                        <template for:each={setupTabs} for:item="t">
+                            <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
+                        </template>
+                    </div>
+                    <template lwc:if={isDay}>
+                    <span class="date-nav" role="group" aria-label={navLabel}>
+                        <span class="sr" aria-live="polite">{dateLabel}</span>
+                        <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                        <span class="date-pick" onfocusout={leaveMonth}>
+                            <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
+                            <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
+                        </span>
+                        <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                        <!-- D194, D222: on another day, the Today button after the arrow goes back to today (its spoken name says where it goes and holds "today"). -->
+                        <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={todayLabel} title={todayLabel} onclick={backToToday}>Today</button>
+                    </span>
+                    <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
+                    <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
+                    </template>
+                    <!-- D218: a screen moving through dates (a year, a week): its date between the same arrows, the same Today button. -->
+                    <template lwc:elseif={barDates}>
+            <span class="date-nav" role="group" aria-label={barDates.group}>
+                <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                <span class="date-shown kv-focus" tabindex="-1" aria-live="polite">{barDates.label}</span>
+                <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
+            </span>
+                    </template>
+                    <!-- D218: the screen's main actions, the shared buttons, at most one solid (kvellBar). -->
+                    <span lwc:if={hasBarActions} slot="actions" class="kv-actions bar-actions">
+            <template for:each={barActions} for:item="a">
+                <button key={a.key} class={a.className} data-bar={a.key} disabled={a.disabled} aria-label={a.name} aria-describedby={a.hintId} onclick={barAct}>{a.label}</button>
+                <span lwc:if={a.hint} key={a.hintId} id={a.hintId} class="sr">{a.hint}</span>
+            </template>
+                    </span>
+                </c-kvell-heading>
             </div>
+            <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
+            <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} data={data} today={today} now={nowClock} phone={phone} framed={wide} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} onneeddata={passNeedData} onshown={homeDay}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
-                </c-kvell-home>
+                <c-kvell-home lwc:if={isHome} onbar={takeBar} data={data} today={today} now={nowClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} onneeddata={passNeedData}></c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,
                      the date between its arrows, the search; the board takes the full width under it. -->
                 <div lwc:if={isDay} class="coverage-page">
-                    <div lwc:if={wide} class="coverage-head">
-                        <c-kvell-heading bar ways={lineWays} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
-                            <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
-                            <span lwc:if={isRoomsView} slot="ways" class="day-ways">
-                                <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                                <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                                <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
-                            </span>
-                            <div slot="start" class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
-                                <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
-                                <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
-                                <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
-                            </div>
-                            <span class="date-nav" role="group" aria-label={navLabel}>
-                                <span class="sr" aria-live="polite">{dateLabel}</span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={previousLabel} title={previousLabel} onclick={previousDay}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
-                                <span class="date-pick" onfocusout={leaveMonth}>
-                                    <button class="date-button kv-focus" data-action="choose-date" aria-haspopup="dialog" aria-expanded={monthExpanded} aria-label={dateButtonLabel} onclick={toggleMonth}>{dateLabel}</button>
-                                    <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
-                                </span>
-                                <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                                <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label={backLabel} title={backLabel} onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
-                            </span>
-                            <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
-                            <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
-                        </c-kvell-heading>
-                    </div>
                     <div class="coverage-main">
                         <!-- 900px and narrower: the views and the date under the title row. -->
                         <div lwc:if={showToolbar} class="view-bar">
@@ -116,8 +158,8 @@
                                     <c-kvell-month lwc:if={monthOpen} class="month-pop" value={date} today={today} label="Choose a day" onpick={pickDate} onclose={closeMonth}></c-kvell-month>
                                 </span>
                                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={nextLabel} title={nextLabel} onclick={nextDay}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
-                                <!-- D194: on another day, a mark after the arrow goes back to today. -->
-                                <button lwc:if={awayFromToday} class="today-mark kv-focus" data-nav="today" aria-label={backLabel} title={backLabel} onclick={backToToday}><span class="kv-icon kv-icon_today" aria-hidden="true"></span></button>
+                                <!-- D194, D222: on another day, the Today button after the arrow goes back to today (its spoken name says where it goes and holds "today"). -->
+                                <button lwc:if={awayFromToday} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={todayLabel} title={todayLabel} onclick={backToToday}>Today</button>
                             </span>
                             <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
@@ -161,37 +203,20 @@
                     </div>
                 </div>
                 <!-- Calendar is where the school year is set up (D91). -->
-                <c-kvell-school-year lwc:if={isCalendar} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
+                <c-kvell-school-year lwc:if={isCalendar} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-school-year>
-                <c-kvell-rooms lwc:if={isRooms} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
+                <c-kvell-rooms lwc:if={isRooms} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-rooms>
-                <c-kvell-teachers lwc:if={isTeachers} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
+                <c-kvell-teachers lwc:if={isTeachers} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-teachers>
-                <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
+                <c-kvell-leave lwc:if={isLeave} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-leave>
-                <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
-                    <c-kvell-heading lwc:if={wide} slot="head" heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading>
+                <c-kvell-to-send lwc:if={isToSend} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-to-send>
-                <div lwc:if={isOverview} class={pageClass}>
-                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
-                    <c-kvell-overview class="page-main" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
-                </div>
-                <!-- Setup (D226, SHOW-760): its sections are the house tabs in its top bar, as Coverage's views are: wide, in
-                     the bar after the title, the saved line under it (D227); 900px and narrower, under the title row. -->
+                <c-kvell-overview lwc:if={isOverview} class="page" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
+                <!-- Setup (D226, SHOW-760): its sections are tabs in the top bar after the title; where the bar has no room
+                     for them, and at 900px and narrower, in the line under it. -->
                 <div lwc:if={isSetup} class="setup-page">
-                    <div lwc:if={wide} class="screen-head">
-                        <c-kvell-heading bar heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
-                            <div lwc:if={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
-                                <template for:each={setupTabs} for:item="t">
-                                    <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
-                                </template>
-                            </div>
-                        </c-kvell-heading>
-                    </div>
                     <div lwc:if={setupTabsBelow} class="view-bar">
                         <div class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                             <template for:each={setupTabs} for:item="t">
@@ -203,14 +228,8 @@
                         <c-kvell-setup data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
                     </div>
                 </div>
-                <div lwc:if={isRoom} class={pageClass}>
-                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
-                    <c-kvell-room-week class="page-main" data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                </div>
-                <div lwc:if={isTeacher} class={pageClass}>
-                    <div lwc:if={wide} class="page-head"><c-kvell-heading heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}></c-kvell-heading></div>
-                    <c-kvell-teacher-week class="page-main" data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
-                </div>
+                <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
+                <c-kvell-teacher-week lwc:if={isTeacher} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->

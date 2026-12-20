@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { frameHeard, takeFrameNotes } from 'c/kvellAutosave';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
-import { flushTask as flush, saves, resetPage } from 'kvell-test/testSupport';
+import { flushTask as flush, saves, resetPage, watchBar, barButton } from 'kvell-test/testSupport';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
 const msg = (id, teacherId, extra = {}) => ({
@@ -30,14 +30,19 @@ const standard = () => centerWith([
 
 let current; // the element rendered last, for $ and $$ given only a selector
 function render(data = standard()) {
-    const el = createElement('c-kvell-to-send', { is: KvellToSend });
+    const el = watchBar(createElement('c-kvell-to-send', { is: KvellToSend }));
     current = el;
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
     return el;
 }
-const $ = (el, sel) => (typeof el === 'string' ? current.shadowRoot.querySelector(el) : el.shadowRoot.querySelector(sel));
+// D218: Email N and Write a message are in the frame's top bar, said by the screen (kvellBar).
+const BAR = { '[data-action="send-all"]': 'send-all', '[data-action="write"]': 'write' };
+const $ = (el, sel) => {
+    const [host, s] = typeof el === 'string' ? [current, el] : [el, sel];
+    return BAR[s] ? barButton(host, BAR[s]) : host.shadowRoot.querySelector(s);
+};
 const $$ = (el, sel) => [...(typeof el === 'string' ? current : el).shadowRoot.querySelectorAll(typeof el === 'string' ? el : sel)];
 const text = (node) => node?.textContent.replace(/\s+/g, ' ').trim();
 const choose = async (el, id) => {
@@ -788,6 +793,8 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
         expect(text($('[id^="send-all-hint"]'))).toBe('2 to copy yourself.');
+        // SHOW-742: the bar's button says the same line after its name.
+        expect(el.barSaid.actions.find((x) => x.key === 'send-all').hint).toBe('2 to copy yourself.');
         await click(el, '[data-action="send-all"]');
         expect(text($('.confirm p'))).toBe('Send 2 messages?');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));
@@ -797,7 +804,8 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         $('.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($('.confirm')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all"]'));
+        // Focus goes back to Email N, in the frame's top bar.
+        expect(el.barFocused).toBe('send-all');
         await click(el, '[data-action="send-all"]');
         $('.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
         await click(el, '[data-action="send-all-yes"]');
@@ -819,13 +827,12 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         expect(text($('[id^="send-all-hint"]'))).toBe('None of these can go by email.');
         const one = render(centerWith([msg('m1', 't-ana'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
-        expect(text(one.shadowRoot.querySelector('[data-action="send-all"]'))).toBe('Email 1 message');
+        expect(text(barButton(one, 'send-all'))).toBe('Email 1 message');
         expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 to copy yourself.');
         const all = render(centerWith([msg('m1', 't-ana')]));
         await flush();
-        // All can go: no line, and the button points at none.
+        // All can go: no line.
         expect(all.shadowRoot.querySelector('[id^="send-all-hint"]')).toBeNull();
-        expect(all.shadowRoot.querySelector('[data-action="send-all"]').getAttribute('aria-describedby')).toBeNull();
     });
 });
 
@@ -880,7 +887,7 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         // Every one able to go by email waits for its text: nothing is ready, and it says why, not "none can go".
         const none = render(centerWith([msg('m4', 't-dov', { changedSinceEdit: true }), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
-        expect(none.shadowRoot.querySelector('[data-action="send-all"]').disabled).toBe(true);
+        expect(barButton(none, 'send-all').disabled).toBe(true);
         expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 to copy yourself. 1 to review first.');
     });
 });
@@ -936,13 +943,13 @@ describe('MSG-16 Don\'t send asks first and marks the message discarded', () => 
     });
 });
 
-describe('MSG-53 MSG-15 SHOW-179 D155 To send: the tabs alone in a card, the action card (Email N, then Write a message) heads the right column, and no summary', () => {
-    test('nothing in the right column repeats what the tabs and the list say; Email N is first and blue, Write a message outlined; a message chosen opens there', async () => {
+describe('MSG-53 MSG-15 SHOW-742 SHOW-743 D155 D218 To send: the tabs alone in a card, Email N then Write a message in the top bar, and no side panel until something is chosen', () => {
+    test('nothing in a side panel repeats what the tabs and the list say; Email N is first and solid, Write a message outlined; a message chosen opens in the panel', async () => {
         const el = render();
         await flush();
-        expect([Boolean($('.views-card [role="tablist"]')), $('[data-panel="summary"]'), $('[data-summary]')]).toEqual([true, null, null]);
-        expect([...$$('[data-panel="actions"] > button')].map((b) => [b.dataset.action, b.classList.contains('kv-button_secondary')])).toEqual([['send-all', false], ['write', true]]);
-        // Nothing to send from the list's head any more: it is the action card's.
+        expect([Boolean($('.views-card [role="tablist"]')), $('[data-panel="summary"]'), $('[data-summary]'), $('.kv-side .kv-card')]).toEqual([true, null, null, null]);
+        expect(el.barSaid.actions.map((a) => [a.key, Boolean(a.main)])).toEqual([['send-all', true], ['write', false]]);
+        // Nothing to send from the list's head: it is the top bar's.
         expect($('[data-list="drafts"] .kv-list-head button')).toBeNull();
         // Email N belongs to the Waiting tab: on Sent and failed it isn't offered, nor its question.
         $('[data-action="send-all"]').click();

@@ -27,6 +27,7 @@ import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, ids
 import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
+import { tellBar, focusBar } from 'c/kvellBar';
 import { ERROR_GROUPS, REQUEST_ORDER, RECORD_ORDER, errorsOf, teacherName, activeTeachers, centerReasons, tabView, panelClass, firstErrorSelector } from './leaveShared';
 import {
     UNCHECKED,
@@ -61,7 +62,6 @@ import {
     absenceWhat,
     recordCheck,
     dayEffect,
-    teacherFilterOptions,
     absenceRows,
     absenceHeads,
     absencesEmpty,
@@ -70,8 +70,7 @@ import {
     removeLabel,
     recordHead,
     recordSearchShown,
-    recordFormView,
-    filterNoMatches
+    recordFormView
 } from './leaveAbsences';
 import { activeOn } from 'c/kvellRules';
 import { startDay } from 'c/kvellRoundUp';
@@ -150,7 +149,6 @@ export default class KvellLeave extends LightningElement {
     /** @type {Id[]} */
     knownIds = [];
     /** @type {Id} */
-    teacherFilter = '';
     /** @type {string | null} */
     recordSearch = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
@@ -188,7 +186,6 @@ export default class KvellLeave extends LightningElement {
     /** @type {string | null} */
     draftSearch = null; // what is typed in the request's teacher field, or null to show the teacher chosen
     /** @type {string | null} */
-    filterSearch = null; // what is typed in the absences filter, or null to show the teacher chosen (or Everyone)
     addressCopied = ''; // said after Copy the address
 
     // The editor session (kvellEditorSession, quiet: each form shows its own status): the chosen
@@ -338,6 +335,64 @@ export default class KvellLeave extends LightningElement {
         this.session = failedAway(this.session, key, `${name} wasn't saved. Open it again to finish.`);
     }
 
+    _query = '';
+    /** D221: what is typed in the top bar's search; the Absences list shows only the teachers whose name holds it. */
+    /** @returns {string} */
+    @api
+    get query() {
+        return this._query;
+    }
+    /** @param {string | null | undefined} value */
+    set query(value) {
+        // Another list shown: a question asked about a row is dropped, as choosing another row drops it.
+        if ((value ?? '') !== this._query) this.asking = NOT_ASKING;
+        this._query = value ?? '';
+        // Typing again narrows by what is typed, no longer to the one teacher chosen.
+        if (this._query.trim()) this.personId = null;
+    }
+
+    /** D221 (LEAVE-15): the one teacher chosen from the top bar's search; every list shows only theirs. @type {Id | null} */
+    personId = null;
+
+    /**
+     * A teacher chosen from the top bar search's matches (Enter or a click): every list shows only theirs,
+     * on the tab shown; Time off stays (LEAVE-15).
+     * @param {Id} id
+     */
+    @api
+    showPerson(id) {
+        this.asking = NOT_ASKING;
+        this.personId = id || null;
+        if (!this.personId) return;
+        // What the side panel holds of someone else's is put away, as Close does (saved, or kept as a draft).
+        const request = this.chosenRequest;
+        if (request && request.teacherId !== this.personId) {
+            this.leaveRequest();
+            this.chosenId = null;
+            this.req = null;
+            this.plan = null;
+        }
+        const absence = this.editingAbsence;
+        if (absence && absence.teacherId !== this.personId) {
+            this.stopEditing();
+            this.recording = false;
+        }
+    }
+
+    /** "Showing only Ana Example." over the lists, while one teacher is chosen (LEAVE-15). */
+    get personOnly() {
+        return this.personId ? `Showing only ${teacherName(this.teachers, this.personId)}.` : '';
+    }
+
+    get personName() {
+        return this.personId ? teacherName(this.teachers, this.personId) : '';
+    }
+
+    /** Show everyone: the lists as the search has them again, focus on the tab shown. */
+    showEveryone() {
+        this.personId = null;
+        this.focusNext = '[role="tab"][aria-selected="true"]';
+    }
     @api
     get teacherId() {
         return this._teacherId;
@@ -349,7 +404,7 @@ export default class KvellLeave extends LightningElement {
         this.takeWantedTeacher();
     }
 
-    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field, and the list filtered to them. */
+    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field; the list stays as the search has it (D221). */
     takeWantedTeacher() {
         const id = this.wantedTeacherId;
         if (!id || !this._data) return;
@@ -366,8 +421,6 @@ export default class KvellLeave extends LightningElement {
         this.recording = true;
         // Chosen for the admin, not by them: nothing saves until they finish a field (or press Save).
         this.keepEarlier(this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true }));
-        this.teacherFilter = id;
-        this.filterSearch = null;
         this.focusDate = true;
     }
 
@@ -751,13 +804,45 @@ export default class KvellLeave extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: event.detail }));
     }
 
-    /** D151: the right column's Add request, from any tab, opens it on the requests. */
+    /**
+     * D218: Time off's main actions, in the frame's top bar: Add request (solid) and Record absence.
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        const moves = this.isAbsences ? this.rangeMoves : null;
+        // D220: on Absences, the dates held between Coverage's arrows, with its mark back to today's dates.
+        const dates = moves && { label: this.rangeText, previous: moves.earlierLabel, next: moves.laterLabel, group: 'Choose the dates shown', today: moves.todayLabel, away: moves.away };
+        return {
+            dates,
+            actions: [
+                { key: 'add', label: 'Add request', main: true },
+                { key: 'record', label: this.recordLabel }
+            ]
+        };
+    }
+
+    /**
+     * A press in the top bar (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'add') this.addFromSide();
+        else if (key === 'record') this.recordFromSide();
+        else if (key === 'previous') this.showEarlier();
+        else if (key === 'next') this.showLater();
+        else if (key === 'today') this.showToday();
+        // The dates asked for say "Loading…" in the bar, which nothing in the screen's own page draws again.
+        tellBar(this, this.bar);
+    }
+
+    /** D151: the top bar's Add request, from any tab, opens it on the requests. */
     addFromSide() {
         if (!this.isRequests) this.section = 'requests';
         this.startAdding();
     }
 
-    /** D151: the right column's Record absence, from any tab, opens it on Absences. */
+    /** D151: the top bar's Record absence, from any tab, opens it on Absences. */
     recordFromSide() {
         if (!this.isAbsences) this.section = 'absences';
         this.startRecording();
@@ -822,7 +907,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestRows() {
-        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding });
+        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding, query: this.query, personId: this.personId });
     }
 
     get hasRequestRows() {
@@ -834,7 +919,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestsEmpty() {
-        return requestsEmpty(this.statusFilter);
+        return requestsEmpty(this.statusFilter, this.query, this.personName);
     }
 
     get kvellEmail() {
@@ -1020,7 +1105,7 @@ export default class KvellLeave extends LightningElement {
             this.stopEditing();
             this.recording = false;
             if (id) this.focusRow = { id, action: 'change' };
-            else this.focusNext = '[data-action="record"]';
+            else this.focusNext = 'bar:record';
             return;
         }
         if (this.adding) {
@@ -1301,7 +1386,7 @@ export default class KvellLeave extends LightningElement {
     cancelAdding() {
         this.adding = false;
         this.reading++;
-        this.focusNext = '[data-action="add"]';
+        this.focusNext = 'bar:add';
     }
 
     /** @param {KeyboardEvent} event */
@@ -1391,7 +1476,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absenceRows() {
-        return absenceRows(this.absences, this.teachers, { teacherFilter: this.teacherFilter, editingId: this.editingId, words: this.words, data: this.data });
+        return absenceRows(this.absences, this.teachers, { query: this.query, personId: this.personId, editingId: this.editingId, words: this.words, data: this.data });
     }
 
     get hasAbsenceRows() {
@@ -1399,7 +1484,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absencesEmpty() {
-        return absencesEmpty(this.teacherFilter, this.words);
+        return absencesEmpty(this.query, this.words, this.personName);
     }
 
     get rangeText() {
@@ -1407,12 +1492,12 @@ export default class KvellLeave extends LightningElement {
     }
 
     get rangeMoves() {
-        return rangeMoves(this._data?.range, this.words);
+        return rangeMoves(this._data?.range, this.words, this.today);
     }
 
     /** Ask for the dates just before those held: a load around that date ends the day before them. */
     showEarlier() {
-        // Earlier and Later are offered only with the dates held (rangeMoves).
+        // The arrows are offered only with the dates held (rangeMoves).
         const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
         this.rangeAsked = { from, to, earlier: true };
         this.asking = NOT_ASKING;
@@ -1421,11 +1506,20 @@ export default class KvellLeave extends LightningElement {
 
     /** Ask for the dates just after those held: a load around that date starts the day after them. */
     showLater() {
-        // Earlier and Later are offered only with the dates held (rangeMoves).
+        // The arrows are offered only with the dates held (rangeMoves).
         const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
         this.rangeAsked = { from, to, earlier: false };
         this.asking = NOT_ASKING;
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: laterDate(/** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range)) } }));
+    }
+
+    /** D220: back to the dates around today, from the top bar's today mark. */
+    showToday() {
+        // The mark is offered only with the dates held and today (rangeMoves).
+        const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
+        this.rangeAsked = { from, to, earlier: false };
+        this.asking = NOT_ASKING;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: this.today } }));
     }
 
     /** U9: the absence open in the editor can be removed there, a quiet button that asks first (LEAVE-17). */
@@ -1473,7 +1567,7 @@ export default class KvellLeave extends LightningElement {
         this.rec = start(/** @type {Values} */ (this.rec.ed.baseline)); // nothing typed on it is saved or kept now
         this.stopEditing();
         this.recording = false;
-        this.focusNext = '[data-action="record"]';
+        this.focusNext = 'bar:record';
     }
 
     get recordLabel() {
@@ -1645,10 +1739,6 @@ export default class KvellLeave extends LightningElement {
         this.section = 'absences';
         if (this.editingId) this.stopEditing();
         const mine = !this.editingId && hasChanges(this.rec.ed) && !isWaiting(this.rec) ? keptOf(this.rec) : null;
-        // Its teacher's absences in the list, so its row shows once it is recorded.
-        // A new absence's draft is Record absence's form.
-        this.teacherFilter = /** @type {AbsenceForm} */ (back.draft).teacherId ?? '';
-        this.filterSearch = null;
         if (back.making) {
             // Pressed before the screen last went: brought back as Record absence brings one back
             // (the absence made, or its save taken back), never as a fresh form to press twice.
@@ -1725,9 +1815,8 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * What each teacher field holds: Record absence's ('record'), the request's "Teacher it is from"
-     * ('request') and the absences filter ('filter', with Everyone as its cleared state). `text` is
-     * what the box shows for the one chosen.
-     * @param {'record' | 'request' | 'filter'} name
+     * ('request'). `text` is what the box shows for the one chosen.
+     * @param {'record' | 'request'} name
      */
     comboSource(name) {
         if (name === 'record') {
@@ -1743,16 +1832,11 @@ export default class KvellLeave extends LightningElement {
             // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
             return { search: this.draftSearch ?? text, chosen: id, text, options: activeTeachers(this.teachers, /** @type {DateText} */ (this.draft?.startDate || this._today)) };
         }
-        const text = this.teacherFilter ? this.teacherName(this.teacherFilter) : '';
-        return { search: this.filterSearch ?? text, chosen: this.teacherFilter, text, options: [{ id: '', name: 'Everyone' }, ...teacherFilterOptions(this.absences, this.teachers, this.teacherFilter)] };
+        return null;
     }
 
     get formView() {
         return recordFormView(this.form, this.rec, { reasons: this.reasons, words: this.words, teacher: this.comboSource('record'), editingId: this.editingId });
-    }
-
-    get filterView() {
-        return { ...this.comboSource('filter'), noMatchesText: filterNoMatches(this.words) };
     }
 
     /**
@@ -1794,10 +1878,6 @@ export default class KvellLeave extends LightningElement {
             this.draftSearch = search;
             this.setDraftTeacher(id);
         }
-        if (name === 'filter') {
-            this.filterSearch = search;
-            this.setFilter(id);
-        }
     }
 
     /**
@@ -1806,7 +1886,6 @@ export default class KvellLeave extends LightningElement {
      */
     closeTeachers(event) {
         const name = event.currentTarget.dataset.combo;
-        if (name === 'filter') this.filterSearch = null;
         if (name === 'record') this.finishRecord();
         if (name === 'request') this.finishRequest();
     }
@@ -1828,10 +1907,6 @@ export default class KvellLeave extends LightningElement {
             this.setDraftTeacher(id);
             this.finishRequest();
         }
-        if (name === 'filter') {
-            this.filterSearch = null;
-            this.setFilter(id);
-        }
     }
 
     /**
@@ -1844,12 +1919,6 @@ export default class KvellLeave extends LightningElement {
         if (id === /** @type {RequestDraft} */ (this.draft).teacherId) return;
         this.req = typedIn(this.req, 'teacherId', id);
         this.plan = null;
-    }
-
-    /** @param {Id} id */
-    setFilter(id) {
-        this.teacherFilter = id;
-        this.asking = NOT_ASKING;
     }
 
     /**
@@ -2055,6 +2124,12 @@ export default class KvellLeave extends LightningElement {
         if (this.focusNote) {
             this.focusNote = false;
             /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.note'))?.focus();
+        }
+        if (this.hasData) tellBar(this, this.bar);
+        // D218: Add request and Record absence are the frame's, in the top bar.
+        if (this.focusNext?.startsWith('bar:')) {
+            focusBar(this, this.focusNext.slice(4));
+            this.focusNext = null;
         }
         if (this.focusNext) {
             const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));

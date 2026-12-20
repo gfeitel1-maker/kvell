@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY, PRIVATE_REASON } from 'kvell-test/testCenters';
-import { flush, clearPage, withCard } from 'kvell-test/testSupport';
+import { flush, clearPage, withCard, watchBar } from 'kvell-test/testSupport';
 
 // Ben out 9 to 11 for a private reason; Cara floats in no room, Eli is a substitute; Ana has no email while the center emails. Invented names only.
 const data = () => {
@@ -15,7 +15,7 @@ const data = () => {
 };
 
 function render() {
-    const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+    const el = watchBar(createElement('c-kvell-teachers', { is: KvellTeachers }));
     el.data = data();
     el.today = MONDAY;
     document.body.appendChild(el);
@@ -26,10 +26,10 @@ const names = (el, part) => [...$(el, `[data-summary="${part}"]`).querySelectorA
 
 afterEach(clearPage);
 
-describe('SHOW-151 SHOW-158 D151 Teachers: Add teacher heads the right column, then only what is fixed there', () => {
+describe('SHOW-151 SHOW-158 D218 Teachers: Add teacher in the top bar; the side panel holds only what is fixed there', () => {
     test('not placed and no way to be messaged, each part only when it holds someone; never who is absent or the substitutes (D155); a name opens that teacher', async () => {
         const el = render();
-        expect($(el, '[data-panel="actions"] [data-action="add"]')).not.toBeNull();
+        expect([el.barSaid.actions.map((a) => a.key), $(el, '[data-panel="actions"]')]).toEqual([['add'], null]);
         const summary = $(el, '[data-panel="summary"]');
         expect([summary.querySelector('h2').textContent, [...summary.querySelectorAll('[data-summary]')].map((u) => u.dataset.summary)]).toEqual(['Needs you', ['unplaced', 'unreachable']]);
         expect([names(el, 'unplaced'), names(el, 'unreachable')]).toEqual([['Cara Float'], ['Ana Example']]);

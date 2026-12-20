@@ -8,6 +8,7 @@ import { onRulesBack, dayStatus } from 'c/kvellRules';
 import { heldDay, holdsAll } from 'c/coverageHeld';
 import { closedDayText } from 'c/kvellGrid';
 import { addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
+import { tellBar } from 'c/kvellBar';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -25,7 +26,7 @@ export const openApp = {
 
 /**
  * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
- * numbers, never a place to do work. Under the frame's heading card (wider than 900px, D151): the school
+ * numbers, never a place to do work. Under the frame's top bar (D218), which holds its week's dates: the school
  * week, a day for each day the center opens, each with its rooms short and who is out, one of them chosen
  * (SHOW-641: today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before
  * and after; the three counts for the chosen day with arrows to where each is dealt with (SHOW-634) and
@@ -39,7 +40,7 @@ export const openApp = {
  * open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `now` (the center's clock, "09:30", or null),
- * `phone`, `framed`, `saved` (the answer to a change sent with a token, for the stand-in), `locations`.
+ * `phone`, `saved` (the answer to a change sent with a token, for the stand-in), `locations`.
  * Events: `openday` { date, roomId?, start?, end? }: a room square opens Coverage on the chosen day at that
  * room, with its pop-up at its first gap still to come (start, end) when it is short; the rooms short count
  * opens the chosen day. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
@@ -72,12 +73,9 @@ export default class KvellHome extends LightningElement {
     /** @type {DateText | null} */
     shown = null; // the chosen day as worked out: the day the squares, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
-    /** @type {DateText | null | undefined} */
-    told = undefined; // the day the frame was last told this page shows (shown), for its heading's date
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
     @api phone = false;
-    @api framed = false; // D151: the frame's heading card heads the page (SHOW-149)
     /** @type {unknown} passed on to the stand-in, which reads it */
     @api saved;
     /** @type {unknown[]} */
@@ -194,13 +192,33 @@ export default class KvellHome extends LightningElement {
         return `Week of ${this.week.label}`;
     }
 
-    /** SHOW-641: Previous week and Next week move the week; the first day of it that opens is chosen. */
-    previousWeek() {
-        this.moveWeek(-7);
+    /**
+     * D218, SHOW-741: the week in the frame's top bar: its dates between the arrows, and Today while the week
+     * shown isn't the start day's (today's, or the next open day's when today is closed, SHOW-640).
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        const { data, today } = /** @type {{ data: Records, today: DateText }} */ (this.input);
+        const begin = startDay(data, today);
+        const back = begin === today ? "Back to today's week" : `Back to the week of ${shortDate(begin, today)}`;
+        return { dates: { label: this.week.label, previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: back, away: this.week.from !== mondayOf(begin) } };
     }
 
-    nextWeek() {
-        this.moveWeek(7);
+    /**
+     * The top bar's arrows move the week, its first day that opens chosen (SHOW-641); Today goes back to
+     * the start day's week with the start day chosen (D214, SHOW-646).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'previous') this.moveWeek(-7);
+        else if (key === 'next') this.moveWeek(7);
+        else if (key === 'today') {
+            this.focusDate = null;
+            this.weekFrom = null;
+            this.picked = null;
+            this.change({});
+        }
     }
 
     /**
@@ -303,7 +321,7 @@ export default class KvellHome extends LightningElement {
     }
 
     get homeClass() {
-        return `home kv-enter${this.framed ? ' home_framed' : ''}${this.phone ? ' home_phone' : ''}`;
+        return `home kv-enter${this.phone ? ' home_phone' : ''}`;
     }
 
     /**
@@ -540,11 +558,8 @@ export default class KvellHome extends LightningElement {
     renderedCallback() {
         // The template is this component's shadow root, and each is an element that takes focus (the casts).
         const root = /** @type {ShadowRoot} */ (this.template);
-        // SHOW-641: the frame's heading says the day shown, so it is told when that changes.
-        if (this.told !== this.shown) {
-            this.told = this.shown;
-            this.dispatchEvent(new CustomEvent('shown', { detail: { date: this.shown } }));
-        }
+        // D218, SHOW-741: the week's dates, its arrows and Today are in the frame's top bar.
+        if (this.input.data && this.input.today && this.week.label) tellBar(this, this.bar);
         if (this.focusDay) {
             this.focusDay = false;
             /** @type {HTMLElement | null} */ (root.querySelector('.days button[tabindex="0"]'))?.focus();

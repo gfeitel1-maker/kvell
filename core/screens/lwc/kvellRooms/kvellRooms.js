@@ -24,6 +24,7 @@ import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, questionFor, escapeKeeps } from 'c/kvellAskFirst';
+import { tellBar, focusBar } from 'c/kvellBar';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -239,7 +240,7 @@ export default class KvellRooms extends LightningElement {
         if (this.isChosen('ageGroup', settled.id)) {
             this.chosen = null;
             this.session = discard(this.session);
-            this.focusNext = '[data-action="add-age-group"]';
+            this.focusNext = 'bar:add-age-group';
         }
         this.status = `Removed ${settled.name}.`;
         return true;
@@ -377,7 +378,14 @@ export default class KvellRooms extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.hasData) tellBar(this, this.bar);
         if (!this.focusNext) return;
+        // D218: Add room and Add age group are the frame's, in the top bar.
+        if (this.focusNext.startsWith('bar:')) {
+            focusBar(this, this.focusNext.slice(4));
+            this.focusNext = null;
+            return;
+        }
         // The template is this component's shadow root, and focusNext names a title, a field, a row or a
         // button, each focusable (the casts).
         const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
@@ -568,16 +576,25 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * SHOW-179: the action card's main button comes first and stays blue whatever the lists hold: Add
-     * room, except before there is any age group, when a room can't be judged yet and Add age group
-     * is the main one, first.
+     * D218: Rooms' main actions in the frame's top bar. The main one comes first and stays blue whatever
+     * the lists hold: Add room, except before there is any age group, when a room can't be judged yet and
+     * Add age group is the main one, first.
+     * @returns {import('c/kvellBar').Bar}
      */
-    get addAgeGroupClass() {
-        return `kv-button${this.hasAgeGroups ? ' kv-button_secondary' : ''} kv-focus`;
+    get bar() {
+        const room = { key: 'add-room', label: this.addRoomLabel };
+        const group = { key: 'add-age-group', label: this.addAgeGroupLabel };
+        return { actions: this.hasAgeGroups ? [{ ...room, main: true }, group] : [{ ...group, main: true }, room] };
     }
 
-    get noAgeGroups() {
-        return !this.hasAgeGroups;
+    /**
+     * A press in the top bar (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'add-room') this.addRoom();
+        else if (key === 'add-age-group') this.addAgeGroup();
     }
 
     get hasAgeGroups() {
@@ -991,11 +1008,11 @@ export default class KvellRooms extends LightningElement {
         const orders = /** @type {number[]} */ (this.roomList.map((r) => r.displayOrder).filter(Number.isInteger));
         // One after the last, but never past the highest display order Salesforce takes (ROOMS-5).
         const next = orders.length ? Math.min(Math.max(...orders) + 1, 9999) : 1;
-        this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }), '[data-action="add-room"]');
+        this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }), 'bar:add-room');
     }
 
     addAgeGroup() {
-        this.open({ kind: 'ageGroup', id: null }, ageGroupDraft({}), '[data-action="add-age-group"]');
+        this.open({ kind: 'ageGroup', id: null }, ageGroupDraft({}), 'bar:add-age-group');
     }
 
     /**
@@ -1102,7 +1119,7 @@ export default class KvellRooms extends LightningElement {
         this.session = closeEditor(this.session);
         this.asking = NOT_ASKING;
         this.chosen = null;
-        this.focusNext = folded ? `[data-fold="${list}"]` : hidden ? '[data-action="add-room"]' : this.opener;
+        this.focusNext = folded ? `[data-fold="${list}"]` : hidden ? 'bar:add-room' : this.opener;
     }
 
     /**

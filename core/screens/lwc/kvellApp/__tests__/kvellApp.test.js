@@ -319,7 +319,8 @@ describe('Kvell app shell, home', () => {
         const home = el.shadowRoot.querySelector('c-kvell-home');
         expect([Boolean(home), view(el), home.today]).toEqual([true, null, MONDAY]);
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.current).key).toBe('home');
-        expect(nav(el, 'next')).toBeNull();
+        // Its arrows are its own week's (SHOW-646), not Coverage's days.
+        expect(nav(el, 'next').getAttribute('aria-label')).toBe('Next week');
         go(el, 'day');
         await flush();
         expect([el.shadowRoot.querySelector('c-kvell-home'), view(el).plan.date]).toEqual([null, MONDAY]);
@@ -442,7 +443,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'home');
         await flush();
-        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Mon, Dec 7, 2026');
+        expect(el.shadowRoot.querySelector('.view-bar .date-shown').textContent).toBe('Dec 7 to 13, 2026');
         expect(needed.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }]);
         expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
         go(el, 'day');
@@ -583,11 +584,12 @@ describe('Kvell app shell, home', () => {
         expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'This week', '']);
     });
 
-    test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
+    test('SHOW-740 TEACH-663 the way back from a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="schedule"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-action="back"]').click();
         await flush();
         const teachers = el.shadowRoot.querySelector('c-kvell-teachers');
         expect(teachers.teacherId).toBe('t-ben');
@@ -603,13 +605,15 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
         expect([leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'), record.querySelector('[data-field="teacherId"]').dataset.chosen]).toEqual(['true', 't-ben']);
-        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]').dataset.chosen).toBe('t-ben');
+        // D221: no list filter of its own; the top bar's search narrows the list.
+        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]')).toBeNull();
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen and it opens on the requests
@@ -624,7 +628,8 @@ describe('Kvell app shell, home', () => {
         el.addEventListener('needdata', asked);
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-nav="next"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-nav="next"]').click();
         await flush();
         // Opening the week may first ask for today's records (SHOW-22); the week then asks for its own days.
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: '2026-12-14' });
@@ -645,7 +650,7 @@ describe('Kvell app shell, home', () => {
             await flush();
             expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
-        // A teacher's week settles Make inactive on the answer too (TEACH-20).
+        // A teacher's week, and their card beside it, settle their saves on the answer too (TEACH-664).
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
         el.saved = { token: 'teacher-1', ok: true, error: null };
@@ -690,7 +695,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         const week = el.shadowRoot.querySelector('c-kvell-room-week');
         for (let i = 0; i < 5; i++) {
-            week.shadowRoot.querySelector('[data-nav="next"]').click();
+            week.barAction('next'); // the top bar's forward arrow (D218)
             await flush();
             await flush();
         }
@@ -822,7 +827,8 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
@@ -834,7 +840,8 @@ describe('Kvell app shell, home', () => {
         const el = await render();
         go(el, 'teacher', { teacherId: 't-ben' });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-bar="absence"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
@@ -899,6 +906,29 @@ describe('Kvell app shell, home', () => {
         expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
     });
 
+    test('SHOW-646 SHOW-640 SHOW-741 on a closed today This week opens on the next open day\'s week; moved away, its Today is named for that week and wraps on a phone', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter();
+        el.today = '2026-12-12'; // a Saturday
+        document.body.appendChild(el);
+        await flush();
+        await flush();
+        const shown = () => el.shadowRoot.querySelector('.view-bar .date-shown').textContent;
+        expect([shown(), nav(el, 'today')]).toEqual(['Dec 14 to 20, 2026', null]);
+        nav(el, 'previous').click();
+        for (let i = 0; i < 6; i++) await flush();
+        const today = nav(el, 'today');
+        expect([shown(), today.textContent, today.getAttribute('aria-label')]).toEqual(['Dec 7 to 13, 2026', 'Today', 'Back to the week of Mon, Dec 14']);
+        today.click();
+        // The week moves, then the frame takes what it tells the top bar (a step later).
+        for (let i = 0; i < 6; i++) await flush();
+        expect([shown(), nav(el, 'today'), el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button.day[aria-current="true"]').dataset.date]).toEqual(['Dec 14 to 20, 2026', null, NEXT_MONDAY]);
+        // On a phone the dates keep their line and Today wraps under them, never past the window.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));
+        expect(phone).toMatch(/\.date-nav \{\s*flex-wrap: wrap;\s*justify-content: center;\s*max-width: 100%;/);
+    });
+
     test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();
@@ -915,7 +945,7 @@ describe('Kvell app shell, home', () => {
         go(el, 'leave');
         await flush();
         const plain = el.shadowRoot.querySelector('c-kvell-leave');
-        plain.shadowRoot.querySelector('[data-action="record"]').click();
+        el.shadowRoot.querySelector('[data-bar="record"]').click();
         await flush();
         expect(plain.shadowRoot.querySelector('[data-panel="record"] [data-field="date"]').value).toBe(NEXT_MONDAY);
         // Coverage opens on Monday, no Back mark there; its arrow goes back to the closed Saturday.
@@ -976,7 +1006,7 @@ describe('Kvell app shell, home', () => {
         expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-34 D193 D194 no Today button: the date between big square arrows; on another day a "Back to today" mark after the forward arrow goes back, focus on the date', async () => {
+    test('SHOW-34 D193 D194 D222 the date between big square arrows; on another day the Today button after the forward arrow goes back, focus on the date', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
@@ -993,7 +1023,7 @@ describe('Kvell app shell, home', () => {
         const said = el.shadowRoot.querySelector('.date-nav [aria-live="polite"]');
         expect([said.className, said.textContent]).toEqual(['sr', 'Tue, Dec 8, 2026']);
         const mark = nav(el, 'today');
-        expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, Boolean(mark.querySelector('.kv-icon_today'))]).toEqual(['Back to today', 'Back to today', true, true]);
+        expect([mark.getAttribute('aria-label'), mark.title, nav(el, 'next').nextElementSibling === mark, mark.textContent, mark.className]).toEqual(['Back to today', 'Back to today', true, 'Today', 'kv-button kv-button_secondary kv-focus today']);
         mark.click();
         await flush();
         expect([view(el).plan.date, nav(el, 'today'), el.shadowRoot.activeElement === date()]).toEqual([MONDAY, null, true]);
@@ -1206,14 +1236,14 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
             const host = testHost(el, data);
             await choose(el, 't-cara');
             await host.settle();
-            const heading = q(el, '.coverage-head c-kvell-heading');
+            const heading = q(el, '.screen-head c-kvell-heading');
             expect([
                 heading.ways,
                 heading.shadowRoot.querySelector('.line').className,
                 el.shadowRoot.querySelectorAll('[data-action="to-send"]').length,
-                Boolean(q(el, '.coverage-head [slot="ways"] [data-action="to-send"]')),
+                Boolean(q(el, '.screen-head [slot="ways"] [data-action="to-send"]')),
                 q(el, '.saved-line'),
-                q(el, '.coverage-head [slot="ways"] .day-status').textContent
+                q(el, '.screen-head [slot="ways"] .day-status').textContent
             ]).toEqual([true, 'line', 1, true, null, 'A message to Cara Float is ready to send.']);
         } finally {
             window.matchMedia = before;

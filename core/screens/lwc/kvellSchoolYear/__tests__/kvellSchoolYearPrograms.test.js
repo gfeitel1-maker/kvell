@@ -115,7 +115,7 @@ describe('SETUP-82 the Calendar lists the center\'s special programs', () => {
         ]);
     });
 
-    test('SHOW-179 SETUP-82 Add special program is the Calendar\'s main button, first in its action card under the heading card, blue whatever the list holds', async () => {
+    test('SETUP-82 SHOW-743 Add special program is the Calendar\'s own tool, first in its side panel, solid whatever the list holds', async () => {
         for (const programs of [[], [GYM, CLUB]]) {
             const el = render(center({ programs, programDays: [] }));
             await flush();

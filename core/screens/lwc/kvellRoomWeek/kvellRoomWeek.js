@@ -9,6 +9,7 @@ import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate, addDays, weekdayOf, toMinutes, checkTimes } from 'c/kvellDateTime';
 import { compareNames } from 'c/coveragePlaces';
+import { tellBar } from 'c/kvellBar';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
@@ -33,7 +34,7 @@ const DAY_PX = 96; // a day's narrowest column; days share any room left over
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ data: Records | undefined, today: DateText | undefined, roomId: Id | undefined, weeks: number }} Input
- * @typedef {{ ready: boolean, backLabel?: string, missing?: string, header?: { line: string }, monday?: DateText, changeLabel?: string, weekLabel?: string, inactive?: string, firstUnloaded?: DateText, columns?: object[], hourLabels?: unknown[], hourLines?: unknown[], gridStyle?: string, bodyStyle?: string }} View
+ * @typedef {{ ready: boolean, missing?: string, facts?: string[], factsTitle?: string, monday?: DateText, weekLabel?: string, inactive?: string, firstUnloaded?: DateText, columns?: object[], hourLabels?: unknown[], hourLines?: unknown[], gridStyle?: string, bodyStyle?: string }} View
  *   what the template draws: only `ready` until the records and today are there
  * @typedef {{ title: string, ariaLabel: string, actionable?: boolean, className: string }} Drawn a stretch of the room's coverage column (kvellGrid's coverageColumn)
  * @typedef {{ present: string, absent: string }} Who
@@ -89,24 +90,36 @@ export default class KvellRoomWeek extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.view.ready) tellBar(this, this.bar);
         const date = this.view.firstUnloaded;
         if (!date || date === this.asked) return;
         this.asked = date;
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
-    /** The room's facts and Change, once the room is found (else a note says it is missing). */
-    get showWho() {
-        return Boolean(this.view.header) && !this.view.missing;
+    /**
+     * D218, D223: what the room's week puts in the frame's top bar, once the room is found: the week
+     * between Coverage's arrows, with the Today button back to today's week. Its name is the bar's title;
+     * its facts are in the side panel; nothing to change it here (room setup is on Rooms).
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        const { facts, weekLabel: label } = this.view;
+        if (!facts || this.view.missing) return {};
+        return {
+            dates: { label: /** @type {string} */ (label), previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: "Back to today's week", away: this.input.weeks !== 0 }
+        };
     }
 
-    /** This week is shown: "This week" is shown chosen (pressed, shaded with a full outline), never faded, as the grid's Today is. */
-    get thisWeekShown() {
-        return String(this.input.weeks === 0);
-    }
-
-    get thisWeekClass() {
-        return `kv-button kv-button_secondary kv-button_small kv-focus${this.input.weeks === 0 ? ' kv-selected' : ''}`;
+    /**
+     * A press in the top bar (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'previous') this.previousWeek();
+        else if (key === 'next') this.nextWeek();
+        else if (key === 'today') this.thisWeek();
     }
 
     previousWeek() {
@@ -119,15 +132,6 @@ export default class KvellRoomWeek extends LightningElement {
 
     thisWeek() {
         if (this.input.weeks !== 0) this.change({ weeks: 0 });
-    }
-
-    /** Change the room: the Rooms screen with this room's editor open (U17). */
-    changeRoom() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms', roomId: this.input.roomId } }));
-    }
-
-    backToRooms() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
     }
 
     /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's heading (data-date) */
@@ -161,20 +165,19 @@ function centerHours(center) {
 function layOut({ data, today, roomId, weeks }) {
     if (!data || !today) return { ready: false };
     const words = data.words;
-    const backLabel = `All ${word('rooms', words)}`;
     const room = (data.rooms ?? []).find((r) => r.id === roomId);
-    if (!room) return { ready: true, backLabel, missing: `This ${word('room', words)} isn't on the list.` };
+    if (!room) return { ready: true, missing: `This ${word('room', words)} isn't on the list.` };
 
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     /** @type {DateText[]} */
     const dates = weekDays(data.center).map((/** @type {number} */ weekday) => addDays(monday, weekday - 1));
-    // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
-    // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
-    // room needs each day shows in its counts (D103) and is said with the day's list.
-    const header = { line: [groupNames(room, data), childText(room.childCount), napText(room, words)].join(' · ') };
+    // D223: its facts in the side panel, one to a line: the age groups, the child count and the nap
+    // window, nap said once ("Infants", "8 children", "Nap 12:00 PM to 2:00 PM", U17); what the room needs
+    // each day shows in its counts (D103) and is said with the day's list.
+    const facts = [groupNames(room, data), childText(room.childCount), napText(room, words)].filter(Boolean);
     // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one teacher's week (U17).
-    const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
+    const base = { ready: true, facts, factsTitle: `About this ${word('room', words)}`, monday, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
         return { ...base, inactive: `This ${word('room', words)} is inactive.` };
     }

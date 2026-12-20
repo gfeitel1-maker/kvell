@@ -4,10 +4,10 @@ import { planDay } from 'kvell-test/testRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 import { addDays } from 'kvell-test/testRules';
 import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
-import { flush, listen, clearPage } from 'kvell-test/testSupport';
+import { flush, listen, clearPage, watchBar } from 'kvell-test/testSupport';
 
 function render(data = smallCenter(), { today = TUESDAY, roomId = 'r-tod' } = {}) {
-    const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
+    const el = watchBar(createElement('c-kvell-room-week', { is: KvellRoomWeek }));
     el.data = data;
     el.today = today;
     el.roomId = roomId;
@@ -15,7 +15,15 @@ function render(data = smallCenter(), { today = TUESDAY, roomId = 'r-tod' } = {}
     return el;
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+// D218: the week and its arrows are in the frame's top bar, said by the screen (kvellBar); a press there asks the screen.
+const NAV = { '[data-nav="previous"]': 'previous', '[data-nav="next"]': 'next', '[data-nav="this"]': 'today' };
+const $ = (el, selector) => {
+    if (selector === '[data-week]') return el.barSaid?.dates ? { textContent: el.barSaid.dates.label } : null;
+    if (NAV[selector]) return { click: () => el.barAction(NAV[selector]) };
+    return el.shadowRoot.querySelector(selector);
+};
+/** D223: the room's facts in the side panel, read as one line. */
+const facts = (el) => [...el.shadowRoot.querySelectorAll('[data-panel="facts"] li')].map((li) => li.textContent).join(' · ');
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const texts = (nodes) => nodes.map((n) => n.textContent.trim());
 // The button's own text, as a screen reader or voice control reads it: the words are spaced.
@@ -98,34 +106,22 @@ describe("one room's week", () => {
         expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Not open on Mon, Dec 7. Labor Day.']);
     });
 
-    test('ROOMS-8 previous and next week move a week at a time; This week comes back', async () => {
+    test('ROOMS-8 SHOW-741 the top bar\'s arrows move a week at a time; its Today button comes back', async () => {
         const el = render();
-        // This week is shown: "This week" is shown chosen (pressed, shaded with a full outline, as the
-        // grid's Today), never faded, so pressing it never drops focus and changes nothing. Previous
-        // and next week are links.
-        const thisWeek = $(el, '[data-nav="this"]');
-        expect([thisWeek.disabled, thisWeek.getAttribute('aria-disabled'), thisWeek.getAttribute('aria-pressed'), thisWeek.className.includes('kv-selected')]).toEqual([false, null, 'true', true]);
-        expect(['previous', 'next'].map((n) => [$(el, `[data-nav="${n}"]`).className, $(el, `[data-nav="${n}"]`).textContent])).toEqual([
-            ['kv-link kv-link_back kv-focus', 'Previous week'],
-            ['kv-link kv-link_forward kv-focus', 'Next week']
-        ]);
-        thisWeek.focus();
-        thisWeek.click();
-        await flush();
-        expect(el.shadowRoot.activeElement).toBe(thisWeek);
-        expect($(el, '[data-week]').textContent).toBe('Dec 7 to 11, 2026');
+        expect(el.barSaid.dates).toEqual({ label: 'Dec 7 to 11, 2026', previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: "Back to today's week", away: false });
+        // No Previous week, This week or Next week links of its own.
+        expect(el.shadowRoot.querySelector('[data-nav], .bar')).toBeNull();
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('Dec 14 to 18, 2026');
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 14 to 18, 2026', true]);
         expect($(el, '.kv-today')).toBeNull();
-        expect([$(el, '[data-nav="this"]').getAttribute('aria-pressed'), $(el, '[data-nav="this"]').className.includes('kv-selected')]).toEqual(['false', false]);
         $(el, '[data-nav="previous"]').click();
         $(el, '[data-nav="previous"]').click();
         await flush();
         expect($(el, '[data-week]').textContent).toBe('Nov 30 to Dec 4, 2026');
         $(el, '[data-nav="this"]').click();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('Dec 7 to 11, 2026');
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', false]);
         const late = render(smallCenter(), { today: '2026-12-31' });
         expect($(late, '[data-week]').textContent).toBe('Dec 28, 2026 to Jan 1, 2027');
         expect(dayNames(late)[3]).toBe('Thu, Dec 31 Today');
@@ -228,7 +224,7 @@ describe("one room's week", () => {
         // the range held, and then hold that date - 7 to date + 31.
         const host = document.createElement('div');
         const asked = [];
-        const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
+        const el = watchBar(createElement('c-kvell-room-week', { is: KvellRoomWeek }));
         // The ask goes to the frame (kvellApp passes it on), so it doesn't bubble past the week.
         host.addEventListener('needdata', () => asked.push('bubbled'));
         el.addEventListener('needdata', (e) => {
@@ -250,36 +246,29 @@ describe("one room's week", () => {
         expect(texts(all(el, '.day-needs')).filter((t) => t === 'Not loaded yet')).toHaveLength(0);
     });
 
-    test('ROOMS-9 one muted line under the week bar gives the room\'s age groups, child count and nap window, nap said once (U13, U17)', () => {
+    test('ROOMS-9 SHOW-743 D223 the side panel gives the room\'s age groups, child count and nap window, one to a line, nap said once (U13, U17)', () => {
         const el = render();
-        const facts = $(el, '[data-facts]');
-        expect([facts.tagName, facts.className, facts.textContent]).toEqual(['P', 'facts kv-label', 'Toddlers · 8 children · Nap 12:30 PM to 2:30 PM']);
-        // Straight after the week bar, as a teacher's week gives its facts; no card of its own.
-        expect(facts.parentElement.previousElementSibling.className).toBe('bar');
-        expect($(el, 'dl, .fact')).toBeNull();
-        expect($(render(smallCenter(), { roomId: 'r-pre' }), '[data-facts]').textContent).toBe('Pre-K · 10 children · No nap');
+        const card = $(el, '[data-panel="facts"]');
+        expect([card.parentElement.className, card.querySelector('h2').textContent, [...card.querySelectorAll('li')].map((li) => li.textContent)]).toEqual(['kv-side', 'About this room', ['Toddlers', '8 children', 'Nap 12:30 PM to 2:30 PM']]);
+        expect(facts(render(smallCenter(), { roomId: 'r-pre' }))).toBe('Pre-K · 10 children · No nap');
+        expect(facts(render({ ...smallCenter(), words: { room: 'class' } }))).toBe('Toddlers · 8 children · Nap 12:30 PM to 2:30 PM');
     });
 
-    test('ROOMS-43 Change the room, beside the facts, opens the room\'s editor on the Rooms screen (U17)', () => {
+    test('ROOMS-43 D223 no Change the room here: the top bar holds only the week (room setup is on Rooms)', () => {
         const el = render(smallCenter(), { roomId: 'r-pre' });
-        const navigate = jest.fn();
-        el.addEventListener('navigate', navigate);
-        const change = $(el, '[data-action="change"]');
-        expect([change.textContent, change.className, change.previousElementSibling.dataset.facts]).toEqual(['Change the room', 'kv-button kv-button_secondary kv-button_small kv-focus', '']);
-        change.click();
-        expect(navigate.mock.calls[0][0].detail).toEqual({ screen: 'rooms', roomId: 'r-pre' });
-        expect($(render({ ...smallCenter(), words: { room: 'class' } }), '[data-action="change"]').textContent).toBe('Change the class');
+        expect([$(el, '[data-action="change"]'), el.barSaid.actions, el.barSaid.kind]).toEqual([null, undefined, undefined]);
+        expect(el.shadowRoot.textContent).not.toMatch(/Change the/);
     });
 
     test('ROOMS-12 a room with more than one age group gives each in the fact line, in the Rooms screen\'s order (ROOMS-6)', () => {
         const data = smallCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['pre', 'tod'] } : r));
-        expect($(render(data), '[data-facts]').textContent).toBe('Pre-K; Toddlers · 8 children · Nap 12:30 PM to 2:30 PM');
+        expect(facts(render(data))).toBe('Pre-K; Toddlers · 8 children · Nap 12:30 PM to 2:30 PM');
         // An age group that is gone says so, after those that are known.
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['gone', 'tod'] } : r));
-        expect($(render(data), '[data-facts]').textContent).toBe('Toddlers; (missing age group) · 8 children · Nap 12:30 PM to 2:30 PM');
+        expect(facts(render(data))).toBe('Toddlers; (missing age group) · 8 children · Nap 12:30 PM to 2:30 PM');
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: [] } : r));
-        expect($(render({ ...data, words: { ageGroup: 'class' } }), '[data-facts]').textContent).toBe('No class · 8 children · Nap 12:30 PM to 2:30 PM');
+        expect(facts(render({ ...data, words: { ageGroup: 'class' } }))).toBe('No class · 8 children · Nap 12:30 PM to 2:30 PM');
     });
 
     test('ROOMS-13 a day\'s name is a link, with the shared kv-link look and › when pointed at, as on a teacher\'s week (U13)', () => {
@@ -349,14 +338,12 @@ describe("one room's week", () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09', roomId: 'r-tod' });
     });
 
-    test('ROOMS-11 a room that doesn\'t exist says so; All rooms goes back', () => {
+    test('ROOMS-11 a room that doesn\'t exist says so, with nothing in the top bar but the way back', () => {
         const el = render(smallCenter(), { roomId: 'nope' });
         expect($(el, '.message').textContent).toBe("This room isn't on the list.");
-        expect($(el, '.scroller, .facts, [data-nav]')).toBeNull();
-        const handler = listen(el, 'navigate');
-        $(el, '[data-action="back"]').click();
-        // Going back to another screen is a link, its arrow drawn by the shared kv-link_back.
-        expect([$(el, '[data-action="back"]').className, $(el, '[data-action="back"]').textContent, handler.mock.calls[0][0].detail]).toEqual(['kv-link kv-link_back kv-focus', 'All rooms', { screen: 'rooms' }]);
+        expect($(el, '.scroller, [data-list="facts"], [data-nav]')).toBeNull();
+        // Nothing in the top bar but the way back, which is the frame's.
+        expect(el.barSaid).toEqual({});
     });
 
     test('ROOMS-11 an inactive room says it isn\'t planned, and still shows its facts', () => {
@@ -365,7 +352,7 @@ describe("one room's week", () => {
         const el = render(data, { roomId: 'r-pre' });
         expect($(el, '.message').textContent).toBe("This room is inactive.");
         expect($(el, '.scroller')).toBeNull();
-        expect($(el, '.facts')).not.toBeNull();
+        expect($(el, '[data-list="facts"].kv-lines')).not.toBeNull();
     });
 
     test('ROOMS-11 days the records don\'t cover say Not loaded yet and are asked for, once per week', async () => {
@@ -373,7 +360,7 @@ describe("one room's week", () => {
         const host = document.createElement('div');
         const handler = jest.fn();
         document.body.appendChild(host);
-        const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
+        const el = watchBar(createElement('c-kvell-room-week', { is: KvellRoomWeek }));
         el.addEventListener('needdata', handler);
         Object.assign(el, { data, today: TUESDAY, roomId: 'r-tod' });
         host.appendChild(el);
@@ -406,8 +393,7 @@ describe("one room's week", () => {
         data.center = { ...data.center, specialDays: [{ id: 's1', date: '2026-12-09', closed: true }] };
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: ' ' } : r));
         const el = render(data);
-        expect($(el, '[data-action="back"]').textContent).toBe('All classes');
-        expect($(el, '[data-facts]').textContent).toBe('Toddlers · 8 children · Rest 12:30 PM to 2:30 PM');
+        expect(facts(el)).toBe('Toddlers · 8 children · Rest 12:30 PM to 2:30 PM');
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
         expect(under.getAttribute('aria-label')).toBe('(no name), Mon, Dec 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Open the room.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');
@@ -437,7 +423,7 @@ describe("one room's week", () => {
         expect($(el, '.day-head .kv-selected, .column .kv-selected')).toBeNull();
         expect(segs(el, '2026-12-09').map((s) => [s.tagName, s.getAttribute('aria-hidden')])).toEqual([['LI', 'true']]);
         expect(segs(el, MONDAY).every((s) => s.tagName === 'LI' && s.querySelector('.sr').textContent === s.getAttribute('title'))).toBe(true);
-        expect($(el, '[role="group"]').getAttribute('aria-label')).toBe('Choose a week');
+        expect(el.barSaid.dates.group).toBe('Choose a week');
         expect(all(el, '[class*="kv-focus"]').length).toBeGreaterThan(10);
     });
 
@@ -462,7 +448,7 @@ describe("one room's week", () => {
     });
 
     test('ROOMS-8 nothing is drawn before the data and today arrive', () => {
-        const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
+        const el = watchBar(createElement('c-kvell-room-week', { is: KvellRoomWeek }));
         el.roomId = 'r-tod';
         document.body.appendChild(el);
         expect($(el, '.week')).toBeNull();

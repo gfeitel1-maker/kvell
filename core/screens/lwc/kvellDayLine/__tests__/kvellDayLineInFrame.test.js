@@ -36,15 +36,15 @@ describe('SHOW-620 D209 the day line in Coverage', () => {
         expect([q(el, 'c-kvell-early-breaks'), q(el, 'c-kvell-shift-switch')]).toEqual([null, null]); // only inside the day line
         expect([line.date, line.today]).toEqual([MONDAY, MONDAY]);
         // The bar, with the saved line in it (D194, D200), comes before the day line.
-        const bar = q(el, '.coverage-head c-kvell-heading');
+        const bar = q(el, '.screen-head c-kvell-heading');
         expect(bar.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(bar.shadowRoot.querySelector('[data-note="frame"]')).not.toBeNull();
         for (const view of ['week', 'month']) {
-            q(el, `.coverage-head [data-view="${view}"]`).click();
+            q(el, `.screen-head [data-view="${view}"]`).click();
             await flush();
             expect([view, q(el, 'c-kvell-day-line')]).toEqual([view, null]);
         }
-        q(el, '.coverage-head [data-view="rooms"]').click();
+        q(el, '.screen-head [data-view="rooms"]').click();
         await flush();
         expect(q(el, 'c-kvell-day-line')).not.toBeNull();
     });

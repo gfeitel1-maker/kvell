@@ -29,8 +29,9 @@ export async function settle(turns = 6) {
     for (let i = 0; i < turns; i++) await flushTask();
 }
 
+/** A screen put on the page with its inputs, what it says to the top bar heard (watchBar). */
 export function mount(tag, is, props = {}) {
-    const el = createElement(tag, { is });
+    const el = watchBar(createElement(tag, { is }));
     Object.assign(el, props);
     document.body.appendChild(el);
     return el;
@@ -100,6 +101,34 @@ export function placeIn(popup, teacherId) {
 /** Escape pressed: the room's pop-up listens on the window, as a dialog over the screen does. */
 export function pressEscape() {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+}
+
+/**
+ * D218: hears what a screen puts in the frame's top bar (kvellBar), before it is drawn: its last
+ * `bar` as `el.barSaid`, and the action it last asked the frame to focus as `el.barFocused`.
+ * @param {HTMLElement & { barSaid?: object, barFocused?: string }} el
+ */
+export function watchBar(el) {
+    el.addEventListener('bar', (event) => {
+        el.barSaid = event.detail;
+    });
+    el.addEventListener('barfocus', (event) => {
+        el.barFocused = event.detail.key;
+    });
+    return el;
+}
+
+/**
+ * One of a screen's actions in the top bar, as a stand-in for its button there: its words, whether it
+ * is unavailable or the main one, and a press (the frame calls the screen's barAction). Null when the
+ * screen doesn't offer it now.
+ * @param {HTMLElement & { barSaid?: { actions?: { key: string, label: string, main?: boolean, disabled?: boolean }[] }, barAction(key: string): void }} el
+ * @param {string} key
+ */
+export function barButton(el, key) {
+    const action = el.barSaid?.actions?.find((a) => a.key === key);
+    if (!action) return null;
+    return { textContent: action.label, disabled: Boolean(action.disabled), main: Boolean(action.main), click: () => el.barAction(key) };
 }
 
 /**

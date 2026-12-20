@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import { smallCenter, MONDAY, TUESDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
-import { flush, flushTask, resetPage, mount } from 'kvell-test/testSupport';
+import { flush, flushTask, resetPage, mount, watchBar } from 'kvell-test/testSupport';
 import { LINK_LIMIT, PASTE_LINE, openApp, mailtoLink, smsLink } from 'c/kvellHome';
 import { initialsOf, REQUESTS_SHOWN } from 'c/kvellRoundUp';
 
@@ -10,6 +10,8 @@ function render(data, today = MONDAY, now = null) {
     return mount('c-kvell-home', KvellHome, { data, today, now });
 }
 
+// D218, SHOW-646: the week's dates, as This week tells the top bar.
+const weekShown = (el) => el.barSaid?.dates?.label;
 const panel = (el, key) => el.shadowRoot.querySelector(`[data-panel="${key}"]`);
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const squares = (el) => [...el.shadowRoot.querySelectorAll('.square')];
@@ -42,9 +44,8 @@ describe('This week, the short start place (D207, D214)', () => {
         expect([...el.shadowRoot.querySelectorAll('.kv-row')].every((r) => panel(el, 'requests').contains(r))).toBe(true);
         expect(el.shadowRoot.querySelector('[data-panel="coming-up"], [data-panel="glance"], [data-panel="chosen"]')).toBeNull();
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
-        // Framed (wider than 900px), the frame's heading card heads the page.
-        const framed = mount('c-kvell-home', KvellHome, { data: smallCenter(), today: MONDAY, framed: true });
-        expect([framed.shadowRoot.querySelector('.home').firstElementChild.className, framed.shadowRoot.querySelector('.home').className]).toEqual(['head', 'home kv-enter home_framed']);
+        // The frame's top bar heads the page (D218, SHOW-740): no heading of its own, the week first.
+        expect([el.shadowRoot.querySelector('slot'), el.shadowRoot.querySelector('.home').firstElementChild.dataset.panel]).toEqual([null, 'week']);
         // Before its records, nothing is drawn.
         const empty = createElement('c-kvell-home', { is: KvellHome });
         document.body.appendChild(empty);
@@ -242,10 +243,11 @@ describe('This week, the short start place (D207, D214)', () => {
     test('SHOW-641 ACT-15 the week: a day for each open weekday with its rooms short and who is out, one chosen; choosing another moves the squares and stays on the page', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const week = panel(el, 'week');
-        expect([week.getAttribute('aria-label'), week.querySelector('.week-label').textContent, [...week.querySelectorAll('[data-nav]')].map((b) => [b.textContent, b.className])]).toEqual([
+        // Its dates and arrows are the top bar's (SHOW-646), none of its own.
+        expect([week.getAttribute('aria-label'), el.barSaid.dates, week.querySelectorAll('[data-nav]').length]).toEqual([
             'Week of Dec 7 to 13, 2026',
-            'Dec 7 to 13, 2026',
-            [['Previous week', 'kv-link kv-link_back kv-focus'], ['Next week', 'kv-link kv-link_forward kv-focus']]
+            { label: 'Dec 7 to 13, 2026', previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: "Back to today's week", away: false },
+            0
         ]);
         // The small center's usual schedule is for Mondays only, so Tuesday to Friday each have both rooms short.
         expect(days(el).map((d) => [d.dataset.date, d.className, d.getAttribute('aria-current'), d.getAttribute('aria-label'), [...d.querySelectorAll('.day-fact')].map((f) => f.textContent), d.querySelector('.day-look').className])).toEqual([
@@ -289,9 +291,9 @@ describe('This week, the short start place (D207, D214)', () => {
         const data = { ...smallCenter(), range: { from: '2026-11-30', to: '2026-12-11' } };
         const el = render(data);
         const asked = heard(el, 'needdata');
-        panel(el, 'week').querySelector('[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
-        expect([panel(el, 'week').querySelector('.week-label').textContent, days(el).map((d) => d.textContent.endsWith('Loading…'))]).toEqual(['Dec 14 to 20, 2026', [true, true, true, true, true]]);
+        expect([weekShown(el), days(el).map((d) => d.textContent.endsWith('Loading…'))]).toEqual(['Dec 14 to 20, 2026', [true, true, true, true, true]]);
         expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: NEXT_MONDAY, to: '2026-12-20' }]);
         // Drawn again with the same week, it doesn't ask twice; held, the week shows.
         el.now = '09:00';
@@ -301,11 +303,15 @@ describe('This week, the short start place (D207, D214)', () => {
         await flush();
         expect(days(el).map((d) => d.getAttribute('aria-current'))).toEqual(['true', 'false', 'false', 'false', 'false']);
         // Back two weeks: the week before, its Monday chosen.
-        panel(el, 'week').querySelector('[data-nav="previous"]').click();
+        el.barAction('previous');
         await flush();
-        panel(el, 'week').querySelector('[data-nav="previous"]').click();
+        el.barAction('previous');
         await flush();
-        expect([panel(el, 'week').querySelector('.week-label').textContent, days(el)[0].dataset.date, days(el)[0].getAttribute('aria-current')]).toEqual(['Nov 30 to Dec 6, 2026', '2026-11-30', 'true']);
+        expect([weekShown(el), days(el)[0].dataset.date, days(el)[0].getAttribute('aria-current'), el.barSaid.dates.away]).toEqual(['Nov 30 to Dec 6, 2026', '2026-11-30', 'true', true]);
+        // SHOW-646: Today goes back to the start day's week, the start day chosen.
+        el.barAction('today');
+        await flush();
+        expect([weekShown(el), days(el)[0].getAttribute('aria-current'), el.barSaid.dates.away]).toEqual(['Dec 7 to 13, 2026', 'true', false]);
     });
 
     test('SHOW-641 U18 the days are one Tab stop: the arrow keys, Home and End move it among the days that can be chosen, passing a closed one', async () => {
@@ -331,13 +337,13 @@ describe('This week, the short start place (D207, D214)', () => {
 
     test('SHOW-640 SHOW-641 after a long closure the start day\'s week, not held, is asked for once', async () => {
         // Saturday Dec 12 is closed; the next open day's week (Dec 14) is past what the records hold.
-        const el = createElement('c-kvell-home', { is: KvellHome });
+        const el = watchBar(createElement('c-kvell-home', { is: KvellHome }));
         const asked = heard(el, 'needdata');
         Object.assign(el, { data: { ...smallCenter(), range: { from: '2026-11-30', to: '2026-12-13' } }, today: '2026-12-12' });
         document.body.appendChild(el);
         el.now = '09:00';
         await flush();
-        expect([panel(el, 'week').querySelector('.week-label').textContent, asked.mock.calls.map((c) => c[0].detail)]).toEqual(['Dec 14 to 20, 2026', [{ date: NEXT_MONDAY, to: '2026-12-20' }]]);
+        expect([weekShown(el), asked.mock.calls.map((c) => c[0].detail)]).toEqual(['Dec 14 to 20, 2026', [{ date: NEXT_MONDAY, to: '2026-12-20' }]]);
     });
 
     test('SHOW-643 the time-off requests waiting for approval: who, dates and whole day or times, never the reason, each opening it in Time off; none said briefly', () => {
@@ -518,7 +524,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         const shut = smallCenter();
         shut.center = { ...shut.center, specialDays: [0, 1, 2, 3, 4].map((i) => ({ id: `w${i}`, date: `2026-12-1${4 + i}`, label: 'Winter break', closed: true })) };
         const closed = render(shut);
-        closed.shadowRoot.querySelector('[data-nav="next"]').click();
+        closed.barAction('next');
         await flush();
         expect([panel(closed, 'plan').querySelectorAll('[data-action]').length, panel(closed, 'plan').querySelector('.plan-name').textContent, panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([0, 'Plan for the week', 'No plan this week.']);
     });
@@ -564,7 +570,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         const note = panel(saturday, 'week').querySelector('[data-note="week"]');
         expect([note.textContent, note.getAttribute('role'), saturday.shadowRoot.querySelector('[data-action="next-open-day"]'), saturday.shadowRoot.querySelector('.kv-notice')]).toEqual(['Not open today · showing Mon, Dec 14', 'status', null, null]);
         // The next week, Monday chosen: its squares, counts and plan.
-        expect([panel(saturday, 'week').querySelector('.week-label').textContent, days(saturday)[0].getAttribute('aria-current'), squares(saturday).length, tile(saturday, 'leave').querySelector('.num').textContent]).toEqual(['Dec 14 to 20, 2026', 'true', 2, '1']);
+        expect([weekShown(saturday), days(saturday)[0].getAttribute('aria-current'), squares(saturday).length, tile(saturday, 'leave').querySelector('.num').textContent]).toEqual(['Dec 14 to 20, 2026', 'true', 2, '1']);
         expect(panel(saturday, 'plan').querySelector('.plan-name').textContent).toBe('Plan for Mon, Dec 14');
         const opened = heard(saturday, 'openday');
         tile(saturday, 'short').click();
@@ -582,7 +588,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         const shut = smallCenter();
         shut.center = { ...shut.center, specialDays: [0, 1, 2, 3, 4].map((i) => ({ id: `w${i}`, date: `2026-12-1${4 + i}`, label: 'Winter break', closed: true })) };
         const el = render(shut);
-        el.shadowRoot.querySelector('[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
         expect([panel(el, 'week').querySelector('[data-note="week"]').textContent, panel(el, 'rooms'), el.shadowRoot.querySelectorAll('button.day').length]).toEqual(['Not open Dec 14 to 20, 2026.', null, 0]);
     });

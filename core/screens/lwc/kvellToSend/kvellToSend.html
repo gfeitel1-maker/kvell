@@ -1,9 +1,13 @@
 <template>
     <div class={rootClass} lwc:if={hasData}>
         <div class="kv-split">
-            <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-            <div class="kv-head"><slot name="head"></slot></div>
             <div class="send-main kv-main">
+                <!-- MSG-15: Email N (in the top bar, D218) asks first here, at the top of the list, in the shared question box. -->
+                <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
+                    <p>{askAllText}</p>
+                    <button class="kv-button kv-button_small kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="send-all-no" onclick={keepAll}>Keep</button>
+                </div>
                 <!-- D151: the two tabs, alone in a card head at the top of the middle, level with the menu and the heading card. -->
                 <div class="kv-card kv-surface views-card">
                 <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
@@ -58,21 +62,8 @@
                     </section>
                 </div>
             </div>
-            <!-- D151: the right column: the frame's heading card, Write a message, then the message open (no summary, D155). -->
+            <!-- D218: the side panel holds only the message open or being written; Email N and Write a message are in the top bar. -->
             <div class="kv-side">
-                <template lwc:if={hasData}>
-                    <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
-                        <!-- SHOW-179, MSG-15: the screen's one main button, Email N, first and blue, asking first in the shared question box in its place. -->
-                        <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby={introId} onclick={askAll}>{sendAllLabel}</button>
-                        <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
-                            <p>{askAllText}</p>
-                            <button class="kv-button kv-button_small kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
-                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="send-all-no" onclick={keepAll}>Keep</button>
-                        </div>
-                        <!-- MSG-48: a message for anything to any teachers, written in the panel, outlined under the main button. -->
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
-                    </div>
-                </template>
                 <aside class={panelClass} aria-label="The chosen message" onkeydown={panelKey}>
                     <p class={statusClass} role="status">{status}</p>
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}

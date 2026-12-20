@@ -1,8 +1,6 @@
 <template>
     <div lwc:if={hasData} class="school-year kv-enter">
         <div class="kv-split">
-            <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-            <div class="kv-head"><slot name="head"></slot></div>
             <div class="work kv-main">
                 <!-- D112: the school's calendar, dropped in (its own part, c-kvell-calendar-file-drop). D217: its box sits
                      in the right column's action card; a list read from a file comes here, atop the year, to check. -->
@@ -11,12 +9,8 @@
 
                 <section class="kv-card kv-surface year" aria-labelledby="year-title">
                     <div class="kv-list-head">
-                        <h2 id="year-title" class="kv-title year-title" tabindex="-1" aria-live="polite">{yearTitle}</h2>
-                        <span class="year-nav" role="group" aria-label="Choose a school year">
-                            <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousYear}>Previous<span class="year-word"> year</span></button>
-                            <button class={thisYearClass} data-nav="this" aria-pressed={thisYearShown} onclick={thisYear}>This school year</button>
-                            <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextYear}>Next<span class="year-word"> year</span></button>
-                        </span>
+                        <!-- D218: the year moves by the arrows in the top bar, as Coverage's date does. -->
+                        <h2 id="year-title" class="kv-title year-title" tabindex="-1">{yearTitle}</h2>
                     </div>
                     <!-- One Tab stop for the whole year; arrow keys move between its open days (U18). -->
                     <div class="months" onkeydown={moveInYear}>
@@ -82,10 +76,10 @@
                 </section>
             </div>
 
-            <!-- D151: the right column: the frame's heading card, the action card, then the year's special days or the day chosen. -->
+            <!-- D218: the side panel: the Calendar's own tools (Add special program), then the year's special days or the day chosen. -->
             <div class="kv-side">
-            <!-- SHOW-179: the screen's main button, blue and as wide as the column, whatever the list holds. A special day is
-                 added on its day, so "Add special day" stays in the day chosen. -->
+            <!-- D218: Add special program, the Calendar's own tool, as wide as the column. A special day is added on its day,
+                 so "Add special day" stays in the day chosen. -->
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
                 <!-- D217: the school's calendar's drop box, under the main button (its list, once read, opens atop the middle). -->

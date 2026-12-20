@@ -1,72 +1,30 @@
 @import 'c/kvellStyles';
 
+/* D216, D218: the week in the middle and their card in the side panel (the shared kv-split); the top bar is the frame's. */
 .week {
-    display: grid;
-    gap: var(--kv-space-3);
     padding: var(--kv-space-4);
 }
 
-/* An unknown teacher: the shared whole-screen message (kv-notice), with the way back under its words. */
-.missing {
+.kv-main {
     display: grid;
     gap: var(--kv-space-3);
-    justify-items: start;
 }
 
+/* TEACH-664: the way to their card, only where it is under the week (below 1180px). */
+.to-card {
+    display: none;
+    justify-self: start;
+}
+
+@media (max-width: 1179.98px) {
+    .to-card {
+        display: inline-flex;
+    }
+}
+
+/* An unknown teacher: the shared whole-screen message (kv-notice). */
 .missing p {
     margin: 0;
-}
-
-/* SHOW-186: the week's head (its bar, then what they are and the everyday actions) in one card, as one room's week has. */
-.week-head {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-3) var(--kv-space-4);
-}
-
-/* Back, the week shown and moving between weeks: the same bar as one room's week. */
-.bar,
-.who-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3);
-}
-
-.who {
-    display: grid;
-    gap: var(--kv-space-1);
-    min-width: 0;
-}
-
-.facts {
-    font-size: var(--kv-text-sm);
-}
-
-.inactive {
-    font-weight: 600;
-}
-
-.week-label {
-    flex: 1;
-    font-weight: 600;
-    color: var(--kv-ink);
-}
-
-.week-nav {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-3);
-}
-
-/* The everyday actions (the shared kv-actions) take the rest of the bar, then Make inactive set apart at the far right. */
-.week-actions {
-    flex: 1 1 auto;
-}
-
-.apart {
-    margin-left: auto;
 }
 
 /* A day's problems for this teacher, under its heading, so a blank day says why. */
@@ -133,7 +91,7 @@
 /*
  * Where the teacher is for a stretch: the shared teacher marks (kv-mark-shift, kv-mark-break,
  * kv-mark-absent, kv-mark-double), always with its words. Asking
- * first (Make inactive, Remove a cover, a block's Move… and Copy…) is the shared kv-ask, on the line.
+ * first (Remove a cover, a block's Move… and Copy…, Assign cover) is the shared kv-ask, on the line.
  */
 .seg.seg_whole {
     font-weight: 400;

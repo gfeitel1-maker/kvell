@@ -137,12 +137,12 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         ]);
     }, 60000);
 
-    // At 1440px, To send's list beside its side panel, rows about 500px wide: the long name and email need the
-    // room in any ordinary font, so its tag goes under; a short one keeps its tag beside it.
+    // At 1440px with a message open, To send's list beside its side panel, rows about 500px wide: the long name
+    // and email need the room in any ordinary font, so its tag goes under; a short one keeps its tag beside it.
     test('SHOW-174 at a middle width the tag goes under whenever the words need the room, and stays beside short ones', async () => {
         needChrome();
         const markup = await toSendMarkup();
-        expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 940, probe: PROBE })).toEqual([
+        expect(layOut({ markup, component: 'kvellToSend', width: 1440, box: 560, probe: PROBE })).toEqual([
             { id: 'm-bo', split: [], place: 'beside', rule: true, inRow: true },
             { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
@@ -246,7 +246,7 @@ describe('SHOW-175 the search box shows its words whole', () => {
 
     test('SHOW-175 Coverage\'s bar gives its search a heading card\'s box (D193), and every heading card says it is one', () => {
         const app = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8');
-        const head = app.slice(app.indexOf('class="coverage-head"'));
+        const head = app.slice(app.indexOf('class="screen-head"'));
         expect(head.slice(0, head.indexOf('>', head.indexOf('<c-kvell-heading')))).toMatch(/<c-kvell-heading bar (?![^>]*\bnarrow\b)/);
         expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*\bcard\b[^>]*narrow=\{narrow\}/);
     });

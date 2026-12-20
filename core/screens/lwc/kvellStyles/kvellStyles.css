@@ -116,7 +116,6 @@
     --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
     --kv-icon-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.3 2.6 11.7 4l-4 4 4 4-1.4 1.4L4.9 8z'/%3E%3C/svg%3E");
     --kv-icon-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.7 2.6 4.3 4l4 4-4 4 1.4 1.4L11.1 8z'/%3E%3C/svg%3E");
-    --kv-icon-today: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6Z'/%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3C/svg%3E");
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -833,9 +832,6 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-icon_forward {
     --kv-icon-shape: var(--kv-icon-forward);
 }
-.kv-icon_today {
-    --kv-icon-shape: var(--kv-icon-today);
-}
 .kv-icon_tick {
     --kv-icon-shape: var(--kv-icon-tick);
 }
@@ -1287,6 +1283,39 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-5);
     align-items: start;
 }
+/* The split's middle: never wider than its column, so a long line wraps instead of pushing the side panel off. */
+.kv-main {
+    min-width: 0;
+}
+/*
+ * A side panel put first in the page (Setup's sections, read and tabbed to before the form) still sits on
+ * the right while there are two columns; at 900px and narrower it is the line above the middle.
+ */
+.kv-split > .kv-side:first-child {
+    grid-column: 2;
+    grid-row: 1;
+}
+.kv-split > .kv-side:first-child ~ .kv-main {
+    grid-column: 1;
+    grid-row: 1;
+}
+/*
+ * D218: a side panel with no card in it and nothing open (nothing chosen, no tools or needs of its own)
+ * takes no room (a card held in a component of its own, the teacher's card, counts by its open panel, or
+ * beside their week by its column, data-holds):
+ * the list takes the width, and what the panel says (its status line) comes first, above the list.
+ * Below 1180px a chosen item opens as a drawer over the page, so only the panel's own cards count.
+ */
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open, > .kv-side[data-holds="card"])) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open, > .kv-side[data-holds="card"])) > .kv-side,
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open, > .kv-side[data-holds="card"])) > .kv-side > .kv-panel {
+    display: contents;
+}
+.kv-split:not(:has(> .kv-side .kv-card, > .kv-side .kv-panel-open, > .kv-side[data-holds="card"])) > .kv-side .kv-status {
+    order: -1;
+}
 /* A list card's head: its name and count on the left, its outlined "Add …" at the right, wrapping when narrow. */
 .kv-list-head {
     display: flex;
@@ -1451,12 +1480,12 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 /*
- * D151: every screen's right column, as Today's (SHOW-149): the screen's heading card (its title,
- * day, location, the search and Undo, from the frame), then the screen's main buttons
- * (.kv-side-actions), then a summary of the screen (.kv-side-summary) while nothing is picked, or the
- * picked thing's details (a kv-panel) in its place. It stays in view below the host's header
- * (SHOW-133). Taller than the window can show, it scrolls on its own, so what is open there stays in
- * view while the middle scrolls, and the end of a long editor is still reached (SHOW-167).
+ * D218: a screen's side panel holds only the chosen item (a kv-panel) and the screen's own tools
+ * (.kv-side-actions, Setup's sections), with what needs the admin there (.kv-side-needs) while
+ * nothing is chosen; the title, the search and the main actions are in the top bar over the screen.
+ * It stays in view below the host's header (SHOW-133). Taller than the window can show, it scrolls on
+ * its own, so what is open there stays in view while the middle scrolls, and the end of a long editor
+ * is still reached (SHOW-167).
  */
 .kv-side {
     display: grid;
@@ -1515,46 +1544,6 @@ button.day-mark[aria-pressed='true']:hover {
     max-height: none;
     overflow: visible;
 }
-/*
- * D151: the heading card's place (.kv-head, holding the frame's heading card) comes first in the page,
- * so its title, search and Undo come before the middle when tabbing and reading headings; the grid sets
- * it at the top of the right column, the middle (.kv-main) beside both, the rest of the column under it.
- */
-.kv-split:has(> .kv-head) {
-    grid-template-rows: auto 1fr;
-    row-gap: var(--kv-space-4);
-}
-/*
- * SHOW-133: the right column stays in view as one: the heading card below the host's header, the rest
- * of the column right under it (the frame measures the heading card, --kv-head-height).
- */
-.kv-split > .kv-head {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    /* SHOW-185: the room the column under it keeps for its scrollbar (the frame measures it), so their right edges line up. */
-    padding-right: var(--kv-scrollbar, 0px);
-    position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-    z-index: 1;
-}
-.kv-split:has(> .kv-head) > .kv-main {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    min-width: 0;
-}
-/*
- * SHOW-167: the column under the heading card is pinned right under it and never taller than the window
- * leaves below it; longer, it scrolls on its own, inside its own edges, so nothing slides under the card.
- * Its height leaves one space above and below it and the screen's own space at the page's end, so the
- * end of the page never pushes it up against the card.
- */
-.kv-split:has(> .kv-head) > .kv-side {
-    grid-column: 2;
-    grid-row: 2;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-head-height, 0px) + 2 * var(--kv-space-4) - var(--kv-space-1));
-    max-height: calc(100vh - var(--kv-host-top, 0px) - var(--kv-head-height, 0px) - 4 * var(--kv-space-4) - 2 * var(--kv-space-1));
-}
 /* A right-column card: its head (kv-list-head) on the card's own padding, its lines under it. */
 .kv-side-card {
     display: grid;
@@ -1569,7 +1558,7 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-side-card .kv-link {
     justify-self: start;
 }
-/* The screen's main buttons: one card, each as wide as the column, the first one main (blue). */
+/* The screen's own tools in its side panel (the Calendar's Add special program, Time off's address): one card, each as wide as the column. */
 .kv-side-actions {
     display: grid;
     gap: var(--kv-space-2);
@@ -1614,6 +1603,13 @@ button.day-mark[aria-pressed='true']:hover {
         position: static;
         max-height: none;
         overflow: visible;
+    }
+    /* D218: only the panel's own cards keep its column; a chosen item is a drawer over the page. */
+    .kv-split:not(:has(> .kv-side > .kv-card)) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .kv-split:not(:has(> .kv-side > .kv-card)) > .kv-side {
+        display: contents;
     }
     /* Closed: only the status line stays, first in the screen, so what it says is seen and read. */
     .kv-panel:not(.kv-panel-open) {
@@ -1668,24 +1664,20 @@ button.day-mark[aria-pressed='true']:hover {
     }
 }
 /*
- * D151: 900px and narrower, one column, no heading card (the title row is back) and no right column
- * of its own: its cards join the page, the main buttons above the list, the summary left out (what
- * needs the admin, .kv-side-needs, first instead), so an empty column never takes a row. A phone keeps its own layout, the main buttons where they fall (SHOW-149).
+ * D151, D218: 900px and narrower, one column (the title row and the row under it hold the title, the
+ * search and the main actions) and no side panel of its own: its cards join the page, the tools above
+ * the list, the summary left out (what needs the admin, .kv-side-needs, first instead), so an empty
+ * column never takes a row. A phone keeps its own layout, the tools where they fall.
  */
 @media (max-width: 900px) {
-    .kv-split {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .kv-split:has(> .kv-head) {
-        grid-template-rows: none;
-    }
-    .kv-split > .kv-head {
-        display: none;
-    }
-    .kv-split:has(> .kv-head) > .kv-main,
-    .kv-split:has(> .kv-head) > .kv-side {
+    /* A side panel placed first is the line above the middle again (see .kv-split > .kv-side:first-child). */
+    .kv-split > .kv-side:first-child,
+    .kv-split > .kv-side:first-child ~ .kv-main {
         grid-column: auto;
         grid-row: auto;
+    }
+    .kv-split {
+        grid-template-columns: minmax(0, 1fr);
     }
     .kv-side {
         display: contents;
@@ -1773,7 +1765,7 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 /*
- * SHOW-168: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
+ * SHOW-600, the first lines' line: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
  * it: its words start 17px under the card's top edge (1px border, the nav's 8px, the item's 8px). A
  * list card's title and a row of tabs (its card 4px all round it) start there too; the heading card's larger title is centred on
  * the same line (kvellHeading). Narrower keeps its own spacing.

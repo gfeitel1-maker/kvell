@@ -1657,7 +1657,7 @@ describe('setup after the round 1 review', () => {
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action, sent()]).toEqual([null, 'classroom', 'default-words', []]);
     });
 
-    test('SETUP-11 SHOW-134 no section has a Save to press; Add special day is the main button until its editor opens (SHOW-179)', async () => {
+    test('SETUP-11 SHOW-134 no section has a Save to press; Add special day is the main button until its editor opens (SHOW-742)', async () => {
         const el = render();
         expect($$(el, '[data-save]')).toEqual([]);
         for (const section of ['words', 'reasons', 'channels']) {
@@ -2200,7 +2200,7 @@ describe('FILE-9 Setup opened at a section', () => {
     });
 });
 
-test('SHOW-179 Add special day and Add reason stay the main button whatever their list holds', async () => {
+test('SHOW-742 Add special day and Add reason stay the main button whatever their list holds', async () => {
     const add = async (data, section, button) => {
         const el = render(data);
         await flush();

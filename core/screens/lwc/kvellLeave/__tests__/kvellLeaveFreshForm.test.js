@@ -5,7 +5,7 @@
  */
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
 import { MONDAY } from 'kvell-test/testCenters';
-import { render, $, text, click, setField, option } from './leaveKit';
+import { render, $, text, click, setField, option, panel, chosenTeacher } from './leaveKit';
 
 const note = (el) => ($(el, '.note span') ? text($(el, '.note span')) : '');
 const chosen = (el) => $(el, '[data-panel="record"] [data-field="teacherId"]').dataset.chosen;
@@ -129,7 +129,8 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         el.teacherId = 't-ana';
         await flush();
         await click(el, '.note [data-action="bring-back"]');
-        expect($(el, '[data-filter="teacher"]').dataset.chosen).toBe('t-dov');
+        // On Absences, with that teacher's absence open again in Record absence.
+        expect([$(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'), chosenTeacher(panel(el, 'record'))]).toEqual(['true', 't-dov']);
     });
 
     test('LEAVE-16 an empty Record absence opened afresh says nothing and keeps nothing', async () => {
