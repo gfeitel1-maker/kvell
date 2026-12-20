@@ -578,6 +578,98 @@
             "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": false, "kind": "changed" },
             "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a cover with no teacher is refused in plain words",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "roomId": "r1", "date": "2026-12-10", "start": "10:00", "end": "11:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a teacher." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a cover with no date is refused in plain words",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "start": "10:00", "end": "11:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a date." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a cover with no start time is refused in plain words",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-10", "end": "11:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a start time." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a cover with no end time is refused in plain words",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-10", "start": "10:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose an end time." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "HIST-3 a removal of a record changed since is refused, naming who changed it",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Changed a special day", "steps": [{ "op": "update", "o": "Kvell_Special_Day__c", "id": "s1", "fields": { "Name": "Field trip day" }, "name": "Field trip" }] } }
+            ],
+            "seen": "start",
+            "change": { "label": "Removed a special day", "steps": [{ "op": "delete", "o": "Kvell_Special_Day__c", "id": "s1", "name": "Field trip" }] },
+            "answer": { "ok": false, "kind": "changed", "message": "Jordan changed Field trip at 9:00 AM since you opened it. Nothing was saved." },
+            "counts": { "specialDays": 1, "specialDayRooms": 1 }
+        },
+        {
+            "name": "HIST-4 a cover in a room someone else covered since is refused, saying who is there",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r1", "date": "2026-12-07", "start": "09:30", "end": "11:00" }] } }
+            ],
+            "seen": "start",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "answer": { "ok": false, "kind": "changed", "message": "Lee Example is now in Toddlers 1, 9:30 AM to 11:00 AM. Jordan added it at 9:00 AM. Nothing was saved." },
+            "counts": { "covers": 3 }
+        },
+        {
+            "name": "HIST-4 a cover in a room changed since is refused, naming who changed it",
+            "earlier": [
+                { "by": "u2", "change": { "label": "Changed Toddlers 1", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "fields": { "Child_Count__c": 9 }, "name": "Toddlers 1" }] } }
+            ],
+            "seen": "start",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
+            "answer": { "ok": false, "kind": "changed", "message": "Jordan changed Toddlers 1 at 9:00 AM since you opened it. Nothing was saved." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "HIST-8 Undo puts back what a change to a record changed",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Changed Twos 2", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "fields": { "Child_Count__c": 14 }, "name": "Twos 2" }] } }
+            ],
+            "change": { "undo": "$last" },
+            "answer": { "ok": true, "said": "Undone: changed Twos 2." },
+            "fields": { "rooms": { "r2": { "Child_Count__c": 12 } } }
+        },
+        {
+            "name": "HIST-2 a change with no steps saves nothing, in plain words",
+            "change": { "label": "Saved nothing", "steps": [] },
+            "answer": { "ok": false, "kind": "refused", "message": "There was nothing to save." }
+        },
+        {
+            "name": "HIST-2 a step the door doesn't know saves nothing",
+            "change": { "label": "Renamed something", "steps": [{ "op": "rename", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That change couldn't be made. Nothing was saved." },
+            "counts": { "rooms": 2 }
+        },
+        {
+            "name": "HIST-3 a change whose reading time can't be read asks for a reload, saving nothing",
+            "change": { "seen": "not a time", "label": "Changed Twos 2", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "fields": { "Child_Count__c": 13 }, "name": "Twos 2" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That didn't go through. Please reload the page and try again." },
+            "fields": { "rooms": { "r2": { "Child_Count__c": 12 } } }
+        },
+        {
+            "name": "HIST-2 a record made by a change that is then refused is not kept",
+            "change": { "label": "Recorded an absence and removed a special program", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "ref": "a0", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08" } }, { "op": "delete", "o": "Kvell_Program__c", "id": "p1", "name": "Saturday Family Gym" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Saturday Family Gym still has covers. Remove them first, or make it inactive." },
+            "counts": { "absences": 0, "programs": 3 }
+        },
+        {
+            "name": "HIST-2 CLOUD-7 records removed by a change that is then refused all come back, with what hung off them",
+            "change": { "label": "Removed a special day and a special program", "steps": [{ "op": "delete", "o": "Kvell_Special_Day__c", "id": "s1", "name": "Field trip" }, { "op": "delete", "o": "Kvell_Program__c", "id": "p1", "name": "Saturday Family Gym" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Saturday Family Gym still has covers. Remove them first, or make it inactive." },
+            "counts": { "specialDays": 1, "specialDayRooms": 1, "programs": 3 }
         }
     ],
     "fieldCases": [
