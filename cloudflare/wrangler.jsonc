@@ -15,7 +15,7 @@
     // Kept in Cloudflare, never here (sent by cloudflare/skills/put-kvell-on-cloudflare), and kept when
     // Kvell is put there again (keep_vars also keeps any typed into the dashboard):
     // ACCESS_TEAM_DOMAIN and ACCESS_AUD (its Access team address and this Kvell's audience tag), and
-    // KVELL_FORM_KEY (the teacher form's secret link, CLOUD-551, only once the center puts its form online), and
     // KVELL_OVERSEERS (the emails of the admins who oversee every location, named: never "everyone", CLOUD-8).
+    // The teacher form's keys are not among them: Kvell makes and keeps each location's (CLOUD-552, D269).
     "keep_vars": true
 }

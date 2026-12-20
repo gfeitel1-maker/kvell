@@ -340,15 +340,15 @@ describe('Today\'s room pop-up on a phone', () => {
         expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([true, 'This week']);
     });
 
-    test('SHOW-631 SHOW-70 D236 This week keeps the center\'s clock after a room\'s pop-up on another day: back on today, a gap already over is not short', async () => {
+    test('SHOW-631 SHOW-70 D236 This week keeps the center\'s clock after a room\'s pop-up on another day: back on today, a gap already over says "Earlier today" (D268)', async () => {
         // 12:00 PM in the center: Ben's 9:00 to 11:00 gap is over.
         Date.now.mockReturnValue(Date.UTC(2026, 11, 7, 17, 0));
         mockWidth(false);
         const el = await render();
         await flush();
         const home = () => q(el, 'c-kvell-home').shadowRoot;
-        const short = () => [...home().querySelectorAll('.room')].map((r) => r.dataset.roomId);
-        expect(short()).not.toContain('r-tod');
+        const earlier = () => [...home().querySelectorAll('.room')].filter((r) => r.querySelector('.room-earlier')).map((r) => r.dataset.roomId);
+        expect(earlier()).toContain('r-tod');
         // Tuesday chosen, a room opened there (the frame's date moves to Tuesday) and closed.
         home().querySelector(`button.day[data-date="${TUESDAY}"]`).click();
         await flush();
@@ -356,10 +356,12 @@ describe('Today\'s room pop-up on a phone', () => {
         await flush();
         q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
-        // Monday again: still judged by the clock, so Toddlers is not short.
+        // Tuesday has no clock: nothing there is "Earlier today".
+        expect(earlier()).toEqual([]);
+        // Monday again: still judged by the clock, so Toddlers was short earlier today.
         home().querySelector(`button.day[data-date="${MONDAY}"]`).click();
         await flush();
-        expect([short().includes('r-tod'), home().querySelector('[data-note="calm"]')?.textContent ?? '']).toEqual([false, 'Every room is fully staffed from now on.']);
+        expect([earlier().includes('r-tod'), home().querySelector('[data-note="calm"]')]).toEqual([true, null]);
     });
 
     test('ACT-16 SHOW-70 D236 the saved line on This week goes once another day or week is chosen there', async () => {

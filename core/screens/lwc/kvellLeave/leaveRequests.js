@@ -170,7 +170,7 @@ export function requestNotes(r, d, ctx) {
         if (c.check === 'noNewTimeOff') return { key: c.check, text: `No new ${word('timeOff', words)} on ${listed((c.dates ?? []).map((/** @type {DateText} */ x) => shortDate(x)))}.` };
         if (c.check === 'notice') {
             const needs = Number(ctx.data?.center?.noticeHours);
-            return { key: c.check, text: `Sent with ${hours(c.hours ?? 0)}' notice; the center asks for ${hours(needs)}.` };
+            return { key: c.check, text: `Sent with ${hours(c.hours ?? 0)}' notice; the ${word('center', words)} asks for ${hours(needs)}.` };
         }
         const names = (c.roomIds ?? []).map((/** @type {Id} */ id) => rooms.find((x) => x.id === id)?.name?.trim() || `a ${word('room', words)}`);
         return { key: c.check, text: `Another ${word('teacher', words)} in ${listed(names)} is out then.` };

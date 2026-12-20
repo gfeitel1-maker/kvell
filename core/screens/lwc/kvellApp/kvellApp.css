@@ -95,6 +95,27 @@
 }
 
 /*
+ * D260: a screen's pick lists after its title (Rooms' Day and Age group), the house's own field and select (kv-field,
+ * kv-select), each label beside its list. Short of room they wrap with the bar's other controls, as the views do.
+ */
+.bar-picks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-4);
+}
+
+.bar-pick {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.bar-pick .kv-select {
+    width: auto;
+}
+
+/*
  * Setup (D226): a tab's "Not saved yet" tag sits a little after its name. Where the top bar has no room
  * for its sections, they sit in the line under it, as Coverage's views do at 900px and narrower (SHOW-760).
  */
@@ -446,6 +467,24 @@
         max-width: 100%;
     }
 
+    /* D258, D260: on a phone the two pick lists share the row side by side, each label over its list as house fields are, wrapping only when they can't fit. */
+    .bar-picks {
+        flex: 1 1 100%;
+        align-items: end;
+        gap: var(--kv-space-2) var(--kv-space-3);
+    }
+
+    .bar-pick {
+        flex: 1 1 auto;
+        grid-auto-flow: row;
+        align-items: stretch;
+        gap: var(--kv-space-1);
+    }
+
+    .bar-pick .kv-select {
+        width: 100%;
+    }
+
     /* On a phone Setup's tabs keep one line and scroll sideways (U15), each its words' width, so the next one shows cut at the edge. */
     .setup-page > .view-bar .kv-tabs {
         flex-wrap: nowrap;
@@ -546,9 +585,15 @@
     }
 }
 
-/* On paper, the screen's content alone: no list of screens, screen title or day buttons. */
+/*
+ * D248: on paper, the screen's content alone, under one line saying what it is: no list of screens, top bar,
+ * title row, saved line or the ways on (PRINT-1). The paper's margins are the page's own (D239, PRINT-6).
+ */
+@page {
+    margin: 0.5in;
+}
+
 @media print {
-    /* On paper the page's own margins are the screen's (D239): the frame adds none. */
     .app,
     .page {
         padding: 0;
@@ -564,19 +609,41 @@
     }
 
     .side,
-    .toolbar {
+    .toolbar,
+    .view-bar,
+    .screen-head,
+    .saved-line,
+    .leave-status,
+    .home-ways {
+        display: none !important;
+    }
+
+    /* PRINT-5: the screen's name, and its date where it has one, heads the first page. */
+    .print-title {
+        display: block;
+        margin: 0 0 var(--kv-space-3);
+        padding-bottom: var(--kv-space-2);
+        border-bottom: 1px solid var(--kv-ink);
+        font-size: var(--kv-text-lg);
+        font-weight: 600;
+        color: var(--kv-ink);
+        break-after: avoid;
+    }
+
+    .main_plan .print-title {
         display: none;
     }
 
     /* SETUP-96: while Print day's summary is drawn, it alone prints, not the Coverage view under it. */
     .main_printing > :not(.print-plan) {
-        display: none;
+        display: none !important;
     }
 }
 
 /* SETUP-96: the Daily summary Print day draws is never shown on screen. */
 @media screen {
-    .print-plan {
+    .print-plan,
+    .print-title {
         display: none;
     }
 }

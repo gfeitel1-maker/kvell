@@ -8,7 +8,7 @@
                     <p key={line.key} class="program-runs">{line.text}</p>
                 </template>
                 <!-- D104: on a closed day, a way to the next day the center opens. -->
-                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
+                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
             </div>
         </template>
         <template lwc:if={showsGrid}>
@@ -20,7 +20,8 @@
                     <span lwc:if={shownText} class={shownClass} aria-hidden="true">{shownText}</span>
                     <div class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>
                         <div class="head" style={layout.gridStyle}>
-                            <div class="gutter corner"></div>
+                            <!-- D253: the corner over the time holds what the frame puts there: "Switch hours" as an icon button (SHOW-620). -->
+                            <div class="gutter corner"><slot name="corner"></slot></div>
                             <!-- D184: the rooms gathered under their age groups, each group named once over its rooms (SHOW-200). -->
                             <template for:each={layout.groups} for:item="group">
                                 <div key={group.key} class={group.className} style={group.style} title={group.name}><span class="room-group-name">{group.name}</span></div>

@@ -16,7 +16,7 @@ example center is invented (`core/preview/centers/`, DATA-20); never load real s
    | Key | What it is |
    |---|---|
    | `demo` (default) | 30 rooms, 95 teachers, full days, two leads and an assistant per room |
-   | `small` | 6 rooms, 14 teachers, part-timers on mornings, a float covering lunches |
+   | `small` | 10 rooms (three infant rooms, two each of ones, twos and threes, one pre-K, D273), 25 teachers, part-timers on mornings, two floats covering lunches |
    | `split` | split shifts, a teacher in two rooms, a mixed-age room, a 6:30 AM room and a 6:30 PM room |
    | `large` | 60 rooms in two buildings, 140 teachers with 10 substitutes, short Fridays, one room shut on Wednesday afternoons (about 1,600 records) |
    | `messy` | missing emails, an inactive room still in use, overlapping blocks, a teacher leaving, one starting |

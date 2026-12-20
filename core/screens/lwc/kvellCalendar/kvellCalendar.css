@@ -9,79 +9,60 @@
     display: grid;
 }
 
-/* Coverage's Week and Month: the days in the shared marks (D58, D90); Coverage's own bar moves them. */
-/* A day starts plain, at no weight, so the shared marks (stripes, hatching, tint) always win over it. */
+/* Coverage's Week and Month (D58, D90), in words only (D251): no stripes, no marks; Coverage's own bar moves them. */
 :where(.day, .cell) {
     background: transparent;
 }
 
 /*
- * SHOW-211: beside the 380px panel (1180px and wider) the week is set tight, half a step between days, at
- * the week's sides and inside each day's sides, so at 1280px a day's short counts ("Closed day", "Fully
- * staffed", "3 under") stay on one line; a longer one ("1 special program") or a special day's name
- * ("Pre-K 7 field trip") breaks between words. With the panel a drawer, and on a phone, the house spacing.
+ * D251 (SHOW-211): the week across the card's full width, one line for the whole week over one column a day,
+ * an open day sharing the width, a closed one thin (--week-columns, from weekStyle).
  */
+.week-card {
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.week-summary {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
 .week {
+    --week-closed: calc(5 * var(--kv-space-4));
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--kv-space-half);
-    padding: var(--kv-space-2) var(--kv-space-half);
+    grid-template-columns: var(--week-columns, repeat(7, minmax(0, 1fr)));
+    gap: var(--kv-space-2);
+    align-items: stretch;
 }
 
 /*
- * SHOW-211 (D222): the week beside its panel (the 380px column, as every side panel), the panel a
- * drawer below 1180px (the shared kv-panel), the week then the card's full width.
- */
-.week-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
-    gap: var(--kv-space-5);
-    align-items: start;
-}
-
-/*
- * A week's day: a plain card with the house border, saying its date and its counts in words, one under
- * the other (D222); every day of the week one height, the tallest's.
+ * A week's day: one button, the house's quiet card (its border the only mark, D251), saying top to bottom its
+ * date and line, its short rooms with their times, who is out and any special day's name; it lifts when
+ * pointed at, as every card that opens something does (D189).
  */
 .day {
-    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--kv-space-1);
+    align-items: stretch;
+    gap: var(--kv-space-2);
+    min-width: 0;
     min-height: var(--kv-day-height);
-    padding: var(--kv-space-2) var(--kv-space-half);
-    border: 1px solid var(--kv-line);
+    padding: var(--kv-space-3);
     border-radius: var(--kv-radius-small);
-    font: inherit;
+    font-size: var(--kv-text-sm);
     text-align: left;
     color: var(--kv-ink);
 }
 
-/* The day's mark, small beside the count it marks (under striped, no lead dashed), never filling the day. */
-.day-fact {
+.day-head {
     overflow-wrap: break-word;
 }
 
-/* In the line of words (1em, a small gap, level with the words), so a narrow day wraps between words. */
-.fact-mark {
-    display: inline-block;
-    box-sizing: border-box;
-    width: 1em;
-    height: 1em;
-    margin-right: var(--kv-space-1);
-    vertical-align: text-bottom;
-    border-radius: var(--kv-radius-mark);
-}
-
 .day-name {
-    font-size: var(--kv-text-sm);
     font-weight: 600;
     white-space: nowrap;
-}
-
-.day-special {
-    overflow-wrap: anywhere;
 }
 
 /* Today's date in Coverage's today blue, as the date picker marks it (D222), never a pill. */
@@ -89,9 +70,76 @@
     color: var(--kv-blue);
 }
 
-/* The panel's short rooms: each name over its times (kv-lines). */
-.short-rooms > li {
+/* The short rooms, one a line, each its name and when ("Acorns 8–9 AM, 3–4 PM"), then "+N more". */
+.day-rooms {
+    display: grid;
     gap: 2px;
+}
+
+.day-room {
+    overflow-wrap: break-word;
+}
+
+.day-more,
+.day-out,
+.day-special {
+    color: var(--kv-muted);
+    overflow-wrap: break-word;
+}
+
+/* D251: a short day's line in the ink's weight: the words say it, never a stripe or a colour alone. */
+.day_short .day-line {
+    font-weight: 600;
+}
+
+/* Who is out sits at the foot of the day, so every day's line of people lines up across the week. */
+.day-out {
+    margin-top: auto;
+}
+
+/* A closed day: the sunken well, thin, its date over "Closed" (D251); a closed day with a program running is a full column on the well. */
+.day.kv-mark-closed {
+    background: var(--kv-well);
+}
+
+.day_closed {
+    padding: var(--kv-space-3) var(--kv-space-1);
+    text-align: center;
+}
+
+.day_closed .day-head {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.day_closed .day-name {
+    white-space: normal;
+}
+
+/* SHOW-169: on a phone (below 600px) the days stack, one a row in the same order, each as wide as the card. */
+@media (max-width: 599.98px) {
+    .week {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .day {
+        min-height: var(--kv-target-touch);
+    }
+
+    .day-out {
+        margin-top: 0;
+    }
+
+    .day_closed {
+        padding: var(--kv-space-2) var(--kv-space-3);
+        text-align: left;
+    }
+
+    /* A closed day is one short row: its date, then "Closed", a step apart. */
+    .day_closed .day-head {
+        display: flex;
+        gap: var(--kv-space-2);
+    }
 }
 
 /*
@@ -131,47 +179,13 @@
     color: var(--kv-muted);
 }
 
-/*
- * A closed day is solid-edged on the sunken well: dashes read as draft and are kept for no lead. Its
- * words sit straight on the well, with no white backing, which is only for words on stripes (U18).
- */
-.day.kv-mark-closed,
+/* A closed day is solid-edged on the sunken well, its words straight on the well (U18, D251). */
 .cell.kv-mark-closed {
     background: var(--kv-well);
 }
 
 .kv-mark-closed .cell-body {
     background: none;
-}
-
-@media (max-width: 1179.98px) {
-    .week-layout {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* SHOW-211: the week the card's full width, so the house spacing. */
-    .week {
-        gap: var(--kv-space-2);
-        padding: var(--kv-space-4);
-    }
-
-    .day {
-        padding: var(--kv-space-2);
-    }
-}
-
-/*
- * SHOW-169: on a phone (below 600px) seven days side by side leave a few letters a line, so the week
- * stacks: one day a row, Monday first, each as wide as the card, its words on as few lines as they need.
- */
-@media (max-width: 599.98px) {
-    .week {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .day {
-        min-height: 0;
-    }
 }
 
 .month {
@@ -210,7 +224,7 @@
     line-height: var(--kv-leading-tight);
 }
 
-/* How many are out, how many rooms under, a special day's name: one line each on the one backing, cut short with the rest on hover. */
+/* How many are out, how many rooms short, a special day's name: one line each on the one backing, cut short with the rest on hover. */
 .cell-fact {
     max-width: 100%;
     overflow: hidden;
@@ -218,12 +232,27 @@
     white-space: nowrap;
 }
 
-/* Three or more rooms under in the month: the grid's own deep blue outline for under (D81), never the chosen blue (D73). */
-.cell_heavy {
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+.cell-fact_short {
+    font-weight: 600;
 }
 
 .cell_outside {
     visibility: hidden;
 }
 
+
+/*
+ * D248: paper has no hover, so a month's day is never cut short there: its cell grows to every fact, each written
+ * out whole, and a week's cells grow together (PRINT-2).
+ */
+@media print {
+    .cell {
+        height: auto;
+        min-height: var(--kv-day-height);
+        overflow: visible;
+    }
+
+    .cell-fact {
+        white-space: normal;
+    }
+}

@@ -24,10 +24,11 @@ const CODE = ['core/preview/app.js', 'windows/app.js', 'cloudflare/app.js', 'clo
  * - Keywords, which name no colour, size or space (auto, none, solid, transparent, inherit, sticky, …).
  * - Properties that hold no colour, type or space: z-index, font-weight, flex (its grow, shrink and basis 0).
  * - Salesforce's own header, 138px, which Kvell keeps clear of there (SHOW-133): Salesforce's height, not Kvell's.
+ * - The paper's half-inch margins (@page, D248, PRINT-6): a printed page's edge, not a screen's space.
  * - The pages' Content-Security-Policy meta, which isn't a style at all (it is never read as one here).
  */
 const ALLOWED_PROPS = new Set(['z-index', 'font-weight', 'flex', 'flex-grow', 'flex-shrink', 'order']);
-const ALLOWED_DECLARATIONS = new Set(['core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.css --kv-host-top: 138px']);
+const ALLOWED_DECLARATIONS = new Set(['core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.css --kv-host-top: 138px', 'core/build/page.css margin: 0.5in']);
 const TOKEN = /var\(--kv-[a-z0-9-]+\)/g;
 const KEYWORDS = /\b(?:calc|auto|none|solid|transparent|currentColor|inherit|initial|unset|sticky|fixed|absolute|relative|static|flex|grid|block|inline|inline-flex|center|start|end|baseline|stretch|hidden|ellipsis|nowrap|normal|wrap|visible|pointer|default|space-between)\b/g;
 // A raw value: a number with or without a unit, a colour written any way, a quoted font, or a colour's name.

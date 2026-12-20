@@ -145,6 +145,11 @@ export default class KvellHistory extends LightningElement {
         });
     }
 
+    /** PRINT-1 (D248): on paper the chips are left off and what is chosen prints as one plain line, "Show: All". */
+    get printFilter() {
+        return `Show: ${this.chips.find((c) => c.checked === 'true')?.label ?? 'All'}`;
+    }
+
     /** The answer for the day and area shown; one for another day or area isn't this one's. */
     get current() {
         const h = this.history;

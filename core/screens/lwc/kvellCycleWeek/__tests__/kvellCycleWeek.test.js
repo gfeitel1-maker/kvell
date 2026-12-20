@@ -97,3 +97,22 @@ describe('SHOW-296 R45 the month says each row\'s week of the cycle', () => {
         expect($$(month(smallCenter()), '.month .cell .cell-week')).toEqual([]);
     });
 });
+
+describe('SHOW-295 D257 the week of the cycle is the house\'s own button, set apart from the date', () => {
+    test('SHOW-295 the same token classes as the bar\'s other buttons (Today), nothing drawn of its own; set apart by a gap token, centred, wrapping whole', () => {
+        const button = $(render(cycled(), MONDAY), '[data-action="cycle-week"]');
+        expect(button.className).toBe('kv-button kv-button_secondary kv-focus');
+        const read = (c) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', c, `${c}.css`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const own = read('kvellCycleWeek');
+        const cycle = own.slice(own.indexOf('.cycle {'), own.indexOf('}', own.indexOf('.cycle {')));
+        // No border, background, size or colour of its own: the house button's alone. It never shrinks or breaks inside.
+        expect(cycle).not.toMatch(/border|background|height|padding|color|font/);
+        expect(cycle).toMatch(/flex: none;/);
+        expect(cycle).toMatch(/align-items: center;/);
+        // Its two places in the bar keep it a gap token from the date and its arrows, centred, wrapping as a whole.
+        const heading = read('kvellHeading');
+        expect(heading).toMatch(/\.heading_bar \.middle \{\s*display: flex;\s*flex-wrap: wrap;\s*align-items: center;\s*justify-content: center;\s*gap: var\(--kv-space-3\) var\(--kv-space-4\);/);
+        const app = read('kvellApp');
+        expect(app).toMatch(/\n\.view-bar \{\s*display: flex;\s*flex-wrap: wrap;\s*align-items: center;[^}]*gap: var\(--kv-space-3\) var\(--kv-space-4\);/);
+    });
+});

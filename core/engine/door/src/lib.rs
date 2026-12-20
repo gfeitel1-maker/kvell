@@ -158,7 +158,8 @@ impl<H: Host> Door<H> {
             kept,
             history: History::default(),
             learn_removed,
-            time: saved.get("time").or_else(start).to_number(),
+            // Whole seconds, as Salesforce keeps its times, whatever `start` is given (as memoryDoor).
+            time: (saved.get("time").or_else(start).to_number() / 1000.0).floor() * 1000.0,
             n: saved.get("n").or_else(number(0.0)).to_number(),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
             left: list_of(options.get("left"), Vec::new())?,

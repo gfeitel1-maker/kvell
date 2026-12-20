@@ -98,7 +98,7 @@ describe('SHOW-134 Setup\'s status line while several saves are out', () => {
         const el = render();
         await changeStaffTraining(el);
         await answer(el, 0, center(), false);
-        expect(status(el)).toBe("Staff day wasn't saved.");
+        expect(status(el)).toBe('');
         await click(el, '[data-action="close-special"]');
         expect(status(el)).toBe("Staff day wasn't saved. Open it again to finish.");
         await saveCenterName(el, 1, center());
@@ -131,7 +131,7 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         await open(el, 'words');
         await typeAndLeave($(el, '[data-key="room"]'), 'classroom');
         await answer(el, 0, center(), false);
-        expect(status(el)).toBe("The list of words wasn't saved.");
+        expect(status(el)).toBe('');
         await saveCenterName(el, 1, center());
         expect(status(el)).toBe("The list of words wasn't saved.");
         await open(el, 'words');
@@ -140,10 +140,10 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         const both = withCenter(center(), { name: 'Maple Street' });
         both.words = { room: 'classroom' };
         await answer(el, 2, both);
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe('');
     });
 
-    test('SETUP-7 SHOW-134 a reason added waits while the center is saved: "Saving…", then "Saved."; a removal refused is named', async () => {
+    test('SETUP-7 SHOW-134 a reason added waits while the center is saved: "Saving…", then nothing more (the frame says it saved); a removal refused is named', async () => {
         const el = render();
         await open(el, 'reasons');
         await typeInto($(el, '.new-reason'), 'Appointment');
@@ -153,7 +153,7 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         expect(status(el)).toBe('Saving…');
         const added = withCenter(center({ name: 'Maple Street' }), { absenceReasons: ['Sick', 'Vacation', 'Training', 'Appointment'] });
         await answer(el, 0, added);
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe('');
         await open(el, 'reasons');
         // D226: a reason is removed from its side panel, opened from its row.
         await click(el, '[data-reason="reason-0"]');
@@ -161,7 +161,7 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         await click(el, '[data-confirm-reason="reason-0"]');
         expect(sent(el)).toHaveLength(3);
         await answer(el, 2, added, false);
-        expect(status(el)).toBe("The list of reasons wasn't saved.");
+        expect(status(el)).toBe('');
         await open(el, 'center');
         await typeAndLeave($(el, '[data-field="name"]'), 'Maple Street School');
         await answer(el, 3, withCenter(added, { name: 'Maple Street School' }));
@@ -177,17 +177,17 @@ describe('SETUP-7 SHOW-134 every section on the one line: words, reasons, messag
         await flush();
         expect(sent(el)).toHaveLength(1);
         await answer(el, 0, center(), false);
-        expect(status(el)).toBe("The list of message settings wasn't saved.");
+        expect(status(el)).toBe('');
         await saveCenterName(el, 1, center());
         expect(status(el)).toBe("The list of message settings wasn't saved.");
     });
 
-    test('SETUP-7 SHOW-134 a refused section changed again to something that can\'t be saved: another save coming back doesn\'t say "Saved."', async () => {
+    test('SETUP-7 SHOW-134 a refused section changed again to something that can\'t be saved: another save coming back never says "Saved."', async () => {
         const el = render();
         await open(el, 'center');
         await typeAndLeave($(el, '[data-field="name"]'), 'Maple Street');
         await answer(el, 0, center(), false);
-        expect(status(el)).toBe("The center wasn't saved.");
+        expect(status(el)).toBe('');
         await typeAndLeave($(el, '[data-field="name"]'), '');
         await open(el, 'words');
         await typeAndLeave($(el, '[data-key="room"]'), 'classroom');
@@ -219,7 +219,7 @@ describe('SETUP-7 SHOW-134 a new special day made after its editor closed, with 
         expect(sent(el)).toHaveLength(2);
         made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-snow' ? { ...x, label: 'Snow day' } : x));
         await answer(el, 1, made);
-        expect(status(el)).toBe('Saved.');
+        expect(status(el)).toBe('');
     });
 });
 

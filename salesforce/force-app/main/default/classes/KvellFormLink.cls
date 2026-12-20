@@ -4,8 +4,9 @@
  * Kvell Form Link setting, which no permission set grants; only these two calls reach it, and only for an
  * active Kvell admin who can open the location. The site's guest has no access to this class (ACCESS-28).
  *
- * Every answer is { location, state, link, message }: state 'set' (link is the whole address), 'none' (no
- * key, or one too short to open anything), or 'noSite' (a key, but no form site to give an address for);
+ * Every answer is { location, state, link, message }: state 'set' (link is the whole address), 'none' (a
+ * form site, but no key, or one too short to open anything), or 'noSite' (no form site to give an address
+ * for, whether or not there is a key);
  * message is null, except when replacing failed: then the answer is the link as it still is, and message
  * says it wasn't replaced, with a support code (Cloudflare and one computer answer 'elsewhere', FORM-28).
  */
@@ -104,12 +105,13 @@ public with sharing class KvellFormLink {
     private static Map<String, Object> answer(Id here) {
         List<Kvell_Form_Link__c> lines = linesOf(here);
         String key = lines.isEmpty() ? null : lines[0].Key__c;
-        String state = 'none';
+        // FORM-29: with no form site online that is said first, key or none: the site is the step to take.
+        String site = siteAddress();
+        String state = site == null ? 'noSite' : 'none';
         String link = null;
-        if (key != null && key.length() >= KvellTimeOffForm.KEY_MIN) {
-            String site = siteAddress();
-            state = site == null ? 'noSite' : 'set';
-            if (site != null) link = site.removeEnd('/') + '?key=' + key;
+        if (site != null && key != null && key.length() >= KvellTimeOffForm.KEY_MIN) {
+            state = 'set';
+            link = site.removeEnd('/') + '?key=' + key;
         }
         return new Map<String, Object>{ 'location' => here, 'state' => state, 'link' => link, 'message' => null };
     }

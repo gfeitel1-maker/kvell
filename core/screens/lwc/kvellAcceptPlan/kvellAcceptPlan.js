@@ -422,7 +422,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
             );
         }
         // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
-        if (!cancel && !errors.length && !days.length && !already && !inactiveDays) general('The center is closed on every one of these days.');
+        if (!cancel && !errors.length && !days.length && !already && !inactiveDays) general(`The ${word('center', words)} is closed on every one of these days.`);
     }
     // LEAVE-73 (D99): exactly the request's reason, as chosen (or none given), with no mapping.
     const reason = record.reason;

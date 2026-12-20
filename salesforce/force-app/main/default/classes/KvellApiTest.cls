@@ -367,6 +367,17 @@ private class KvellApiTest {
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Absence__c]);
     }
 
+    // API-14
+    @IsTest
+    static void aTypedCodeIsComparedWholeInConstantTime() {
+        Assert.isTrue(KvellApi.sameCode('K7Q4MX', 'K7Q4MX'), 'the same code matches');
+        Assert.isFalse(KvellApi.sameCode('K7Q4MY', 'K7Q4MX'), 'one letter off does not');
+        Assert.isFalse(KvellApi.sameCode('K7Q4M', 'K7Q4MX'), 'a shorter code does not');
+        Assert.isFalse(KvellApi.sameCode('K7Q4MXX', 'K7Q4MX'), 'a longer code does not');
+        Assert.isFalse(KvellApi.sameCode('', 'K7Q4MX'), 'nothing does not');
+        Assert.isFalse(KvellApi.sameCode(null, 'K7Q4MX'), 'no code does not');
+    }
+
     // API-16
     @IsTest
     static void theCodeIsSaidEvenWhenItsLogCantBeKept() {

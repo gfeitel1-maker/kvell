@@ -44,7 +44,7 @@ describe('SETUP-170 SETUP-171 the box', () => {
         expect([box.getAttribute('role'), box.getAttribute('aria-modal'), $(el, 'h1.box-title').textContent]).toEqual(['dialog', 'true', 'Bring in your spreadsheet']);
         expect($$(el, '.opening-box button').map((b) => [b.textContent, b.className])).toEqual([
             ['Choose a file', 'kv-button kv-focus box-choose'],
-            ['Get the template', 'kv-link kv-focus'],
+            ['Get the template', 'kv-link kv-screen-only kv-focus'],
             ['Start by hand', 'kv-button kv-button_text kv-focus'],
             ['Open a Kvell file', 'kv-button kv-button_text kv-focus']
         ]);

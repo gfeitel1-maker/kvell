@@ -138,7 +138,8 @@ describe('SHOW-91 no lead is never shown while the lead check is off (D74)', () 
         expect(JSON.stringify(off)).not.toMatch(/lead|kv-mark-nolead/i);
         const on = roundUp({ data: leadCenter({ absences }), today: MONDAY, calendar: true });
         expect(on.groups[0].rows.map((r) => r.title)).toContain('No lead at times');
-        expect(on.week[0].className).toContain('kv-mark-nolead');
+        // D251: said in words, never a dashed mark.
+        expect(on.week[0].className).not.toContain('kv-mark-nolead');
         expect(on.week[0].facts.map((f) => f.text)).toContain('1 with no lead');
     });
 });

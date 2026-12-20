@@ -661,7 +661,7 @@ describe('TEACH-664 D216 their card beside their week', () => {
         const el = render(smallCenter(), 't-ana');
         await flush();
         const go = $(el, '[data-action="to-card"]');
-        expect([go.textContent, go.className, go.parentElement.firstElementChild === go || go.previousElementSibling === null]).toEqual(['See their card', 'kv-link kv-focus to-card', true]);
+        expect([go.textContent, go.className, go.parentElement.firstElementChild === go || go.previousElementSibling === null]).toEqual(['See their card', 'kv-link kv-screen-only kv-focus to-card', true]);
         go.click();
         expect([el.shadowRoot.activeElement, card(el).$('[data-editor-title]') === $(el, 'c-kvell-teacher-card').shadowRoot.activeElement]).toEqual([$(el, 'c-kvell-teacher-card'), true]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');
@@ -681,9 +681,10 @@ describe('TEACH-664 D216 their card beside their week', () => {
         expect([change.type, change.kind, change.record.id, change.record.name, change.token]).toEqual(['saveRecord', 'teacher', 't-ana', 'Ana Renamed', expect.stringMatching(/^teacher-/)]);
         expect($(el, 'aside .kv-status').textContent).toBe('Saving…');
         el.saved = { token: change.token, ok: true, error: null };
-        // Handed on to the card as the week is drawn, then said by it (cardchange).
+        // Handed on to the card as the week is drawn, which then has nothing more to say: "Saved." is the
+        // frame's, with Undo (SHOW-134, D200).
         await settle();
-        expect($(el, 'aside .kv-status').textContent).toBe('Saved.');
+        expect($(el, 'aside .kv-status').textContent).toBe('');
         // The week's own status line says nothing of it.
         expect($(el, '.kv-main .status').textContent).toBe('');
     });

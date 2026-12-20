@@ -16,8 +16,9 @@ const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); a
     const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
-// Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
-const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button.who')].find((b) => b.getAttribute('aria-label').includes('Eden Cedarline')).click(); await settle();`;
+// Eden's name in Time off's pop-up (D256) opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+const eden = `${today} const r = sr('c-kvell-home'); r.querySelector('[data-count=timeOff]').click(); await settle();
+    const who = [...r.querySelectorAll('button.out-name')].find((b) => b.textContent.includes('Eden Cedarline')); if (!who) throw new Error('Eden Cedarline is not out this week'); who.click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
@@ -43,6 +44,18 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
     if (!cards.length) throw new Error('SHOW-763: no card under the top bar');
     const [first, r] = cards[0];
     if (Math.abs(r.left - bar) > 0.5) throw new Error('SHOW-763: the top bar starts at ' + Math.round(bar) + 'px but the cards under it (' + first.className + ') at ' + Math.round(r.left) + 'px');
+    // D257: the top bar's controls side by side (the date between its arrows, the week of the cycle, the views) are
+    // set apart by the house spacing, never touching: at least 8px between any two on the same row.
+    const middle = heading && heading.shadowRoot.querySelector('.middle slot');
+    const groups = [...(middle ? middle.assignedElements({ flatten: true }) : []), ...app.querySelectorAll('.toolbar .view-bar > *')]
+        .map((e) => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.height > 0);
+    for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+        const [a, ra] = groups[i];
+        const [b, rb] = groups[j];
+        if (a.parentElement !== b.parentElement || Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) <= 0) continue;
+        const gap = Math.max(rb.left - ra.right, ra.left - rb.right);
+        if (gap < 8) throw new Error('D257: in the top bar ' + a.tagName.toLowerCase() + '.' + a.className + ' and ' + b.tagName.toLowerCase() + '.' + b.className + ' are ' + Math.round(gap) + 'px apart, closer than the house spacing');
+    }
 }`;
 
 // SHOW-780 (D254): the preview's whole page as it opens, its bar and Kvell under it. The bar runs the window's full width
@@ -71,20 +84,24 @@ export const SCREENS = [
     // chosen opens beside its list on a computer and under it on a phone.
     { name: 'today-requests', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=requests]').click(); await settle();
         const row = sr('c-kvell-leave').querySelector('button.kv-row'); if (!row) throw new Error('no request waiting'); row.click(); await settle(); blurAll();` },
+    // D256: Time off's pop-up over This week: who is out this week, each with their days and times.
+    { name: 'today-out', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=timeOff]').click(); await settle(); blurAll();` },
     { name: 'today-messages', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=messages]').click(); await settle(); blurAll();` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
     // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.
     { name: 'coverage-day-cycle', center: 'cycle', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
-    { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Nico Pebblegate/); await settle();
+    { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Bo Fennelbrook/); await settle();
         sr('c-kvell-teacher-card').querySelector('[data-action=by-day]').click(); await settle();
-        sr('c-kvell-teacher-card').querySelector('[data-action=change][data-id=ub-0071]').click(); await settle(); blurAll();` },
+        sr('c-kvell-teacher-card').querySelector('[data-action=change][data-id=ub-0124]').click(); await settle(); blurAll();` },
     { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', /^Lead check-in/); await settle(); blurAll();` },
     // D206, SHOW-602: the menu folded to icons, its counts as badges on them, at a computer's size only. The fold
     // is then forgotten, so the pictures after it open the menu as it always opens.
     { name: 'menu-folded', sizes: ['1440'], wide: `nav('Coverage'); await settle(); view('rooms'); await settle();
         sr('c-kvell-nav').querySelector('[data-action=fold]').click(); localStorage.removeItem('kvell.rail'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
+    // D251: the month in words, no stripes, on a computer and a phone.
+    { name: 'coverage-month', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
@@ -122,3 +139,53 @@ export const SIZES = [
     { key: '375', width: 375, height: 812, phone: true },
     { key: 'salesforce-1440', width: 1440, height: 900, host: 138, only: ['today', 'today-stand-in', 'teachers-person'] }
 ];
+
+// D248: the key screens and both plans on paper. Each is opened at a computer's size, then laid out as the browser lays
+// out a print: print media, at the width and height of a Letter page inside its half-inch margins (7.5 by 10 inches,
+// PAPER). The picture is that print-styled view's top, 720 by 960, never split into pages. `pages`: how many Letter
+// pages it must print to, counted from a real print. `spare`: the least room, in pixels, a one-page summary leaves at
+// the page's foot. `text`: words that must show on paper.
+// Before the picture, PRINT_CLEAN fails the run if anything that only works on a screen shows, or anything runs past
+// the paper's edge.
+export const PAPER = { key: 'print-letter', width: 720, height: 960 };
+const printPlan = (which) => `window.print = () => {}; ${today} const r = sr('c-kvell-home');
+    const choice = r.querySelector('input[name=plan-which][value=${which}]'); choice.click(); choice.dispatchEvent(new Event('change')); await settle();
+    r.querySelector('[data-panel=plan] [data-action=print]').click(); await wait(1500);`;
+export const PRINTS = [
+    // PRINT-9: This week as it reads, without the plan's choices.
+    { name: 'today', steps: today },
+    // PRINT-7: the browser's Print on the Day view prints the Daily summary for the date shown.
+    { name: 'coverage-day', steps: `nav('Coverage'); await settle(); view('rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, pages: 1, spare: 48 },
+    { name: 'coverage-week', steps: `nav('Coverage'); await settle(); view('week'); await settle();` },
+    { name: 'coverage-month', steps: `nav('Coverage'); await settle(); view('month'); await settle();` },
+    { name: 'calendar', steps: `nav('Calendar'); await settle();` },
+    // PRINT-8: every room, wrapped to the page; PRINT-1: the choices as one line, the age groups and rooms lists open.
+    { name: 'rooms', steps: `nav('Rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Every day · All age groups', 'used by 4 rooms', '8 children'] },
+    // PRINT-1: a link whose words are content prints as words: Needs you's names, never blank rows.
+    { name: 'teachers', steps: `nav('Teachers'); await settle();`, text: ['Needs you', 'Not placed in rooms', 'Morgan Elmstead', 'Quinn Elmstead'] },
+    // PRINT-3: the person chosen prints alone.
+    // PRINT-3: a chosen teacher's card alone, every section opened by the browser's Print.
+    { name: 'teachers-person', steps: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Week', 'Contact', 'Email', 'Role', 'Name (required)'] },
+    { name: 'time-off', steps: `nav('Time off'); await settle();` },
+    { name: 'to-send', steps: `nav('To send'); await settle();` },
+    { name: 'setup', steps: `nav('Setup'); await settle();` },
+    // PRINT-1: History's chips left off, the area chosen printed as one line.
+    { name: 'history', steps: `nav('Setup'); await settle(); deep(document, '[role=tab][data-section=history]')[0].click(); await settle();`, text: ['Show: All'] },
+    // SETUP-9, SETUP-76: This week's Print, both plans; PRINT-6: the Daily summary of the demo's 30 rooms on one page.
+    { name: 'plan-all-rooms', steps: printPlan('all') },
+    { name: 'plan-summary', steps: printPlan('summary'), pages: 1, spare: 48 }
+];
+
+// PRINT-1, PRINT-8: on paper nothing that only works on a screen shows (the page's own header over Kvell included), and
+// nothing is cut off at the paper's edge, the page's or a box's that scrolls sideways on screen.
+export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > .bar';
+    const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+    const shown = [...document.querySelectorAll('body > .bar'), ...deep(document, screenOnly)].filter(seen);
+    if (shown.length) throw new Error('PRINT-1: on paper, ' + [...new Set(shown.map((e) => (e.className || e.tagName.toLowerCase()) + ' "' + e.textContent.trim().slice(0, 30) + '"'))].join('; '));
+    const arrows = deep(document, '.kv-link_forward, .kv-fold-head').filter((e) => seen(e) && getComputedStyle(e, '::after').content !== 'none');
+    if (arrows.length) throw new Error('PRINT-1: an arrow on paper: ' + arrows.map((e) => '"' + e.textContent.trim().slice(0, 30) + '"').join('; '));
+    const blank = deep(document, 'li').filter((e) => seen(e) && !e.innerText.trim());
+    if (blank.length) throw new Error('PRINT-1: ' + blank.length + ' row(s) print empty, in ' + [...new Set(blank.map((e) => e.parentElement?.className || 'a list'))].join(', '));
+    if (document.documentElement.scrollWidth > innerWidth + 1) throw new Error('PRINT-8: the page runs ' + (document.documentElement.scrollWidth - innerWidth) + 'px past the paper');
+    const cut = deep(document, '*').filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1 && seen(e) && e.clientWidth > 0);
+    if (cut.length) throw new Error('PRINT-8: cut off at the paper\\'s edge: ' + cut.map((e) => e.className || e.tagName.toLowerCase()).join(', '));`;

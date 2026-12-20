@@ -18,7 +18,10 @@
  *   again as it is: only a new edit, or a press (Try again, Enter: `byHand`), sends it, then with
  *   the records as now read, an informed choice (D93).
  * - The status line says "Saving…", then "Saved.", or that it wasn't saved; Salesforce's own words
- *   for a refusal are shown once, by the frame, and the draft keeps what was typed.
+ *   for a refusal are shown once, by the frame, and the draft keeps what was typed. What the frame
+ *   says itself of the answer (its saved line's "Saved." with Undo, a refusal, an outcome that can't
+ *   be told) a screen shows once, there: its own line keeps only what the frame doesn't say
+ *   (lineWords, SHOW-134, D200).
  *
  * An editor is a plain value, never changed in place:
  *   { ed, errors, saves, again, status, held, refusedDraft }
@@ -57,6 +60,9 @@
  *                                         change was finished meanwhile: call finish once the screen
  *                                         has settled (a new record found, kvellSaveTracker's madeBy)
  *   isWaiting(st)                      -> a save of this editor waits
+ *   lineWords(status, answered?)       -> what the screen's line shows of its status: never "Saved.",
+ *                                         nor the refusal just answered (`answered`), which the frame
+ *                                         says itself
  *   heldReason(st)                     -> '' | 'invalid' | 'refused'
  *   notSaved(st)                       -> changes not saved: held, or finished while a save waits;
  *                                         what is kept when the editor goes
@@ -103,6 +109,24 @@ export { merge };
 export const SAVING = 'Saving…';
 export const SAVED = 'Saved.';
 export const NOT_SAVED_YET = 'Not saved yet';
+
+/**
+ * What a screen's status line shows of its status (SHOW-134, D200): the answer to a save is said once,
+ * by the frame ("Changed Ana Example. Saved." with Undo, or the refusal in its own words), so the line
+ * never says "Saved.", nor the refusal just answered (`answered`: what that answer put on the line):
+ * "Ana Example wasn't saved.", "… may not have saved. Please check before trying again.". What the
+ * frame doesn't say stays: "Saving…", a change made elsewhere, another save's failure not yet dealt
+ * with, "Open it again to finish.".
+ * @param {string | null | undefined} status
+ * @param {string | null | undefined} [answered]
+ * @returns {string}
+ */
+export function lineWords(status, answered) {
+    const said = String(status ?? '');
+    if (said === SAVED) return '';
+    if (said !== answered) return said;
+    return said.endsWith(" wasn't saved.") || said.endsWith(' may not have saved. Please check before trying again.') ? '' : said;
+}
 
 /**
  * An answer saying the frame's Undo went through: a screen's "Saved." no longer describes the records.
