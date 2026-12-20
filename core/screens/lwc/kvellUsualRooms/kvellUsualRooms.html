@@ -58,7 +58,7 @@
                     <p lwc:if={notPlaced.would} class="would kv-label">{notPlaced.would}</p>
                     <ul class="cards">
                         <template for:each={notPlaced.cards} for:item="card">
-                            <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onpointermove={moveCard} onpointerup={releaseCard} onpointercancel={cancelCard}>
+                            <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                 <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
                                 <span class="card-line">{card.line}</span>
                                 <span class="card-days" aria-hidden="true">
@@ -86,7 +86,7 @@
                                         <p lwc:if={col.would} class="would kv-label">{col.would}</p>
                                         <ul class="cards">
                                             <template for:each={col.cards} for:item="card">
-                                                <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onpointermove={moveCard} onpointerup={releaseCard} onpointercancel={cancelCard}>
+                                                <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                                     <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
                                                     <span class="card-line">{card.line}</span>
                                                     <span class="card-days" aria-hidden="true">
