@@ -35,6 +35,9 @@ jobs:
       # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen).
       - run: npm run -s types
       - run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2
+      # The engine's benchmark (docs/engineering/benchmarks.md): its times in the log, and a failure when a
+      # call grows many times slower than planning the same days, timed in the same run (T6).
+      - run: npm run -s bench
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
       - run: node --no-warnings --test cloudflare/trial/trial.test.mjs
