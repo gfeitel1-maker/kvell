@@ -10,6 +10,8 @@ import { weekDays } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
 import { word } from 'c/kvellWords';
 import { shortDate } from 'c/kvellDateTime';
+import { youngestFirst, nameOf } from 'c/kvellRoomFacts';
+import { moveChoice } from 'c/kvellChoiceKeys';
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
 const GHOST_GAP_PX = 12; // the dragged card rides this far above the pointer, clear of what it is over
@@ -72,6 +74,8 @@ export default class KvellUsualRooms extends LightningElement {
     board = null;
     /** @type {number | null} */
     day = null; // the weekday the counts are for; null for every day (ROOMS-703, D215)
+    /** @type {Id | null} */
+    ageGroup = null; // the age group whose rooms the board shows; null for all of them (ROOMS-718, D238)
     /** @type {Drag | null} */
     drag = null;
     /** @type {string | null} the column a dragged card is over */
@@ -165,21 +169,104 @@ export default class KvellUsualRooms extends LightningElement {
         return this.day && open.includes(this.day) ? this.day : null;
     }
 
-    /** ROOMS-703, ROOMS-717: "Every day", then each day the center opens, as day marks: every one filled on every day, else the one chosen. */
+    /**
+     * ROOMS-703, ROOMS-717 (D215, D238): "Every day", then each day the center opens, as day marks in one choice (a
+     * radio group): every one filled on every day, else the one chosen. Only the real choice is checked and takes Tab;
+     * on every day the days are filled as well, as a look.
+     */
     get dayChoices() {
         const shown = this.shownDay;
-        const every = { key: 'day-every', day: '', short: 'Every day', label: 'Counts on every day', pressed: String(shown === null), className: 'day-mark day-mark_wide kv-focus' };
-        // Only the real choice is pressed; on every day the days are filled as well, as a look (ROOMS-717).
-        const days = weekDays(this._data?.center).map((d) => ({
-            key: `day-${d}`, day: String(d), short: DAY_SHORT[d], label: `Counts on a usual ${DAY_NAMES[d]}`, pressed: String(d === shown),
-            className: `day-mark kv-focus${shown === null ? ' day-mark_filled' : ''}`
-        }));
+        const every = this.choice('day-every', '', 'Every day', 'Every day', shown === null, shown === null, ' board-choice_wide');
+        const days = weekDays(this._data?.center).map((d) => this.choice(`day-${d}`, String(d), DAY_SHORT[d], DAY_NAMES[d], d === shown, shown === null, ' board-choice_day'));
         return [every, ...days];
+    }
+
+    /**
+     * One choice in the bar above the board (ROOMS-717, ROOMS-718): a day mark that is a radio, filled when chosen or
+     * as the look of "Every day" or "All", focused by Tab only when it is the one chosen (the arrow keys move along).
+     * @param {string} key
+     * @param {string} value
+     * @param {string} short what it shows
+     * @param {string} label what a screen reader hears
+     * @param {boolean} checked
+     * @param {boolean} filledAll the bar's first choice is chosen, so every choice is filled as its look
+     * @param {string} size
+     */
+    choice(key, value, short, label, checked, filledAll, size) {
+        return {
+            key, value, short, label, checked: String(checked), tabIndex: checked ? '0' : '-1',
+            className: `day-mark board-choice${size} kv-focus${checked || filledAll ? ' day-mark_filled' : ''}`
+        };
+    }
+
+    /** ROOMS-717: on a phone the days stay on one row for a week of five or fewer; more than five wrap (board-days_many). */
+    get countsOnClass() {
+        return `board-days board-choices${weekDays(this._data?.center).length > 5 ? ' board-days_many' : ''}`;
     }
 
     /** @param {Event & { currentTarget: HTMLElement }} event */
     chooseDay(event) {
-        this.day = Number(event.currentTarget.dataset['day']) || null;
+        this.day = Number(event.currentTarget.dataset['value']) || null;
+    }
+
+    /**
+     * ROOMS-717, ROOMS-718: the arrow keys, Home and End move along a row of the bar's choices and choose, as the house
+     * chip groups do (kvellChoiceKeys); Tab leaves the row.
+     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+     */
+    moveChoice(event) {
+        moveChoice(event);
+    }
+
+    // ---------- the age groups shown (ROOMS-718, D238) ----------
+
+    /** The age groups the center has, in its order (youngest first, ROOMS-6). */
+    get ageGroups() {
+        return youngestFirst(this._data?.ageGroups, this._data?.rooms ?? []);
+    }
+
+    /** The age group the board is narrowed to, while the center still has it; null for all of them. */
+    get shownAgeGroup() {
+        return this.ageGroup && this.ageGroups.some((g) => g.id === this.ageGroup) ? this.ageGroup : null;
+    }
+
+    get hasAgeGroups() {
+        return this.ageGroups.length > 0;
+    }
+
+    get ageGroupsLabel() {
+        const w = word('ageGroups', this.words);
+        return w.charAt(0).toUpperCase() + w.slice(1);
+    }
+
+    /** ROOMS-718: "All", then a choice for each age group in the center's order. */
+    get ageGroupChoices() {
+        const shown = this.shownAgeGroup;
+        const all = this.choice('group-all', '', 'All', `All ${word('ageGroups', this.words)}`, shown === null, shown === null, ' board-choice_wide');
+        // A group with no name is "(no name)", as Move to… says it, never a blank button.
+        const groups = this.ageGroups.map((g) => this.choice(`group-${g.id}`, g.id, nameOf(g), nameOf(g), g.id === shown, shown === null, ' board-choice_wide'));
+        return [all, ...groups];
+    }
+
+    /**
+     * ROOMS-718: the search names nothing among the rooms shown but a room or person the age group chosen hides: it
+     * says where ("Bumblebees is in Toddlers, not shown."), so the admin knows to choose All.
+     */
+    get hiddenText() {
+        if (!this.board || this.shownAgeGroup === null || this.found.first !== null) return '';
+        const all = found(this.board, this.query, plain);
+        if (all.first === null) return '';
+        const group = this.board.groups.find((g) => g.rooms.some((c) => c.id === all.first));
+        const column = group?.rooms.find((c) => c.id === all.first);
+        if (!group || !column) return '';
+        const card = column.cards.find((c) => all.cards.has(c.key));
+        const name = all.rooms.has(column.id) ? column.name : card?.name ?? column.name;
+        return `${name} is in ${group.name}, not shown.`;
+    }
+
+    /** @param {Event & { currentTarget: HTMLElement }} event */
+    chooseAgeGroup(event) {
+        this.ageGroup = event.currentTarget.dataset['value'] || null;
     }
 
     /** @returns {Map<Id, Count>} */
@@ -228,7 +315,8 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get found() {
-        return this.board ? found(this.board, this.query, plain) : { rooms: new Set(), cards: new Set(), first: null };
+        // ROOMS-709, ROOMS-718: the search jumps among the rooms shown.
+        return this.board ? found({ ...this.board, groups: this.shownGroups }, this.query, plain) : { rooms: new Set(), cards: new Set(), first: null };
     }
 
     /**
@@ -289,11 +377,23 @@ export default class KvellUsualRooms extends LightningElement {
         };
     }
 
+    /**
+     * ROOMS-718: the board's groups of rooms, narrowed to the age group chosen: only the rooms that have it (a room
+     * with several groups under its own heading, "Toddlers, Twos"), and no group left empty.
+     */
+    get shownGroups() {
+        const board = /** @type {Board} */ (this.board);
+        const id = this.shownAgeGroup;
+        if (id === null) return board.groups;
+        const has = new Set((this._data?.rooms ?? []).filter((r) => (r.ageGroupIds ?? []).includes(id)).map((r) => r.id));
+        return board.groups.map((g) => ({ ...g, rooms: g.rooms.filter((col) => has.has(col.id)) })).filter((g) => g.rooms.length);
+    }
+
     get groups() {
         const counts = this.counts;
         const hits = this.found;
         const preview = this.preview;
-        return /** @type {Board} */ (this.board).groups.map((g, gi) => ({
+        return this.shownGroups.map((g, gi) => ({
             key: g.key,
             name: g.name,
             headingId: `group-${gi}`,
@@ -782,10 +882,16 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get emptyText() {
+        const id = this.shownAgeGroup;
+        if (id !== null && this.board?.groups.length) {
+            // ROOMS-718: rooms there are, none of them in the age group chosen.
+            const name = this.ageGroups.find((g) => g.id === id)?.name;
+            return `No ${word('rooms', this.words)} in ${nameOf({ name })}.`;
+        }
         return `No ${word('rooms', this.words)} yet. Add a ${word('room', this.words)} to place ${word('teachers', this.words)}.`;
     }
 
     get hasColumns() {
-        return Boolean(this.board?.groups.length);
+        return Boolean(this.board && this.shownGroups.length);
     }
 }

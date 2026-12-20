@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
-import { roundUp, emptyView, startPlace, startDay, weekPlace, waitingRequests } from 'c/kvellRoundUp';
+import { roundUp, emptyView, startPlace, startDay, weekPlace, weekCounts } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
 import { word, Word } from 'c/kvellWords';
 import { onRulesBack, dayStatus } from 'c/kvellRules';
@@ -27,26 +27,30 @@ export const openApp = {
 
 /**
  * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
- * numbers, never a place to do work. Under the frame's top bar (D218), which holds its week's dates: the school
- * week, a day for each day the center opens, each with its rooms short and who is out, one of them chosen
- * (SHOW-641: today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before
- * and after; the three counts for the chosen day with arrows to where each is dealt with (SHOW-634) and
- * who is out this week as square marks with initials, a link away from Time off (SHOW-632); one square per
- * room on the chosen day, grouped by age as Coverage's board groups them, striped when short (SHOW-631);
- * the time-off requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark
- * chosen opens that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole
- * day, who is in their place or could be (SHOW-161). Everything shown is worked out by the round-up
- * (kvellRoundUp's roundUp, startPlace, weekPlace and waitingRequests) from the rules' plans; nothing is
- * counted here. The plan is All rooms or Daily summary, to print, email or text (D111): Email and Text
- * open the admin's own apps with the plan filled in; Kvell sends nothing.
+ * numbers, its work done in the pop-ups over it. Under the frame's top bar (D218), which holds its week's dates,
+ * in this order: the four counts for the week (D237, SHOW-634): Coverage, the rooms short in the week, opening
+ * Coverage's Week; Time off, who is out this week as square marks with initials (SHOW-632), opening Time off's
+ * absences; Messages, the messages to send, and Requests, the time-off requests to approve, each opening a
+ * pop-up over This week holding To send's or Time off's own list (SHOW-643); then the school week, a day for
+ * each day the center opens, each with its rooms short and who is out, one of them chosen (SHOW-641: today,
+ * or the next open day when today is closed, SHOW-640), with arrows to the weeks before and after; right
+ * under the days (D236), one row of the rooms short on the chosen day, each by its name in the board's under
+ * mark (SHOW-631), a room chosen opening its pop-up over This week (SHOW-70); then the chosen day's plan in
+ * one quiet row (SHOW-644). A mark chosen opens that person's pop-up (SHOW-633), with their week a link away
+ * and, for someone out a whole day, who is in their place or could be (SHOW-161). Everything shown is worked
+ * out by the round-up (kvellRoundUp's roundUp, startPlace, weekPlace and weekCounts) from the rules' plans;
+ * nothing is counted here. The plan is All rooms or Daily summary, to print, email or text (D111): Email and
+ * Text open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `now` (the center's clock, "09:30", or null),
- * `phone`, `saved` (the answer to a change sent with a token, for the stand-in), `locations`.
- * Events: `openday` { date, roomId?, start?, end? }: a room square opens Coverage on the chosen day at that
- * room, with its pop-up at its first gap still to come (start, end) when it is short; the rooms short count
- * opens the chosen day. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
- * week opens `teacher`; the absent tile's link opens Time off, a request opens it chosen in Time off.
- * `needdata` { date, to }: a week moved to that isn't held. `save` { change }: the stand-in's changes, passed on.
+ * `phone`, `saved` (the answer to a change sent with a token, for the stand-in and the two lists), `locations`.
+ * Events: `openday` { date, roomId?, start?, end?, view? }: a room short opens its pop-up over This week at its
+ * first gap still to come (start, end) on the chosen day (the frame draws it, SHOW-70); Coverage's count opens
+ * the week on Coverage's Week (view 'week'); a day named in a list's note opens on Coverage. `navigate`
+ * { screen, teacherId?, startTab? }: Time off's count opens Time off's absences, a person's week opens
+ * `teacher`, a list's own links their screens. `daychange`: another day or week chosen (ACT-16: what the
+ * room's pop-up said goes). `needdata` { date, to }: a week moved to that isn't held, or
+ * dates a list asks for. `save` { change }: the stand-in's and the lists' changes, passed on.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ data: Records | undefined, today: DateText | undefined, now: string | null }} Input
@@ -54,6 +58,9 @@ export const openApp = {
  * @typedef {{ data: Records | undefined, today: DateText | undefined, which: string, words: PlanWords | null }} KeptPlan
  * @typedef {ReturnType<typeof startPlace>} Start
  * @typedef {ReturnType<typeof weekPlace>} Week
+ * @typedef {ReturnType<typeof weekCounts>} Counts
+ * @typedef {'messages' | 'requests'} Sheet one of the two lists' pop-ups (D237)
+ * @typedef {import('c/kvellBar').BarAction} BarAction
  */
 export default class KvellHome extends LightningElement {
     /** @type {ReturnType<typeof roundUp>} */
@@ -62,8 +69,8 @@ export default class KvellHome extends LightningElement {
     start = emptyStart();
     /** @type {Week} */
     week = emptyWeek();
-    /** @type {ReturnType<typeof waitingRequests>} */
-    requests = { rows: [], more: 0, moreText: '' };
+    /** @type {Counts} */
+    counts = emptyCounts();
     /** @type {DateText | null} */
     picked = null; // SHOW-641: the day the admin chose; null is the start day (today, or the next open day)
     /** @type {DateText | null} */
@@ -72,7 +79,7 @@ export default class KvellHome extends LightningElement {
     focusDate = null; // SHOW-641: the days' one Tab stop (roving), once the admin has moved it with the arrows
     focusDay = false; // the Tab stop takes focus once drawn
     /** @type {DateText | null} */
-    shown = null; // the chosen day as worked out: the day the squares, the counts and the plan are for
+    shown = null; // the chosen day as worked out: the day the rooms short, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
     /** @type {Input} */
     input = { data: undefined, today: undefined, now: null };
@@ -92,9 +99,15 @@ export default class KvellHome extends LightningElement {
     toPrint = false;
     /** @type {Id | null} */
     personId = null; // SHOW-633: the person whose pop-up is open
+    /** @type {Sheet | null} */
+    sheet = null; // D237: the list whose pop-up is open, Messages' or Requests'
+    /** @type {BarAction[]} */
+    sheetActions = []; // D237: the main action of the list in the pop-up (To send's Email N), drawn in its head
     /** @type {string | null} */
-    focusAfter = null; // what takes focus once drawn: 'person' (the pop-up's title) or a mark's teacher id
+    focusAfter = null; // what takes focus once drawn: 'person' or 'sheet' (a pop-up's title), 'tile:' and a count's key, 'key:' and a pop-up action's key, or a mark's teacher id
     dialogSaid = false; // SHOW-633: whether the frame was last told a person's pop-up is open
+    /** @type {Id | null} */
+    focusedRoom = null; // SHOW-70: the room short that has focus, so focus can go to the row's title if it stops being short
     afterPrint = () => {
         this.printing = false;
     };
@@ -117,7 +130,7 @@ export default class KvellHome extends LightningElement {
         this.change({ today: value });
     }
 
-    /** The center's clock ("09:30"), so a room short only earlier today is calm (SHOW-631). */
+    /** The center's clock ("09:30"), so a room short only earlier today isn't in the rooms short (SHOW-631). */
     @api
     get now() {
         return this.input.now;
@@ -136,6 +149,7 @@ export default class KvellHome extends LightningElement {
             this.view = emptyView();
             this.start = emptyStart();
             this.week = emptyWeek();
+            this.counts = emptyCounts();
             this.shown = null;
             return;
         }
@@ -148,26 +162,12 @@ export default class KvellHome extends LightningElement {
         const day = this.week.chosen ?? week;
         this.shown = this.week.chosen;
         this.view = roundUp({ data, today: day });
-        this.start = startPlace({ data, today: day, from: today, now: day === today ? now : null, view: this.view });
-        this.requests = waitingRequests(data);
+        this.start = startPlace({ data, today: day, from: today, now: day === today ? now : null });
+        this.counts = weekCounts({ data, week: this.week, view: this.view });
     }
 
     get words() {
         return this.input.data?.words;
-    }
-
-    /** SHOW-632: "absent this week", in the center's words. */
-    get outWords() {
-        return `${word('absent', this.words)} this week`;
-    }
-
-    /** SHOW-632: the absent tile's link goes to Time off, in the center's words. */
-    get timeOffName() {
-        return Word('timeOff', this.words);
-    }
-
-    get timeOffLabel() {
-        return `Open ${Word('timeOff', this.words)}`;
     }
 
     /**
@@ -219,6 +219,7 @@ export default class KvellHome extends LightningElement {
             this.weekFrom = null;
             this.picked = null;
             this.change({});
+            this.dayChanged();
         }
     }
 
@@ -257,10 +258,16 @@ export default class KvellHome extends LightningElement {
         this.weekFrom = addDays(this.week.from, days);
         this.picked = null;
         this.change({});
+        this.dayChanged();
+    }
+
+    /** ACT-16: the frame is told another day or week is chosen, so the saved line about a room's pop-up goes. */
+    dayChanged() {
+        this.dispatchEvent(new CustomEvent('daychange'));
     }
 
     /**
-     * SHOW-641: another day chosen: the squares, the counts and the plan follow it; it doesn't leave the page.
+     * SHOW-641: another day chosen: the rooms short, the counts and the plan follow it; it doesn't leave the page.
      * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day (data-date)
      */
     chooseDay(event) {
@@ -268,38 +275,125 @@ export default class KvellHome extends LightningElement {
         this.focusDate = this.picked;
         this.weekFrom = null;
         this.change({});
+        this.dayChanged();
     }
 
-    /** SHOW-632: the absent tile's link: Time off, where absences are recorded. */
+    // ---------- D237, SHOW-634: the four counts ----------
+
+    /** Coverage's count: the week shown on Coverage's Week. */
+    openCoverage() {
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.week.from, view: 'week' } }));
+    }
+
+    /** Time off's count: Time off's absences, where absences are recorded (SHOW-632). */
     openTimeOff() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave' } }));
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', startTab: 'absences' } }));
     }
 
     /**
-     * SHOW-643: a waiting request opens chosen in Time off.
-     * @param {{ currentTarget: { dataset: { requestId: Id } } }} event a request's row (data-request-id)
+     * Messages' or Requests' count: its list in a pop-up over This week (SHOW-643).
+     * @param {{ currentTarget: { dataset: { sheet: Sheet } } }} event a count (data-sheet)
      */
-    openRequest(event) {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', requestId: event.currentTarget.dataset.requestId } }));
+    openSheet(event) {
+        this.personId = null;
+        this.sheet = event.currentTarget.dataset.sheet;
+        this.sheetActions = [];
+        this.focusAfter = 'sheet';
     }
 
-    /** SHOW-643: the requests' card, titled in the center's words. */
-    get requestsTitle() {
-        return `${Word('timeOff', this.words)} ${word('requests', this.words)} to approve`;
+    closeSheet() {
+        const was = this.sheet;
+        this.sheet = null;
+        this.sheetActions = [];
+        this.focusAfter = `tile:${was}`;
     }
 
-    get hasRequests() {
-        return this.requests.rows.length > 0;
+    get messagesOpen() {
+        return this.sheet === 'messages';
     }
 
-    /** SHOW-643: with none waiting, said briefly. */
-    get noRequestsText() {
-        return `No ${word('requests', this.words)} waiting.`;
+    get requestsOpen() {
+        return this.sheet === 'requests';
     }
 
-    /** SHOW-631: the rooms' card, named for a screen reader. */
-    get roomsName() {
-        return Word('rooms', this.words);
+    /** The open list's pop-up: its title and its Close's name, in the center's words. */
+    get sheetView() {
+        const words = this.words;
+        const title = this.sheet === 'messages' ? `${Word('messages', words)} to send` : `${Word('timeOff', words)} ${word('requests', words)} to approve`;
+        return { title, closeLabel: `Close ${title.charAt(0).toLowerCase()}${title.slice(1)}` };
+    }
+
+    /**
+     * To send's main action (Email N), which its own screen draws in the top bar (D218), drawn in the pop-up's head.
+     * @param {CustomEvent<import('c/kvellBar').Bar>} event
+     */
+    takeSheetBar(event) {
+        this.sheetActions = (event.detail?.actions ?? []).filter((a) => a.main);
+    }
+
+    /**
+     * The list in the open pop-up, To send's or Time off's own component.
+     * @returns {{ barAction?: (key: string) => void, hasOpen?: boolean, putAwayOpen?: () => void } | null}
+     */
+    get sheetList() {
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        // The element is the child component's host, which carries its @api members (the casts).
+        return /** @type {{ barAction?: (key: string) => void, hasOpen?: boolean, putAwayOpen?: () => void } | null} */ (/** @type {unknown} */ (root.querySelector('[data-panel="sheet"] c-kvell-to-send, [data-panel="sheet"] c-kvell-leave')));
+    }
+
+    /** @param {{ currentTarget: { dataset: { key: string } } }} event one of those actions (data-key) */
+    pressSheetAction(event) {
+        this.sheetList?.barAction?.(event.currentTarget.dataset.key);
+    }
+
+    /**
+     * To send asks for focus on its main action after a question from it is answered (Keep, Send all, MSG-15): in
+     * the pop-up that is the action in its head, or its title once the action has gone.
+     * @param {CustomEvent<{ key: string }>} event
+     */
+    focusSheetAction(event) {
+        // Once drawn: the action may be re-enabled only by the bar To send sends with it.
+        this.focusAfter = `key:${event.detail?.key}`;
+    }
+
+    /** Messages' pop-up keeps its way on to To send itself. */
+    openToSend() {
+        this.leaveFor(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
+    }
+
+    /**
+     * A list's own link to another screen, or to a day: the pop-up closes and the frame goes there.
+     * @param {CustomEvent} event
+     */
+    passOn(event) {
+        event.stopPropagation();
+        this.leaveFor(new CustomEvent(event.type, { detail: event.detail }));
+    }
+
+    /**
+     * A list asks for dates it doesn't hold: asked for as This week's own.
+     * @param {CustomEvent} event
+     */
+    passNeedData(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('needdata', { detail: event.detail }));
+    }
+
+    /**
+     * Leaving This week from a pop-up: the frame is told now that it is closed, as This week won't be drawn again to tell it.
+     * @param {CustomEvent} event where to
+     */
+    leaveFor(event) {
+        this.sheet = null;
+        this.personId = null;
+        this.dialogSaid = false;
+        this.dispatchEvent(new CustomEvent('popup', { detail: { open: false, lost: false } }));
+        this.dispatchEvent(event);
+    }
+
+    /** SHOW-631: whether any room or special program is short on the chosen day; with none, the calm line. */
+    get hasShort() {
+        return this.start.short.length > 0;
     }
 
     /** SHOW-6: an open day with no rooms says so. */
@@ -326,25 +420,13 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-634: a count opens the screen where it is dealt with.
-     * @param {{ currentTarget: { dataset: { screen: string } } }} event a count (data-screen)
-     */
-    goCount(event) {
-        const { screen } = event.currentTarget.dataset;
-        if (screen === 'day') this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today } }));
-        else this.dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
-    }
-
-    /**
-     * SHOW-631: a room's square opens Coverage on the chosen day at that room, its pop-up at the first gap still to come.
-     * @param {{ currentTarget: { dataset: { roomId: Id, start?: string, end?: string } } }} event a square
+     * SHOW-631, SHOW-70 (D236): a room short opens its pop-up over This week on the chosen day, at its first gap
+     * still to come; the frame draws the pop-up.
+     * @param {{ currentTarget: { dataset: { roomId: Id, start: string, end: string } } }} event a room short
      */
     openRoom(event) {
         const { roomId, start, end } = event.currentTarget.dataset;
-        /** @type {{ date: DateText | undefined, roomId: Id, start?: string, end?: string }} */
-        const detail = { date: this.shown ?? this.input.today, roomId };
-        if (start && end) Object.assign(detail, { start, end });
-        this.dispatchEvent(new CustomEvent('openday', { detail }));
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today, roomId, start, end } }));
     }
 
     // ---------- SHOW-633: a person's pop-up ----------
@@ -367,6 +449,7 @@ export default class KvellHome extends LightningElement {
 
     /** @param {{ currentTarget: { dataset: { teacherId: Id } } }} event a mark (data-teacher-id) */
     openPerson(event) {
+        this.sheet = null;
         this.personId = event.currentTarget.dataset.teacherId;
         this.focusAfter = 'person';
     }
@@ -383,14 +466,26 @@ export default class KvellHome extends LightningElement {
      * @param {KeyboardEvent} event
      */
     personKey(event) {
-        if (!this.personId) return;
+        if (!this.personId && !this.sheet) return;
         if (event.key === 'Escape') {
+            // D237: with a request or message open in a list's pop-up, Escape puts that away first, as on its own
+            // screen: from inside its panel the list does it itself; from anywhere else (its row) it is asked to.
+            if (this.sheet) {
+                if (event.composedPath?.().some((el) => /** @type {Element} */ (el).classList?.contains('kv-panel-open'))) return;
+                const list = this.sheetList;
+                if (list?.hasOpen) {
+                    event.stopPropagation();
+                    list.putAwayOpen?.();
+                    return;
+                }
+            }
             event.stopPropagation();
-            this.closePerson();
+            if (this.sheet) this.closeSheet();
+            else this.closePerson();
             return;
         }
         const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('[data-panel="person"]')), root.activeElement);
+        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('.popup')), root.activeElement);
     }
 
     /** @param {KeyboardEvent} event */
@@ -401,9 +496,9 @@ export default class KvellHome extends LightningElement {
      * @param {FocusEvent} event
      */
     onFocusIn = (event) => {
-        if (!this.personId) return;
+        if (!this.personId && !this.sheet) return;
         const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        keepFocusIn(event, /** @type {HTMLElement | null} */ (root.querySelector('[data-panel="person"]')));
+        keepFocusIn(event, /** @type {HTMLElement | null} */ (root.querySelector('.popup')));
     };
 
     /** SHOW-633: their week, a link away. */
@@ -425,16 +520,38 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-70: after a phone's room sheet closes, focus goes back to that room's square; false when it isn't drawn.
+     * SHOW-70: after the room's pop-up over This week closes, focus goes back to that room, or to the row's title
+     * once the room is no longer short; false when neither is drawn (a day not open).
      * @param {Id} roomId
      * @returns {boolean}
      */
     @api
     focusAssign(roomId) {
-        // The template is this component's shadow root, and a square is a button (the casts).
-        const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(`.square[data-room-id="${roomId}"]`));
+        // The template is this component's shadow root; a room is a button and the title takes focus (the casts).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const target = /** @type {HTMLElement | null} */ (root.querySelector(`.room[data-room-id="${roomId}"]`) ?? root.querySelector('[data-rooms-title]'));
         target?.focus();
         return Boolean(target);
+    }
+
+    /**
+     * SHOW-70: which room short has focus, if any (focus put back on it after its pop-up closed, or moved there).
+     * @param {{ target: { classList?: DOMTokenList, dataset?: { roomId?: Id } } }} event focus arriving anywhere on the page
+     */
+    noteFocus(event) {
+        const { classList, dataset } = event.target;
+        this.focusedRoom = (classList?.contains('room') && dataset?.roomId) || null;
+    }
+
+    /**
+     * SHOW-70: focus leaving This week (to the search, the top bar's arrows) is no longer on a room, so a reload
+     * never pulls it back to the row's title. With nowhere named (the room's button removed by a reload, which
+     * Chrome reports as focus going nowhere) the room is kept, so focus can go to the row's title.
+     * @param {{ relatedTarget: EventTarget | null, currentTarget: { contains: (other: Node | null) => boolean } }} event
+     */
+    noteFocusOut(event) {
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        if (to && !event.currentTarget.contains(to)) this.focusedRoom = null;
     }
 
     // ---------- SHOW-644: the chosen day's plan ----------
@@ -592,9 +709,15 @@ export default class KvellHome extends LightningElement {
             this.focusDay = false;
             /** @type {HTMLElement | null} */ (root.querySelector('.days button[tabindex="0"]'))?.focus();
         }
+        // SHOW-70: the room that had focus is no longer short (the cover placed in its pop-up saved): focus goes to the
+        // row's title, unless something else has taken it meanwhile.
+        if (this.focusedRoom && !root.querySelector(`.room[data-room-id="${this.focusedRoom}"]`)) {
+            this.focusedRoom = null;
+            if (!root.activeElement) /** @type {HTMLElement | null} */ (root.querySelector('[data-rooms-title]'))?.focus();
+        }
         // SHOW-633: a person no longer out (a reload) takes their pop-up with them; focus goes back to their mark.
         if (this.personId && !this.person) this.closePerson();
-        const open = Boolean(this.person);
+        const open = Boolean(this.person) || Boolean(this.sheet);
         // A modal pop-up: the rest of Today out of reach of the keyboard and screen readers, and the frame told,
         // so it does the same for everything around Today, as it does for the room's pop-up (D187).
         for (const part of root.querySelectorAll('.home > *:not(.scrim):not(.popup)')) /** @type {HTMLElement} */ (part).inert = open;
@@ -602,7 +725,10 @@ export default class KvellHome extends LightningElement {
         if (this.focusAfter) {
             const to = this.focusAfter;
             this.focusAfter = null;
-            const target = /** @type {HTMLElement | null} */ (to === 'person' ? root.querySelector('[data-person-title]') : root.querySelector(`.who[data-teacher-id="${to}"]`));
+            const action = to.startsWith('key:') && root.querySelector(`[data-panel="sheet"] [data-key="${to.slice(4)}"]:not([disabled])`);
+            const target = /** @type {HTMLElement | null} */ (
+                action ? action : to.startsWith('key:') ? root.querySelector('[data-sheet-title]') : to === 'person' ? root.querySelector('[data-person-title]') : to === 'sheet' ? root.querySelector('[data-sheet-title]') : to.startsWith('tile:') ? root.querySelector(`[data-count="${to.slice(5)}"]`) : root.querySelector(`.who[data-teacher-id="${to}"]`)
+            );
             target?.focus();
             // Their mark gone too: the frame puts focus on Today's title.
             lost = !target;
@@ -633,7 +759,16 @@ export default class KvellHome extends LightningElement {
  * @returns {Start}
  */
 function emptyStart() {
-    return { open: false, groups: [], counts: [], noRooms: false };
+    return { open: false, short: [], title: '', calm: '', noRooms: false };
+}
+
+/**
+ * The counts before the records: nothing drawn.
+ * @returns {Counts}
+ */
+function emptyCounts() {
+    const none = { number: '', words: '', go: '', label: '' };
+    return { coverage: none, timeOff: none, messages: none, requests: none };
 }
 
 /**
@@ -641,7 +776,7 @@ function emptyStart() {
  * @returns {Week}
  */
 function emptyWeek() {
-    return { days: [], out: [], chosen: null, hasOut: false, label: '', from: '', to: '' };
+    return { days: [], out: [], chosen: null, hasOut: false, label: '', from: '', to: '', roomsShort: 0, programsShort: 0 };
 }
 
 /**

@@ -562,9 +562,9 @@ describe('Salesforce files', () => {
         const answers = fs.readFileSync(path.join(root, 'classes/KvellAnswers.cls'), 'utf8');
         expect(answers).toMatch(/public with sharing class KvellAnswers/);
         const answerQueries = [...answers.matchAll(/\[\s*SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(answerQueries.map(([, , objectApi, rest]) => [objectApi, /WITH USER_MODE/.test(rest)])).toEqual([['Kvell_Support_Log__c', true], ['Kvell_Center__c', true], ['Kvell_Center__c', true]]);
+        expect(answerQueries.map(([, , objectApi, rest]) => [objectApi, /WITH USER_MODE/.test(rest)])).toEqual([['Kvell_Support_Log__c', true], ['Kvell_Support_Log__c', true], ['Kvell_Center__c', true], ['Kvell_Center__c', true]]);
         const answerSaves = [...answers.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*)$/gm)];
-        expect(answerSaves.map((m) => m[0].trim())).toEqual(['insert as user new Kvell_Support_Log__c(']);
+        expect(answerSaves.map((m) => m[0].trim())).toEqual(['insert as user new Kvell_Support_Log__c(Code__c = code, Where__c = place, Detail__c = KvellText.shorten(detail, 32768));', 'insert as user new Kvell_Support_Log__c(']);
         expect(answers).not.toMatch(/without sharing|Database\./);
     });
 

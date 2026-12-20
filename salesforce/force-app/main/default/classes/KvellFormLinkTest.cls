@@ -65,16 +65,13 @@ private class KvellFormLinkTest {
             }
         }
         Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Here').Key__c, 'nothing replaced');
+        // Salesforce can't run a test as an inactive user, so the check allowed() makes is asserted directly:
+        // once deactivated, the admin is no longer among Kvell's admins, which is what refuses them.
+        Assert.isTrue(KvellAccess.holders(KvellAccess.ADMIN_SET).contains(admin.Id), 'active admin counts');
         System.runAs(new User(Id = UserInfo.getUserId())) {
             update new User(Id = admin.Id, IsActive = false);
         }
-        Boolean refused = false;
-        try {
-            asPerson(admin, false, here);
-        } catch (AuraHandledException e) {
-            refused = true;
-        }
-        Assert.isTrue(refused, 'no longer active');
+        Assert.isFalse(KvellAccess.holders(KvellAccess.ADMIN_SET).contains(admin.Id), 'no longer active: not an admin, so refused');
     }
 
     // FORM-27 FORM-25
@@ -154,16 +151,25 @@ private class KvellFormLinkTest {
     static void aFailedReplacingChangesNothingAndLogsNoKey() {
         User admin = person(true);
         Id here = KvellTestLocations.here();
-        insert new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY);
+        // Two lines, so the failure comes after one is removed and the other is saved with the new key.
+        insert new List<Kvell_Form_Link__c>{
+            new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY),
+            new Kvell_Form_Link__c(Name = 'Here too', Location__c = here, Key__c = OLD_KEY + 'x')
+        };
+        KvellFormLink.siteForTest = SITE;
         KvellFormLink.failForTest = true;
-        Boolean refused = false;
-        try {
-            asPerson(admin, true, here);
-        } catch (AuraHandledException e) {
-            refused = true;
-        }
-        Assert.isTrue(refused);
+        // As the screen calls it: an answer, never a throw, so the support log's line is kept.
+        Map<String, Object> got = asPerson(admin, true, here);
+        String message = (String) got.get('message');
+        Assert.isTrue(message.startsWith('The form link wasn\'t replaced. Please try again. For support: '), message);
+        Assert.areEqual('set', got.get('state'));
+        Assert.areEqual(SITE + '?key=' + OLD_KEY, got.get('link'), 'the link as it still is');
+        String code = message.substringAfter('For support: ').removeEnd('.');
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Code__c = :code], 'the code has its line behind it');
         Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Here').Key__c, 'nothing replaced');
+        Assert.isNotNull(Kvell_Form_Link__c.getInstance('Here too'), 'the removed line is back');
+        Assert.areEqual(OLD_KEY + 'x', Kvell_Form_Link__c.getInstance('Here too').Key__c);
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Form_Link__c], 'both lines, as they were');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c = :KvellFormLink.REPLACED], 'nothing in the history');
         List<Kvell_Support_Log__c> logged = [SELECT Detail__c FROM Kvell_Support_Log__c WHERE Where__c = :KvellFormLink.REPLACED];
         Assert.areEqual(1, logged.size());
@@ -189,5 +195,22 @@ private class KvellFormLinkTest {
         Assert.areEqual(key, Kvell_Form_Link__c.getAll().values()[0].Key__c, 'the new key stays');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c WHERE Undoes__c = :entry], 'nothing recorded as undone');
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Change__c], 'nothing else written');
+    }
+
+    // FORM-26 FORM-27 ACCESS-1
+    @IsTest
+    static void someoneWithNoKvellAccessIsRefusedInPlainWords() {
+        User nobody = person(false);
+        Id here = KvellTestLocations.here();
+        for (Boolean replace : new List<Boolean>{ false, true }) {
+            String said = null;
+            try {
+                asPerson(nobody, replace, here);
+            } catch (AuraHandledException e) {
+                said = e.getMessage();
+            }
+            Assert.areEqual('That location isn\'t available. Please reload the page.', said, replace ? 'replace' : 'read');
+        }
+        Assert.areEqual(0, Kvell_Form_Link__c.getAll().size(), 'nothing made');
     }
 }

@@ -2,14 +2,13 @@
 
 /*
  * This week, the short start place (D207, D214): pictures and numbers in one column beside the list of
- * screens: the week's days, the counts and who is out this week, the chosen day's rooms, the time-off
- * requests waiting, then the chosen day's plan in a quiet row.
+ * screens: the week's four counts (D237), the week's days, right under them the chosen day's rooms short
+ * (D236), then the chosen day's plan in a quiet row.
  */
 .home {
     display: grid;
     gap: var(--kv-space-4);
     align-content: start;
-    padding: var(--kv-space-4);
     min-width: 0;
 }
 
@@ -96,7 +95,7 @@
     margin: 0;
 }
 
-/* SHOW-634, SHOW-632: four tiles across, as the drawing has them: three counts, then who is out. */
+/* D237, SHOW-634, SHOW-632: four tiles across: Coverage, Time off (who is out), Messages and Requests. */
 .tiles {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -180,7 +179,7 @@
     border-color: var(--kv-blue);
 }
 
-/* SHOW-631: the school, one row per age group: its name, then a square per room. */
+/* SHOW-631 (D236): right under the days, the rooms short on the chosen day: a title, then one row across the card, wrapping. */
 .school {
     display: grid;
     gap: var(--kv-space-2);
@@ -191,64 +190,53 @@
     margin: 0;
 }
 
-.row {
-    display: grid;
-    grid-template-columns: var(--kv-field-short) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--kv-space-3);
-}
-
-.group-name {
-    overflow: hidden;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.squares {
+.rooms {
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-/* A room: the board's own marks (D62): white with a thin line when fine, striped with a full outline when short. */
-.square {
+.rooms > li {
+    display: flex;
+    min-width: 0;
+}
+
+/* A room short: the board's own under mark (D62), striped with the full deep blue outline, its name on white, as the board's gaps are. */
+.room {
     box-sizing: border-box;
-    width: calc(var(--kv-control) + var(--kv-space-2));
-    height: calc(var(--kv-control) + var(--kv-space-2));
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    min-height: calc(var(--kv-control) + var(--kv-space-2));
+    padding: var(--kv-space-1) var(--kv-space-2);
     border: 0;
     border-radius: var(--kv-radius-mark);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-blue-deep);
     cursor: pointer;
     transition: box-shadow var(--kv-motion);
 }
 
-.square.kv-mark-under {
+.room.kv-mark-under {
     box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
 }
 
-.square:hover {
-    box-shadow: var(--kv-shadow-lift);
-}
-
-.square.kv-mark-under:hover {
+.room.kv-mark-under:hover {
     box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-lift);
 }
 
-.square.kv-mark-unknown {
-    box-shadow: inset 0 0 0 1px var(--kv-line);
-}
-
-/* SHOW-643: the time-off requests waiting: a head, then a row each, as a list card's. */
-.requests {
-    display: grid;
-    overflow: hidden;
-}
-
-.requests-more {
-    justify-self: start;
-    margin: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
+.room-name {
+    min-width: 0;
+    padding: 0 calc(1.5 * var(--kv-space-1));
+    border-radius: 999px;
+    background: var(--kv-white);
+    overflow-wrap: anywhere;
 }
 
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
@@ -356,6 +344,26 @@
     justify-self: stretch;
 }
 
+/* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body,
+   down to the pop-up's foot on a phone, one space around it, as the frame gives that screen (D239), so a phone's
+   width holds the same tabs. */
+.popup_list {
+    max-width: calc(48 * var(--kv-space-5));
+}
+
+.popup-list {
+    flex: 1 1 auto;
+    justify-items: stretch;
+    padding: var(--kv-space-4);
+    background: var(--kv-grey);
+}
+
+.popup-head-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+}
+
 /* 900px and narrower: two tiles across, and the pop-up fills the screen (D192). */
 @media (max-width: 900px) {
     .tiles {
@@ -372,20 +380,14 @@
     }
 }
 
-/* A phone (SHOW-637): the same pictures stacked, with less padding; the days a row each; the rooms' names over their squares. */
+/* A phone (SHOW-637): the same pictures stacked, closer together; the days a row each; the rooms short wrapping, a thumb's height. */
 @media (max-width: 599.98px) {
     .home {
         gap: var(--kv-space-3);
-        padding: var(--kv-space-3);
     }
 
     .tiles {
         gap: var(--kv-space-3);
-    }
-
-    .row {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--kv-space-1);
     }
 
     /* SHOW-637: the week's days one under another, each a row as wide as the card. */
@@ -393,10 +395,13 @@
         grid-auto-flow: row;
     }
 
-    .who,
-    .square {
+    .who {
         width: var(--kv-target-touch);
         height: var(--kv-target-touch);
+    }
+
+    .room {
+        min-height: var(--kv-target-touch);
     }
 }
 
@@ -410,7 +415,6 @@
 @media print {
     .home {
         display: block;
-        padding: 0;
     }
 
     .home > :not(.print-plan) {

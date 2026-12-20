@@ -63,8 +63,6 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     @TestVisible
     private static final String SHARED_ADDRESS = 'Mail came to an address two locations share as their Kvell address. Dropped; give each its own.';
 
-    /** ACCESS-50: a dropped email, for the support log. */
-    public class Dropped extends Exception {}
 
     /** LEAVE-82: what every sender who isn't an admin is told, once a location takes teachers' mail. */
     @TestVisible
@@ -86,7 +84,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         Id here = holders.size() == 1 ? holders[0] : null;
         String dropped = holders.isEmpty() ? UNKNOWN_ADDRESS : holders.size() > 1 ? SHARED_ADDRESS : null;
         if (dropped != null) {
-            KvellAnswers.supportCode('Kvell email address', new Dropped(dropped));
+            KvellAnswers.supportLine('Kvell email address', dropped, 50);
             result.success = true;
             return result;
         }
@@ -137,14 +135,8 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
      * nor the location's own address. At most SUSPICIOUS_PER_HOUR an hour.
      */
     private static void flagSuspicious(String sender) {
-        try {
-            Datetime hourAgo = Datetime.now().addHours(-1);
-            if ([SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :SUSPICIOUS_WHERE AND CreatedDate >= :hourAgo WITH USER_MODE] >= SUSPICIOUS_PER_HOUR) return;
-        } catch (Exception e) {
-            return;
-        }
         String who = String.isBlank(sender) ? '(none given)' : KvellText.clip(sender.trim(), 254);
-        KvellAnswers.supportCode(SUSPICIOUS_WHERE, new Dropped(SUSPICIOUS + who));
+        KvellAnswers.supportLine(SUSPICIOUS_WHERE, SUSPICIOUS + who, SUSPICIOUS_PER_HOUR);
     }
 
     /**
@@ -269,7 +261,20 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
      */
     @TestVisible
     private static Set<Id> admins(String address) {
-        return String.isBlank(address) ? new Set<Id>() : KvellAccess.holders(KvellAccess.ADMIN_SET, address.trim());
+        if (String.isBlank(address)) return new Set<Id>();
+        // Read once a transaction, so a run of mail costs no query per email.
+        if (adminsByEmail == null) adminsByEmail = KvellAccess.holdersByEmail(KvellAccess.ADMIN_SET);
+        Set<Id> found = adminsByEmail.get(address.trim().toLowerCase());
+        return found == null ? new Set<Id>() : found.clone();
+    }
+
+    /** The Kvell admins by email address, read once a transaction (admins). */
+    private static Map<String, Set<Id>> adminsByEmail;
+
+    /** Forgets the admins read, for a test that changes who holds Kvell Admin after mail was handled. */
+    @TestVisible
+    private static void forgetAdmins() {
+        adminsByEmail = null;
     }
 
     /**

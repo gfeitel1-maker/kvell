@@ -649,6 +649,9 @@ private class KvellAccessTest {
             update new User(Id = nobody, IsActive = false);
         }
         Assert.isFalse(KvellAccess.holders('Kvell_Admin').contains(nobody));
+        // Kvell's address reads its admins once a transaction (as each email is); read again, they are gone.
+        KvellRequestEmail.forgetAdmins();
+        Assert.isTrue(KvellRequestEmail.admins(who('Nobody').Email).isEmpty(), 'no longer active');
     }
 
     // ACCESS-43 HIST-8

@@ -6,7 +6,8 @@
  *
  * Every answer is { location, state, link, message }: state 'set' (link is the whole address), 'none' (no
  * key, or one too short to open anything), or 'noSite' (a key, but no form site to give an address for);
- * message is always null here (Cloudflare and one computer answer 'elsewhere' with words, FORM-28).
+ * message is null, except when replacing failed: then the answer is the link as it still is, and message
+ * says it wasn't replaced, with a support code (Cloudflare and one computer answer 'elsewhere', FORM-28).
  */
 public with sharing class KvellFormLink {
     /** The form's site (salesforce/skills/deploy-to-org/time-off-site). */
@@ -21,8 +22,6 @@ public with sharing class KvellFormLink {
     @TestVisible
     private static Boolean failForTest = false;
 
-    /** What the support log keeps of a failed replacing: its kind alone, never Salesforce's words, which may hold the key. */
-    public class NotReplaced extends Exception {}
 
     /** FORM-26: the location's form link, as it is now. */
     @AuraEnabled
@@ -44,8 +43,9 @@ public with sharing class KvellFormLink {
         Savepoint before = Database.setSavepoint();
         try {
             if (!lines.isEmpty()) Database.delete(lines, AccessLevel.SYSTEM_MODE);
-            if (Test.isRunningTest() && failForTest) throw new DmlException('duplicate value found: Key__c duplicates value on record with id: ' + line.Key__c);
             Database.upsert(line, AccessLevel.SYSTEM_MODE);
+            // The test's failure comes after the old lines are gone and the new key is saved, so the rollback is proven.
+            if (Test.isRunningTest() && failForTest) throw new DmlException('duplicate value found: Key__c duplicates value on record with id: ' + line.Key__c);
             Database.insert(new Kvell_Change__c(
                 Center__c = here, Label__c = REPLACED, Area__c = 'Setup', Action__c = 'Changed',
                 // Undo can't bring an old key back: Kvell's door refuses a kind of record it doesn't write.
@@ -53,7 +53,18 @@ public with sharing class KvellFormLink {
             ), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(before);
-            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, new NotReplaced('Saving the teacher form link failed: ' + e.getTypeName())) + '.');
+            // Answered, never thrown: a throw would take the support log's line back with it.
+            String code = KvellAnswers.supportLine(REPLACED, 'Saving the teacher form link failed: ' + e.getTypeName(), 50);
+            String message = 'The form link wasn\'t replaced. Please try again. For support: ' + code + '.';
+            Map<String, Object> asItWas;
+            try {
+                asItWas = answer(here);
+            } catch (Exception again) {
+                // Reading the link back failed too: answer the message alone, still without a throw.
+                asItWas = new Map<String, Object>{ 'location' => here, 'state' => 'none', 'link' => null };
+            }
+            asItWas.put('message', message);
+            return asItWas;
         }
         return answer(here);
     }
@@ -69,10 +80,11 @@ public with sharing class KvellFormLink {
      * the words used for a location that isn't there.
      */
     private static Id allowed(String locationId) {
-        Kvell_Center__c found = KvellAccess.holders(KvellAccess.ADMIN_SET).contains(UserInfo.getUserId())
-            ? KvellLocations.named(KvellLocations.all(), locationId) : null;
+        Boolean admin = KvellAccess.holders(KvellAccess.ADMIN_SET).contains(UserInfo.getUserId());
+        Kvell_Center__c found = admin ? KvellLocations.named(KvellLocations.all(), locationId) : null;
         if (found == null) {
-            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
+            // Someone without Kvell Admin can't read a location, nor so its words: Kvell's own word, never a query they can't run.
+            throw KvellAnswers.refusal('That ' + (admin ? KvellAnswers.word('location', 'location') : 'location') + ' isn\'t available. Please reload the page.');
         }
         return found.Id;
     }

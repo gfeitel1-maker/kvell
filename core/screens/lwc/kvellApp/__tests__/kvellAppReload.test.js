@@ -90,9 +90,10 @@ afterEach(() => {
 });
 
 describe('ACT-15 a reload plans each day at most once, and only the days shown', () => {
-    test('SHOW-641 This week plans the open days of its week, each once, sharing today\'s plan with the counts', async () => {
+    test('SHOW-641 SHOW-634 This week plans the days of its week, each once, sharing today\'s plan with the counts', async () => {
         const calls = await reload(await onScreen('home'));
-        expect(dates(calls)).toEqual([MONDAY, '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
+        // Its count of rooms short covers the whole week, as Coverage's Week does, a weekend's special programs too (D237).
+        expect(dates(calls)).toEqual([MONDAY, '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);
         expect(workedOnce()).toBe(true);

@@ -6,10 +6,6 @@
  * panel is the shared drawer over the right side, shown only while one is chosen (the skill's
  * side-panel rule).
  */
-.rooms {
-    padding: var(--kv-space-4);
-}
-
 .lists {
     display: grid;
     grid-template-columns: minmax(0, 1fr); /* the board scrolls inside itself, never the page (D210) */
