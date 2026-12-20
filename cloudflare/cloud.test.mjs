@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { front, personOf, formKeyMatches, ALWAYS } from './front.js';
+import { front, personOf, formKeyMatches, ALWAYS, APEX } from './front.js';
 import { Place, deliverCloud, NO_EMAIL, overseersOf, FORM_LINK_HERE } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
@@ -790,4 +790,54 @@ test('CLOUD-10 every answer carries HSTS and nosniff: refusals, pages, the form,
         assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
         assert.equal(a.headers.get('x-content-type-options'), 'nosniff');
     }
+});
+
+test('CLOUD-11 every /apex answer carries no-store, nosniff, no-referrer and a policy of nothing, its body and status unchanged', async () => {
+    const k = kvell();
+    const headers = { 'X-Kvell': '1' };
+    const plain = await k.place().fetch(new Request('https://kvell/KvellController.changesSince', { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(await personOf(DANA))) }, body: JSON.stringify({ since: null }) }));
+    const placeBody = await plain.json();
+    const answers = [
+        await k.request('/apex/KvellController.changesSince', { as: DANA, method: 'POST', body: JSON.stringify({ since: null }), headers }),
+        await k.request('/apex/KvellController.noSuchCall', { as: DANA, method: 'POST', body: '{}', headers }),
+        await k.request('/apex/KvellController.applyChange', { as: DANA, method: 'POST', body: 'x'.repeat(10 * 1024 * 1024 + 1), headers })
+    ];
+    assert.deepEqual(APEX, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+    for (const a of answers) {
+        for (const [name, value] of Object.entries(APEX)) assert.equal(a.headers.get(name), value, name);
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+    }
+    assert.equal(answers[0].status, plain.status);
+    const got = await answers[0].json();
+    assert.equal(got.ok, placeBody.ok);
+    assert.deepEqual(Object.keys(got.value).sort(), Object.keys(placeBody.value).sort());
+    assert.equal(answers[2].status, 413);
+});
+
+test('CLOUD-12 the Worker\'s own answers keep their window apart and report what their policy blocks, logged without personal data', async () => {
+    const k = kvell();
+    for (const a of [await k.request('/'), await k.request('/', { as: DANA }), await k.request(FORM), await k.request('/nowhere', { as: DANA })]) {
+        assert.equal(a.headers.get('cross-origin-opener-policy'), 'same-origin');
+        assert.match(a.headers.get('content-security-policy'), /report-uri \/csp-report; report-to csp/);
+        assert.equal(a.headers.get('reporting-endpoints'), 'csp="/csp-report"');
+    }
+    const lines = [];
+    const warn = console.warn;
+    console.warn = (...args) => lines.push(args.join(' '));
+    const answers = [];
+    try {
+        answers.push(await k.request('/csp-report', { method: 'POST', headers: { 'Content-Type': 'application/csp-report' }, body: JSON.stringify({ 'csp-report': { 'document-uri': `https://kvell.example.workers.dev${FORM}`, 'blocked-uri': 'https://evil.example/x.js', 'violated-directive': 'script-src-elem', 'script-sample': DANA } }) }));
+        answers.push(await k.request('/csp-report', { method: 'POST', headers: { 'Content-Type': 'application/reports+json' }, body: JSON.stringify([{ type: 'csp-violation', url: 'https://kvell.example.workers.dev/', body: { effectiveDirective: 'img-src', blockedURL: 'https://evil.example/p.png', sample: SAM } }]) }));
+        answers.push(await k.request('/csp-report', { method: 'POST', body: '{"csp-report":{"violated-directive":"<b>dana.example@example.org</b>"}}' }));
+        answers.push(await k.request('/csp-report', { method: 'POST', body: 'x'.repeat(9 * 1024) }));
+    } finally {
+        console.warn = warn;
+    }
+    for (const a of answers) {
+        assert.equal(a.status, 204);
+        assert.equal(await a.text(), '');
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+    }
+    assert.deepEqual(lines, ['Kvell page policy blocked: script-src-elem', 'Kvell page policy blocked: img-src', 'Kvell page policy blocked: unknown', 'Kvell page policy blocked: unknown']);
+    for (const line of lines) for (const secret of [DANA, SAM, 'evil', FORM_KEY, 'example']) assert.ok(!line.includes(secret), line);
 });

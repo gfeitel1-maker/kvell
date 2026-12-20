@@ -14,7 +14,11 @@ const HEADERS = {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "frame-ancestors 'none'",
+    // CLOUD-12: every page reports what its policy blocked to the Worker's own report address.
+    'Content-Security-Policy': "frame-ancestors 'none'; report-uri /csp-report; report-to csp",
+    'Reporting-Endpoints': 'csp="/csp-report"',
+    // CLOUD-12: no other site's window keeps a hold on a Kvell page it opened, or that opened it.
+    'Cross-Origin-Opener-Policy': 'same-origin',
     // CLOUD-551 (D241): no page of Kvell's, the form's least of all, is for search engines.
     'X-Robots-Tag': 'noindex, nofollow'
 };
@@ -24,6 +28,40 @@ export const ALWAYS = {
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     'X-Content-Type-Options': 'nosniff'
 };
+
+/**
+ * CLOUD-11: set on every /apex answer, the place's included, over its body and status unchanged. Center
+ * records are never kept by a browser or cache, sniffed, sent on as a referrer, or shown in a frame.
+ */
+export const APEX = {
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'"
+};
+
+/** CLOUD-12: the most a policy-violation report may be; the address answers anyone, signed in or not. */
+const REPORT_LIMIT = 8 * 1024;
+
+/**
+ * CLOUD-12: a browser's report that a page's policy blocked something. One line is logged naming only the
+ * directive broken (from a fixed shape, at most 40 characters): never the page, the blocked address, a
+ * sample of the script or who sent it. The answer is empty, whatever came.
+ */
+async function cspReport(request) {
+    const text = await bodyUpTo(request, REPORT_LIMIT);
+    let directive = 'unknown';
+    try {
+        const sent = JSON.parse(text ?? '');
+        const one = Array.isArray(sent) ? sent[0]?.body : sent?.['csp-report'];
+        const named = one?.effectiveDirective ?? one?.['effective-directive'] ?? one?.['violated-directive'];
+        if (typeof named === 'string' && /^[a-z-]{1,40}$/.test(named.split(' ')[0])) directive = named.split(' ')[0];
+    } catch {
+        // an unreadable report is logged as unknown
+    }
+    console.warn(`Kvell page policy blocked: ${directive}`);
+    return new Response(null, { status: 204, headers: HEADERS });
+}
 
 /**
  * CLOUD-9: one line in the Worker's log for each refusal, with only the reason and the path: never an
@@ -130,7 +168,7 @@ async function makeFormPage(url, env) {
     const code = (await script.text()).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '\\x3C!--').replace(/\r\n?/g, '\n');
     const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))));
     const html = (await page.text()).replace('<!--FORM-->', () => `<script type="module">${code}</script>`);
-    const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+    const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; report-uri /csp-report; report-to csp`;
     return { html, policy };
 }
 
@@ -183,6 +221,8 @@ async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
     const url = new URL(request.url);
     // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
     if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
+    // CLOUD-12: the form's page is anyone's, so its reports come unsigned too.
+    if (url.pathname === '/csp-report' && request.method === 'POST') return cspReport(request);
     // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
     // never read. Without the key they are answered as any address that isn't Kvell's, below.
     const form = await formAddress(url.pathname, env);
@@ -225,7 +265,14 @@ async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
         return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
     }
     const body = await request.arrayBuffer();
-    if (body.byteLength > LIMIT) return reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
+    if (body.byteLength > LIMIT) return apexAnswer(reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } })));
     const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
-    return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body });
+    return apexAnswer(await place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body }));
+}
+
+/** CLOUD-11: an /apex answer with APEX's headers set, its body and status as they were. */
+function apexAnswer(answer) {
+    const sure = new Response(answer.body, answer);
+    for (const [name, value] of Object.entries(APEX)) sure.headers.set(name, value);
+    return sure;
 }
