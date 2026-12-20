@@ -292,7 +292,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(68, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(81, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(36, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -639,6 +639,84 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case68() {
         play(67);
+    }
+
+    // ACT-7
+    @IsTest
+    static void case69() {
+        play(68);
+    }
+
+    // ACT-7
+    @IsTest
+    static void case70() {
+        play(69);
+    }
+
+    // ACT-7
+    @IsTest
+    static void case71() {
+        play(70);
+    }
+
+    // ACT-7
+    @IsTest
+    static void case72() {
+        play(71);
+    }
+
+    // HIST-3
+    @IsTest
+    static void case73() {
+        play(72);
+    }
+
+    // HIST-4
+    @IsTest
+    static void case74() {
+        play(73);
+    }
+
+    // HIST-4
+    @IsTest
+    static void case75() {
+        play(74);
+    }
+
+    // HIST-8
+    @IsTest
+    static void case76() {
+        play(75);
+    }
+
+    // HIST-2
+    @IsTest
+    static void case77() {
+        play(76);
+    }
+
+    // HIST-2
+    @IsTest
+    static void case78() {
+        play(77);
+    }
+
+    // HIST-3
+    @IsTest
+    static void case79() {
+        play(78);
+    }
+
+    // HIST-2
+    @IsTest
+    static void case80() {
+        play(79);
+    }
+
+    // HIST-2 CLOUD-7
+    @IsTest
+    static void case81() {
+        play(80);
     }
 
     // DATA-47

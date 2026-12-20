@@ -170,3 +170,36 @@ Written as each phase starts:
   caught. The varied centers are well formed. Misshapen records stay the random
   comparison's job (`core/engine/compare`). Lost breaks got their invariants with T4 (D230): lost
   only with its minutes and what took it, never on a plain day.
+
+## Phase 7. Shared cross-platform checks and documentation
+
+### T10. The door's contract written down; thirteen shared cases added
+
+- **Issue:** records are kept by three keepers (Apex on Salesforce, Rust on Cloudflare, JavaScript on
+  Windows and in the preview). The review asked for one clearer shared specification and shared cases
+  every keeper runs, with intended differences written down.
+- **Why it matters:** when two keepers answer the same change differently, a center sees different
+  results depending on where Kvell runs. Shared cases catch that before it ships; a written contract
+  lets a new deployment start without reading three keepers' code.
+- **Decision:** a full map of the table against the review's twelve topics (create, update, delete,
+  validation, concurrent changes, undo, history, backup, restore, ids, errors, all-or-nothing) found the
+  table solid (all cases run on every keeper with no skips) but with gaps. Thirteen cases fill the ones
+  the table's format can already say: a cover missing its teacher, date, start or end (ACT-7); a removal
+  of a record changed since (HIST-3); a cover in a room someone covered or changed since (HIST-4); a
+  successful Undo of a change to a record (HIST-8); a change with no steps, an unknown step and an
+  unreadable reading time; and all or nothing when a later step is refused, for a record made and for
+  records removed with what hung off them (HIST-2, CLOUD-7). `docs/engineering/door-contract.md` writes
+  down the change and answer shapes, who plays what, what the format can't say yet, and the differences
+  between keepers: those meant to be there and three that no statement mentions.
+- **Files:** `core/door/cases/staticresources/KvellDoorCases.json`, `KvellDoorCasesTest.cls` (13 methods,
+  the count 81), `docs/engineering/door-contract.md` (new).
+- **Tests added:** the 13 cases, played by all four runners.
+- **Regression results:** memoryDoor's runner passes (551); the Rust runner passes with nothing pending;
+  the WebAssembly runner passes (24); the Apex-method check passes; the Apex run is in the Salesforce dry
+  run on the pull request.
+- **Performance effect:** none.
+- **Remaining risks:** three differences no statement mentions need a decision (removing a teacher or a
+  room is allowed by memoryDoor and Rust but not Salesforce; support codes exist only on Salesforce;
+  memoryDoor saves values Salesforce's validation rules refuse); they are listed in the contract page,
+  unchanged. Undo chains, history contents, Kvell files, `whoOpens`, `removeLocation`, sending and the
+  same-second rule still need the case format extended before they can be shared cases.
