@@ -106,6 +106,9 @@
             "c/kvellImport": [
                 "./core/screens/lwc/kvellImport/kvellImport.js"
             ],
+            "c/kvellKeepFocus": [
+                "./core/screens/lwc/kvellKeepFocus/kvellKeepFocus.js"
+            ],
             "c/kvellKept": [
                 "./core/screens/lwc/kvellKept/kvellKept.js"
             ],
@@ -363,6 +366,7 @@
         "core/screens/lwc/kvellPayrollHours/kvellPayrollHours.js",
         "core/screens/lwc/kvellImport/importPlan.js",
         "core/screens/lwc/kvellImport/kvellImport.js",
+        "core/screens/lwc/kvellKeepFocus/kvellKeepFocus.js",
         "core/screens/lwc/kvellSchoolYear/kvellSchoolYear.js",
         "core/screens/lwc/kvellSchoolYear/placing.js",
         "core/screens/lwc/kvellRecords/kvellRecords.js",

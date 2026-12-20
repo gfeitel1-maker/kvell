@@ -28,7 +28,7 @@ export { setupUnfinished, allMarked, STARTED } from './setupCards';
  */
 
 const NEW_GROUP = '__new';
-const DAY_LETTERS = ['', 'M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 let tokens = 0;
@@ -406,7 +406,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     get centerDays() {
         const days = this.centerForm.openWeekdays;
-        return [1, 2, 3, 4, 5, 6, 7].map((d) => ({ key: `cd${d}`, day: d, letter: DAY_LETTERS[d], name: DAY_NAMES[d], pressed: days.includes(d) ? 'true' : 'false' }));
+        return [1, 2, 3, 4, 5, 6, 7].map((d) => ({ key: `cd${d}`, day: d, short: DAY_SHORT[d], name: DAY_NAMES[d], pressed: days.includes(d) ? 'true' : 'false' }));
     }
 
     get zoneChoices() {
@@ -744,7 +744,7 @@ export default class KvellFirstSetup extends LightningElement {
                 roomChoices: [{ value: '', label: `Choose ${aWord('room', this.words)}`, selected: !draft.roomId }, ...rooms.map((r) => ({ value: r.id, label: r.name ?? '', selected: r.id === draft.roomId }))],
                 days: [1, 2, 3, 4, 5, 6, 7]
                     .filter((x) => this.openDays.includes(x) || draft.days.includes(x))
-                    .map((x) => ({ key: `${t.id}-${x}`, day: x, letter: DAY_LETTERS[x], name: DAY_NAMES[x], pressed: draft.days.includes(x) ? 'true' : 'false' })),
+                    .map((x) => ({ key: `${t.id}-${x}`, day: x, short: DAY_SHORT[x], name: DAY_NAMES[x], pressed: draft.days.includes(x) ? 'true' : 'false' })),
                 start: draft.start,
                 end: draft.end,
                 error: this.placeErrors[t.id] ?? '',

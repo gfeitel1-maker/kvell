@@ -75,8 +75,8 @@ describe('SHOW-620 D209 one day line above the board', () => {
         expect(css('kvellShiftSwitch')).toMatch(/:host \{\s*display: contents;\s*\}/);
         expect(css('kvellEarlyBreaks')).toMatch(/\.early-head \{[^}]*padding-top: var\(--kv-space-3\);/);
         expect(css('kvellShiftSwitch')).toMatch(/\.switch-head,\s*\.switch-made \{[^}]*padding-top: var\(--kv-space-3\);/);
-        // The early closure's form, open, takes a row of its own after everything on the line.
-        expect(css('kvellEarlyBreaks')).toMatch(/\.early-below \{[^}]*order: 1;[^}]*flex-basis: 100%;/);
+        // Neither form takes a place on the line: each opens as a pop-up over the board (SHOW-293, SHOW-622).
+        for (const piece of ['kvellEarlyBreaks', 'kvellShiftSwitch']) expect(css(piece)).toMatch(/\.popup \{[^}]*position: fixed;/);
     });
 
     test('SHOW-620 a piece\'s change goes to the frame as it came, once', async () => {

@@ -814,3 +814,15 @@ describe('ROOMS-740 TEACH-660 the shared fold heading (D224)', () => {
         expect(phone.slice(0, phone.indexOf('min-height: var(--kv-target-touch);'))).toContain('.kv-fold-head,');
     });
 });
+
+describe('SHOW-71 a day mark is a thumb\'s size on a phone', () => {
+    test('SHOW-71 SHOW-762 ROOMS-717 a day mark that is a button is at least 44px tall below 600px, and only there', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        // Wider than a phone, the board's and Setup's size.
+        expect(shared).toMatch(/\n\.day-mark \{[^}]*min-width: var\(--kv-control\);[^}]*min-height: var\(--kv-control\);/);
+        const phone = /@media \(max-width: 599\.98px\) \{\s*button\.day-mark \{([^}]*)\}\s*\}/.exec(shared);
+        expect(phone).not.toBeNull();
+        expect(phone[1]).toMatch(/min-height: var\(--kv-target-touch\);/);
+        expect(shared).toMatch(/--kv-target-touch: 44px;/);
+    });
+});

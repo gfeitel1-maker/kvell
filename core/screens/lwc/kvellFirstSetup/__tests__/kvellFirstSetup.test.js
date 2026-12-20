@@ -182,7 +182,11 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         const saves = listen(el, 'save');
         $(el, '[data-action="hand"]').click();
         await flush();
-        expect($$(el, '.day[aria-pressed="true"]').map((d) => d.dataset.day)).toEqual(['1', '2', '3', '4', '5']);
+        expect($$(el, '.day-mark[aria-pressed="true"]').map((d) => d.dataset.day)).toEqual(['1', '2', '3', '4', '5']);
+        // SETUP-174 (D215, D227): the house day marks, real buttons saying whether they are pressed, never ticks.
+        const marks = $$(el, '.day-marks > .day-mark');
+        expect(marks.slice(0, 2).map((d) => [d.tagName, d.type, d.textContent, d.getAttribute('aria-label')])).toEqual([['BUTTON', 'button', 'Mon', 'Monday'], ['BUTTON', 'button', 'Tue', 'Tuesday']]);
+        expect($$(el, '.kv-chip')).toEqual([]);
         $(el, '[data-action="save-center"]').click();
         await flush();
         expect($(el, '.kv-error-summary').textContent).toBe('3 things to fix before saving.');
@@ -292,6 +296,8 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         expect($$(el, '[data-teacher]').map((r) => r.dataset.teacher)).toEqual(['t-eli', 't-ana', 't-ben', 't-cara']);
         expect($(el, '[data-teacher="t-eli"] select').value).toBe('r-tod');
         expect(el.shadowRoot.textContent).toContain('No usual schedule needed: Sol Sub (substitute).');
+        // The teacher's days are the same house day marks as the center's (D215, D227).
+        expect($$(el, '[data-teacher="t-eli"] .day-marks > .day-mark').map((d) => [d.textContent, d.getAttribute('aria-pressed')]).slice(0, 2)).toEqual([['Mon', 'true'], ['Tue', 'true']]);
         $(el, '[data-teacher="t-eli"] [data-day="5"]').click();
         await flush();
         $(el, '[data-action="place"][data-id="t-eli"]').click();

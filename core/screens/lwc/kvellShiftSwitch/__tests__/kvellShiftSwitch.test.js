@@ -216,7 +216,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect(describeChange(change, center(made)).label).toBe('Put back the hours Ana Example and Dov Test switched on Mon, Dec 7');
         $(el, '[data-action="switch-hours"]').click();
         await flush();
-        $(el, '.switch-form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($(el, '.switch-form')).toBeNull();
         expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
@@ -255,6 +255,52 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         $(el, '[data-action="switch-hours"]').click();
         await flush();
         expect($(el, 'select[data-row="0"]').value).toBe('');
+    });
+
+    test('SHOW-622 SHOW-623 Tab and Shift+Tab stay inside the pop-up; Escape closes it, focus back on its button', async () => {
+        const el = render();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        const close = $(el, '[data-action="switch-close"]');
+        const cancel = $(el, '[data-action="switch-cancel"]');
+        cancel.focus();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement?.dataset.action]).toEqual([true, close.dataset.action]);
+        tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement?.dataset.action]).toEqual([true, cancel.dataset.action]);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect([$(el, '.switch-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'switch-hours']);
+    });
+
+    test('SHOW-623 with focus dropped out of the pop-up (its title clicked, a button gone disabled), Tab brings it back in and Escape still closes', async () => {
+        const behind = document.createElement('button');
+        document.body.appendChild(behind);
+        const el = render();
+        $(el, '[data-action="switch-hours"]').click();
+        await flush();
+        const close = $(el, '[data-action="switch-close"]');
+        const cancel = $(el, '[data-action="switch-cancel"]');
+        // Focus on the page itself, as after a click on the title, then on a button behind the scrim.
+        el.shadowRoot.activeElement.blur();
+        expect(el.shadowRoot.activeElement).toBeNull();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement?.dataset.action]).toEqual([true, cancel.dataset.action]);
+        behind.focus();
+        tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        behind.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement?.dataset.action]).toEqual([true, close.dataset.action]);
+        behind.focus();
+        behind.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([$(el, '.switch-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'switch-hours']);
+        // Closed, the window's keys are left alone.
+        tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
     });
 
     test('SHOW-622 a save refused is said in the pop-up, which covers the saved line; the pop-up stays, choices kept', async () => {

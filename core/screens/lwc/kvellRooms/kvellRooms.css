@@ -31,3 +31,8 @@
 .room-group {
     min-width: 0;
 }
+
+/* D224: "Open its week" under the room's name, the shared small button as wide as its words. */
+.week-open {
+    justify-self: start;
+}

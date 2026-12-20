@@ -59,24 +59,25 @@
                     </div>
                     <!-- D220: the dates shown move with the top bar's arrows and today mark, as Coverage's do; said here only while loading. -->
                     <div lwc:if={hasAbsenceRows} class="table-wrap">
-                    <table class="kv-table">
+                    <!-- The roles said outright: on a phone the rows are stacked (LEAVE-15), which can make Safari and VoiceOver stop reading it as a table. -->
+                    <table class="kv-table" role="table">
                         <caption class="sr">{absenceHeads.caption}</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">{absenceHeads.teacher}</th>
-                                <th scope="col">Time</th>
-                                <th scope="col">{absenceHeads.reason}</th>
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th scope="col" role="columnheader">Date</th>
+                                <th scope="col" role="columnheader">{absenceHeads.teacher}</th>
+                                <th scope="col" role="columnheader">Time</th>
+                                <th scope="col" role="columnheader">{absenceHeads.reason}</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup">
                             <template for:each={absenceRows} for:item="row">
                                 <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name. -->
-                                <tr key={row.id} class={row.className} data-id={row.id} onclick={changeAbsence}>
-                                    <td class="kv-nowrap">{row.date}</td>
-                                    <td class="name"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
-                                    <td class={row.timesClass}>{row.times}<p lwc:if={row.check} class="guess" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
-                                    <td class="name">{row.reason}</td>
+                                <tr key={row.id} class={row.className} data-id={row.id} role="row" onclick={changeAbsence}>
+                                    <td class="kv-nowrap" role="cell">{row.date}</td>
+                                    <td class="name" role="cell"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
+                                    <td class={row.timesClass} role="cell">{row.times}<p lwc:if={row.check} class="guess" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
+                                    <td class="name" role="cell">{row.reason}</td>
                                 </tr>
                             </template>
                         </tbody>

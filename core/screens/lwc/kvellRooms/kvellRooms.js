@@ -380,6 +380,16 @@ export default class KvellRooms extends LightningElement {
     renderedCallback() {
         if (this.hasData) tellBar(this, this.bar);
         if (!this.focusNext) return;
+        // ROOMS-712: a room opened from its heading on the board gives focus back to that heading.
+        if (this.focusNext.startsWith(BOARD_ROOM)) {
+            const roomId = this.focusNext.slice(BOARD_ROOM.length);
+            this.focusNext = null;
+            // The template is this component's shadow root (the cast).
+            const board = /** @type {(HTMLElement & { roomHead: (id: Id) => HTMLElement | null }) | null} */ (
+                /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-usual-rooms'));
+            board?.roomHead(roomId)?.focus();
+            return;
+        }
         // D218: Add room and Add age group are the frame's, in the top bar.
         if (this.focusNext.startsWith('bar:')) {
             focusBar(this, this.focusNext.slice(4));
@@ -972,7 +982,8 @@ export default class KvellRooms extends LightningElement {
      */
     openBoardRoom(event) {
         const room = this.findRoom(event.detail.roomId);
-        if (room) this.open({ kind: 'room', id: room.id }, roomDraft(room), `c-kvell-usual-rooms`);
+        // Closing it puts focus back on that heading (boardRoom), never on the board as a whole.
+        if (room) this.open({ kind: 'room', id: room.id }, roomDraft(room), `${BOARD_ROOM}${room.id}`);
     }
 
     /**
@@ -1119,7 +1130,9 @@ export default class KvellRooms extends LightningElement {
         this.session = closeEditor(this.session);
         this.asking = NOT_ASKING;
         this.chosen = null;
-        this.focusNext = folded ? `[data-fold="${list}"]` : hidden ? 'bar:add-room' : this.opener;
+        // Opened from the board's heading, it goes back there, whatever the lists show (ROOMS-712, ROOMS-741).
+        const fromBoard = Boolean(this.opener?.startsWith(BOARD_ROOM));
+        this.focusNext = fromBoard ? this.opener : folded ? `[data-fold="${list}"]` : hidden ? 'bar:add-room' : this.opener;
     }
 
     /**
@@ -1272,7 +1285,6 @@ export default class KvellRooms extends LightningElement {
     /** Its week, at once (SHOW-35): what can be saved is sent first, and a draft that can't be is kept. */
     /** @param {Event & { currentTarget: { dataset: { id: Id } } }} event the open room's "Open its week" (data-id) */
     openWeek(event) {
-        event.preventDefault(); // a link to another screen, never to a page address
         const roomId = event.currentTarget.dataset.id;
         this.putAway();
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId } }));
@@ -1291,6 +1303,9 @@ const keyOf = ({ kind, id }) => `rooms:${kind}:${id ?? 'new'}`;
  * @type {(chosen: { kind: Kind, id?: Id | null }) => string}
  */
 const rowOf = ({ kind, id }) => `[data-list="${kind === 'room' ? 'rooms' : 'ageGroups'}"] button.kv-row[data-id="${id}"]`;
+
+/** The opener of a room opened from its heading on the usual-rooms board, before the room's id (ROOMS-712). */
+const BOARD_ROOM = 'board-room:';
 
 /** @type {(chosen: boolean) => string} */
 const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;

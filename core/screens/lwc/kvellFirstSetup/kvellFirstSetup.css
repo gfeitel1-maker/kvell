@@ -198,11 +198,6 @@
 .zone {
     max-width: var(--kv-field-wide);
 }
-.days {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-1);
-}
 .rows {
     display: grid;
     border-bottom: 1px solid var(--kv-line-faint);

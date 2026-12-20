@@ -23,6 +23,8 @@
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
+    /* Half a step, for the few places a whole step is too much (Coverage's Week beside its panel, SHOW-211). */
+    --kv-space-half: 2px;
     --kv-space-1: 4px;
     --kv-space-2: 8px;
     --kv-space-3: 12px;
@@ -806,6 +808,17 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-1);
 }
 
+/*
+ * On a phone (below 600px, D94, SHOW-71) a day mark a thumb presses is at least 44px tall (WCAG 2.5.5),
+ * as wide as its day's name, so a week of them stays on one row at 375px; wider, it keeps the board's and
+ * Setup's size. A mark only shown (a board card's) is left alone.
+ */
+@media (max-width: 599.98px) {
+    button.day-mark {
+        min-height: var(--kv-target-touch);
+    }
+}
+
 /* With motion turned off, a day mark fills at once (as the board's do, D215). */
 @media (prefers-reduced-motion: reduce) {
     .day-mark {
@@ -1125,7 +1138,7 @@ button.day-mark[aria-pressed='true']:hover {
  *                    .kv-panel-close_always.
  *   .kv-panel-head   the panel's header: the chosen thing's name (.kv-panel-title, panel-title size)
  *                    with a muted kind line under it (.kv-panel-kind) and Close at the right; a link
- *                    to another screen (.kv-panel-link, "Open its week ›") sits under the title.
+ *                    to another screen (.kv-panel-link, To send's "Add an email address") sits under the title.
  * A closed panel below 1180px shows only its status line (at the top of the screen), so a
  * placeholder such as "Choose one…" is never shown under a long list.
  */

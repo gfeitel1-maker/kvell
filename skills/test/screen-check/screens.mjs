@@ -54,6 +54,9 @@ export const SCREENS = [
     { name: 'room-week-moved', sizes: ['375'], wide: `nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
         clickText('c-kvell-rooms', /^Open its week$/); await settle(); ${weekMoved}` },
     { name: 'time-off', wide: `nav('Time off'); await settle();` },
+    // LEAVE-15, SHOW-71: the absences on a phone, stacked rows, nothing scrolled sideways.
+    { name: 'time-off-absences', sizes: ['375'], wide: `nav('Time off'); await settle(); clickText('c-kvell-leave', /^Absences/); await settle(); blurAll();
+        if (document.documentElement.scrollWidth > innerWidth) throw new Error('the absences run past the window');` },
     { name: 'to-send', wide: `nav('To send'); await settle();` },
     // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.
     { name: 'first-setup', center: 'empty', wide: '' },

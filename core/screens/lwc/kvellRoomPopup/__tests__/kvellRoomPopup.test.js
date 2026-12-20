@@ -64,6 +64,35 @@ describe('SHOW-203 the pop-up: one room, Close back to the board', () => {
     });
 });
 
+describe('SHOW-623 the room\'s pop-up keeps Tab inside it', () => {
+    test('SHOW-623 Tab from its last control goes to Close, Shift+Tab from Close to its last; Escape still closes', async () => {
+        const el = render();
+        await flush();
+        const dialog = $(el, '[role="dialog"]');
+        const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled])')];
+        const close = $(el, '[data-action="close"]');
+        expect(controls[0]).toBe(close);
+        const last = controls[controls.length - 1];
+        last.focus();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, close]);
+        tab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect([tab.defaultPrevented, el.shadowRoot.activeElement]).toEqual([true, last]);
+        // In the middle (a gap on the clock), Tab moves as usual.
+        expect(controls.length).toBeGreaterThan(2);
+        controls[1].focus();
+        tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        const closed = jest.fn();
+        el.addEventListener('close', closed);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('SHOW-204 the room\'s day: its people across one clock', () => {
     test('SHOW-204 its own teachers are rows by name, with their time away said', async () => {
         const el = render();

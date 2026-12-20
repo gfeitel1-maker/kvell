@@ -4,6 +4,7 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import KvellCalendar from 'c/kvellCalendar';
 import KvellPrintPlan from 'c/kvellPrintPlan';
+import KvellTeacherCard from 'c/kvellTeacherCard';
 import { summarySheet, planText } from 'c/kvellPrintDay';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { clearPage } from 'kvell-test/testSupport';
@@ -102,6 +103,29 @@ describe('ACT-2 the rules stopping is said as such, and the screens are drawn ag
         expect([name, said(print).includes(STOPPED), said(print).includes('Toddlers')]).toEqual([name, false, true]);
         document.body.removeChild(print);
         expect([name, mockBack.size]).toEqual([name, before]);
+    });
+
+    test('TEACH-665 ACT-2 the teacher card\'s Week says to reload while the rules have stopped, then is drawn again once they are back', async () => {
+        mockStopped = true;
+        const before = mockBack.size;
+        const card = mount('c-kvell-teacher-card', KvellTeacherCard, { data: data(), today: MONDAY });
+        card.open('t-ana');
+        await flush();
+        card.shadowRoot.querySelector('[data-fold="week"]').click();
+        await flush();
+        const lines = () => [...card.shadowRoot.querySelectorAll('[data-glance-day] .kv-row-what span')].map((s) => s.textContent);
+        // Every open day of the week says it, never that it is loading or to check the hours.
+        expect(lines().length).toBe(5);
+        expect(new Set(lines())).toEqual(new Set([STOPPED]));
+        expect(mockBack.size).toBeGreaterThan(before);
+        mockStopped = false;
+        for (const draw of [...mockBack]) draw();
+        await flush();
+        expect(lines().some((l) => l === STOPPED || l === 'Loading…' || l.includes('opening hours'))).toBe(false);
+        expect(lines()[0]).toContain('Toddlers');
+        // Gone from the page, it is told nothing more.
+        document.body.removeChild(card);
+        expect(mockBack.size).toBe(before);
     });
 
     test('ACT-2 a screen gone is told nothing', async () => {

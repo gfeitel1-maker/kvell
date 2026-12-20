@@ -9,6 +9,7 @@ import { heldDay, holdsAll } from 'c/coverageHeld';
 import { closedDayText } from 'c/kvellGrid';
 import { addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
 import { tellBar } from 'c/kvellBar';
+import { keepTabInside } from 'c/kvellKeepFocus';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -376,12 +377,24 @@ export default class KvellHome extends LightningElement {
         this.focusAfter = id;
     }
 
-    /** @param {KeyboardEvent} event */
+    /**
+     * While a person's pop-up is open, wherever focus is: Escape closes it, focus back on their mark; Tab and
+     * Shift+Tab stay inside it, the stand-in list's controls included, focus outside it brought back in (SHOW-623).
+     * @param {KeyboardEvent} event
+     */
     personKey(event) {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        this.closePerson();
+        if (!this.personId) return;
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            this.closePerson();
+            return;
+        }
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('[data-panel="person"]')), root.activeElement);
     }
+
+    /** @param {KeyboardEvent} event */
+    onKey = (event) => this.personKey(event);
 
     /** SHOW-633: their week, a link away. */
     openWeek() {
@@ -529,12 +542,15 @@ export default class KvellHome extends LightningElement {
 
     connectedCallback() {
         window.addEventListener('afterprint', this.afterPrint);
+        // Heard on the window, so a key still reaches the person's pop-up when focus has dropped out of it (SHOW-623).
+        window.addEventListener('keydown', this.onKey);
         // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
         this.stopRulesBack = onRulesBack(() => this.change({}));
     }
 
     disconnectedCallback() {
         window.removeEventListener('afterprint', this.afterPrint);
+        window.removeEventListener('keydown', this.onKey);
         this.stopRulesBack?.();
     }
 

@@ -9,7 +9,8 @@
  * suggests who should switch.
  *
  * The form opens as a pop-up over the board, as a room's does (D209, SHOW-622): Close, Cancel, Escape or a
- * click outside it close it with nothing saved, and focus goes back to "Switch hours".
+ * click outside it close it with nothing saved, and focus goes back to "Switch hours". While it is open, Tab
+ * and Shift+Tab stay inside it (SHOW-623).
  *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
  * change sent). Sends `save` { change }.
@@ -28,6 +29,7 @@ import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
+import { keepTabInside } from 'c/kvellKeepFocus';
 
 const ROWS = 3;
 
@@ -201,11 +203,17 @@ export default class KvellShiftSwitch extends LightningElement {
         this.stopRules = onRulesBack(() => {
             this.who = [...this.who];
         });
+        // Heard on the window, so a key still reaches the pop-up when focus has dropped out of it (SHOW-623).
+        window.addEventListener('keydown', this.onKey);
     }
 
     disconnectedCallback() {
         this.stopRules?.();
+        window.removeEventListener('keydown', this.onKey);
     }
+
+    /** @param {KeyboardEvent} event */
+    onKey = (event) => this.keydown(event);
 
     renderedCallback() {
         if (!this.focusNext) return;
@@ -288,14 +296,19 @@ export default class KvellShiftSwitch extends LightningElement {
     }
 
     /**
-     * Escape closes the form with nothing saved.
+     * While the form is open, wherever focus is: Escape closes it with nothing saved; Tab and Shift+Tab
+     * stay inside it, focus outside it brought back in (SHOW-623).
      * @param {KeyboardEvent} event
      */
     keydown(event) {
+        if (!this.open) return;
         if (event.key === 'Escape') {
             event.stopPropagation();
             this.cancel();
+            return;
         }
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('[role="dialog"]')), root.activeElement);
     }
 
     /**

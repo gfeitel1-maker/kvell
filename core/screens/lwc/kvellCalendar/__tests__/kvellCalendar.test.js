@@ -112,6 +112,22 @@ describe('calendar', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
     });
 
+    test('SHOW-211 the week is set tight, so a day\'s short counts stay on one line beside the panel at 1280px', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
+        // Tight beside the panel ...
+        expect(css).toMatch(/\n\.week \{[^}]*gap: var\(--kv-space-half\);[^}]*padding: var\(--kv-space-2\) var\(--kv-space-half\);/);
+        expect(css).toMatch(/\n\.day \{[^}]*padding: var\(--kv-space-2\) var\(--kv-space-half\);/);
+        // ... and the house spacing once the panel is a drawer, phones included.
+        const narrow = css.slice(css.indexOf('@media (max-width: 1179.98px) {'));
+        const block = narrow.slice(0, narrow.indexOf('\n}\n') + 3);
+        expect(block).toMatch(/\.week \{\s*gap: var\(--kv-space-2\);\s*padding: var\(--kv-space-4\);\s*\}/);
+        expect(block).toMatch(/\.day \{\s*padding: var\(--kv-space-2\);\s*\}/);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/--kv-space-half: 2px;/);
+        // The words themselves are never cut or shrunk: they wrap between words when they must.
+        expect(css).toMatch(/\.day-fact \{\s*overflow-wrap: break-word;\s*\}/);
+    });
+
     test('SHOW-169 on a phone the week stacks, one day a row, every day as wide as the card', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
         const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {', css.indexOf('SHOW-169')));

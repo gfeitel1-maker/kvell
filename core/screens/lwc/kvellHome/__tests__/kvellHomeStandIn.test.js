@@ -3,6 +3,7 @@
 import KvellHome from 'c/kvellHome';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, resetPage, mount } from 'kvell-test/testSupport';
+import { reachable } from 'c/kvellKeepFocus';
 
 const absent = (teacherId, start, end) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end });
 const mark = (el, teacherId) => el.shadowRoot.querySelector(`.who[data-teacher-id="${teacherId}"]`);
@@ -59,5 +60,53 @@ describe('SHOW-161 a stand-in on Today', () => {
         expect(css('kvellHome')).toMatch(/\.popup \{\s*position: fixed;\s*inset: var\(--kv-host-top, 0px\) 0 0;[\s\S]*?max-height: calc\(100vh - var\(--kv-host-top, 0px\) - 2 \* var\(--kv-space-5\)\);/);
         expect(css('kvellHome')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.popup \{\s*width: auto;\s*max-width: none;/);
         expect(css('kvellStandIn')).toMatch(/\.stand-in > \[data-action='ask-take-out'\],\s*\.stand-in > \.kv-actions \{\s*justify-self: start;/);
+    });
+
+    test('SHOW-633 SHOW-623 the pop-up keeps Tab inside it, its stand-in list included; focus dropped out comes back in, and Escape still closes it', async () => {
+        const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null)] }), today: MONDAY });
+        await flush();
+        mark(el, 't-ben').click();
+        await flush();
+        const deep = () => {
+            let a = document.activeElement;
+            while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+            return a;
+        };
+        const key = (k, shiftKey = false) => {
+            const event = new KeyboardEvent('keydown', { key: k, shiftKey, cancelable: true, bubbles: true });
+            window.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        const all = reachable(pop(el));
+        const close = pop(el).querySelector('[data-action="close"]');
+        const last = all[all.length - 1];
+        // The stand-in list's own controls are in the pop-up's Tab order, after Open their week.
+        // Whose piece a control is in: its shadow roots' hosts, up to This week's.
+        const hosts = (node) => {
+            const found = [];
+            for (let root = node.getRootNode(); root.host; root = root.host.getRootNode()) found.push(root.host);
+            return found;
+        };
+        expect([all[0] === close, all[1].dataset.action, hosts(last).includes(standIn(el)), all.filter((c) => hosts(c).includes(standIn(el))).length > 1]).toEqual([true, 'teacher', true, true]);
+        last.focus();
+        expect([key('Tab'), deep() === close]).toEqual([true, true]);
+        expect([key('Tab', true), deep() === last]).toEqual([true, true]);
+        // Within the pop-up, Tab is the browser's own.
+        close.focus();
+        expect(key('Tab')).toBe(false);
+        // On the stand-in list's heading (where focus goes after Put in or Take out), Tab and Shift+Tab are the browser's own too.
+        const list = standIn(el).shadowRoot.querySelector('c-kvell-stand-in');
+        const heading = list.shadowRoot.querySelector('[data-focus="heading"]');
+        heading.focus();
+        expect([deep() === heading, key('Tab'), key('Tab', true)]).toEqual([true, false, false]);
+        // Focus dropped out of the pop-up (its title clicked): Tab brings it back in.
+        deep().blur();
+        expect([key('Tab'), deep() === close]).toEqual([true, true]);
+        close.blur();
+        key('Escape');
+        await flush();
+        expect([pop(el), el.shadowRoot.activeElement === mark(el, 't-ben')]).toEqual([null, true]);
+        // Closed, the window's keys are left alone.
+        expect(key('Tab')).toBe(false);
     });
 });
