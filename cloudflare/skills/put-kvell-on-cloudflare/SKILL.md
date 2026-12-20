@@ -146,5 +146,7 @@ characteristics**: IP. **When rate exceeds**: 5 requests per 10 seconds (the fre
 10 seconds only). **Then take action**: **Block**, **Duration** 10 seconds. Then **Deploy**. The free
 plan allows one such rule. Kvell's own limits hold without it.
 
+For the form key and overseers step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
+
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
 keeps too: download a Kvell file first. Turning Access off is on step 6's screen.

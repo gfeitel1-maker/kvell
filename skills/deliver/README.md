@@ -24,4 +24,5 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | Skill | Use it to |
 |---|---|
 | [build-to-order](build-to-order/SKILL.md) | Build and hand over the Kvell a center picked from the menu |
+| [set-up-security](set-up-security/SKILL.md) | Set up, check and replace a center's security settings: the form's private link, each location's email address, the overseers |
 | [deploy-main](deploy-main/SKILL.md) | Merge a pull request, then put main live on the builders' own org, Cloudflare app and trial site |

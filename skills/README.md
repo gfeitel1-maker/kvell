@@ -13,7 +13,7 @@ listed in [MENU.md](../MENU.md).
 | [design](design/README.md) | How Kvell looks and reads | `visual-design`, `styling-conventions` |
 | [move](move/README.md) | Backups, and moving from one place to another | `move-kvell` |
 | [test](test/README.md) | Trying Kvell the way a center would, and the screen check | `morning-test`, `screen-check` |
-| [deliver](deliver/README.md) | Building the Kvell a center picked from the menu, and putting main live on the builders' own places | `build-to-order`, `deploy-main` |
+| [deliver](deliver/README.md) | Building the Kvell a center picked from the menu, and putting main live on the builders' own places | `build-to-order`, `deploy-main`, `set-up-security` |
 
 `tools/` holds scripts more than one skill uses. What Kvell does is not here: that is its protocol
 (`docs/protocol/README.md`), which wins wherever a skill disagrees with it.

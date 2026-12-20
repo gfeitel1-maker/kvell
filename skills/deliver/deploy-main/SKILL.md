@@ -69,6 +69,8 @@ checkout of main's head:
    `cloudflareaccess.com` sign-in address: Access is still in front. A `403` or `200` means it isn't:
    stop and report.
 
+A deploy keeps the security settings (form keys, email addresses, overseers) as they were; to set or replace them, [set-up-security](../set-up-security/SKILL.md).
+
 ## 4. The trial site
 
 1. `npm run trial:build`, then `node --no-warnings --test cloudflare/trial/trial.test.mjs`: all passing.

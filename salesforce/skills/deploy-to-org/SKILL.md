@@ -41,7 +41,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
 4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
-   org setting, so a person makes it (the org's owner, or the center's Salesforce admin). An agent never does.
+   org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
    Hand them these steps:
    1. In Salesforce, click the gear at the top right, then **Setup**. In **Quick Find** (top left),
       type `Email Services` and click **Email Services**.
@@ -177,6 +177,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      It deletes only the rule (`destructiveChanges.xml`); the First Date field and what it holds stay in the
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.
+
+For a center's security settings (form links, email addresses, overseers) step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 
