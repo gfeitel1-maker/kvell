@@ -31,6 +31,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Known high or critical advisories in the root's and Cloudflare's locked dependencies fail the check.
+      # Rust's (core/engine/Cargo.lock) are watched by Dependabot (.github/dependabot.yml), not here yet.
+      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high
+        working-directory: cloudflare
       - run: npm run lint
       # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen).
       - run: npm run -s types
