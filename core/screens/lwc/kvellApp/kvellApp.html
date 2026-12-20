@@ -73,11 +73,6 @@
                 </span>
             </div>
             <p class="sr" data-note="location" role="status">{announced}</p>
-            <!-- What This week's room pop-up said once its save was answered, with the way to To send (SHOW-70, D236). -->
-            <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
-            <div lwc:if={showHomeToSend} class="home-ways">
-                <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-            </div>
             <!-- D218: one top bar on every screen wider than 900px, Coverage's (D193): the way back, the title and what
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
@@ -134,6 +129,12 @@
             </template>
                     </span>
                 </c-kvell-heading>
+            </div>
+            <!-- What This week's room pop-up said once its save was answered, with the way to To send (SHOW-70, D236):
+                 under the title row or, wider than 900px, under the top bar. -->
+            <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
+            <div lwc:if={showHomeToSend} class="home-ways">
+                <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
             <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
             <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
