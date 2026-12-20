@@ -61,7 +61,7 @@ checkout of main's head:
    themselves): it must name the builders' own account. Note its account ID.
 3. **What it holds.** The builders' own app holds only made-up test centers; that is all it may ever
    hold. If it might hold anything else, or a center's file was opened there, stop: a person downloads a
-   Kvell file from Setup, "Back up or move", first (as put-kvell-on-cloudflare step 4 says), and keeps
+   Kvell file from Setup, History, "Back up or move", first (as put-kvell-on-cloudflare step 4 says), and keeps
    it themselves, unread and out of the repository.
 4. In `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<that id> npx wrangler deploy`. It keeps the records,
    Access and the settings, and prints the address and the new version id. Note the version id.

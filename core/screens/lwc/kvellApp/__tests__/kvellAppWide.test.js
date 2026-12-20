@@ -484,11 +484,14 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         return el;
     };
 
-    test('wide, the tabs sit in the top bar after the title: short names, full names read, the chosen one selected and the only one reached by Tab', async () => {
+    test('SHOW-760 D261 wide, the tabs sit in the top bar on the title\'s row: short names, full names read, the chosen one selected and the only one reached by Tab', async () => {
         const el = await opened();
         const list = q(el, '.screen-head c-kvell-heading > [slot="start"].kv-tabs[role="tablist"]');
         expect([Boolean(list), list.getAttribute('aria-label'), q(el, '.setup-page > .view-bar')]).toEqual([true, 'Setup sections', null]);
-        expect(tabs(el).map((t) => t.textContent)).toEqual(['Your Center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
+        // D261: one row, the title and its tabs never wrapping under it (kvellHeading's singleRow); where they don't fit
+        // beside the search they move under the bar (below). D262 to D267: seven tabs, by these names.
+        expect(q(el, '.screen-head c-kvell-heading').singleRow).toBe(true);
+        expect(tabs(el).map((t) => t.textContent)).toEqual(['Your Center', 'Words', 'Time Off', 'Messages', 'Import', 'New Year', 'History']);
         expect(tabs(el).map((t) => [t.className, t.getAttribute('aria-label'), t.getAttribute('aria-selected'), t.tabIndex]).slice(0, 3)).toEqual([
             ['kv-tab kv-focus', 'Your Center', 'true', 0],
             ['kv-tab kv-focus', 'Words', 'false', -1],
@@ -496,15 +499,19 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         ]);
         // The section shown is the tab panel the tabs control.
         expect(q(el, '#setup-view, [id^="setup-view"]').getAttribute('role')).toBe('tabpanel');
+        // Another screen's bar keeps its own layout.
+        go(el, 'rooms');
+        await flush();
+        expect(q(el, '.screen-head c-kvell-heading').singleRow).toBe(false);
     });
 
     test('a press opens the section; the arrow keys, Home and End move between them and open each, as Coverage\'s views do', async () => {
         const el = await opened();
         const setup = () => q(el, 'c-kvell-setup').shadowRoot;
         const selected = () => tabs(el).find((t) => t.getAttribute('aria-selected') === 'true').dataset.section;
-        tabs(el)[3].click();
+        tabs(el)[2].click();
         await flush();
-        expect([selected(), setup().querySelector('.form h2').textContent]).toEqual(['special', 'Special days']);
+        expect([selected(), setup().querySelector('.form h2').textContent]).toEqual(['reasons', 'Absence reasons']);
         const key = async (k) => {
             q(el, '[role="tab"][aria-selected="true"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
             await flush();
@@ -513,7 +520,7 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         expect([selected(), el.shadowRoot.activeElement?.dataset.section]).toEqual(['channels', 'channels']);
         await key('ArrowLeft');
         await key('ArrowLeft');
-        expect(selected()).toBe('reasons');
+        expect(selected()).toBe('words');
         await key('End');
         expect([selected(), Boolean(setup().querySelector('c-kvell-history'))]).toEqual(['history', true]);
         await key('ArrowRight');
@@ -616,7 +623,7 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
     test('at 900px and narrower the tabs sit on the line under the bar, as Coverage\'s views do there', async () => {
         const el = await opened(false);
         expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);
-        expect(tabs(el)).toHaveLength(9);
+        expect(tabs(el)).toHaveLength(7);
     });
 });
 

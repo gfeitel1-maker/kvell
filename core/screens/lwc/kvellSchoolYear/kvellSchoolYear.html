@@ -56,12 +56,13 @@
                 <!-- SETUP-182 (D195): the center's meetings, which take their people out of their rooms. -->
                 <c-kvell-meetings data={data} today={today} saved={saved} onsave={passSave}></c-kvell-meetings>
 
-                <!-- Below 1180px the panel is a drawer, closed until a day is chosen: the year's special days are listed here instead (U13). -->
+                <!-- Below 1180px the panel is a drawer, closed until a day is chosen: the year's special days are listed here instead (U13).
+                     SETUP-40 (D264): each special day's date is a link opening its first day in the panel. -->
                 <section class="kv-card kv-surface year-notes-card year-notes-narrow" aria-labelledby="year-notes-narrow-title">
                     <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
                     <ul lwc:if={hasYearNotes} class="year-notes">
                         <template for:each={yearNotes} for:item="n">
-                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                            <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                         </template>
                     </ul>
                     <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
@@ -104,7 +105,7 @@
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
                 <ul lwc:if={hasYearNotes} class="year-notes">
                     <template for:each={yearNotes} for:item="n">
-                        <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                     </template>
                 </ul>
                 <p lwc:else class="kv-label year-notes-none">No special days yet.</p>

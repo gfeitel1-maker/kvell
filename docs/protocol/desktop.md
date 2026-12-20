@@ -13,7 +13,7 @@ with those calls sent to this computer instead. Build with `npm run windows:buil
 
 | ID | Statement | Status |
 | --- | --- | --- |
-| DESK-1 | Kvell on one computer MUST be reached only from that computer: it MUST listen on the computer's own address only, MUST answer only a request sent to that address by name, and MUST answer a call only from the page it opened, which holds a key made new each time it starts and kept nowhere else. | in force |
+| DESK-1 | Kvell on one computer MUST be reached only from that computer: it MUST listen on the computer's own address only, MUST answer only a request sent to that address by name, and MUST answer a call only from the page it opened, which holds a key made new each time it starts, kept nowhere else but in the page's own link, written to `running.json` in Kvell's folder so it can be opened again, readable only by the person running Kvell: on macOS and Linux by its mode 0600; on Windows, where Node ignores that mode, by sitting in that person's own Local AppData folder (DESK-4), which other people on the computer can't read. | in force |
 | DESK-2 | A change MUST be written to the file before Kvell says it is saved, all of it or none of it; when it can't be written Kvell MUST say so in plain words, and MUST hold only what the file holds. | in force |
 | DESK-3 | Closed and opened again, Kvell MUST hold everything as it was: the records, the history, what can be undone, and the next ids, which are never used twice. Its time MUST go on from the computer's clock, never back before the last change saved. | in force |
 | DESK-4 | The file MUST be kept in the person's own folder for programs' data (on Windows, Local AppData), never in the program's own folder, so a new copy of the program keeps it. | in force |

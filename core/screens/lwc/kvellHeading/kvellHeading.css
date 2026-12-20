@@ -71,6 +71,11 @@
     gap: var(--kv-space-4);
 }
 
+/* D261: Setup's title and its tabs keep one row; the frame moves the tabs under the bar when they don't fit (SHOW-760). */
+.heading_single-row .head-row {
+    flex-wrap: nowrap;
+}
+
 /* The screen's actions, then the search; short of room (a teacher's week at 1280px) the search goes under them. */
 .heading_bar .end {
     display: flex;

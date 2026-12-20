@@ -20,7 +20,7 @@ commit one, or ask for one in the chat. To help with a problem, go by what Kvell
 
 ## Back up
 
-In Kvell, **Setup**, **Back up or move**, **Download a Kvell file**. One for each location.
+In Kvell, **Setup**, **History**, then under **Back up or move**, **Download a Kvell file**. One for each location.
 Opened in the same Kvell only to look, it adds a second location: change nothing in it, then remove it
 there (**Setup**, **The center**, **Remove this location**). Once changed, it can't be removed.
 
@@ -46,7 +46,7 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
    there after the file is saved doesn't move.
 5. The person saves a Kvell file for each location in the old Kvell, and opens each in the new one:
    in a new Kvell, the first setup's box, **Open a Kvell file**; after that,
-   **Setup**, **Back up or move**, **Open a Kvell file**. Change nothing else there until it has finished. If it
+   **Setup**, **History**, then under **Back up or move**, **Open a Kvell file**. Change nothing else there until it has finished. If it
    stops part way, the same person opening the same file again goes on.
 6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
    find out why before anyone uses it. Then have the person look at today and one teacher's week in both.

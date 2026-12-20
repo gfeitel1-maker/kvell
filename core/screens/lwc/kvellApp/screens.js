@@ -38,7 +38,7 @@ export const SCREENS = [
     { key: 'tosend', label: 'To send', group: 1, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },
     { key: 'teachers', label: (words) => Word('teachers', words), group: 2, component: 'c-kvell-teachers', takes: ['teacherId'] },
-    // Another screen may open one of its sections, as the first setup's "Open a Kvell file" opens Back up or move (FILE-9);
+    // Another screen may open one of its sections, as the first setup's "Open a Kvell file" opens History, holding Back up or move (FILE-9, D262);
     // anything asking for History opens Setup's History section (D151).
     { key: 'setup', label: 'Setup', group: 2, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
