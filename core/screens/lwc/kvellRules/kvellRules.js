@@ -394,6 +394,8 @@ export function usualHours(data, teacherId, date) {
  * @returns {({ start: TimeText, end: TimeText } | null)[]}
  */
 export function usualHoursOf(data, teacherIds, date) {
+    // Ids that aren't a list, or none, are the rules' to answer (refused, or the records checked).
+    if (!Array.isArray(teacherIds) || !teacherIds.length) return /** @type {any} */ (askAbout('usualHoursOf', data, teacherIds, date));
     const missing = teacherIds.filter((id) => !isKept(data, 'usualHours', [id, date]));
     if (missing.length) {
         const answers = /** @type {({ start: TimeText, end: TimeText } | null)[]} */ (askAbout('usualHoursOf', data, [...missing], date));

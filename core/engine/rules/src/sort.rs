@@ -17,7 +17,12 @@ pub fn sort_by<T: Clone>(items: &mut [T], mut order: impl FnMut(&T, &T) -> Order
         let run = make_run(items, &mut order);
         insertion_sort(items, run, &mut order);
     } else {
-        merge_sort(items, &mut order);
+        // T8b: the merges move places in the list, not the items, so a long item (a record with its
+        // text key) is never copied; the same comparisons in the same order give the same list.
+        let mut at: Vec<usize> = (0..n).collect();
+        merge_places(&mut at, &mut |a, b| order(&items[a], &items[b]));
+        let sorted: Vec<T> = at.iter().map(|&i| items[i].clone()).collect();
+        items.clone_from_slice(&sorted);
     }
 }
 
@@ -59,29 +64,30 @@ fn insertion_sort<T: Clone>(a: &mut [T], start: usize, order: &mut impl FnMut(&T
     }
 }
 
-fn merge_sort<T: Clone>(a: &mut [T], order: &mut impl FnMut(&T, &T) -> Ordering) {
+/// The merge sort in halves, of places in a list: one copy of the code whatever is sorted (T8b).
+fn merge_places(a: &mut [usize], order: &mut dyn FnMut(usize, usize) -> Ordering) {
     let n = a.len();
     if n < 2 {
         return;
     }
     let mid = n / 2;
-    merge_sort(&mut a[..mid], order);
-    merge_sort(&mut a[mid..], order);
+    merge_places(&mut a[..mid], order);
+    merge_places(&mut a[mid..], order);
     let left = a[..mid].to_vec();
     let right = a[mid..].to_vec();
     let (mut i, mut j, mut k) = (0, 0, 0);
     while i < left.len() && j < right.len() {
-        if order(&right[j], &left[i]) == Ordering::Less {
-            a[k] = right[j].clone();
+        if order(right[j], left[i]) == Ordering::Less {
+            a[k] = right[j];
             j += 1;
         } else {
-            a[k] = left[i].clone();
+            a[k] = left[i];
             i += 1;
         }
         k += 1;
     }
     for x in left[i..].iter().chain(&right[j..]) {
-        a[k] = x.clone();
+        a[k] = *x;
         k += 1;
     }
 }

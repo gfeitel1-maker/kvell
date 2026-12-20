@@ -190,7 +190,7 @@ Written as each phase starts:
   `core/preview/testRules.js`, the rebuilt `kvellRules.resource`, the shift switch cases, the random
   comparison (`compare.mjs`, `recorded.json`), `invariants.test.js`, `benchmarks.md`.
 - **Tests added:** two recorded cases (`shiftSwitch.json`); an invariant on the eight varied centers,
-  six days each (a closed Saturday included): everyone asked at once gets exactly what each gets asked
+  six days each (a Wednesday a special day closes, though everyone has usual blocks, and a Saturday): everyone asked at once gets exactly what each gets asked
   alone, in the order asked. The random comparison asks it 9,000 times.
 - **Regression results:** `cargo fmt`, `clippy` and `test` pass. Before adding the new question's asks,
   the comparison found the 43 existing questions' answers identical on all 3,000 centers; it was then
@@ -201,3 +201,38 @@ Written as each phase starts:
 - **Remaining risks:** the recording was made again rather than updated, because the comparison
   refuses to update one whose questions changed; the check above stands in for that. Hours for a pay
   period are unchanged (T8b).
+
+### T8b. Hours for a pay period without the parts nobody reads
+
+- **Issue:** a day's hours (R60) worked the day out twice, as it stands and as it usually runs, and each
+  time built the whole plan the coverage screens show: every room's slots with their numbers written as
+  text, every teacher's segments, the problems sorted. Hours read none of it, only where each person is.
+  Separately, every question sorted the center's records by writing each one out as text and copying
+  those texts at every step of the sort. A native profile of the large center's day put the public plan
+  at over half of a day's hours, and the sort at over a third of what was left.
+- **Why it matters:** a pay period's hours took over half a second to open on the large center, and grow
+  with the center and the period.
+- **Decision:** two changes, neither changing any answer.
+  1. `analyse_whereabouts` (`plan.rs`) works the day out as far as where everyone is, for hours. Every
+     step that can refuse the records still runs, in the same order, including the check of rooms
+     marked fine that the public plan makes, so records refused before are refused the same way.
+  2. Records are sorted by id, and written out as text only when another record shares the id. The
+     order is the same: "id, a NUL, the record" is the ids' order and then the records' own, unless an
+     id holds a NUL, when the old way is kept. Long lists are merged by their places in the list, not
+     by copying items, with one copy of that code for every kind of list.
+- **Files:** `core/engine/rules/src/plan.rs` (`analyse_whereabouts`, `sort_records` and its test),
+  `hours.rs`, `sort.rs`, the rebuilt `kvellRules.resource`, `benchmarks.md`.
+- **Tests added:** `sort_records` against the order as first written, on ids alike, prefixes, numbers
+  beside text, missing ids, letters past ASCII and past the first 65,536, an id holding a NUL, and a
+  list past 64. The case files, the invariants and the random comparison stand guard on the rest.
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass. The random comparison finds no
+  difference in any answer of any of the 44 questions on its 3,000 centers, misshapen ones included.
+  The case files and the Jest files touched pass (1,923 tests).
+- **Performance effect:** a pay period's hours, cold: large 551 → 215 ms, medium 348 → 144 ms, small
+  58 → 24 ms (about 2.5 times faster). Every other question gains from the sort: a day planned, large,
+  14.4 → 13.4 ms; the usual day 4.3 → 3.3 ms. The WebAssembly grows 3,716 bytes over T8a (440,958 in
+  all, 1.4% over the baseline). Memory unchanged within measurement.
+- **Remaining risks:** the day's usual run is still worked out apart from the day as it stands (two
+  analyses a date); deriving it from the first is not safe (meetings change the usual blocks). The
+  remaining time is in preparing the day and placing each teacher, which T7's typed records address.
+

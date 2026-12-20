@@ -185,13 +185,18 @@ describe('R60 a day\'s hours: what holds for any center (T5)', () => {
 });
 
 describe('R46 usual hours: what holds for any center (T5, T8)', () => {
-    test.each(SEEDS)('R46 seed %i: everyone asked at once gets the answers each gets asked alone, in the order asked', (seed) => {
+    test.each(SEEDS)('R46 seed %i: everyone asked at once gets the answers each gets asked alone, in the order asked, a closed day too', (seed) => {
+        // Wednesday the 9th closed by a special day, though everyone has usual blocks then.
+        const records = () => {
+            const data = variedCenter(seed);
+            return { ...data, center: { ...data.center, specialDays: [{ id: 'sd-closed', date: '2026-12-09', label: 'Closed', closed: true }] } };
+        };
         for (const date of [...DATES, '2026-12-12']) {
-            const ids = [...variedCenter(seed).teachers.map((t) => t.id).reverse(), 't-nobody'];
+            const ids = [...records().teachers.map((t) => t.id).reverse(), 't-nobody'];
             // Each from its own copy of the records, so no answer kept for one is read for the other.
-            const alone = ids.map((id) => usualHours(variedCenter(seed), id, date));
-            expect(usualHoursOf(variedCenter(seed), ids, date)).toEqual(alone);
-            expect(alone.some(Boolean)).toBe(date !== '2026-12-12');
+            const alone = ids.map((id) => usualHours(records(), id, date));
+            expect(usualHoursOf(records(), ids, date)).toEqual(alone);
+            expect([date, alone.some(Boolean)]).toEqual([date, !['2026-12-09', '2026-12-12'].includes(date)]);
         }
     });
 });

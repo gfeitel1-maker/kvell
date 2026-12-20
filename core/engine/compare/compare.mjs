@@ -304,7 +304,8 @@ for (const seed of seeds) {
             for (const date of dates) askAbout('weekOfCycle', [cycle, date]);
             // R46: each of a few of its teachers' usual hours on each of its days.
             for (const t of list('teachers').slice(0, 6)) for (const date of dates) askAbout('usualHours', [data, t?.id, date], withData(0));
-            // T8: the same teachers asked all at once, plus one not there; the answers must be usualHours' own.
+            // T8: the same teachers asked all at once, plus one not there, recorded so a later change shows
+            // (scripts/engineering/invariants.test.js checks the answers are usualHours' own).
             for (const date of dates) askAbout('usualHoursOf', [data, [...list('teachers').slice(0, 6).map((t) => t?.id), 'nobody'], date], withData(0));
             // R47: a few requests of its teachers against its days, with notice, the room note and no-new-time-off days drawn from
             // this center's own stream, some of them values Kvell never saves; one center in four, the records sent whole.

@@ -6,7 +6,7 @@
 use crate::Answer;
 use crate::dates::SLOT_MINUTES;
 use crate::order::TextOrder;
-use crate::plan::{WhereKind, Whereabouts, analyse, has_usual_week};
+use crate::plan::{WhereKind, Whereabouts, analyse_whereabouts, has_usual_week};
 use crate::value::{KeyMap, Value, list, record};
 
 /// Worked: placed in a room or a special program (usual block, cover or stand-in), on shift, in planning
@@ -40,13 +40,13 @@ fn worked(w: &Whereabouts) -> bool {
 /// - asNeeded: for someone with no usual week at all (a substitute, an admin), every minute worked, in place
 ///   of beyond.
 pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
-    let day = analyse(data, date, order)?;
+    let day = analyse_whereabouts(data, date, order)?;
     let none = || list(Vec::new());
     let plain = data
         .with("covers", none())
         .with("absences", none())
         .with("meetings", none());
-    let usual = analyse(&plain, date, order)?;
+    let usual = analyse_whereabouts(&plain, date, order)?;
     let mut out = Vec::new();
     for (t, teacher) in day.ctx.teachers.iter().enumerate() {
         let slots = &day.whereabouts[t];
