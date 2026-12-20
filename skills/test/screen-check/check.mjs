@@ -209,13 +209,13 @@ try {
                 throw new Error(`${where}: ${e.message}`, { cause: e });
             }
             // What scrolls: a panel open over the page that scrolls by itself; else an open window (a pop-up over the
-            // page) taller than the screen, which scrolls inside itself, so its own end is pictured, not the page
-            // behind it; else the page.
+            // page) whose content doesn't fit in its own frame, which scrolls inside itself, so its own end is
+            // pictured, not the page behind it; else the page.
             await js(`blurAll(); window.scrollTo(0, 0); await wait(300);
                 const scrolls = (e) => e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowY);
                 const roomOf = (e) => e.scrollHeight - e.clientHeight;
                 const panel = deep(document, '.kv-panel-open').find(scrolls);
-                const inWindow = panel ? null : deep(document, '[aria-modal=true]').flatMap((d) => [d, ...deep(d, '*')]).filter((e) => scrolls(e) && e.scrollHeight > innerHeight).sort((a, b) => roomOf(b) - roomOf(a))[0];
+                const inWindow = panel ? null : deep(document, '[aria-modal=true]').flatMap((d) => [d, ...deep(d, '*')]).filter(scrolls).sort((a, b) => roomOf(b) - roomOf(a))[0];
                 const box = panel ?? inWindow;
                 window.__scroller = box ? (y) => { box.scrollTop = y; } : (y) => window.scrollTo(0, y);
                 window.__reached = box ? () => box.scrollTop : () => window.scrollY;
