@@ -72,12 +72,19 @@ export default class KvellHeading extends LightningElement {
     @api bar = false;
     /** D200: the saved line holds the board's ways on (its `ways` slot), so it takes room even with nothing said. */
     @api ways = false;
+    /**
+     * D261: the title and what follows it (Setup's tabs) keep one line, never wrapping under the title; what
+     * doesn't fit beside the search makes the bar too wide, and the frame moves it to the line under the bar.
+     * @type {boolean}
+     */
+    @api singleRow = false;
     locationsOpen = false;
     pressed = false;
     focusLocation = false;
 
     get sectionClass() {
-        return this.bar ? 'heading heading_bar kv-card kv-surface' : 'heading kv-card kv-surface';
+        if (!this.bar) return 'heading kv-card kv-surface';
+        return this.singleRow ? 'heading heading_bar heading_single-row kv-card kv-surface' : 'heading heading_bar kv-card kv-surface';
     }
 
     get showDay() {

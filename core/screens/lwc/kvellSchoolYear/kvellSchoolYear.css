@@ -198,6 +198,11 @@ button.day.kv-selected {
     white-space: nowrap;
 }
 
+/* SETUP-40 (D264): a special day's date is the house link opening its day; a space's width before its words. */
+.kv-link.note-date {
+    margin-right: var(--kv-space-1);
+}
+
 .note-text {
     color: var(--kv-muted);
 }

@@ -47,6 +47,14 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         expect(render({ heading: 'Rooms' }).shadowRoot.querySelector('.middle')).toBeNull();
     });
 
+    test('SHOW-760 D261 single-row, the title and what follows it keep one line, never wrapping under it; only a bar takes it', () => {
+        const el = render({ heading: 'Setup', bar: true, singleRow: true });
+        expect($(el, 'section').className).toBe('heading heading_bar heading_single-row kv-card kv-surface');
+        expect(render({ heading: 'Setup', singleRow: true }).shadowRoot.querySelector('section').className).toBe('heading kv-card kv-surface');
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHeading.css'), 'utf8');
+        expect(css).toMatch(/\.heading_single-row \.head-row \{\s*flex-wrap: nowrap;\s*\}/);
+    });
+
     test('focus moves to the title or the search when the frame asks; the search\'s choice is passed on', async () => {
         const el = render();
         el.focusTitle();

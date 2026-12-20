@@ -2,7 +2,7 @@
 
 /*
  * D226: Setup's sections are tabs in the frame's top bar (kvellApp, SHOW-760), so the page is the chosen
- * section alone, taking the width; while a thing in it is chosen (a reason, a special day) the shared
+ * section alone, taking the width; while a thing in it is chosen (a reason) the shared
  * layout (kv-split, kv-main, kv-side) puts the side panel beside it, holding that thing (SHOW-761).
  */
 
@@ -24,6 +24,25 @@
     min-width: 0;
 }
 
+/* D262: History's two cards, the day's changes and then Back up or move, one space apart as cards are. */
+.history-page {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+/* Back up or move sits in from its card's edges as a section's form does (SHOW-171). */
+.backup {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+    padding: var(--kv-space-4);
+}
+
+.backup > .kv-list-head {
+    padding: 0;
+}
+
 .summary,
 .intro {
     margin: 0;
@@ -41,12 +60,6 @@
 .intro {
     font-size: var(--kv-text-sm);
     max-width: var(--kv-measure);
-}
-
-/* The link to the Calendar, where the school year is set up (D91): as wide as its words. */
-.to-calendar {
-    justify-self: start;
-    text-align: left;
 }
 
 .fields {
@@ -84,11 +97,6 @@
     margin: 0;
 }
 
-/* SETUP-70: a repeat's words under its date. */
-.repeat-words {
-    display: block;
-}
-
 /* A section's Save sits a little apart from its fields. */
 .form > .kv-actions {
     padding-top: var(--kv-space-2);
@@ -110,21 +118,6 @@
     flex-wrap: wrap;
     gap: var(--kv-space-2);
     max-width: var(--kv-measure);
-}
-
-/* Special days: the list under the shared editor (kvellSpecialDayEditor, D109). */
-.days .name {
-    overflow-wrap: anywhere;
-}
-
-.row-actions {
-    white-space: nowrap;
-    text-align: right;
-}
-
-.row-actions .kv-button + .kv-button,
-.row-actions .kv-label + .kv-button {
-    margin-left: var(--kv-space-1);
 }
 
 /* Messages: its settings, in the wording's card (kvellMessageWording), its parts 12px apart as the form's are. */

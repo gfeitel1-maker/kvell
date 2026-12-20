@@ -54,7 +54,7 @@ describe('SETUP-170 SETUP-171 the box', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="choose"]'));
     });
 
-    test('SETUP-170 FILE-9 Choose a file opens the file picker; Open a Kvell file asks for Back up or move', () => {
+    test('SETUP-170 FILE-9 Choose a file opens the file picker; Open a Kvell file asks for History\'s Back up or move (D262)', () => {
         const el = render(empty());
         const picked = jest.fn();
         $(el, 'input[type="file"]').click = picked;

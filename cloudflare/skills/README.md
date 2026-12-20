@@ -71,7 +71,7 @@ undo it (set it aside instead). Its day and the daily limits are counted on the 
 ## Backups, and leaving
 
 Cloudflare's docs say a Durable Object's SQLite can be put back to any moment in the last 30 days;
-whether the free plan includes that is not known yet. Setup's "Back up or move" saves and opens a
+whether the free plan includes that is not known yet. Setup's History, "Back up or move", saves and opens a
 Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and how a center leaves.
 
 ## What doesn't work here

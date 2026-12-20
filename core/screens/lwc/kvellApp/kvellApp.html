@@ -77,7 +77,7 @@
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
             <div lwc:if={showBar} class="screen-head">
-                <c-kvell-heading bar ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                <c-kvell-heading bar single-row={setupTabsInBar} ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                     <!-- D218: the way back, on a chosen person's or room's screen. -->
                     <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
@@ -91,7 +91,7 @@
                         <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
                         <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                     </div>
-                    <!-- D226: Setup's sections, after the title, while the bar has room for them (SHOW-760). -->
+                    <!-- D226, D261: Setup's sections, after the title on the same row, while the bar has room for them (SHOW-760). -->
                     <div lwc:elseif={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                         <template for:each={setupTabs} for:item="t">
                             <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
