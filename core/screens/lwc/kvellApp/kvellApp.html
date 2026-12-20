@@ -12,8 +12,6 @@
             <c-kvell-nav class="nav" items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
         </div>
         <main class={mainClass}>
-            <!-- D248, PRINT-5: on paper only, what the page is: the screen's name and its date. -->
-            <p class="print-title" data-print-title>{printTitle}</p>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
             <header lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
@@ -40,6 +38,8 @@
             </header>
             <!-- The screen under the title row: its first card lines up with the top of the list of screens beside it. -->
             <div class="screen">
+            <!-- D248, PRINT-5: on paper only, what the page is: the screen's name and its date. -->
+            <p class="print-title" data-print-title>{printTitle}</p>
             <template lwc:if={showToolbar}>
                 <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->

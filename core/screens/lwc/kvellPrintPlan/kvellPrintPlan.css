@@ -117,12 +117,17 @@
 }
 
 .sheet .title {
-    margin-bottom: 6pt;
+    margin-bottom: 4pt;
 }
 
 .sheet .page-head {
-    margin-bottom: 8pt;
-    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+    padding-bottom: 3pt;
+}
+
+/* D248: the logo a step closer to the title, so the day's rooms keep to one page in any system's font. */
+.sheet .print-logo {
+    margin-bottom: 4pt;
 }
 
 .sheet .big {
@@ -130,11 +135,11 @@
 }
 
 .plan-part {
-    margin-bottom: 6pt;
+    margin-bottom: 5pt;
 }
 
 .part-title {
-    margin: 0 0 2pt;
+    margin: 0 0 1pt;
     font-size: 11pt;
 }
 
@@ -147,8 +152,9 @@
     padding-left: 14pt;
 }
 
+/* A room's name rarely needs more than 10em; the day's column takes the rest, so fewer of its lines wrap. */
 .col-room {
-    width: 12em;
+    width: 10em;
 }
 
 /* D248: a line's own padding kept small, so 30 rooms fit one Letter page inside the paper's half-inch margins. */

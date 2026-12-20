@@ -34,7 +34,7 @@ describe('PRINT-5 a printed screen is headed by its name and its date', () => {
         const day = await render('day');
         const line = q(day, '[data-print-title]');
         expect([line.tagName, line.className, line.textContent]).toEqual(['P', 'print-title', 'Coverage · Mon, Dec 7, 2026']);
-        expect(q(day, 'main').firstElementChild).toBe(line);
+        expect(q(day, '.screen').firstElementChild).toBe(line);
         clearPage();
         const teachers = await render('teachers');
         expect(q(teachers, '[data-print-title]').textContent).toBe('Teachers');
@@ -54,7 +54,7 @@ describe('PRINT-5 a printed screen is headed by its name and its date', () => {
         await flush();
         expect(q(el, 'main').className).toBe('main');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect(css).toMatch(/@media print \{[\s\S]*\.main_plan > \.print-title \{\s*display: none;/);
+        expect(css).toMatch(/@media print \{[\s\S]*\.main_plan \.print-title \{\s*display: none;/);
     });
 });
 
