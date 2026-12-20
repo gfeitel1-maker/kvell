@@ -39,7 +39,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
-4a. **Kvell's email address, once per org (D65).** The deploy creates the email service
+4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
    org setting, so a person makes it (the org's owner, or the center's Salesforce admin). An agent never does.
    Hand them these steps:
@@ -47,17 +47,29 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       type `Email Services` and click **Email Services**.
    2. Click **Kvell_Requests**. The page should show Apex Class `KvellRequestEmail`, Accept
       Attachments `None`, and Active ticked.
-   3. Near the bottom, under **Email Addresses**, click **New Email Address**.
-   4. Fill in: **Email Address** `kvell` (only the part before the @); **Active** ticked;
+   3. Near the bottom, under **Email Addresses**, click **New Email Address**. Each location gets its
+      own address, so do steps 3 to 5 once for each location that takes forwarded requests: mail is
+      taken only at the location whose address it came to, and only from an admin who can open that
+      location (ACCESS-50, LEAVE-76).
+   4. Fill in: **Email Address** a short name for the location, such as `maple` (only the part before
+      the @; Salesforce adds a long random part after it, which is what keeps the address secret); **Active** ticked;
       **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
       Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
       they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).
    5. Click **Save**. The page shows the full address, long and ending in `apex.salesforce.com`.
-      Give it to the admins, who may save it as a contact named "Kvell". Then type it into Kvell:
-      **Setup**, **The center**, **Kvell's email address** (until then that box reads "Not set up
-      yet.", D101).
+      Give it to that location's admins only, who may save it as a contact named "Kvell". Then type it
+      into Kvell, with that location open: **Setup**, **The center**, **Kvell's email address** (until
+      then that box reads "Not set up yet.", D101). Until it is typed there, mail to it is dropped:
+      Kvell takes mail only at an address one location holds, and only when the envelope's sender is
+      the email's From line. Dropped mail gets no reply; each is one line in Kvell's support log
+      (Where: "Kvell email address"), holding nothing of the message.
+   5b. *To replace a location's address* (it reached people it shouldn't, or spam arrives): on the
+      **Kvell_Requests** page, click **New Email Address** and make a new one as in step 4, type the new
+      address into that location's **Kvell's email address** in Kvell, tell its admins, then back on
+      **Kvell_Requests** click **Edit** on the old address, untick **Active** and **Save** (or delete
+      it). Mail to the old address then stops at once.
    6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
       Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
    7. Only if the center will let teachers email requests (Kvell's **Setup**, **The center**, "Teachers

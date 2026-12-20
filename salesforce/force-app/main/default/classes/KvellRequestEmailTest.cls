@@ -10,9 +10,12 @@ private class KvellRequestEmailTest {
         + 'From: Ana Example <ana@center.example.invalid>\nDate: Mon, Dec 7, 2026 at 6:10 AM\nSubject: Out today\n'
         + 'To: <office@center.example.invalid>\n\nI am sick and will be out today and tomorrow.';
 
+    // ACCESS-50 (D242): the location's own secret Kvell address, made up here.
+    private static final String KVELL_ADDRESS = 'kvell@example.invalid';
+
     @TestSetup
     static void makeCenter() {
-        KvellTestLocations.here();
+        update new Kvell_Center__c(Id = KvellTestLocations.here(), Kvell_Email__c = KVELL_ADDRESS);
     }
 
     /** A user with the given address; with Kvell Admin when kvell is true. Made before any Kvell record (MIXED_DML_OPERATION). */
@@ -41,12 +44,17 @@ private class KvellRequestEmailTest {
         return e;
     }
 
-    /** The email handled as the user the address runs as. */
+    /** The email handled as the user the address runs as, delivered to the location's own address by its sender. */
     private static Messaging.InboundEmailResult handle(User runsAs, Messaging.InboundEmail e) {
+        return handle(runsAs, e, KVELL_ADDRESS, e.fromAddress);
+    }
+
+    /** The same, delivered to this address, its envelope naming this sender. */
+    private static Messaging.InboundEmailResult handle(User runsAs, Messaging.InboundEmail e, String to, String envelopeFrom) {
         Messaging.InboundEmailResult result;
         Messaging.InboundEnvelope envelope = new Messaging.InboundEnvelope();
-        envelope.fromAddress = e.fromAddress;
-        envelope.toAddress = 'kvell@example.invalid';
+        envelope.fromAddress = envelopeFrom;
+        envelope.toAddress = to;
         System.runAs(runsAs) {
             result = new KvellRequestEmail().handleInboundEmail(e, envelope);
         }
@@ -111,10 +119,14 @@ private class KvellRequestEmailTest {
         User former = user('kvell.former@example.invalid', true);
         former.IsActive = false;
         update former;
-        for (String sender : new List<String>{ 'kvell.staff@example.invalid', 'kvell.former@example.invalid', 'stranger@elsewhere.example.invalid', '', null }) {
+        for (String sender : new List<String>{ 'kvell.staff@example.invalid', 'kvell.former@example.invalid', 'stranger@elsewhere.example.invalid' }) {
             Messaging.InboundEmailResult result = handle(admin, email(sender, 'Out', FORWARDED, null));
             System.assertEquals(false, result.success, 'refused: ' + sender);
             System.assertEquals(KvellRequestEmail.NOT_ALLOWED, result.message, 'said in plain words: ' + sender);
+        }
+        for (String sender : new List<String>{ '', null }) {
+            Messaging.InboundEmailResult result = handle(admin, email(sender, 'Out', FORWARDED, null));
+            System.assertEquals(null, result.message, 'no sender: dropped, unanswered (ACCESS-50)');
         }
         Messaging.InboundEmailResult none = new KvellRequestEmail().handleInboundEmail(null, null);
         System.assertEquals(false, none.success, 'no email at all is refused');
@@ -269,4 +281,59 @@ private class KvellRequestEmailTest {
         System.assertEquals(0, KvellRequestEmail.replies, 'an automatic message is never answered');
     }
 
+    // ACCESS-50 ACCESS-25
+    @IsTest
+    static void mailToAnAddressNoLocationHasOrWithAMismatchedSenderIsDroppedAndLoggedWithNothingOfIt() {
+        User admin = user(ADMIN_ADDRESS, true);
+        List<List<String>> wrong = new List<List<String>>{
+            new List<String>{ 'someone.else@example.invalid', ADMIN_ADDRESS }, // an address no location has
+            new List<String>{ '', ADMIN_ADDRESS },
+            new List<String>{ null, ADMIN_ADDRESS },
+            new List<String>{ KVELL_ADDRESS, 'stranger@elsewhere.example.invalid' }, // the envelope's sender isn't the From line's
+            new List<String>{ KVELL_ADDRESS, '' },
+            new List<String>{ KVELL_ADDRESS, null }
+        };
+        for (List<String> w : wrong) {
+            Messaging.InboundEmailResult result = handle(admin, email(ADMIN_ADDRESS, 'Out', FORWARDED, null), w[0], w[1]);
+            System.assertEquals(true, result.success, 'dropped, never bounced: ' + w);
+            System.assertEquals(null, result.message, 'nothing said to anyone: ' + w);
+        }
+        System.assertEquals(0, requests().size(), 'nothing saved');
+        List<Kvell_Support_Log__c> logged = [SELECT Where__c, Detail__c FROM Kvell_Support_Log__c];
+        System.assertEquals(wrong.size(), logged.size(), 'one line in the support log each');
+        for (Kvell_Support_Log__c line : logged) {
+            System.assertEquals('Kvell email address', line.Where__c);
+            System.assert(line.Detail__c.contains(KvellRequestEmail.UNKNOWN_ADDRESS) || line.Detail__c.contains(KvellRequestEmail.MIXED_SENDER), line.Detail__c);
+            for (String part : new List<String>{ 'Ana', 'sick', 'Out', ADMIN_ADDRESS, KVELL_ADDRESS, 'stranger', 'someone.else' }) {
+                System.assert(!line.Detail__c.containsIgnoreCase(part), 'the log holds nothing of the message: ' + part);
+            }
+        }
+        // Its own address, without regard to case, and a sender the same on the envelope and the From line: taken.
+        System.assertEquals(true, handle(admin, email(ADMIN_ADDRESS, 'Out', FORWARDED, null), ' KVELL@Example.invalid ', ADMIN_ADDRESS.toUpperCase()).success);
+        System.assertEquals(1, requests().size());
+        System.assertEquals(true, KvellRequestEmail.sameSender(null, ADMIN_ADDRESS) == false);
+    }
+
+    // ACCESS-50 LEAVE-82
+    @IsTest
+    static void eachLocationsMailActsOnlyOnItsOwnLocation() {
+        User admin = user(ADMIN_ADDRESS, true);
+        teachersMail();
+        Id here = KvellTestLocations.here();
+        Id other;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            other = KvellTestLocations.add('Second Example', 'America/New_York');
+            update new Kvell_Center__c(Id = other, Kvell_Email__c = 'second.madeup@example.invalid', Teachers_Email__c = true);
+            insert new Kvell_Teacher__c(Center__c = other, Name = 'Ben Example', Role__c = 'Lead', Active__c = true, Email__c = 'ben@center.example.invalid');
+        }
+        // A teacher's own mail to the other location's address is not taken: she is here, not there.
+        System.assertEquals(true, handle(admin, email('ana@center.example.invalid', 'Out', 'Out Friday', null), 'second.madeup@example.invalid', 'ana@center.example.invalid').success);
+        System.assertEquals(0, requests().size(), 'never at another location');
+        // To her own location's address, it is.
+        handle(admin, email('ana@center.example.invalid', 'Out', 'Out Friday', null));
+        System.assertEquals(here, [SELECT Center__c FROM Kvell_Request__c].Center__c);
+        // An admin's forward to the second address is the second location's, whatever it names.
+        handle(admin, email(ADMIN_ADDRESS, 'Fwd: Out', FORWARDED, null), 'second.madeup@example.invalid', ADMIN_ADDRESS);
+        System.assertEquals(other, [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email'].Center__c);
+    }
 }

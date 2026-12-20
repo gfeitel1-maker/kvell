@@ -575,55 +575,53 @@ private class KvellLocationsTest {
 
     // ---------- the email and the form ----------
 
-    private static Id requestFrom(User forwarder, String text) {
+    /** Forwarded to this Kvell address (the envelope's To), from the forwarder's own address (ACCESS-50). */
+    private static Messaging.InboundEmailResult forwardTo(User forwarder, String to, String text) {
         Messaging.InboundEmail e = new Messaging.InboundEmail();
         e.fromAddress = 'kvell.locations@example.invalid';
         e.plainTextBody = text;
-        System.runAs(forwarder) {
-            Assert.isTrue(new KvellRequestEmail().handleInboundEmail(e, new Messaging.InboundEnvelope()).success);
-        }
-        return [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email' ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Center__c;
-    }
-
-    private static void notTaken(User forwarder, String text) {
-        Assert.areEqual(KvellRequestEmail.WHICH_LOCATION, refusalTo(forwarder, text), text);
-    }
-
-    private static String refusalTo(User forwarder, String text) {
-        Messaging.InboundEmail e = new Messaging.InboundEmail();
-        e.fromAddress = 'kvell.locations@example.invalid';
-        e.plainTextBody = text;
+        Messaging.InboundEnvelope envelope = new Messaging.InboundEnvelope();
+        envelope.fromAddress = e.fromAddress;
+        envelope.toAddress = to;
         Messaging.InboundEmailResult result;
         System.runAs(forwarder) {
-            result = new KvellRequestEmail().handleInboundEmail(e, new Messaging.InboundEnvelope());
+            result = new KvellRequestEmail().handleInboundEmail(e, envelope);
         }
-        Assert.isFalse(result.success, text);
-        return result.message;
+        return result;
     }
 
-    // LEAVE-76
+    // LEAVE-76 ACCESS-50
     @IsTest
-    static void aForwardedEmailBeforeThereIsACenterSaysSo() {
+    static void aForwardedEmailBeforeThereIsACenterIsDroppedAndLogged() {
         removeEverything();
-        Assert.areEqual(KvellRequestEmail.NO_CENTER, refusalTo(admin(), 'Ana is out'));
+        Messaging.InboundEmailResult result = forwardTo(admin(), 'kvell.madeup@example.invalid', 'Ana is out');
+        Assert.isTrue(result.success, 'dropped, not bounced');
+        Assert.isNull(result.message, 'nothing said to the sender');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c]);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = 'Kvell email address']);
     }
 
-    // LEAVE-76 D128
+    // LEAVE-76 ACCESS-50 D128
     @IsTest
-    static void aForwardedEmailGoesToTheLocationOfTheTeacherItIsFrom() {
+    static void aForwardedEmailGoesToTheLocationWhoseAddressItCameToWhateverItSays() {
         Id mapleId = maple();
-        insert new List<Kvell_Teacher__c>{
-            new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid'),
-            new Kvell_Teacher__c(Center__c = mapleId, Name = 'Old Sample', Role__c = 'Float', Active__c = false, Email__c = 'old@example.invalid')
+        Id birchId = birch();
+        update new List<Kvell_Center__c>{
+            new Kvell_Center__c(Id = mapleId, Kvell_Email__c = 'maple.madeup@example.invalid'),
+            new Kvell_Center__c(Id = birchId, Kvell_Email__c = 'birch.madeup@example.invalid')
         };
+        insert new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid');
         User forwarder = admin();
-        Assert.areEqual(mapleId, requestFrom(forwarder, 'From: Max <MAX@example.invalid>\nOut sick'), 'by the address it is from');
-        Assert.areEqual(mapleId, requestFrom(forwarder, 'max sample is out tomorrow'), 'by a name');
-        notTaken(forwarder, 'Maxine Sampleson is out'); // never part of a name
-        notTaken(forwarder, 'From: old@example.invalid\nOut sick'); // nor a teacher who has left
-        notTaken(forwarder, 'From: ana@example.invalid\nOut sick'); // a teacher at both
-        notTaken(forwarder, 'Someone is out'); // nobody
+        // A teacher only Maple has, sent to Birch's address: Birch's, never guessed from the text.
+        Assert.isTrue(forwardTo(forwarder, 'birch.madeup@example.invalid', 'From: Max <MAX@example.invalid>\nOut sick').success);
+        Assert.areEqual(birchId, [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email'].Center__c);
+        Assert.isTrue(forwardTo(forwarder, 'MAPLE.madeup@example.invalid ', 'Someone is out').success, 'the address without case');
+        List<Kvell_Request__c> taken = [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email' ORDER BY CreatedDate, Id];
+        Assert.areEqual(2, taken.size());
+        Assert.areEqual(new Set<Id>{ birchId, mapleId }, new Set<Id>{ taken[0].Center__c, taken[1].Center__c }, 'one at each address\'s location');
+        // Two locations given the same address: neither is guessed.
+        update new Kvell_Center__c(Id = birchId, Kvell_Email__c = 'maple.madeup@example.invalid');
+        Assert.isNull(forwardTo(forwarder, 'maple.madeup@example.invalid', 'Ana is out').message, 'dropped, unanswered');
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email']);
         for (Kvell_Request__c r : [SELECT Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Email']) Assert.isNull(r.Teacher__c, 'still guesses no teacher (D66)');
     }

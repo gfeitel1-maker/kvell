@@ -749,34 +749,48 @@ private class KvellAccessTest {
 
     // ---------- what runs as someone else ----------
 
-    private static Messaging.InboundEmailResult forwarded(String sender, User runsAs, String text) {
+    /** Forwarded by this person to this location's own Kvell address (ACCESS-50), handled as runsAs. */
+    private static Messaging.InboundEmailResult forwarded(String sender, User runsAs, Id to, String text) {
         Messaging.InboundEmail e = new Messaging.InboundEmail();
         e.fromAddress = who(sender).Email;
         e.plainTextBody = text;
+        Messaging.InboundEnvelope envelope = new Messaging.InboundEnvelope();
+        envelope.fromAddress = e.fromAddress;
+        envelope.toAddress = [SELECT Kvell_Email__c FROM Kvell_Center__c WHERE Id = :to].Kvell_Email__c;
         Messaging.InboundEmailResult result;
         System.runAs(runsAs) {
-            result = new KvellRequestEmail().handleInboundEmail(e, new Messaging.InboundEnvelope());
+            result = new KvellRequestEmail().handleInboundEmail(e, envelope);
         }
         return result;
     }
 
-    // LEAVE-76 ACCESS-42
+    // LEAVE-76 ACCESS-42 ACCESS-50
     @IsTest
-    static void aForwardedEmailGoesWhereItsForwarderCanOpenNotWhereTheAddressRuns() {
+    static void aForwardedEmailGoesOnlyToItsAddresssLocationAndOnlyFromAnAdminWhoCanOpenIt() {
         walls();
         Id birchId = birch();
+        Id mapleId = maple();
+        // Each location's own secret address, made up here (D242).
+        update new List<Kvell_Center__c>{
+            new Kvell_Center__c(Id = mapleId, Kvell_Email__c = 'maple.requests.madeup@example.invalid'),
+            new Kvell_Center__c(Id = birchId, Kvell_Email__c = 'birch.requests.madeup@example.invalid')
+        };
         User oakley = who('Oakley');
-        // Ana is at both; Blake opens only Birch, so it is Birch's, though the address runs as someone who opens both.
-        Assert.isTrue(forwarded('Blake', oakley, 'Ana Example is out').success);
+        // Blake opens only Birch: to Birch's address it is Birch's, though the address runs as someone who opens both.
+        Assert.isTrue(forwarded('Blake', oakley, birchId, 'Ana Example is out').success);
         Assert.areEqual(birchId, [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email'].Center__c);
-        // Even one from a teacher only Maple has.
-        insert new Kvell_Teacher__c(Center__c = maple(), Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid');
-        Assert.isTrue(forwarded('Blake', oakley, 'From: max@example.invalid\nOut').success);
+        // Even naming a teacher only Maple has, mail to Birch's address stays Birch's.
+        insert new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid');
+        Assert.isTrue(forwarded('Blake', oakley, birchId, 'From: max@example.invalid\nOut').success);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email' AND Center__c != :birchId]);
-        Assert.areEqual(KvellRequestEmail.NONE_OPEN, forwarded('Sam', oakley, 'Ana Example is out').message);
-        Assert.areEqual(KvellRequestEmail.WHICH_LOCATION, forwarded('Oakley', oakley, 'Ana Example is out').message, 'who opens both is asked');
-        Assert.areEqual(KvellRequestEmail.NOT_SAVED, forwarded('Dana', who('Blake'), 'Ana Example is out').message, 'an address that runs as someone who can\'t open it');
-        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email']);
+        // To Maple's address, Blake, who can't open Maple, saves nothing there, and is told in plain words.
+        Assert.areEqual(KvellRequestEmail.NOT_THEIRS, forwarded('Blake', oakley, mapleId, 'Ana Example is out').message);
+        Assert.areEqual(KvellRequestEmail.NOT_THEIRS, forwarded('Sam', oakley, birchId, 'Ana Example is out').message, 'chosen nowhere');
+        // Who opens both is never asked which: the address says.
+        Assert.isTrue(forwarded('Oakley', oakley, mapleId, 'Ana Example is out').success);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email' AND Center__c = :mapleId]);
+        Assert.areEqual(KvellRequestEmail.NOT_SAVED, forwarded('Dana', who('Blake'), mapleId, 'Ana Example is out').message, 'an address that runs as someone who can\'t open it');
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email']);
     }
 
     // FORM-22 ACCESS-30
