@@ -49,7 +49,7 @@
 /*
  * On a phone (below 600px) each label sits over its row, and "Every day" and the days share one row at 375px, as a
  * week of day marks does (kvellStyles): the days split what is left equally, so they stay one width, with a gap still
- * wider than the focus halo. A choice is a thumb's height (kvellStyles: button.day-mark).
+ * wider than the focus halo, their words at the smallest size (--kv-text-xs) so six fit. A choice is a thumb's height (kvellStyles: button.day-mark).
  */
 @media (max-width: 599.98px) {
     .board-filters {
@@ -67,15 +67,20 @@
         margin-bottom: var(--kv-space-2);
     }
 
+    /* The days share what is left equally (flex from nothing, no minimum), in the house's smallest words, so all six fit. */
+    .board-days .day-mark {
+        font-size: var(--kv-text-xs);
+    }
+
     .board-days .board-choice_day {
         flex: 1 1 0;
-        min-width: min-content;
+        min-width: 0;
         padding: 0;
     }
 
     .board-days .board-choice_wide {
         flex: none;
-        padding: 0 var(--kv-space-1);
+        padding: 0 var(--kv-space-2);
     }
 }
 
