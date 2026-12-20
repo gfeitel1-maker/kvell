@@ -361,11 +361,6 @@
     color: var(--kv-ink);
 }
 
-/* At 900px and narrower, said alone (a refusal) it keeps the line's inset. */
-.saved-line .day-status {
-    margin-left: var(--kv-space-4);
-}
-
 .day-ways > .kv-link {
     font-size: var(--kv-text-sm);
 }
