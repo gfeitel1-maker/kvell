@@ -72,8 +72,8 @@ How a day gets on screen (`docs/data.md`, "From records to the rules"):
    records as the signed-in admin (user mode). Outside Salesforce, `core/door/host.js` answers the same
    call from the door it holds.
 2. `kvellRecords.toCenterData(records)` turns Salesforce-shaped records into the rules' input. It is the
-   only code that knows object and field names; its writing half (`toRecordFields`, `toDoorSteps`) is the
-   only code that writes them.
+   only code that knows object and field names; its writing half (`toRecordFields`) and `toDoorSteps`
+   (the door's steps) are the only code that writes them.
 3. `planDay(data, date)`, asked through `kvellRules`, works out the day.
 
 Saving goes back through one module, `kvellSave` (plain JavaScript): the change is described in plain
@@ -127,7 +127,7 @@ Key terms (`docs/rules.md`, "Shared words", D178; `core/engine/rules/src/lib.rs`
 ## 4. Engine responsibilities
 
 **Where the rules live.** `core/engine/rules` (crate `kvell-rules`, no dependencies), with
-`core/engine/wasm` (the WebAssembly adapter: plain exports `kvell_hold`, `kvell_ask`, `kvell_release`,
+`core/engine/wasm` (the WebAssembly adapter: plain exports, among them `kvell_hold`, `kvell_ask`, `kvell_release`,
 `kvell_alloc`, `kvell_free`, no generated glue), built into `core/screens/staticresources/kvellRules.resource` by
 `npm run rules:build`. Source files: `plan/` (the day: `mod.rs` the day's types and `analyse`,
 `prepare.rs` the records narrowed to the date, `times.rs` hours and availability, `locate.rs` where each
@@ -166,7 +166,7 @@ that README's "Deliberate differences" (summarised in section 11 below) and pinn
 **How answers are pinned.**
 
 - **Case files** (`core/engine/rules/cases/*.json`, 31 files): one question per case (`rules` it proves,
-  `ask`, `with`, `answer` or `throws` with exact error words), run by `core/engine/rules/tests/cases.rs`,
+  `ask`, `with`, `answer` or `throws`; an `Error` or refusal's words exact, a `TypeError`'s words may differ), run by `core/engine/rules/tests/cases.rs`,
   `scripts/coverCases.test.js` (through the doorway) and `compare.mjs` (through the WebAssembly build).
   Recorded by `node scripts/coverCases/record.mjs` only for an intended change; review the printed list.
 - **Random comparison** (`core/engine/compare/compare.mjs`, `centers.mjs`, `recorded.json`): 3,000
@@ -179,7 +179,8 @@ that README's "Deliberate differences" (summarised in section 11 below) and pinn
   and never negative; beyond never more than worked; time out never more than the usual day; a plain
   day equals the usual day; time off added never adds worked time; record order and ids change
   nothing; a break is lost only to a cover or a meeting, with its minutes and what took it (T4, D230).
-  For R1: the same plan asked again or in another order; someone out all day is in no room.
+  For R1: the same plan asked again or in another order; someone out all day is in no room. For R46:
+  everyone's usual hours asked at once match each asked alone.
 - **Deliberate-difference tests:** `core/engine/rules/tests/deliberate.rs` and unit tests named in the
   cases README.
 
@@ -310,7 +311,7 @@ Only decisions the repository itself cites, with the reason as it states it. The
 | D187 | "Could go in" from 15 minutes of a gap | R41 (`cover.rs`) |
 | D202 | Public trial site keeping nothing | `cloudflare/skills/README.md` |
 | D229 | Engine idiomatic Rust inside, JavaScript compatibility at the edges | `CLAUDE.md` |
-| D230 | Lost breaks to covers and meetings, named by what took them | Export must say what happened to a break (T4) |
+| D230 | Lost breaks to covers and meetings, named by what took them (T4); an optional employee number and a same-name warning on Hours (T3) | Export must say what happened to a break; two people with one name must be told apart |
 
 Technical choices recorded for review (in `docs/data.md` and `docs/rules.md`): Time fields have no time
 zone; words are one JSON field; rooms and teachers are deactivated, never deleted; a cover is removed and
@@ -332,7 +333,7 @@ Commands (`package.json`):
 | `npm test` / `npx sfdx-lwc-jest -- --maxWorkers=2` | Jest, always with limited workers |
 | `npm run rules:build` | `cargo build -j 2 -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked` in `core/engine`, copied to `core/screens/staticresources/kvellRules.resource`; commit it |
 | `npm run door:build` | Same for `kvell-door-wasm`, copied to `core/door/kvellDoor.wasm`; commit it |
-| `npm run preview:build` | The preview (`core/preview`), served on port 5310 by the `kvell-preview` launch setting |
+| `npm run preview:build` | The preview (`core/preview`), served on port 5310 (`python3 -m http.server 5310 --directory core/preview`, as `skills/design/visual-design/SKILL.md` says) |
 | `npm run windows:build` / `windows`; `cloudflare:build` / `cloudflare:dev`; `trial:build` / `trial:dev` | Build and run Kvell on one computer, on Cloudflare locally (wrangler), and the trial site |
 | `npm run build:all` | preview + windows + cloudflare |
 | `npm run bench` | Engine benchmarks (section 12) |
@@ -362,7 +363,8 @@ choices:** `skills/deliver/build-to-order`. **A change across parts:** `skills/c
 **CI** (`.github/workflows/ci.yml`, required on a pull request's latest commit):
 
 - *Lint, tests and build:* lint, types, Jest with coverage (`--maxWorkers=2`), Node tests for Windows,
-  Cloudflare, the trial, connector hooks, browser tools and `same-code`, then `build:all`.
+  Cloudflare, the trial, connector hooks, browser tools and `same-code`, the benchmark with its ratio
+  guard (`npm run -s bench`, T6), then `build:all`.
 - *Rust engine:* `cargo fmt --check`, `clippy -D warnings` (native and wasm32), `cargo test --workspace`,
   the Wasm builds compared byte-for-byte with the committed `kvellRules.resource` and `kvellDoor.wasm`,
   `core/engine/wasm/engine.test.mjs`, `core/door/rustDoor.test.mjs`, `compare.mjs --seeds 1,2,3
@@ -371,7 +373,7 @@ choices:** `skills/deliver/build-to-order`. **A change across parts:** `skills/c
   pictures; a failed run keeps its pictures for a week.
 
 The Salesforce dry run is not in CI; it is run against the org from a builder's machine. `.mac-checks`
-lists the first two jobs' commands for trying them locally. Merge only when every check passed and an
+lists most of the first two jobs' commands for trying them locally. Merge only when every check passed and an
 independent review is done (`CLAUDE.md`).
 
 ---
@@ -452,7 +454,7 @@ DATA statements, for example DATA-51, DATA-52):
   times, usual blocks, absences, teachers and rooms, then a date-free part of preparing a day) and the
   traps where a typed version would change answers. Each is its own change behind the same checks.
 
-**Remaining risks the tickets record:**
+**Remaining risks the tickets record (a selection; each ticket lists its own):**
 
 - The benchmark runs in Jest's jsdom on Node; a center's browser differs by a constant factor (T1).
 - Kvell's own spreadsheet reader reads an `[h]:mm` cell as a time of day, so a total past 24 hours would
@@ -487,17 +489,19 @@ cover) is "later (server)" (`docs/rules.md`).
 `npm run -s bench` (`scripts/engineering/bench.js`, centers in `scripts/engineering/centers.js`) times
 the rules on three made-up centers (6 rooms / 14 people, 30 / 95, 60 / 140; each December day 3 people
 out), middle of three runs, cold (new data set) and warm (asked again). Run it on a quiet machine.
-Results (`docs/engineering/benchmarks.md`, milliseconds, Node 26 in Jest's page):
+Results (`docs/engineering/benchmarks.md`, milliseconds, measured under Node 26 in Jest's page; the
+repository pins Node 22 for the case files):
 
 | Measure (large center, cold) | T1 baseline | After T8 |
 |---|---|---|
-| Hours for a 31-day pay period | 548 | about 205 |
+| Hours for a 31-day pay period | 548 | about 215 |
 | Every teacher's usual hours on a day | 237 | about 3.5 |
 
 Small and medium centers, warm times and the day plan are in `benchmarks.md`. The rules' WebAssembly
 was 434,757 bytes at T1 and is about 441,000 after T8. Peak memory of the whole benchmark run, Jest
 included, is about 270 MB (`/usr/bin/time -l npm run -s bench`). GitHub runs the benchmark on every pull
-request and fails it when hours or usual hours grow many times slower than their yardsticks (T6).
+request and fails it when a pay period's hours take more than 1.4 times planning the same 31 days, or
+everyone's usual hours more than 10 times one usual day (T6).
 
 ---
 
