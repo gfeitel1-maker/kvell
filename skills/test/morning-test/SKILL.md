@@ -27,7 +27,7 @@ saved anywhere; the preview forgets every change on reload.
    ```
    PORT=5310 DEBUG_PORT=9335 node skills/test/morning-test/morning.mjs .shots/morning/link-1440 1440 900
    ```
-   - `CENTERS=demo,small` runs some centers only (default: demo, small, split, large, messy).
+   - `CENTERS=demo,split` runs some centers only (default: demo, split, large, messy).
      `cycle` and `locations` can be named too; `locations` plays the morning in the first location the preview opens on.
    - `ROUTE=today` goes from Time off to This week's rooms short instead of the link Time off offers after Save; a room chosen there opens its pop-up over This week, which closes after one cover (SHOW-70).
    - `AX=1` also writes, per screenshot, what a screen reader is told and anything cut off; a line

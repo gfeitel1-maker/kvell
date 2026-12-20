@@ -265,8 +265,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - **Saving / saved:** editors save themselves when left, with no Save button (D108, SHOW-134); where there is a button, saving disables only that one. Saved is a brief status line that is announced to screen readers.
 - **Stress tests:**
   - 40-character room and teacher names
-  - 30 rooms
-  - 95 teachers
+  - 30 rooms and 95 teachers (the preview's `?center=thirty-rooms`, a test fixture; the demo center has 10 rooms)
   - text 30% longer (a center's renamed words, D48)
   - 200% zoom
 

@@ -260,7 +260,7 @@ try {
         await send('Emulation.setEmulatedMedia', { media: 'screen', features: motion });
         await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
         await send('Emulation.setTouchEmulationEnabled', { enabled: false });
-        await send('Page.navigate', { url: `${base}?today=${DAY}` });
+        await send('Page.navigate', { url: `${base}?today=${DAY}${print.center ? `&center=${print.center}` : ''}` });
         const loaded = await js(`for (let i = 0; i < 100 && !deep(document, 'c-kvell-nav').length; i++) await wait(100); return deep(document, 'c-kvell-nav').length > 0;`);
         if (!loaded) throw new Error(`${where}: the preview didn't load`);
         await sleep(800);
