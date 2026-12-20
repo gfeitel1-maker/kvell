@@ -522,6 +522,14 @@ describe('opening a Kvell file', () => {
         expect(back.counts).toEqual(file.counts);
     });
 
+    // D255: the preview places its centers from the day it shows, so a Kvell file made there (Setup's Back up) holds those days.
+    test.each(['demo', 'cycle'])('DATA-60 FILE-6 the %s example center placed from another day (a Thursday) goes into a file and arrives whole', async (key) => {
+        const { file } = await saved(exampleCenter(key, '2027-01-14'));
+        const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
+        clean(answer.report);
+        expect(answer.report.counts).toEqual(file.counts);
+    });
+
     test.each(['demo', 'split', 'large'])('FILE-6 the %s example center arrives whole', async (key) => {
         const { file } = await saved(exampleCenter(key));
         const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
