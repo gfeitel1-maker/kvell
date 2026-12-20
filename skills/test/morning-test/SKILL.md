@@ -28,8 +28,8 @@ saved anywhere; the preview forgets every change on reload.
    PORT=5310 DEBUG_PORT=9335 node skills/test/morning-test/morning.mjs .shots/morning/link-1440 1440 900
    ```
    - `CENTERS=demo,small` runs some centers only (default: demo, small, split, large, messy).
-     `cycle` and `locations` run too; `locations` plays the morning in the first location the preview opens on.
-   - `ROUTE=today` goes from Time off to Today's striped room squares instead of the link Time off offers after Save.
+     `cycle` and `locations` can be named too; `locations` plays the morning in the first location the preview opens on.
+   - `ROUTE=today` goes from Time off to This week's striped room squares instead of the link Time off offers after Save.
    - `AX=1` also writes, per screenshot, what a screen reader is told and anything cut off; a line
      `CUT OFF on …` is a defect.
    - Run it again at `1024 768`: narrower windows change the panels.
@@ -45,8 +45,8 @@ For each center it opens `?center=<key>` fresh and:
 1. **Picks who calls in sick.** Scenario setup, not counted: the teacher working in a room today whose
    whole-day absence leaves the most rooms short, worked out with the coverage rules
    (`planDay`, asked of the rules as every part ships them, `kvellRules.resource`).
-2. **Records the absence** as the admin would after the call: Time off, Absences, Record
-   absence, types the name until the teacher is among five matches, chooses them, picks Sick, Save.
+2. **Records the absence** as the admin would after the call: Time off, the Absences tab, then
+   Record absence in the top bar (D218), types the name until the teacher is among five matches, chooses them, picks Sick, Save.
 3. **Covers every short room.** It follows the way on the screen offers (the link after Save, then
    "Next room under" on the board). The room's pop-up stays open after each cover and moves on to the
    room's next short time (D191); once the room has none, it presses Close and takes "Next room under". In the room's pop-up, Search shows nobody until something is
@@ -65,7 +65,7 @@ For each center it opens `?center=<key>` fresh and:
    (D200).
 4. **Reviews and sends every drafted message** in To send: opens each one, uses Kvell's text when the
    day changed after an edit, then Send, or Copy the text and Mark as sent when it can't be emailed.
-5. **Prints the daily plan** from Today (the print dialog is stubbed) and saves what would print as
+5. **Prints the daily plan** from This week (the print dialog is stubbed) and saves what would print as
    `daily-plan.pdf`, counting its pages.
 
 At the end it checks with the coverage rules that no room is short. A center that isn't fully

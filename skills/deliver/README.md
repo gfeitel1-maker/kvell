@@ -2,7 +2,8 @@
 
 ## What goes here
 
-Putting together what a center picked from [the menu](../../MENU.md) and handing it over. How each
+Putting together what a center picked from [the menu](../../MENU.md) and handing it over, and putting
+main live on the builders' own places once a change merges. How each
 piece is built is in its part's own skills; this section strings them together. Changing what Kvell
 does is [change](../change/README.md); moving a center's data is [move](../move/README.md).
 
@@ -23,3 +24,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | Skill | Use it to |
 |---|---|
 | [build-to-order](build-to-order/SKILL.md) | Build and hand over the Kvell a center picked from the menu |
+| [deploy-main](deploy-main/SKILL.md) | Merge a pull request, then put main live on the builders' own org, Cloudflare app and trial site |

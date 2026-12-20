@@ -22,7 +22,7 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
    `--persist-to` it keeps the center in `cloudflare/.wrangler/`.
 4. **Open it** at `http://localhost:8787`, and give it a made-up center: it opens on the first setup's box; choose the preview's example
    spreadsheet (`core/preview/examples/maple-street-center.xlsx`) or "Start by hand" and work through the four cards, or "Open a Kvell file" with a test center's file (never a real center's).
-5. **Try the change.** After a change to the doorway to the rules or the frame, first open Today,
+5. **Try the change.** After a change to the doorway to the rules or the frame, first open This week,
    Coverage (a day with someone out) and Assign cover with the browser's console open: each must draw,
    with no error there (`skills/change/update-every-part` step 5). Saving is real, in the folder from step 3. Email isn't sent; a message fails,
    saying to copy it (CLOUD-5).

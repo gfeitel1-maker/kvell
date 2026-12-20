@@ -53,8 +53,8 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
    in the org with `salesforce/skills/deploy-to-org`.
 6. **Keep the wiki in step.** A change in behaviour also updates the builders' wiki (`wiki/product/spec.md`, beside the kvell folder) in the
    same piece of work (an agent whose brief limits its files says so in its report, and the
-   coordinator updates the spec before merging), and a decision of Greg's goes in its
-   `decisions.md`.
+   coordinator updates the spec before merging), and a decision of the project's owner goes
+   in its `decisions.md`.
 
 **Coordinators of parallel work:** every brief that may add protocol statements, fix rounds
 included, names its own reserved range of numbers. Twice a round of parallel fixers without ranges

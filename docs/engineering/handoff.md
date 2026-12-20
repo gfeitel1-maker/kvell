@@ -98,7 +98,7 @@ The objects as built in Salesforce are in `docs/data.md` (first table); the rule
 | `center` / `Kvell_Center__c` | A **location** (D119): hours, open weekdays, time zone, the center's words (one JSON field), absence reasons, message channels, special days, cycle weeks and week marks, form settings. Every other record belongs to exactly one location (DATA-40) |
 | `ageGroups` / `Kvell_Age_Group__c` | Children per teacher, and at nap time |
 | `rooms` / `Kvell_Room__c` (+ `Kvell_Room_Age_Group__c`) | Display order, active, set child count, nap window, own hours (R24), one or more age groups (strictest wins, R9) |
-| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel. T3 adds an optional employee number, typed in by the center (see `docs/engineering/tickets.md`) |
+| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel, and an optional employee number typed in by the center (`Employee_Number__c`, DATA-57, D230, T3) |
 | `usualBlocks` / `Kvell_Usual_Block__c` | A teacher's usual schedule: kind (room, break, planning, onShift, available), weekday, times, effective dates, repeats (weekly or chosen dates), weeks of the cycle |
 | `absences` / `Kvell_Absence__c` | Date, optional start and end (both blank = whole day), reason (private, shown only in Time off, D25) |
 | `covers` / `Kvell_Cover__c` | A teacher placed in a room or a special program (exactly one) for a stretch; `standsInFor` for a whole-day stand-in (R38, R40) |
@@ -211,7 +211,7 @@ before touching the part.
 `docs/protocol/history.md`): all or nothing, recorded in history in the same save (R16, D41), undone one
 step at a time (R15), and never written over a change another admin made unseen (the `seen` check, D93).
 The door answers `{ ok: true, entryId, ids, said?, touched? }` or
-`{ ok: false, kind: 'refused' | 'changed', message }`.
+`{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` and its support code on Salesforce only).
 
 **The door's contract** is written down in one place: `docs/engineering/door-contract.md` (who keeps
 records where, the change and answer shapes, every step kind, what the shared table can't express
@@ -349,7 +349,8 @@ in `.nvmrc` (22.23.5); the recorders refuse any other Node, because name order d
 **Salesforce:** `salesforce/skills/deploy-to-org` (package folders in `sfdx-project.json`:
 `salesforce/force-app`, `core/screens`, `core/door/cases`; API 62.0). Always name the org
 (`--target-org <alias>`); never the CLI default. Steps: log in; dry run
-(`sf project deploy start --target-org <alias> --dry-run --test-level RunLocalTests --wait 20`); deploy;
+(`sf project deploy start --target-org <alias> --dry-run --test-level RunLocalTests --async`, read
+with `sf project deploy report` at most every 5 minutes); deploy;
 run the Apex tests on their own; assign `Kvell_Admin` (and `Kvell_Overseer`); email address set up by a
 person; link-key backfill; open the real screens; the time-off form only on the owner's yes. Older orgs
 may first need `private-locations` or `add-locations`; `load-demo-center` fills an empty org. A pull
@@ -358,7 +359,8 @@ batch, the `same-code.mjs` "Comments only." output) (`CLAUDE.md`).
 
 **Windows:** `windows/skills/build-windows-program` (Kvell.exe), `run-kvell-here`. **Cloudflare:**
 `cloudflare/skills/put-kvell-on-cloudflare`, `run-kvell-cloud-here`, `put-trial-online`. **A center's
-choices:** `skills/deliver/build-to-order`. **A change across parts:** `skills/change/update-every-part`.
+choices:** `skills/deliver/build-to-order`. **Merging, then putting main live on the builders' own
+org, Cloudflare app and trial:** `skills/deliver/deploy-main`. **A change across parts:** `skills/change/update-every-part`.
 
 **CI** (`.github/workflows/ci.yml`, required on a pull request's latest commit):
 
@@ -450,6 +452,8 @@ DATA statements, for example DATA-51, DATA-52):
   typed step; T8 usual hours from one question and faster hours for payroll; T9 the day planner split
   into `core/engine/rules/src/plan/`; T10 the door's contract (`docs/engineering/door-contract.md`) and
   thirteen shared cases; T11 this page.
+- **Paused after T11** (D231): `tickets.md`, "Paused 2026-12-20; what's next", lists the remaining
+  tickets in order and the two waiting for a decision.
 - **The typed engine is a plan, not done.** `rust-audit.md` sets out the next steps in order (typed
   times, usual blocks, absences, teachers and rooms, then a date-free part of preparing a day) and the
   traps where a typed version would change answers. Each is its own change behind the same checks.

@@ -1,7 +1,7 @@
 # Data: the Salesforce objects
 
 Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The spec's data section
-(`../wiki/product/spec.md`, section 3) is the source; this page records how it was built.
+(`wiki/product/spec.md` in the builders' vault beside the kvell folder, section 3) is the source; this page records how it was built.
 
 | Object | Holds | Parent |
 |---|---|---|
@@ -9,13 +9,14 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | Location |
 | `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |
-| `Kvell_Daily_Count__c` | A room's count for one date, and its source | Room |
+| `Kvell_Daily_Count__c` | A room's count for one date, and its source. Retired: never read (R26, D92); kept so nothing held is lost | Room |
 | `Kvell_Teacher__c` | Role, qualified as lead, active, email, mobile, employee number, preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates, weeks of the cycle (`Weeks__c`, such as `1,3`; blank is every week; D197, R45) | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
 | `Kvell_Day_Change__c` | A break or planning time changed for one day only (D195, R43, DATA-48), or a person's hours set for one day (D203, R46, DATA-51): date, kind (break, planning or hours), the switch's key joining a shift switch's people, the usual start and end of the block it changes (blank for one added for that day), and its start and end that day (blank when skipped) | Teacher |
 | `Kvell_Meeting__c` | One person in a meeting (D195, R44, DATA-49): its name, a key the meeting's people share, how it repeats (every week on a weekday, in certain weeks of the cycle (DATA-52), or on chosen dates), its start and end, and when it takes effect and ends. Master-detail to the teacher |
+| `Kvell_Override__c` | A room marked fine for a time on one date (R20): room, date, start, end, note | Room |
 | `Kvell_Special_Day__c` | Date, closed all day, opens, closes, the school-calendar event it came from (D158), and whether it takes no new time off (`No_New_Time_Off__c`, R47, DATA-53) | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
@@ -42,7 +43,7 @@ keep the same limits.
   kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile and employee number: 40 each. A
   teacher's email: an email address of at most 80. A request's sender, a message's subject and result,
   message wording's subject, a room marked fine's note, a special day's calendar mark and a calendar
-  event's key: 255. A calendar event's two fingerprints: 20. Long text (a request's text, a message's
+  event's key: 255. A meeting's key and a day change's switch key: 40. A calendar event's two fingerprints: 20. Long text (a request's text, a message's
   text, Kvell's text and day as it was, message wording's text): 32,768.
 - **Lists, joined as saved (one character between each):** the center's finished setup items: 255;
   message wording's own fields: 1,000; the center's absence reasons, skipped dates and a block's chosen
@@ -55,8 +56,8 @@ keep the same limits.
   channel (email, outlook, vonage, teams, copy), and a message's only email or copy; a request's source
   (email, paste, upload, form, teacherEmail) and status (new, accepted, setAside, replaced, notApproved); a usual block's kind
   (room, break, planning, onShift, available) and repeat (weekly, dates, and every2 to every4, kept
-  only as no longer used); a day change's kind (break, planning); a message's status (draft, sent, failed, discarded) and kind (new, update,
-  written); message wording's kind (change, update, back, own). Weekdays are 1 to 7.
+  only as no longer used); a day change's kind (break, planning, hours); a message's status (draft, sent, failed, discarded) and kind (new, update,
+  written, room, timeOff); message wording's kind (change, update, back, room, own, approved, notApproved). Weekdays are 1 to 7.
 - **Times** "HH:MM" within the day; **dates** real dates, "YYYY-MM-DD"; a message's sent time a date
   and time as Salesforce sends one ("2026-12-07T10:00:00.000+0000", or ending in Z), its offset at most
   14 hours either way.
@@ -165,14 +166,14 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
   none. Written messages are kind Written, which Kvell never redrafts or discards. Messages are never
   deleted, so writing them isn't offered to Undo; Don't send takes one back.
 - **Required:** the center's time zone, open weekdays and hours; each room's child count.
-- **Not prevented at the data level yet:** two daily counts for one room and date, the same age
-  group linked to a room twice. The screens will prevent these.
-  If they happen anyway, the rules use the first by id and show the repeat as a problem (R12).
+- **Not prevented at the data level yet:** the same age group linked to a room twice. If it
+  happens, the rules count it once and show the repeat as a problem (R12).
 - **Absence reason is text**, chosen in Kvell from the center's list, so a center can change its
   list without a Salesforce change.
-- **Nothing to deploy to yet (D19).** `salesforce/metadata.test.js` checks what can be checked
-  locally: well-formed files, names, relationships, validation rules naming real fields, and the
-  admin permission set. Deploy errors only an org can find are **not yet checked**.
+- **Checked locally first (D19).** `salesforce/metadata.test.js` checks what can be checked
+  without an org: well-formed files, names, relationships, validation rules naming real fields, and
+  the admin permission set. Deploy errors only an org can find are caught by the dry run
+  (`salesforce/skills/deploy-to-org`, step 2).
 
 ## From records to the rules
 
@@ -211,7 +212,7 @@ table of cases (`core/door/cases/staticresources/KvellDoorCases.json`, run again
 
 ## Rules input
 
-What `planDay` and `coverOptions` take, whoever builds it. Times are "HH:MM" in the center's own
+What `planDay` and the rules' other questions take, whoever builds it. Times are "HH:MM" in the center's own
 wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 
 | Key | Each record |
@@ -219,7 +220,6 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, noNewTimeOff, openTime, closeTime, repeatUntil, skippedDates, fromCalendar, roomIds }` (`noNewTimeOff`: no new time off that day, R47) (`fromCalendar`: the mark of the school-calendar event the day was added from, null when added by hand; not read by the rules, D158), `leadRequired` (true turns on the lead check, R13a; off by default, D74; Kvell has no setting for it, D135), `setupDone` (list): the first setup's items marked done, by key (SETUP-181; not read by the rules; for the screens), `channels` (list) and `defaultChannel`: how the center sends messages, and the one used when a teacher's own isn't set up (D29, R19; not read by the rules; for messages), `cycleWeeks`: how many weeks the usual schedules repeat over, 1 to 8 (1 when blank, every week), and `weekMarks` (list of `{ date, week }`, or one text `date:week,…`): the weeks numbered on the calendar (D197, R45), `kvellEmail`: Kvell's own email address (`Kvell_Email__c`), where admins forward a teacher's email; text, or nothing when blank, and written as null when emptied (ACCESS-36, LEAVE-61; not read by the rules; for the screens), `draftsOff`: true when the center has turned off drafting messages about changes (`Drafts_Off__c`; false unless ticked; D185, MSG-61; not read by the rules; for messages), `tellRoom`: true when a cover also drafts a message to the room's other teachers (`Tell_Room__c`; false unless ticked; D198, MSG-500; not read by the rules; for messages), `noticeHours` (null for none), `formWords` (not read by the rules; the form's) and `noteRoomOut` (false unless ticked): the teacher form's rules and Time off's room note (R47, DATA-53), `centerContact` (null for none) and `tellTeacher` (false unless ticked): telling the teacher (D199, MSG-66, DATA-54; not read by the rules), `teachersEmail` (false unless ticked; LEAVE-82, not read by the rules), `formOff` (false unless turned off; FORM-24, not read by the rules), `payrollHours`, `payPeriod` (`weekly` / `twoWeeks` / `twiceMonthly` / `monthly`, weekly when blank), `payPeriodFrom` and `breaksInTotals`: hours for payroll (D199, SETUP-500; not read by the rules; for Time off's Hours, which asks the rules `dayHours`, R60) |
 | `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
 | `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
-| `dailyCounts` | `{ id, roomId, date, count, source }` |
 | `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float' / 'substitute' / 'admin', active }`; `qualifiedLead`: qualified as lead, apart from the role (`Qualified_As_Lead__c`, D74, TEACH-1; not read by the rules; for the screens); `email` and `mobile`: how the teacher is reached (not read by the rules; for messages); `employeeNumber`: the center's own employee or payroll number (`Employee_Number__c`, D230, DATA-57; not read by the rules; for the hours for payroll export); `preferredChannel`: the channel the teacher's messages go by (D29, R19; not read by the rules; for messages) |
 | `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift' / 'available', roomId, weekday (null on chosen dates), start, end, effectiveFrom, effectiveUntil, repeats: 'weekly' / 'dates', dates, weeks }` (R36, R37; `weeks`: the weeks of the center's cycle a weekly block is in, a list or one text "1,3", none for every week, R45; a block saved under D154 may still read 'every2' / 'every3' / 'every4', which never applies, DATA-46) |
 | `absences` | `{ id, teacherId, date, start, end, reason, requestId }` (both times blank = whole day; the rules never read the reason; `requestId`: the request whose Accept recorded it, LEAVE-27, not read by the rules) |
@@ -227,11 +227,12 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `dayChanges` | `{ id, teacherId, date, kind: 'break' / 'planning' / 'hours', switchKey, usualStart, usualEnd, start, end }`: a break or planning time changed for one day only (R43): usual times and new times move or resize the usual block with those times, usual times alone skip it, new times alone add one for that day; of kind `hours` (R46), a person's hours that day, usual and new, the people of one shift switch sharing `switchKey` |
 | `meetings` | `{ id, teacherId, name, key, repeats: 'weekly' / 'dates', weekday, dates, weeks, start, end, effectiveFrom, effectiveUntil }`: one person in a meeting (R44); a meeting's people share its `key`; a weekly one's `weeks` are the weeks of the cycle it is in (R45, none: every week) |
 | `programs` | `{ id, name, active, roomId, place, start, end, ageGroupId, childCount, staffNeeded }`: a special program (D106); either `ageGroupId` with `childCount`, or `staffNeeded` (R28); a blank count is null (Windows' in-memory door still keeps `''`, D177) |
+| `overrides` | `{ id, roomId, date, start, end, note, by, byId, at }`: rooms marked fine for a time (R20); `by` (who marked it, by first name), `byId` and `at` (when) are not read by the rules, for the screens |
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
 | `requests` | `{ id, teacherId, source, kind, reason, status, text, from, startDate, endDate, start, end, checked, replacesId, separate, added }`: time-off requests (D65; not read by the rules; for Time off). `reason` is the center's own, as it is (DATA-28); both times blank = whole day; `replacesId`: the earlier request it changes (LEAVE-27) |
 | `messages` | `{ id, teacherId, date, subject, body, kvellText, before, status, channel, kind, edited, editedBy, editedByName, changedSinceEdit, sentAt, sentBy, result }`: messages to teachers (R18), drafts and those sent or failed lately (not read by the rules; for To send and Assign cover's "ready to send"); `date` is null for one the admin wrote about no day (MSG-49) |
-| `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'room' / 'own', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
+| `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'room' / 'own' / 'approved' / 'notApproved', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
 | `calendarEvents` | `{ id, name, key, first, last, eventPrint, datesPrint }`: the events of the school's calendar a file added days for, one per event per school year (not read by the rules; for the calendar file, SETUP-155) |
 
 A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped

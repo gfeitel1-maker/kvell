@@ -65,13 +65,15 @@ it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `
   Salesforce, by name and in its shapes, without Salesforce (DESK-6); a new backend answers the same
   calls. Kvell on one computer and on Cloudflare run the screens unchanged that way.
 - **Reading and saving:** `core/door/memoryDoor.js` shows all of it in JavaScript, and is the one to
-  follow; on one computer and on Cloudflare it is the door itself, saved to SQLite after each change
+  follow; on one computer it is the door itself, and Cloudflare runs the same door in Rust
+  (`core/door/rustDoor.js` over `core/door/kvellDoor.wasm`). Both save to SQLite after each change
   (`core/door/kept.js`, used by `windows/store.mjs` and `cloudflare/place.js`).
   `core/door/cases/staticresources/KvellDoorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.
 - **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` (Apex, in
-  `salesforce/force-app/main/default/classes/`) take in time-off requests. A move
+  `salesforce/force-app/main/default/classes/`) take in time-off requests; on Cloudflare the form is the
+  record keeper's (`core/engine/door/src/form.rs`). A move
   without them is fine if the person agrees: they paste requests in instead.
 - **Sign-in, and who may see what:** `docs/protocol/access.md`. Salesforce does much of this
   today, so it is the part most easily lost. Nothing may be reachable without signing in but the

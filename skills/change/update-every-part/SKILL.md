@@ -19,16 +19,15 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - A screen calling Salesforce in a new or changed way: Apex in `salesforce/force-app/main/default/classes/`,
      and `core/door/host.js`, which answers those calls on one computer and on Cloudflare. A test fails
      until the host answers every call the frame makes.
-   - A change to what is saved: `KvellDoor` (Apex) and `core/door/memoryDoor.js` together. A change to
-     one is a change to both. Both answer every case in `core/door/cases/staticresources/KvellDoorCases.json`
+   - A change to what is saved: `KvellDoor` (Apex), `core/door/memoryDoor.js` and the Rust keeper
+     (`core/engine/door`) together. A change to one is a change to all three. Both answer every case in `core/door/cases/staticresources/KvellDoorCases.json`
      (`KvellDoorCasesTest` in Apex, `scripts/memoryDoor.test.js` in Jest): a new behaviour of the door is a new case there.
      Each case also needs its own `@IsTest` method in `KvellDoorCasesTest` (`caseNN` playing case NN - 1), and the
      count it asserts is kept equal to the number of cases, when a case is added or removed;
      `salesforce/doorCases.test.js` fails until both match. The table's `fieldCases` (DATA-47) work the same
-     way with `fieldNN` methods playing field case NN - 1. While step 4 of the Rust plan builds it (D177),
-     the keeper in Rust (`core/engine/door`, which Kvell on Cloudflare runs from `core/door/kvellDoor.wasm`:
-     rebuild it with `npm run door:build` and commit it) answers the same cases (`core/engine/door/tests/cases.rs`, whose
-     pending list only shrinks) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
+     way with `fieldNN` methods playing field case NN - 1. The keeper in Rust (D177; `core/engine/door`, which Kvell on Cloudflare runs from `core/door/kvellDoor.wasm`:
+     rebuild it with `npm run door:build` and commit it) answers the same cases (`core/engine/door/tests/cases.rs`, its
+     pending list empty and held at 0) and keeps exactly what `memoryDoor` keeps (`core/engine/door/tests/saved*.json`,
      written by `scripts/doorSaved.test.js`), and the twin run (`core/door/compare/twin.mjs`) gives both
      the same random calls from fixed seeds: a change to `memoryDoor` reaches it too.
    - A new kind of record or field: `salesforce/force-app/main/default/objects/`, the Kvell Admin
@@ -42,8 +41,9 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    merge (D168, `.github/workflows/ci.yml`) on every commit. Every job must pass on the latest commit:
    - "Lint, tests and build": `npm run lint`, the type check (`npm run -s types`: the screens' types,
      [type-a-screen](../type-a-screen/SKILL.md)), the full Jest suite with its coverage minimums (the
-     screens, the rules, the door, Salesforce's files, the skills and the menu), the Node tests of one
-     computer, Cloudflare and the AI connector, and `npm run -s build:all` (step 3 again).
+     screens, the rules, the door, Salesforce's files, the skills and the menu), the benchmark with its
+     ratio guard (`npm run -s bench`), the Node tests of one computer, Cloudflare, the trial site, the AI
+     connector, the browser tools and same-code, and `npm run -s build:all` (step 3 again).
    - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error, for this computer and for
      WebAssembly), `cargo test` (every rules' case) and the WebAssembly build in `core/engine`, then
      `node --no-warnings --test core/engine/wasm/engine.test.mjs` and
@@ -68,7 +68,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
 5. **Open the real screens** when the change touches the doorway to the rules (`core/screens/lwc/kvellRules`,
    `kvellEngine`), the frame every part opens in (`kvellSalesforceApp`), or how a part loads them. The
    tests and the preview can't see a page that loads the rules over the network: a blank first page
-   in all three parts once passed every check. In each, open Kvell, then Today, Coverage (a day with
+   in all three parts once passed every check. In each, open Kvell, then This week, Coverage (a day with
    someone out) and Assign cover, and read the browser's console for errors:
    - one computer: [run-kvell-here](../../../windows/skills/run-kvell-here/SKILL.md);
    - Cloudflare, locally: [run-kvell-cloud-here](../../../cloudflare/skills/run-kvell-cloud-here/SKILL.md);

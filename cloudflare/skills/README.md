@@ -28,7 +28,9 @@ keeps too: download a Kvell file first.
 `kvell-try`, on the builders' own account, to anyone with the link (D202). It runs wholly in the
 visitor's browser and keeps nothing; a reload starts the example center again (CLOUD-580 to
 CLOUD-582). Put online by [put-trial-online](put-trial-online/SKILL.md). Checked on this Mac with
-Cloudflare's local tool (wrangler 4.173.1) on 2026-12-18; not yet online.
+Cloudflare's local tool (wrangler 4.173.1) on 2026-12-18; online on the builders' own account, last
+put there from main on 2026-12-20 (D231). The builders' own app and the trial site are put live by
+[deploy-main](../../skills/deliver/deploy-main/SKILL.md).
 
 ## Signing in, and who sees what
 
@@ -78,8 +80,8 @@ MSG statements about email, API (the AI connector), and everything Salesforce's 
 The teacher form has been tried only on this Mac (run-kvell-cloud-here), never on a real account:
 letting its two addresses past Access is written from Cloudflare's docs and not yet tried.
 It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
-email addresses (Cloudflare's Zero Trust) hasn't been tried, nor putting a newer Kvell over one already
-there. A center with no time zone set is read in UTC. Two admins
+email addresses (Cloudflare's Zero Trust) hasn't been tried. Putting a newer Kvell over one already there has been done once (2026-12-20, the
+builders' own account) but not yet checked by anyone signing in. A center with no time zone set is read in UTC. Two admins
 working at once has been tested with made-up calls, not yet by two people.
 
 ## Skills

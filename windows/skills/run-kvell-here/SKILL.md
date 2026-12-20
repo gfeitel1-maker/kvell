@@ -22,7 +22,7 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 4. **Give it a made-up center.** It opens on the first setup's box: choose the preview's example
    spreadsheet (`core/preview/examples/maple-street-center.xlsx`), "Start by hand", or "Open a Kvell file"
    with one saved from the preview or a test center (never a real center's file).
-5. **Try the change.** After a change to the doorway to the rules or the frame, first open Today,
+5. **Try the change.** After a change to the doorway to the rules or the frame, first open This week,
    Coverage (a day with someone out) and Assign cover with the browser's console open: each must draw,
    with no error there (`skills/change/update-every-part` step 5). Saving is real: every change is in `<folder>/kvell.db`. Email isn't sent; a
    message fails, saying to copy it (DESK-5).
