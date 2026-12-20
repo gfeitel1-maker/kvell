@@ -67,18 +67,27 @@ describe('the example centers', () => {
 });
 
 describe('each center has the unevenness it was made for (D95)', () => {
-    test('small: 6 rooms, 14 teachers, part-timers on mornings three days a week, a float covering lunches', () => {
+    test('small (D273): 10 rooms (three infant rooms, two each of ones, twos and threes, one pre-K), 25 teachers, part-timers on mornings three days a week, floats covering lunches', () => {
         const data = exampleCenter('small');
-        expect([data.rooms.length, data.teachers.length]).toEqual([6, 14]);
+        expect([data.rooms.length, data.teachers.length]).toEqual([10, 25]);
+        const groupOf = (r) => data.ageGroups.find((g) => g.id === r.ageGroupIds[0]).name;
+        const count = {};
+        for (const r of data.rooms) count[groupOf(r)] = (count[groupOf(r)] ?? 0) + 1;
+        expect(count).toEqual({ Infants: 3, Ones: 2, Twos: 2, Threes: 2, 'Pre-K': 1 });
+        // Each age group its own ratio.
+        expect(new Set(data.ageGroups.map((g) => g.childrenPerTeacher)).size).toBe(5);
+        // A lead in every room.
+        const leads = data.teachers.filter((t) => t.role === 'lead');
+        expect(new Set(leads.flatMap((t) => blocksOf(data, t.id).filter((b) => b.kind === 'room').map((b) => b.roomId))).size).toBe(10);
         const threeMornings = data.teachers.filter((t) => {
             const blocks = blocksOf(data, t.id);
             return blocks.length === 3 && blocks.every((b) => b.kind === 'room' && b.end <= '12:30');
         });
         expect(threeMornings.length).toBeGreaterThanOrEqual(2);
         const floats = data.teachers.filter((t) => t.role === 'float');
-        expect(floats).toHaveLength(1);
-        const lunchRooms = blocksOf(data, floats[0].id).filter((b) => b.kind === 'room' && b.start >= '11:00' && b.end <= '13:30');
-        expect(new Set(lunchRooms.map((b) => b.roomId)).size).toBeGreaterThanOrEqual(2);
+        expect(floats).toHaveLength(2);
+        const lunchRooms = floats.flatMap((f) => blocksOf(data, f.id)).filter((b) => b.kind === 'room' && b.start >= '11:00' && b.end <= '13:30');
+        expect(new Set(lunchRooms.map((b) => b.roomId)).size).toBeGreaterThanOrEqual(3);
     });
 
     test('split: split shifts with a gap, a teacher in two rooms in a day, a mixed-age room, a 6:30 opening and a 6:30 PM close', () => {
@@ -175,12 +184,12 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
         for (const date of WEEK.slice(5)) expect(underOn(data, date)).toEqual(key === 'demo' && date === WEEK[5] ? { 'Saturday Family Gym': ['09:00-12:00 x2'] } : {});
     });
 
-    test('small: the Toddlers 2 assistant\'s morning out on the demo day, and Preschool 1 short on Tuesday and Thursday mornings', () => {
+    test('small: the Ones 2 assistant\'s morning out on the demo day, and Pre-K short on Tuesday and Thursday mornings', () => {
         const data = exampleCenter('small');
-        expect(underOn(data, MON)).toEqual({ 'Toddlers 2': ['07:30-12:00 x1'] });
-        expect(underOn(data, TUE)).toEqual({ 'Preschool 1': ['07:30-12:30 x1'] });
+        expect(underOn(data, MON)).toEqual({ 'Ones 2': ['07:30-12:00 x1'] });
+        expect(underOn(data, TUE)).toEqual({ 'Pre-K': ['07:30-12:30 x1'] });
         expect(underOn(data, WED)).toEqual({});
-        expect(underOn(data, THU)).toEqual({ 'Preschool 1': ['07:30-12:30 x1'] });
+        expect(underOn(data, THU)).toEqual({ 'Pre-K': ['07:30-12:30 x1'] });
         expect(underOn(data, FRI)).toEqual({});
         for (const date of WEEK) expect(kindsOn(data, date)).toEqual([]);
     });
