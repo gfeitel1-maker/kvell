@@ -381,6 +381,28 @@ export function clock(time) {
     return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${suffix}`;
 }
 
+/**
+ * A stretch of time written short, as Coverage's Week lists a room's times (D251): "8–9 AM", "8:30–9 AM",
+ * "11 AM–1 PM" (the AM or PM said once when both ends share it, a whole hour without ":00"). '' when
+ * either end isn't a time.
+ * @param {unknown} start
+ * @param {unknown} end
+ * @returns {string}
+ */
+export function clockSpan(start, end) {
+    const a = clock(start);
+    const b = clock(end);
+    if (!a || !b) return '';
+    /** @type {(said: string) => [string, string]} */
+    const parts = (said) => {
+        const [time, suffix] = said.split(' ');
+        return [time.replace(/:00$/, ''), suffix];
+    };
+    const [t1, s1] = parts(a);
+    const [t2, s2] = parts(b);
+    return s1 === s2 ? `${t1}–${t2} ${s2}` : `${t1} ${s1}–${t2} ${s2}`;
+}
+
 // ---------- showing a date ----------
 
 /** @type {(options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat} */

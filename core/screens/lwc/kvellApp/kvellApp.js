@@ -1737,6 +1737,20 @@ export default class KvellApp extends LightningElement {
         }
     }
 
+    /** D253 (SHOW-620): the board's corner "Switch hours" pressed: the day line's switch opens its form. */
+    openSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const line = /** @type {{ openSwitch?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-day-line')));
+        line?.openSwitch?.();
+    }
+
+    /** D253: the switch's form closed, or a switch saved or put back: focus back on the corner's "Switch hours". */
+    focusSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const corner = /** @type {{ focusButton?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-shift-switch[slot="corner"]')));
+        corner?.focusButton?.();
+    }
+
     /**
      * A screen needs the records for other dates (the Time off screen may add `to`, the last day that
      * must be held with it): passed on as asked. The day chosen on the grid stays as it was.

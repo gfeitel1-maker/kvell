@@ -432,7 +432,10 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         const home = q(el, 'c-kvell-home');
         const before = tabbable(el.shadowRoot).map(said);
         expect(tabbable(el.shadowRoot).some((n) => within(n, q(el, '.side')))).toBe(true);
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         const pop = home.shadowRoot.querySelector('[data-panel="person"]');
         const reach = tabbable(el.shadowRoot);
@@ -444,24 +447,30 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
         expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
         // Their week, from the pop-up: the frame around it is back in reach.
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         q(el, 'c-kvell-home').shadowRoot.querySelector('[data-action="teacher"]').click();
         await flush();
         expect([q(el, 'c-kvell-home') === null, q(el, '.side').inert, q(el, '.main').inert]).toEqual([true, false, false]);
     });
 
-    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going to Today\'s title as their mark is gone', async () => {
+    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going back to the Time off count', async () => {
         const el = await render();
         await flush();
         const home = q(el, 'c-kvell-home');
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         el.data = busy({ absences: [] });
         await flush();
         await flush();
         expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
-        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('This week');
+        expect(home.shadowRoot.activeElement?.dataset.count).toBe('timeOff');
     });
 });
 

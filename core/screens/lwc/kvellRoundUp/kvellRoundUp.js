@@ -386,7 +386,7 @@ export function startPlace({ data, today, from = today, now = null }) {
             continue;
         }
         const name = placeName(data, planned.roomId);
-        (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-focus kv-mark-under', label: `${name}: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
+        (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-card kv-focus', label: `${name}, short on coverage: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
     }
     const short = [...rooms, ...programs];
     // Titled for programs on a day only they run, or when only programs are short (SHOW-121).
@@ -416,7 +416,7 @@ export function weekCounts({ data, week, view }) {
     const waiting = view.requestsWaiting;
     return {
         coverage: { number: String(short), words: `${short === 1 ? word(place, words) : plural(place, words)} short this week`, go: 'Coverage', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
-        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week, open ${Word('timeOff', words)}` },
+        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week` },
         messages: { number: String(toSend), words: `${word(toSend === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), label: `${count(view.drafts, 'message', words)} to send${failed}` },
         requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), label: `${count(waiting, 'request', words)} to approve` }
     };
@@ -476,7 +476,6 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             ...roomFacts(/** @type {Counts} */ (counts), words, true),
             `${rows.length} ${word('absent', words)}`
         ];
-        const look = counts ? (markOf(counts, '').trim() || 'kv-mark-ok') : '';
         const isChosen = date === chosen;
         return {
             date,
@@ -489,8 +488,9 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             today: date === today,
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
-            // Its rooms short beside the board's own mark, striped when any is (D62), as each room's square is.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text, mark: i === 0 && look ? `day-look ${look}` : '' })),
+            // D252 (SHOW-641): its numbers in a row in words ("10 under · 0 absent"), with no mark.
+            facts: facts.map((text, i) => ({ key: `f${i}`, text })),
+            line: facts.join(' · '),
             label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
         };
     });
@@ -678,20 +678,9 @@ function specialName(specials) {
 const lines = (texts) => texts.filter(Boolean).map((text, i) => ({ key: `f${i}`, text }));
 
 /**
- * A day's look in the shared marks: striped when a room is under, dashed when one has no lead, else plain.
- * @param {Counts} counts
- * @param {string} heavy
- * @returns {string}
- */
-function markOf(counts, heavy) {
-    if (counts.roomsUnder) return counts.roomsUnder > 2 ? ` kv-mark-under ${heavy}` : ' kv-mark-under';
-    return counts.roomsNoLead ? ' kv-mark-nolead' : '';
-}
-
-/**
  * One day of the week (D58), in words so no legend is needed (D55): how many are out, how many
- * rooms are under (or "Fully staffed"), any with no lead, and a closed or special day's name; the
- * day itself in the shared marks by its problems, as the month marks it.
+ * rooms are under (or "Fully staffed"), any with no lead, and a closed or special day's name; never
+ * striped (D251): a closed day keeps the sunken well. Coverage's Week builds its columns from it (SHOW-211).
  * @param {DateText} date
  * @param {HeldDay} held
  * @param {readonly SpecialDay[] | undefined} special
@@ -723,7 +712,6 @@ function dayTile(date, held, special, today, words, counted) {
         facts = lines([Word('closedDay', words)]);
     } else {
         const counts = counted(plan);
-        className += markOf(counts, 'day_heavy');
         // The same short words as the month ("3 under", U18); the full words are in its label and title.
         facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words, true)]);
         label += `: ${countsLabel(counts, words)}`;
@@ -769,8 +757,8 @@ function countsLabel(counts, words) {
 }
 
 /**
- * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
- * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
+ * One day of the month (D58), in words: how many are out, how many rooms are short ("3 short", never a
+ * stripe, D251), any with no lead, and a special day's name; a closed day on the sunken well. A day with nothing to see is blank.
  * @typedef {{ key: DateText, date: DateText, number: string, today: boolean, className: string, label: string, facts: Line[] }} MonthCell
  * @param {DateText} date
  * @param {HeldDay} held
@@ -799,9 +787,10 @@ function monthCell(date, held, special, today, words, counted) {
         label += `: ${word('closedDay', words)}`;
     } else {
         const counts = counted(plan);
-        className += markOf(counts, 'cell_heavy');
+        // D251: no stripe or outline; a short day says so in words ("3 short"), and a room with no lead too.
         if (counts.teachersAbsent) facts.push(`${counts.teachersAbsent} ${word('absent', words)}`);
-        if (counts.roomsUnder) facts.push(`${counts.roomsUnder} ${word('under', words)}`);
+        if (counts.roomsUnder) facts.push(`${counts.roomsUnder} short`);
+        if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${word('lead', words)}`);
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) {
