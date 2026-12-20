@@ -23,7 +23,8 @@ Run from the kvell folder, one heavy job at a time on a shared computer.
    batch, `same-code.mjs` ending "Comments only." ([type-a-screen](../../change/type-a-screen/SKILL.md), step 6).
 3. **Behind main?** Update the branch by merging main into it (`git merge origin/main`, then push),
    never by rebasing and force-pushing. The new commit needs its checks again: back to step 1.
-4. **Merge on that exact commit:** `gh pr merge <number> --merge --match-head-commit <the head's hash>`.
+4. **Merge on that exact commit:** `gh pr merge <number> --squash --match-head-commit <the head's hash>`,
+   so main holds one commit per pull request.
    Type the hash itself, copied from step 1's answer, never a shell variable; GitHub refuses the merge
    if the branch moved since.
 5. Wait for main's own run of the checks on the merge commit (`gh run list --branch main --limit 3`).
@@ -40,7 +41,9 @@ Only when the merge changed what Salesforce deploys (the folders in `sfdx-projec
    Reading it nonstop once used up the org's daily API limit. Done means `Status: Succeeded`, with the
    components and tests counted; a failure is reported as it stands, never retried blindly.
 3. **Run the Apex tests on their own** ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md),
-   step 3): every test must pass in that separate run too.
+   step 3): `sf apex run test --target-org kvell --test-level RunLocalTests --async`, then
+   `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5 minutes, never a
+   `--wait` that polls. Every test must pass in that separate run too.
 4. **The permission set:** `sf org assign permset --name Kvell_Admin --target-org kvell` (harmless when
    already given), so a new object, field or tab is open to the admin.
 5. **Open the real screens** after a change to the doorway to the rules or the frame (deploy-to-org,

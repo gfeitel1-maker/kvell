@@ -24,7 +24,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
 3. **Deploy.** The same command without `--dry-run`, read the same way, at most every 5 minutes. Then run the Apex tests on their own:
-   `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
+   `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
+   read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
+   minutes, as the deploy. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
    Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
