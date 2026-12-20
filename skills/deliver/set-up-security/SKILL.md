@@ -206,3 +206,25 @@ computer that showed it, someone who left). Each is asked first, as above.
 - **Overseers.** Section 2 again. On Cloudflare the new list replaces the whole old one, so show
   the person the full new list before the yes. On Salesforce, removing someone is the person's step
   in section 2.
+
+## 7. Run the hand checklist [agent reads, person looks]
+
+Some requirements live only in the center's own settings and habits. [checklist.md](checklist.md)
+lists them, one line per setting or habit, for the platforms the center uses (Salesforce, Cloudflare,
+Windows). **Nothing changes in this step**: every command in it is a read, and a fail found here is
+reported, never fixed. Fixing one is sections 2 to 4 above, or the center's own decision, each asked
+first as a separate change.
+
+1. **[agent]** For each line of the center's platforms, run its [agent-read] commands, following
+   this skill's rules 1 to 3 (name the org or account, one job at a time, nothing secret printed).
+   Show the person what came back next to the line's "Should be". A Cloudflare API read needs a
+   read-only token the person made and put in the shell as `CLOUDFLARE_API_TOKEN`; without one, that
+   read becomes the line's [person] check.
+2. **[person]** Walk the person through each [person] check: the screen to open, what to look at,
+   what it should show. They say what they see.
+3. **[agent]** Record each line as **pass**, **fail** (with what was seen) or **not checked** (with
+   why: no access, no token, the form or forwarded mail not turned on). Not checked is never a pass.
+4. **[agent]** Give the person a short report: one row per line (its name, the result, one line of
+   why), then the fails first, each with the section of this skill or the setting that would fix it.
+   The report holds no key, full Kvell email address or token, and goes to the person, not into
+   this repository.
