@@ -210,7 +210,7 @@
                 </c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-teachers>
-                <c-kvell-leave lwc:if={isLeave} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
+                <c-kvell-leave lwc:if={isLeave} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} start-tab={target.startTab} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-leave>
                 <c-kvell-to-send lwc:if={isToSend} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-to-send>

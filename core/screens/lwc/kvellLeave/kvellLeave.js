@@ -122,8 +122,9 @@ const ADDING = 'Adding the request…';
  * with a token (kvellSaveTracker) and is said only once its own answer comes back.
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
- * answer to a change sent with a token, `requestId` (a request to open on Requests) and `teacherId`
- * (a teacher to choose in Record absence).
+ * answer to a change sent with a token, `requestId` (a request to open on Requests), `teacherId`
+ * (a teacher to choose in Record absence), `startTab` ('absences': open on Absences, D237) and `inPopup`
+ * (held in This week's Requests pop-up: the New list only, SHOW-643).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record, token },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
  * order) or { type: 'removeRecord', kind: 'absence', id, token }, each answered through `saved`; `openday`
@@ -703,6 +704,19 @@ export default class KvellLeave extends LightningElement {
         if (!this.form.date && !hasChanges(this.rec.ed)) this.rec = start({ ...this.form, date: value ?? '' });
     }
 
+    /** @type {string | null | undefined} */
+    _startTab;
+    /** D237: This week's Time off count opens on the absences (SHOW-632). */
+    @api
+    get startTab() {
+        return this._startTab;
+    }
+    /** @param {string | null | undefined} value */
+    set startTab(value) {
+        this._startTab = value;
+        if (value === 'absences') Object.assign(this, { section: 'absences', note: null });
+    }
+
     /** A request opened by name from another screen (SHOW-110): chosen under the tab holding it, New for one not held yet (LEAVE-77). */
     @api
     get requestId() {
@@ -751,18 +765,33 @@ export default class KvellLeave extends LightningElement {
 
     // ---------- the switcher (D155) ----------
 
+    /**
+     * D237, SHOW-643: held in Requests' pop-up over This week: only the New list and the request chosen, with the
+     * same actions and rules; no tabs, no Add request and no address to forward to, what is chosen under its list.
+     */
+    @api inPopup = false;
+
+    get showTabs() {
+        return !this.inPopup;
+    }
+
+    get rootClass() {
+        return `screen kv-split kv-enter${this.inPopup ? ' kv-in-popup' : ''}`;
+    }
+
     get isRequests() {
+        if (this.inPopup) return true;
         // Hours chosen and then turned off elsewhere: back to the requests.
         return this.section === 'requests' || (this.section === 'hours' && !this._data?.center?.payrollHours);
     }
 
     get isAbsences() {
-        return this.section === 'absences';
+        return !this.inPopup && this.section === 'absences';
     }
 
     /** LEAVE-500 (D199): hours for payroll, a tab of its own when the center turns them on (SETUP-500). */
     get isHours() {
-        return this.section === 'hours' && Boolean(this._data?.center?.payrollHours);
+        return !this.inPopup && this.section === 'hours' && Boolean(this._data?.center?.payrollHours);
     }
 
     /**
@@ -928,7 +957,7 @@ export default class KvellLeave extends LightningElement {
 
     /** LEAVE-61: under the main buttons, unless Add request (which shows it itself) is open. */
     get sideAddress() {
-        return Boolean(this.kvellEmail) && !this.adding;
+        return Boolean(this.kvellEmail) && !this.adding && !this.inPopup;
     }
 
     /** Copies Kvell's address, to paste as the "To" of a forwarded email (LEAVE-61). */

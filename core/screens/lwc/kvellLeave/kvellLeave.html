@@ -1,7 +1,8 @@
 <template>
-    <section lwc:if={hasData} class="screen kv-split kv-enter" aria-label={screenLabel}>
+    <section lwc:if={hasData} class={rootClass} aria-label={screenLabel}>
         <div class="leave-main kv-main">
             <!-- D155, LEAVE-77: one switcher, New · Set aside · Done · Absences, switching the whole view (U5), in a card head at the top of the middle (D151). -->
+            <template lwc:if={showTabs}>
             <div class="kv-card kv-surface views-card">
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
                     <template for:each={tabs} for:item="t">
@@ -11,6 +12,7 @@
                     </template>
                 </div>
             </div>
+            </template>
 
             <!-- LEAVE-15 (D221): one teacher chosen from the top bar's search: whose lists these are, and the way back to everyone.
                  What it says is in a status line drawn from the start, empty, so its words are said as they arrive. -->

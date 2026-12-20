@@ -141,8 +141,11 @@ export default class KvellToSend extends LightningElement {
         if (value) this.openWrite();
     }
 
+    /** D237: held in Messages' pop-up over This week: the same lists and panel, what is chosen under its list (kv-in-popup). */
+    @api inPopup = false;
+
     get rootClass() {
-        return 'tosend kv-enter';
+        return `tosend kv-enter${this.inPopup ? ' kv-in-popup' : ''}`;
     }
 
     takeWantedMessage() {

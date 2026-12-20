@@ -2,8 +2,8 @@
 
 /*
  * This week, the short start place (D207, D214): pictures and numbers in one column beside the list of
- * screens: the week's days, right under them the chosen day's rooms short (D236), the counts and who is
- * out this week, the time-off requests waiting, then the chosen day's plan in a quiet row.
+ * screens: the week's four counts (D237), the week's days, right under them the chosen day's rooms short
+ * (D236), then the chosen day's plan in a quiet row.
  */
 .home {
     display: grid;
@@ -96,7 +96,7 @@
     margin: 0;
 }
 
-/* SHOW-634, SHOW-632: four tiles across, as the drawing has them: three counts, then who is out. */
+/* D237, SHOW-634, SHOW-632: four tiles across: Coverage, Time off (who is out), Messages and Requests. */
 .tiles {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -240,17 +240,6 @@
     overflow-wrap: anywhere;
 }
 
-/* SHOW-643: the time-off requests waiting: a head, then a row each, as a list card's. */
-.requests {
-    display: grid;
-    overflow: hidden;
-}
-
-.requests-more {
-    justify-self: start;
-    margin: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
-}
-
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
 .start-foot {
     display: flex;
@@ -354,6 +343,22 @@
 
 .popup-body > c-kvell-stand-in-day {
     justify-self: stretch;
+}
+
+/* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body. */
+.popup_list {
+    max-width: calc(48 * var(--kv-space-5));
+}
+
+.popup-list {
+    justify-items: stretch;
+    background: var(--kv-grey);
+}
+
+.popup-head-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
 }
 
 /* 900px and narrower: two tiles across, and the pop-up fills the screen (D192). */
