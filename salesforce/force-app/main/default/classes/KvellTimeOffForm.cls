@@ -40,6 +40,10 @@ public with sharing class KvellTimeOffForm {
 
     /** FORM-25 (D241): the shortest a link's key may be, and its shape; any other key opens nothing. */
     @TestVisible private static final Integer KEY_MIN = 32;
+    /** FORM-25: what the support log says when two locations share a form key, and how often at most. */
+    @TestVisible private static final String SHARED_WHERE = 'Teacher form link';
+    @TestVisible private static final String SHARED_KEY = 'Two locations share this form key, so it opens neither. Give each location its own key in Setup, Custom Settings, Kvell Form Link.';
+    private static final Integer SHARED_LOGS_PER_HOUR = 5;
     private static final Pattern KEY_SHAPE = Pattern.compile('^[A-Za-z0-9_-]+$');
 
     /** FORM-23 (R47): what the form says after a refusal, unless the center has its own words. */
@@ -256,7 +260,8 @@ public with sharing class KvellTimeOffForm {
 
         /**
          * FORM-25 (D241): the location the Kvell Form Link setting gives this key, or null. Every entry is
-         * compared, by digest and in constant time; a key two entries share opens neither.
+         * compared, by digest and in constant time; a key two locations share opens neither, and the
+         * support log says so (sharedKey).
          */
         Id byKey(String key) {
             if (!keyShaped(key)) return null;
@@ -267,7 +272,30 @@ public with sharing class KvellTimeOffForm {
                 if (match && keyShaped(link.Key__c)) matched.add(KvellLocations.idOf(link.Location__c == null ? '' : link.Location__c.trim()));
             }
             matched.remove(null);
+            if (matched.size() > 1) sharedKey();
             return matched.size() == 1 ? new List<Id>(matched)[0] : null;
+        }
+
+        /**
+         * FORM-25: one line in the support log that two locations share a form key, holding no key, location
+         * or anything sent; at most SHARED_LOGS_PER_HOUR, so a flood of visits can't fill the log. The guest
+         * can't write the log itself, so it is written here, in system mode.
+         */
+        void sharedKey() {
+            Datetime hourAgo = Datetime.now().addHours(-1);
+            Integer lately = [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :SHARED_WHERE AND CreatedDate >= :hourAgo WITH SYSTEM_MODE];
+            if (lately >= SHARED_LOGS_PER_HOUR) return;
+            String code = '';
+            String chars = KvellAnswers.CODE_CHARACTERS;
+            for (Integer i = 0; i < 6; i++) {
+                Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), chars.length()) + chars.length(), chars.length());
+                code += chars.substring(at, at + 1) + (i == 2 ? '-' : '');
+            }
+            try {
+                Database.insert(new Kvell_Support_Log__c(Code__c = code, Where__c = SHARED_WHERE, Detail__c = SHARED_KEY), AccessLevel.SYSTEM_MODE);
+            } catch (Exception e) {
+                System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getTypeName()); // the form answers the same
+            }
         }
 
         /** The location's form requests today, from this address, or from anyone when address is null. */

@@ -284,6 +284,9 @@ private class KvellTimeOffFormTest {
         Assert.areEqual('sent', sendWith(u, NEW_KEY).outcome, 'two entries for the same location still name one');
         update new Kvell_Form_Link__c(Id = Kvell_Form_Link__c.getInstance('Another').Id, Location__c = other);
         Assert.areEqual('closed', sendWith(u, NEW_KEY).outcome, 'shared with another entry, it names no one location');
+        Kvell_Support_Log__c line = [SELECT Where__c, Detail__c FROM Kvell_Support_Log__c WHERE Where__c = :KvellTimeOffForm.SHARED_WHERE];
+        Assert.isTrue(line.Detail__c.startsWith('Two locations share this form key'), 'said plainly');
+        Assert.isFalse(line.Detail__c.contains(NEW_KEY) || line.Detail__c.contains(String.valueOf(other)) || line.Detail__c.contains('ana@'), 'no key, location or anything sent');
         Assert.areEqual(3, saved().size());
     }
 

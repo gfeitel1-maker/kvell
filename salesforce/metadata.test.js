@@ -727,8 +727,8 @@ describe('Salesforce files', () => {
         const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
         expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
         expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
-        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true, true]);
-        expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true, true, true]);
+        expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert', 'Database.insert']); // the request; the support log's line on a shared key (FORM-25)
         expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
         expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();', '@AuraEnabled public String message;']);
     });
