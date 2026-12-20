@@ -33,7 +33,7 @@ decided, and the four parts, the design and the tokens stay unchanged.
   computer will differ by a constant factor. The cold and warm times, and how they grow with the
   center's size, are what the later tickets compare.
 
-What was reproduced (2026-12-19, this Mac, Node 24):
+What was reproduced (2026-12-19, the development Mac, Node 26):
 
 | Review finding | Reproduced? | What was found |
 | --- | --- | --- |
@@ -41,8 +41,8 @@ What was reproduced (2026-12-19, this Mac, Node 24):
 | 2. First usual-hours and availability work took 796 ms; cached, 6 ms | Yes in kind | 237 ms cold for every teacher's usual hours on one day (the shift switch's list), 0.3 ms warm. `usual_hours` sets up the whole center for **each teacher** (`prepare` per call), so it grows with teachers × center size. |
 | 3.1 Two "Jordan Lee" rows that can't be told apart | Yes | The Days and Totals sheets carry only the name. Inside, the two are kept apart by id. |
 | 3.2 7 h 05 m on three days: 7.08 × 3 = 21.24 against a total of 21.25 | Yes, exactly | Each cell is rounded to two places on its own (`asHours` in `kvellHours.js`). |
-| 3.3 A meeting over the break: worked 395 → 425 minutes (example: 450 → 480), break 30 → 0, "break lost" No | Yes | `hours.rs` marks a break lost only when a cover or placement sits on it (R10). A meeting over the break counts as worked time, and the break is not marked lost. |
-| 1. JavaScript ways kept inside the engine | Yes (counted, not yet judged) | `value.rs` keeps a dynamic value read the JavaScript way, with string-keyed fields (`get("…")` about 390 times in the rules). The engine has 264 `.clone()` calls, 24 `.unwrap()`, 1 `.expect(` and 1 `panic!`, which T7 audits one by one. Breakdown in phase 4. |
+| 3.3 A meeting over the break: worked 395 → 425 minutes (example: 450 → 480), break 30 → 0, "break lost" No | Yes | `hours.rs` marks a break lost only when a cover sits on it (R10). A meeting over the break counts as worked time, and the break is not marked lost. |
+| 1. JavaScript ways kept inside the engine | Yes (counted, not yet judged) | `value.rs` keeps a dynamic value read the JavaScript way, with string-keyed fields (`get("…")` 394 times in `rules/src`). Across `rules/src` and `door/src` together: 264 `.clone()` (164 + 100), 24 `.unwrap()` (17 + 7), 1 `.expect(` (door) and 1 `panic!` (rules). The rules' unwraps and its `panic!` are in test code. T7 audits them one by one. |
 | 4. Large modules | Yes | `plan.rs` is 3,047 lines. The large screens are as the review lists them. |
 
 ## Phase 2. Employee identity and hours that reconcile
@@ -64,8 +64,8 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
   could differ.
 - **Decision:** minutes stay the only number inside (they already were). The spreadsheet now writes
   every time as a length of time, exact to the minute, formatted `[h]:mm`: a day reads 7:05 and a
-  total past 24 hours reads 31:40. Every total is the exact sum of its days, and Excel's own sum
-  agrees. The .csv, for programs, gives whole minutes, with each heading saying so ("Worked
+  total past 24 hours reads 31:40. Every total is the exact sum of its days (with their breaks, where
+  the center adds breaks to the totals), and Excel's own sum agrees. The .csv, for programs, gives whole minutes, with each heading saying so ("Worked
   (minutes)"). Both sheets carry a line saying times are exact and Kvell rounds nothing. Decimal hours
   were dropped rather than kept beside the exact times: two numbers for one time invite the rounding
   mismatch back. A center that wants decimal hours can get them in its spreadsheet (`=A2*24`). Kvell
@@ -81,7 +81,9 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 - **Regression results:** the Hours, Hours tab and Sheets tests pass locally (98 tests); the full suite
   runs on GitHub.
 - **Performance effect:** none measurable (a cell is an object rather than a number).
-- **Remaining risks:** a spreadsheet program other than Excel must understand the `[h]:mm` format.
+- **Remaining risks:** Kvell's own spreadsheet reader reads an `[h]:mm` cell as a time of day, so a
+  total past 24 hours would read back wrong. Nothing reads the hours export back today.
+  A spreadsheet program other than Excel must understand the `[h]:mm` format.
   LibreOffice and Google Sheets do. Anyone who had built on the .csv's decimal hours will now see
   minutes. The feature is days old and its headings say so.
 
@@ -98,10 +100,11 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 - **Decision:** as answered on 2026-12-19. A break is lost when a scheduled duty takes all or part of
   it: a cover or a meeting. The rules compare each 5-minute slot of the day as it stands with the same
   slot of the day without covers, absences and meetings. That comparison day keeps one-day changes, so
-  a moved or skipped break is the break, and is never lost. Each day now carries `breakLostMinutes` and
+  moving or skipping a break doesn't lose it, while a duty at its new time does. A cover over a meeting
+  over a break is both. Each day now carries `breakLostMinutes` and
   `breakLostTo` (`cover`, `meeting`) beside `breakLost`. The Hours tab says "Break lost (30 min) to a
   meeting". The Days sheet has "Break lost" (a time) and "Break lost to" ("Cover", "Meeting", "Cover,
-  meeting"). The Totals sheet has "Days a break was lost" and "Break lost" (a time). Both sheets say
+  meeting"). The Totals sheet has "Breaks lost" (the days with one, as D230 names it) and "Break time lost". Both sheets say
   what a lost break is. Kvell still judges nothing about pay.
 - **Files:** `core/engine/rules/src/hours.rs`, the rebuilt `kvellRules.resource`,
   `core/engine/rules/cases/dayHours.json` and `core/engine/compare/recorded.json` (recorded again,

@@ -77,6 +77,18 @@ describe('R60 a day\'s hours, counted from the day as planned', () => {
             covers: [cover('c1', 't-ana', 'r-pre', '11:00', '11:30')]
         });
         expect(of(dayHours(moved, MONDAY), 't-ana')).toEqual(usualAna);
+        // Moving a break doesn't lose it, but a duty at its new time does (here a meeting over half of it).
+        const movedTaken = center({
+            dayChanges: [{ id: 'dc2', teacherId: 't-ana', date: MONDAY, kind: 'break', usualStart: '11:00', usualEnd: '11:30', start: '12:00', end: '12:30' }],
+            meetings: [meeting('m1', '12:15', '12:30')]
+        });
+        expect(of(dayHours(movedTaken, MONDAY), 't-ana')).toEqual({ ...usualAna, worked: 465, break: 15, beyond: 15, breakLost: true, breakLostMinutes: 15, breakLostTo: ['meeting'] });
+        // A cover over their meeting over their break: both took it.
+        const stacked = of(dayHours(center({ meetings: [meeting('m1', '11:00', '11:30')], covers: [cover('c1', 't-ana', 'r-pre', '11:00', '11:30')] }), MONDAY), 't-ana');
+        expect(stacked).toMatchObject({ worked: 480, break: 0, breakLost: true, breakLostMinutes: 30, breakLostTo: ['cover', 'meeting'] });
+        // An absence over part of the break and a cover over the rest: what the cover took is lost, the rest is neither.
+        const split = of(dayHours(center({ absences: [{ id: 'ab1', teacherId: 't-ana', date: MONDAY, start: '07:00', end: '11:15' }], covers: [cover('c1', 't-ana', 'r-pre', '11:15', '11:30')] }), MONDAY), 't-ana');
+        expect(split).toMatchObject({ break: 0, breakLost: true, breakLostMinutes: 15, breakLostTo: ['cover'] });
         // A day with no break has none to lose.
         const none = center({ usualBlocks: center().usualBlocks.filter((b) => b.id !== 'a2'), meetings: [meeting('m1', '11:00', '11:30')] });
         expect(of(dayHours(none, MONDAY), 't-ana')).toEqual({ ...usualAna, worked: 480, break: 0, usual: 480 });

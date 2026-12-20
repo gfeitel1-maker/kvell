@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { Records, DateText, Id, Center, PayPeriod, DayHours } from 'kvell/types' */
-/** @import { WriteSheet } from 'c/kvellSheets' */
+/** @import { WriteSheet, WriteCell } from 'c/kvellSheets' */
 /**
  * Hours for payroll (D199, a center setting; LEAVE-500, LEAVE-501): a center's pay periods, each person's
  * hours over one, worked out day by day by the coverage rules (R60), and the spreadsheet of them.
@@ -201,10 +201,10 @@ export function lostTo(to) {
 const asTime = (minutes) => ({ minutes });
 
 /** LEAVE-501: what the spreadsheet says its times are. */
-export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days.';
+export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days (with their breaks, where a column says breaks are added).';
 
 /** D230: what "Break lost" means, said on both sheets. */
-export const LOST_NOTE = 'Break lost: the minutes of a scheduled break that a cover or a meeting took, in whole or in part. A break moved or skipped for the day is not lost.';
+export const LOST_NOTE = 'Break lost: the minutes of a scheduled break that a cover or a meeting took, in whole or in part. Moving or skipping a break for the day does not lose it; a cover or meeting at its new time does.';
 
 /**
  * LEAVE-501: the spreadsheet's rows: the Days sheet and the Totals sheet, times exact to the minute, each
@@ -233,7 +233,7 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
     };
     const totals = {
         name: 'Totals',
-        columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Days a break was lost', 20), col('Break lost')],
+        columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost'), col('Break time lost', 16)],
         rows: [
             ...hours.totals.map((t) => [t.name, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
             [],
@@ -265,6 +265,7 @@ export function hoursCsv(hours, pulled, person) {
         const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
-    const rows = days.rows.filter((row) => row[0] !== TIMES_NOTE && row[0] !== LOST_NOTE);
+    // The days, a blank line, then when they were pulled (the last row); the sheet's line about times is the headings' here.
+    const rows = [...days.rows.slice(0, hours.days.length), [], /** @type {WriteCell[]} */ (days.rows.at(-1))];
     return [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }

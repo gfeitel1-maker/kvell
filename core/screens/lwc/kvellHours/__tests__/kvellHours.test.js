@@ -136,7 +136,7 @@ describe('LEAVE-501 the spreadsheet', () => {
         expect(days.rows[1]).toEqual(['Ana Example', 'Tue, Dec 8, 2026', m(210), m(30), m(240), m(450), m(0), m(0), m(0), '']);
         expect(days.rows.slice(-3, -1)).toEqual([[TIMES_NOTE], [LOST_NOTE]]);
         expect(days.rows.at(-1)?.[0]).toBe("Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM. Worked out from Kvell's records as they stood then; a later change to a day changes its hours.");
-        expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days worked', 'Days a break was lost', 'Break lost']);
+        expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost', 'Break time lost']);
         expect(totals.rows[0]).toEqual(['Ana Example', m(2010), m(150), m(240), m(0), m(0), 5, 0, m(0)]);
         expect(totals.rows.slice(-3, -1)).toEqual([[TIMES_NOTE], [LOST_NOTE]]);
         expect(totals.rows.at(-1)?.[0]).toMatch(/^Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM\./);
@@ -166,9 +166,12 @@ describe('LEAVE-501 the spreadsheet', () => {
         }
         expect(totals.rows[0].slice(1, 4)).toEqual([m(31 * 425 - 75 + 30), m(30 * 30), m(75)]);
         // The .csv's minutes add up to the same.
-        const csv = hoursCsv(hoursFor(odd, month), 'now').split('\r\n').slice(1, 32);
-        // Each line: "name","date",worked,…; the name and date are quoted (the date holds a comma).
-        expect(csv.reduce((a, line) => a + Number(line.split('",').at(-1)?.split(',')[0]), 0)).toBe(31 * 425 - 75 + 30);
+        const lines = hoursCsv(hoursFor(odd, month), 'now').split('\r\n');
+        expect(lines[0]).toBe('Teacher,Date,Worked (minutes),Break (minutes),Time out: Sick (minutes),Usual (minutes),Beyond usual (minutes),As needed (minutes),Break lost (minutes),Break lost to');
+        // Each day's line ends with its cells after the quoted date (which holds a comma): worked is the first.
+        const worked = lines.slice(1, 32).map((line) => Number(line.slice(line.lastIndexOf('"') + 2).split(',')[0]));
+        expect(worked.reduce((a, b) => a + b, 0)).toBe(31 * 425 - 75 + 30);
+        expect(lines.slice(32, 34)).toEqual(['', expect.stringMatching(/^"Hours for Dec 1 to 31, 2026, pulled now\./)]);
     });
 
     test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text (an apostrophe first)', () => {

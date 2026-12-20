@@ -29,8 +29,9 @@ fn worked(w: &Whereabouts) -> bool {
 /// - break: the minutes of a break they take. A break a scheduled duty takes, in whole or in part (a cover,
 ///   R10, or a meeting, R44), is worked; the day is marked `breakLost`, with the break minutes taken
 ///   (`breakLostMinutes`) and what took them (`breakLostTo`: "cover", "meeting", in that order). The break
-///   is the one their day has once one-day changes apply (R43), so a break moved or skipped for the day is
-///   not lost, and a day with no break has none to lose. Planning time a duty takes is just worked.
+///   is the one their day has once one-day changes apply (R43): moving or skipping a break for the day
+///   doesn't lose it (a duty at its new time does), and a day with no break has none to lose. Planning
+///   time a duty takes is just worked.
 /// - timeOut: the worked minutes of their usual day an absence took away, by absence (the screens find its
 ///   reason; the rules never read one, D25). A break inside an absence is neither time out nor break.
 /// - usual: the minutes their usual day works on that date (its week in the cycle, special days and one-day
@@ -64,9 +65,12 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
                 // R10, R44: a duty over their break (not planning time) takes it.
                 if was.kind == WhereKind::Break {
                     lost_minutes += SLOT_MINUTES;
-                    if now.kind == WhereKind::Meeting {
+                    // A cover over their meeting over their break: both took it.
+                    let under = now.usual.as_ref().map(|u| &u.kind);
+                    if now.kind == WhereKind::Meeting || under == Some(&WhereKind::Meeting) {
                         lost_to_meeting = true;
-                    } else {
+                    }
+                    if now.kind != WhereKind::Meeting {
                         lost_to_cover = true;
                     }
                 }
