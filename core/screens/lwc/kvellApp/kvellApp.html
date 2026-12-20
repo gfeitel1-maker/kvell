@@ -117,7 +117,7 @@
                     <!-- SHOW-295 (D197): the week of the center's cycle, on a day or a week. -->
                     <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
                     </template>
-                    <!-- D218: a screen moving through dates (a year, a week): its date between the same arrows, the same today mark. -->
+                    <!-- D218: a screen moving through dates (a year, a week): its date between the same arrows, the same Today button. -->
                     <template lwc:elseif={barDates}>
             <span class="date-nav" role="group" aria-label={barDates.group}>
                 <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>

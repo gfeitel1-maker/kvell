@@ -341,7 +341,7 @@ describe('LEAVE-15 D221 on Time off the search pulls up the person on that page'
         q(el, '.screen-head c-kvell-heading').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
         await flush();
         const leave = q(el, 'c-kvell-leave');
-        expect([Boolean(leave), q(el, 'c-kvell-teacher-week'), leave?.shadowRoot.querySelector('[data-note="person"] [role="status"]')?.textContent]).toEqual([true, null, 'Showing only Ana Example.']);
+        expect([Boolean(leave), q(el, 'c-kvell-teacher-week'), leave?.shadowRoot.querySelector('[data-said="person"]')?.textContent]).toEqual([true, null, 'Showing only Ana Example.']);
         q(el, '.screen-head c-kvell-heading').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-pre' } }));
         await flush();
         expect([q(el, 'c-kvell-leave'), Boolean(q(el, 'c-kvell-room-week'))]).toEqual([null, true]);

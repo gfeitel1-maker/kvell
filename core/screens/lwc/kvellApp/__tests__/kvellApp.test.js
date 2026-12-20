@@ -906,6 +906,29 @@ describe('Kvell app shell, home', () => {
         expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
     });
 
+    test('SHOW-646 SHOW-640 SHOW-741 on a closed today This week opens on the next open day\'s week; moved away, its Today is named for that week and wraps on a phone', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = smallCenter();
+        el.today = '2026-12-12'; // a Saturday
+        document.body.appendChild(el);
+        await flush();
+        await flush();
+        const shown = () => el.shadowRoot.querySelector('.view-bar .date-shown').textContent;
+        expect([shown(), nav(el, 'today')]).toEqual(['Dec 14 to 20, 2026', null]);
+        nav(el, 'previous').click();
+        for (let i = 0; i < 6; i++) await flush();
+        const today = nav(el, 'today');
+        expect([shown(), today.textContent, today.getAttribute('aria-label')]).toEqual(['Dec 7 to 13, 2026', 'Today', 'Back to the week of Mon, Dec 14']);
+        today.click();
+        // The week moves, then the frame takes what it tells the top bar (a step later).
+        for (let i = 0; i < 6; i++) await flush();
+        expect([shown(), nav(el, 'today'), el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button.day[aria-current="true"]').dataset.date]).toEqual(['Dec 14 to 20, 2026', null, NEXT_MONDAY]);
+        // On a phone the dates keep their line and Today wraps under them, never past the window.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));
+        expect(phone).toMatch(/\.date-nav \{\s*flex-wrap: wrap;\s*justify-content: center;\s*max-width: 100%;/);
+    });
+
     test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();

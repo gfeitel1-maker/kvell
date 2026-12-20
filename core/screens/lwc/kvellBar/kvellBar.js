@@ -5,11 +5,11 @@
  * once for every screen (kvellApp, with kvellHeading): the title, the way back, the search. A screen
  * adds what only it knows, by `tellBar` from its renderedCallback:
  * - `kind`: what the chosen person or room is, said after the name (a teacher's role, a room's facts);
- * - `dates`: the date it shows, the words for its arrows and its today mark, where it moves through dates (a year, a
- *   week), drawn between the same arrow buttons as Coverage's, with the same today mark while away;
+ * - `dates`: the date it shows, the words for its arrows and its Today button, where it moves through dates (a year, a
+ *   week), drawn between the same arrow buttons as Coverage's, with the same Today button while away;
  * - `actions`: its main actions, at most one of them `main` (solid blue), the others outlined.
  * The frame answers a press by calling the screen's `barAction(key)`: an action's key, or `previous`,
- * `next` and `today` for the arrows and the today mark.
+ * `next` and `today` for the arrows and the Today button.
  *
  * @typedef {{ key: string, label: string, main?: boolean, disabled?: boolean, name?: string, hint?: string }} BarAction an action; `hint`, words
  *   said after its name (its aria-describedby), as a line beside a button would be

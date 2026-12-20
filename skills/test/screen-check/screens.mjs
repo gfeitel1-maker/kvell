@@ -7,6 +7,11 @@
 // SHOW-760: on a computer every one of Setup's tabs is in view, in the top bar or wrapped under it; one cut off or
 // scrolled out of sight fails the check (U15 lets only a phone scroll them sideways).
 const setupTabsInView = `if (innerWidth >= 1024) { const cut = [...sr('c-kvell-app').querySelectorAll('[role=tab][data-section]')].filter((t) => { const r = t.getBoundingClientRect(); const l = t.parentElement.getBoundingClientRect(); const hit = r.width >= 1 && t.getRootNode().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !t.contains(hit) || r.left < Math.max(0, l.left) - 1 || r.right > Math.min(innerWidth, l.right) + 1; }); if (cut.length) throw new Error('Setup tabs out of view: ' + cut.map((t) => t.textContent.trim()).join(', ')); }`;
+// SHOW-741, SHOW-744: a week moved forward, so Today shows after the arrows; on a phone it must wrap under the
+// dates rather than run past the window, so the page scrolling sideways or Today cut off fails the check.
+const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); await settle(); blurAll();
+    const t = sr('c-kvell-app').querySelector('[data-nav=today]'); if (!t) throw new Error('no Today after moving a week');
+    const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
 // Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
@@ -40,6 +45,12 @@ export const SCREENS = [
     // D216, TEACH-663, TEACH-664: a teacher's week under the top bar, their card beside it.
     { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
+    // The same weeks moved forward, at a phone's size (weekMoved).
+    { name: 'today-week-moved', sizes: ['375'], wide: `${today} ${weekMoved}` },
+    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+        clickText('c-kvell-teacher-card', /Open their week/); await settle(); ${weekMoved}` },
+    { name: 'room-week-moved', sizes: ['375'], wide: `nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
+        clickText('c-kvell-rooms', /^Open its week$/); await settle(); ${weekMoved}` },
     { name: 'time-off', wide: `nav('Time off'); await settle();` },
     { name: 'to-send', wide: `nav('To send'); await settle();` },
     // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.

@@ -363,6 +363,20 @@ export default class KvellLeave extends LightningElement {
     showPerson(id) {
         this.asking = NOT_ASKING;
         this.personId = id || null;
+        if (!this.personId) return;
+        // What the side panel holds of someone else's is put away, as Close does (saved, or kept as a draft).
+        const request = this.chosenRequest;
+        if (request && request.teacherId !== this.personId) {
+            this.leaveRequest();
+            this.chosenId = null;
+            this.req = null;
+            this.plan = null;
+        }
+        const absence = this.editingAbsence;
+        if (absence && absence.teacherId !== this.personId) {
+            this.stopEditing();
+            this.recording = false;
+        }
     }
 
     /** "Showing only Ana Example." over the lists, while one teacher is chosen (LEAVE-15). */

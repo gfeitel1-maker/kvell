@@ -12,9 +12,11 @@
                 </div>
             </div>
 
-            <!-- LEAVE-15 (D221): one teacher chosen from the top bar's search: whose lists these are, and the way back to everyone. -->
+            <!-- LEAVE-15 (D221): one teacher chosen from the top bar's search: whose lists these are, and the way back to everyone.
+                 What it says is in a status line drawn from the start, empty, so its words are said as they arrive. -->
+            <p class="sr" role="status" data-said="person">{personOnly}</p>
             <div lwc:if={personOnly} class="kv-card kv-surface kv-status person" data-note="person">
-                <span role="status">{personOnly}</span>
+                <span aria-hidden="true">{personOnly}</span>
                 <button class="kv-link kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
             </div>
 

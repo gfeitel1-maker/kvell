@@ -438,6 +438,13 @@
  * full-screen sheet with Close at the top right.
  */
 @media (max-width: 599.98px) {
+    /* SHOW-741: on a phone the dates keep one line between their arrows, and Today, when shown, wraps under them rather than running past the window. */
+    .date-nav {
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 100%;
+    }
+
     /* On a phone Setup's tabs keep one line and scroll sideways (U15), each its words' width, so the next one shows cut at the edge. */
     .setup-page > .view-bar .kv-tabs {
         flex-wrap: nowrap;

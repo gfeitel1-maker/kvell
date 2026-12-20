@@ -72,9 +72,15 @@ describe('LEAVE-15 the absences list', () => {
         await flush();
         expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests for "zzz".');
         el.query = '';
+        await flush();
+        // The status line is there from the start, empty, so its words are said as they arrive.
+        expect(text($(el, '[data-said="person"][role="status"]'))).toBe('');
+        // A request of someone else's open in the side panel is put away as the list narrows to Ana.
+        await click(el, '.kv-row[data-id="rq-5"]');
+        expect(Boolean($(el, '[data-panel="request"]'))).toBe(true);
         el.showPerson('t-ana');
         await flush();
-        expect([ids(), text($(el, '[data-note="person"] [role="status"]'))]).toEqual([['rq-1'], 'Showing only Ana Example.']);
+        expect([ids(), text($(el, '[data-said="person"][role="status"]')), $(el, '[data-note="person"] [aria-hidden="true"]') !== null, Boolean($(el, '[data-panel="request"]'))]).toEqual([['rq-1'], 'Showing only Ana Example.', true, false]);
         // New's count beside its name stays every new request's.
         expect($(el, '[role="tab"][data-tab="new"]').getAttribute('aria-label')).toMatch(/3 requests/);
         await click(el, '[role="tab"][data-tab="setAside"]');
@@ -85,9 +91,12 @@ describe('LEAVE-15 the absences list', () => {
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-2']);
         await click(el, '[data-action="everyone"]');
         expect([$(el, '[data-note="person"]'), $$(el, 'tbody tr').length, el.shadowRoot.activeElement]).toEqual([null, 3, $(el, '[role="tab"][data-section="absences"]')]);
+        // An absence of someone else's open in the editor is put away too.
+        await click(el, 'tbody tr[data-id="a-1"] button');
+        expect(Boolean($(el, '[data-panel="record"]'))).toBe(true);
         el.showPerson('t-dov');
         await flush();
-        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for Dov Test in these dates.');
+        expect([text($(el, '[data-section="absences"] .kv-empty')), Boolean($(el, '[data-panel="record"]'))]).toEqual(['No absence records for Dov Test in these dates.', false]);
         el.query = 'ben';
         await flush();
         expect([$(el, '[data-note="person"]'), $$(el, 'tbody tr').map((tr) => tr.dataset.id)]).toEqual([null, ['a-1']]);
