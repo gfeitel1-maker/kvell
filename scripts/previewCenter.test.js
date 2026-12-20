@@ -153,7 +153,7 @@ describe('preview saves', () => {
         expect(center.data().center.specialDays[0]).toMatchObject({ label: 'Trip', roomIds: ['r-pre'] });
     });
 
-    test('MSG-12 sending in the preview: nothing leaves the page, a message with no address fails in words, a copied one is sent', async () => {
+    test('MSG-12 sending in the preview: nothing leaves the page, and each message reads as Salesforce\'s result does (D228)', async () => {
         const data = withChannels(smallCenter());
         data.messages = [
             { id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft', channel: 'email', kind: 'new' },
@@ -164,7 +164,7 @@ describe('preview saves', () => {
         const sent = await center.saver.save({ type: 'sendMessages', ids: ['m1', 'm2', 'm3'] });
         expect(sent.ok).toBe(true);
         expect(center.data().messages.map((m) => [m.id, m.status, m.result, m.sentBy])).toEqual([
-            ['m1', 'sent', 'Preview only: nothing was really sent.', 'You (preview)'],
+            ['m1', 'sent', 'Sent by email.', 'You (preview)'],
             ['m2', 'failed', 'This teacher has no email address.', 'You (preview)'],
             ['m3', 'sent', 'Copied and sent by the admin.', 'You (preview)']
         ]);

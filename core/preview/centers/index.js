@@ -12,15 +12,15 @@ import { cycleExampleCenter } from './cycle.js';
 
 export const DEFAULT_CENTER = 'demo';
 
-/** key: { label (for the picker), about (one line for the banner), build(day) }. */
+/** key: { label (for the picker), build(day) }. */
 export const EXAMPLE_CENTERS = Object.freeze({
-    demo: { label: 'Demo center', about: '30 rooms, 97 teachers (a substitute and an admin among them), all full days, two leads and an assistant in every room.', build: () => demoCenter() },
-    small: { label: 'Small center', about: '6 rooms, 14 teachers: part-timers on mornings only, a float who covers lunches.', build: smallExampleCenter },
-    split: { label: 'Split shifts', about: '6 rooms: split shifts, a teacher in two rooms, a Twos and Threes room, an early room and a late room.', build: splitExampleCenter },
-    large: { label: 'Large center', about: '60 rooms in two buildings, 140 teachers with substitutes, short Fridays, one room shut on Wednesday afternoons.', build: largeExampleCenter },
-    messy: { label: 'Messy records', about: 'Missing emails, an inactive room still in use, overlapping blocks, a teacher leaving and one starting.', build: messyExampleCenter },
-    cycle: { label: 'Two-week cycle', about: 'The small center on a two-week schedule: a float in a different room each week, and a meeting in week 2 only.', build: cycleExampleCenter },
-    empty: { label: 'Empty (new Kvell)', about: 'No records at all, as a new org opens for the first time: the first setup.', build: emptyExampleCenter }
+    demo: { label: 'Demo center', build: () => demoCenter() },
+    small: { label: 'Small center', build: smallExampleCenter },
+    split: { label: 'Split shifts', build: splitExampleCenter },
+    large: { label: 'Large center', build: largeExampleCenter },
+    messy: { label: 'Messy records', build: messyExampleCenter },
+    cycle: { label: 'Two-week cycle', build: cycleExampleCenter },
+    empty: { label: 'Empty (new Kvell)', build: emptyExampleCenter }
 });
 
 /** The key asked for, or the default when it is missing or unknown. */

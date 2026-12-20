@@ -215,10 +215,11 @@ try {
                 window.__room = panel ? panel.scrollHeight - panel.clientHeight : document.documentElement.scrollHeight - innerHeight;`);
             const room = await js(`return window.__room;`);
             const top = size.phone && screen.phoneTop ? Math.min(room, await js(screen.phoneTop)) : 0;
-            // Short: the top only. Long: its top and bottom; very long: its middle too.
+            // Short: the top only. Longer than the window by any of it (past a few pixels of rounding): its top and
+            // bottom, so nothing at a page's end goes unpictured; very long: its middle too.
             const at = [['top', top]];
             if (room - top > size.height * 1.5) at.push(['middle', Math.round((top + room) / 2)]);
-            if (room - top > size.height * 0.25) at.push(['bottom', room]);
+            if (room - top > 4) at.push(['bottom', room]);
             for (const [place, y] of at) {
                 const name = `${size.key}-${screen.name}${at.length > 1 ? `-${place}` : ''}`;
                 await js(`window.__scroller(${y}); await wait(300);`);
