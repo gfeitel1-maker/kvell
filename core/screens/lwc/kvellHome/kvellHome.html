@@ -55,15 +55,16 @@
             <p role="status">{dayNote}</p>
         </div>
 
-        <!-- SHOW-631 (D236, D252): directly under the days, the rooms short on the chosen day as plain cards of one size, each
-             its name and "Short on coverage", the special programs short after them; choosing one opens its pop-up over the
+        <!-- SHOW-631 (D236, D252, D268): directly under the days, every room short at any time on the chosen day (as its day
+             card counts) as plain cards of one size, each its name and "Short on coverage", one short only earlier today
+             saying "Earlier today", the special programs short after them; choosing one opens its pop-up over the
              page (SHOW-70). With none short, one calm line. -->
         <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-labelledby="rooms-title">
             <h2 id="rooms-title" class="kv-title kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
             <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
             <ul lwc:elseif={hasShort} class="rooms" role="list">
                 <template for:each={start.short} for:item="s">
-                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="room-short" aria-hidden="true">Short on coverage</span></button></li>
+                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="room-short" aria-hidden="true">Short on coverage</span><span lwc:if={s.earlier} class="room-earlier" aria-hidden="true">Earlier today</span></button></li>
                 </template>
             </ul>
             <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>

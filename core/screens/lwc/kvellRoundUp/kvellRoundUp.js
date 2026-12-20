@@ -345,11 +345,12 @@ export function backToWeek(data, today) {
  * The start page's chosen day (D207, D214, SHOW-630): pictures and numbers worked out from that day's
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
  *   short   the rooms short that day, each by its name, in the board's order, the special programs short
- *           after them (SHOW-631, D236): short at any time from now to the day's end
+ *           after them (SHOW-631, D236, D268): short at any time that day, as the day's own count; on today
+ *           one whose gaps all ended before `now` is `earlier` ("Earlier today")
  *   title   the row's title ("Rooms short today", "Rooms short on Tue, Dec 8"); calm: its one line with none short
  * `today` is the day shown; `from` is the real
  * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
- * it isn't known or the day shown isn't today, when every room short at any time that day is short.
+ * it isn't known or the day shown isn't today, when no room is short only earlier.
  * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null }} asked
  */
 export function startPlace({ data, today, from = today, now = null }) {
@@ -365,34 +366,43 @@ export function startPlace({ data, today, from = today, now = null }) {
     const programsOnly = status === 'programsOnly';
     const on = today === from ? 'today' : `on ${shortDate(today, from)}`;
 
-    // SHOW-631 (D236): the rooms short, by name, in the board's order (R35), the special programs short after them.
-    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText }} ShortPlace */
+    // SHOW-631 (D236, D268): the rooms short at any time on the day, by name, in the board's order (R35), the special
+    // programs short after them, so the row always agrees with the day's own count; on today, one short only earlier
+    // (all its gaps ended before now) says "Earlier today".
+    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText, earlier: boolean }} ShortPlace */
     /** @type {ShortPlace[]} */
     const rooms = [];
     /** @type {ShortPlace[]} */
     const programs = [];
     let places = 0;
     let anyPrograms = false;
-    let earlier = false; // a place short only earlier today, so the calm line says "from now on"
     for (const planned of open ? inPlaceOrder(/** @type {Plan} */ (plan).rooms, roomsById) : []) {
         const program = planned.kind === 'program';
         places += 1;
         if (program) anyPrograms = true;
         const under = problemStretches(planned, day).filter((s) => s.short > 0);
-        // Short from now on: a gap that hasn't ended yet. Before now is known, any gap today.
+        if (!under.length) continue;
+        // Still to come: a gap that hasn't ended yet. Before now is known, every gap is.
         const ahead = under.filter((s) => nowAt === null || toMinutes(s.end) > nowAt);
-        if (!ahead.length) {
-            if (under.length) earlier = true;
-            continue;
-        }
+        const earlier = !ahead.length;
+        const said = earlier ? under : ahead;
         const name = placeName(data, planned.roomId);
-        (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-card kv-focus', label: `${name}, short on coverage: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
+        (program ? programs : rooms).push({
+            id: planned.roomId,
+            name,
+            className: 'room kv-card kv-focus',
+            label: `${name}, short on coverage${earlier ? ' earlier today' : ''}: ${underLine(said, planned, words)}`,
+            start: said[0].start,
+            end: said[0].end,
+            earlier
+        });
     }
     const short = [...rooms, ...programs];
     // Titled for programs on a day only they run, or when only programs are short (SHOW-121).
     const title = `${Word(programsOnly || (programs.length > 0 && !rooms.length) ? 'programs' : 'rooms', words)} short ${on}`;
     const what = programsOnly ? word('program', words) : anyPrograms ? `${word('room', words)} and ${word('program', words)}` : word('room', words);
-    const calm = `Every ${what} is fully staffed${earlier ? ' from now on' : ''}.`;
+    // Said only when nothing was short at any time on the day (D268).
+    const calm = `Every ${what} is fully staffed.`;
 
     return { open, short, title, calm, noRooms: open && places === 0 };
 }

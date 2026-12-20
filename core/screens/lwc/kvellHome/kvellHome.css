@@ -187,6 +187,12 @@
     color: var(--kv-muted);
 }
 
+/* D268: a room whose shortage is all over today says so, quieter still: the house's quiet text, the same card. */
+.room-earlier {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
 .start-foot {
     display: flex;

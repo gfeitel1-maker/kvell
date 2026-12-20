@@ -3,7 +3,7 @@
 /** @import { Session, CoverRequest, Saved } from 'c/kvellCoverSession' */
 /** @import { Target } from './screens' */
 import { LightningElement, api } from 'lwc';
-import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
+import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack, cycleWeeks } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason, startDay } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -1412,7 +1412,8 @@ export default class KvellApp extends LightningElement {
 
     /** SHOW-295: the week of the cycle beside the date, on Coverage's day and week (the month shows it on each week). */
     get showCycleWeek() {
-        return this.isDay && this.coverageView.unit !== 'month';
+        // D257: only where schedules repeat, so an empty piece never takes a gap beside the date.
+        return this.isDay && this.coverageView.unit !== 'month' && cycleWeeks(this.data?.center) > 1;
     }
 
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */

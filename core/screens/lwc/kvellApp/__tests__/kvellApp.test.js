@@ -1633,3 +1633,13 @@ describe('R5 a leaver on the days before they stopped (D153)', () => {
         expect(el.shadowRoot.querySelector('c-kvell-search.search').teachers.find((t) => t.id === 't-ben').active).toBe(false);
     });
 });
+
+describe('SHOW-295 D257 the week of the cycle in Coverage\'s top bar', () => {
+    test('SHOW-295 drawn only where schedules repeat, so no empty piece takes a gap beside the date; never on the Month', async () => {
+        const plain = await renderDay(smallCenter());
+        expect(plain.shadowRoot.querySelector('c-kvell-cycle-week')).toBeNull();
+        const base = smallCenter();
+        const cycled = await renderDay({ ...base, center: { ...base.center, id: 'ctr', cycleWeeks: 2, weekMarks: [{ date: MONDAY, week: 1 }] } });
+        expect(cycled.shadowRoot.querySelectorAll('c-kvell-cycle-week').length).toBeGreaterThan(0);
+    });
+});

@@ -80,18 +80,26 @@ describe('This week, the short start place (D207, D214)', () => {
         const opened = heard(el, 'openday');
         rooms(el)[0].click();
         expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' }]);
-        // Short only earlier today: not in the row; the calm line says "from now on".
+        // D268: short only earlier today, it stays in the row, the same card, saying "Earlier today" quietly; no calm line.
         const noon = render(data, MONDAY, '12:00');
-        expect([rooms(noon).length, panel(noon, 'rooms').querySelector('[data-note="calm"]').textContent]).toEqual([0, 'Every room is fully staffed from now on.']);
+        expect(rooms(noon).map((r) => [r.textContent, r.className, r.getAttribute('aria-label')])).toEqual([
+            ['ToddlersShort on coverageEarlier today', 'room kv-card kv-focus', 'Toddlers, short on coverage earlier today: 1 of 2 (1 under), 9:00 AM to 11:00 AM']
+        ]);
+        expect(panel(noon, 'rooms').querySelector('[data-note="calm"]')).toBeNull();
         const later = render(data, MONDAY, '10:30');
-        expect(rooms(later).map((r) => r.dataset.roomId)).toEqual(['r-tod']);
-        // The clock moves on, then is lost: short from now on, then short at any time today.
+        expect(rooms(later).map((r) => [r.dataset.roomId, r.querySelector('.room-earlier')])).toEqual([['r-tod', null]]);
+        // The clock moves on, then is lost: earlier today, then simply short.
         later.now = '12:00';
         await flush();
-        expect(rooms(later)).toEqual([]);
+        expect(rooms(later).map((r) => r.querySelector('.room-earlier')?.textContent)).toEqual(['Earlier today']);
         later.now = undefined;
         await flush();
-        expect(rooms(later).map((r) => r.dataset.roomId)).toEqual(['r-tod']);
+        expect(rooms(later).map((r) => [r.dataset.roomId, r.querySelector('.room-earlier')])).toEqual([['r-tod', null]]);
+        // Short earlier and still to come: a plain card, opening at the gap still to come.
+        const both = render(smallCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ben', '15:00', '16:00')] }), MONDAY, '12:00');
+        expect(rooms(both).map((r) => [r.querySelector('.room-earlier'), r.getAttribute('aria-label')])).toEqual([[null, 'Toddlers, short on coverage: 1 of 2 (1 under), 3:00 PM to 4:00 PM']]);
+        const quieter = css('kvellHome/kvellHome.css');
+        expect(quieter).toMatch(/\.room-earlier \{\s*font-size: var\(--kv-text-xs\);\s*color: var\(--kv-muted\);\s*\}/);
         // Another day: every room short that day, in the board's order, by name, wrapping across the card.
         await choose(el, TUESDAY);
         expect([panel(el, 'rooms').querySelector('h2').textContent, roomNames(el)]).toEqual(['Rooms short on Tue, Dec 8', ['Toddlers', 'Pre-K']]);
@@ -113,6 +121,24 @@ describe('This week, the short start place (D207, D214)', () => {
         const sheet = css('kvellHome/kvellHome.css');
         expect(sheet).toMatch(/\.rooms \{\s*display: grid;\s*grid-template-columns: repeat\(auto-fill, minmax\(calc\(10 \* var\(--kv-space-4\)\), 1fr\)\);/);
         expect(sheet).not.toMatch(/kv-mark-under|\.room[^{]*\{[^}]*kv-blue-deep/);
+    });
+
+    test('SHOW-631 D268 on today after a morning shortage, the rooms short and the day card always agree', async () => {
+        // Ben out 9 to 11 and Dov 7 to 8 on Monday; at 2 PM both shortages are over, and a third room is short later.
+        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '07:00', '08:00')] });
+        data.rooms = [...data.rooms, { id: 'r-late', name: 'Annex', displayOrder: 3, active: true, childCount: 4, ageGroupIds: ['tod'] }];
+        for (const now of ['06:00', '10:00', '14:00', '17:59', null]) {
+            const el = render(data, MONDAY, now);
+            const monday = days(el)[0];
+            const counted = Number(monday.querySelector('.day-fact').textContent.match(/^(\d+) under/)[1]);
+            expect([now, rooms(el).length]).toEqual([now, counted]);
+            expect([now, panel(el, 'rooms').querySelector('[data-note="calm"]')]).toEqual([now, null]);
+        }
+        const afternoon = render(data, MONDAY, '14:00');
+        expect(rooms(afternoon).map((r) => [r.querySelector('.room-name').textContent, Boolean(r.querySelector('.room-earlier'))])).toEqual([['Toddlers', true], ['Pre-K', true], ['Annex', false]]);
+        // Nothing short all day: the calm line, never "from now on".
+        const calm = render(everyDay(smallCenter()), MONDAY, '14:00');
+        expect(panel(calm, 'rooms').querySelector('[data-note="calm"]').textContent).toBe('Every room is fully staffed.');
     });
 
     test('SHOW-632 D256 who is out this week: Time off\'s pop-up lists them in name order, every day out with its times, never the reason; "Open Absences" goes to Time off\'s absences', async () => {
