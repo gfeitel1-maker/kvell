@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { front, personOf } from './front.js';
+import { front, personOf, ALWAYS, APEX } from './front.js';
 import { Place, deliverCloud, NO_EMAIL, overseersOf, locationOfKey, newFormKey, keyShaped, SHARED_KEY, PAST_ACCESS } from './place.js';
 import { NOT_REPLACED } from '../core/door/host.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
@@ -861,4 +861,104 @@ test('CLOUD-550 FORM-9 FORM-10 on Cloudflare at most 3 a day from one address an
     for (let i = 0; i < 47; i++) assert.equal((await outcome(k, asked({ email: `someone.${i}@example.org` }))).outcome, 'sent');
     assert.deepEqual(await outcome(k, asked({ email: 'one.more@example.org' })), { outcome: 'full', errors: {}, message: null });
     assert.equal(requests(k).length, 50);
+});
+
+test('CLOUD-9 each refusal writes one line with its reason and path only: no email, address, token or query', async () => {
+    const k = kvell();
+    const lines = [];
+    const warn = console.warn;
+    console.warn = (...args) => lines.push(args.join(' '));
+    try {
+        await k.request('/?token=madeUpToken123');
+        await k.call(DANA, 'KvellController.changesSince', { since: null }, { 'X-Forwarded-For': '203.0.113.9' });
+        await k.request('/form/aGuessedKeyThatIsNotTheCentersOwn_0000');
+        await k.request('/', { as: DANA }); // let in: nothing written
+        // near-misses of the form's address: the key is never logged
+        await k.request('/Form/nearMissKeyOne_0000000000000000000000');
+        await k.request('//form/nearMissKeyTwo_0000000000000000000000');
+        await k.request('/forms/nearMissKeyThree_00000000000000000000');
+        await k.request('/form/sendPathKeyFour_000000000000000000000/send', { method: 'POST', body: '{}' });
+    } finally {
+        console.warn = warn;
+    }
+    assert.deepEqual(lines, [
+        'Kvell refused (403): not signed in at /',
+        "Kvell refused (403): not from Kvell's own page at /apex/KvellController.changesSince",
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…',
+        'Kvell refused (403): not signed in at /form/…'
+    ]);
+    for (const line of lines) for (const secret of [DANA, 'madeUpToken', '203.0.113.9', 'aGuessedKey', 'nearMissKey', 'sendPathKey', '?']) assert.ok(!line.includes(secret), line);
+});
+
+test('CLOUD-10 every answer carries HSTS and nosniff: refusals, pages, the form, robots.txt and the place\'s own', async () => {
+    const { k } = await formCenter();
+    const FORM = k.form;
+    const answers = [
+        await k.request('/'),
+        await k.request('/', { as: DANA }),
+        await k.request('/nowhere', { as: DANA }),
+        await k.request('/robots.txt'),
+        await k.request(FORM),
+        await k.request(`${FORM}/send`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } }),
+        await k.request('/apex/KvellController.changesSince', { as: DANA, method: 'POST', body: JSON.stringify({ since: null }), headers: { 'X-Kvell': '1' } })
+    ];
+    assert.deepEqual(ALWAYS, { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains', 'X-Content-Type-Options': 'nosniff' });
+    for (const a of answers) {
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+        assert.equal(a.headers.get('x-content-type-options'), 'nosniff');
+    }
+});
+
+test('CLOUD-11 every /apex answer carries no-store, nosniff, no-referrer and a policy of nothing, its body and status unchanged', async () => {
+    const k = kvell();
+    const headers = { 'X-Kvell': '1' };
+    const plain = await k.place().fetch(new Request('https://kvell/KvellController.changesSince', { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(await personOf(DANA))) }, body: JSON.stringify({ since: null }) }));
+    const placeBody = await plain.json();
+    const answers = [
+        await k.request('/apex/KvellController.changesSince', { as: DANA, method: 'POST', body: JSON.stringify({ since: null }), headers }),
+        await k.request('/apex/KvellController.noSuchCall', { as: DANA, method: 'POST', body: '{}', headers }),
+        await k.request('/apex/KvellController.applyChange', { as: DANA, method: 'POST', body: 'x'.repeat(10 * 1024 * 1024 + 1), headers })
+    ];
+    assert.deepEqual(APEX, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" });
+    for (const a of answers) {
+        for (const [name, value] of Object.entries(APEX)) assert.equal(a.headers.get(name), value, name);
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+    }
+    assert.equal(answers[0].status, plain.status);
+    const got = await answers[0].json();
+    assert.equal(got.ok, placeBody.ok);
+    assert.deepEqual(Object.keys(got.value).sort(), Object.keys(placeBody.value).sort());
+    assert.equal(answers[2].status, 413);
+});
+
+test('CLOUD-12 the Worker\'s own answers keep their window apart and report what their policy blocks, logged without personal data', async () => {
+    const { k } = await formCenter();
+    const FORM = k.form;
+    for (const a of [await k.request('/'), await k.request('/', { as: DANA }), await k.request(FORM), await k.request('/nowhere', { as: DANA })]) {
+        assert.equal(a.headers.get('cross-origin-opener-policy'), 'same-origin');
+        assert.match(a.headers.get('content-security-policy'), /report-uri \/csp-report; report-to csp/);
+        assert.equal(a.headers.get('reporting-endpoints'), 'csp="/csp-report"');
+    }
+    const lines = [];
+    const warn = console.warn;
+    console.warn = (...args) => lines.push(args.join(' '));
+    const answers = [];
+    try {
+        answers.push(await k.request('/csp-report', { method: 'POST', headers: { 'Content-Type': 'application/csp-report' }, body: JSON.stringify({ 'csp-report': { 'document-uri': `https://kvell.example.workers.dev${FORM}`, 'blocked-uri': 'https://evil.example/x.js', 'violated-directive': 'script-src-elem', 'script-sample': DANA } }) }));
+        answers.push(await k.request('/csp-report', { method: 'POST', headers: { 'Content-Type': 'application/reports+json' }, body: JSON.stringify([{ type: 'csp-violation', url: 'https://kvell.example.workers.dev/', body: { effectiveDirective: 'img-src', blockedURL: 'https://evil.example/p.png', sample: SAM } }]) }));
+        answers.push(await k.request('/csp-report', { method: 'POST', body: '{"csp-report":{"violated-directive":"<b>dana.example@example.org</b>"}}' }));
+        answers.push(await k.request('/csp-report', { method: 'POST', body: 'x'.repeat(9 * 1024) }));
+    } finally {
+        console.warn = warn;
+    }
+    for (const a of answers) {
+        assert.equal(a.status, 204);
+        assert.equal(await a.text(), '');
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+    }
+    assert.deepEqual(lines, ['Kvell page policy blocked: script-src-elem', 'Kvell page policy blocked: img-src', 'Kvell page policy blocked: unknown', 'Kvell page policy blocked: unknown']);
+    for (const line of lines) for (const secret of [DANA, SAM, 'evil', FORM.split('/').pop(), 'example']) assert.ok(!line.includes(secret), line);
 });

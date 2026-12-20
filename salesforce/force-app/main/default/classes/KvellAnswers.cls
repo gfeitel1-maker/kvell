@@ -110,6 +110,8 @@ public with sharing class KvellAnswers {
      * A six-character code ("K7Q-4MX") with the problem kept under it in the support log, after any
      * rollback so the log stays (at most 50 a person an hour, so a loop can't fill the org). The
      * code is returned even when the log couldn't be kept, so the admin always has something to pass on.
+     * HIST-10: as supportLine, only fixed words are kept: the kind of problem and where in Kvell's code it
+     * happened, never its message or stack trace, which can hold what someone typed.
      */
     public static String supportCode(String doing, Exception problem) {
         String code = newCode();
@@ -120,13 +122,20 @@ public with sharing class KvellAnswers {
             if (lately < LOGS_PER_HOUR) {
                 insert as user new Kvell_Support_Log__c(
                     Code__c = code, Where__c = KvellText.shorten(doing, 255),
-                    Detail__c = KvellText.shorten(problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString(), 32768)
+                    Detail__c = problem.getTypeName() + placeOf(problem)
                 );
             }
         } catch (Exception e) {
-            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getMessage());
+            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getTypeName());
         }
         return code;
+    }
+
+    /** HIST-10: " at Class.KvellDoor.apply: line 12, column 1", the first line of Kvell's code only, or nothing. */
+    private static String placeOf(Exception problem) {
+        String trace = problem.getStackTraceString();
+        String first = String.isBlank(trace) ? '' : trace.split('\n')[0].trim();
+        return Pattern.matches('(Class|Trigger)\\.[A-Za-z0-9_.]+: line \\d+, column \\d+', first) ? ' at ' + first : '';
     }
 
     // ---------- the center's words ----------

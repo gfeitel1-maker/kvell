@@ -71,6 +71,10 @@ test('DESK-1 Kvell answers only on this computer, only to the page it opened wit
         // Kvell itself listens on this computer's own address only.
         const res = await fetch(`http://127.0.0.1:${kvell.port}/apex/Nothing.here`, { method: 'POST', headers: { 'X-Kvell-Key': kvell.key } });
         assert.equal((await res.json()).error.message, "That isn't something Kvell does.");
+        // The key is kept beside the page's link only in running.json, readable by its owner alone.
+        const running = path.join(kvell.folder, 'running.json');
+        assert.equal(JSON.parse(fs.readFileSync(running, 'utf8')).url, kvell.url);
+        if (process.platform !== 'win32') assert.equal(fs.statSync(running).mode & 0o777, 0o600);
     } finally {
         await kvell.stop();
     }
