@@ -62,7 +62,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', '', false]);
         expect(sent()).toHaveLength(1); // the Save pressed meanwhile changed nothing, so nothing more goes
         const link = $(el, '[data-action="openday"]');
-        expect([link.className, text(link)]).toEqual(['kv-link kv-link_forward kv-focus', 'Open Mon, Dec 7 in Coverage']);
+        expect([link.className, text(link)]).toEqual(['kv-link kv-link_forward kv-screen-only kv-focus', 'Open Mon, Dec 7 in Coverage']);
         link.click();
         expect(opened.mock.calls[0][0].detail).toEqual({ date: MONDAY });
     });

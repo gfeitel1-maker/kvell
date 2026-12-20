@@ -661,7 +661,7 @@ describe('TEACH-664 D216 their card beside their week', () => {
         const el = render(smallCenter(), 't-ana');
         await flush();
         const go = $(el, '[data-action="to-card"]');
-        expect([go.textContent, go.className, go.parentElement.firstElementChild === go || go.previousElementSibling === null]).toEqual(['See their card', 'kv-link kv-focus to-card', true]);
+        expect([go.textContent, go.className, go.parentElement.firstElementChild === go || go.previousElementSibling === null]).toEqual(['See their card', 'kv-link kv-screen-only kv-focus to-card', true]);
         go.click();
         expect([el.shadowRoot.activeElement, card(el).$('[data-editor-title]') === $(el, 'c-kvell-teacher-card').shadowRoot.activeElement]).toEqual([$(el, 'c-kvell-teacher-card'), true]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');

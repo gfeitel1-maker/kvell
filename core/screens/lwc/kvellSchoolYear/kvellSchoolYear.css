@@ -355,3 +355,14 @@ button.day.kv-selected {
         transition: none;
     }
 }
+
+/* D248: the year runs longer than a page, so on paper it breaks between months, never through one (PRINT-2). */
+@media print {
+    .kv-card.year {
+        break-inside: auto;
+    }
+
+    .month {
+        break-inside: avoid;
+    }
+}

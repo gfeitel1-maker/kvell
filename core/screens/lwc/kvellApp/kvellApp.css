@@ -585,9 +585,15 @@
     }
 }
 
-/* On paper, the screen's content alone: no list of screens, screen title or day buttons. */
+/*
+ * D248: on paper, the screen's content alone, under one line saying what it is: no list of screens, top bar,
+ * title row, saved line or the ways on (PRINT-1). The paper's margins are the page's own (D239, PRINT-6).
+ */
+@page {
+    margin: 0.5in;
+}
+
 @media print {
-    /* On paper the page's own margins are the screen's (D239): the frame adds none. */
     .app,
     .page {
         padding: 0;
@@ -603,19 +609,41 @@
     }
 
     .side,
-    .toolbar {
+    .toolbar,
+    .view-bar,
+    .screen-head,
+    .saved-line,
+    .leave-status,
+    .home-ways {
+        display: none !important;
+    }
+
+    /* PRINT-5: the screen's name, and its date where it has one, heads the first page. */
+    .print-title {
+        display: block;
+        margin: 0 0 var(--kv-space-3);
+        padding-bottom: var(--kv-space-2);
+        border-bottom: 1px solid var(--kv-ink);
+        font-size: var(--kv-text-lg);
+        font-weight: 600;
+        color: var(--kv-ink);
+        break-after: avoid;
+    }
+
+    .main_plan .print-title {
         display: none;
     }
 
     /* SETUP-96: while Print day's summary is drawn, it alone prints, not the Coverage view under it. */
     .main_printing > :not(.print-plan) {
-        display: none;
+        display: none !important;
     }
 }
 
 /* SETUP-96: the Daily summary Print day draws is never shown on screen. */
 @media screen {
-    .print-plan {
+    .print-plan,
+    .print-title {
         display: none;
     }
 }

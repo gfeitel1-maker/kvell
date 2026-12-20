@@ -389,12 +389,17 @@
     }
 }
 
+/*
+ * D248: on paper, This week as it reads (its counts, its days, the rooms short today), without the plan's choices, which only work on a screen (PRINT-1). While the plan chosen is drawn for its
+ * Print, it alone prints (SETUP-9, SETUP-76).
+ */
 @media print {
-    .home {
-        display: block;
+    .start-foot,
+    .scrim {
+        display: none;
     }
 
-    .home > :not(.print-plan) {
+    .home_printing > :not(.print-plan) {
         display: none;
     }
 }
