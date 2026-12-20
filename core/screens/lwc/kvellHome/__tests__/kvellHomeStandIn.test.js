@@ -81,15 +81,26 @@ describe('SHOW-161 a stand-in on Today', () => {
         const close = pop(el).querySelector('[data-action="close"]');
         const last = all[all.length - 1];
         // The stand-in list's own controls are in the pop-up's Tab order, after Open their week.
-        expect([all[0] === close, all[1].dataset.action, standIn(el).contains(last) || last.getRootNode() !== el.shadowRoot]).toEqual([true, 'teacher', true]);
+        // Whose piece a control is in: its shadow roots' hosts, up to This week's.
+        const hosts = (node) => {
+            const found = [];
+            for (let root = node.getRootNode(); root.host; root = root.host.getRootNode()) found.push(root.host);
+            return found;
+        };
+        expect([all[0] === close, all[1].dataset.action, hosts(last).includes(standIn(el)), all.filter((c) => hosts(c).includes(standIn(el))).length > 1]).toEqual([true, 'teacher', true, true]);
         last.focus();
         expect([key('Tab'), deep() === close]).toEqual([true, true]);
         expect([key('Tab', true), deep() === last]).toEqual([true, true]);
         // Within the pop-up, Tab is the browser's own.
         close.focus();
         expect(key('Tab')).toBe(false);
+        // On the stand-in list's heading (where focus goes after Put in or Take out), Tab and Shift+Tab are the browser's own too.
+        const list = standIn(el).shadowRoot.querySelector('c-kvell-stand-in');
+        const heading = list.shadowRoot.querySelector('[data-focus="heading"]');
+        heading.focus();
+        expect([deep() === heading, key('Tab'), key('Tab', true)]).toEqual([true, false, false]);
         // Focus dropped out of the pop-up (its title clicked): Tab brings it back in.
-        close.blur();
+        deep().blur();
         expect([key('Tab'), deep() === close]).toEqual([true, true]);
         close.blur();
         key('Escape');

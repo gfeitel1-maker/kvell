@@ -248,7 +248,8 @@
         box-shadow: inset 0 0 0 2px var(--kv-blue);
     }
 
-    .table-wrap tbody tr.kv-selected > * {
+    /* As strong as the shared first, last and only cell outlines (.kv-table tbody tr.kv-selected > :first-child), so none is left. */
+    .table-wrap .kv-table tbody tr.kv-selected > * {
         box-shadow: none;
     }
 

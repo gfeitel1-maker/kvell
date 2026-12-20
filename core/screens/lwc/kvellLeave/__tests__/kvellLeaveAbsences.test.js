@@ -25,6 +25,10 @@ describe('LEAVE-15 the absences list', () => {
             ['Mon, Dec 7', 'Cara Float', '1:00 PM to 2:00 PM', '—']
         ]);
         expect($(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected')).toBe('true');
+        // LEAVE-15: the table's roles said outright, so stacked on a phone it is still read as a table with its caption.
+        expect([$(el, 'table.kv-table').getAttribute('role'), $$(el, 'table.kv-table > [role="rowgroup"]').length, $$(el, 'tbody tr').every((tr) => tr.getAttribute('role') === 'row'),
+            $$(el, 'tbody td').every((td) => td.getAttribute('role') === 'cell'), $$(el, 'thead th').every((th) => th.getAttribute('role') === 'columnheader'), Boolean($(el, 'table.kv-table > caption'))])
+            .toEqual(['table', 2, true, true, true, true]);
     });
 
     test('LEAVE-15 SHOW-71 on a phone each absence is a stacked row: the name over the whole row (its thumb target), the date at its right, then the time and the reason, no column heads', () => {
@@ -34,6 +38,8 @@ describe('LEAVE-15 the absences list', () => {
         expect(phone).toMatch(/\.table-wrap tbody tr \{[^}]*position: relative;[^}]*display: grid;[^}]*min-height: var\(--kv-target-touch\);/);
         expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(1\) \{\s*grid-row: 1;\s*grid-column: 2;/);
         expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(2\) \{\s*grid-row: 1;\s*grid-column: 1;/);
+        // No partial blue outline is left on a chosen row's cells: the rule is as strong as the shared ones.
+        expect(phone).toMatch(/\.table-wrap \.kv-table tbody tr\.kv-selected > \* \{\s*box-shadow: none;/);
         expect(phone).toMatch(/\.pick::after \{\s*content: '';\s*position: absolute;\s*inset: 0;/);
         // The tabs' card never widens the middle past the screen for its words (the cards stay inside a phone).
         expect(css).toMatch(/\n\.views-card \{\s*min-width: 0;/);

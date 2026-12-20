@@ -66,6 +66,50 @@ describe('SHOW-623 a pop-up keeps Tab inside it', () => {
         expect([keepTabInside(event, pop, end), document.activeElement?.id]).toEqual([true, 'a']);
     });
 
+    test('SHOW-623 a heading inside a piece (focus put there after Put in): Tab goes on to the controls after it, Shift+Tab back; at the piece\'s end it wraps', () => {
+        const pop = dialog();
+        const piece = document.createElement('c-piece');
+        const root = piece.attachShadow({ mode: 'open' });
+        root.innerHTML = '<h3 tabindex="-1" id="hd">Heading</h3><button id="in1">In 1</button><button id="in2">In 2</button><p tabindex="-1" id="said">Saved</p>';
+        pop.appendChild(piece);
+        pop.removeChild(/** @type {HTMLElement} */ (document.getElementById('c')));
+        const heading = /** @type {HTMLElement} */ (root.getElementById('hd'));
+        heading.focus();
+        // The page sees the piece as focused; the heading inside it is where Tab starts.
+        let event = tab();
+        expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        event = tab(true);
+        expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        // A line after the piece's last control, with nothing after it in the pop-up: Tab wraps to the first.
+        /** @type {HTMLElement} */ (root.getElementById('said')).focus();
+        event = tab();
+        expect([keepTabInside(event, pop, piece), document.activeElement?.id]).toEqual([true, 'a']);
+    });
+
+    test('SHOW-623 a piece whose inside the pop-up can\'t see (Salesforce may close a child\'s shadow root to its parent): nothing breaks, Tab is never blocked inside it, and it is a stop of its own', () => {
+        const pop = dialog();
+        pop.removeChild(/** @type {HTMLElement} */ (document.getElementById('c')));
+        const piece = document.createElement('c-piece');
+        const root = piece.attachShadow({ mode: 'open' });
+        root.innerHTML = '<button id="in1">In 1</button>';
+        Object.defineProperty(piece, 'shadowRoot', { get: () => null });
+        pop.appendChild(piece);
+        expect(reachable(pop).map((el) => el.id)).toEqual(['a', 'b']);
+        // From the last control the pop-up can see, Tab goes on into the piece (the browser's own).
+        let event = tab();
+        expect([keepTabInside(event, pop, document.getElementById('b')), event.defaultPrevented]).toEqual([false, false]);
+        // Inside the piece: left to the browser either way, never blocked.
+        /** @type {HTMLElement} */ (root.getElementById('in1')).focus();
+        for (const shift of [false, true]) {
+            event = tab(shift);
+            expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        }
+        // Shift+Tab from the first wraps to the last control it can see; from outside, focus comes back in.
+        event = tab(true);
+        expect([keepTabInside(event, pop, document.getElementById('a')), document.activeElement?.id]).toEqual([true, 'b']);
+        expect([keepTabInside(tab(), pop, document.getElementById('behind')), document.activeElement?.id]).toEqual([true, 'a']);
+    });
+
     test('SHOW-623 focus outside the pop-up is brought back in; other keys are left alone', () => {
         const pop = dialog();
         expect(keepTabInside(tab(), pop, document.getElementById('behind'))).toBe(true);
