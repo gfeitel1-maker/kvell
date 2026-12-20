@@ -242,6 +242,19 @@ describe('SETUP-40 the school year', () => {
         expect([text(el, '.kv-panel-title'), focused(el), day(el, '2026-12-28').classList.contains('kv-selected')]).toEqual(['Mon, Dec 28, 2026', $(el, '.kv-panel-title'), true]);
     });
 
+    test('SETUP-40 D264 a special day on a weekday the center no longer opens: Close puts focus back on its link in the year list, the day being a quiet number', async () => {
+        const data = center();
+        data.center.specialDays.push({ id: 'sat', date: '2026-12-05', label: 'Old Saturday event', closed: true, roomIds: [] });
+        const el = render(data);
+        const link = [...$(el, '.kv-side .year-notes').querySelectorAll('.note-date')].find((b) => b.dataset.date === '2026-12-05');
+        link.click();
+        await flush();
+        expect(text(el, '.kv-panel-title')).toBe('Sat, Dec 5, 2026');
+        $$(el, 'button').find((b) => b.textContent.trim() === 'Close').click();
+        await flush();
+        expect([day(el, '2026-12-05').tagName, focused(el), focused(el)?.dataset.date]).toEqual(['SPAN', $(el, '.kv-side .note-date[data-date="2026-12-05"]'), '2026-12-05']);
+    });
+
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
         const el = render();
         expect(day(el, '2026-12-05').tagName).toBe('SPAN');

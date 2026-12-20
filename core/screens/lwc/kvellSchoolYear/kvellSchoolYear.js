@@ -953,7 +953,10 @@ export default class KvellSchoolYear extends LightningElement {
         const date = this.chosen;
         this.chosen = null;
         this.removing = NOT_ASKING;
-        this.focusAfter = `.day[data-date="${date}"]`;
+        // SETUP-40 (D264): a day the center no longer opens, with no program, is a quiet number, so focus
+        // goes back to the year list's link that opened it.
+        const chooseable = !date || this.openDays.includes(weekdayOf(date)) || (this.programsByDate.get(date) ?? []).length > 0;
+        this.focusAfter = chooseable ? `.day[data-date="${date}"]` : `.kv-side .note-date[data-date="${date}"]`;
     }
 
     /** Escape closes the placing open, or else the panel, returning focus to the day (the special-day editor closes itself on Escape). */
