@@ -6,10 +6,58 @@
  * The same input always gives the same center: nothing here is random.
  */
 
-export const DEMO_DATE = '2026-12-07'; // a Monday
-// The demo week's Saturday and the next, when the demo center's family gym runs (D106).
+// The demo day the tests and the screen check use (a Monday). The preview itself opens on the computer's own date
+// (D255): every center is built around a day it is given, its made-up records placed from that day, never on dates of their own.
+export const DEMO_DATE = '2026-12-07';
+// The demo week's Saturday and the next, when the demo center's family gym runs (D106), with the demo day above.
 export const SATURDAY = '2026-12-12';
 export const NEXT_SATURDAY = '2026-12-19';
+
+const DAY_WORDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const asDate = (date) => new Date(`${date}T00:00:00Z`);
+
+/** The date `n` calendar days after `date` (before it when n is negative). */
+export function plusDays(date, n) {
+    const d = asDate(date);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+}
+
+/** The date `n` open days (Monday to Friday, as every example center opens) after `date`, or before it when n is negative. */
+export function openDaysFrom(date, n) {
+    let at = date;
+    for (let left = Math.abs(n); left > 0; ) {
+        at = plusDays(at, Math.sign(n));
+        if (WEEKDAYS.includes(asDate(at).getUTCDay())) left--;
+    }
+    return at;
+}
+
+/**
+ * D255: the day the preview shows on `today`: today when the center is open (Monday to Friday), else the next day it
+ * is, as a center's Kvell shows the next open day when it is closed. Every example center's records are placed from it.
+ */
+export function shownDay(today) {
+    let at = today;
+    while (!WEEKDAYS.includes(asDate(at).getUTCDay())) at = plusDays(at, 1);
+    return at;
+}
+
+/** A date as Kvell's messages write it: "Mon, Dec 7" (or "Mon Dec 7", as a teacher might, without the comma). */
+function dayWords(date, comma = true) {
+    const d = asDate(date);
+    return `${DAY_WORDS[d.getUTCDay()]}${comma ? ',' : ''} ${MONTH_WORDS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/** "28th": a date's day of the month as a teacher writes it. */
+function ordinal(date) {
+    const n = asDate(date).getUTCDate();
+    const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+    return `${n}${end}`;
+}
+
+const WEEKDAYS = [1, 2, 3, 4, 5];
 
 const AGE_GROUPS = [
     { id: 'ag-inf', name: 'Infants', childrenPerTeacher: 4, napChildrenPerTeacher: 4, rooms: 4, children: 8, nap: ['12:00', '14:00'] },
@@ -24,7 +72,6 @@ export const FIRST = ['Avery', 'Blair', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray
 export const LAST = ['Brookfield', 'Cedarline', 'Dovetail', 'Elmstead', 'Fernwood', 'Glenmoor', 'Hollowell', 'Ivybank', 'Juniper',
     'Kestrel', 'Larkspur', 'Meadowell', 'Northbrook', 'Oakhurst', 'Pinecrest', 'Quillfeather', 'Riverstone', 'Stillwater'];
 
-const WEEKDAYS = [1, 2, 3, 4, 5];
 
 function nameFor(i) {
     return `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
@@ -130,26 +177,34 @@ export function usualCenter() {
 }
 
 /**
- * The demo Monday: some teachers out, some floats placed and one room closing early. Reasons are included to prove they never reach any screen but the absences table.
+ * The demo day: some teachers out, some floats placed and one room closing early. Reasons are included to prove they never reach any screen but the absences table.
+ *
+ * D255: everything is placed from `day`, the day shown (DEMO_DATE, a Monday, unless the preview gives its own): `on(n)`
+ * is n open days after it (before it when negative), `at(n, time)` a moment n calendar days from it, and the Saturdays
+ * are the shown week's and the next. With DEMO_DATE, every record is where it always was.
  */
-export function demoCenter() {
+export function demoCenter(day = DEMO_DATE) {
     const data = usualCenter();
     const t = (n) => `t-${String(n).padStart(3, '0')}`;
+    const on = (n) => openDaysFrom(day, n);
+    const at = (date, n, time) => `${plusDays(date, n)}T${time}.000Z`;
+    const saturday = plusDays(day, (6 - asDate(day).getUTCDay() + 7) % 7);
+    const DEMO = day;
     data.absences = [
-        { id: 'ab-01', teacherId: t(2), date: DEMO_DATE, start: null, end: null, reason: 'Sick' },
-        { id: 'ab-02', teacherId: t(8), date: DEMO_DATE, start: null, end: null, reason: 'Planned leave' },
-        { id: 'ab-03', teacherId: t(9), date: DEMO_DATE, start: '07:30', end: '12:00', reason: 'Appointment' },
-        { id: 'ab-04', teacherId: t(31), date: DEMO_DATE, start: null, end: null, reason: 'Sick' },
-        { id: 'ab-05', teacherId: t(46), date: DEMO_DATE, start: '13:00', end: '17:30', reason: 'Family' },
-        { id: 'ab-06', teacherId: t(64), date: DEMO_DATE, start: null, end: null, reason: 'Training' },
-        { id: 'ab-07', teacherId: t(65), date: DEMO_DATE, start: null, end: null, reason: 'Sick' }
+        { id: 'ab-01', teacherId: t(2), date: DEMO, start: null, end: null, reason: 'Sick' },
+        { id: 'ab-02', teacherId: t(8), date: DEMO, start: null, end: null, reason: 'Planned leave' },
+        { id: 'ab-03', teacherId: t(9), date: DEMO, start: '07:30', end: '12:00', reason: 'Appointment' },
+        { id: 'ab-04', teacherId: t(31), date: DEMO, start: null, end: null, reason: 'Sick' },
+        { id: 'ab-05', teacherId: t(46), date: DEMO, start: '13:00', end: '17:30', reason: 'Family' },
+        { id: 'ab-06', teacherId: t(64), date: DEMO, start: null, end: null, reason: 'Training' },
+        { id: 'ab-07', teacherId: t(65), date: DEMO, start: null, end: null, reason: 'Sick' }
     ];
     data.covers = [
-        { id: 'cv-01', teacherId: t(91), roomId: 'room-01', date: DEMO_DATE, start: '07:30', end: '17:30' },
-        { id: 'cv-02', teacherId: t(92), roomId: 'room-03', date: DEMO_DATE, start: '07:30', end: '12:00' },
-        { id: 'cv-03', teacherId: t(93), roomId: 'room-22', date: DEMO_DATE, start: '07:30', end: '12:30' }
+        { id: 'cv-01', teacherId: t(91), roomId: 'room-01', date: DEMO, start: '07:30', end: '17:30' },
+        { id: 'cv-02', teacherId: t(92), roomId: 'room-03', date: DEMO, start: '07:30', end: '12:00' },
+        { id: 'cv-03', teacherId: t(93), roomId: 'room-22', date: DEMO, start: '07:30', end: '12:30' }
     ];
-    data.center.specialDays = [{ id: 'sd-01', date: DEMO_DATE, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
+    data.center.specialDays = [{ id: 'sd-01', date: DEMO, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
     // Special programs (D106, DATA-32): a family gym in the gym on the demo week's Saturday and the
     // next, needing 2 staff and not yet covered; and an after-school club in Pre-K 1 on the demo day
     // for 12 Pre-K children (needs 1), covered by the fourth float.
@@ -158,25 +213,25 @@ export function demoCenter() {
         { id: 'pg-02', name: 'After-School Club', active: true, roomId: 'room-24', place: '', start: '15:30', end: '17:30', ageGroupId: 'ag-pre', childCount: 12, staffNeeded: null }
     ];
     data.programDays = [
-        { id: 'pd-01', programId: 'pg-01', date: SATURDAY, repeatUntil: NEXT_SATURDAY, skippedDates: [], start: null, end: null },
-        { id: 'pd-02', programId: 'pg-02', date: DEMO_DATE, repeatUntil: null, skippedDates: [], start: null, end: null }
+        { id: 'pd-01', programId: 'pg-01', date: saturday, repeatUntil: plusDays(saturday, 7), skippedDates: [], start: null, end: null },
+        { id: 'pd-02', programId: 'pg-02', date: DEMO, repeatUntil: null, skippedDates: [], start: null, end: null }
     ];
-    data.covers.push({ id: 'cv-04', teacherId: t(94), programId: 'pg-02', date: DEMO_DATE, start: '15:30', end: '17:30' });
+    data.covers.push({ id: 'cv-04', teacherId: t(94), programId: 'pg-02', date: DEMO, start: '15:30', end: '17:30' });
     // Time-off requests waiting (D65): one forwarded by email with its date read as a guess (D66),
     // one pasted (the teacher form isn't built, LEAVE-14, so no request comes from it, U22), and one
-    // that changes a request already accepted (LEAVE-25 to LEAVE-27): the absences on Dec 14 to 16
-    // are the accepted request's (rq-03), never the new one's, so Accept can show what moves. Each
+    // that changes a request already accepted (LEAVE-25 to LEAVE-27): the absences on the next week's
+    // first three open days (Dec 14 to 16 with the demo day) are the accepted request's (rq-03), never the new one's, so Accept can show what moves. Each
     // reason is one of the center's own (D99), except rq-02's "Vacation", saved before that, which Time
     // off shows as the closest reason with a hint (LEAVE-71). The words are invented.
     data.requests = [
-        { id: 'rq-01', teacherId: t(12), source: 'email', reason: 'Sick', status: 'new', from: emailFor(11), added: '2026-12-06T21:10:00.000Z',
-            text: "Hi, I'm not feeling well and won't be in tomorrow. Sorry!", startDate: '2026-12-08', endDate: null, start: null, end: null },
-        { id: 'rq-02', teacherId: t(40), source: 'paste', reason: 'Vacation', status: 'new', from: emailFor(39), added: '2026-12-05T14:00:00.000Z',
-            text: 'Family trip, back on the 28th.', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null },
-        { id: 'rq-03', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'accepted', from: emailFor(19), added: '2026-12-02T15:00:00.000Z', checked: true,
-            text: 'Subject: Time off\n\nCould I take Mon Dec 14 to Wed Dec 16 off? Thank you!', startDate: '2026-12-14', endDate: '2026-12-16', start: null, end: null },
-        { id: 'rq-04', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'new', from: emailFor(19), added: '2026-12-06T16:30:00.000Z',
-            text: 'Subject: Re: Time off\n\nSorry to change it: could I move that to Tue Dec 15 to Fri Dec 18 instead?', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null }
+        { id: 'rq-01', teacherId: t(12), source: 'email', reason: 'Sick', status: 'new', from: emailFor(11), added: at(DEMO, -1, '21:10:00'),
+            text: "Hi, I'm not feeling well and won't be in tomorrow. Sorry!", startDate: on(1), endDate: null, start: null, end: null },
+        { id: 'rq-02', teacherId: t(40), source: 'paste', reason: 'Vacation', status: 'new', from: emailFor(39), added: at(DEMO, -2, '14:00:00'),
+            text: `Family trip, back on the ${ordinal(on(15))}.`, startDate: on(10), endDate: on(12), start: null, end: null },
+        { id: 'rq-03', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'accepted', from: emailFor(19), added: at(DEMO, -5, '15:00:00'), checked: true,
+            text: `Subject: Time off\n\nCould I take ${dayWords(on(5), false)} to ${dayWords(on(7), false)} off? Thank you!`, startDate: on(5), endDate: on(7), start: null, end: null },
+        { id: 'rq-04', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'new', from: emailFor(19), added: at(DEMO, -1, '16:30:00'),
+            text: `Subject: Re: Time off\n\nSorry to change it: could I move that to ${dayWords(on(6), false)} to ${dayWords(on(9), false)} instead?`, startDate: on(6), endDate: on(9), start: null, end: null }
     ];
     // Messages to teachers (R18): the demo day's covers drafted, one edited by the admin and changed
     // since, one to a float with no email address (so it can only be copied), and lately sent and
@@ -185,23 +240,24 @@ export function demoCenter() {
     delete float3.email;
     data.teachers.find((x) => x.id === t(95)).preferredChannel = 'copy';
     const sign = '\n\nThank you,\nDemo Center (synthetic)';
-    const monday = 'Mon, Dec 7';
+    const monday = dayWords(DEMO);
+    const before = dayWords(on(-1));
     data.messages = [
-        { id: 'ms-01', teacherId: t(91), date: DEMO_DATE, status: 'sent', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
+        { id: 'ms-01', teacherId: t(91), date: DEMO, status: 'sent', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
             body: `Hi Morgan,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 5:30 PM: now covering Infants 1, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 5:30 PM: covering Infants 1${sign}`,
-            kvellText: '', before: '', edited: false, changedSinceEdit: false, sentAt: '2026-12-06T21:05:00.000Z', sentBy: 'Robin Admin', result: 'Sent by email.' },
-        { id: 'ms-02', teacherId: t(92), date: DEMO_DATE, status: 'draft', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
+            kvellText: '', before: '', edited: false, changedSinceEdit: false, sentAt: at(DEMO, -1, '21:05:00'), sentBy: 'Robin Admin', result: 'Sent by email.' },
+        { id: 'ms-02', teacherId: t(92), date: DEMO, status: 'draft', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
             body: `Hi Noa,\n\nYou're covering Infants 3 on ${monday} from 7:30 AM until noon, then back on shift after your break. Thanks for helping out!${sign}`,
             kvellText: `Hi Noa,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 12:00 PM: now covering Infants 3, instead of on shift\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Infants 3\n- 12:00 PM to 12:30 PM: break\n- 12:30 PM to 5:30 PM: on shift, not placed in a room${sign}`,
             before: JSON.stringify([{ place: 'onShift', start: '07:30', end: '12:00' }, { place: 'break', start: '12:00', end: '12:30' }, { place: 'onShift', start: '12:30', end: '17:30' }]),
             edited: true, changedSinceEdit: true, sentAt: null, sentBy: null, result: '' },
-        { id: 'ms-03', teacherId: t(93), date: DEMO_DATE, status: 'draft', kind: 'new', channel: 'copy', subject: `A change to your day on ${monday}`,
+        { id: 'ms-03', teacherId: t(93), date: DEMO, status: 'draft', kind: 'new', channel: 'copy', subject: `A change to your day on ${monday}`,
             body: `Hi Oakley,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 12:30 PM: now covering Threes 6, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 12:30 PM: covering Threes 6\n- 12:30 PM to 12:45 PM: break\n- 12:45 PM to 5:30 PM: on shift, not placed in a room${sign}`,
             kvellText: '', before: JSON.stringify([{ place: 'onShift', start: '07:30', end: '12:15' }, { place: 'break', start: '12:15', end: '12:45' }, { place: 'onShift', start: '12:45', end: '17:30' }]),
             edited: false, changedSinceEdit: false, sentAt: null, sentBy: null, result: '' },
-        { id: 'ms-04', teacherId: t(94), date: '2026-12-04', status: 'failed', kind: 'new', channel: 'email', subject: 'A change to your day on Fri, Dec 4',
-            body: `Hi Parker,\n\nThere's a change to your day on Fri, Dec 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
-            kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: '2026-12-03T22:40:00.000Z', sentBy: 'Robin Admin',
+        { id: 'ms-04', teacherId: t(94), date: on(-1), status: 'failed', kind: 'new', channel: 'email', subject: `A change to your day on ${before}`,
+            body: `Hi Parker,\n\nThere's a change to your day on ${before}.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
+            kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: at(on(-1), -1, '22:40:00'), sentBy: 'Robin Admin',
             result: "Nothing was sent: today's Salesforce email limit has been reached. Try again tomorrow, or copy the message." }
     ];
     // D116, DATA-38: two ready-made messages of the center's own, each with a field of its own; Kvell's
@@ -212,7 +268,7 @@ export function demoCenter() {
         { id: 'mt-02', kind: 'own', name: 'Picture day', subject: 'Picture day is {Day}',
             body: 'Hi {First name},\n\nPicture day is {Day}. Photos start at {Start time}; please have your room ready.\n\nThank you,\n{Center}', fields: ['Start time'] }
     ];
-    for (const [i, date] of ['2026-12-14', '2026-12-15', '2026-12-16'].entries()) {
+    for (const [i, date] of [on(5), on(6), on(7)].entries()) {
         data.absences.push({ id: `ab-${String(8 + i).padStart(2, '0')}`, teacherId: t(20), date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-03' });
     }
     // D154, D163: a substitute with availability the center set: available Monday and Wednesday mornings
@@ -223,7 +279,7 @@ export function demoCenter() {
     data.usualBlocks.push(
         { id: 'ub-s02', teacherId: t(96), kind: 'available', weekday: 1, start: '07:30', end: '12:30' },
         { id: 'ub-s03', teacherId: t(96), kind: 'available', weekday: 3, start: '07:30', end: '12:30' },
-        { id: 'ub-s04', teacherId: t(96), kind: 'available', weekday: null, start: '07:30', end: '17:30', repeats: 'dates', dates: ['2026-12-10', '2026-12-17'] }
+        { id: 'ub-s04', teacherId: t(96), kind: 'available', weekday: null, start: '07:30', end: '17:30', repeats: 'dates', dates: [on(3), on(8)] }
     );
     return data;
 }
