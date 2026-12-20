@@ -51,7 +51,7 @@ function newRun(center) {
     return { center, route: process.env.ROUTE === 'today' ? 'today' : 'link', clicks: 0, keys: 0, thinks: 0, optionsRead: 0, screens: [], steps: [], gaps: [], phases: {}, waitedMs: 0, shot: 0, notes: [] };
 }
 async function settle(ms = 350) { run.waitedMs += ms; await sleep(ms); }
-// The screen's title: in the title row below 900px, else in the screen's own heading card (SHOW-149).
+// The screen's title: in the title row below 900px, else in the top bar (SHOW-740) or Today's heading card (SHOW-630).
 async function screen() { return js(`const row = say(sr('c-kvell-app')?.querySelector('h1.title')); return row || say(deep(document, '[data-heading-title]').find((h) => h.getClientRects().length));`); }
 async function noteScreen() {
     const s = await screen();
@@ -157,7 +157,8 @@ async function recordAbsence(teacher) {
     await click('Time off in the screens list', `return navButton('Time off')`);
     await shot('time-off');
     await click('the Absences tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
-    await click('Record absence', `return sr('c-kvell-leave').querySelector('[data-action=record]')`);
+    // Record absence is in the top bar (D218, SHOW-742).
+    await click('Record absence', `return sr('c-kvell-app').querySelector('[data-bar=record]')`);
     // The teacher is chosen in the shared teacher picker (its own part of the page).
     await click('the Teacher field', `return sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelector('input')`);
     // Type the name until the teacher is among a handful of matches, then choose them.

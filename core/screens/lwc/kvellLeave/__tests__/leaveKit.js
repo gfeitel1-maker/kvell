@@ -5,21 +5,29 @@
 import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { MONDAY, leaveCenter } from 'kvell-test/testCenters';
-import { flush } from 'kvell-test/testSupport';
+import { flush, watchBar, barButton } from 'kvell-test/testSupport';
 import { typeInto, isKvellField, shownError } from 'kvell-test/fieldDriver';
 
 // The center (testCenters' leaveCenter), by the names these tests have always used. MONDAY is 2026-12-07.
 export { leaveCenter as center, PRIVATE_REASON as REASON, PRIVATE_MESSAGE as TEXT } from 'kvell-test/testCenters';
 
 export function render(data = leaveCenter(), today = MONDAY) {
-    const el = createElement('c-kvell-leave', { is: KvellLeave });
+    const el = watchBar(createElement('c-kvell-leave', { is: KvellLeave }));
     el.data = data;
     el.today = today;
     document.body.appendChild(el);
     return el;
 }
 
-export const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+// D218: Add request and Record absence are in the frame's top bar, said by the screen (kvellBar).
+const BAR = { '[data-action="add"]': 'add', '[data-action="record"]': 'record' };
+/** Whether focus was handed to that action in the top bar since this was last asked (it forgets it). */
+export function barFocusedOn(el, key) {
+    const yes = el.barFocused === key;
+    el.barFocused = undefined;
+    return yes;
+}
+export const $ = (el, sel) => (BAR[sel] ? barButton(el, BAR[sel]) : el.shadowRoot.querySelector(sel));
 export const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 export const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
 export const panel = (el, key) => $(el, `[data-panel="${key}"]`);

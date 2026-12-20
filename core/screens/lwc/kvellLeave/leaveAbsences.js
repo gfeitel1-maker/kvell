@@ -4,8 +4,9 @@
 /** @import { Refusal } from './leaveShared' */
 /** @import { Held } from 'c/kvellAutosave' */
 import { planDay, dayStatus, activeOn } from 'c/kvellRules';
-import { NO_NAME, daySummary } from 'c/kvellGrid';
+import { daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
+import { plain } from 'c/kvellSearch';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { isDate, addDays } from 'c/kvellDateTime';
 import { alreadyAbsent, shortDate, timesText, timesPhrase, timeErrors, oneTimeWords, countedTimes } from 'c/kvellAcceptPlan';
@@ -150,35 +151,21 @@ export function dayEffect(data, date, words) {
 }
 
 /**
- * The teachers the absences filter offers: those with absences held, and the one chosen even with none.
- * @param {readonly Absence[]} absences
- * @param {readonly Teacher[]} teachers
- * @param {Id | null | undefined} teacherFilter
- * @returns {{ id: Id, name: string }[]}
- */
-export function teacherFilterOptions(absences, teachers, teacherFilter) {
-    const ids = new Set(absences.map((a) => a.teacherId));
-    // The teacher chosen stays in the list even with nothing recorded in these dates.
-    if (teacherFilter) ids.add(teacherFilter);
-    return teachers
-        .filter((t) => ids.has(t.id))
-        .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
-        .sort((a, b) => compareNames(a.name, b.name));
-}
-
-/**
  * Absences held, newest first, with their reason (the only place it shows, D25). One with only one of
  * its two times says how Kvell counts it and asks for the times (R39, LEAVE-78), from `data`.
  * @param {readonly Absence[]} absences
  * @param {readonly Teacher[]} teachers
- * @param {{ teacherFilter: Id | null | undefined, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }} options
+ * @param {{ query?: string, personId?: Id | null, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }} options
+ *   query: D221, what is typed in the top bar's search, only the teachers whose name holds it; personId: the one
+ *   teacher chosen from its matches (LEAVE-15), only theirs
  */
-export function absenceRows(absences, teachers, { teacherFilter, editingId, words, data = null }) {
+export function absenceRows(absences, teachers, { query = '', personId = null, editingId, words, data = null }) {
+    const typed = plain(query.trim());
     // R5: "(inactive)" as of the absence's own day (D153).
     const inactiveOn = (/** @type {Id} */ id, /** @type {DateText} */ date) => teachers.some((t) => t.id === id && !activeOn(t, date));
     return absences
-        .filter((a) => !teacherFilter || a.teacherId === teacherFilter)
         .map((a) => ({ a, name: teacherName(teachers, a.teacherId) }))
+        .filter(({ a, name }) => (personId ? a.teacherId === personId : !typed || plain(name).includes(typed)))
         .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || compareNames(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
         .map(({ a, name }) => {
             const when = shortDate(a.date);
@@ -210,18 +197,19 @@ export function absenceHeads(words, shown) {
         // The list's head (U8): its name and how many it shows; the table's caption for screen readers (U24).
         title: `${Word('absence', words)} records · ${shown}`,
         caption: `${Word('absence', words)} records, latest date first`,
-        filterLabel: `Show ${word('absence', words)} records for`,
         choose: `Choose ${aWord('absence', words)}.`
     };
 }
 
 /**
- * @param {Id | null | undefined} teacherFilter
+ * @param {string} query D221: what is typed in the top bar's search
  * @param {CenterWords} words
+ * @param {string} [person] the one teacher chosen from the search's matches, by name (LEAVE-15)
  * @returns {string}
  */
-export function absencesEmpty(teacherFilter, words) {
-    return teacherFilter ? `No ${word('absence', words)} records for this ${word('teacher', words)} in these dates.` : `No ${word('absence', words)} records in these dates.`;
+export function absencesEmpty(query, words, person = '') {
+    if (person) return `No ${word('absence', words)} records for ${person} in these dates.`;
+    return query.trim() ? `No ${word('absence', words)} records for "${query.trim()}" in these dates.` : `No ${word('absence', words)} records in these dates.`;
 }
 
 /**
@@ -236,17 +224,22 @@ export function rangeText(range, rangeAsked) {
 }
 
 /**
- * Earlier and Later move the dates held (every absence can be reached, not only this month's).
+ * D220: the top bar's arrows move the dates held (every absence can be reached, not only this month's),
+ * and its today mark, while the dates held leave out today, goes back to the dates around it.
  * @param {DateRange | null | undefined} range
  * @param {CenterWords} words
+ * @param {DateText | null | undefined} [today]
  */
-export function rangeMoves(range, words) {
+export function rangeMoves(range, words, today) {
     if (!isDate(range?.from) || !isDate(range?.to)) return null;
     const absence = word('absence', words);
+    // isDate has just said both are there.
+    const { from, to } = /** @type {DateRange} */ (range);
     return {
-        // isDate has just said both are there.
-        earlierLabel: `Show the ${absence} records before ${shortDate(/** @type {DateRange} */ (range).from)}`,
-        laterLabel: `Show the ${absence} records after ${shortDate(/** @type {DateRange} */ (range).to)}`
+        earlierLabel: `Show the ${absence} records before ${shortDate(from)}`,
+        laterLabel: `Show the ${absence} records after ${shortDate(to)}`,
+        todayLabel: `Show the ${absence} records around today`,
+        away: Boolean(today) && (/** @type {string} */ (today) < from || /** @type {string} */ (today) > to)
     };
 }
 
@@ -316,12 +309,4 @@ export function recordFormView(f, rec, { reasons, words, teacher, editingId }) {
         // A new absence not made yet keeps Save, for a form filled in for the admin (from Today or a teacher's week).
         showSave: !editingId
     };
-}
-
-/**
- * @param {CenterWords} words
- * @returns {string}
- */
-export function filterNoMatches(words) {
-    return `No ${word('teachers', words)} match.`;
 }

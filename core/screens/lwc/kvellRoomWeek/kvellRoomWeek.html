@@ -1,24 +1,7 @@
 <template>
-    <div class="week kv-enter" lwc:if={view.ready}>
-        <!-- SHOW-186: the week's head in a card of its own, never loose on the grey: back, the week, moving between weeks, then the room's facts (U13) with Change (U17). -->
-        <div class="kv-card kv-surface week-head">
-            <div class="bar">
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToRooms}>{view.backLabel}</button>
-                <template lwc:if={view.header}>
-                    <span class="week-label" data-week>{view.weekLabel}</span>
-                    <span class="week-nav" role="group" aria-label="Choose a week">
-                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
-                        <button class={thisWeekClass} data-nav="this" aria-pressed={thisWeekShown} onclick={thisWeek}>This week</button>
-                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
-                    </span>
-                </template>
-            </div>
-            <div lwc:if={showWho} class="who-bar">
-                <p class="facts kv-label" data-facts>{view.header.line}</p>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="change" onclick={changeRoom}>{view.changeLabel}</button>
-            </div>
-        </div>
-
+    <div class="week kv-split kv-enter" lwc:if={view.ready}>
+        <!-- D218, D223: the way back, the room's name and the week between its arrows are in the frame's top bar; its facts in the side panel. -->
+        <div class="kv-main">
         <p lwc:if={view.missing} class="kv-card kv-surface kv-notice message" role="status">{view.missing}</p>
         <template lwc:else>
             <p lwc:if={view.inactive} class="kv-card kv-surface kv-notice message" role="status">{view.inactive}</p>
@@ -78,5 +61,17 @@
                 </div>
             </div>
         </template>
+        </div>
+        <div class="kv-side">
+            <section lwc:if={view.facts} class="kv-card kv-surface kv-side-card" data-panel="facts">
+                <div class="kv-list-head"><h2 class="kv-title">{view.factsTitle}</h2></div>
+                <!-- D223: its facts one to a line, the shared lines. -->
+                <ul class="kv-lines" data-list="facts">
+                    <template for:each={view.facts} for:item="fact">
+                        <li key={fact}>{fact}</li>
+                    </template>
+                </ul>
+            </section>
+        </div>
     </div>
 </template>

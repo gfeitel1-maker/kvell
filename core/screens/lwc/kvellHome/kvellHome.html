@@ -1,15 +1,8 @@
 <template>
     <div class={homeClass} lwc:if={hasData}>
-        <!-- D151, SHOW-149: wider than 900px the frame's heading card ("This week", the day, the search and Undo) heads the page. -->
-        <div lwc:if={framed} class="head"><slot name="head"></slot></div>
-
-        <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; arrows to the weeks around it. -->
+        <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; its dates, the arrows to
+             the weeks around it and Today are in the frame's top bar (D218, SHOW-741). -->
         <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
-            <div class="week-head">
-                <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
-                <span class="week-label" aria-live="polite">{week.label}</span>
-                <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
-            </div>
             <!-- SHOW-640, SHOW-642: which day is shown when today is closed, or a week closed throughout. -->
             <p lwc:if={weekNote} class="week-note" role="status" data-note="week">{weekNote}</p>
             <!-- SHOW-641: one Tab stop, the arrow keys moving between the days (U18), as Coverage's Week. -->

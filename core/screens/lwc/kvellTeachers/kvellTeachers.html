@@ -1,7 +1,5 @@
 <template>
     <div class="teachers kv-split kv-enter" lwc:if={view.hasData}>
-        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-        <div class="kv-head"><slot name="head"></slot></div>
         <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
             <div class="kv-list-head">
                 <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} <span class="kv-title-count">· {view.listCount}</span></h2>
@@ -27,15 +25,13 @@
             <p lwc:else class="kv-empty" role="status">{view.emptyText}</p>
         </section>
 
-        <!-- D151: the right column: the frame's heading card, Add teacher, then the summary or the one chosen. -->
+        <!-- D218: the side panel: the screen's own tool while a new year is prepared, then the summary or the one
+             chosen; Add teacher is in the frame's top bar. -->
         <div class="kv-side">
-            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
-                <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
-                <!-- TEACH-58 (D153): while a new school year is prepared, the screen says so, and how to go back to today. -->
-                <template lwc:if={view.newYear}>
-                    <p class="new-year" role="note" data-new-year>{view.newYear}</p>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="back-to-today" onclick={backToToday}>Stop preparing the new year</button>
-                </template>
+            <!-- TEACH-58 (D153): while a new school year is prepared, the screen says so, and how to go back to today. -->
+            <div lwc:if={view.newYear} class="kv-card kv-surface kv-side-actions" data-panel="new-year">
+                <p class="new-year" role="note" data-new-year>{view.newYear}</p>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="back-to-today" onclick={backToToday}>Stop preparing the new year</button>
             </div>
             <!-- SHOW-151 (D155): with nothing chosen, what is fixed here, only when there is any; each part only when it holds someone. -->
             <section lwc:if={view.summary} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="teachers-summary-title">

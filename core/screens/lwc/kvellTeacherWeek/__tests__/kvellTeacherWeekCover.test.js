@@ -1,6 +1,6 @@
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { smallCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
-import { flush, listen, clearPage, mount, settle } from 'kvell-test/testSupport';
+import { flush, listen, clearPage, mount, settle, barButton } from 'kvell-test/testSupport';
 import { testHost } from 'kvell-test/testHost';
 
 // Assign as cover (TEACH-21) and their messages (TEACH-22) on one teacher's week.
@@ -9,7 +9,8 @@ const render = (data, teacherId, today = MONDAY) => mount('c-kvell-teacher-week'
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const field = (el, name) => $(el, `[data-assign-field="${name}"]`);
-const action = (el, name) => $(el, `[data-action="${name}"]`);
+// Assign cover is in the frame's top bar (D218): its stand-in there; the form's own buttons are the week's.
+const action = (el, name) => (name === 'assign' ? barButton(el, 'assign') : $(el, `[data-action="${name}"]`));
 const texts = (el, selector) => $$(el, selector).map((n) => n.textContent);
 
 async function open(el) {
@@ -43,20 +44,20 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         action(el, 'assign-cancel').click();
         await flush();
         expect($(el, '.kv-ask')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe(action(el, 'assign'));
+        expect(el.barFocused).toBe('assign');
         await open(el);
         $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($(el, '.kv-ask')).toBeNull();
         // Another week puts it away, and another question closes it.
         await open(el);
-        $(el, '[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
         expect($(el, '.kv-ask')).toBeNull();
-        $(el, '[data-nav="this"]').click();
+        el.barAction('today');
         await flush();
         await open(el);
-        action(el, 'inactive').click();
+        $(el, 'button[data-block-id]').click();
         await flush();
         expect(field(el, 'date')).toBeNull();
         expect(saved).not.toHaveBeenCalled();
@@ -184,7 +185,7 @@ describe('TEACH-22 a teacher\'s messages on their week', () => {
         ]);
         $(el, '[data-message-id="m-tue"]').click();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend', messageId: 'm-tue' });
-        $(el, '[data-nav="next"]').click();
+        el.barAction('next');
         await flush();
         expect(rows().map((r) => r[0])).toEqual(['m-next']);
     });

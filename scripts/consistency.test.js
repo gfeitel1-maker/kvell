@@ -143,7 +143,7 @@ test('SHOW-180 every panel, editor and form closes with the one small outlined "
     expect(wrong).toEqual([]);
 });
 
-test('SHOW-179 a right-column action card holds at most one solid button, first, the rest outlined and as wide as the column', () => {
+test('SHOW-743 a side panel\'s card of the screen\'s own tools holds at most one solid button, first, the rest outlined and as wide as the column', () => {
     const wrong = [];
     let cards = 0;
     for (const { dir, html } of screens) {
@@ -160,7 +160,7 @@ test('SHOW-179 a right-column action card holds at most one solid button, first,
             for (const b of fixed) if (classes(b).includes('kv-button_small') || classes(b).includes('kv-button_text')) wrong.push(`${dir}.html:${card.line}: "${b.text}" isn't a full-width button`);
         }
     }
-    expect(cards).toBeGreaterThanOrEqual(5);
+    expect(cards).toBeGreaterThanOrEqual(2);
     expect(wrong).toEqual([]);
 });
 
@@ -236,15 +236,9 @@ test('SHOW-184 a message\'s text is one height wherever it is written, and its f
     for (const [dir, cls] of tokens) expect([dir, cls]).toEqual([dir, 'kv-button kv-button_secondary kv-button_small kv-focus']);
 });
 
-test.each(['kvellRoomWeek', 'kvellTeacherWeek'])('SHOW-186 %s holds its head in one card: back, the week, moving between weeks, then its line', (dir) => {
+test.each(['kvellRoomWeek', 'kvellTeacherWeek', 'kvellHome'])('SHOW-741 %s has no head of its own: its week moves by the top bar\'s arrows (D218)', (dir) => {
     const { html } = screens.find((s) => s.dir === dir);
-    const [head] = elements(html, /<div class="kv-card kv-surface week-head">/g);
-    expect(head).toBeDefined();
-    expect(['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, head.body.includes(part)])).toEqual(
-        ['data-action="back"', 'data-nav="previous"', 'data-nav="this"', 'data-nav="next"', 'who-bar'].map((part) => [part, true])
-    );
-    // Nothing of the week's moving is left outside the card.
-    expect(html.replace(head.body, '').includes('data-nav=')).toBe(false);
+    expect(['data-nav=', 'week-head', 'data-action="back"', 'Previous week', 'This week', 'Next week'].filter((part) => html.includes(part))).toEqual([]);
 });
 
 /** A handler's body with the bodies of the methods it calls on `this`, one step down. */
@@ -276,7 +270,7 @@ test('SHOW-181 every question box as its code draws it: classes set by code smal
     expect(wrong).toEqual([]);
 });
 
-test('SHOW-179 an action card\'s buttons as its code draws them: classes set by code never small or text buttons', () => {
+test('SHOW-743 a tool card\'s buttons as its code draws them: classes set by code never small or text buttons', () => {
     const wrong = [];
     for (const { dir, html } of screens) {
         for (const card of elements(html, /<div\b[^>]*\bclass="[^"]*\bkv-side-actions\b[^"]*"[^>]*>/g)) {

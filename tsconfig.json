@@ -28,6 +28,9 @@
             "c/kvellAutosave": [
                 "./core/screens/lwc/kvellAutosave/kvellAutosave.js"
             ],
+            "c/kvellBar": [
+                "./core/screens/lwc/kvellBar/kvellBar.js"
+            ],
             "c/kvellCalendar": [
                 "./core/screens/lwc/kvellCalendar/kvellCalendar.js"
             ],
@@ -326,6 +329,7 @@
         "core/screens/lwc/kvellMonth/kvellMonth.js",
         "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",
+        "core/screens/lwc/kvellBar/kvellBar.js",
         "core/screens/lwc/kvellEditorSession/kvellEditorSession.js",
         "core/screens/lwc/kvellLeave/leaveRequests.js",
         "core/screens/lwc/kvellLeave/kvellLeave.js",

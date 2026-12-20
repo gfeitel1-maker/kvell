@@ -13,32 +13,11 @@
     min-width: 0;
 }
 
-/* SHOW-133: framed, the heading card stays in view as the page scrolls. */
-.home_framed > .head {
-    min-width: 0;
-    position: sticky;
-    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
-    z-index: 1;
-}
-
-/* SHOW-641: the week: its dates between the arrows, which day is shown, then a day for each the center opens. */
+/* SHOW-641: the week: which day is shown, then a day for each the center opens (its dates are in the top bar). */
 .week {
     display: grid;
     gap: var(--kv-space-3);
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
-}
-
-.week-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--kv-space-2) var(--kv-space-3);
-}
-
-.week-label {
-    font-weight: 600;
-    white-space: nowrap;
 }
 
 .week-note {

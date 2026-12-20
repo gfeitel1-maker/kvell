@@ -14,6 +14,7 @@ import { NO_SAVES, send as sendTracked, settle, waiting, outcomeUnknown } from '
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
+import { tellBar, focusBar } from 'c/kvellBar';
 
 const NO_NAME = '(no name)';
 /** MSG-50: the group of messages the admin wrote about no day. */
@@ -438,11 +439,6 @@ export default class KvellToSend extends LightningElement {
         return this.sendAllHint;
     }
 
-    get introId() {
-        // The line is under the Waiting list's head, drawn only while that list is.
-        return this.introText && this.isDrafts ? 'send-all-hint' : null;
-    }
-
     get historyRows() {
         return this.history.map((m) => {
             const chosen = m.id === this.chosenId;
@@ -546,7 +542,7 @@ export default class KvellToSend extends LightningElement {
 
     keepAll() {
         this.asking = null;
-        this.focusAfter = '[data-action="send-all"]';
+        this.focusAfter = 'bar:send-all';
     }
 
     sendAll() {
@@ -559,7 +555,7 @@ export default class KvellToSend extends LightningElement {
         }
         const ids = this.ready.map((m) => m.id);
         this.asking = null;
-        this.focusAfter = '[data-action="send-all"]';
+        this.focusAfter = 'bar:send-all';
         this.send(ids, `Sending ${this.count(ids.length)}…`);
     }
 
@@ -783,12 +779,12 @@ export default class KvellToSend extends LightningElement {
     writeDone(event) {
         this.writing = false;
         this.status = event.detail?.status ?? '';
-        this.focusAfter = '[data-action="write"]';
+        this.focusAfter = 'bar:write';
     }
 
     writeClosed() {
         this.writing = false;
-        this.focusAfter = '[data-action="write"]';
+        this.focusAfter = 'bar:write';
     }
 
     /** Kvell's newer text shows its first lines until the admin asks for all of it (U9). */
@@ -1111,13 +1107,43 @@ export default class KvellToSend extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
+    /**
+     * D218: To send's main actions, in the frame's top bar: Email N (solid, while the Waiting tab has drafts,
+     * MSG-15) and Write a message (outlined, MSG-48).
+     * @returns {import('c/kvellBar').Bar}
+     */
+    get bar() {
+        /** @type {import('c/kvellBar').BarAction[]} */
+        const actions = [];
+        if (this.showSendAll) actions.push({ key: 'send-all', label: this.sendAllLabel, main: true, disabled: this.sendAllDisabled, hint: this.introText || undefined });
+        actions.push({ key: 'write', label: this.writeLabel });
+        return { actions };
+    }
+
+    /**
+     * A press in the top bar (D218).
+     * @param {string} key
+     */
+    @api
+    barAction(key) {
+        if (key === 'send-all') this.askAll();
+        else if (key === 'write') this.openWrite();
+    }
+
     renderedCallback() {
+        if (this.hasData) tellBar(this, this.bar);
         // A textarea's text can't be bound in the template: keep the box showing the draft (Cancel, Undo, a kept draft).
         // The template is this component's shadow root, and the selector names a textarea (the casts).
         const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('textarea[data-field="body"]'));
         const body = this.text?.ed.draft.body;
         if (box && typeof body === 'string' && box.value !== body) box.value = body;
         if (!this.focusAfter) return;
+        // D218: Email N and Write a message are the frame's, in the top bar.
+        if (this.focusAfter.startsWith('bar:')) {
+            focusBar(this, this.focusAfter.slice(4));
+            this.focusAfter = null;
+            return;
+        }
         // The template is this component's shadow root, and focusAfter names a title, a row or a button,
         // each focusable (the casts).
         const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusAfter));

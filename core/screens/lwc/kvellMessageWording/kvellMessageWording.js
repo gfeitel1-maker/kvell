@@ -356,7 +356,7 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     get addOwnClass() {
-        return 'kv-button kv-focus'; // SHOW-179: Add stays the main button, whatever the list holds
+        return 'kv-button kv-focus'; // SHOW-742: Add stays the main button, whatever the list holds
     }
 
     get hasOwn() {

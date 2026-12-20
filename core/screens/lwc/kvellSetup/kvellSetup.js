@@ -1887,12 +1887,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     get addSpecialClass() {
-        // SHOW-179: the section's Add is its main button; outlined only while its editor is open, whose own Add is then the one solid button.
+        // SHOW-742: the section's Add is its main button; outlined only while its editor is open, whose own Add is then the one solid button.
         return `kv-button${this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`;
     }
 
     get addReasonClass() {
-        return 'kv-button kv-focus'; // SHOW-179: Add stays the main button, whatever the list holds
+        return 'kv-button kv-focus'; // SHOW-742: Add stays the main button, whatever the list holds
     }
 
     get hasSpecialDays() {

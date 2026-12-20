@@ -1,8 +1,8 @@
 @import 'c/kvellStyles';
 
 /*
- * D151, SHOW-149: the heading card at the top of a screen's right column: the title, the day under it,
- * the location, then the search; the saved line under the card (D194).
+ * D151, SHOW-630: Today's heading card: the title, the day under it, the location, then the search; the
+ * saved line under the card (D194). As `bar` (D193, D218, SHOW-740) the top bar of every other screen.
  * It sits over the cards under it, so the search's matches and the list of locations open over them.
  */
 :host {
@@ -19,7 +19,7 @@
     overflow-wrap: anywhere;
 }
 
-/* SHOW-168: the title (24px line) centred on the line the nav's first item and the middle's first title share. */
+/* SHOW-600, SHOW-630: the first lines' line: the title (24px line) centred on the line the nav's first item and the middle's first title share. */
 @media (min-width: 721px) {
     .heading {
         padding-top: calc(var(--kv-space-4) - 2px);
@@ -71,8 +71,10 @@
     gap: var(--kv-space-4);
 }
 
+/* The screen's actions, then the search; short of room (a teacher's week at 1280px) the search goes under them. */
 .heading_bar .end {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--kv-space-3);
@@ -83,9 +85,11 @@
     max-width: var(--kv-field);
 }
 
+/* It starts at its short width and grows into the room left, so it goes under the actions only when even that won't fit. */
 .heading_bar .search {
-    flex: 0 1 var(--kv-side-width);
+    flex: 1 1 var(--kv-field-short);
     min-width: var(--kv-field-short);
+    max-width: var(--kv-side-width);
 }
 
 /* A window too narrow for one line: the date moves under the title and the search, which share the first. */

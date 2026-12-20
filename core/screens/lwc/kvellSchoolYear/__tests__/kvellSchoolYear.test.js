@@ -5,7 +5,7 @@ import { specialDayProblems, specialDayWords } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/kvellGrid';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { flushTask as flush, tokenedSaves, resetPage, watchBar } from 'kvell-test/testSupport';
 import { typeInto, shownError, descriptionOf, labelOf, markedWrong } from 'kvell-test/fieldDriver';
 
 // Each change carries its own token; what was asked for is the rest of it.
@@ -34,7 +34,7 @@ const FIRST_TIME = () => center({ specialDays: [{ id: 's-pre', date: '2026-12-18
 
 const tokensOf = new WeakMap();
 function render(data = center(), today = MONDAY) {
-    const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
+    const el = watchBar(createElement('c-kvell-school-year', { is: KvellSchoolYear }));
     el.data = data;
     el.today = today;
     tokensOf.set(el, []);
@@ -61,7 +61,14 @@ const describedBy = (el, b) => (b.getAttribute('aria-describedby') ?? '').split(
  * SHOW-134: no Save to press. Asked for by hand (Enter in a box, or the special-day editor's own
  * finish), the change is sent now, as a Save press did.
  */
+// D218: the year moves by the frame's top bar: its arrows and today mark ask the screen (kvellBar).
+const NAV = { '[data-nav="previous"]': 'previous', '[data-nav="next"]': 'next', '[data-nav="this"]': 'today' };
 async function click(el, s) {
+    if (NAV[s]) {
+        el.barAction(NAV[s]);
+        await flush();
+        return;
+    }
     const save = /^\[data-save="(\w+)"\]$/.exec(s);
     // A press: a new one's own button (Add special day, Add special program, Place it), else Enter.
     const press = save && el.shadowRoot.querySelector(save[1] === 'program' ? '[data-action="add-program-now"]' : '[data-action="place-it"]');
@@ -137,8 +144,8 @@ describe('SETUP-40 the school year', () => {
             'September 2026', 'October 2026', 'November 2026', 'December 2026', 'January 2027', 'February 2027',
             'March 2027', 'April 2027', 'May 2027', 'June 2027', 'July 2027', 'August 2027'
         ]);
-        expect($(el, '[data-nav="this"]').getAttribute('aria-pressed')).toBe('true');
-        expect($(el, '[data-nav="this"]').classList).toContain('kv-selected');
+        // SHOW-741: the top bar shows the year between its arrows; on this year, no today mark.
+        expect(el.barSaid.dates).toEqual({ label: '2026 to 2027', previous: 'Previous year', next: 'Next year', group: 'Choose a school year', today: 'Back to this school year', away: false });
     });
 
     test('SETUP-40 in August the school year is the one that started the September before', () => {
@@ -146,11 +153,11 @@ describe('SETUP-40 the school year', () => {
         expect(text(el, '.year-title')).toBe('School year 2026 to 2027');
     });
 
-    test('SETUP-40 the year switch moves a year either way, and This school year comes back', async () => {
+    test('SETUP-40 SHOW-741 the top bar\'s arrows move a year either way, and its today mark comes back', async () => {
         const el = render();
         await click(el, '[data-nav="next"]');
         expect(text(el, '.year-title')).toBe('School year 2027 to 2028');
-        expect($(el, '[data-nav="this"]').getAttribute('aria-pressed')).toBe('false');
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['2027 to 2028', true]);
         expect(day(el, '2027-09-01')).not.toBeNull();
         await click(el, '[data-nav="previous"]');
         await click(el, '[data-nav="previous"]');
@@ -208,7 +215,7 @@ describe('SETUP-40 the school year', () => {
         expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens at 9:30 AM']);
         expect(notes('Oct')).toEqual([]);
         expect(text(el, '.kv-side .year-notes-card h2')).toBe('Special days, 2026 to 2027');
-        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-split > .kv-head:first-child > slot[name="head"]') !== null]).toEqual(['kv-side', true]);
+        expect([$(el, '[data-panel="summary"]').parentElement.className, $(el, '.kv-head')]).toEqual(['kv-side', null]);
         // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
         expect($$(el, '.month .note')).toHaveLength(0);
         expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
@@ -1521,18 +1528,12 @@ describe('D158 the school\'s calendar imported again', () => {
     });
 });
 
-describe('SHOW-173 the year links on a phone', () => {
-    test('SHOW-173 one line spread across the card, each link on one line, still named "Previous year" and "Next year"', () => {
+describe('SHOW-741 the year in the top bar, never links in the page', () => {
+    test('SHOW-741 no Previous year, This school year or Next year links of its own; the title stays in the page', () => {
         const el = render();
-        expect(['previous', 'this', 'next'].map((n) => $(el, `[data-nav="${n}"]`).textContent)).toEqual(['Previous year', 'This school year', 'Next year']);
-        expect([$(el, '[data-nav="previous"] .year-word'), $(el, '[data-nav="next"] .year-word')].every(Boolean)).toBe(true);
+        expect([$(el, '[data-nav]'), $(el, '.year-nav'), text(el, '.year-title')]).toEqual([null, null, 'School year 2026 to 2027']);
+        expect($(el, '.year-title').getAttribute('aria-live')).toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
-        const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {', css.indexOf('SHOW-173')));
-        const block = phone.slice(0, phone.indexOf('\n}\n'));
-        expect(block).toMatch(/\.year-nav \{[^}]*flex-wrap: nowrap;[^}]*justify-content: space-between;/);
-        expect(block).toMatch(/\.year-nav \.kv-link \{\s*white-space: nowrap;/);
-        // Hidden from sight only: never display: none, which would take the word from a screen reader too.
-        expect(block).toMatch(/\.year-word \{[^}]*clip-path: inset\(50%\);/);
-        expect(block).not.toMatch(/\.year-word \{[^}]*display: none/);
+        expect(css).not.toMatch(/\.year-nav|\.year-word/);
     });
 });

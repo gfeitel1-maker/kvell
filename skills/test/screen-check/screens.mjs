@@ -4,6 +4,14 @@
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
 // middle and bottom; the names say which. Where a panel opens over the page and scrolls by itself (a
 // person's card on a phone), that panel is what is scrolled.
+// SHOW-760: on a computer every one of Setup's tabs is in view, in the top bar or wrapped under it; one cut off or
+// scrolled out of sight fails the check (U15 lets only a phone scroll them sideways).
+const setupTabsInView = `if (innerWidth >= 1024) { const cut = [...sr('c-kvell-app').querySelectorAll('[role=tab][data-section]')].filter((t) => { const r = t.getBoundingClientRect(); const l = t.parentElement.getBoundingClientRect(); const hit = r.width >= 1 && t.getRootNode().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !hit || !t.contains(hit) || r.left < Math.max(0, l.left) - 1 || r.right > Math.min(innerWidth, l.right) + 1; }); if (cut.length) throw new Error('Setup tabs out of view: ' + cut.map((t) => t.textContent.trim()).join(', ')); }`;
+// SHOW-741, SHOW-744: a week moved forward, so Today shows after the arrows; on a phone it must wrap under the
+// dates rather than run past the window, so the page scrolling sideways or Today cut off fails the check.
+const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); await settle(); blurAll();
+    const t = sr('c-kvell-app').querySelector('[data-nav=today]'); if (!t) throw new Error('no Today after moving a week');
+    const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
 // Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
@@ -34,12 +42,21 @@ export const SCREENS = [
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
+    // D216, TEACH-663, TEACH-664: a teacher's week under the top bar, their card beside it.
+    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+        clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
+    // The same weeks moved forward, at a phone's size (weekMoved).
+    { name: 'today-week-moved', sizes: ['375'], wide: `${today} ${weekMoved}` },
+    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+        clickText('c-kvell-teacher-card', /Open their week/); await settle(); ${weekMoved}` },
+    { name: 'room-week-moved', sizes: ['375'], wide: `nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
+        clickText('c-kvell-rooms', /^Open its week$/); await settle(); ${weekMoved}` },
     { name: 'time-off', wide: `nav('Time off'); await settle();` },
     { name: 'to-send', wide: `nav('To send'); await settle();` },
     // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.
     { name: 'first-setup', center: 'empty', wide: '' },
     { name: 'first-setup-cards', center: 'empty', wide: `clickText('c-kvell-first-setup', /^Start by hand/); await settle();` },
-    { name: 'setup', wide: `nav('Setup'); await settle();` },
+    { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },
     // With its first day chosen, so who returns shows (SHOW-162). Its tab is in the frame's top bar (D226).
     { name: 'setup-new-year', wide: `nav('Setup'); await settle(); clickText('c-kvell-app', /^New school year/); await settle();
         const field = sr('c-kvell-date-field').querySelector('input'); field.value = 'Aug 30, 2027';
@@ -48,7 +65,7 @@ export const SCREENS = [
 
 // `only`: the screens a size takes, when not all of them (a screen's own `sizes`, the sizes that take it). `host`: a header fixed over the top of the page,
 // as Salesforce's is (138px, kvellSalesforceApp's --kv-host-top), so what sticks must stick below it.
-const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'time-off'];
+const SQUEEZED = ['today', 'today-stand-in', 'coverage-day', 'teachers-person', 'teacher-week', 'time-off', 'setup'];
 export const SIZES = [
     { key: '1440', width: 1440, height: 900 },
     { key: '1280', width: 1280, height: 720 },

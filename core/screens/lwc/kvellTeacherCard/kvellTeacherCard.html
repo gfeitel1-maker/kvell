@@ -9,7 +9,7 @@
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                     <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
                 </div>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                <button lwc:if={closable} class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                     aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
             </div>
             <p lwc:if={view.editor.summary} class="kv-error kv-error-summary" role="alert">{view.editor.summary}</p>
@@ -27,7 +27,7 @@
                             </template>
                         </ul>
                     </template>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus glance-open" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</button>
+                    <button lwc:if={weekLink} class="kv-button kv-button_secondary kv-button_small kv-focus glance-open" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</button>
                 </div>
             </section>
 

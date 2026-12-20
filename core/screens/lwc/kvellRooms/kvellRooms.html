@@ -1,7 +1,5 @@
 <template>
     <div class="rooms kv-split kv-enter" lwc:if={hasData}>
-        <!-- D151, SHOW-149: the frame's heading card, first in the page; the grid sets it atop the right column. -->
-        <div class="kv-head"><slot name="head"></slot></div>
         <div class="lists kv-main">
             <!-- D210, ROOMS-700: the usual-rooms board first; a room's heading opens its details here, and the lists stay below it. -->
             <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} onsave={passBoardSave} onopenroom={openBoardRoom}
@@ -58,14 +56,8 @@
             </section>
         </div>
 
-        <!-- D151: the right column: the frame's heading card, the screen's main buttons, then the summary or the one chosen. -->
+        <!-- D218: the side panel: what needs the admin here while nothing is chosen, or the one chosen; Add room and Add age group are in the top bar. -->
         <div class="kv-side">
-            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
-                <!-- SHOW-179: the main button first and blue: Add age group before there is one, else Add room. -->
-                <button lwc:if={hasAgeGroups} class="kv-button kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
-                <button class={addAgeGroupClass} data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
-                <button lwc:if={noAgeGroups} class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
-            </div>
             <!-- SHOW-150 (D155): with nothing chosen, what is fixed here, only when there is any: the rooms and age groups whose setup keeps their staffing from being worked out. -->
             <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="rooms-summary-title">
                 <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">Setup needs <span class="kv-title-count">· {summary.count}</span></h2></div>

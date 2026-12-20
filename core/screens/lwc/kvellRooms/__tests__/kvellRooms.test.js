@@ -2,11 +2,11 @@ import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { frameHeard } from 'c/kvellAutosave';
-import { flush, resetPage } from 'kvell-test/testSupport';
+import { flush, resetPage, watchBar, barButton } from 'kvell-test/testSupport';
 import { typeInto, isKvellField, shownError, labelOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 function render(data = withExtras(), { folded = false } = {}) {
-    const el = createElement('c-kvell-rooms', { is: KvellRooms });
+    const el = watchBar(createElement('c-kvell-rooms', { is: KvellRooms }));
     el.data = data;
     el.today = MONDAY;
     document.body.appendChild(el);
@@ -30,7 +30,15 @@ function withExtras(overrides = {}) {
     };
 }
 
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+// D218: Add room and Add age group are in the frame's top bar, said by the screen (kvellBar).
+const BAR = { '[data-action="add-room"]': 'add-room', '[data-action="add-age-group"]': 'add-age-group' };
+const $ = (el, selector) => (BAR[selector] ? barButton(el, BAR[selector]) : el.shadowRoot.querySelector(selector));
+/** Whether focus was handed to that action in the top bar since this was last asked (it forgets it). */
+const barFocusedOn = (el, key) => {
+    const yes = el.barFocused === key;
+    el.barFocused = undefined;
+    return yes;
+};
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const rows = (el, list) => all(el, `[data-list="${list}"] button.kv-row`);
 /** A row as it reads: its name, its facts line, and its tag (if any). */
@@ -215,9 +223,9 @@ describe('choosing and editing', () => {
         expect($(el, 'button.kv-row[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
         expect($(el, 'form h2').textContent).toBe('Toddlers');
         expect($(el, 'aside form')).not.toBeNull();
-        // Beside the lists: the heading card's place first (D151), the lists, then the right column with the editor;
+        // Beside the lists: the lists, then the side panel with the editor (D218: the title and search are the frame's top bar);
         // narrow screen one column, the editor below, and opening it moves focus to its heading.
-        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-head', 'lists', 'kv-side']);
+        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'kv-side']);
         const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
         // The editor column has the same width as on Teachers and Leave, and stays in view while the lists scroll.
         // Both are the shared list-and-panel layout (kv-split), so neither keeps a copy of its own.
@@ -259,7 +267,7 @@ describe('choosing and editing', () => {
 
 describe('asked for a room or age group', () => {
     test('ROOMS-14 ROOMS-741 a roomId chooses that room with its editor open once it is in the records; focus stays where the frame put it', async () => {
-        const el = createElement('c-kvell-rooms', { is: KvellRooms });
+        const el = watchBar(createElement('c-kvell-rooms', { is: KvellRooms }));
         el.roomId = 'r-mix';
         el.ageGroupId = null;
         expect([el.roomId, el.ageGroupId]).toEqual(['r-mix', null]);
@@ -979,7 +987,7 @@ describe('words and access', () => {
         await flush();
         $(el, '[data-action="close"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-room"]'));
+        expect(barFocusedOn(el, 'add-room')).toBe(true);
     });
 
     test('ROOMS-13 if the button that opened the editor has gone, closing it moves focus nowhere and nothing breaks', async () => {
@@ -1012,7 +1020,7 @@ describe('rooms after the round 3 review', () => {
         await search(el, 'tod');
         $(el, '[data-action="close"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-room"]'));
+        expect(barFocusedOn(el, 'add-room')).toBe(true);
         await search(el, 'zzz');
         expect([rows(el, 'rooms'), $(el, '[data-list="rooms"] .kv-empty').textContent, $(el, '[data-list="rooms"] .kv-empty').getAttribute('role')])
             .toEqual([[], 'No rooms match "zzz".', 'status']);
@@ -1094,7 +1102,7 @@ describe('the side panel', () => {
         $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($(el, '.kv-status').textContent).toBe("The new age group isn't added yet.");
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-age-group"]'));
+        expect(barFocusedOn(el, 'add-age-group')).toBe(true);
         $(el, '[data-action="add-age-group"]').click();
         await flush();
         expect($(el, '[data-field="name"]').value).toBe('Fours');
@@ -1131,7 +1139,7 @@ describe('the side panel', () => {
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect($(el, 'form')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-room"]'));
+        expect(barFocusedOn(el, 'add-room')).toBe(true);
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect($(el, '[data-field="name"]').value).toBe('');
@@ -1595,7 +1603,7 @@ describe('D114 age groups: Room Ratio and Nap Ratio, and removing one', () => {
         el.data = after;
         await answer(el, handler, 0);
         expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
-        expect(focused(el)).toBe($(el, '[data-action="add-age-group"]'));
+        expect(barFocusedOn(el, 'add-age-group')).toBe(true);
         expect(rows(el, 'ageGroups').map((r) => r.dataset.id)).toEqual(['tod', 'inf']);
         // The room it was the only age group of now sits under "No age group" (ROOMS-1).
         expect(all(el, '[data-list="rooms"] h3').map((h) => h.textContent)).toContain('No age group · 2');
@@ -1698,12 +1706,12 @@ describe('ROOMS-48 review: a room never keeps an age group that is gone', () => 
         await flush();
         await answer(el, handler, 0, true);
         expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-age-group"]'));
+        expect(barFocusedOn(el, 'add-age-group')).toBe(true);
     });
 });
 
-test('SHOW-179 the action card\'s main button is first and blue whatever the lists hold: Add age group before there is one, then Add room', async () => {
-    const card = (el) => [...el.shadowRoot.querySelectorAll('[data-panel="actions"] button')].map((b) => [b.dataset.action, !b.classList.contains('kv-button_secondary')]);
+test('SHOW-742 the top bar\'s main action is first and solid whatever the lists hold: Add age group before there is one, then Add room', async () => {
+    const card = (el) => el.barSaid.actions.map((a) => [a.key, Boolean(a.main)]);
     const el = render(withExtras({ ageGroups: [], rooms: [] }));
     expect(card(el)).toEqual([['add-age-group', true], ['add-room', false]]);
     el.data = withExtras({ rooms: [] });
@@ -1715,13 +1723,13 @@ test('SHOW-179 the action card\'s main button is first and blue whatever the lis
 });
 
 describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => {
-    test('the board comes first, above the lists; Add room and Add age group stay in the right column', () => {
+    test('the board comes first, above the lists; Add room and Add age group stay in the top bar', () => {
         const el = render();
         const main = $(el, '.kv-main');
         expect([...main.children].map((c) => c.tagName.toLowerCase() === 'c-kvell-usual-rooms' ? 'board' : c.dataset.list)).toEqual(['board', 'ageGroups', 'rooms']);
         const board = $(el, 'c-kvell-usual-rooms');
         expect([board.data, board.today]).toEqual([el.data, MONDAY]);
-        expect(all(el, '[data-panel="actions"] button').map((b) => b.dataset.action)).toEqual(['add-room', 'add-age-group']);
+        expect([el.barSaid.actions.map((a) => a.key), $(el, '[data-panel="actions"]')]).toEqual([['add-room', 'add-age-group'], null]);
     });
 
     test('a room\'s heading on the board opens its editor, as its row does; a room not there opens nothing', async () => {
