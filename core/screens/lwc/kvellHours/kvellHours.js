@@ -13,9 +13,10 @@
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ from: DateText, to: DateText }} Period a pay period, both days included
  * @typedef {{ date: DateText, teacherId: Id, name: string, worked: number, break: number, timeOut: Record<string, number>,
- *   usual: number, beyond: number, asNeeded: number, breakLost: boolean }} HoursDay one person's day, in minutes, time out by reason
+ *   usual: number, beyond: number, asNeeded: number, breakLost: boolean, breakLostMinutes: number, breakLostTo: DayHours['breakLostTo'] }} HoursDay
+ *   one person's day, in minutes, time out by reason
  * @typedef {{ teacherId: Id, name: string, worked: number, break: number, timeOut: Record<string, number>, beyond: number,
- *   asNeeded: number, days: number, breaksLost: number }} HoursTotal one person's pay period, in minutes
+ *   asNeeded: number, days: number, breaksLost: number, breakLostMinutes: number }} HoursTotal one person's pay period, in minutes
  * @typedef {{ period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean }} Hours
  */
 import { addDays, weekLabel, fullDate } from 'c/kvellDateTime';
@@ -136,20 +137,21 @@ export function hoursFor(data, period) {
                 const reason = reasonOf.get(t.absenceId) ?? NO_REASON;
                 timeOut[reason] = (timeOut[reason] ?? 0) + t.minutes;
             }
-            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost });
+            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost, breakLostMinutes: h.breakLostMinutes, breakLostTo: h.breakLostTo });
         }
     }
     const breaksInTotals = Boolean(data.center?.breaksInTotals);
     /** @type {Map<Id, HoursTotal>} */
     const byPerson = new Map();
     for (const d of days) {
-        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0 };
+        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0, breakLostMinutes: 0 };
         t.worked += d.worked + (breaksInTotals ? d.break : 0);
         t.break += d.break;
         t.beyond += d.beyond;
         t.asNeeded += d.asNeeded;
         if (d.worked > 0) t.days += 1;
         if (d.breakLost) t.breaksLost += 1;
+        t.breakLostMinutes += d.breakLostMinutes;
         for (const [r, m] of Object.entries(d.timeOut)) t.timeOut[r] = (t.timeOut[r] ?? 0) + m;
         byPerson.set(d.teacherId, t);
     }
@@ -181,6 +183,16 @@ export function hoursWords(minutes) {
 }
 
 /**
+ * D230: what took a break, as a person reads it: "Cover", "Meeting", "Cover, meeting"; nothing when none.
+ * @param {HoursDay['breakLostTo']} to
+ * @returns {string}
+ */
+export function lostTo(to) {
+    const said = to.map((w) => (w === 'meeting' ? 'meeting' : 'cover')).join(', ');
+    return said ? said[0].toUpperCase() + said.slice(1) : '';
+}
+
+/**
  * Minutes as a length of time in a spreadsheet: exact to the minute, shown as hours and minutes (7:05),
  * so a column of them adds up to its total exactly. Kvell rounds nothing (LEAVE-501).
  * @param {number} minutes
@@ -190,6 +202,9 @@ const asTime = (minutes) => ({ minutes });
 
 /** LEAVE-501: what the spreadsheet says its times are. */
 export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days.';
+
+/** D230: what "Break lost" means, said on both sheets. */
+export const LOST_NOTE = 'Break lost: the minutes of a scheduled break that a cover or a meeting took, in whole or in part. A break moved or skipped for the day is not lost.';
 
 /**
  * LEAVE-501: the spreadsheet's rows: the Days sheet and the Totals sheet, times exact to the minute, each
@@ -207,21 +222,23 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
     const outCols = reasons.map((r) => col(`Time out: ${r}`, 18));
     const days = {
         name: 'Days',
-        columns: [col(person, 24), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost')],
+        columns: [col(person, 24), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost'), col('Break lost to', 16)],
         rows: [
-            ...hours.days.map((d) => [d.name, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), d.breakLost ? 'Yes' : '']),
+            ...hours.days.map((d) => [d.name, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), asTime(d.breakLostMinutes), lostTo(d.breakLostTo)]),
             [],
             [TIMES_NOTE],
+            [LOST_NOTE],
             [note]
         ]
     };
     const totals = {
         name: 'Totals',
-        columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost')],
+        columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Days a break was lost', 20), col('Break lost')],
         rows: [
-            ...hours.totals.map((t) => [t.name, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost]),
+            ...hours.totals.map((t) => [t.name, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
             [],
             [TIMES_NOTE],
+            [LOST_NOTE],
             [note]
         ]
     };
@@ -238,7 +255,7 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
  */
 export function hoursCsv(hours, pulled, person) {
     const [days] = hoursSheets(hours, pulled, person);
-    // Every column but the person, the date and "Break lost" is a time.
+    // Every column but the person, the date and what took a break is a time.
     const headers = days.columns.map((c, i) => (i >= 2 && i < days.columns.length - 1 ? `${c.header} (minutes)` : c.header));
     /** @type {(v: unknown) => string} */
     const cell = (v) => {
@@ -248,6 +265,6 @@ export function hoursCsv(hours, pulled, person) {
         const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
-    const rows = days.rows.filter((row) => row[0] !== TIMES_NOTE);
+    const rows = days.rows.filter((row) => row[0] !== TIMES_NOTE && row[0] !== LOST_NOTE);
     return [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }

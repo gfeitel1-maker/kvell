@@ -91,8 +91,37 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 
 ### T4. What counts as a lost break
 
-- **Issue:** 3.3. **Decision (planned):** as answered above. The labels, exports and totals say what
-  took the break.
+- **Issue:** 3.3. A meeting over a break added 30 minutes worked and removed the break, but didn't mark
+  it lost. Only a cover could mark a break lost.
+- **Why it matters:** the export has to say what happened to a person's break, or a double check
+  against payroll misses it.
+- **Decision:** as answered on 2026-12-19. A break is lost when a scheduled duty takes all or part of
+  it: a cover or a meeting. The rules compare each 5-minute slot of the day as it stands with the same
+  slot of the day without covers, absences and meetings. That comparison day keeps one-day changes, so
+  a moved or skipped break is the break, and is never lost. Each day now carries `breakLostMinutes` and
+  `breakLostTo` (`cover`, `meeting`) beside `breakLost`. The Hours tab says "Break lost (30 min) to a
+  meeting". The Days sheet has "Break lost" (a time) and "Break lost to" ("Cover", "Meeting", "Cover,
+  meeting"). The Totals sheet has "Days a break was lost" and "Break lost" (a time). Both sheets say
+  what a lost break is. Kvell still judges nothing about pay.
+- **Files:** `core/engine/rules/src/hours.rs`, the rebuilt `kvellRules.resource`,
+  `core/engine/rules/cases/dayHours.json` and `core/engine/compare/recorded.json` (recorded again,
+  below), `core/types/kvell.d.ts`, `kvellHours.js`, `kvellPayrollHours.js`, `docs/rules.md` (R60),
+  `docs/protocol/leave.md` (LEAVE-500, LEAVE-501), their tests, and `scripts/engineering/baseline.test.js`
+  (3.3 now pins the fix).
+- **Tests added:** R60 a break lost to a meeting, part of one to a cover, both at once, a moved break
+  untouched by a cover where it used to be, and a day with no break; the same said on the sheets and the
+  Hours tab.
+- **Regression results:** the 19 recorded `dayHours` cases answer as before apart from the two new
+  fields. 5 cases were added from the new test. The 3,000 random centers' recording was made again: all
+  2,347 changed answers are `dayHours`, which every center asks. An independent side-by-side of the
+  previous engine and this one asked `dayHours` on 14 days at each of the 3,000 centers (42,000
+  answers). With the two new fields removed, all 42,000 were identical. Native Rust tests, Clippy and
+  fmt pass; the WebAssembly build is 435,397 bytes (+640).
+- **Performance effect:** none measurable (the same slots are read once more for a comparison already
+  made).
+- **Remaining risks:** the random centers never put a meeting over a break, so the new cases rest on
+  the hand-written tests. Planning time taken by a duty is still not counted as lost, which matches the
+  answer: it is not a break.
 
 ## Phases 3 to 7
 

@@ -51,12 +51,12 @@ describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
         expect(totals.rows[0][1]).toEqual({ minutes: 3 * 425 });
     });
 
-    test('3.3 a meeting over the break: worked goes up 30, break goes to 0, and the break is not marked lost', () => {
+    test('3.3 (fixed by T4) a meeting over the break: worked goes up 30, break goes to 0, and the break is lost to the meeting', () => {
         const base = twoTeachers([{ id: 't-a', name: 'Ana Example', role: 'lead', active: true }]);
         const meeting = { id: 'm1', teacherId: 't-a', name: 'Staff meeting', repeats: 'dates', dates: [WEDNESDAY], start: '11:00', end: '11:30' };
         const [before] = dayHours(base, WEDNESDAY);
         const [after] = dayHours({ ...base, meetings: [meeting] }, WEDNESDAY);
         expect([before.worked, before.break, before.breakLost]).toEqual([450, 30, false]);
-        expect([after.worked, after.break, after.breakLost]).toEqual([480, 0, false]);
+        expect([after.worked, after.break, after.breakLost, after.breakLostMinutes, after.breakLostTo]).toEqual([480, 0, true, 30, ['meeting']]);
     });
 });

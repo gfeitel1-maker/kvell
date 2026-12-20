@@ -62,7 +62,7 @@ describe('LEAVE-500 the Hours tab', () => {
         name.click();
         await flush();
         expect(name.getAttribute('aria-expanded')).toBe('true');
-        expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost to a cover');
+        expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost (30 min) to a cover');
         name.click();
         await flush();
         expect($(el, '[data-table="days"]')).toBeNull();
