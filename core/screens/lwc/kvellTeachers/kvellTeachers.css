@@ -5,10 +5,6 @@
  * the shared side panel (kv-panel) on the right (kv-split). Below 1180px the list takes the full
  * width and the panel is the shared drawer over the right side, shown only while a teacher is chosen.
  */
-.teachers {
-    padding: var(--kv-space-4);
-}
-
 .list {
     display: grid;
     overflow: hidden;

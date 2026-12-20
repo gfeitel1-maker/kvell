@@ -5,9 +5,6 @@
  * section alone, taking the width; while a thing in it is chosen (a reason, a special day) the shared
  * layout (kv-split, kv-main, kv-side) puts the side panel beside it, holding that thing (SHOW-761).
  */
-.setup {
-    padding: var(--kv-space-4);
-}
 
 /* SHOW-171: a section's form sits in from its card's edges as every card's words do, 16px all round. */
 .form {

@@ -1,7 +1,7 @@
 @import 'c/kvellStyles';
 
 /*
- * D209: one line above the board, lined up with the board's inset. Each piece brings its own space above
+ * D209: one line above the board, lined up with its left edge (D239). Each piece brings its own space above
  * it, so with nothing to show the line has no height. Short of room the pieces wrap, never cut.
  * The early closure's form, when open, takes a row of its own under the line (kvellEarlyBreaks).
  */
@@ -10,13 +10,5 @@
     flex-wrap: wrap;
     align-items: center;
     column-gap: var(--kv-space-4);
-    padding: 0 var(--kv-space-4);
     min-width: 0;
-}
-
-@media (max-width: 720px) {
-    .day-line {
-        padding-left: var(--kv-space-3);
-        padding-right: var(--kv-space-3);
-    }
 }

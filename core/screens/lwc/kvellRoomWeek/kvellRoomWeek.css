@@ -1,8 +1,5 @@
 @import 'c/kvellStyles';
 
-.week {
-    padding: var(--kv-space-4);
-}
 .kv-main {
     display: grid;
     gap: var(--kv-space-4);

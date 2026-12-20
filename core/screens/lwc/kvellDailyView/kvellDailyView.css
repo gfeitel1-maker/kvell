@@ -9,9 +9,6 @@
  * grid; the stretch keeps its width and its details sit beside it on the sunken grey, so the time
  * scale never changes. Choosing it again, Collapse or Escape puts the column back.
  */
-.view {
-    padding: var(--kv-space-4);
-}
 
 /*
  * The head, frozen at the top as the time is at the left (D184): the corner over the time, then each age

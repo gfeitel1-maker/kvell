@@ -8,7 +8,7 @@
 .screen {
     display: grid;
     gap: var(--kv-space-4);
-    /* D151: History is Setup's last section, inside Setup's own padding. */
+    /* D151: History is Setup's last section, inside the space the frame gives Setup (D239). */
     padding: 0;
 }
 

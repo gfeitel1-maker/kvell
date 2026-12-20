@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
-import { SCREENS, SIZES } from './screens.mjs';
+import { SCREENS, SIZES, LINE_UP } from './screens.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -205,6 +205,7 @@ try {
             try {
                 if (size.host) await js(hostHeader(size.host));
                 await js(steps);
+                await js(LINE_UP);
             } catch (e) {
                 throw new Error(`${where}: ${e.message}`, { cause: e });
             }

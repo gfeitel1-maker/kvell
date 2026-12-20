@@ -21,6 +21,30 @@ const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('but
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
+// SHOW-763 (D239): one spacing rule. On every screen in the frame, at every size, the top bar's left edge and the cards'
+// under it start in one place: the bar's own edge wider than 900px, the start of its words in the title row at 900px
+// and narrower (on a phone the bar runs edge to edge, its words one space in). The cards' edge is the leftmost card
+// under the bar (a side panel's card sits to the right, higher or lower), leaving out the bar's own, an empty status
+// line, a card scrolled out of a box that clips it, and anything in a window over the page. Checked after a
+// screen's steps; a screen out of line stops the run, naming it and both edges.
+export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
+    const app = sr('c-kvell-app');
+    const heading = app.querySelector('.screen-head c-kvell-heading');
+    const toolbar = app.querySelector('.toolbar');
+    const bar = heading ? heading.shadowRoot.querySelector('.kv-card').getBoundingClientRect().left
+        : toolbar.getBoundingClientRect().left + parseFloat(getComputedStyle(toolbar).paddingLeft);
+    const up = (e) => e.parentElement || e.getRootNode().host;
+    const within = (e, test) => { for (e = up(e); e && e.nodeType === 1; e = up(e)) if (test(e)) return true; return false; };
+    const cards = deep(app.querySelector('.screen'), '.kv-card').map((c) => [c, c.getBoundingClientRect()])
+        .filter(([c, r]) => r.width > 0 && r.height > 0 && !(c.matches('.kv-status') && !c.textContent.trim()) && !c.matches('.screen-head *, .toolbar *') &&
+            getComputedStyle(c).position !== 'fixed' && !within(c, (e) => e.matches('.screen-head, .toolbar') || getComputedStyle(e).position === 'fixed' ||
+                (getComputedStyle(e).overflowX !== 'visible' && r.left < e.getBoundingClientRect().left - 0.5)))
+        .sort(([, a], [, b]) => a.left - b.left);
+    if (!cards.length) throw new Error('SHOW-763: no card under the top bar');
+    const [first, r] = cards[0];
+    if (Math.abs(r.left - bar) > 0.5) throw new Error('SHOW-763: the top bar starts at ' + Math.round(bar) + 'px but the cards under it (' + first.className + ') at ' + Math.round(r.left) + 'px');
+}`;
+
 export const SCREENS = [
     { name: 'today', wide: today, phone: today },
     // SHOW-161, SHOW-633: the person's pop-up with the stand-in list, every group open; on a phone it fills the screen.
