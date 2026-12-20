@@ -145,12 +145,12 @@ fn facts_in_window(
             facts.push(gap(cursor, from));
         }
         let room = seg.room_id.clone().unwrap_or_default();
-        let status = match seg.place {
-            "room" if room.same(place_id) => "inThisRoom",
-            "room" if seg.cover_id.is_some() => "covering",
-            "room" => "inRoom",
-            "conflict" => "doubleBooked",
-            other => other,
+        let status = match &seg.place {
+            WhereKind::Room if room.same(place_id) => "inThisRoom",
+            WhereKind::Room if seg.cover_id.is_some() => "covering",
+            WhereKind::Room => "inRoom",
+            WhereKind::Conflict => "doubleBooked",
+            other => other.name(),
         };
         let mut fields = vec![
             ("status", s(status)),
@@ -310,7 +310,7 @@ fn pieces_of(
     let mut pieces: Vec<(Value, i32, i32)> = Vec::new();
     let mine = work.ctx.teachers.iter().position(|t| t.id.same(teacher_id));
     for seg in mine.map(|i| &work.segments[i][..]).unwrap_or(&[]) {
-        if seg.place != "room" {
+        if seg.place != WhereKind::Room {
             continue;
         }
         let room = seg.room_id.clone().unwrap_or_default();
