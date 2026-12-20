@@ -390,3 +390,24 @@ Written as each phase starts:
   memoryDoor saves values Salesforce's validation rules refuse); they are listed in the contract page,
   unchanged. Undo chains, history contents, Kvell files, `whoOpens`, `removeLocation`, sending and the
   same-second rule still need the case format extended before they can be shared cases.
+
+### T11. An engineering handoff inside the repository
+
+- **Issue:** the knowledge a newcomer needs was spread across the protocol, the rules' map, skill
+  folders, code comments and a project wiki outside the repository.
+- **Why it matters:** another developer or an AI tool should be able to pick Kvell up from the
+  repository alone, without the private history.
+- **Decision:** `docs/engineering/handoff.md` gathers, from the repository only and naming no
+  organization or person: what Kvell is and isn't, the four parts and how screens, rules and record
+  keeping fit, the records, what the rules answer and how their answers are pinned, the platform
+  boundaries, the business rules a newcomer most needs, the decisions the repository cites and why,
+  build and deploy, testing, data compatibility and how to add a field, known limits and intended debt,
+  performance, and a reading order. Where the repository points elsewhere (the builders' spec, the full
+  decision record), it says so rather than repeating them.
+- **Files:** `docs/engineering/handoff.md` (new).
+- **Tests added:** none; every claim was checked against the repository line by line by a second
+  reader, and wrong ones fixed or removed.
+- **Regression results:** documentation only.
+- **Performance effect:** none.
+- **Remaining risks:** like any page that summarises others, it can drift; it cites the file each
+  statement comes from, so a reader can check, and the protocol and the code win where they differ.
