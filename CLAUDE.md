@@ -66,7 +66,7 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   domain inside (distinct ids, exact minutes, enums for states), JavaScript compatibility only at the
   edges where data comes in and goes out, each custom foundation kept only with a written reason. Keep
   the parity tests (the recorded cases in `core/engine/rules/cases/*.json`, run by
-  `core/engine/rules/tests/cases.rs`, and the door's `tests/saved*.json`), and add tests drawn from the
+  `core/engine/rules/tests/cases.rs`, and `core/engine/door/tests/saved*.json`), and add tests drawn from the
   rules themselves and invariants, since two versions can agree on the same mistake. Measure before and
   after any speed change.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
