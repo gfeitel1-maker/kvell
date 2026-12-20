@@ -136,7 +136,7 @@ describe('calendar', () => {
         expect(block).toMatch(/\.day \{\s*min-height: 0;/);
     });
 
-    test('SHOW-19 U18 the week is one Tab stop like the month, lists its rooms under by name (three, then how many more), and quiets past days', async () => {
+    test('SHOW-19 U18 the week is one Tab stop like the month, names its rooms under in each day\'s spoken label only (SHOW-211), and quiets past days', async () => {
         const flush = () => Promise.resolve();
         // Four rooms under on Monday: Ben and Dov out all morning, and two rooms with nobody in them.
         const data = smallCenter({ absences: [absent('t-ben', '07:00', '12:00'), absent('t-dov', '07:00', '12:00')] });
