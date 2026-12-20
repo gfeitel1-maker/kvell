@@ -115,11 +115,11 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
   untouched by a cover where it used to be, and a day with no break; the same said on the sheets and the
   Hours tab.
 - **Regression results:** the 19 recorded `dayHours` cases answer as before apart from the two new
-  fields. 5 cases were added from the new test. The 3,000 random centers' recording was made again: all
+  fields. 8 cases were added from the new tests (27 in all). The 3,000 random centers' recording was made again: all
   2,347 changed answers are `dayHours`, which every center asks. An independent side-by-side of the
   previous engine and this one asked `dayHours` on 14 days at each of the 3,000 centers (42,000
   answers). With the two new fields removed, all 42,000 were identical. Native Rust tests, Clippy and
-  fmt pass; the WebAssembly build is 435,397 bytes (+640).
+  fmt pass; the WebAssembly build is 435,440 bytes (+683).
 - **Performance effect:** none measurable (the same slots are read once more for a comparison already
   made).
 - **Remaining risks:** the random centers never put a meeting over a break, so the new cases rest on
