@@ -157,7 +157,8 @@ async function recordAbsence(teacher) {
     await click('Time off in the screens list', `return navButton('Time off')`);
     await shot('time-off');
     await click('the Absences tab', `return sr('c-kvell-leave').querySelector('[data-section=absences]')`);
-    await click('Record absence', `return sr('c-kvell-leave').querySelector('[data-action=record]')`);
+    // Record absence is in the top bar (D218, SHOW-742).
+    await click('Record absence', `return sr('c-kvell-app').querySelector('[data-bar=record]')`);
     // The teacher is chosen in the shared teacher picker (its own part of the page).
     await click('the Teacher field', `return sr('c-kvell-leave').querySelector('c-kvell-teacher-picker[data-combo=record]').shadowRoot.querySelector('input')`);
     // Type the name until the teacher is among a handful of matches, then choose them.
