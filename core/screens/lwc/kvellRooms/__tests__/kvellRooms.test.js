@@ -1807,6 +1807,21 @@ describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the si
         expect(board(el).shadowRoot.activeElement).toBe(nameOn(el, 'Ana Example'));
     });
 
+    test('ROOMS-712 TEACH-660 D238 from the board the teacher\'s card opens with every section folded, each still opening from its heading', async () => {
+        const el = render();
+        await opened(el);
+        const heads = () => [...card(el).shadowRoot.querySelectorAll('[data-fold]')].map((h) => [h.dataset.fold, h.getAttribute('aria-expanded')]);
+        expect(heads()).toEqual([['week', 'false'], ['schedule', 'false'], ['contact', 'false'], ['role', 'false']]);
+        inCard(el, '[data-fold="schedule"]').click();
+        await flush();
+        expect(inCard(el, '[data-fold="schedule"]').getAttribute('aria-expanded')).toBe('true');
+        // Chosen again from the board, folded again.
+        inCard(el, '[data-action="close"]').click();
+        await flush();
+        await opened(el);
+        expect(heads().every(([, open]) => open === 'false')).toBe(true);
+    });
+
     test('ROOMS-712 D225 a room chosen puts the teacher\'s card away as Close does, saying what wasn\'t saved; a teacher chosen puts the room away', async () => {
         const el = render();
         await opened(el);

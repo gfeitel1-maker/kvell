@@ -35,6 +35,8 @@ const SHORT_DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // new teacher's Contact and Role open to begin with, since a new teacher has only those to fill in.
 const FOLDS = Object.freeze({ week: false, schedule: true, contact: false, role: false });
 const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, role: true });
+// ROOMS-712 (D238): opened from the usual-rooms board, every section folded.
+const FOLDS_SHUT = Object.freeze({ week: false, schedule: false, contact: false, role: false });
 // TEACH-61 (D163): admin is a fifth role.
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
@@ -660,17 +662,19 @@ export default class KvellTeacherCard extends LightningElement {
 
     /**
      * A teacher's card opened (their row chosen, their name on the board): what was open is put away first,
-     * Schedule open and Week, Contact and Role folded (TEACH-660), focus on their name, which also brings the card
-     * into view when it sits below the list.
+     * Schedule open and Week, Contact and Role folded (TEACH-660), or every section folded when the page asks
+     * (`folded`, the Rooms board, ROOMS-712, D238), focus on their name, which also brings the card into view when it
+     * sits below the list.
      * @param {Id} teacherId
+     * @param {{ folded?: boolean }} [how]
      */
     @api
-    open(teacherId) {
+    open(teacherId, how = {}) {
         const teacher = this.teachers().find((t) => t.id === teacherId);
         if (!teacher) return;
         const status = this.putAway();
         this.focusNext = '[data-editor-title]';
-        this.state = { ...this.state, folds: FOLDS, byDay: false };
+        this.state = { ...this.state, folds: how.folded ? FOLDS_SHUT : FOLDS, byDay: false };
         this.openEditor(teacher.id, draftOf(teacher, this.state.today), status);
     }
 

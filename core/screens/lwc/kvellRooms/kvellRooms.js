@@ -696,7 +696,7 @@ export default class KvellRooms extends LightningElement {
      */
     cardTold = { teacherId: null, open: false, title: '', status: '', kept: '' };
 
-    /** @returns {(HTMLElement & { data?: Records, saved?: unknown, open: (id: Id) => void, close: () => void }) | null} the teacher's card */
+    /** @returns {(HTMLElement & { data?: Records, saved?: unknown, open: (id: Id, how?: { folded?: boolean }) => void, close: () => void }) | null} the teacher's card */
     get card() {
         // The template is this component's shadow root (the cast).
         return /** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-teacher-card');
@@ -715,7 +715,8 @@ export default class KvellRooms extends LightningElement {
         this.chosen = null;
         // What wasn't saved of the room is said in the panel, until the card has something of its own to say.
         this.status = kept;
-        this.card?.open(event.detail.teacherId);
+        // ROOMS-712 (D238): from the board, every section of the card starts folded.
+        this.card?.open(event.detail.teacherId, { folded: true });
     }
 
     /**

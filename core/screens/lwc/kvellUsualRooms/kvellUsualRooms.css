@@ -22,11 +22,42 @@
     margin: 0;
 }
 
-.board-days {
+/*
+ * The bar of choices under the board's title (D215, D238; ROOMS-717, ROOMS-718): "Counts on" and its days, then the
+ * age groups on a row of their own, the two labels in one column so both rows start together. Every gap is wider
+ * than the focus halo (5px, --kv-focus-ring), so a filled or focused choice never touches its neighbour or its label.
+ */
+.board-filters {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    flex-basis: 100%;
+    gap: var(--kv-space-3);
+}
+
+.board-filter {
+    display: contents;
+}
+
+/* A label sits level with its row's first choice, also when the choices wrap. */
+.board-filter-label {
+    align-self: start;
+    font-weight: 600;
+    line-height: var(--kv-control);
+}
+
+/* On a phone a choice is a thumb's height (kvellStyles: button.day-mark), and so is its label's line. */
+@media (max-width: 599.98px) {
+    .board-filter-label {
+        line-height: var(--kv-target-touch);
+    }
+}
+
+.board-choices {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--kv-space-1);
+    gap: var(--kv-space-2) var(--kv-space-3);
 }
 
 .board-status,
@@ -264,9 +295,19 @@ button.column-head:hover {
  * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
  * when its day is chosen or covered. Here only its two board sizes: a card's marks are small and share its width.
  */
-/* "Every day" is a day mark too, as wide as its words. */
-.day-mark_wide {
-    padding: 0 var(--kv-space-2);
+/* A choice in the bar: the days all one width, two controls wide; "Every day", "All" and an age group as wide as their words. */
+.board-choice_day {
+    min-width: calc(var(--kv-control) * 2);
+}
+
+.board-choice_wide {
+    min-width: calc(var(--kv-control) * 2);
+    padding: 0 var(--kv-space-3);
+}
+
+/* A filled choice stays filled under the pointer, so its white words stay readable. */
+button.day-mark_filled:hover {
+    background-color: var(--kv-blue-deep);
 }
 
 .day-mark_small {
