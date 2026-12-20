@@ -1,1786 +1,781 @@
 {
- "_notice": "The requirement texts in this file are copied from the OWASP Application Security Verification Standard (ASVS) 5.0.0 (https://github.com/OWASP/ASVS) and the OWASP API Security Top 10 2023 (https://owasp.org/API-Security/), by the OWASP Foundation, with credit. This file is under the Creative Commons Attribution-ShareAlike 4.0 licence (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/), separate from Kvell's PolyForm Noncommercial licence, which covers the rest of Kvell.",
+ "_notice": "The requirement texts (the \"text\" of each V entry) in this file are copied from the OWASP Application Security Verification Standard (ASVS) 5.0.0 (https://github.com/OWASP/ASVS), by the OWASP Foundation, with credit. The API entries hold only an ID and a short Kvell note describing the matching prevention item of the OWASP API Security Top 10 2023 (https://owasp.org/API-Security/). This file is under the Creative Commons Attribution-ShareAlike 4.0 licence (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/), separate from Kvell's PolyForm Noncommercial licence, which covers the rest of Kvell.",
  "requirements": [
   {
    "id": "V1.1.1",
-   "text": "Verify that input is decoded or unescaped into a canonical form only once, it is only decoded when encoded data in that form is expected, and that this is done before processing the input further, for example it is not performed after input validation or sanitization.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Decode-once ordering is a design property; review input handling order."
+   "text": "Verify that input is decoded or unescaped into a canonical form only once, it is only decoded when encoded data in that form is expected, and that this is done before processing the input further, for example it is not performed after input validation or sanitization."
   },
   {
    "id": "V1.1.2",
-   "text": "Verify that the application performs output encoding and escaping either as a final step before being used by the interpreter for which it is intended or by the interpreter itself.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Confirm encoding happens at output (templates, LWC, esc_html); framework defaults mostly cover it."
+   "text": "Verify that the application performs output encoding and escaping either as a final step before being used by the interpreter for which it is intended or by the interpreter itself."
   },
   {
    "id": "V1.3.1",
-   "text": "Verify that all untrusted HTML input from WYSIWYG editors or similar is sanitized using a well-known and secure HTML sanitization library or framework feature.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check rich text fields use a sanitizer (DOMPurify, wp_kses, Salesforce rich text sanitization)."
+   "text": "Verify that all untrusted HTML input from WYSIWYG editors or similar is sanitized using a well-known and secure HTML sanitization library or framework feature."
   },
   {
    "id": "V1.3.3",
-   "text": "Verify that data being passed to a potentially dangerous context is sanitized beforehand to enforce safety measures, such as only allowing characters which are safe for this context and trimming input which is too long.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Context-specific sanitizing judged per sink in review."
+   "text": "Verify that data being passed to a potentially dangerous context is sanitized beforehand to enforce safety measures, such as only allowing characters which are safe for this context and trimming input which is too long."
   },
   {
    "id": "V1.3.4",
-   "text": "Verify that user-supplied Scalable Vector Graphics (SVG) scriptable content is validated or sanitized to contain only tags and attributes (such as draw graphics) that are safe for the application, e.g., do not contain scripts and foreignObject.",
-   "platforms": [
-    "web",
-    "wordpress",
-    "salesforce"
-   ],
-   "note": "Check whether SVG uploads are allowed and sanitized; WordPress blocks SVG by default."
+   "text": "Verify that user-supplied Scalable Vector Graphics (SVG) scriptable content is validated or sanitized to contain only tags and attributes (such as draw graphics) that are safe for the application, e.g., do not contain scripts and foreignObject."
   },
   {
    "id": "V1.3.11",
-   "text": "Verify that the application sanitizes user input before passing to mail systems to protect against SMTP or IMAP injection.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Scanner deferred: salesforce: Messaging setters (setSubject/setToAddresses) take values through several calls; needs data flow to know they are raw input; web: mail header injection needs knowing which mail library and field reaches SMTP; too rare and varied for a low-noise pattern; web: no WordPress scanner yet"
+   "text": "Verify that the application sanitizes user input before passing to mail systems to protect against SMTP or IMAP injection."
   },
   {
    "id": "V1.4.2",
-   "text": "Verify that sign, range, and input validation techniques are used to prevent integer overflows.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check numeric range validation on amounts/counts in review."
+   "text": "Verify that sign, range, and input validation techniques are used to prevent integer overflows."
   },
   {
    "id": "V1.5.3",
-   "text": "Verify that different parsers used in the application for the same data type (e.g., JSON parsers, XML parsers, URL parsers), perform parsing in a consistent way and use the same character encoding mechanism to avoid issues such as JSON Interoperability vulnerabilities or different URI or file parsing behavior being exploited in Remote File Inclusion (RFI) or Server-side Request Forgery (SSRF) attacks.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Parser consistency is design review."
+   "text": "Verify that different parsers used in the application for the same data type (e.g., JSON parsers, XML parsers, URL parsers), perform parsing in a consistent way and use the same character encoding mechanism to avoid issues such as JSON Interoperability vulnerabilities or different URI or file parsing behavior being exploited in Remote File Inclusion (RFI) or Server-side Request Forgery (SSRF) attacks."
   },
   {
    "id": "V2.1.1",
-   "text": "Verify that the application's documentation defines input validation rules for how to check the validity of data items against an expected structure. This could be common data formats such as credit card numbers, email addresses, telephone numbers, or it could be an internal data format.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Documentation of validation rules."
+   "text": "Verify that the application's documentation defines input validation rules for how to check the validity of data items against an expected structure. This could be common data formats such as credit card numbers, email addresses, telephone numbers, or it could be an internal data format."
   },
   {
    "id": "V2.1.2",
-   "text": "Verify that the application's documentation defines how to validate the logical and contextual consistency of combined data items, such as checking that suburb and ZIP code match.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Documentation of combined-field consistency rules."
+   "text": "Verify that the application's documentation defines how to validate the logical and contextual consistency of combined data items, such as checking that suburb and ZIP code match."
   },
   {
    "id": "V2.1.3",
-   "text": "Verify that expectations for business logic limits and validations are documented, including both per-user and globally across the application.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Documentation of business limits per user and global."
+   "text": "Verify that expectations for business logic limits and validations are documented, including both per-user and globally across the application."
   },
   {
    "id": "V2.2.1",
-   "text": "Verify that input is validated to enforce business or functional expectations for that input. This should either use positive validation against an allow list of values, patterns, and ranges, or be based on comparing the input to an expected structure and logical limits according to predefined rules. For L1, this can focus on input which is used to make specific business or security decisions. For L2 and up, this should apply to all input.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check server-side validation rules exist for business-decision inputs."
+   "text": "Verify that input is validated to enforce business or functional expectations for that input. This should either use positive validation against an allow list of values, patterns, and ranges, or be based on comparing the input to an expected structure and logical limits according to predefined rules. For L1, this can focus on input which is used to make specific business or security decisions. For L2 and up, this should apply to all input."
   },
   {
    "id": "V2.2.2",
-   "text": "Verify that the application is designed to enforce input validation at a trusted service layer. While client-side validation improves usability and should be encouraged, it must not be relied upon as a security control.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Scanner deferred: salesforce: whether input is validated server-side depends on business rules; SF-ENTRY-WHOLE-RECORD/SF-MASS-ASSIGNMENT cover the mechanical part; web: whether validation sits at the trusted layer is a design judgement across client and server files; calls between files are not followed; web: no WordPress scanner yet"
+   "text": "Verify that the application is designed to enforce input validation at a trusted service layer. While client-side validation improves usability and should be encouraged, it must not be relied upon as a security control."
   },
   {
    "id": "V2.2.3",
-   "text": "Verify that the application ensures that combinations of related data items are reasonable according to the pre-defined rules.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Cross-field rules judged in review (Salesforce validation rules)."
+   "text": "Verify that the application ensures that combinations of related data items are reasonable according to the pre-defined rules."
   },
   {
    "id": "V2.3.1",
-   "text": "Verify that the application will only process business logic flows for the same user in the expected sequential step order and without skipping steps.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Multi-step flow ordering checked by design review and tests."
+   "text": "Verify that the application will only process business logic flows for the same user in the expected sequential step order and without skipping steps."
   },
   {
    "id": "V2.3.2",
-   "text": "Verify that business logic limits are implemented per the application's documentation to avoid business logic flaws being exploited.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Confirm documented limits are enforced in code."
+   "text": "Verify that business logic limits are implemented per the application's documentation to avoid business logic flaws being exploited."
   },
   {
    "id": "V2.3.4",
-   "text": "Verify that business logic level locking mechanisms are used to ensure that limited quantity resources (such as theater seats or delivery slots) cannot be double-booked by manipulating the application's logic.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Scanner deferred: salesforce: which writes are capacity-limited bookings is domain knowledge; FOR UPDATE need cannot be seen from syntax; web: double-booking needs knowing which resource is capacity-limited; a pattern cannot tell a seat write from any other write"
+   "text": "Verify that business logic level locking mechanisms are used to ensure that limited quantity resources (such as theater seats or delivery slots) cannot be double-booked by manipulating the application's logic."
   },
   {
    "id": "V2.3.5",
-   "text": "Verify that high-value business logic flows require multi-user approval to prevent unauthorized or accidental actions. This could include but is not limited to large monetary transfers, contract approvals, access to classified information, or safety overrides in manufacturing.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Approval process design for high-value actions."
+   "text": "Verify that high-value business logic flows require multi-user approval to prevent unauthorized or accidental actions. This could include but is not limited to large monetary transfers, contract approvals, access to classified information, or safety overrides in manufacturing."
   },
   {
    "id": "V2.4.2",
-   "text": "Verify that business logic flows require realistic human timing, preventing excessively rapid transaction submissions.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Human-timing controls are design choices (bot protection, Turnstile)."
+   "text": "Verify that business logic flows require realistic human timing, preventing excessively rapid transaction submissions."
   },
   {
    "id": "V3.1.1",
-   "text": "Verify that application documentation states the expected security features that browsers using the application must support (such as HTTPS, HTTP Strict Transport Security (HSTS), Content Security Policy (CSP), and other relevant HTTP security mechanisms). It must also define how the application must behave when some of these features are not available (such as warning the user or blocking access).",
-   "platforms": [
-    "web",
-    "wordpress",
-    "salesforce"
-   ],
-   "note": "Documentation of required browser security features."
+   "text": "Verify that application documentation states the expected security features that browsers using the application must support (such as HTTPS, HTTP Strict Transport Security (HSTS), Content Security Policy (CSP), and other relevant HTTP security mechanisms). It must also define how the application must behave when some of these features are not available (such as warning the user or blocking access)."
   },
   {
    "id": "V3.2.1",
-   "text": "Verify that security controls are in place to prevent browsers from rendering content or functionality in HTTP responses in an incorrect context (e.g., when an API, a user-uploaded file or other resource is requested directly). Possible controls could include: not serving the content unless HTTP request header fields (such as Sec-Fetch-\\*) indicate it is the correct context, using the sandbox directive of the Content-Security-Policy header field or using the attachment disposition type in the Content-Disposition header field.",
-   "platforms": [
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Scanner deferred: web: needs knowing which responses carry user-uploaded content; Content-Disposition/sandbox use is a per-route judgement; web: no WordPress scanner yet"
+   "text": "Verify that security controls are in place to prevent browsers from rendering content or functionality in HTTP responses in an incorrect context (e.g., when an API, a user-uploaded file or other resource is requested directly). Possible controls could include: not serving the content unless HTTP request header fields (such as Sec-Fetch-\\*) indicate it is the correct context, using the sandbox directive of the Content-Security-Policy header field or using the attachment disposition type in the Content-Disposition header field."
   },
   {
    "id": "V3.2.3",
-   "text": "Verify that the application avoids DOM clobbering when using client-side JavaScript by employing explicit variable declarations, performing strict type checking, avoiding storing global variables on the document object, and implementing namespace isolation.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "DOM clobbering avoidance judged in client JS review."
+   "text": "Verify that the application avoids DOM clobbering when using client-side JavaScript by employing explicit variable declarations, performing strict type checking, avoiding storing global variables on the document object, and implementing namespace isolation."
   },
   {
    "id": "V3.3.5",
-   "text": "Verify that when the application writes a cookie, the cookie name and value length combined are not over 4096 bytes. Overly large cookies will not be stored by the browser and therefore not sent with requests, preventing the user from using application functionality which relies on that cookie.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "Cookie size checked in testing."
+   "text": "Verify that when the application writes a cookie, the cookie name and value length combined are not over 4096 bytes. Overly large cookies will not be stored by the browser and therefore not sent with requests, preventing the user from using application functionality which relies on that cookie."
   },
   {
    "id": "V3.4.1",
-   "text": "Verify that a Strict-Transport-Security header field is included on all responses to enforce an HTTP Strict Transport Security (HSTS) policy. A maximum age of at least 1 year must be defined, and for L2 and up, the policy must apply to all subdomains as well.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check HSTS in Cloudflare/host settings; scanner could flag Worker responses lacking it."
+   "text": "Verify that a Strict-Transport-Security header field is included on all responses to enforce an HTTP Strict Transport Security (HSTS) policy. A maximum age of at least 1 year must be defined, and for L2 and up, the policy must apply to all subdomains as well."
   },
   {
    "id": "V3.4.4",
-   "text": "Verify that all HTTP responses contain an 'X-Content-Type-Options: nosniff' header field. This instructs browsers not to use content sniffing and MIME type guessing for the given response, and to require the response's Content-Type header field value to match the destination resource. For example, the response to a request for a style is only accepted if the response's Content-Type is 'text/css'. This also enables the use of the Cross-Origin Read Blocking (CORB) functionality by the browser.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check nosniff header via host config or response test."
+   "text": "Verify that all HTTP responses contain an 'X-Content-Type-Options: nosniff' header field. This instructs browsers not to use content sniffing and MIME type guessing for the given response, and to require the response's Content-Type header field value to match the destination resource. For example, the response to a request for a style is only accepted if the response's Content-Type is 'text/css'. This also enables the use of the Cross-Origin Read Blocking (CORB) functionality by the browser."
   },
   {
    "id": "V3.4.5",
-   "text": "Verify that the application sets a referrer policy to prevent leakage of technically sensitive data to third-party services via the 'Referer' HTTP request header field. This can be done using the Referrer-Policy HTTP response header field or via HTML element attributes. Sensitive data could include path and query data in the URL, and for internal non-public applications also the hostname.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check Referrer-Policy header via host config."
+   "text": "Verify that the application sets a referrer policy to prevent leakage of technically sensitive data to third-party services via the 'Referer' HTTP request header field. This can be done using the Referrer-Policy HTTP response header field or via HTML element attributes. Sensitive data could include path and query data in the URL, and for internal non-public applications also the hostname."
   },
   {
    "id": "V3.4.6",
-   "text": "Verify that the web application uses the frame-ancestors directive of the Content-Security-Policy header field for every HTTP response to ensure that it cannot be embedded by default and that embedding of specific resources is allowed only when necessary. Note that the X-Frame-Options header field, although supported by browsers, is obsolete and may not be relied upon.",
-   "platforms": [
-    "web",
-    "wordpress",
-    "salesforce"
-   ],
-   "note": "Check frame-ancestors; Salesforce clickjack protection settings."
+   "text": "Verify that the web application uses the frame-ancestors directive of the Content-Security-Policy header field for every HTTP response to ensure that it cannot be embedded by default and that embedding of specific resources is allowed only when necessary. Note that the X-Frame-Options header field, although supported by browsers, is obsolete and may not be relied upon."
   },
   {
    "id": "V3.4.7",
-   "text": "Verify that the Content-Security-Policy header field specifies a location to report violations.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check CSP report-uri/report-to."
+   "text": "Verify that the Content-Security-Policy header field specifies a location to report violations."
   },
   {
    "id": "V3.4.8",
-   "text": "Verify that all HTTP responses that initiate a document rendering (such as responses with Content-Type text/html), include the Cross‑Origin‑Opener‑Policy header field with the same-origin directive or the same-origin-allow-popups directive as required. This prevents attacks that abuse shared access to Window objects, such as tabnabbing and frame counting.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check COOP header on HTML responses."
+   "text": "Verify that all HTTP responses that initiate a document rendering (such as responses with Content-Type text/html), include the Cross‑Origin‑Opener‑Policy header field with the same-origin directive or the same-origin-allow-popups directive as required. This prevents attacks that abuse shared access to Window objects, such as tabnabbing and frame counting."
   },
   {
    "id": "V3.5.4",
-   "text": "Verify that separate applications are hosted on different hostnames to leverage the restrictions provided by same-origin policy, including how documents or scripts loaded by one origin can interact with resources from another origin and hostname-based restrictions on cookies.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Hosting layout: separate apps on separate hostnames."
+   "text": "Verify that separate applications are hosted on different hostnames to leverage the restrictions provided by same-origin policy, including how documents or scripts loaded by one origin can interact with resources from another origin and hostname-based restrictions on cookies."
   },
   {
    "id": "V3.5.7",
-   "text": "Verify that data requiring authorization is not included in script resource responses, like JavaScript files, to prevent Cross-Site Script Inclusion (XSSI) attacks.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "Check scripts do not embed authorized data."
+   "text": "Verify that data requiring authorization is not included in script resource responses, like JavaScript files, to prevent Cross-Site Script Inclusion (XSSI) attacks."
   },
   {
    "id": "V3.5.8",
-   "text": "Verify that authenticated resources (such as images, videos, scripts, and other documents) can be loaded or embedded on behalf of the user only when intended. This can be accomplished by strict validation of the Sec-Fetch-* HTTP request header fields to ensure that the request did not originate from an inappropriate cross-origin call, or by setting a restrictive Cross-Origin-Resource-Policy HTTP response header field to instruct the browser to block returned content.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "Check CORP / Sec-Fetch handling on authenticated resources."
+   "text": "Verify that authenticated resources (such as images, videos, scripts, and other documents) can be loaded or embedded on behalf of the user only when intended. This can be accomplished by strict validation of the Sec-Fetch-* HTTP request header fields to ensure that the request did not originate from an inappropriate cross-origin call, or by setting a restrictive Cross-Origin-Resource-Policy HTTP response header field to instruct the browser to block returned content."
   },
   {
    "id": "V3.7.1",
-   "text": "Verify that the application only uses client-side technologies which are still supported and considered secure. Examples of technologies which do not meet this requirement include NSAPI plugins, Flash, Shockwave, ActiveX, Silverlight, NACL, or client-side Java applets.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check no Flash/applets; trivially true for modern stacks."
+   "text": "Verify that the application only uses client-side technologies which are still supported and considered secure. Examples of technologies which do not meet this requirement include NSAPI plugins, Flash, Shockwave, ActiveX, Silverlight, NACL, or client-side Java applets."
   },
   {
    "id": "V3.7.3",
-   "text": "Verify that the application shows a notification when the user is being redirected to a URL outside of the application's control, with an option to cancel the navigation.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "UX notice for external redirects."
+   "text": "Verify that the application shows a notification when the user is being redirected to a URL outside of the application's control, with an option to cancel the navigation."
   },
   {
    "id": "V3.7.4",
-   "text": "Verify that the application's top-level domain (e.g., site.tld) is added to the public preload list for HTTP Strict Transport Security (HSTS). This ensures that the use of TLS for the application is built directly into the main browsers, rather than relying only on the Strict-Transport-Security response header field.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Check domain on HSTS preload list."
+   "text": "Verify that the application's top-level domain (e.g., site.tld) is added to the public preload list for HTTP Strict Transport Security (HSTS). This ensures that the use of TLS for the application is built directly into the main browsers, rather than relying only on the Strict-Transport-Security response header field."
   },
   {
    "id": "V3.7.5",
-   "text": "Verify that the application behaves as documented (such as warning the user or blocking access) if the browser used to access the application does not support the expected security features.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Behavior on unsupported browsers, tested by hand."
+   "text": "Verify that the application behaves as documented (such as warning the user or blocking access) if the browser used to access the application does not support the expected security features."
   },
   {
    "id": "V4.1.1",
-   "text": "Verify that every HTTP response with a message body contains a Content-Type header field that matches the actual content of the response, including the charset parameter to specify safe character encoding (e.g., UTF-8, ISO-8859-1) according to IANA Media Types, such as \"text/\", \"/+xml\" and \"/xml\".",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "Check Content-Type with charset in responses; Worker Response headers could be scanned."
+   "text": "Verify that every HTTP response with a message body contains a Content-Type header field that matches the actual content of the response, including the charset parameter to specify safe character encoding (e.g., UTF-8, ISO-8859-1) according to IANA Media Types, such as \"text/\", \"/+xml\" and \"/xml\"."
   },
   {
    "id": "V4.1.2",
-   "text": "Verify that only user-facing endpoints (intended for manual web-browser access) automatically redirect from HTTP to HTTPS, while other services or endpoints do not implement transparent redirects. This is to avoid a situation where a client is erroneously sending unencrypted HTTP requests, but since the requests are being automatically redirected to HTTPS, the leakage of sensitive data goes undiscovered.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Host/Cloudflare 'Always use HTTPS' scope for APIs."
+   "text": "Verify that only user-facing endpoints (intended for manual web-browser access) automatically redirect from HTTP to HTTPS, while other services or endpoints do not implement transparent redirects. This is to avoid a situation where a client is erroneously sending unencrypted HTTP requests, but since the requests are being automatically redirected to HTTPS, the leakage of sensitive data goes undiscovered."
   },
   {
    "id": "V4.1.4",
-   "text": "Verify that only HTTP methods that are explicitly supported by the application or its API (including OPTIONS during preflight requests) can be used and that unused methods are blocked.",
-   "platforms": [
-    "web",
-    "node",
-    "salesforce"
-   ],
-   "note": "Check unsupported methods return 405."
+   "text": "Verify that only HTTP methods that are explicitly supported by the application or its API (including OPTIONS during preflight requests) can be used and that unused methods are blocked."
   },
   {
    "id": "V4.1.5",
-   "text": "Verify that per-message digital signatures are used to provide additional assurance on top of transport protections for requests or transactions which are highly sensitive or which traverse a number of systems.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Message signing need is a design decision."
+   "text": "Verify that per-message digital signatures are used to provide additional assurance on top of transport protections for requests or transactions which are highly sensitive or which traverse a number of systems."
   },
   {
    "id": "V4.2.5",
-   "text": "Verify that, if the application (backend or frontend) builds and sends requests, it uses validation, sanitization, or other mechanisms to avoid creating URIs (such as for API calls) or HTTP request header fields (such as Authorization or Cookie), which are too long to be accepted by the receiving component. This could cause a denial of service, such as when sending an overly long request (e.g., a long cookie header field), which results in the server always responding with an error status.",
-   "platforms": [
-    "web",
-    "node",
-    "salesforce"
-   ],
-   "note": "Check outbound request URL/header sizes bounded."
+   "text": "Verify that, if the application (backend or frontend) builds and sends requests, it uses validation, sanitization, or other mechanisms to avoid creating URIs (such as for API calls) or HTTP request header fields (such as Authorization or Cookie), which are too long to be accepted by the receiving component. This could cause a denial of service, such as when sending an overly long request (e.g., a long cookie header field), which results in the server always responding with an error status."
   },
   {
    "id": "V4.3.1",
-   "text": "Verify that a query allowlist, depth limiting, amount limiting, or query cost analysis is used to prevent GraphQL or data layer expression Denial of Service (DoS) as a result of expensive, nested queries.",
-   "platforms": [
-    "web",
-    "node",
-    "salesforce"
-   ],
-   "note": "Only if GraphQL is used; check depth/cost limits."
+   "text": "Verify that a query allowlist, depth limiting, amount limiting, or query cost analysis is used to prevent GraphQL or data layer expression Denial of Service (DoS) as a result of expensive, nested queries."
   },
   {
    "id": "V4.3.2",
-   "text": "Verify that GraphQL introspection queries are disabled in the production environment unless the GraphQL API is meant to be used by other parties.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "Only if GraphQL is used; check introspection off."
+   "text": "Verify that GraphQL introspection queries are disabled in the production environment unless the GraphQL API is meant to be used by other parties."
   },
   {
    "id": "V4.4.3",
-   "text": "Verify that, if the application's standard session management cannot be used, dedicated tokens are being used for this, which comply with the relevant Session Management security requirements.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "WebSocket session token design."
+   "text": "Verify that, if the application's standard session management cannot be used, dedicated tokens are being used for this, which comply with the relevant Session Management security requirements."
   },
   {
    "id": "V4.4.4",
-   "text": "Verify that dedicated WebSocket session management tokens are initially obtained or validated through the previously authenticated HTTPS session when transitioning an existing HTTPS session to a WebSocket channel.",
-   "platforms": [
-    "web",
-    "node"
-   ],
-   "note": "WebSocket token issued via authenticated HTTPS session."
+   "text": "Verify that dedicated WebSocket session management tokens are initially obtained or validated through the previously authenticated HTTPS session when transitioning an existing HTTPS session to a WebSocket channel."
   },
   {
    "id": "V5.1.1",
-   "text": "Verify that the documentation defines the permitted file types, expected file extensions, and maximum size (including unpacked size) for each upload feature. Additionally, ensure that the documentation specifies how files are made safe for end-users to download and process, such as how the application behaves when a malicious file is detected.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Documentation of upload types and sizes."
+   "text": "Verify that the documentation defines the permitted file types, expected file extensions, and maximum size (including unpacked size) for each upload feature. Additionally, ensure that the documentation specifies how files are made safe for end-users to download and process, such as how the application behaves when a malicious file is detected."
   },
   {
    "id": "V5.2.2",
-   "text": "Verify that when the application accepts a file, either on its own or within an archive such as a zip file, it checks if the file extension matches an expected file extension and validates that the contents correspond to the type represented by the extension. This includes, but is not limited to, checking the initial 'magic bytes', performing image re-writing, and using specialized libraries for file content validation. For L1, this can focus just on files which are used to make specific business or security decisions. For L2 and up, this must apply to all files being accepted.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check upload type/magic-byte validation; WordPress mime checks."
+   "text": "Verify that when the application accepts a file, either on its own or within an archive such as a zip file, it checks if the file extension matches an expected file extension and validates that the contents correspond to the type represented by the extension. This includes, but is not limited to, checking the initial 'magic bytes', performing image re-writing, and using specialized libraries for file content validation. For L1, this can focus just on files which are used to make specific business or security decisions. For L2 and up, this must apply to all files being accepted."
   },
   {
    "id": "V5.2.4",
-   "text": "Verify that a file size quota and maximum number of files per user are enforced to ensure that a single user cannot fill up the storage with too many files, or excessively large files.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Per-user storage quotas."
+   "text": "Verify that a file size quota and maximum number of files per user are enforced to ensure that a single user cannot fill up the storage with too many files, or excessively large files."
   },
   {
    "id": "V5.2.5",
-   "text": "Verify that the application does not allow uploading compressed files containing symlinks unless this is specifically required (in which case it will be necessary to enforce an allowlist of the files that can be symlinked to).",
-   "platforms": [
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Symlinks in uploaded archives."
+   "text": "Verify that the application does not allow uploading compressed files containing symlinks unless this is specifically required (in which case it will be necessary to enforce an allowlist of the files that can be symlinked to)."
   },
   {
    "id": "V5.2.6",
-   "text": "Verify that the application rejects uploaded images with a pixel size larger than the maximum allowed, to prevent pixel flood attacks.",
-   "platforms": [
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Image pixel limits on upload."
+   "text": "Verify that the application rejects uploaded images with a pixel size larger than the maximum allowed, to prevent pixel flood attacks."
   },
   {
    "id": "V5.3.1",
-   "text": "Verify that files uploaded or generated by untrusted input and stored in a public folder, are not executed as server-side program code when accessed directly with an HTTP request.",
-   "platforms": [
-    "wordpress",
-    "web"
-   ],
-   "note": "WordPress uploads dir must not execute PHP; server config."
+   "text": "Verify that files uploaded or generated by untrusted input and stored in a public folder, are not executed as server-side program code when accessed directly with an HTTP request."
   },
   {
    "id": "V5.4.1",
-   "text": "Verify that the application validates or ignores user-submitted filenames, including in a JSON, JSONP, or URL parameter and specifies a filename in the Content-Disposition header field in the response.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Check downloads set Content-Disposition with controlled filename."
+   "text": "Verify that the application validates or ignores user-submitted filenames, including in a JSON, JSONP, or URL parameter and specifies a filename in the Content-Disposition header field in the response."
   },
   {
    "id": "V5.4.3",
-   "text": "Verify that files obtained from untrusted sources are scanned by antivirus scanners to prevent serving of known malicious content.",
-   "platforms": [
-    "salesforce",
-    "web",
-    "node",
-    "wordpress"
-   ],
-   "note": "Antivirus scanning of uploads is a platform/process choice."
+   "text": "Verify that files obtained from untrusted sources are scanned by antivirus scanners to prevent serving of known malicious content."
   },
   {
    "id": "V6.1.1",
-   "text": "Verify that application documentation defines how controls such as rate limiting, anti-automation, and adaptive response, are used to defend against attacks such as credential stuffing and password brute force. The documentation must make clear how these controls are configured and prevent malicious account lockout.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document rate limiting and lockout design for login paths; Salesforce login policies cover platform logins."
+   "text": "Verify that application documentation defines how controls such as rate limiting, anti-automation, and adaptive response, are used to defend against attacks such as credential stuffing and password brute force. The documentation must make clear how these controls are configured and prevent malicious account lockout."
   },
   {
    "id": "V6.1.2",
-   "text": "Verify that a list of context-specific words is documented in order to prevent their use in passwords. The list could include permutations of organization names, product names, system identifiers, project codenames, department or role names, and similar.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Custom-auth apps only; Salesforce/IdP handles password words. Document context words list."
+   "text": "Verify that a list of context-specific words is documented in order to prevent their use in passwords. The list could include permutations of organization names, product names, system identifiers, project codenames, department or role names, and similar."
   },
   {
    "id": "V6.1.3",
-   "text": "Verify that, if the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be consistently enforced across them.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "List every login path (SSO, site login, API, email service) with its strength; scanner inventory helps."
+   "text": "Verify that, if the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be consistently enforced across them."
   },
   {
    "id": "V6.2.1",
-   "text": "Verify that user set passwords are at least 8 characters in length although a minimum of 15 characters is strongly recommended.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce password policy setting; custom web auth should delegate to an IdP."
+   "text": "Verify that user set passwords are at least 8 characters in length although a minimum of 15 characters is strongly recommended."
   },
   {
    "id": "V6.2.2",
-   "text": "Verify that users can change their password.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP feature; verify only if app does its own passwords."
+   "text": "Verify that users can change their password."
   },
   {
    "id": "V6.2.3",
-   "text": "Verify that password change functionality requires the user's current and new password.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP feature; check custom password-change code if any."
+   "text": "Verify that password change functionality requires the user's current and new password."
   },
   {
    "id": "V6.2.4",
-   "text": "Verify that passwords submitted during account registration or password change are checked against an available set of, at least, the top 3000 passwords which match the application's password policy, e.g. minimum length.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Weak-password blocklist: IdP/platform setting; custom auth rare."
+   "text": "Verify that passwords submitted during account registration or password change are checked against an available set of, at least, the top 3000 passwords which match the application's password policy, e.g. minimum length."
   },
   {
    "id": "V6.2.5",
-   "text": "Verify that passwords of any composition can be used, without rules limiting the type of characters permitted. There must be no requirement for a minimum number of upper or lower case characters, numbers, or special characters.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce complexity setting should be no character-class rules; check IdP."
+   "text": "Verify that passwords of any composition can be used, without rules limiting the type of characters permitted. There must be no requirement for a minimum number of upper or lower case characters, numbers, or special characters."
   },
   {
    "id": "V6.2.9",
-   "text": "Verify that passwords of at least 64 characters are permitted.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Check maxlength on password fields and IdP limits."
+   "text": "Verify that passwords of at least 64 characters are permitted."
   },
   {
    "id": "V6.2.10",
-   "text": "Verify that a user's password stays valid until it is discovered to be compromised or the user rotates it. The application must not require periodic credential rotation.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce 'passwords expire' should be Never; IdP setting."
+   "text": "Verify that a user's password stays valid until it is discovered to be compromised or the user rotates it. The application must not require periodic credential rotation."
   },
   {
    "id": "V6.2.11",
-   "text": "Verify that the documented list of context specific words is used to prevent easy to guess passwords being created.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP setting tied to V6.1.2 list."
+   "text": "Verify that the documented list of context specific words is used to prevent easy to guess passwords being created."
   },
   {
    "id": "V6.2.12",
-   "text": "Verify that passwords submitted during account registration or password changes are checked against a set of breached passwords.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Breached-password check is IdP/platform feature; confirm enabled."
+   "text": "Verify that passwords submitted during account registration or password changes are checked against a set of breached passwords."
   },
   {
    "id": "V6.3.2",
-   "text": "Verify that default user accounts (e.g., \"root\", \"admin\", or \"sa\") are not present in the application or are disabled.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Check for default/shared admin accounts in org and seed data."
+   "text": "Verify that default user accounts (e.g., \"root\", \"admin\", or \"sa\") are not present in the application or are disabled."
   },
   {
    "id": "V6.3.3",
-   "text": "Verify that either a multi-factor authentication mechanism or a combination of single-factor authentication mechanisms, must be used in order to access the application. For L3, one of the factors must be a hardware-based authentication mechanism which provides compromise and impersonation resistance against phishing attacks while verifying the intent to authenticate by requiring a user-initiated action (such as a button press on a FIDO hardware key or a mobile phone). Relaxing any of the considerations in this requirement requires a fully documented rationale and a comprehensive set of mitigating controls.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce MFA required for UI logins; IdP MFA for web apps; check settings."
+   "text": "Verify that either a multi-factor authentication mechanism or a combination of single-factor authentication mechanisms, must be used in order to access the application. For L3, one of the factors must be a hardware-based authentication mechanism which provides compromise and impersonation resistance against phishing attacks while verifying the intent to authenticate by requiring a user-initiated action (such as a button press on a FIDO hardware key or a mobile phone). Relaxing any of the considerations in this requirement requires a fully documented rationale and a comprehensive set of mitigating controls."
   },
   {
    "id": "V6.3.5",
-   "text": "Verify that users are notified of suspicious authentication attempts (successful or unsuccessful). This may include authentication attempts from an unusual location or client, partially successful authentication (only one of multiple factors), an authentication attempt after a long period of inactivity or a successful authentication after several unsuccessful attempts.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; platform/IdP login alerting feature."
+   "text": "Verify that users are notified of suspicious authentication attempts (successful or unsuccessful). This may include authentication attempts from an unusual location or client, partially successful authentication (only one of multiple factors), an authentication attempt after a long period of inactivity or a successful authentication after several unsuccessful attempts."
   },
   {
    "id": "V6.3.6",
-   "text": "Verify that email is not used as either a single-factor or multi-factor authentication mechanism.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; check magic-link email login not used as sole factor."
+   "text": "Verify that email is not used as either a single-factor or multi-factor authentication mechanism."
   },
   {
    "id": "V6.3.7",
-   "text": "Verify that users are notified after updates to authentication details, such as credential resets or modification of the username or email address.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; platform/IdP sends change notifications; confirm."
+   "text": "Verify that users are notified after updates to authentication details, such as credential resets or modification of the username or email address."
   },
   {
    "id": "V6.3.8",
-   "text": "Verify that valid users cannot be deduced from failed authentication challenges, such as by basing on error messages, HTTP response codes, or different response times. Registration and forgot password functionality must also have this protection.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; test login/reset responses for user enumeration."
+   "text": "Verify that valid users cannot be deduced from failed authentication challenges, such as by basing on error messages, HTTP response codes, or different response times. Registration and forgot password functionality must also have this protection."
   },
   {
    "id": "V6.4.2",
-   "text": "Verify that password hints or knowledge-based authentication (so-called \"secret questions\") are not present.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce security question setting; confirm none in custom flows."
+   "text": "Verify that password hints or knowledge-based authentication (so-called \"secret questions\") are not present."
   },
   {
    "id": "V6.4.3",
-   "text": "Verify that a secure process for resetting a forgotten password is implemented, that does not bypass any enabled multi-factor authentication mechanisms.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Reset flow delegated to platform/IdP; verify MFA not bypassed."
+   "text": "Verify that a secure process for resetting a forgotten password is implemented, that does not bypass any enabled multi-factor authentication mechanisms."
   },
   {
    "id": "V6.4.4",
-   "text": "Verify that if a multi-factor authentication factor is lost, evidence of identity proofing is performed at the same level as during enrollment.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "MFA recovery process is an admin procedure."
+   "text": "Verify that if a multi-factor authentication factor is lost, evidence of identity proofing is performed at the same level as during enrollment."
   },
   {
    "id": "V6.4.5",
-   "text": "Verify that renewal instructions for authentication mechanisms which expire are sent with enough time to be carried out before the old authentication mechanism expires, configuring automated reminders if necessary.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; reminders for expiring certificates and credentials."
+   "text": "Verify that renewal instructions for authentication mechanisms which expire are sent with enough time to be carried out before the old authentication mechanism expires, configuring automated reminders if necessary."
   },
   {
    "id": "V6.4.6",
-   "text": "Verify that administrative users can initiate the password reset process for the user, but that this does not allow them to change or choose the user's password. This prevents a situation where they know the user's password.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; admins use 'Reset password' not set-password; check org practice."
+   "text": "Verify that administrative users can initiate the password reset process for the user, but that this does not allow them to change or choose the user's password. This prevents a situation where they know the user's password."
   },
   {
    "id": "V6.5.1",
-   "text": "Verify that lookup secrets, out-of-band authentication requests or codes, and time-based one-time passwords (TOTPs) are only successfully usable once.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "OTP handled by platform/IdP; custom OTP code would need review."
+   "text": "Verify that lookup secrets, out-of-band authentication requests or codes, and time-based one-time passwords (TOTPs) are only successfully usable once."
   },
   {
    "id": "V6.5.4",
-   "text": "Verify that lookup secrets and out-of-band authentication codes have a minimum of 20 bits of entropy (typically 4 random alphanumeric characters or 6 random digits is sufficient).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Custom OTP length review if app issues codes."
+   "text": "Verify that lookup secrets and out-of-band authentication codes have a minimum of 20 bits of entropy (typically 4 random alphanumeric characters or 6 random digits is sufficient)."
   },
   {
    "id": "V6.5.5",
-   "text": "Verify that out-of-band authentication requests, codes, or tokens, as well as time-based one-time passwords (TOTPs) have a defined lifetime. Out of band requests must have a maximum lifetime of 10 minutes and for TOTP a maximum lifetime of 30 seconds.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Custom OTP/magic-link lifetime review; platform handles its own."
+   "text": "Verify that out-of-band authentication requests, codes, or tokens, as well as time-based one-time passwords (TOTPs) have a defined lifetime. Out of band requests must have a maximum lifetime of 10 minutes and for TOTP a maximum lifetime of 30 seconds."
   },
   {
    "id": "V6.5.6",
-   "text": "Verify that any authentication factor (including physical devices) can be revoked in case of theft or other loss.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; admin can revoke MFA devices in Salesforce/IdP."
+   "text": "Verify that any authentication factor (including physical devices) can be revoked in case of theft or other loss."
   },
   {
    "id": "V6.6.1",
-   "text": "Verify that authentication mechanisms using the Public Switched Telephone Network (PSTN) to deliver One-time Passwords (OTPs) via phone or SMS are offered only when the phone number has previously been validated, alternate stronger methods (such as Time based One-time Passwords) are also offered, and the service provides information on their security risks to users. For L3 applications, phone and SMS must not be available as options.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "SMS OTP option is an IdP/org setting."
+   "text": "Verify that authentication mechanisms using the Public Switched Telephone Network (PSTN) to deliver One-time Passwords (OTPs) via phone or SMS are offered only when the phone number has previously been validated, alternate stronger methods (such as Time based One-time Passwords) are also offered, and the service provides information on their security risks to users. For L3 applications, phone and SMS must not be available as options."
   },
   {
    "id": "V6.6.2",
-   "text": "Verify that out-of-band authentication requests, codes, or tokens are bound to the original authentication request for which they were generated and are not usable for a previous or subsequent one.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Review custom magic-link or code flows for binding."
+   "text": "Verify that out-of-band authentication requests, codes, or tokens are bound to the original authentication request for which they were generated and are not usable for a previous or subsequent one."
   },
   {
    "id": "V6.8.4",
-   "text": "Verify that, if an application uses a separate Identity Provider (IdP) and expects specific authentication strength, methods, or recentness for specific functions, the application verifies this using the information returned by the IdP. For example, if OIDC is used, this might be achieved by validating ID Token claims such as 'acr', 'amr', and 'auth_time' (if present). If the IdP does not provide this information, the application must have a documented fallback approach that assumes that the minimum strength authentication mechanism was used (for example, single-factor authentication using username and password).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Check acr/amr use only if app needs step-up; usually not."
+   "text": "Verify that, if an application uses a separate Identity Provider (IdP) and expects specific authentication strength, methods, or recentness for specific functions, the application verifies this using the information returned by the IdP. For example, if OIDC is used, this might be achieved by validating ID Token claims such as 'acr', 'amr', and 'auth_time' (if present). If the IdP does not provide this information, the application must have a documented fallback approach that assumes that the minimum strength authentication mechanism was used (for example, single-factor authentication using username and password)."
   },
   {
    "id": "V7.1.1",
-   "text": "Verify that the user's session inactivity timeout and absolute maximum session lifetime are documented, are appropriate in combination with other controls, and that the documentation includes justification for any deviations from NIST SP 800-63B re-authentication requirements.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document session timeouts; Salesforce session settings and Worker cookie lifetimes."
+   "text": "Verify that the user's session inactivity timeout and absolute maximum session lifetime are documented, are appropriate in combination with other controls, and that the documentation includes justification for any deviations from NIST SP 800-63B re-authentication requirements."
   },
   {
    "id": "V7.1.2",
-   "text": "Verify that the documentation defines how many concurrent (parallel) sessions are allowed for one account as well as the intended behaviors and actions to be taken when the maximum number of active sessions is reached.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document concurrent session policy."
+   "text": "Verify that the documentation defines how many concurrent (parallel) sessions are allowed for one account as well as the intended behaviors and actions to be taken when the maximum number of active sessions is reached."
   },
   {
    "id": "V7.1.3",
-   "text": "Verify that all systems that create and manage user sessions as part of a federated identity management ecosystem (such as SSO systems) are documented along with controls to coordinate session lifetimes, termination, and any other conditions that require re-authentication.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document SSO/IdP session coordination."
+   "text": "Verify that all systems that create and manage user sessions as part of a federated identity management ecosystem (such as SSO systems) are documented along with controls to coordinate session lifetimes, termination, and any other conditions that require re-authentication."
   },
   {
    "id": "V7.2.2",
-   "text": "Verify that the application uses either self-contained or reference tokens that are dynamically generated for session management, i.e. not using static API secrets and keys.",
-   "platforms": [
-    "web"
-   ],
-   "note": "By hand: confirm sessions use dynamic tokens, not static API keys or fixed bearer tokens. (Secrets-in-config rules do not check this.)"
+   "text": "Verify that the application uses either self-contained or reference tokens that are dynamically generated for session management, i.e. not using static API secrets and keys."
   },
   {
    "id": "V7.2.4",
-   "text": "Verify that the application generates a new session token on user authentication, including re-authentication, and terminates the current session token.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Custom session code must rotate on login; platform handles Salesforce."
+   "text": "Verify that the application generates a new session token on user authentication, including re-authentication, and terminates the current session token."
   },
   {
    "id": "V7.3.1",
-   "text": "Verify that there is an inactivity timeout such that re-authentication is enforced according to risk analysis and documented security decisions.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce session timeout setting; web cookie/IdP config."
+   "text": "Verify that there is an inactivity timeout such that re-authentication is enforced according to risk analysis and documented security decisions."
   },
   {
    "id": "V7.4.1",
-   "text": "Verify that when session termination is triggered (such as logout or expiration), the application disallows any further use of the session. For reference tokens or stateful sessions, this means invalidating the session data at the application backend. Applications using self-contained tokens will need a solution such as maintaining a list of terminated tokens, disallowing tokens produced before a per-user date and time or rotating a per-user signing key.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Check logout invalidates server-side session or token."
+   "text": "Verify that when session termination is triggered (such as logout or expiration), the application disallows any further use of the session. For reference tokens or stateful sessions, this means invalidating the session data at the application backend. Applications using self-contained tokens will need a solution such as maintaining a list of terminated tokens, disallowing tokens produced before a per-user date and time or rotating a per-user signing key."
   },
   {
    "id": "V7.4.2",
-   "text": "Verify that the application terminates all active sessions when a user account is disabled or deleted (such as an employee leaving the company).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Deactivation process ends sessions; Salesforce does on freeze/deactivate."
+   "text": "Verify that the application terminates all active sessions when a user account is disabled or deleted (such as an employee leaving the company)."
   },
   {
    "id": "V7.4.3",
-   "text": "Verify that the application gives the option to terminate all other active sessions after a successful change or removal of any authentication factor (including password change via reset or recovery and, if present, an MFA settings update).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP feature."
+   "text": "Verify that the application gives the option to terminate all other active sessions after a successful change or removal of any authentication factor (including password change via reset or recovery and, if present, an MFA settings update)."
   },
   {
    "id": "V7.4.4",
-   "text": "Verify that all pages that require authentication have easy and visible access to logout functionality.",
-   "platforms": [
-    "web"
-   ],
-   "note": "UI review for logout link."
+   "text": "Verify that all pages that require authentication have easy and visible access to logout functionality."
   },
   {
    "id": "V7.4.5",
-   "text": "Verify that application administrators are able to terminate active sessions for an individual user or for all users.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce Session Management page; IdP admin console."
+   "text": "Verify that application administrators are able to terminate active sessions for an individual user or for all users."
   },
   {
    "id": "V7.5.1",
-   "text": "Verify that the application requires full re-authentication before allowing modifications to sensitive account attributes which may affect authentication such as email address, phone number, MFA configuration, or other information used in account recovery.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP behaviour for email/MFA changes."
+   "text": "Verify that the application requires full re-authentication before allowing modifications to sensitive account attributes which may affect authentication such as email address, phone number, MFA configuration, or other information used in account recovery."
   },
   {
    "id": "V7.5.2",
-   "text": "Verify that users are able to view and (having authenticated again with at least one factor) terminate any or all currently active sessions.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Platform/IdP feature."
+   "text": "Verify that users are able to view and (having authenticated again with at least one factor) terminate any or all currently active sessions."
   },
   {
    "id": "V7.5.3",
-   "text": "Verify that the application requires further authentication with at least one factor or secondary verification before performing highly sensitive transactions or operations.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; step-up for sensitive actions via high-assurance session settings."
+   "text": "Verify that the application requires further authentication with at least one factor or secondary verification before performing highly sensitive transactions or operations."
   },
   {
    "id": "V7.6.1",
-   "text": "Verify that session lifetime and termination between Relying Parties (RPs) and Identity Providers (IdPs) behave as documented, requiring re-authentication as necessary such as when the maximum time between IdP authentication events is reached.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Test RP/IdP session lifetimes match docs."
+   "text": "Verify that session lifetime and termination between Relying Parties (RPs) and Identity Providers (IdPs) behave as documented, requiring re-authentication as necessary such as when the maximum time between IdP authentication events is reached."
   },
   {
    "id": "V7.6.2",
-   "text": "Verify that creation of a session requires either the user's consent or an explicit action, preventing the creation of new application sessions without user interaction.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Check no auto-login or silent session creation via links."
+   "text": "Verify that creation of a session requires either the user's consent or an explicit action, preventing the creation of new application sessions without user interaction."
   },
   {
    "id": "V8.1.1",
-   "text": "Verify that authorization documentation defines rules for restricting function-level and data-specific access based on consumer permissions and resource attributes.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Write access rules: who may call each entry point and see which records."
+   "text": "Verify that authorization documentation defines rules for restricting function-level and data-specific access based on consumer permissions and resource attributes."
   },
   {
    "id": "V8.1.2",
-   "text": "Verify that authorization documentation defines rules for field-level access restrictions (both read and write) based on consumer permissions and resource attributes. Note that these rules might depend on other attribute values of the relevant data object, such as state or status.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document field-level rules (FLS)."
+   "text": "Verify that authorization documentation defines rules for field-level access restrictions (both read and write) based on consumer permissions and resource attributes. Note that these rules might depend on other attribute values of the relevant data object, such as state or status."
   },
   {
    "id": "V8.1.3",
-   "text": "Verify that the application's documentation defines the environmental and contextual attributes (including but not limited to, time of day, user location, IP address, or device) that are used in the application to make security decisions, including those pertaining to authentication and authorization.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; document contextual attributes used, e.g. IP ranges."
+   "text": "Verify that the application's documentation defines the environmental and contextual attributes (including but not limited to, time of day, user location, IP address, or device) that are used in the application to make security decisions, including those pertaining to authentication and authorization."
   },
   {
    "id": "V8.1.4",
-   "text": "Verify that authentication and authorization documentation defines how environmental and contextual factors are used in decision-making, in addition to function-level, data-specific, and field-level authorization. This should include the attributes evaluated, thresholds for risk, and actions taken (e.g., allow, challenge, deny, step-up authentication).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; document risk-based decisions."
+   "text": "Verify that authentication and authorization documentation defines how environmental and contextual factors are used in decision-making, in addition to function-level, data-specific, and field-level authorization. This should include the attributes evaluated, thresholds for risk, and actions taken (e.g., allow, challenge, deny, step-up authentication)."
   },
   {
    "id": "V8.3.2",
-   "text": "Verify that changes to values on which authorization decisions are made are applied immediately. Where changes cannot be applied immediately, (such as when relying on data in self-contained tokens), there must be mitigating controls to alert when a consumer performs an action when they are no longer authorized to do so and revert the change. Note that this alternative would not mitigate information leakage.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3; check token lifetimes vs role changes."
+   "text": "Verify that changes to values on which authorization decisions are made are applied immediately. Where changes cannot be applied immediately, (such as when relying on data in self-contained tokens), there must be mitigating controls to alert when a consumer performs an action when they are no longer authorized to do so and revert the change. Note that this alternative would not mitigate information leakage."
   },
   {
    "id": "V8.4.1",
-   "text": "Verify that multi-tenant applications use cross-tenant controls to ensure consumer operations will never affect tenants with which they do not have permissions to interact.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Scanner deferred: web: tenant filtering needs the data model (which column is the tenant); not visible to a pattern"
+   "text": "Verify that multi-tenant applications use cross-tenant controls to ensure consumer operations will never affect tenants with which they do not have permissions to interact."
   },
   {
    "id": "V9.2.2",
-   "text": "Verify that the service receiving a token validates the token to be the correct type and is meant for the intended purpose before accepting the token's contents. For example, only access tokens can be accepted for authorization decisions and only ID Tokens can be used for proving user authentication.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Check ID tokens not used as access tokens; typ check."
+   "text": "Verify that the service receiving a token validates the token to be the correct type and is meant for the intended purpose before accepting the token's contents. For example, only access tokens can be accepted for authorization decisions and only ID Tokens can be used for proving user authentication."
   },
   {
    "id": "V9.2.4",
-   "text": "Verify that, if a token issuer uses the same private key for issuing tokens to different audiences, the issued tokens contain an audience restriction that uniquely identifies the intended audiences. This will prevent a token from being reused with an unintended audience. If the audience identifier is dynamically provisioned, the token issuer must validate these audiences in order to make sure that they do not result in audience impersonation.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Issuer-side config; only if app issues tokens."
+   "text": "Verify that, if a token issuer uses the same private key for issuing tokens to different audiences, the issued tokens contain an audience restriction that uniquely identifies the intended audiences. This will prevent a token from being reused with an unintended audience. If the audience identifier is dynamically provisioned, the token issuer must validate these audiences in order to make sure that they do not result in audience impersonation."
   },
   {
    "id": "V10.1.2",
-   "text": "Verify that the client only accepts values from the authorization server (such as the authorization code or ID Token) if these values result from an authorization flow that was initiated by the same user agent session and transaction. This requires that client-generated secrets, such as the proof key for code exchange (PKCE) 'code_verifier', 'state' or OIDC 'nonce', are not guessable, are specific to the transaction, and are securely bound to both the client and the user agent session in which the transaction was started.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Check OAuth client flows bind state/nonce/PKCE verifier to session; Salesforce Auth. Providers handle this natively."
+   "text": "Verify that the client only accepts values from the authorization server (such as the authorization code or ID Token) if these values result from an authorization flow that was initiated by the same user agent session and transaction. This requires that client-generated secrets, such as the proof key for code exchange (PKCE) 'code_verifier', 'state' or OIDC 'nonce', are not guessable, are specific to the transaction, and are securely bound to both the client and the user agent session in which the transaction was started."
   },
   {
    "id": "V10.2.2",
-   "text": "Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization server return the 'iss' parameter value and validate it in the authorization response and the token response.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Only relevant when one client talks to multiple IdPs; confirm iss is validated in responses."
+   "text": "Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix-up attacks. For example, it could require that the authorization server return the 'iss' parameter value and validate it in the authorization response and the token response."
   },
   {
    "id": "V10.2.3",
-   "text": "Verify that the OAuth client only requests the required scopes (or other authorization parameters) in requests to the authorization server.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Review requested OAuth scopes in code and connected app/Auth. Provider config against need."
+   "text": "Verify that the OAuth client only requests the required scopes (or other authorization parameters) in requests to the authorization server."
   },
   {
    "id": "V10.3.2",
-   "text": "Verify that the resource server enforces authorization decisions based on claims from the access token that define delegated authorization. If claims such as 'sub', 'scope', and 'authorization_details' are present, they must be part of the decision.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Check handlers base authorization on token sub/scope claims, not just token validity."
+   "text": "Verify that the resource server enforces authorization decisions based on claims from the access token that define delegated authorization. If claims such as 'sub', 'scope', and 'authorization_details' are present, they must be part of the decision."
   },
   {
    "id": "V10.3.4",
-   "text": "Verify that, if the resource server requires specific authentication strength, methods, or recentness, it verifies that the presented access token satisfies these constraints. For example, if present, using the OIDC 'acr', 'amr' and 'auth_time' claims respectively.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Only if step-up auth needed; check acr/amr/auth_time verification on sensitive endpoints."
+   "text": "Verify that, if the resource server requires specific authentication strength, methods, or recentness, it verifies that the presented access token satisfies these constraints. For example, if present, using the OIDC 'acr', 'amr' and 'auth_time' claims respectively."
   },
   {
    "id": "V10.4.4",
-   "text": "Verify that for a given client, the authorization server only allows the usage of grants that this client needs to use. Note that the grants 'token' (Implicit flow) and 'password' (Resource Owner Password Credentials flow) must no longer be used.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Connected app/IdP client settings: disable username-password and implicit flows per client."
+   "text": "Verify that for a given client, the authorization server only allows the usage of grants that this client needs to use. Note that the grants 'token' (Implicit flow) and 'password' (Resource Owner Password Credentials flow) must no longer be used."
   },
   {
    "id": "V10.4.5",
-   "text": "Verify that the authorization server mitigates refresh token replay attacks for public clients, preferably using sender-constrained refresh tokens, i.e., Demonstrating Proof of Possession (DPoP) or Certificate-Bound Access Tokens using mutual TLS (mTLS). For L1 and L2 applications, refresh token rotation may be used. If refresh token rotation is used, the authorization server must invalidate the refresh token after usage, and revoke all refresh tokens for that authorization if an already used and invalidated refresh token is provided.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Connected app refresh token policy: enable rotation or expiry for public clients."
+   "text": "Verify that the authorization server mitigates refresh token replay attacks for public clients, preferably using sender-constrained refresh tokens, i.e., Demonstrating Proof of Possession (DPoP) or Certificate-Bound Access Tokens using mutual TLS (mTLS). For L1 and L2 applications, refresh token rotation may be used. If refresh token rotation is used, the authorization server must invalidate the refresh token after usage, and revoke all refresh tokens for that authorization if an already used and invalidated refresh token is provided."
   },
   {
    "id": "V10.4.6",
-   "text": "Verify that, if the code grant is used, the authorization server mitigates authorization code interception attacks by requiring proof key for code exchange (PKCE). For authorization requests, the authorization server must require a valid 'code_challenge' value and must not accept a 'code_challenge_method' value of 'plain'. For a token request, it must require validation of the 'code_verifier' parameter.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Connected app/IdP setting: require PKCE for code flow (Salesforce 'Require PKCE' option)."
+   "text": "Verify that, if the code grant is used, the authorization server mitigates authorization code interception attacks by requiring proof key for code exchange (PKCE). For authorization requests, the authorization server must require a valid 'code_challenge' value and must not accept a 'code_challenge_method' value of 'plain'. For a token request, it must require validation of the 'code_verifier' parameter."
   },
   {
    "id": "V10.4.8",
-   "text": "Verify that refresh tokens have an absolute expiration, including if sliding refresh token expiration is applied.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Connected app refresh token policy must set absolute expiry, not 'valid until revoked'."
+   "text": "Verify that refresh tokens have an absolute expiration, including if sliding refresh token expiration is applied."
   },
   {
    "id": "V10.4.9",
-   "text": "Verify that refresh tokens and reference access tokens can be revoked by an authorized user using the authorization server user interface, to mitigate the risk of malicious clients or stolen tokens.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Confirm admins/users can revoke OAuth tokens (Salesforce Connected Apps OAuth Usage); verify for other IdPs."
+   "text": "Verify that refresh tokens and reference access tokens can be revoked by an authorized user using the authorization server user interface, to mitigate the risk of malicious clients or stolen tokens."
   },
   {
    "id": "V10.4.10",
-   "text": "Verify that confidential client is authenticated for client-to-authorized server backchannel requests such as token requests, pushed authorization requests (PAR), and token revocation requests.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Confirm confidential clients use client secret/JWT on token requests; secrets stored outside code."
+   "text": "Verify that confidential client is authenticated for client-to-authorized server backchannel requests such as token requests, pushed authorization requests (PAR), and token revocation requests."
   },
   {
    "id": "V10.4.11",
-   "text": "Verify that the authorization server configuration only assigns the required scopes to the OAuth client.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Review connected app/IdP client scopes assigned; trim to required (e.g., avoid 'full', 'refresh_token' when unneeded)."
+   "text": "Verify that the authorization server configuration only assigns the required scopes to the OAuth client."
   },
   {
    "id": "V10.4.16",
-   "text": "Verify that the client is confidential and the authorization server requires the use of strong client authentication methods (based on public-key cryptography and resistant to replay attacks), such as mutual TLS ('tls_client_auth', 'self_signed_tls_client_auth') or private key JWT ('private_key_jwt').",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3: prefer JWT bearer/private_key_jwt for server-to-server connected apps over client secrets."
+   "text": "Verify that the client is confidential and the authorization server requires the use of strong client authentication methods (based on public-key cryptography and resistant to replay attacks), such as mutual TLS ('tls_client_auth', 'self_signed_tls_client_auth') or private key JWT ('private_key_jwt')."
   },
   {
    "id": "V10.5.1",
-   "text": "Verify that the client (as the relying party) mitigates ID Token replay attacks. For example, by ensuring that the 'nonce' claim in the ID Token matches the 'nonce' value sent in the authentication request to the OpenID Provider (in OAuth2 refereed to as the authorization request sent to the authorization server).",
-   "platforms": [
-    "web"
-   ],
-   "note": "Check OIDC login code verifies nonce; prefer vetted OIDC libraries over hand-rolled parsing."
+   "text": "Verify that the client (as the relying party) mitigates ID Token replay attacks. For example, by ensuring that the 'nonce' claim in the ID Token matches the 'nonce' value sent in the authentication request to the OpenID Provider (in OAuth2 refereed to as the authorization request sent to the authorization server)."
   },
   {
    "id": "V10.5.3",
-   "text": "Verify that the client rejects attempts by a malicious authorization server to impersonate another authorization server through authorization server metadata. The client must reject authorization server metadata if the issuer URL in the authorization server metadata does not exactly match the pre-configured issuer URL expected by the client.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Check OIDC discovery pins expected issuer exactly; vetted libraries do this."
+   "text": "Verify that the client rejects attempts by a malicious authorization server to impersonate another authorization server through authorization server metadata. The client must reject authorization server metadata if the issuer URL in the authorization server metadata does not exactly match the pre-configured issuer URL expected by the client."
   },
   {
    "id": "V10.7.3",
-   "text": "Verify that the user can review, modify, and revoke consents which the user has granted through the authorization server.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Confirm users can see and revoke granted apps (Salesforce Personal Settings > Connected Apps or IdP portal)."
+   "text": "Verify that the user can review, modify, and revoke consents which the user has granted through the authorization server."
   },
   {
    "id": "V11.1.1",
-   "text": "Verify that there is a documented policy for management of cryptographic keys and a cryptographic key lifecycle that follows a key management standard such as NIST SP 800-57. This should include ensuring that keys are not overshared (for example, with more than two entities for shared secrets and more than one entity for private keys).",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Documented key management policy and lifecycle; small orgs need a short written key/secret rotation note."
+   "text": "Verify that there is a documented policy for management of cryptographic keys and a cryptographic key lifecycle that follows a key management standard such as NIST SP 800-57. This should include ensuring that keys are not overshared (for example, with more than two entities for shared secrets and more than one entity for private keys)."
   },
   {
    "id": "V11.1.2",
-   "text": "Verify that a cryptographic inventory is performed, maintained, regularly updated, and includes all cryptographic keys, algorithms, and certificates used by the application. It must also document where keys can and cannot be used in the system, and the types of data that can and cannot be protected using the keys.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Maintain inventory of keys, certificates (Salesforce Certificate and Key Management), algorithms, and where used."
+   "text": "Verify that a cryptographic inventory is performed, maintained, regularly updated, and includes all cryptographic keys, algorithms, and certificates used by the application. It must also document where keys can and cannot be used in the system, and the types of data that can and cannot be protected using the keys."
   },
   {
    "id": "V11.1.4",
-   "text": "Verify that a cryptographic inventory is maintained. This must include a documented plan that outlines the migration path to new cryptographic standards, such as post-quantum cryptography, in order to react to future threats.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3 documented PQC migration plan; mostly delegated to platform vendors."
+   "text": "Verify that a cryptographic inventory is maintained. This must include a documented plan that outlines the migration path to new cryptographic standards, such as post-quantum cryptography, in order to react to future threats."
   },
   {
    "id": "V11.2.2",
-   "text": "Verify that the application is designed with crypto agility such that random number, authenticated encryption, MAC, or hashing algorithms, key lengths, rounds, ciphers and modes can be reconfigured, upgraded, or swapped at any time, to protect against cryptographic breaks. Similarly, it must also be possible to replace keys and passwords and re-encrypt data. This will allow for seamless upgrades to post-quantum cryptography (PQC), once high-assurance implementations of approved PQC schemes or standards are widely available.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Design review: algorithms and keys configurable/replaceable; re-encryption path exists."
+   "text": "Verify that the application is designed with crypto agility such that random number, authenticated encryption, MAC, or hashing algorithms, key lengths, rounds, ciphers and modes can be reconfigured, upgraded, or swapped at any time, to protect against cryptographic breaks. Similarly, it must also be possible to replace keys and passwords and re-encrypt data. This will allow for seamless upgrades to post-quantum cryptography (PQC), once high-assurance implementations of approved PQC schemes or standards are widely available."
   },
   {
    "id": "V11.2.5",
-   "text": "Verify that all cryptographic modules fail securely, and errors are handled in a way that does not enable vulnerabilities, such as Padding Oracle attacks.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Review crypto error handling doesn't reveal padding/decrypt failure distinctions."
+   "text": "Verify that all cryptographic modules fail securely, and errors are handled in a way that does not enable vulnerabilities, such as Padding Oracle attacks."
   },
   {
    "id": "V11.3.5",
-   "text": "Verify that any combination of an encryption algorithm and a MAC algorithm is operating in encrypt-then-MAC mode.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3: review order of encrypt and MAC where combined manually."
+   "text": "Verify that any combination of an encryption algorithm and a MAC algorithm is operating in encrypt-then-MAC mode."
   },
   {
    "id": "V11.7.2",
-   "text": "Verify that data minimization ensures the minimal amount of data is exposed during processing, and ensure that data is encrypted immediately after use or as soon as feasible.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Design review: queries select minimal fields, sensitive data not held longer than needed (privacy)."
+   "text": "Verify that data minimization ensures the minimal amount of data is exposed during processing, and ensure that data is encrypted immediately after use or as soon as feasible."
   },
   {
    "id": "V12.1.1",
-   "text": "Verify that only the latest recommended versions of the TLS protocol are enabled, such as TLS 1.2 and TLS 1.3. The latest version of the TLS protocol must be the preferred option.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce/Cloudflare enforce TLS 1.2+; check Cloudflare minimum TLS setting and any self-hosted Node TLS config."
+   "text": "Verify that only the latest recommended versions of the TLS protocol are enabled, such as TLS 1.2 and TLS 1.3. The latest version of the TLS protocol must be the preferred option."
   },
   {
    "id": "V12.1.2",
-   "text": "Verify that only recommended cipher suites are enabled, with the strongest cipher suites set as preferred. L3 applications must only support cipher suites which provide forward secrecy.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Cloudflare/hosting cipher suite settings; Salesforce manages its own."
+   "text": "Verify that only recommended cipher suites are enabled, with the strongest cipher suites set as preferred. L3 applications must only support cipher suites which provide forward secrecy."
   },
   {
    "id": "V12.1.3",
-   "text": "Verify that the application validates that mTLS client certificates are trusted before using the certificate identity for authentication or authorization.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Only when mTLS used: confirm client certificates validated against trusted CA (Salesforce mutual auth cert, Cloudflare mTLS rules)."
+   "text": "Verify that the application validates that mTLS client certificates are trusted before using the certificate identity for authentication or authorization."
   },
   {
    "id": "V12.3.5",
-   "text": "Verify that services communicating internally within a system (intra-service communications) use strong authentication to ensure that each endpoint is verified. Strong authentication methods, such as TLS client authentication, must be employed to ensure identity, using public-key infrastructure and mechanisms that are resistant to replay attacks. For microservice architectures, consider using a service mesh to simplify certificate management and enhance security.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "L3: verify service-to-service auth (mTLS, signed JWT) between internal components."
+   "text": "Verify that services communicating internally within a system (intra-service communications) use strong authentication to ensure that each endpoint is verified. Strong authentication methods, such as TLS client authentication, must be employed to ensure identity, using public-key infrastructure and mechanisms that are resistant to replay attacks. For microservice architectures, consider using a service mesh to simplify certificate management and enhance security."
   },
   {
    "id": "V13.1.1",
-   "text": "Verify that all communication needs for the application are documented. This must include external services which the application relies upon and cases where an end user might be able to provide an external location to which the application will then connect.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document outbound services incl. Named Credentials, Remote Site Settings, fetch targets and user-supplied URLs."
+   "text": "Verify that all communication needs for the application are documented. This must include external services which the application relies upon and cases where an end user might be able to provide an external location to which the application will then connect."
   },
   {
    "id": "V13.1.2",
-   "text": "Verify that for each service the application uses, the documentation defines the maximum number of concurrent connections (e.g., connection pool limits) and how the application behaves when that limit is reached, including any fallback or recovery mechanisms, to prevent denial of service conditions.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Connection limits/behaviour at limit are design docs; platform governs most limits."
+   "text": "Verify that for each service the application uses, the documentation defines the maximum number of concurrent connections (e.g., connection pool limits) and how the application behaves when that limit is reached, including any fallback or recovery mechanisms, to prevent denial of service conditions."
   },
   {
    "id": "V13.1.3",
-   "text": "Verify that the application documentation defines resource‑management strategies for every external system or service it uses (e.g., databases, file handles, threads, HTTP connections). This should include resource‑release procedures, timeout settings, failure handling, and where retry logic is implemented, specifying retry limits, delays, and back‑off algorithms. For synchronous HTTP request–response operations it should mandate short timeouts and either disable retries or strictly limit retries to prevent cascading delays and resource exhaustion.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Resource, timeout and retry strategy is documentation."
+   "text": "Verify that the application documentation defines resource‑management strategies for every external system or service it uses (e.g., databases, file handles, threads, HTTP connections). This should include resource‑release procedures, timeout settings, failure handling, and where retry logic is implemented, specifying retry limits, delays, and back‑off algorithms. For synchronous HTTP request–response operations it should mandate short timeouts and either disable retries or strictly limit retries to prevent cascading delays and resource exhaustion."
   },
   {
    "id": "V13.1.4",
-   "text": "Verify that the application's documentation defines the secrets that are critical for the security of the application and a schedule for rotating them, based on the organization's threat model and business requirements.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Critical secrets list and rotation schedule is documentation."
+   "text": "Verify that the application's documentation defines the secrets that are critical for the security of the application and a schedule for rotating them, based on the organization's threat model and business requirements."
   },
   {
    "id": "V13.2.2",
-   "text": "Verify that communications between backend application components, including local or operating system services, APIs, middleware, and data layers, are performed with accounts assigned the least necessary privileges.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Integration user/service account privileges checked in org settings or cloud console."
+   "text": "Verify that communications between backend application components, including local or operating system services, APIs, middleware, and data layers, are performed with accounts assigned the least necessary privileges."
   },
   {
    "id": "V13.2.5",
-   "text": "Verify that the web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Remote Site Settings / CSP Trusted Sites / Worker egress config reviewed by a person."
+   "text": "Verify that the web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from."
   },
   {
    "id": "V13.2.6",
-   "text": "Verify that where the application connects to separate services, it follows the documented configuration for each connection, such as maximum parallel connections, behavior when maximum allowed connections is reached, connection timeouts, and retry strategies.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Conformance to documented connection config needs a person."
+   "text": "Verify that where the application connects to separate services, it follows the documented configuration for each connection, such as maximum parallel connections, behavior when maximum allowed connections is reached, connection timeouts, and retry strategies."
   },
   {
    "id": "V13.3.2",
-   "text": "Verify that access to secret assets adheres to the principle of least privilege.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Who can read Named Credentials, Worker secrets, Keychain is a settings check."
+   "text": "Verify that access to secret assets adheres to the principle of least privilege."
   },
   {
    "id": "V13.3.4",
-   "text": "Verify that secrets are configured to expire and be rotated based on the application's documentation.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Secret expiry/rotation is a process."
+   "text": "Verify that secrets are configured to expire and be rotated based on the application's documentation."
   },
   {
    "id": "V13.4.7",
-   "text": "Verify that the web tier is configured to only serve files with specific file extensions to prevent unintentional information, configuration, and source code leakage.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Web server extension allowlist is hosting config."
+   "text": "Verify that the web tier is configured to only serve files with specific file extensions to prevent unintentional information, configuration, and source code leakage."
   },
   {
    "id": "V14.1.1",
-   "text": "Verify that all sensitive data created and processed by the application has been identified and classified into protection levels. This includes data that is only encoded and therefore easily decoded, such as Base64 strings or the plaintext payload inside a JWT. Protection levels need to take into account any data protection and privacy regulations and standards which the application is required to comply with.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Data classification is documentation (campers, families, staff data)."
+   "text": "Verify that all sensitive data created and processed by the application has been identified and classified into protection levels. This includes data that is only encoded and therefore easily decoded, such as Base64 strings or the plaintext payload inside a JWT. Protection levels need to take into account any data protection and privacy regulations and standards which the application is required to comply with."
   },
   {
    "id": "V14.1.2",
-   "text": "Verify that all sensitive data protection levels have a documented set of protection requirements. This must include (but not be limited to) requirements related to general encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, database-level encryption, privacy and privacy-enhancing technologies to be used, and other confidentiality requirements.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Protection requirements per level are documentation."
+   "text": "Verify that all sensitive data protection levels have a documented set of protection requirements. This must include (but not be limited to) requirements related to general encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, database-level encryption, privacy and privacy-enhancing technologies to be used, and other confidentiality requirements."
   },
   {
    "id": "V14.2.2",
-   "text": "Verify that the application prevents sensitive data from being cached in server components, such as load balancers and application caches, or ensures that the data is securely purged after use.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Server/CDN cache config for sensitive responses needs review; partly scannable via Cache API use."
+   "text": "Verify that the application prevents sensitive data from being cached in server components, such as load balancers and application caches, or ensures that the data is securely purged after use."
   },
   {
    "id": "V14.2.4",
-   "text": "Verify that controls around sensitive data related to encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, privacy and privacy-enhancing technologies, are implemented as defined in the documentation for the specific data's protection level.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Implementation vs documented protection levels needs a person."
+   "text": "Verify that controls around sensitive data related to encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, privacy and privacy-enhancing technologies, are implemented as defined in the documentation for the specific data's protection level."
   },
   {
    "id": "V14.2.5",
-   "text": "Verify that caching mechanisms are configured to only cache responses which have the expected content type for that resource and do not contain sensitive, dynamic content. The web server should return a 404 or 302 response when a non-existent file is accessed rather than returning a different, valid file. This should prevent Web Cache Deception attacks.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Cache/CDN configuration against web cache deception."
+   "text": "Verify that caching mechanisms are configured to only cache responses which have the expected content type for that resource and do not contain sensitive, dynamic content. The web server should return a 404 or 302 response when a non-existent file is accessed rather than returning a different, valid file. This should prevent Web Cache Deception attacks."
   },
   {
    "id": "V14.2.7",
-   "text": "Verify that sensitive information is subject to data retention classification, ensuring that outdated or unnecessary data is deleted automatically, on a defined schedule, or as the situation requires.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Retention schedule and deletion jobs are process/design."
+   "text": "Verify that sensitive information is subject to data retention classification, ensuring that outdated or unnecessary data is deleted automatically, on a defined schedule, or as the situation requires."
   },
   {
    "id": "V14.2.8",
-   "text": "Verify that sensitive information is removed from the metadata of user-submitted files unless storage is consented to by the user.",
-   "platforms": [
-    "web",
-    "wordpress"
-   ],
-   "note": "Scanner deferred: web: metadata stripping happens in libraries or services the scanner cannot see; absence is not detectable reliably; web: no WordPress scanner yet"
+   "text": "Verify that sensitive information is removed from the metadata of user-submitted files unless storage is consented to by the user."
   },
   {
    "id": "V15.1.1",
-   "text": "Verify that application documentation defines risk based remediation time frames for 3rd party component versions with vulnerabilities and for updating libraries in general, to minimize the risk from these components.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Remediation time frames are documentation."
+   "text": "Verify that application documentation defines risk based remediation time frames for 3rd party component versions with vulnerabilities and for updating libraries in general, to minimize the risk from these components."
   },
   {
    "id": "V15.1.3",
-   "text": "Verify that the application documentation identifies functionality which is time-consuming or resource-demanding. This must include how to prevent a loss of availability due to overusing this functionality and how to avoid a situation where building a response takes longer than the consumer's timeout. Potential defenses may include asynchronous processing, using queues, and limiting parallel processes per user and per application.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Identify resource-heavy functions (batch, callouts) in docs."
+   "text": "Verify that the application documentation identifies functionality which is time-consuming or resource-demanding. This must include how to prevent a loss of availability due to overusing this functionality and how to avoid a situation where building a response takes longer than the consumer's timeout. Potential defenses may include asynchronous processing, using queues, and limiting parallel processes per user and per application."
   },
   {
    "id": "V15.1.4",
-   "text": "Verify that application documentation highlights third-party libraries which are considered to be \"risky components\".",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Risky components list is documentation."
+   "text": "Verify that application documentation highlights third-party libraries which are considered to be \"risky components\"."
   },
   {
    "id": "V15.1.5",
-   "text": "Verify that application documentation highlights parts of the application where \"dangerous functionality\" is being used.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Dangerous functionality list; eval/child_process findings feed it."
+   "text": "Verify that application documentation highlights parts of the application where \"dangerous functionality\" is being used."
   },
   {
    "id": "V15.2.5",
-   "text": "Verify that the application implements additional protections around parts of the application which are documented as containing \"dangerous functionality\" or using third-party libraries considered to be \"risky components\". This could include techniques such as sandboxing, encapsulation, containerization or network level isolation to delay and deter attackers who compromise one part of an application from pivoting elsewhere in the application.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Sandboxing/isolation design around risky parts; Electron sandbox flags partly scannable."
+   "text": "Verify that the application implements additional protections around parts of the application which are documented as containing \"dangerous functionality\" or using third-party libraries considered to be \"risky components\". This could include techniques such as sandboxing, encapsulation, containerization or network level isolation to delay and deter attackers who compromise one part of an application from pivoting elsewhere in the application."
   },
   {
    "id": "V15.3.7",
-   "text": "Verify that the application has defenses against HTTP parameter pollution attacks, particularly if the application framework makes no distinction about the source of request parameters (query string, body parameters, cookies, or header fields).",
-   "platforms": [
-    "web"
-   ],
-   "note": "Parameter source handling is framework-specific; review by a person."
+   "text": "Verify that the application has defenses against HTTP parameter pollution attacks, particularly if the application framework makes no distinction about the source of request parameters (query string, body parameters, cookies, or header fields)."
   },
   {
    "id": "V15.4.2",
-   "text": "Verify that checks on a resource's state, such as its existence or permissions, and the actions that depend on them are performed as a single atomic operation to prevent time-of-check to time-of-use (TOCTOU) race conditions. For example, checking if a file exists before opening it, or verifying a user’s access before granting it.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "TOCTOU (check-then-act, missing FOR UPDATE) needs design review."
+   "text": "Verify that checks on a resource's state, such as its existence or permissions, and the actions that depend on them are performed as a single atomic operation to prevent time-of-check to time-of-use (TOCTOU) race conditions. For example, checking if a file exists before opening it, or verifying a user’s access before granting it."
   },
   {
    "id": "V16.1.1",
-   "text": "Verify that an inventory exists documenting the logging performed at each layer of the application's technology stack, what events are being logged, log formats, where that logging is stored, how it is used, how access to it is controlled, and for how long logs are kept.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Logging inventory is documentation."
+   "text": "Verify that an inventory exists documenting the logging performed at each layer of the application's technology stack, what events are being logged, log formats, where that logging is stored, how it is used, how access to it is controlled, and for how long logs are kept."
   },
   {
    "id": "V16.2.1",
-   "text": "Verify that each log entry includes necessary metadata (such as when, where, who, what) that would allow for a detailed investigation of the timeline when an event happens.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Log metadata review; platform logs include who/when."
+   "text": "Verify that each log entry includes necessary metadata (such as when, where, who, what) that would allow for a detailed investigation of the timeline when an event happens."
   },
   {
    "id": "V16.2.3",
-   "text": "Verify that the application only stores or broadcasts logs to the files and services that are documented in the log inventory.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Log destinations vs inventory review."
+   "text": "Verify that the application only stores or broadcasts logs to the files and services that are documented in the log inventory."
   },
   {
    "id": "V16.2.4",
-   "text": "Verify that logs can be read and correlated by the log processor that is in use, preferably by using a common logging format.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Log format/processor compatibility is a setup check."
+   "text": "Verify that logs can be read and correlated by the log processor that is in use, preferably by using a common logging format."
   },
   {
    "id": "V16.3.1",
-   "text": "Verify that all authentication operations are logged, including successful and unsuccessful attempts. Additional metadata, such as the type of authentication or factors used, should also be collected.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Salesforce login history covers it; custom web auth logging review."
+   "text": "Verify that all authentication operations are logged, including successful and unsuccessful attempts. Additional metadata, such as the type of authentication or factors used, should also be collected."
   },
   {
    "id": "V16.3.3",
-   "text": "Verify that the application logs the security events that are defined in the documentation and also logs attempts to bypass the security controls, such as input validation, business logic, and anti-automation.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Security event logging per documentation."
+   "text": "Verify that the application logs the security events that are defined in the documentation and also logs attempts to bypass the security controls, such as input validation, business logic, and anti-automation."
   },
   {
    "id": "V16.4.1",
-   "text": "Verify that all logging components appropriately encode data to prevent log injection.",
-   "platforms": [
-    "web"
-   ],
-   "note": "Scanner deferred: web: log-injection safety depends on the logging sink (Workers logs are structured JSON); flagging every logged value would be noise"
+   "text": "Verify that all logging components appropriately encode data to prevent log injection."
   },
   {
    "id": "V16.4.2",
-   "text": "Verify that logs are protected from unauthorized access and cannot be modified.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Log access permissions (View Setup, Event Monitoring, Cloudflare) are settings."
+   "text": "Verify that logs are protected from unauthorized access and cannot be modified."
   },
   {
    "id": "V16.4.3",
-   "text": "Verify that logs are securely transmitted to a logically separate system for analysis, detection, alerting, and escalation. The aim is to ensure that if the application is breached, the logs are not compromised.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Log shipping to separate system is setup."
+   "text": "Verify that logs are securely transmitted to a logically separate system for analysis, detection, alerting, and escalation. The aim is to ensure that if the application is breached, the logs are not compromised."
   },
   {
    "id": "V16.5.2",
-   "text": "Verify that the application continues to operate securely when external resource access fails, for example, by using patterns such as circuit breakers or graceful degradation.",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Graceful degradation on callout failure is design review."
+   "text": "Verify that the application continues to operate securely when external resource access fails, for example, by using patterns such as circuit breakers or graceful degradation."
   },
   {
    "id": "API2-P10",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Scanner deferred: web: treating a static API key as a user identity needs data flow from the header to a user lookup"
+   "note": "An API key is never taken as a person's identity: who is asking comes from the admin's own sign-in."
   },
   {
    "id": "API2-P2",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Understand each auth mechanism; reviewer confirms API keys/OAuth aren't treated as user authentication."
+   "note": "Know each way Kvell is reached (an admin's sign-in, the teacher form's key, forwarded mail) and treat none but the sign-in as proof of who the admin is."
   },
   {
    "id": "API2-P5",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Re-authentication before changing email or 2FA phone; design/checklist item."
+   "note": "An admin confirms who they are again before changing their sign-in email or second factor."
   },
   {
    "id": "API2-P6",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Follow OWASP Authentication Cheat Sheet; reference checklist, not scannable."
+   "note": "Admins sign in through Salesforce or Cloudflare Access, following OWASP's authentication guidance; Kvell has no password of its own."
   },
   {
    "id": "API2-P7",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Enable MFA (Salesforce org setting, Cloudflare Access, WordPress plugin); org/settings checklist."
+   "note": "Admins' sign-ins use a second factor (multi-factor authentication) wherever it is offered."
   },
   {
    "id": "API2-P9",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Account lockout, CAPTCHA, weak-password checks; mostly platform settings (password policies, WordPress)."
+   "note": "Admins' sign-ins lock out repeated wrong tries and refuse weak passwords."
   },
   {
    "id": "API3-P5",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Schema-based response validation; design choice, checklist."
+   "note": "Kvell's answers follow a set shape, so a request or teacher's details never leak through an unexpected field."
   },
   {
    "id": "API3-P6",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Minimize returned data; reviewer checks responses, especially guest-facing ones."
+   "note": "Kvell answers with no more than the screen needs, above all on the teacher form, which anyone with the link can open."
   },
   {
    "id": "API4-P4",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Tuning limits to business needs and stricter per-endpoint policies is a judgement call."
+   "note": "Limits on how much can be sent (requests on the form, mail to a location) fit what a center really needs, stricter on the form."
   },
   {
    "id": "API4-P7",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Spending limits or billing alerts on Cloudflare, AI APIs, Salesforce add-ons; account settings checklist."
+   "note": "Anything metered on the center's accounts has a spending limit or billing alert."
   },
   {
    "id": "API6-P1",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Identify business flows harmful if automated (sign-ups, registrations, bookings); product decision."
+   "note": "Name which flows would hurt a center if a robot ran them: the teacher form and forwarded mail."
   },
   {
    "id": "API6-P2",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Choose protections matching business risk; checklist."
+   "note": "Pick protections for those flows that match the harm to the center."
   },
   {
    "id": "API6-P4",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "CAPTCHA/Turnstile on public forms; guest guidance lists CAPTCHA as custom access control. Scanner could check presence."
+   "note": "Consider a check that a person, not a robot, is filling in the teacher form."
   },
   {
    "id": "API6-P6",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Blocking Tor/proxies is a Cloudflare WAF setting; checklist if needed."
+   "note": "Consider blocking anonymous networks from the teacher form if abuse comes from them."
   },
   {
    "id": "API7-P1",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Isolate fetchers from internal network; Workers have no LAN, Node/Electron need review."
+   "note": "Whatever fetches outside addresses for Kvell can't reach the center's own network."
   },
   {
    "id": "API7-P4",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Scanner deferred: web: checking the media type of fetched content needs data flow from the fetch result to its use"
+   "note": "Anything Kvell fetches is checked to be the kind of content expected before it is used."
   },
   {
    "id": "API7-P7",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Validate and sanitize client input; broad, covered partly by SF-DYNAMIC-SOQL for injection."
+   "note": "Everything sent to Kvell (an admin's change, a teacher's request, a forwarded email) is checked before it is used."
   },
   {
    "id": "API7-P8",
-   "text": "",
-   "platforms": [
-    "web"
-   ],
-   "note": "Scanner deferred: web: returning an upstream body needs data flow from fetch to the response; plain proxies are often intended"
+   "note": "Kvell never hands an outside service's raw answer back to an admin or a teacher."
   },
   {
    "id": "API9-P2",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Inventory integrations (Named Credentials, connected apps, webhooks) with data sensitivity; org checklist."
+   "note": "Keep a list of what connects to Kvell's data (requests, teachers, centers) and how sensitive each is."
   },
   {
    "id": "API9-P3",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Document auth, errors, rate limits, CORS, endpoints; documentation checklist."
+   "note": "Document how Kvell is called: sign-in, errors, limits and each address it answers."
   },
   {
    "id": "API9-P5",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Restrict API docs to authorized users; check docs aren't on public sites."
+   "note": "Documentation of Kvell's calls is shown only to those allowed to see it, or holds nothing secret."
   },
   {
    "id": "API9-P6",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Protect every exposed version, including old Worker routes and old Apex REST urlMappings."
+   "note": "Every version of Kvell that still answers is protected as well as the newest."
   },
   {
    "id": "API9-P7",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "No production data outside production; matches 'test data is synthetic' rule; sandbox refresh checklist."
+   "note": "No center's real teachers, requests or centers are copied outside its live Kvell; test copies use made-up data."
   },
   {
    "id": "API9-P8",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Backport fixes or retire old API versions; release process item."
+   "note": "Security fixes reach every Kvell a center still runs, or the old one is retired."
   },
   {
    "id": "API10-P1",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Assess vendor API security when choosing providers; procurement checklist."
+   "note": "Judge a provider's security before a center puts Kvell's data with it."
   },
   {
    "id": "API10-P3",
-   "text": "",
-   "platforms": [
-    "salesforce",
-    "web"
-   ],
-   "note": "Scanner deferred: salesforce: tracing third-party response data into DML or markup needs data flow across methods; web: validation of third-party data before storage or HTML needs data flow from the response to the sink"
+   "note": "Data from an outside service is checked before Kvell stores it or shows it."
   }
  ]
 }

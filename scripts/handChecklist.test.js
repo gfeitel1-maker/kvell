@@ -88,3 +88,28 @@ test('each line\'s "Covers:" count is the number it lists', () => {
     }
     expect([...text.matchAll(/^Covers: .+ \(\d+\)$/gm)].length).toBe(headings.size);
 });
+
+test('every file:line the checklist cites names one file in the repository and a line inside it', () => {
+    const bad = [];
+    let count = 0;
+    for (const row of text.split('\n')) {
+        let last = null;
+        for (const m of row.matchAll(/(?<![\w/.-])((?:[\w-]+\/)*[\w-]+\.(?:cls|js|mjs|json|jsonc|md|rs)):(\d+)|(?<=, ):(\d+)/g)) {
+            if (m[1]) last = m[1];
+            const line = Number(m[2] ?? m[3]);
+            const found = files.filter((f) => f === last || f.endsWith(`/${last}`));
+            count += 1;
+            if (found.length !== 1) { bad.push(`${last}: ${found.length} files`); continue; }
+            const length = fs.readFileSync(path.join(root, found[0]), 'utf8').split('\n').length;
+            if (line < 1 || line > length) bad.push(`${last}:${line} (the file has ${length} lines)`);
+        }
+    }
+    expect(count).toBeGreaterThan(20);
+    expect(bad).toEqual([]);
+});
+
+test('every ASVS requirement carries its text, and every API one a short Kvell note', () => {
+    const all = JSON.parse(fs.readFileSync(path.join(folder, 'by-hand-requirements.json'), 'utf8')).requirements;
+    const empty = all.filter((r) => (r.id.startsWith('API') ? !r.note?.trim() : !r.text?.trim())).map((r) => r.id);
+    expect(empty).toEqual([]);
+});

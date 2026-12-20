@@ -4,8 +4,10 @@ Some security requirements can't be proved by Kvell's tests or code scanners: th
 center's own Salesforce, Cloudflare or Windows settings, or in what its people do. This file turns
 the 194 such requirements in [by-hand-requirements.json](by-hand-requirements.json) (168 from OWASP
 ASVS 5.0.0, 26 from the OWASP API Security Top 10 2023) into one short list per platform. Each line
-is one setting or one habit, and names the requirements it answers. The requirement texts are
-OWASP's, under CC BY-SA 4.0 (credit in [SKILL.md](SKILL.md)). Requirements Kvell's own design
+is one setting or one habit, and names the requirements it answers. The ASVS requirement texts are
+OWASP's, under CC BY-SA 4.0 (credit in [SKILL.md](SKILL.md)). The API entries hold no OWASP text:
+only an ID (the API Top 10 risk, then a P number for the prevention item) and a short Kvell note
+describing the OWASP API Security Top 10 2023 prevention item. Requirements Kvell's own design
 already answers, or that don't apply, are in [the appendix](#appendix-every-requirement-and-where-it-went).
 
 Step 7 of [SKILL.md](SKILL.md) runs this list. Everything here is a check: **nothing in this file
@@ -399,8 +401,8 @@ Covers: V15.1.1, API9-P8 (2)
 Each requirement, and what it means for Kvell on each platform: a checklist line above (a setting
 or a habit), **b** answered by Kvell's design or code (cited; treat it as done unless that code
 changes), or **c** not applicable, with why. "b (gap)" marks a design answer that doesn't yet meet
-the requirement: a code change, not a setting. The full text of each is in
-[by-hand-requirements.json](by-hand-requirements.json). `scripts/handChecklist.test.js` fails if
+the requirement: a code change, not a setting. The full text of each ASVS
+requirement, and a short Kvell note for each API one, is in [by-hand-requirements.json](by-hand-requirements.json). `scripts/handChecklist.test.js` fails if
 any requirement is missing here.
 
 | Requirement | Salesforce | Cloudflare | Windows |
@@ -456,7 +458,7 @@ any requirement is missing here.
 | V5.2.5 | b: the workbook is unzipped in the browser, reading only its named parts (IMPORT-1) | b: IMPORT-1 | b: IMPORT-1 |
 | V5.2.6 | c: no images are taken in | c: no images are taken in | c: no images are taken in |
 | V5.3.1 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
-| V5.4.1 | b: a chosen file's name is kept only as text and shown as text, never used as a path (IMPORT-15; kvellLeave.js:1435); downloads are made in the browser and named by Kvell (docs/protocol/file.md), so no Content-Disposition is sent | b: the same (IMPORT-15, kvellLeave.js) | b: the same (IMPORT-15, kvellLeave.js) |
+| V5.4.1 | b: a chosen file's name is kept only as text and shown as text, never used as a path (IMPORT-15; kvellLeave.js:1433); downloads are made in the browser and named by Kvell (docs/protocol/file.md), so no Content-Disposition is sent | b: the same (IMPORT-15, kvellLeave.js) | b: the same (IMPORT-15, kvellLeave.js) |
 | V5.4.3 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
 | V6.1.1 | SF-4 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V6.1.2 | c: Salesforce has no list of banned words to set; Kvell keeps no passwords | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
@@ -530,7 +532,7 @@ any requirement is missing here.
 | V10.7.3 | SF-8 | c: Kvell is neither an OAuth client nor a server; Access signs people in (CLOUD-1) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V11.1.1 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
 | V11.1.2 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
-| V11.1.4 | b (gap): Kvell uses SHA-256 to compare form keys (KvellTimeOffForm.cls:169), HMAC-SHA-256 for ask-first codes (KvellApi.cls:320) and Salesforce's random numbers for support codes (KvellAnswers.cls:81); TLS and storage encryption are the platform's; no plan for newer standards is written | b (gap): RS256 checks Access's note (signin.js:42), SHA-256 makes ids and compares keys (front.js:30, front.js:74); no plan for newer standards is written | b (gap): random bytes make the page key, compared in constant time (windows/server.mjs:75, :126); no plan for newer standards is written |
+| V11.1.4 | b (gap): Kvell uses SHA-256 to compare form keys (KvellTimeOffForm.cls:169), HMAC-SHA-256 for ask-first codes (KvellApi.cls:320) and Salesforce's random numbers for support codes (KvellAnswers.cls:77); TLS and storage encryption are the platform's; no plan for newer standards is written | b (gap): RS256 checks Access's note (signin.js:42), SHA-256 makes ids and compares keys (front.js:30, front.js:74); no plan for newer standards is written | b (gap): random bytes make the page key, compared in constant time (windows/server.mjs:75, :126); no plan for newer standards is written |
 | V11.2.2 | b: a form key is replaced at once (FORM-27); an email address by a new one (ACCESS-50) | b: a new KVELL_FORM_KEY replaces the link at once (CLOUD-551) | b: new key each start (DESK-1) |
 | V11.2.5 | b: keys compared by digest in constant time; nothing decrypted (FORM-25) | b: CLOUD-551 | b: timingSafeEqual (windows/server.mjs) |
 | V11.3.5 | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's |
@@ -569,7 +571,7 @@ any requirement is missing here.
 | V16.2.4 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.3.1 | SF-11 | CF-7 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V16.3.3 | SF-11 | CF-7 | c: no attacker-facing path (DESK-1) |
-| V16.4.1 | b (gap): ACCESS-51's lines are fixed words plus an address, but other support-log lines keep the error's message and stack trace (KvellAnswers.cls:91); a code change moves them to fixed words | b (gap): the Worker's log lines are its own fixed words (CLOUD-8), but nothing guards what else is logged; a code change if wanted | c: no log beyond the history (HIST-6) |
+| V16.4.1 | b (gap): ACCESS-51's lines are fixed words plus an address, but other support-log lines keep the error's message and stack trace (KvellAnswers.cls:123); a code change moves them to fixed words | b (gap): the Worker's log lines are its own fixed words (CLOUD-8), but nothing guards what else is logged; a code change if wanted | c: no log beyond the history (HIST-6) |
 | V16.4.2 | b: history and support log can't be edited or deleted (ACCESS-20, ACCESS-21) | CF-3 | c: no log beyond the history |
 | V16.4.3 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.5.2 | b: says when it can't tell (API-12) | b: keeps nothing half done (CLOUD-2); Access down means nobody is answered (signin.js) | b: DESK-2 |

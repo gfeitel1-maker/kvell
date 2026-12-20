@@ -41,7 +41,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
 4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
-   org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's yes for each address.
+   org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own.
    Hand them these steps:
    1. In Salesforce, click the gear at the top right, then **Setup**. In **Quick Find** (top left),
       type `Email Services` and click **Email Services**.

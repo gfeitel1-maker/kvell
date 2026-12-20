@@ -7,9 +7,10 @@ description: Set up a center's Kvell security settings, one confirmed change at 
 
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
-**Credit:** the requirement texts in [by-hand-requirements.json](by-hand-requirements.json) are copied, with credit, from
-[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS) and the [OWASP API Security Top 10 2023](https://owasp.org/API-Security/)
-(the OWASP Foundation). That file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), separate
+**Credit:** the requirement texts (the V entries) in [by-hand-requirements.json](by-hand-requirements.json) are copied,
+with credit, from [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS) (the OWASP Foundation). The API entries hold no
+OWASP text: only an ID (the API Top 10 risk, then a P number for the prevention item) and a short Kvell note describing
+the [OWASP API Security Top 10 2023](https://owasp.org/API-Security/) prevention item. That file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), separate
 from Kvell's PolyForm Noncommercial licence (D249).
 
 What these settings protect, and why, is `docs/SECURITY.md`. The statements they serve: FORM-25 to
@@ -97,7 +98,8 @@ account):
 
 ## 3. Each location's own email address (Salesforce only)
 
-Only for locations that take forwarded requests. The service `Kvell_Requests` arrives with the
+Only for locations that use Kvell's email address: the same address takes requests admins forward
+and, where the location takes them, teachers' own mail (LEAVE-82). The service `Kvell_Requests` arrives with the
 deploy; its addresses don't.
 
 1. **[agent] Can the command line make an address in this org?** A read:
@@ -113,8 +115,8 @@ deploy; its addresses don't.
    Show "make a new active address `maple@…` for service Kvell_Requests in org <alias>, running as
    <name>", wait for the yes, then
    `sf data create record --target-org <alias> --sobject EmailServicesAddress --values "LocalPart=maple FunctionId=<service id> RunAsUserId=<user id> IsActive=true"`.
-   Deploy-to-org step 4a was written for a person; until the project's owner has seen this command
-   work in a real org, an agent uses it only on the owner's yes, and otherwise hands over 4a.
+   Who makes a location's address: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own.
+   Without that yes, hand the person deploy-to-org step 4a.
 4. **[person] Type it into Kvell.** The person copies the full address (Setup, Email Services,
    Kvell_Requests, under Email Addresses, ending in `apex.salesforce.com`), opens Kvell with that
    location open, **Setup**, **The center**, **Kvell's email address**, pastes it and saves. Until
@@ -133,10 +135,13 @@ the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
    org <alias>; any old link for it stops at once", wait for the yes. Then let Kvell make the key
    itself (FORM-27: Salesforce makes it, it never passes through the agent, and the location's
    history notes the change): write a file in your scratchpad, `replace-link.apex`, holding only
-   `KvellFormLink.replaceLink('<location Id>');` (no `System.debug`), and run
+   `if (KvellFormLink.replaceLink('<location Id>').get('message') != null) throw new IllegalStateException('Not replaced');`
+   (no `System.debug`: the answer holds the new link, so it is never printed), and run
    `sf apex run --target-org <alias> --file <that file> --json > /dev/null && echo done`, so nothing
-   it answers reaches the log. The running user must be a Kvell admin who can open that location.
-   Delete the file after.
+   it answers reaches the log. Only `done` means the link was replaced. Without it (the command
+   failed, or Kvell answered that the link wasn't replaced), the old link is still live: stop, and
+   tell the person it wasn't replaced. The running user must be a Kvell admin who can open that
+   location. Delete the file after.
 2. **[person] Keep the link.** In Setup, Custom Settings, Kvell Form Link, **Manage**: the
    location's line holds the key. The link is the site's Default Web Address, then `?key=` and that
    key (deploy-to-org step 7, sub-step 5). The person saves it in the center's password manager and
@@ -187,13 +192,10 @@ Report each check as passed, failed, or not run (and why). A check not run is ne
    `@domain`), and the Worker's log has no "KVELL_OVERSEERS must list admins' emails"
    (`CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` for a minute while an overseer opens Kvell;
    it prints requests, not secrets). An overseer signing in sees every location.
-5. **The security scanners [agent, optional].** Only where the scanners are installed. From the kvell folder:
-   `python3 ~/.claude/skills/security-architect/scripts/scan_salesforce.py .` and
-   `python3 ~/.claude/skills/security-architect/scripts/scan_web.py .`. Each finding is fixed or has
-   a recorded decision (in `docs/SECURITY.md`, or the pull request that accepted it). These scanners
-   live in the project owner's own setup, not in this repository; whoever takes Kvell over may not
-   have them. If `~/.claude/skills/security-architect/scripts/` isn't there, skip this check and say
-   it was skipped and why.
+5. **A security scanner [agent, optional].** If the owner has a security scanner, run it read-only
+   on the repository. Each finding is fixed or has a recorded decision (in `docs/SECURITY.md`, or the
+   pull request that accepted it). No scanner is part of this repository; without one, skip this
+   check and say it was skipped and why.
 
 ## 6. Replacing them later
 
