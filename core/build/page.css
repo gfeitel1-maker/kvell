@@ -124,3 +124,25 @@ body {
     margin: var(--kv-space-5) auto;
     padding: 0 var(--kv-space-4);
 }
+
+/*
+ * D248: on paper, Kvell's own page only: the preview's and the trial's bar left off, Kvell from the paper's top, on
+ * white, inside half-inch margins on whatever paper the printer holds (PRINT-1, PRINT-6). The screens lay out the rest.
+ */
+@page {
+    margin: 0.5in;
+}
+
+@media print {
+    body {
+        background: var(--kv-white);
+    }
+
+    .bar {
+        display: none;
+    }
+
+    .bar ~ #app {
+        --kv-host-top: 0;
+    }
+}

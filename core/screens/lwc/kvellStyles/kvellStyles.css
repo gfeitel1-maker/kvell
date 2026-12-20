@@ -220,7 +220,9 @@
 /*
  * Going to another screen or another week is a link, never a button (buttons do things, links go
  * places): blue words with an arrow, underlined on hover, the same focus ring. It may stay a button
- * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹.
+ * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹. kv-screen-only marks
+ * a link whose words are only a way on, left off paper; a link whose words are content (a name) prints as
+ * plain words (PRINT-1).
  */
 .kv-link {
     display: inline-flex;
@@ -1814,5 +1816,92 @@ button.day-mark[aria-pressed='true']:hover {
 
     .kv-card:has(> .kv-tabs:first-child) {
         padding: var(--kv-space-1);
+    }
+}
+
+/*
+ * D248: paper. Whatever Kvell prints, from its own Print or the browser's, is set out for a printed page,
+ * not the screen shrunk (docs/protocol PRINT). Every screen takes these with the rest of this file; the
+ * frame (kvellApp) leaves out its own parts, and a screen adds only what its own page needs.
+ */
+@media print {
+    /* PRINT-4: what carries meaning in a fill, a stripe or a drawn icon (a chosen day, a short stretch) prints as drawn. */
+    :host {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /*
+     * PRINT-1: nothing that only works on a screen: buttons, tabs, choices that filter what shows, links that only
+     * go elsewhere or back (kv-screen-only marks a link whose words are no more than a way on), a side panel's
+     * tools, pop-ups and their lists.
+     */
+    .kv-button,
+    .kv-side-actions,
+    .kv-tabs,
+    .kv-popover,
+    .kv-screen-only,
+    .kv-link_back,
+    .kv-panel-close,
+    .kv-card:has(> .kv-tabs:only-child),
+    [role='radiogroup'],
+    [role='dialog'][aria-modal='true'] {
+        display: none !important;
+    }
+
+    /* PRINT-1: a link whose words are content (a teacher's name, a room) prints as plain words: ink, no arrow. */
+    .kv-link,
+    .kv-fold-head {
+        min-height: 0;
+        color: var(--kv-ink);
+        text-decoration: none;
+    }
+
+    .kv-link_forward::after,
+    .kv-fold-head::after {
+        content: none;
+    }
+
+    /*
+     * PRINT-2: a card, a row or an entry is never cut across two pages, and a heading stays with what follows it. A
+     * list's card may run on to the next page, between its rows, rather than leave a page empty before it.
+     */
+    .kv-card:not(:has(.kv-row)),
+    .kv-row,
+    li,
+    tr {
+        break-inside: avoid;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    .kv-panel-title {
+        break-after: avoid;
+    }
+
+    /* Paper has no lift: no shadows, no motion. */
+    .kv-card {
+        box-shadow: none;
+        animation: none;
+    }
+
+    /*
+     * PRINT-3: one thing chosen (a teacher's card, a room, a message) prints alone, in the page's flow: its
+     * panel, never the drawer over the list or the list it was chosen from.
+     */
+    .kv-split:has(.kv-panel-open) > .kv-main {
+        display: none;
+    }
+
+    .kv-panel,
+    .kv-panel.kv-panel-open {
+        position: static;
+        width: auto;
+        max-height: none;
+        overflow: visible;
+        box-shadow: none;
+        animation: none;
     }
 }

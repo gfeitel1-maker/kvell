@@ -309,3 +309,66 @@ button.day-mark_filled:hover {
         transition: none;
     }
 }
+
+/* PRINT-1, PRINT-4 (D248): on paper only, what the top bar's Day and Age group have chosen, and each room's count in words. */
+.print-filters,
+.print-count {
+    display: none;
+}
+
+@media print {
+    .print-filters {
+        display: block;
+        margin: 0;
+        padding: var(--kv-space-3) var(--kv-space-4);
+    }
+
+    .print-count {
+        display: inline;
+    }
+
+    /*
+     * D248: on paper the board can't scroll sideways, so nothing is left past the page's edge: Not placed first, its
+     * cards three to a line, then each age group under its name, its rooms wrapping three to a line (PRINT-8).
+     */
+    .board {
+        overflow: visible;
+    }
+
+    .lanes {
+        display: block;
+        width: auto;
+    }
+
+    .group {
+        border-left: 0;
+        border-top: 1px solid var(--kv-line);
+    }
+
+    .lane-head {
+        break-after: avoid;
+    }
+
+    .group-rooms {
+        flex-wrap: wrap;
+    }
+
+    .column {
+        width: calc(100% / 3);
+        break-inside: avoid;
+    }
+
+    .column_out {
+        position: static;
+        width: auto;
+        border-right: 0;
+    }
+
+    .column_out .cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .column:nth-child(3n + 1) {
+        border-left: 0;
+    }
+}

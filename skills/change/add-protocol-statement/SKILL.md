@@ -12,7 +12,7 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
 1. **Find its protocol** in the table in `docs/protocol/README.md`: ACCESS (who is allowed where),
    ACT (what an admin can do and what happens), SHOW (what the screens show), DATA (records to the
    rules), ROOMS, TEACH, LEAVE, SETUP, MSG, HIST (the one door, history, Undo), IMPORT, FILE (the
-   Kvell file), DESK (Kvell on one computer), CLOUD (Kvell on Cloudflare), FORM, API (the connector), or COVER (how a day is
+   Kvell file), DESK (Kvell on one computer), CLOUD (Kvell on Cloudflare), PRINT (Kvell on paper), FORM, API (the connector), or COVER (how a day is
    planned: `docs/rules.md`). A new protocol is a new page in
    `docs/protocol/`, listed in `README.md` and in `PROTOCOL_DOCS` and `ID` in
    `scripts/protocol.test.js` (a test fails if a page isn't read).

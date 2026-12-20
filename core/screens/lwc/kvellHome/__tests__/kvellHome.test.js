@@ -162,7 +162,7 @@ describe('This week, the short start place (D207, D214)', () => {
         // Its link goes to Time off, on its Absences tab.
         const nav = heard(el, 'navigate');
         const go = sheet.querySelector('[data-action="time-off"]');
-        expect([go.textContent, go.className]).toEqual(['Open Absences', 'kv-link kv-link_forward kv-focus']);
+        expect([go.textContent, go.className]).toEqual(['Open Absences', 'kv-link kv-link_forward kv-screen-only kv-focus']);
         go.click();
         await flush();
         expect([nav.mock.calls[0][0].detail, panel(el, 'sheet')]).toEqual([{ screen: 'leave', startTab: 'absences' }, null]);
@@ -232,7 +232,7 @@ describe('This week, the short start place (D207, D214)', () => {
         await person(el);
         const nav = heard(el, 'navigate');
         const week = panel(el, 'person').querySelector('[data-action="teacher"]');
-        expect([week.textContent, week.className]).toEqual(['Open their week', 'kv-link kv-link_forward kv-focus']);
+        expect([week.textContent, week.className]).toEqual(['Open their week', 'kv-link kv-link_forward kv-screen-only kv-focus']);
         week.click();
         await flush();
         expect([nav.mock.calls[0][0].detail, panel(el, 'person')]).toEqual([{ screen: 'teacher', teacherId: 't-ben' }, null]);
@@ -277,10 +277,10 @@ describe('This week, the short start place (D207, D214)', () => {
         };
         // Coverage counts each room short on any day of the week once (D83): Toddlers on Monday, Pre-K on Tuesday.
         expect([said('coverage'), said('timeOff'), said('messages'), said('requests')]).toEqual([
-            ['BUTTON', '2', 'rooms short this week', 'Coverage', 'go kv-link kv-link_forward', "2 rooms short this week, open Coverage's week", null],
-            ['BUTTON', '2', 'absent this week', 'Time off', 'go kv-link kv-link_forward', '2 absent this week', 'dialog'],
-            ['BUTTON', '2', 'messages to send', 'Messages', 'go kv-link kv-link_forward', '1 message to send, 1 failed', 'dialog'],
-            ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward', '1 request to approve', 'dialog']
+            ['BUTTON', '2', 'rooms short this week', 'Coverage', 'go kv-link kv-link_forward kv-screen-only', "2 rooms short this week, open Coverage's week", null],
+            ['BUTTON', '2', 'absent this week', 'Time off', 'go kv-link kv-link_forward kv-screen-only', '2 absent this week', 'dialog'],
+            ['BUTTON', '2', 'messages to send', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
+            ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward kv-screen-only', '1 request to approve', 'dialog']
         ]);
         expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile tile_count kv-focus', '']));
         // D256: Time off is a number like the others, its initials squares gone.
@@ -380,7 +380,7 @@ describe('This week, the short start place (D207, D214)', () => {
         await flushTask();
         const link = panel(el, 'sheet').querySelector('[data-action="time-off"]');
         expect([...panel(el, 'sheet').querySelectorAll('.popup-head-actions > *')].map((b) => b.textContent)).toEqual(['Open New requests', 'Close']);
-        expect(link.className).toBe('kv-link kv-link_forward kv-focus');
+        expect(link.className).toBe('kv-link kv-link_forward kv-screen-only kv-focus');
         const toLeave = heard(el, 'navigate');
         link.click();
         await flushTask();
@@ -746,8 +746,8 @@ describe('The chosen day\'s plan: print, email or text', () => {
         window.dispatchEvent(new Event('afterprint'));
         const sheet = css('kvellHome/kvellHome.css');
         expect(sheet).toMatch(/@media screen \{\s*\.print-plan \{\s*display: none;/);
-        expect(sheet).toMatch(/@media print \{[\s\S]*\.home > :not\(\.print-plan\) \{\s*display: none;/);
-        expect(css('kvellApp/kvellApp.css')).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar \{\s*display: none;/);
+        expect(sheet).toMatch(/@media print \{[\s\S]*\.home_printing > :not\(\.print-plan\) \{\s*display: none;/);
+        expect(css('kvellApp/kvellApp.css')).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar,[^{]*\{\s*display: none !important;/);
     });
 
     test('SHOW-640 SHOW-642 a closed today shows the next open day, saying so in one line, with no closed-day card and no Next open day link', async () => {

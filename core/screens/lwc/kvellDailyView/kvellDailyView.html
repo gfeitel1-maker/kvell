@@ -8,7 +8,7 @@
                     <p key={line.key} class="program-runs">{line.text}</p>
                 </template>
                 <!-- D104: on a closed day, a way to the next day the center opens. -->
-                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
+                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
             </div>
         </template>
         <template lwc:if={showsGrid}>

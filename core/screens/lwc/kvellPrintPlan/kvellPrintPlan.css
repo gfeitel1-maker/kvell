@@ -7,9 +7,8 @@
     font-size: 11pt;
 }
 
-/* US Letter with half-inch margins, so nothing touches the paper's edge. */
+/* Half-inch margins, so nothing touches the paper's edge, on the paper the printer holds, Letter or A4 (D248, PRINT-6). */
 @page {
-    size: letter;
     margin: 0.5in;
 }
 
@@ -114,27 +113,33 @@
  */
 .sheet {
     font-size: 9pt;
+    line-height: var(--kv-leading-tight);
 }
 
 .sheet .title {
-    margin-bottom: 6pt;
+    margin-bottom: 4pt;
 }
 
 .sheet .page-head {
-    margin-bottom: 8pt;
-    padding-bottom: 4pt;
+    margin-bottom: 6pt;
+    padding-bottom: 3pt;
+}
+
+/* D248: the logo a step closer to the title, so the day's rooms keep to one page in any system's font. */
+.sheet .print-logo {
+    margin-bottom: 4pt;
 }
 
 .sheet .big {
-    font-size: 14pt;
+    font-size: 12pt;
 }
 
 .plan-part {
-    margin-bottom: 8pt;
+    margin-bottom: 5pt;
 }
 
 .part-title {
-    margin: 0 0 2pt;
+    margin: 0 0 1pt;
     font-size: 11pt;
 }
 
@@ -147,13 +152,18 @@
     padding-left: 14pt;
 }
 
+/* A room's name rarely needs more than 10em; the day's column takes the rest, so fewer of its lines wrap. */
 .col-room {
-    width: 12em;
+    width: 10em;
 }
 
+/*
+ * D248: a line has no padding above or below (the line's own leading and the rule between lines part them), so
+ * about 30 rooms fit one Letter page inside the paper's half-inch margins with room to spare for a fuller day.
+ */
 .day-rooms th,
 .day-rooms td {
-    padding: 1.5pt 4pt;
+    padding: 0 4pt;
 }
 
 .day-rooms tbody th {

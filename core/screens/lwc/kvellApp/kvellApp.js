@@ -139,8 +139,14 @@ export default class KvellApp extends LightningElement {
     query = ''; // what the screen's one search holds (D155): Rooms and Teachers narrow their lists to it
     printing = false; // Coverage's Daily summary is drawn, to print once it has rendered (SETUP-96)
     toPrint = false;
+    homePrints = false; // This week's plan is drawn to print (D248)
     afterPrint = () => {
         this.printing = false;
+    };
+    // D248, PRINT-7: the browser's own Print on Coverage's Day view prints what Print day does, the day on one page:
+    // the board only works on a screen. Drawn before the browser lays the page out (LWC renders before it goes on).
+    beforePrint = () => {
+        if (this.isDayView && this.plan && !this.printing) this.printing = true;
     };
 
     /** @type {Id | undefined} */
@@ -225,6 +231,7 @@ export default class KvellApp extends LightningElement {
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
+        window.addEventListener('beforeprint', this.beforePrint);
         // D226: a window that has become wider tries Setup's tabs in its top bar again, once it has
         // settled (not on every step of a drag), and never while one of them has focus (SHOW-760).
         this.setupWidth = window.innerWidth;
@@ -250,6 +257,7 @@ export default class KvellApp extends LightningElement {
         window.removeEventListener('keydown', /** @type {(event: KeyboardEvent) => void} */ (this.onKey));
         window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
         window.removeEventListener('afterprint', this.afterPrint);
+        window.removeEventListener('beforeprint', this.beforePrint);
         window.removeEventListener('resize', /** @type {() => void} */ (this.onSetupWidth));
         clearTimeout(this.setupWidthTimer);
         this.phoneQuery?.removeEventListener?.('change', /** @type {(event: MediaQueryListEvent) => void} */ (this.onPhone));
@@ -1130,7 +1138,15 @@ export default class KvellApp extends LightningElement {
 
     /** While Print day's summary is drawn, only it prints (the screen's own content is hidden on paper). */
     get mainClass() {
-        return `main${this.printsDay ? ' main_printing' : ''}`;
+        return `main${this.printsDay ? ' main_printing' : ''}${this.homePrints ? ' main_plan' : ''}`;
+    }
+
+    /**
+     * D248, PRINT-5: This week's plan is drawn to print, and heads its own pages, so the frame's line stays off them.
+     * @param {CustomEvent<{ on: boolean }>} event
+     */
+    homePrinting(event) {
+        this.homePrints = event.detail.on;
     }
 
     /**
@@ -1481,6 +1497,12 @@ export default class KvellApp extends LightningElement {
         if (unit === 'week') return addDays(date, 1 - weekdayOf(date)) === addDays(today, 1 - weekdayOf(today));
         if (unit === 'month') return date.slice(0, 7) === today.slice(0, 7);
         return date === today;
+    }
+
+    /** D248, PRINT-5: the line that heads a printed screen: its name, then its date where it moves through dates. */
+    get printTitle() {
+        const date = this.isDay ? this.dateLabel : this.barDates?.label;
+        return date ? `${this.title} · ${date}` : this.title;
     }
 
     /** The title row's date: Today's; Coverage says its own between its arrows (D193). */

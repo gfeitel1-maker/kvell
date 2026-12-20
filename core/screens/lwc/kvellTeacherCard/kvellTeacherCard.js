@@ -37,6 +37,8 @@ const FOLDS = Object.freeze({ week: false, schedule: true, contact: false, role:
 const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, role: true });
 // ROOMS-712 (D238): opened from the usual-rooms board, every section folded.
 const FOLDS_SHUT = Object.freeze({ week: false, schedule: false, contact: false, role: false });
+// PRINT-3 (D248): on paper, every section of the chosen card open.
+const FOLDS_PRINT = Object.freeze({ week: true, schedule: true, contact: true, role: true });
 // TEACH-61 (D163): admin is a fifth role.
 const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
@@ -593,7 +595,26 @@ export default class KvellTeacherCard extends LightningElement {
         this.state = { ...this.state, session: arrive(this.state.session, 'teachers:') };
         // ACT-2: Week drawn again once the rules are back after a stop (heldDay said so meanwhile).
         this.stopRulesBack = onRulesBack(() => this.update({}));
+        window.addEventListener('beforeprint', this.beforePrint);
+        window.addEventListener('afterprint', this.afterPrint);
     }
+
+    /** @type {State['folds'] | null} the sections open before the browser's Print opened them all (PRINT-3) */
+    foldsBeforePrint = null;
+
+    /** PRINT-3 (D248): printing a chosen teacher, every section of their card opens, and closes again after. */
+    beforePrint = () => {
+        if (!this.state.teacher || this.foldsBeforePrint) return;
+        this.foldsBeforePrint = this.state.folds;
+        this.update({ folds: FOLDS_PRINT });
+    };
+
+    afterPrint = () => {
+        if (!this.foldsBeforePrint) return;
+        const folds = this.foldsBeforePrint;
+        this.foldsBeforePrint = null;
+        this.update({ folds });
+    };
 
     /** @type {(() => void) | undefined} */
     stopRulesBack;
@@ -606,6 +627,8 @@ export default class KvellTeacherCard extends LightningElement {
      */
     disconnectedCallback() {
         this.stopRulesBack?.();
+        window.removeEventListener('beforeprint', this.beforePrint);
+        window.removeEventListener('afterprint', this.afterPrint);
         this.connected = false;
         this.keepDrafts();
         handOff(merge(merge(this.away, this.state.teacher?.saves), this.state.block?.saves));
