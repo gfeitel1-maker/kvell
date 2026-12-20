@@ -326,7 +326,7 @@ private class KvellRequestEmailTest {
         User admin = user(ADMIN_ADDRESS, true);
         // Forwarding (SRS) and mail gateways rewrite the envelope's sender; the From line is the admin's.
         for (String envelopeFrom : new List<String>{ 'SRS0=abcd=EF=example.invalid=kvell.forwarder@relay.example.invalid', 'prvs=0123456789=kvell.forwarder@example.invalid', null }) {
-            System.assertEquals(true, handle(admin, email(ADMIN_ADDRESS, 'Out', FORWARDED, null), ' KVELL@Example.invalid ', envelopeFrom).success, String.valueOf(envelopeFrom));
+            System.assertEquals(true, handle(admin, email(ADMIN_ADDRESS, 'Out', FORWARDED, null), ' KVELL@Example.invalid ', envelopeFrom).success, 'envelope sender: ' + envelopeFrom);
         }
         System.assertEquals(3, requests().size(), 'each taken, at its own address without regard to case');
     }

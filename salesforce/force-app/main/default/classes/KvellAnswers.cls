@@ -75,12 +75,44 @@ public with sharing class KvellAnswers {
      * rollback so the log stays (at most 50 a person an hour, so a loop can't fill the org). The
      * code is returned even when the log couldn't be kept, so the admin always has something to pass on.
      */
-    public static String supportCode(String doing, Exception problem) {
+    /** A six-character code ("K7Q-4MX"), of characters that can't be mistaken for one another. */
+    private static String newCode() {
         String code = '';
         for (Integer i = 0; i < 6; i++) {
             Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), CODE_CHARACTERS.length()) + CODE_CHARACTERS.length(), CODE_CHARACTERS.length());
             code += CODE_CHARACTERS.substring(at, at + 1) + (i == 2 ? '-' : '');
         }
+        return code;
+    }
+
+    /** supportLine: how many lines of each kind the last hour holds, counted once a transaction and kept up here. */
+    private static Map<String, Integer> linesThisHour = new Map<String, Integer>();
+
+    /**
+     * A support-log line holding only the words given, never an exception's message or stack trace (which
+     * can carry what was being handled: a key, an email's text, the code's own names), at most `most` lines
+     * of this kind an hour. The last hour is counted once a transaction, so a run of mail costs one query.
+     */
+    public static String supportLine(String doing, String detail, Integer most) {
+        String code = newCode();
+        String where = KvellText.shorten(doing, 255);
+        try {
+            if (!linesThisHour.containsKey(where)) {
+                Datetime hourAgo = Datetime.now().addHours(-1);
+                linesThisHour.put(where, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :where AND CreatedDate >= :hourAgo WITH USER_MODE]);
+            }
+            if (linesThisHour.get(where) < most) {
+                insert as user new Kvell_Support_Log__c(Code__c = code, Where__c = where, Detail__c = KvellText.shorten(detail, 32768));
+                linesThisHour.put(where, linesThisHour.get(where) + 1);
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getTypeName());
+        }
+        return code;
+    }
+
+    public static String supportCode(String doing, Exception problem) {
+        String code = newCode();
         try {
             Datetime hourAgo = Datetime.now().addHours(-1);
             Id me = UserInfo.getUserId();

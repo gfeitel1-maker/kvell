@@ -21,8 +21,6 @@ public with sharing class KvellFormLink {
     @TestVisible
     private static Boolean failForTest = false;
 
-    /** What the support log keeps of a failed replacing: its kind alone, never Salesforce's words, which may hold the key. */
-    public class NotReplacedException extends Exception {}
 
     /** FORM-26: the location's form link, as it is now. */
     @AuraEnabled
@@ -53,7 +51,7 @@ public with sharing class KvellFormLink {
             ), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(before);
-            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, new NotReplacedException('Saving the teacher form link failed: ' + e.getTypeName())) + '.');
+            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportLine(REPLACED, 'Saving the teacher form link failed: ' + e.getTypeName(), 50) + '.');
         }
         return answer(here);
     }
@@ -69,10 +67,11 @@ public with sharing class KvellFormLink {
      * the words used for a location that isn't there.
      */
     private static Id allowed(String locationId) {
-        Kvell_Center__c found = KvellAccess.holders(KvellAccess.ADMIN_SET).contains(UserInfo.getUserId())
-            ? KvellLocations.named(KvellLocations.all(), locationId) : null;
+        Boolean admin = KvellAccess.holders(KvellAccess.ADMIN_SET).contains(UserInfo.getUserId());
+        Kvell_Center__c found = admin ? KvellLocations.named(KvellLocations.all(), locationId) : null;
         if (found == null) {
-            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
+            // Someone without Kvell Admin can't read a location, nor so its words: Kvell's own word, never a query they can't run.
+            throw KvellAnswers.refusal('That ' + (admin ? KvellAnswers.word('location', 'location') : 'location') + ' isn\'t available. Please reload the page.');
         }
         return found.Id;
     }
