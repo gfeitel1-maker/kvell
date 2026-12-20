@@ -96,22 +96,26 @@ Written as each phase starts:
 - **Why it matters:** a change that is wrong everywhere in the same way would pass both. Rules that
   must hold for any center catch it.
 - **Decision:** `scripts/engineering/invariants.test.js` checks, on eight centers varied from a seed
-  (the benchmark's small center with part-day time off, covers and meetings added), five weekdays each:
+  (the benchmark's small center with part-day time off, covers, meetings and a substitute with no usual
+  week added), five weekdays each:
   - a day's hours (R60): every amount a whole number of 5-minute steps and none negative; beyond never
     more than worked; as needed only for someone with no usual day; time out never more than the usual
     day; a day with nothing added is the usual day exactly; time off added never adds worked time or
     changes the usual day; the records' order and their ids change nothing;
-  - the day planned (R1): the same answer asked again or in another order; someone out all day is in
-    no room or program.
+  - the day planned (R1): the same answer asked again or in another order (problems, where everyone
+    is and every room); someone out all day, even with a cover given to them, is in no room.
 
   The made-up centers moved from `bench.js` into `scripts/engineering/centers.js`, so the benchmark and
   the invariants use the same kind of center. One check makes sure the varied centers really hold time
-  off, work beyond the usual day and meetings, so the others are never checked on nothing.
+  off, work beyond the usual day, as-needed hours and meetings the rules read, so the others are never
+  checked on nothing.
 - **Files:** `scripts/engineering/invariants.test.js` (new), `scripts/engineering/centers.js` (new,
   from `bench.js`), `scripts/engineering/bench.js`.
 - **Tests added:** 73, each naming R60 or R1. They run in the full suite on GitHub.
 - **Regression results:** all 73 pass on main as it is: no invariant is broken today.
 - **Performance effect:** none on Kvell; about 2 seconds added to the suite.
-- **Remaining risks:** the varied centers are well formed. Misshapen records stay the random
+- **Remaining risks:** the centers hold no special programs, so nothing here checks them. Ids are
+  renamed with a prefix, which keeps their order, so an answer that depends on how ids sort isn't
+  caught. The varied centers are well formed. Misshapen records stay the random
   comparison's job (`core/engine/compare`). Lost breaks (T4) get their own invariants once T4 is
   merged.

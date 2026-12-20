@@ -57,8 +57,14 @@ function variedCenter(seed) {
             meetings.push({ id: `x-mt-${date}-${k}`, teacherId: r.pick(ids), name: 'Staff meeting', weekday: null, repeats: 'dates', dates: [date], start, end });
         }
     }
+    // A substitute with no usual week, in on covers only: their hours are all "as needed".
+    const sub = { id: 't-sub', name: 'Substitute Example', role: 'substitute', active: true, qualifiedLead: false };
+    for (const date of DATES) {
+        const [start, end] = stretch(r);
+        covers.push({ id: `x-cv-${date}-sub`, teacherId: sub.id, roomId: r.pick(rooms), date, start, end });
+    }
     const inMonth = (x) => DATES.includes(x.date);
-    return { ...data, absences: [...data.absences.filter(inMonth), ...absences], covers: [...data.covers.filter(inMonth), ...covers], meetings };
+    return { ...data, teachers: [...data.teachers, sub], absences: [...data.absences.filter(inMonth), ...absences], covers: [...data.covers.filter(inMonth), ...covers], meetings };
 }
 
 /** The same list in another order, from a seed. */
@@ -96,8 +102,9 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 describe('R60 a day\'s hours: what holds for any center (T5)', () => {
     test('R60 the varied centers hold what the checks need: time off, work beyond the usual day, someone in a meeting', () => {
         const all = SEEDS.flatMap((seed) => DATES.flatMap((date) => dayHours(variedCenter(seed), date)));
-        expect([all.some((h) => h.timeOut.length), all.some((h) => h.beyond > 0), all.some((h) => h.timeOut.length && h.worked > 0)]).toEqual([true, true, true]);
-        expect(SEEDS.some((seed) => variedCenter(seed).meetings.length)).toBe(true);
+        expect([all.some((h) => h.timeOut.length), all.some((h) => h.beyond > 0), all.some((h) => h.asNeeded > 0)]).toEqual([true, true, true]);
+        const meetingsRead = SEEDS.some((seed) => DATES.some((date) => planDay(variedCenter(seed), date).teachers.some((t) => t.segments.some((g) => g.meetingId))));
+        expect(meetingsRead).toBe(true);
     });
 
     test.each(SEEDS)('R60 seed %i: every amount a whole number of 5-minute steps, none negative, none past the day', (seed) => {
@@ -106,7 +113,8 @@ describe('R60 a day\'s hours: what holds for any center (T5)', () => {
             for (const h of dayHours(data, date)) {
                 const amounts = [h.worked, h.break, h.usual, h.beyond, h.asNeeded, ...h.timeOut.map((t) => t.minutes)];
                 for (const m of amounts) expect([h.teacherId, date, Number.isInteger(m) && m >= 0 && m % 5 === 0]).toEqual([h.teacherId, date, true]);
-                expect(h.worked + h.break).toBeLessThanOrEqual(24 * 60);
+                // Every stretch falls within the center's day, 7:30 to 5:30.
+                expect(h.worked + h.break).toBeLessThanOrEqual(10 * 60);
             }
         }
     });
@@ -166,16 +174,20 @@ describe('R60 a day\'s hours: what holds for any center (T5)', () => {
 describe('R1 the day planned: what holds for any center (T5)', () => {
     test.each(SEEDS)('R1 seed %i: the same records give the same plan, asked once or again, in any order', (seed) => {
         const data = variedCenter(seed);
-        const mixed = { ...data, usualBlocks: shuffled(data.usualBlocks, seed), absences: shuffled(data.absences, seed + 1), covers: shuffled(data.covers, seed + 2) };
+        const copy = structuredCloneOf(data);
+        const mixed = { ...data, teachers: shuffled(data.teachers, seed), usualBlocks: shuffled(data.usualBlocks, seed + 1), absences: shuffled(data.absences, seed + 2), covers: shuffled(data.covers, seed + 3), meetings: shuffled(data.meetings, seed + 4) };
         const problems = (plan) => plan.problems.map((p) => JSON.stringify(p)).sort();
+        const where = (plan) => Object.fromEntries(plan.teachers.map((t) => [t.teacherId, t.segments]));
+        const rooms = (plan) => Object.fromEntries(plan.rooms.map((x) => [x.roomId, x]));
         for (const date of DATES) {
             const plan = planDay(data, date);
-            expect(planDay(structuredCloneOf(data), date)).toEqual(plan);
-            expect(problems(planDay(mixed, date))).toEqual(problems(plan));
+            expect(planDay(copy, date)).toEqual(plan);
+            const again = planDay(mixed, date);
+            expect([problems(again), where(again), rooms(again)]).toEqual([problems(plan), where(plan), rooms(plan)]);
         }
     });
 
-    test.each(SEEDS)('R1 seed %i: someone out all day is in no room and no program', (seed) => {
+    test.each(SEEDS)('R1 seed %i: someone out all day, even with a cover given to them, is in no room', (seed) => {
         const data = variedCenter(seed);
         let checked = 0;
         for (const date of DATES) {
