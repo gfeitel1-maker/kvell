@@ -28,16 +28,16 @@ function twoTeachers(teachers, more = {}) {
 }
 
 describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
-    test('3.1 two people with the same name get rows nobody can tell apart', () => {
-        const data = twoTeachers([
-            { id: 't-a', name: 'Jordan Lee', role: 'lead', active: true },
-            { id: 't-b', name: 'Jordan Lee', role: 'lead', active: true, end: '14:00' }
-        ]);
-        const [, totals] = hoursSheets(hoursFor(data, WEEK), 'today');
-        const people = totals.rows.filter((r) => r[0] === 'Jordan Lee');
-        expect(people).toHaveLength(2);
-        // Nothing but the name says who a row is: no other column could tell them apart.
-        expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost', 'Break time lost']);
+    test('3.1 (fixed by T3) two people with the same name: each row carries their employee number, and with none the export says so', () => {
+        const people = [
+            { id: 't-a', name: 'Jordan Lee', role: 'lead', active: true, employeeNumber: '1042' },
+            { id: 't-b', name: 'Jordan Lee', role: 'lead', active: true, end: '14:00', employeeNumber: '2210' }
+        ];
+        const [, totals] = hoursSheets(hoursFor(twoTeachers(people), WEEK), 'today');
+        expect(totals.rows.filter((r) => r[0] === 'Jordan Lee').map((r) => r[1])).toEqual(['1042', '2210']);
+        expect(totals.rows.flat()).not.toContain(expect.stringMatching(/^Two people are named/));
+        const unnumbered = hoursSheets(hoursFor(twoTeachers(people.map((p) => ({ ...p, employeeNumber: undefined }))), WEEK), 'today')[1];
+        expect(unnumbered.rows.flat()).toContain('Two people are named Jordan Lee: add an employee number on their teacher cards to tell them apart.');
     });
 
     test('3.2 (fixed by T2) 7 h 05 m on three days: each day 7:05 exactly, and the days add to the total', () => {
@@ -45,9 +45,9 @@ describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
         const data = twoTeachers([{ id: 't-a', name: 'Ana Example', role: 'lead', active: true, end: '14:35' }]);
         const period = { from: MONDAY, to: WEDNESDAY };
         const [days, totals] = hoursSheets(hoursFor(data, period), 'today');
-        const worked = days.rows.filter((r) => r[0] === 'Ana Example').map((r) => r[2]);
+        const worked = days.rows.filter((r) => r[0] === 'Ana Example').map((r) => r[3]);
         expect(worked).toEqual([{ minutes: 425 }, { minutes: 425 }, { minutes: 425 }]);
-        expect(totals.rows[0][1]).toEqual({ minutes: 3 * 425 });
+        expect(totals.rows[0][2]).toEqual({ minutes: 3 * 425 });
     });
 
     test('3.3 (fixed by T4) a meeting over the break: worked goes up 30, break goes to 0, and the break is lost to the meeting', () => {

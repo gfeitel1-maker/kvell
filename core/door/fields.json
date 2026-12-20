@@ -198,6 +198,7 @@
             "Active__c": {"type": "yesNo"},
             "Center__c": {"type": "lookup", "to": "Kvell_Center__c"},
             "Email__c": {"type": "email", "length": 80},
+            "Employee_Number__c": {"type": "text", "length": 40},
             "Inactive_From__c": {"type": "date"},
             "Mobile__c": {"type": "text", "length": 40},
             "Preferred_Channel__c": {"type": "choice", "values": ["Salesforce Email", "Outlook", "Vonage", "Teams", "Copy"]},

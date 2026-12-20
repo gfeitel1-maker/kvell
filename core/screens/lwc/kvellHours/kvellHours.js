@@ -12,12 +12,13 @@
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ from: DateText, to: DateText }} Period a pay period, both days included
- * @typedef {{ date: DateText, teacherId: Id, name: string, worked: number, break: number, timeOut: Record<string, number>,
+ * @typedef {{ date: DateText, teacherId: Id, name: string, employeeNumber: string, worked: number, break: number, timeOut: Record<string, number>,
  *   usual: number, beyond: number, asNeeded: number, breakLost: boolean, breakLostMinutes: number, breakLostTo: DayHours['breakLostTo'] }} HoursDay
  *   one person's day, in minutes, time out by reason
- * @typedef {{ teacherId: Id, name: string, worked: number, break: number, timeOut: Record<string, number>, beyond: number,
+ * @typedef {{ teacherId: Id, name: string, employeeNumber: string, worked: number, break: number, timeOut: Record<string, number>, beyond: number,
  *   asNeeded: number, days: number, breaksLost: number, breakLostMinutes: number }} HoursTotal one person's pay period, in minutes
- * @typedef {{ period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean }} Hours
+ * @typedef {{ period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean, sameNames: { name: string, count: number }[] }} Hours
+ *   `sameNames`: each name two or more people with hours share while one of them has no employee number, and how many share it (D230)
  */
 import { addDays, weekLabel, fullDate } from 'c/kvellDateTime';
 import { dayHours, compareNames } from 'c/kvellRules';
@@ -126,6 +127,8 @@ export function datesIn(period) {
 export function hoursFor(data, period) {
     const dates = datesIn(period);
     const names = new Map((data.teachers ?? []).map((t) => [t.id, t.name ?? '']));
+    // D230: the center's own employee or payroll number, so two people with the same name can be told apart.
+    const numbers = new Map((data.teachers ?? []).map((t) => [t.id, String(t.employeeNumber ?? '').trim()]));
     const reasonOf = new Map((data.absences ?? []).map((a) => [a.id, (a.reason ?? '').trim() || NO_REASON]));
     /** @type {HoursDay[]} */
     const days = [];
@@ -137,14 +140,14 @@ export function hoursFor(data, period) {
                 const reason = reasonOf.get(t.absenceId) ?? NO_REASON;
                 timeOut[reason] = (timeOut[reason] ?? 0) + t.minutes;
             }
-            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost, breakLostMinutes: h.breakLostMinutes, breakLostTo: h.breakLostTo });
+            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', employeeNumber: numbers.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost, breakLostMinutes: h.breakLostMinutes, breakLostTo: h.breakLostTo });
         }
     }
     const breaksInTotals = Boolean(data.center?.breaksInTotals);
     /** @type {Map<Id, HoursTotal>} */
     const byPerson = new Map();
     for (const d of days) {
-        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0, breakLostMinutes: 0 };
+        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, employeeNumber: d.employeeNumber, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0, breakLostMinutes: 0 };
         t.worked += d.worked + (breaksInTotals ? d.break : 0);
         t.break += d.break;
         t.beyond += d.beyond;
@@ -157,7 +160,16 @@ export function hoursFor(data, period) {
     }
     /** @type {(a: { name: string }, b: { name: string }) => number} */
     const byName = (a, b) => compareNames(a.name, b.name);
-    const totals = [...byPerson.values()].sort(byName);
+    const totals = [...byPerson.values()].sort((a, b) => byName(a, b) || a.employeeNumber.localeCompare(b.employeeNumber));
+    // D230: names shared by people with hours, where one of them has no employee number to tell them apart.
+    /** @type {Map<string, HoursTotal[]>} */
+    const byNameKey = new Map();
+    for (const t of totals) {
+        const key = t.name.trim().toLocaleLowerCase();
+        byNameKey.set(key, [...(byNameKey.get(key) ?? []), t]);
+    }
+    // A name left blank isn't a name two people share: those rows show blank, for the center to name them.
+    const sameNames = [...byNameKey.entries()].filter(([key, ts]) => key && ts.length > 1 && ts.some((t) => !t.employeeNumber)).map(([, ts]) => ({ name: ts[0].name.trim(), count: ts.length }));
     const order = new Map(totals.map((t, i) => [t.teacherId, i]));
     days.sort((a, b) => (order.get(a.teacherId) ?? 0) - (order.get(b.teacherId) ?? 0) || a.date.localeCompare(b.date));
     // The center's own reasons in its order, then any other an absence gives, then none given.
@@ -167,7 +179,7 @@ export function hoursFor(data, period) {
     const own = held.filter((r) => used.has(r));
     const other = [...used].filter((r) => !own.includes(r) && r !== NO_REASON).sort();
     const reasons = [...own, ...other, ...(used.has(NO_REASON) ? [NO_REASON] : [])];
-    return { period, reasons, days, totals, breaksInTotals };
+    return { period, reasons, days, totals, breaksInTotals, sameNames };
 }
 
 /**
@@ -180,6 +192,18 @@ export function hoursWords(minutes) {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+
+const COUNTS = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+/**
+ * D230: the warning for people with hours who share a name and can't be told apart, one line per name.
+ * @param {readonly { name: string, count: number }[]} names `Hours.sameNames`
+ * @param {string} [person] the center's word for a teacher
+ * @returns {string[]}
+ */
+export function sameNameWarnings(names, person = 'Teacher') {
+    return names.map(({ name, count }) => `${COUNTS[count] ?? count} people are named ${name}: add an employee number on their ${person.toLocaleLowerCase()} cards to tell them apart.`);
 }
 
 /**
@@ -220,12 +244,14 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
     /** @type {(header: string, width?: number) => { header: string, width: number }} */
     const col = (header, width = 14) => ({ header, width });
     const outCols = reasons.map((r) => col(`Time out: ${r}`, 18));
+    const warnings = sameNameWarnings(hours.sameNames, person).map((w) => [w]);
     const days = {
         name: 'Days',
-        columns: [col(person, 24), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost'), col('Break lost to', 16)],
+        columns: [col(person, 24), col('Employee number', 16), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost'), col('Break lost to', 16)],
         rows: [
-            ...hours.days.map((d) => [d.name, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), asTime(d.breakLostMinutes), lostTo(d.breakLostTo)]),
+            ...hours.days.map((d) => [d.name, d.employeeNumber, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), asTime(d.breakLostMinutes), lostTo(d.breakLostTo)]),
             [],
+            ...warnings,
             [TIMES_NOTE],
             [LOST_NOTE],
             [note]
@@ -233,10 +259,11 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
     };
     const totals = {
         name: 'Totals',
-        columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost'), col('Break time lost', 16)],
+        columns: [col(person, 24), col('Employee number', 16), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost'), col('Break time lost', 16)],
         rows: [
-            ...hours.totals.map((t) => [t.name, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
+            ...hours.totals.map((t) => [t.name, t.employeeNumber, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
             [],
+            ...warnings,
             [TIMES_NOTE],
             [LOST_NOTE],
             [note]
@@ -255,8 +282,8 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
  */
 export function hoursCsv(hours, pulled, person) {
     const [days] = hoursSheets(hours, pulled, person);
-    // Every column but the person, the date and what took a break is a time.
-    const headers = days.columns.map((c, i) => (i >= 2 && i < days.columns.length - 1 ? `${c.header} (minutes)` : c.header));
+    // Every column but the person, their employee number, the date and what took a break is a time.
+    const headers = days.columns.map((c, i) => (i >= 3 && i < days.columns.length - 1 ? `${c.header} (minutes)` : c.header));
     /** @type {(v: unknown) => string} */
     const cell = (v) => {
         if (typeof v === 'object' && v !== null && 'minutes' in v) return String(v.minutes);
@@ -266,6 +293,7 @@ export function hoursCsv(hours, pulled, person) {
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
     // The days, a blank line, then when they were pulled (the last row); the sheet's line about times is the headings' here.
-    const rows = [...days.rows.slice(0, hours.days.length), [], /** @type {WriteCell[]} */ (days.rows.at(-1))];
+    const warnings = sameNameWarnings(hours.sameNames, person).map((w) => [w]);
+    const rows = [...days.rows.slice(0, hours.days.length), [], ...warnings, /** @type {WriteCell[]} */ (days.rows.at(-1))];
     return [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }

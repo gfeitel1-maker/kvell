@@ -10,7 +10,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |
 | `Kvell_Daily_Count__c` | A room's count for one date, and its source | Room |
-| `Kvell_Teacher__c` | Role, qualified as lead, active, email, mobile, preferred channel | Location |
+| `Kvell_Teacher__c` | Role, qualified as lead, active, email, mobile, employee number, preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates, weeks of the cycle (`Weeks__c`, such as `1,3`; blank is every week; D197, R45) | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
@@ -39,7 +39,7 @@ holds 40 emoji; tried on the org). The screens and the import that write these f
 keep the same limits.
 
 - **Text:** every record's name, a special day's label, an absence's or request's reason, a request's
-  kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile: 40. A
+  kind and a program's place: 80 characters. A center's time zone: 60. A teacher's mobile and employee number: 40 each. A
   teacher's email: an email address of at most 80. A request's sender, a message's subject and result,
   message wording's subject, a room marked fine's note, a special day's calendar mark and a calendar
   event's key: 255. A calendar event's two fingerprints: 20. Long text (a request's text, a message's
@@ -220,7 +220,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
 | `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
 | `dailyCounts` | `{ id, roomId, date, count, source }` |
-| `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float' / 'substitute' / 'admin', active }`; `qualifiedLead`: qualified as lead, apart from the role (`Qualified_As_Lead__c`, D74, TEACH-1; not read by the rules; for the screens); `email` and `mobile`: how the teacher is reached (not read by the rules; for messages); `preferredChannel`: the channel the teacher's messages go by (D29, R19; not read by the rules; for messages) |
+| `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float' / 'substitute' / 'admin', active }`; `qualifiedLead`: qualified as lead, apart from the role (`Qualified_As_Lead__c`, D74, TEACH-1; not read by the rules; for the screens); `email` and `mobile`: how the teacher is reached (not read by the rules; for messages); `employeeNumber`: the center's own employee or payroll number (`Employee_Number__c`, D230, DATA-57; not read by the rules; for the hours for payroll export); `preferredChannel`: the channel the teacher's messages go by (D29, R19; not read by the rules; for messages) |
 | `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift' / 'available', roomId, weekday (null on chosen dates), start, end, effectiveFrom, effectiveUntil, repeats: 'weekly' / 'dates', dates, weeks }` (R36, R37; `weeks`: the weeks of the center's cycle a weekly block is in, a list or one text "1,3", none for every week, R45; a block saved under D154 may still read 'every2' / 'every3' / 'every4', which never applies, DATA-46) |
 | `absences` | `{ id, teacherId, date, start, end, reason, requestId }` (both times blank = whole day; the rules never read the reason; `requestId`: the request whose Accept recorded it, LEAVE-27, not read by the rules) |
 | `covers` | `{ id, teacherId, roomId, date, start, end }`, or `programId` in place of `roomId` for a cover of a special program (R29); `standsInFor`, the absent teacher whose place a whole-day stand-in takes (R38) |

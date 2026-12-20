@@ -180,6 +180,8 @@ export function toCenterData(raw = {}) {
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
             mobile: t.Mobile__c,
+            // D230: the center's own employee or payroll number, for the hours export.
+            employeeNumber: t.Employee_Number__c,
             preferredChannel: channelKey(t.Preferred_Channel__c) ?? null
         })),
         usualBlocks: list('usualBlocks').map((b) => ({
@@ -505,7 +507,7 @@ const FIELDS = {
     },
     teacher: {
         name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
-        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], preferredChannel: ['Preferred_Channel__c', channelName]
+        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], employeeNumber: ['Employee_Number__c'], preferredChannel: ['Preferred_Channel__c', channelName]
     },
     usualBlock: {
         teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => own(KIND_NAMES, k) ?? k], roomId: ['Room__c'],

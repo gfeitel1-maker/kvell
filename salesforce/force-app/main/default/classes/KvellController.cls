@@ -63,7 +63,7 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WHERE Room__r.Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c
+            SELECT Id, Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c
             FROM Kvell_Teacher__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         // Usual blocks still in force on the first date or later, however far ahead they start, so a new

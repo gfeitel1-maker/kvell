@@ -392,3 +392,12 @@ describe('DATA-44 a teacher\'s Inactive From', () => {
         expect(toRecordFields('teacher', { id: 't1', inactiveFrom: null }).fields).toEqual({ Id: 't1', Inactive_From__c: null });
     });
 });
+
+describe('DATA-57 a teacher\'s employee number', () => {
+    test('DATA-57 read as employeeNumber and written back as Employee_Number__c, cleared with null (D230)', () => {
+        const data = toCenterData({ teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, Employee_Number__c: '1042' }, { Id: 't2', Name: 'Ben Sample', Active__c: true }] });
+        expect(data.teachers.map((t) => t.employeeNumber)).toEqual(['1042', undefined]);
+        expect(toRecordFields('teacher', { id: 't1', employeeNumber: '1042' }).fields).toEqual({ Id: 't1', Employee_Number__c: '1042' });
+        expect(toRecordFields('teacher', { id: 't1', employeeNumber: null }).fields).toEqual({ Id: 't1', Employee_Number__c: null });
+    });
+});
