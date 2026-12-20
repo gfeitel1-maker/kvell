@@ -24,6 +24,11 @@ What it takes is listed in `screens.mjs`:
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open
 - On a phone only: This week, a teacher's week and a room's week each moved on a week, and Time off's Absences
 
+On every screen in the frame, at every size, the check also measures one spacing rule (SHOW-763, D239) before
+taking its pictures: the top bar's left edge and the first card's under it must be one place (`LINE_UP` in
+`screens.mjs`). A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
+frame or the screen, never the pictures.
+
 All of them are taken with the demo center (the split-shift one with the split-shift center, the cycle ones with the cycle center, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);

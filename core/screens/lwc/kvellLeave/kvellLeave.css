@@ -2,9 +2,6 @@
 
 /* Beside the app's list of screens: the shared tabs (kv-tabs, kv-count), New · Set aside · Done ·
    Absences (D155), then a list on the left and its details or form on the right (kv-split, D68, D72). */
-.screen {
-    padding: var(--kv-space-4);
-}
 
 /* The middle: the tabs' card head, then the note and the list (D151). */
 .leave-main {

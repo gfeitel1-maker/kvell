@@ -9,7 +9,6 @@
     display: grid;
     gap: var(--kv-space-4);
     align-content: start;
-    padding: var(--kv-space-4);
     min-width: 0;
 }
 
@@ -346,8 +345,8 @@
 }
 
 /* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body,
-   down to the pop-up's foot on a phone, its screen's own padding its only margin (as on that screen, so a phone's
-   width holds the same tabs). */
+   down to the pop-up's foot on a phone, one space around it, as the frame gives that screen (D239), so a phone's
+   width holds the same tabs. */
 .popup_list {
     max-width: calc(48 * var(--kv-space-5));
 }
@@ -355,7 +354,7 @@
 .popup-list {
     flex: 1 1 auto;
     justify-items: stretch;
-    padding: 0;
+    padding: var(--kv-space-4);
     background: var(--kv-grey);
 }
 
@@ -381,11 +380,10 @@
     }
 }
 
-/* A phone (SHOW-637): the same pictures stacked, with less padding; the days a row each; the rooms short wrapping, a thumb's height. */
+/* A phone (SHOW-637): the same pictures stacked, closer together; the days a row each; the rooms short wrapping, a thumb's height. */
 @media (max-width: 599.98px) {
     .home {
         gap: var(--kv-space-3);
-        padding: var(--kv-space-3);
     }
 
     .tiles {
@@ -417,7 +415,6 @@
 @media print {
     .home {
         display: block;
-        padding: 0;
     }
 
     .home > :not(.print-plan) {

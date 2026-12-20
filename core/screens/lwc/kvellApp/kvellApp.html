@@ -139,7 +139,7 @@
             <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
             <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} onbar={takeBar} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
+                <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,
                      the date between its arrows, the search; the board takes the full width under it. -->
                 <div lwc:if={isDay} class="coverage-page">
@@ -178,12 +178,12 @@
                         </div>
                         <!-- D209: one day line: the day's notice, "Change breaks for this day" (D198) and "Switch hours" (D203). -->
                         <c-kvell-day-line lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave}></c-kvell-day-line>
-                        <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
+                        <c-kvell-calendar lwc:if={isCalendarView} class="page" data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
                         <div lwc:else class="body">
                             <c-kvell-daily-view
-                                class="day"
+                                class="day page"
                                 plan={plan}
                                 rooms={places}
                                 age-groups={ageGroups}
@@ -204,15 +204,15 @@
                     </div>
                 </div>
                 <!-- Calendar is where the school year is set up (D91). -->
-                <c-kvell-school-year lwc:if={isCalendar} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}>
+                <c-kvell-school-year lwc:if={isCalendar} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-school-year>
-                <c-kvell-rooms lwc:if={isRooms} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
+                <c-kvell-rooms lwc:if={isRooms} class="page" onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-rooms>
-                <c-kvell-teachers lwc:if={isTeachers} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
+                <c-kvell-teachers lwc:if={isTeachers} class="page" onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-teachers>
-                <c-kvell-leave lwc:if={isLeave} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} start-tab={target.startTab} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
+                <c-kvell-leave lwc:if={isLeave} class="page" onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} start-tab={target.startTab} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-leave>
-                <c-kvell-to-send lwc:if={isToSend} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
+                <c-kvell-to-send lwc:if={isToSend} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-to-send>
                 <c-kvell-overview lwc:if={isOverview} class="page" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
                 <!-- Setup (D226, SHOW-760): its sections are tabs in the top bar after the title; where the bar has no room
@@ -226,7 +226,7 @@
                         </div>
                     </div>
                     <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel}>
-                        <c-kvell-setup data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
+                        <c-kvell-setup class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
                     </div>
                 </div>
                 <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>

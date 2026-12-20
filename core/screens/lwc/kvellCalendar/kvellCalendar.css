@@ -3,7 +3,6 @@
 .calendar {
     display: grid;
     gap: var(--kv-space-4);
-    padding: var(--kv-space-4);
 }
 
 .group {

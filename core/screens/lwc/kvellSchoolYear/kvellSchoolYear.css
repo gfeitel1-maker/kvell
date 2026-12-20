@@ -5,9 +5,6 @@
  * right-hand panel (the side-panel rule), a drawer below 1180px; the year stays put with the chosen
  * day shaded and outlined (D73). Removing asks on the special day's own line.
  */
-.school-year {
-    padding: var(--kv-space-4);
-}
 
 /* The work (the file and the year) beside the day's panel (kv-split), as Rooms and Teachers do. */
 .work {

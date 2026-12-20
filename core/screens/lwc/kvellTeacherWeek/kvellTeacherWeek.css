@@ -1,10 +1,6 @@
 @import 'c/kvellStyles';
 
 /* D216, D218: the week in the middle and their card in the side panel (the shared kv-split); the top bar is the frame's. */
-.week {
-    padding: var(--kv-space-4);
-}
-
 .kv-main {
     display: grid;
     gap: var(--kv-space-3);

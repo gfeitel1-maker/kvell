@@ -151,8 +151,9 @@ describe('SHOW-1 one visual system', () => {
 
     test('the frame\'s screens use only classes their own styles or the shared file define (or the shared marks)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
-        // Classes kept only as hooks for tests and code, with nothing to style.
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan']);
+        // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
+        // outer space is the frame's, D239).
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
@@ -824,5 +825,104 @@ describe('SHOW-71 a day mark is a thumb\'s size on a phone', () => {
         expect(phone).not.toBeNull();
         expect(phone[1]).toMatch(/min-height: var\(--kv-target-touch\);/);
         expect(shared).toMatch(/--kv-target-touch: 44px;/);
+    });
+});
+
+/**
+ * D239: one spacing rule. The frame's padding is the one margin of the top bar and of every screen under it; no
+ * screen sets an outer padding or margin of its own, so the bar's left edge and the first card's are one place.
+ * The screen check measures it in the browser on every screen (skills/test/screen-check, LINE_UP).
+ */
+describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar and the screen under it', () => {
+    const frameCss = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const frameHtml = fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8');
+    const shared = fs.readFileSync(SHARED, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const dirOf = (tag) => tag.slice(2).replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+    // The screens the frame shows under its top bar: each host carries the frame's `page` class.
+    const pages = [...frameHtml.matchAll(/<(c-kvell-[a-z-]+)\b[^>]*?\bclass="([^"]*)"/g)].filter((m) => m[2].split(/\s+/).includes('page')).map((m) => dirOf(m[1]));
+
+    /** The declarations of every rule whose selector list holds exactly `.name`, in any media query. */
+    const rulesFor = (css, name) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter((m) => m[1].split(',').map((s) => s.trim()).includes(`.${name}`)).map((m) => m[2]);
+    // A padding or margin set to anything but nothing.
+    const outer = { test: (rule) => [...rule.matchAll(/(?:^|[;\s])(?:padding|margin)(?:-[a-z]+)?\s*:\s*([^;]+)/g)].some((m) => !/^0(\s+0)*$/.test(m[1].trim())) };
+
+    /** The classes on a template's outermost elements (inside its root, and inside a template at that level). */
+    function rootClasses(dir) {
+        /* global document */
+        const holder = document.createElement('div');
+        holder.innerHTML = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
+        const js = fs.readFileSync(path.join(lwc, dir, `${dir}.js`), 'utf8');
+        const outermost = (parent) => [...parent.children].flatMap((e) => (e.localName === 'template' ? outermost(e.content) : [e]));
+        const found = [];
+        for (const e of outermost(holder.querySelector('template').content)) {
+            const value = e.getAttribute('class') ?? '';
+            const bound = /^\{(\w+)\}$/.exec(value);
+            if (!bound) found.push(...value.split(/\s+/).filter(Boolean));
+            // A class worked out in code (`get screenClass()`): the words its strings start with.
+            const getter = bound && new RegExp(`get ${bound[1]}\\(\\)\\s*\\{([\\s\\S]*?)\\n    \\}`).exec(js);
+            for (const words of getter ? getter[1].matchAll(/[`'"]([a-z][a-z -]*)/g) : []) found.push(...words[1].trim().split(/\s+/));
+        }
+        return [...new Set(found)];
+    }
+
+    test('SHOW-763 the frame holds the one margin, in tokens: the bar and every screen start one space from the list of screens', () => {
+        expect(frameCss).toMatch(/\.app \{[^}]*column-gap: var\(--kv-space-4\);[^}]*padding: var\(--kv-space-4\);/);
+        expect(frameCss).toMatch(/\.screen-head \{\s*padding: var\(--kv-space-4\) 0 0;\s*\}/);
+        expect(frameCss).toMatch(/\.page \{[^}]*padding: var\(--kv-space-4\) 0;/);
+        // On a phone the same one space at each side; only the top bar reaches past it, edge to edge.
+        const phone = /@media \(max-width: 599\.98px\) \{([\s\S]*?)\n\}/.exec(frameCss)[1];
+        expect(phone).toMatch(/\.app \{\s*padding-top: 0;/);
+        expect(phone).toMatch(/\.toolbar \{[^}]*margin: 0 calc\(-1 \* var\(--kv-space-4\)\);\s*padding: var\(--kv-space-2\) var\(--kv-space-4\);/);
+        // Nothing narrower changes the frame's side space either (on paper there is none).
+        for (const rule of rulesFor(frameCss, 'app')) {
+            for (const m of rule.matchAll(/padding(?:-left|-right|-inline)?\s*:\s*([^;]+);/g)) expect(['var(--kv-space-4)', '0']).toContain(m[1].trim());
+        }
+    });
+
+    test('SHOW-763 every screen under the top bar is one of the frame\'s pages, and the frame\'s own rows keep to its edges', () => {
+        expect(pages.sort()).toEqual(['kvellCalendar', 'kvellDailyView', 'kvellHome', 'kvellLeave', 'kvellOverview', 'kvellRoomWeek', 'kvellRooms',
+            'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
+        // Between the bar and the screen: the title row, the row under it, the offers after a cover and the way on from
+        // This week, none with a side space of its own; and the saved line's notice and the loading notice, cards whose
+        // padding is inside them, with no side margin.
+        // The phone's top bar reaches past the frame's space to the window's edges, its words back inside it (above).
+        const base = frameCss.replace(/@media \(max-width: 599\.98px\) \{[\s\S]*?\n\}/, '');
+        for (const [name, card] of [['toolbar', false], ['view-bar', false], ['day-status-row', false], ['home-ways', false], ['leave-status', true], ['loading', true]]) {
+            expect([name, rulesFor(base, name).length > 0]).toEqual([name, true]);
+            for (const rule of rulesFor(base, name)) {
+                const padding = !card && /(?:^|[;\s])padding:\s*([^;]+);/.exec(rule);
+                const margin = /(?:^|[;\s])margin:\s*([^;]+);/.exec(rule);
+                for (const box of [padding, margin].filter(Boolean)) {
+                    const parts = box[1].trim().split(/\s+(?![^(]*\))/);
+                    const left = parts[[0, 1, 1, 3][parts.length - 1]];
+                    expect([name, box[0].trim(), left]).toEqual([name, box[0].trim(), '0']);
+                }
+                expect([name, rule]).not.toEqual([name, expect.stringMatching(/(?:padding|margin)-(?:left|inline)/)]);
+            }
+        }
+    });
+
+    test('SHOW-763 no screen sets its own outer padding or margin: its outermost elements take the frame\'s column as it is', () => {
+        const set = [];
+        for (const dir of pages) {
+            const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            const classes = rootClasses(dir);
+            expect([dir, classes.length > 0]).toEqual([dir, true]);
+            for (const name of classes) {
+                for (const rule of [...rulesFor(own, name), ...rulesFor(shared, name)]) {
+                    if (outer.test(rule)) set.push(`${dir}: .${name} { ${rule.trim().replace(/\s+/g, ' ')} }`);
+                }
+            }
+        }
+        expect(set).toEqual([]);
+    });
+
+    test('SHOW-763 the check finds a screen that pads itself', () => {
+        expect(outer.test('display: grid; padding: var(--kv-space-4);')).toBe(true);
+        expect(outer.test('gap: var(--kv-space-4); margin-left: var(--kv-space-3);')).toBe(true);
+        expect(outer.test('display: grid; gap: var(--kv-space-4);')).toBe(false);
+        expect(outer.test('display: block; padding: 0;')).toBe(false);
+        expect(rulesFor('.home { padding: 1px; }\n@media (x) { .home, .other { margin: 0; } }', 'home')).toHaveLength(2);
     });
 });
