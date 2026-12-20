@@ -31,7 +31,9 @@ const pairs = (text) => [...text.matchAll(/'?(\w+)'?(?::| =>) '([\w.]+)'/g)].map
 
 // The truth.
 const DOOR_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c']; // written by the door itself, never as a step (ACCESS-20, ACCESS-21)
-const objects = fs.readdirSync(path.join(root, 'salesforce/force-app/main/default/objects')).filter((o) => o.startsWith('Kvell_'));
+// The Kvell Form Link setting (FORM-25) holds the form's keys, not records: no door writes it.
+const SETTINGS = ['Kvell_Form_Link__c'];
+const objects = fs.readdirSync(path.join(root, 'salesforce/force-app/main/default/objects')).filter((o) => o.startsWith('Kvell_') && !SETTINGS.includes(o));
 const writable = sorted(objects.filter((o) => !DOOR_ONLY.includes(o)));
 const memoryDoor = read('core/door/memoryDoor.js');
 const listOf = Object.fromEntries(pairs(body(memoryDoor, /const LISTS = \{([\s\S]+?)\};/, 'memoryDoor.js')));
