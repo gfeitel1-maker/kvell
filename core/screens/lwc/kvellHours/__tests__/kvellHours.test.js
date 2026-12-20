@@ -153,8 +153,12 @@ describe('LEAVE-501 the spreadsheet', () => {
         }
         expect(totals.rows[0].slice(1, 4)).toEqual([m(31 * 425 - 75 + 30), m(30 * 30), m(75)]);
         // The .csv's minutes add up to the same.
-        const csv = hoursCsv(hoursFor(odd, month), 'now').split('\r\n').slice(1, 32);
-        expect(csv.reduce((a, line) => a + Number(line.split('","').at(-1)?.split('",')[1]?.split(',')[0]), 0)).toBe(31 * 425 - 75 + 30);
+        const lines = hoursCsv(hoursFor(odd, month), 'now').split('\r\n');
+        expect(lines[0]).toBe('Teacher,Date,Worked (minutes),Break (minutes),Time out: Sick (minutes),Usual (minutes),Beyond usual (minutes),As needed (minutes),Break lost');
+        // Each day's line ends with its eight cells after the quoted date (which holds a comma): worked is the first.
+        const worked = lines.slice(1, 32).map((line) => Number(line.slice(line.lastIndexOf('"') + 2).split(',')[0]));
+        expect(worked.reduce((a, b) => a + b, 0)).toBe(31 * 425 - 75 + 30);
+        expect(lines.slice(32, 34)).toEqual(['', expect.stringMatching(/^"Hours for Dec 1 to 31, 2026, pulled now\./)]);
     });
 
     test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text (an apostrophe first)', () => {

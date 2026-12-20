@@ -64,8 +64,8 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
   could differ.
 - **Decision:** minutes stay the only number inside (they already were). The spreadsheet now writes
   every time as a length of time, exact to the minute, formatted `[h]:mm`: a day reads 7:05 and a
-  total past 24 hours reads 31:40. Every total is the exact sum of its days, and Excel's own sum
-  agrees. The .csv, for programs, gives whole minutes, with each heading saying so ("Worked
+  total past 24 hours reads 31:40. Every total is the exact sum of its days (with their breaks, where
+  the center adds breaks to the totals), and Excel's own sum agrees. The .csv, for programs, gives whole minutes, with each heading saying so ("Worked
   (minutes)"). Both sheets carry a line saying times are exact and Kvell rounds nothing. Decimal hours
   were dropped rather than kept beside the exact times: two numbers for one time invite the rounding
   mismatch back. A center that wants decimal hours can get them in its spreadsheet (`=A2*24`). Kvell
@@ -81,7 +81,9 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 - **Regression results:** the Hours, Hours tab and Sheets tests pass locally (98 tests); the full suite
   runs on GitHub.
 - **Performance effect:** none measurable (a cell is an object rather than a number).
-- **Remaining risks:** a spreadsheet program other than Excel must understand the `[h]:mm` format.
+- **Remaining risks:** Kvell's own spreadsheet reader reads an `[h]:mm` cell as a time of day, so a
+  total past 24 hours would read back wrong. Nothing reads the hours export back today.
+  A spreadsheet program other than Excel must understand the `[h]:mm` format.
   LibreOffice and Google Sheets do. Anyone who had built on the .csv's decimal hours will now see
   minutes. The feature is days old and its headings say so.
 

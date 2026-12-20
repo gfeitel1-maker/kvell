@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { Records, DateText, Id, Center, PayPeriod, DayHours } from 'kvell/types' */
-/** @import { WriteSheet } from 'c/kvellSheets' */
+/** @import { WriteSheet, WriteCell } from 'c/kvellSheets' */
 /**
  * Hours for payroll (D199, a center setting; LEAVE-500, LEAVE-501): a center's pay periods, each person's
  * hours over one, worked out day by day by the coverage rules (R60), and the spreadsheet of them.
@@ -189,7 +189,7 @@ export function hoursWords(minutes) {
 const asTime = (minutes) => ({ minutes });
 
 /** LEAVE-501: what the spreadsheet says its times are. */
-export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days.';
+export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days (with their breaks, where a column says breaks are added).';
 
 /**
  * LEAVE-501: the spreadsheet's rows: the Days sheet and the Totals sheet, times exact to the minute, each
@@ -248,6 +248,7 @@ export function hoursCsv(hours, pulled, person) {
         const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
-    const rows = days.rows.filter((row) => row[0] !== TIMES_NOTE);
+    // The days, a blank line, then when they were pulled (the last row); the sheet's line about times is the headings' here.
+    const rows = [...days.rows.slice(0, hours.days.length), [], /** @type {WriteCell[]} */ (days.rows.at(-1))];
     return [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }
