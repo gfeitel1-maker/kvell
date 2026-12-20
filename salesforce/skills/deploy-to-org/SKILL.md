@@ -147,6 +147,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    6. *To replace a link* (it went further than staff, or someone left): in step 4's **Manage** list click
       **Edit** on that location's line, type a new **Key**, **Save**, and give staff the new link. The old
       link stops at once.
+      Once Kvell's Setup shows the form link (D245), an admin who can open the location can replace it
+      there instead (FORM-27); it makes the key itself.
    7. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
       `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off

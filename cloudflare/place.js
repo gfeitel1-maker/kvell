@@ -13,6 +13,9 @@ import { keptIn } from '../core/door/kept.js';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
+/** CLOUD-552 (D245): the form's key is a Worker secret, which no screen can read or change. */
+export const FORM_LINK_HERE = "The teacher form's link is replaced in Cloudflare settings (the KVELL_FORM_KEY secret), not in Kvell. Whoever looks after your Kvell can replace it.";
+
 /** CLOUD-5: no email from here yet. An email is marked failed, saying how to send it; one copied is sent. */
 export const NO_EMAIL = "This Kvell can't send email yet. Open the message, choose Copy, send it your own way, then mark it as sent.";
 export function deliverCloud(message) {
@@ -120,7 +123,7 @@ export class Place {
         this.know(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud });
+        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLink: FORM_LINK_HERE });
         let value;
         try {
             value = await host.call(name, params);

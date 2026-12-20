@@ -1,0 +1,110 @@
+/**
+ * The teacher form's link for a location, for Kvell's Setup (D245, FORM-26, FORM-27): read it, or replace
+ * it with a new one. The link is the form's site address and the location's key (FORM-25), kept in the
+ * Kvell Form Link setting, which no permission set grants; only these two calls reach it, and only for an
+ * active Kvell admin who can open the location. The site's guest has no access to this class (ACCESS-28).
+ *
+ * Every answer is { location, state, link, message }: state 'set' (link is the whole address), 'none' (no
+ * key, or one too short to open anything), or 'noSite' (a key, but no form site to give an address for);
+ * message is always null here (Cloudflare and one computer answer 'elsewhere' with words, FORM-28).
+ */
+public with sharing class KvellFormLink {
+    /** The form's site (salesforce/skills/deploy-to-org/time-off-site). */
+    @TestVisible
+    private static final String SITE_NAME = 'Kvell_Time_Off';
+    /** For tests, which can't make a site: its address, or null for none. */
+    @TestVisible
+    private static String siteForTest;
+    @TestVisible
+    private static final String REPLACED = 'Replaced the teacher form link';
+
+    /** FORM-26: the location's form link, as it is now. */
+    @AuraEnabled
+    public static Map<String, Object> readLink(String locationId) {
+        return answer(allowed(locationId));
+    }
+
+    /**
+     * FORM-27: a new key for the location, made by Crypto, saved over the old (whose link stops at once, with
+     * any other line for the location), kept in the location's history with nothing of the key; answers the
+     * new link.
+     */
+    @AuraEnabled
+    public static Map<String, Object> replaceLink(String locationId) {
+        Id here = allowed(locationId);
+        List<Kvell_Form_Link__c> lines = linesOf(here);
+        Kvell_Form_Link__c line = lines.isEmpty() ? new Kvell_Form_Link__c(Name = String.valueOf(here), Location__c = String.valueOf(here)) : lines.remove(0);
+        line.Key__c = newKey();
+        Savepoint before = Database.setSavepoint();
+        try {
+            if (!lines.isEmpty()) Database.delete(lines, AccessLevel.SYSTEM_MODE);
+            Database.upsert(line, AccessLevel.SYSTEM_MODE);
+            Database.insert(new Kvell_Change__c(
+                Center__c = here, Label__c = REPLACED, Area__c = 'Setup', Action__c = 'Changed',
+                // Undo can't bring an old key back: Kvell's door refuses a kind of record it doesn't write.
+                Records__c = JSON.serialize(new List<Object>{ new Map<String, Object>{ 'o' => 'Kvell_Form_Link__c', 'op' => 'replace', 'id' => here } })
+            ), AccessLevel.USER_MODE);
+        } catch (Exception e) {
+            Database.rollback(before);
+            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, e) + '.');
+        }
+        return answer(here);
+    }
+
+    /** A new key: 32 random bytes from Crypto, written URL-safe (43 characters). */
+    @TestVisible
+    private static String newKey() {
+        return EncodingUtil.base64Encode(Crypto.generateAesKey(256)).replace('+', '-').replace('/', '_').replace('=', '');
+    }
+
+    /**
+     * The location, when the signed-in person is an active Kvell admin who can open it; otherwise refused, in
+     * the words used for a location that isn't there.
+     */
+    private static Id allowed(String locationId) {
+        Kvell_Center__c found = KvellAccess.holders(KvellAccess.ADMIN_SET).contains(UserInfo.getUserId())
+            ? KvellLocations.named(KvellLocations.all(), locationId) : null;
+        if (found == null) {
+            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
+        }
+        return found.Id;
+    }
+
+    /** The setting's lines for this location (its Id written either way), in name order. */
+    private static List<Kvell_Form_Link__c> linesOf(Id here) {
+        List<Kvell_Form_Link__c> found = new List<Kvell_Form_Link__c>();
+        List<String> names = new List<String>(Kvell_Form_Link__c.getAll().keySet());
+        names.sort();
+        for (String name : names) {
+            Kvell_Form_Link__c line = Kvell_Form_Link__c.getAll().get(name);
+            if (KvellLocations.idOf(line.Location__c == null ? '' : line.Location__c.trim()) == here) found.add(line);
+        }
+        return found;
+    }
+
+    private static Map<String, Object> answer(Id here) {
+        List<Kvell_Form_Link__c> lines = linesOf(here);
+        String key = lines.isEmpty() ? null : lines[0].Key__c;
+        String state = 'none';
+        String link = null;
+        if (key != null && key.length() >= KvellTimeOffForm.KEY_MIN) {
+            String site = siteAddress();
+            state = site == null ? 'noSite' : 'set';
+            if (site != null) link = site.removeEnd('/') + '?key=' + key;
+        }
+        return new Map<String, Object>{ 'location' => here, 'state' => state, 'link' => link, 'message' => null };
+    }
+
+    /** The form site's own address (its path included), or null when there is none. */
+    private static String siteAddress() {
+        if (Test.isRunningTest()) return siteForTest;
+        try {
+            List<Site> sites = [SELECT Id FROM Site WHERE Name = :SITE_NAME WITH SYSTEM_MODE LIMIT 1];
+            if (sites.isEmpty()) return null;
+            List<SiteDetail> details = [SELECT SecureUrl FROM SiteDetail WHERE DurableId = :sites[0].Id WITH SYSTEM_MODE LIMIT 1];
+            return details.isEmpty() || String.isBlank(details[0].SecureUrl) ? null : details[0].SecureUrl;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

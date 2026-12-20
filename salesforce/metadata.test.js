@@ -245,7 +245,8 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         // The screens' Apex, who can open a location among it (ACCESS-46), and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
-        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile']);
+        // KvellFormLink: Setup's form link (FORM-26, FORM-27).
+        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile', 'KvellFormLink']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
@@ -779,6 +780,20 @@ describe('Salesforce files', () => {
         expect(robots).toMatch(/contentType="text\/plain; charset=utf-8"[^>]*>User-agent: \*\nDisallow: \/\n<\/apex:page>/);
         const site = fs.readFileSync(path.join(repo, 'salesforce/skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
         expect(site).toMatch(/<robotsTxtPage>KvellRobots<\/robotsTxtPage>/);
+    });
+
+    test('FORM-26 FORM-27 only Kvell Admin reaches Setup\'s form link calls, never the guest; a new key comes from Crypto and its site is the form\'s', () => {
+        const link = fs.readFileSync(path.join(root, 'classes/KvellFormLink.cls'), 'utf8');
+        expect(link).toMatch(/public with sharing class KvellFormLink/);
+        expect([...link.matchAll(/@AuraEnabled\s+public static (.+?) (\w+)\(([^)]*)\)/g)].map((m) => [m[1], m[2], m[3]])).toEqual([
+            ['Map<String, Object>', 'readLink', 'String locationId'], ['Map<String, Object>', 'replaceLink', 'String locationId']
+        ]);
+        expect(link).toMatch(/Crypto\.generateAesKey\(256\)/);
+        expect(link).toMatch(/KvellAccess\.holders\(KvellAccess\.ADMIN_SET\)\.contains\(UserInfo\.getUserId\(\)\)/);
+        const site = fs.readFileSync(path.join(repo, 'salesforce/skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
+        expect(link).toContain(`SITE_NAME = '${/<masterLabel>([^<]+)</.exec(site)[1].replace(/ /g, '_')}'`);
+        // Not the guest's: the form's set grants only the form's own class (ACCESS-28).
+        expect(fs.readFileSync(path.join(root, 'permissionsets/Kvell_Time_Off_Form.permissionset-meta.xml'), 'utf8')).not.toContain('KvellFormLink');
     });
 
     test('ACCESS-25 who sent a forwarded email is looked up without sharing, so an admin is known even where Users are private, and no screen can ask', () => {

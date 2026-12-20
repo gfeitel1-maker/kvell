@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { front, personOf, formKeyMatches } from './front.js';
-import { Place, deliverCloud, NO_EMAIL, overseersOf } from './place.js';
+import { Place, deliverCloud, NO_EMAIL, overseersOf, FORM_LINK_HERE } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
 import { whoIs, forgetKeys } from './signin.js';
@@ -625,6 +625,20 @@ test('CLOUD-551 FORM-25 search engines are asked to list nothing: a header on ev
     assert.equal(robots.headers.get('x-robots-tag'), 'noindex, nofollow');
     const page = fs.readFileSync(new URL('form.html', import.meta.url), 'utf8');
     assert.match(page, /<meta name="robots" content="noindex, nofollow">/);
+});
+
+test('CLOUD-552 FORM-28 Setup\'s form link says it is replaced in Cloudflare settings, never pretends, and replacing it is refused', async () => {
+    const k = kvell({ clock: () => NOW });
+    await addCenter(k, DANA);
+    const here = k.place().door.records.centers[0].Id;
+    const read = await k.call(DANA, 'KvellFormLink.readLink', { locationId: here });
+    assert.deepEqual(read.body, { ok: true, value: { location: here, state: 'elsewhere', link: null, message: FORM_LINK_HERE } });
+    assert.match(FORM_LINK_HERE, /replaced in Cloudflare settings \(the KVELL_FORM_KEY secret\)/);
+    assert.ok(!JSON.stringify(read.body).includes(FORM_KEY), 'the key is never answered');
+    const replaced = await k.call(DANA, 'KvellFormLink.replaceLink', { locationId: here });
+    assert.deepEqual([replaced.body.ok, replaced.body.error.message], [false, FORM_LINK_HERE]);
+    assert.equal((await k.request(FORM, { signIn: async () => null })).status, 200, 'the link still works');
+    assert.equal((await k.call(null, 'KvellFormLink.readLink', { locationId: here })).status, 403, 'only someone signed in');
 });
 
 test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it on, and Setup shows it so', async () => {

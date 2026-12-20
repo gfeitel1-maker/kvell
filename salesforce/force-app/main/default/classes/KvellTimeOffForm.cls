@@ -39,7 +39,7 @@ public with sharing class KvellTimeOffForm {
     private static final Pattern CONTROL = Pattern.compile('[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]');
 
     /** FORM-25 (D241): the shortest a link's key may be, and its shape; any other key opens nothing. */
-    @TestVisible private static final Integer KEY_MIN = 32;
+    public static final Integer KEY_MIN = 32;
     /** FORM-25: what the support log says when two locations share a form key, and how often at most. */
     @TestVisible private static final String SHARED_WHERE = 'Teacher form link';
     @TestVisible private static final String SHARED_KEY = 'Two locations share this form key, so it opens neither. Give each location its own key in Setup, Custom Settings, Kvell Form Link.';
