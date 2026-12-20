@@ -28,7 +28,7 @@ in [protocol/access.md](protocol/access.md).
 | Someone reads the center's records through the public page: staff names, schedules, absences, reasons. | The page loads nothing. The guest has no access to any object except creating a request and, because Salesforce requires it of whoever makes a record that belongs to a location, read on the location object with none of its fields readable. Every location is private to people outside the org, and so is everything that belongs to one, so the guest can read no location, nor even the request it made. The server answers only with an outcome and the fields to fix. | FORM-2, ACCESS-28, ACCESS-30, ACCESS-40 |
 | Someone finds out who works at the center by trying addresses. | Every request that goes gets the same "Thanks, your request was sent.", matched or not. The limit per address counts any address the same way, so its message says nothing about who works there. | FORM-5, FORM-9 |
 | Someone learns which locations there are by trying links. | A link that names a location that isn't there gets the same answer as a form that is turned off; one that names none is for the first location there was, and says nothing of the others. | FORM-22 |
-| Anyone on the internet finds the form, or a link spreads beyond staff (D241). | The form is reached only by a private link: on Salesforce each location's own key (`?key=`), kept in the Kvell Form Link custom setting, which no permission set grants, so the guest can't read it; on Cloudflare the center's secret key in the address (CLOUD-551). The key is compared whole, by digest, in constant time. Without it the page answers as an address the site doesn't have and the call as a form not turned on. A new key, typed in Setup (or sent to Cloudflare), replaces the link at once. The key sits in the address, so it is written in Cloudflare's and Salesforce's site logs and in the browser history of anyone who opened the form; no referrer is sent, so it isn't passed to other sites. Replace the key when a log or a shared computer may have shown it to someone who shouldn't have it. Every answer, the page's own tag and the site's robots.txt ask search engines to list nothing. | FORM-25, CLOUD-551 |
+| Anyone on the internet finds the form, or a link spreads beyond staff (D241). | The form is reached only by a private link: on Salesforce each location's own key (`?key=`), kept in the Kvell Form Link custom setting, which no permission set grants, so the guest can't read it; on Cloudflare each location's own key in the address (CLOUD-551), made by Kvell and kept by it beside the records, never in them (CLOUD-552). The key is compared whole, by digest, in constant time, and a key two locations share opens neither. Without it the page answers as an address the site doesn't have and the call as a form not turned on. "Make a new link" in Setup replaces the link at once (D269). The key sits in the address, so it is written in Cloudflare's and Salesforce's site logs and in the browser history of anyone who opened the form; no referrer is sent, so it isn't passed to other sites. Replace the key when a log or a shared computer may have shown it to someone who shouldn't have it. Every answer, the page's own tag and the site's robots.txt ask search engines to list nothing. | FORM-25, CLOUD-551 |
 | Someone changes or deletes requests, or makes an absence directly. | The guest can create a request and nothing else: no edit, no delete, no other object. A request does nothing until an admin accepts it. | FORM-3, ACCESS-28, ACCESS-30 |
 | The Apex is tricked into doing more than saving a request. | It runs with sharing as the guest and checks that the guest may create the request and every field it fills. Only its inner `Guarded` class steps outside the guest's access, for five fixed jobs (find the location the link names, find one active teacher's Id by address there, count today's form requests there, say why the dates are refused, save the checked request), and it returns nothing it read but a refusal's words, which say only what the center wrote for it (closed days, no-new-time-off days, notice; never who works there). Field values are bound, never pasted into a query. | ACCESS-29 |
 | Bad or oversized input: very long text, fake dates, odd times, script in the note. | Every field is checked on the server whatever the page did: lengths, real dates within a week back and a year ahead, at most 60 days at a time, times on 5-minute marks with the end after the start, one of three kinds, control characters removed. Kvell's screens show text as text, never as markup (Lightning escapes it). | FORM-4 |
@@ -43,18 +43,34 @@ in [protocol/access.md](protocol/access.md).
 
 The same form, the same checks and the same answers, with Cloudflare's pieces in place of Salesforce's:
 
-- Kvell on Cloudflare answers anyone at two addresses only: `/form/<key>` (a page holding only the form, its
-  script written into it and allowed by its hash alone, so the page can load nothing else and can't
-  be framed) and `/form/<key>/send` (its one call). The key is the center's secret `KVELL_FORM_KEY`
-  (D241, CLOUD-551), compared in constant time; without it, or with a wrong one, the form's addresses
-  are answered as any address that isn't Kvell's, so a stranger can't tell there is a form. Making a
-  new key replaces the link. Every answer, `/robots.txt` and the page's own tag ask search engines to
-  list nothing. Everything else still answers only someone Cloudflare
-  Access signed in (CLOUD-1). Both stay behind Access, and each location's form stays off, until the
-  center lets the two addresses past Access as exact public paths and ticks the form on in Setup.
+- Kvell on Cloudflare answers anyone only at a location's two form addresses: `/form/<key>` (a page
+  holding only the form, its script written into it and allowed by its hash alone, so the page can
+  load nothing else and can't be framed) and `/form/<key>/send` (its one call). The key is the
+  location's own (D241, D269, CLOUD-551, CLOUD-552): made by the Worker from cryptographic random
+  (32 bytes), kept by Kvell beside the records, never in them, so no screen but Setup's form link,
+  no history and no Kvell file holds it, and no line Kvell writes to the log names it. Cloudflare's
+  own request logs (turned on in `wrangler.jsonc`) do record every address asked for, the key in
+  it, and keep it for the days the center's Cloudflare plan keeps logs: anyone who can read the
+  account's logs can read the link. A center can keep that to the people who run Kvell (the
+  account's members), and make a new link in Setup when someone else may have seen a log. It is compared whole, by digest, in constant time against
+  every location's; without one that opens a form the addresses are answered as any address that
+  isn't Kvell's, so a stranger can't tell there is a form. "Make a new link" replaces the link at
+  once. Every answer, `/robots.txt` and the page's own tag ask search engines to list nothing.
+  Everything else still answers only someone Cloudflare Access signed in (CLOUD-1). The form stays
+  behind Access, and each location's form stays off, until the center lets `/form/*` and
+  `/form/*/send` past Access as public paths and ticks the form on in Setup.
+- **The trade-off of the wildcard.** With one key per location the public paths can't be exact, so
+  Access lets any `/form/<anything>` through and the Worker's key check is the only gate there. A
+  path not shaped as a key is refused in the Worker before reaching the records; one shaped as a key
+  costs one lookup in the place, answered the same as any other address that isn't Kvell's. That
+  place is the same one that answers the admins, one call at a time, so a flood of key-shaped
+  `/form/…` requests from the internet can slow Kvell down for the admins while it lasts (the
+  optional Cloudflare rate rule in put-kvell-on-cloudflare bounds it, for a center with its own domain). Making
+  a new link isn't kept in History on Cloudflare (the record keeper keeps only changes to records);
+  on Salesforce it is.
 - `/form/send` takes only a POST of JSON (any other type is refused, so another site's page can't
   send one without a browser asking first, which Kvell never answers) of at most 16 KB, counted as it
-  arrives. It reads no sign-in and no cookie, passes on only the form's eleven fields, and answers only
+  arrives. It reads no sign-in and no cookie, passes on only the form's ten fields, and answers only
   the outcome, the fields to fix and a refusal's words.
 - Every check is the record keeper's (`core/engine/door/src/form.rs`), mirroring `KvellTimeOffForm`
   line for line, including the same answer for a matched and an unmatched address. The form's call is

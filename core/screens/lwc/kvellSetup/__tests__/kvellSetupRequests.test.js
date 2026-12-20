@@ -149,3 +149,31 @@ describe('SETUP-189 D199 the form page switched on and off', () => {
         expect($(render(center({ formOff: true })), 'input[data-field="formOn"]').checked).toBe(false);
     });
 });
+
+describe('FORM-29 D269 the form\'s link under the switch', () => {
+    test('FORM-29 SETUP-189 shown while ticked, its asking passed on; just ticked after being off, it asks for one made if there is none', async () => {
+        const el = render();
+        const asked = jest.fn();
+        el.addEventListener('needformlink', asked);
+        expect($(el, 'c-kvell-form-link')).not.toBe(null);
+        el.formLink = { location: 'ctr', state: 'set', link: 'https://example.invalid/timeoff?key=aMadeUpKeyForTheseTests_0123456789abc', message: null };
+        await flush();
+        expect($(el, 'c-kvell-form-link').link.state).toBe('set');
+        $(el, 'c-kvell-form-link').dispatchEvent(new CustomEvent('needformlink', { detail: { make: 'new' } }));
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ make: 'new' }]);
+        const tick = $(el, 'input[data-field="formOn"]');
+        tick.checked = false;
+        tick.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect($(el, 'c-kvell-form-link')).toBe(null);
+        resetPage();
+        // Saved off, then ticked: the link is made at once where there is none (D269).
+        const off = render(center({ formOff: true }));
+        expect($(off, 'c-kvell-form-link')).toBe(null);
+        const box = $(off, 'input[data-field="formOn"]');
+        box.checked = true;
+        box.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect($(off, 'c-kvell-form-link').justOn).toBe(true);
+    });
+});

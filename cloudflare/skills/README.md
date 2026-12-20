@@ -59,16 +59,17 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 Email isn't built yet: no email goes out (an email message is marked failed, saying to copy it and
 send it another way, CLOUD-5), and forwarded requests don't come in.
 
-The teacher's time-off form is built (CLOUD-550, FORM): `/form/<the form key>` is a page holding
-only the form, and `/form/<the form key>/send` its one call; both answer without a sign-in once the
-center lets them past Access, and nothing else does. The form key is the center's secret
-`KVELL_FORM_KEY` (D241, CLOUD-551): the link is private, a wrong or missing key is answered as an
-address that isn't there, and making a new key replaces the link. Search engines are asked to list
-nothing (a header on every answer, the page's own tag, `/robots.txt`). It ships off three times over:
-no key until the center makes one, Access stands in front of both addresses until the
-center's person adds them as public paths, and each location's form is off until Setup's "Teachers can
-send requests on the form page" is ticked. Both are the center's own steps, in
-[put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), "The teacher form". The checks, the limits
+The teacher's time-off form is built (CLOUD-550, FORM): `/form/<a location's key>` is a page holding
+only the form, and `/form/<a location's key>/send` its one call; both answer without a sign-in once the
+center lets `/form/` past Access, and nothing else does. Each location's key is made and kept by Kvell
+itself, in the place's own storage beside the records (D241, D269, CLOUD-551, CLOUD-552): turning the
+form on in Setup makes it, Setup shows the link with Copy and Make a new link, a wrong or missing key is
+answered as an address that isn't there, and making a new link stops the old one at once. Search engines
+are asked to list nothing (a header on every answer, the page's own tag, `/robots.txt`). It ships off
+twice over: Access stands in front of the addresses until the center's person adds `/form/` as a public
+path, and each location's form is off until Setup's "Teachers can send requests on the form page" is
+ticked. Both are the center's own steps, in [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md),
+"The teacher form"; Setup says the Access step is needed, in plain words. The checks, the limits
 (3 a day from one address, 50 a day at a location) and the refusals are the record keeper's, as
 Salesforce's. A request is saved as made by "the teacher form", in the history too, and no admin can
 undo it (set it aside instead). Its day and the daily limits are counted on the location's clock.
@@ -83,7 +84,9 @@ Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and ho
 
 MSG statements about email, API (the AI connector), and everything Salesforce's own pages do.
 The teacher form has been tried only on this Mac (run-kvell-cloud-here), never on a real account:
-letting its two addresses past Access is written from Cloudflare's docs and not yet tried.
+letting `/form/` past Access is written from Cloudflare's docs and not yet tried. Making a new form link
+isn't kept in History here (FORM-27 on Salesforce keeps it): the record keeper keeps only changes to
+records, and the keys are kept beside them, not in them (D269).
 It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
 email addresses (Cloudflare's Zero Trust) hasn't been tried. Putting a newer Kvell over one already there has been done once (2026-12-20, the
 builders' own account) but not yet checked by anyone signing in. A center with no time zone set is read in UTC. Two admins
