@@ -181,14 +181,19 @@ export function hoursWords(minutes) {
 }
 
 /**
- * Minutes as hours in a spreadsheet: a number, to two places (7.5, 7.08).
+ * Minutes as a length of time in a spreadsheet: exact to the minute, shown as hours and minutes (7:05),
+ * so a column of them adds up to its total exactly. Kvell rounds nothing (LEAVE-501).
  * @param {number} minutes
+ * @returns {{ minutes: number }}
  */
-const asHours = (minutes) => Math.round((minutes / 60) * 100) / 100;
+const asTime = (minutes) => ({ minutes });
+
+/** LEAVE-501: what the spreadsheet says its times are. */
+export const TIMES_NOTE = 'Times are hours and minutes (7:05 is 7 hours 5 minutes), exact to the minute: Kvell rounds nothing, and each total is the sum of its days.';
 
 /**
- * LEAVE-501: the spreadsheet's rows: the Days sheet and the Totals sheet, hours as numbers, each saying
- * when it was pulled, since a later change to a past day changes its hours.
+ * LEAVE-501: the spreadsheet's rows: the Days sheet and the Totals sheet, times exact to the minute, each
+ * saying when it was pulled, since a later change to a past day changes its hours.
  * @param {Hours} hours
  * @param {string} pulled when it was pulled, as a person reads it
  * @param {string} [person] the center's word for a teacher
@@ -204,8 +209,9 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
         name: 'Days',
         columns: [col(person, 24), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost')],
         rows: [
-            ...hours.days.map((d) => [d.name, fullDate(d.date), asHours(d.worked), asHours(d.break), ...reasons.map((r) => asHours(d.timeOut[r] ?? 0)), asHours(d.usual), asHours(d.beyond), asHours(d.asNeeded), d.breakLost ? 'Yes' : '']),
+            ...hours.days.map((d) => [d.name, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), d.breakLost ? 'Yes' : '']),
             [],
+            [TIMES_NOTE],
             [note]
         ]
     };
@@ -213,9 +219,9 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
         name: 'Totals',
         columns: [col(person, 24), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost')],
         rows: [
-            ...hours.totals.map((t) => [t.name, asHours(t.worked), asHours(t.break), ...reasons.map((r) => asHours(t.timeOut[r] ?? 0)), asHours(t.beyond), asHours(t.asNeeded), t.days, t.breaksLost]),
+            ...hours.totals.map((t) => [t.name, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost]),
             [],
-            ['Hours, to two places.'],
+            [TIMES_NOTE],
             [note]
         ]
     };
@@ -223,7 +229,8 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
 }
 
 /**
- * LEAVE-501: the Days sheet as a .csv (the same rows, then when it was pulled).
+ * LEAVE-501: the Days sheet as a .csv, for a program to read: each time as whole minutes, exact (its
+ * heading says so), then when it was pulled.
  * @param {Hours} hours
  * @param {string} pulled
  * @param {string} [person]
@@ -231,12 +238,16 @@ export function hoursSheets(hours, pulled, person = 'Teacher') {
  */
 export function hoursCsv(hours, pulled, person) {
     const [days] = hoursSheets(hours, pulled, person);
+    // Every column but the person, the date and "Break lost" is a time.
+    const headers = days.columns.map((c, i) => (i >= 2 && i < days.columns.length - 1 ? `${c.header} (minutes)` : c.header));
     /** @type {(v: unknown) => string} */
     const cell = (v) => {
+        if (typeof v === 'object' && v !== null && 'minutes' in v) return String(v.minutes);
         const raw = String(v);
         // Text a spreadsheet could take for a formula starts with an apostrophe, so it stays text.
         const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
         return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
     };
-    return [days.columns.map((c) => c.header), ...days.rows].map((row) => row.map(cell).join(',')).join('\r\n');
+    const rows = days.rows.filter((row) => row[0] !== TIMES_NOTE);
+    return [headers, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }
