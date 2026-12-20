@@ -61,6 +61,14 @@ Paths here are relative to the kvell repo (or the worktree you are in).
 - The coverage rules live in `core/engine/rules` (Rust), built as WebAssembly into the static resource
   `core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part ships;
   screens ask them only through `core/screens/lwc/kvellRules`. Keep them free of any platform's code.
+- Engine work follows D229: the move to Rust kept behaviour equal (except the recorded deliberate
+  differences, `core/engine/rules/tests/deliberate.rs`); engine changes now make it idiomatic Rust: typed
+  domain inside (distinct ids, exact minutes, enums for states), JavaScript compatibility only at the
+  edges where data comes in and goes out, each custom foundation kept only with a written reason. Keep
+  the parity tests (the recorded cases in `core/engine/rules/cases/*.json`, run by
+  `core/engine/rules/tests/cases.rs`, and `core/engine/door/tests/saved*.json`), and add tests drawn from the
+  rules themselves and invariants, since two versions can agree on the same mistake. Measure before and
+  after any speed change.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
   who is allowed where and what actions can be taken, with the coverage rules (`docs/rules.md`)
   as its COVER part. Every statement in force needs a test that names its ID;
