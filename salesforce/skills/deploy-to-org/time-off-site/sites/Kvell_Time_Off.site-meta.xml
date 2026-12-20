@@ -21,6 +21,7 @@
     <indexPage>KvellTimeOff</indexPage>
     <masterLabel>Kvell Time Off</masterLabel>
     <referrerPolicyOriginWhenCrossOrigin>true</referrerPolicyOriginWhenCrossOrigin>
+    <robotsTxtPage>KvellRobots</robotsTxtPage>
     <siteAdmin>REPLACE_WITH_ADMIN_USERNAME</siteAdmin>
     <siteGuestRecordDefaultOwner>REPLACE_WITH_ADMIN_USERNAME</siteGuestRecordDefaultOwner>
     <siteType>Visualforce</siteType>

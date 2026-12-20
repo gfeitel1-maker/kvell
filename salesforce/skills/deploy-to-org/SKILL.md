@@ -39,7 +39,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
-4a. **Kvell's email address, once per org (D65).** The deploy creates the email service
+4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
    org setting, so a person makes it (the org's owner, or the center's Salesforce admin). An agent never does.
    Hand them these steps:
@@ -47,19 +47,35 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       type `Email Services` and click **Email Services**.
    2. Click **Kvell_Requests**. The page should show Apex Class `KvellRequestEmail`, Accept
       Attachments `None`, and Active ticked.
-   3. Near the bottom, under **Email Addresses**, click **New Email Address**.
-   4. Fill in: **Email Address** `kvell` (only the part before the @); **Active** ticked;
+   3. Near the bottom, under **Email Addresses**, click **New Email Address**. Each location gets its
+      own address, so do steps 3 to 5 once for each location that takes forwarded requests: mail is
+      taken only at the location whose address it came to, and only from an admin who can open that
+      location (ACCESS-50, LEAVE-76).
+   4. Fill in: **Email Address** a short name for the location, such as `maple` (only the part before
+      the @; Salesforce adds a long random part after it, which is what keeps the address secret); **Active** ticked;
       **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
       Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
       they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).
    5. Click **Save**. The page shows the full address, long and ending in `apex.salesforce.com`.
-      Give it to the admins, who may save it as a contact named "Kvell". Then type it into Kvell:
-      **Setup**, **The center**, **Kvell's email address** (until then that box reads "Not set up
-      yet.", D101).
-   6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
-      Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
+      Give it to that location's admins only, who may save it as a contact named "Kvell". Then type it
+      into Kvell, with that location open: **Setup**, **The center**, **Kvell's email address** (until
+      then that box reads "Not set up yet.", D101). Until it is typed there, mail to it is dropped:
+      Kvell takes mail only at an address exactly one location holds. Dropped mail gets no reply; each
+      is one line in Kvell's support log (Where: "Kvell email address"), saying whether no location or
+      two locations hold the address, and holding nothing of the message.
+   5b. *To replace a location's address* (it reached people it shouldn't, or spam arrives): on the
+      **Kvell_Requests** page, click **New Email Address** and make a new one as in step 4, type the new
+      address into that location's **Kvell's email address** in Kvell, tell its admins, then back on
+      **Kvell_Requests** click **Edit** on the old address, untick **Active** and **Save** (or delete
+      it). Mail to the old address then stops at once.
+   6. Mail from anyone who isn't an admin of that location gets no reply and is saved nowhere: it is
+      flagged in Kvell's support log as suspicious (Where: "Suspicious mail", with the sender's
+      address only, at most 20 lines an hour; ACCESS-51). No Kvell screen or tab shows the support log; whoever
+      looks after Kvell reads it. An admin's
+      own mail with no text, or too long, is answered by a reply from Salesforce, sent only if
+      **Setup > Deliverability** has Access level **All email**.
    7. Only if the center will let teachers email requests (Kvell's **Setup**, **The center**, "Teachers
       may also email time-off requests here", LEAVE-82): give Kvell a shared address to reply from, so
       no admin's own name or address reaches whoever wrote. Without one, Kvell saves teachers' mail
@@ -111,18 +127,37 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    3. *The org's owner: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
       Default Owner** should be your own name. (A request belongs to its location, which the guest
       can't open, so the guest can't read one back.)
-   4. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
-      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
-      locations, each has its own link: that address with `?location=` and the location's Salesforce
-      id after it (FORM-22); without it the form is for the first location. Share it
-      with staff only.
-   5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
+   4. *The org's owner: give each location its private link (D241, FORM-25).* Without one, the form
+      reaches no location. In Setup, type **Custom Settings** in Quick Find and open it. On the line
+      **Kvell Form Link** click **Manage**, then **New**:
+      - **Name**: the location's name (only for you to tell the lines apart).
+      - **Location**: the location's Salesforce id: open the location's record (in the App Launcher,
+        search **Kvell Centers**, open it) and copy the 15 or 18 letters and digits after
+        `/Kvell_Center__c/` in the browser's address bar.
+      - **Key**: a long random secret, at least 32 letters and digits (`-` and `_` allowed too). Use
+        your password manager's generator at 64 characters with no symbols, or, on a Mac, run
+        `openssl rand -hex 32` in Terminal and copy what it prints. Never reuse one, never put it in a
+        file or a ticket.
+      Click **Save**. One line for each location that takes the form. The keys are readable only in
+      Setup: no permission set grants them, so the site's guest can't read them.
+   5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`), with `?key=`
+      and that location's key after it, for example `https://<site address>/timeoff?key=<the key>`. Share it
+      with that location's staff only. Without a key, or with a wrong one, the address shows an empty page, and search engines are asked not to list it (its robots.txt says so too).
+   6. *To replace a link* (it went further than staff, or someone left): in step 4's **Manage** list click
+      **Edit** on that location's line, type a new **Key**, **Save**, and give staff the new link. The old
+      link stops at once.
+      Once Kvell's Setup shows the form link (D245), an admin who can open the location can replace it
+      there instead (FORM-27); it makes the key itself.
+   7. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
       `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off
       should show a new request marked as from the teacher form, with no teacher matched.
-   6. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
+      Then open the same address without `?key=`: it should show an empty page, not the form, with no redirect.
+   8. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
    Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
-   opened the form through an active site, so step 5 is its first real test. Report what it showed.
+   opened the form through an active site, so step 7 is its first real test. Report what it showed,
+   including what the address without `?key=` answers (an empty page, with no redirect, is expected).
 
 8. **An org that already has Kvell** may need one of these first, once. A new org needs neither: steps
    1 to 5 are all.

@@ -156,6 +156,19 @@ public without sharing class KvellAccess {
         return new Map<Id, User>([SELECT Id FROM User WHERE Id IN :people AND Email = :email WITH SYSTEM_MODE]).keySet();
     }
 
+    /** Every holder by their email address (lower case), whoever asks: for code alone, never a screen. One read for many addresses. */
+    public static Map<String, Set<Id>> holdersByEmail(String setName) {
+        Map<String, Set<Id>> byEmail = new Map<String, Set<Id>>();
+        Set<Id> people = holders(setName);
+        for (User u : [SELECT Id, Email FROM User WHERE Id IN :people WITH SYSTEM_MODE]) {
+            if (String.isBlank(u.Email)) continue;
+            String key = u.Email.trim().toLowerCase();
+            if (!byEmail.containsKey(key)) byEmail.put(key, new Set<Id>());
+            byEmail.get(key).add(u.Id);
+        }
+        return byEmail;
+    }
+
     /** What Salesforce itself says, whatever the reason (a share made in Salesforce, a role, a wider permission). */
     private static Boolean canOpen(Id person, Id location) {
         List<UserRecordAccess> found = [SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :person AND RecordId = :location WITH SYSTEM_MODE];

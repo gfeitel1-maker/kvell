@@ -14,6 +14,7 @@ if (key()) {
 } else {
     const p = document.createElement('p');
     p.id = 'closed';
+    p.className = 'page-note';
     p.textContent = 'This page has been closed. Open Kvell from its own icon to go on.';
     root.appendChild(p);
 }

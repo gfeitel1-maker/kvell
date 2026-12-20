@@ -1,6 +1,6 @@
 /**
  * Every example center (D95), by the key the preview's ?center= and the org loader take. All are
- * invented and all are on the same demo Monday. "demo" is the default and is unchanged.
+ * invented and all are built around the day they are given (the shown day, D255; DEMO_DATE in tests). "demo" is the default and is unchanged.
  */
 import { demoCenter, DEMO_DATE } from '../syntheticCenter.js';
 import { smallExampleCenter } from './small.js';
@@ -14,7 +14,7 @@ export const DEFAULT_CENTER = 'demo';
 
 /** key: { label (for the picker), build(day) }. */
 export const EXAMPLE_CENTERS = Object.freeze({
-    demo: { label: 'Demo center', build: () => demoCenter() },
+    demo: { label: 'Demo center', build: (day) => demoCenter(day) },
     small: { label: 'Small center', build: smallExampleCenter },
     split: { label: 'Split shifts', build: splitExampleCenter },
     large: { label: 'Large center', build: largeExampleCenter },
