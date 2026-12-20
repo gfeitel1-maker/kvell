@@ -201,6 +201,17 @@ describe('ROOMS-702 dragging', () => {
         pointer('pointerup', ben(), { x: 250, y: 900 });
         await flush();
         expect($(el, '.move-ask')).toBeNull();
+        // The pointer is held only once a press becomes a drag: held from the press, a browser sends the click
+        // to the card, not the name pressed, and the name opens nothing (ROOMS-712).
+        const held = jest.fn();
+        ben().setPointerCapture = held;
+        pointer('pointerdown', ben(), { x: 250, y: 200 });
+        pointer('pointermove', ben(), { x: 252, y: 201 });
+        expect(held).not.toHaveBeenCalled();
+        pointer('pointermove', ben(), { x: 250, y: 900 });
+        expect(held).toHaveBeenCalledWith(1);
+        pointer('pointerup', ben(), { x: 250, y: 900 });
+        await flush();
         // The click that ends a drag opens nothing.
         const opened = jest.fn();
         el.addEventListener('openteacher', opened);

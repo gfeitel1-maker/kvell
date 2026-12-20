@@ -633,7 +633,8 @@ export default class KvellUsualRooms extends LightningElement {
         const card = event.currentTarget;
         const at = card.getBoundingClientRect();
         this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0 };
-        card.setPointerCapture?.(event.pointerId);
+        // The pointer is held only once the press becomes a drag (moveCard): held from the press, the browser sends
+        // the click to the card rather than the name pressed, and a teacher's name never opens their card (ROOMS-712).
     }
 
     /** @param {PointerEvent & { currentTarget: HTMLElement }} event */
@@ -644,6 +645,7 @@ export default class KvellUsualRooms extends LightningElement {
         event.preventDefault();
         if (!drag.moved) {
             drag.moved = true;
+            event.currentTarget.setPointerCapture?.(event.pointerId);
             this.lifted = drag.key;
             const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
             ghost.classList.add('card_ghost');
