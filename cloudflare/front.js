@@ -19,6 +19,21 @@ const HEADERS = {
     'X-Robots-Tag': 'noindex, nofollow'
 };
 
+/** CLOUD-10: set on every answer the Worker gives, whoever made it (the front, the form or the place). */
+export const ALWAYS = {
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff'
+};
+
+/**
+ * CLOUD-9: one line in the Worker's log for each refusal, with only the reason and the path: never an
+ * email, an address, a token or a query. A form's path is cut at /form, so no key, right or guessed, is kept.
+ */
+export function logRefusal(reason, pathname) {
+    const path = pathname.startsWith('/form/') ? '/form/…' : pathname;
+    console.warn(`Kvell refused (403): ${reason} at ${path}`);
+}
+
 const SIGN_IN = 'Sign in to Kvell to go on. If you did, ask whoever looks after your Kvell to let you in.';
 
 function reply(status, type, body) {
@@ -155,50 +170,62 @@ async function sendForm(request, env) {
 }
 
 export const front = {
-    async fetch(request, env, ctx, { signIn = whoIs } = {}) {
-        const url = new URL(request.url);
-        // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
-        if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
-        // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
-        // never read. Without the key they are answered as any address that isn't Kvell's, below.
-        const form = await formAddress(url.pathname, env);
-        if (form === 'page') {
-            return request.method === 'GET' ? formPage(url, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
-        }
-        if (form === 'send') {
-            return request.method === 'POST' ? sendForm(request, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
-        }
-        const signed = await signIn(request, env);
-        if (!signed) return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
-        const person = await personOf(signed.email);
-
-        if (request.method === 'GET' && url.pathname === '/') {
-            const page = await (await env.ASSETS.fetch(new Request(new URL('/index.html', url)))).text();
-            return reply(200, 'text/html; charset=utf-8', page.replace('<!--KVELL-->', `<script>window.KVELL_ME = ${JSON.stringify(person.id)};</script>`));
-        }
-        if (request.method === 'GET' && url.pathname === '/app.js') {
-            const app = await env.ASSETS.fetch(new Request(new URL('/app.js', url)));
-            return reply(app.status, 'text/javascript; charset=utf-8', app.body);
-        }
-        if (request.method === 'GET' && url.pathname === '/kvellRules.wasm') {
-            const rules = await env.ASSETS.fetch(new Request(new URL('/kvellRules.wasm', url)));
-            return reply(rules.status, 'application/wasm', rules.body);
-        }
-        // The browser's tab shows Kvell's mark (D173).
-        const icon = { '/kvell-mark.svg': ['/kvell-mark.svg', 'image/svg+xml'], '/favicon.ico': ['/kvell.ico', 'image/x-icon'] }[url.pathname];
-        if (request.method === 'GET' && icon) {
-            const file = await env.ASSETS.fetch(new Request(new URL(icon[0], url)));
-            return reply(file.status, icon[1], file.body);
-        }
-        const call = /^\/apex\/([A-Za-z]+\.[A-Za-z]+)$/.exec(url.pathname);
-        if (request.method !== 'POST' || !call) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
-        // CLOUD-1: only Kvell's own page calls: another site's page can't send this header to this address.
-        if (request.headers.get('X-Kvell') !== '1' || (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin)) {
-            return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
-        }
-        const body = await request.arrayBuffer();
-        if (body.byteLength > LIMIT) return reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
-        const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
-        return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body });
+    async fetch(request, env, ctx, options) {
+        const answer = await answerOf(request, env, ctx, options);
+        // CLOUD-10: the answer's own headers may be fixed (the place's), so it is copied before they are set.
+        const sure = new Response(answer.body, answer);
+        for (const [name, value] of Object.entries(ALWAYS)) sure.headers.set(name, value);
+        return sure;
     }
 };
+
+async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
+    const url = new URL(request.url);
+    // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
+    if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
+    // CLOUD-550, CLOUD-551: the form's two addresses, with the center's key, before any sign-in, which they
+    // never read. Without the key they are answered as any address that isn't Kvell's, below.
+    const form = await formAddress(url.pathname, env);
+    if (form === 'page') {
+        return request.method === 'GET' ? formPage(url, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
+    }
+    if (form === 'send') {
+        return request.method === 'POST' ? sendForm(request, env) : reply(405, 'text/plain; charset=utf-8', 'Not here.');
+    }
+    const signed = await signIn(request, env);
+    if (!signed) {
+        logRefusal('not signed in', url.pathname);
+        return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
+    }
+    const person = await personOf(signed.email);
+
+    if (request.method === 'GET' && url.pathname === '/') {
+        const page = await (await env.ASSETS.fetch(new Request(new URL('/index.html', url)))).text();
+        return reply(200, 'text/html; charset=utf-8', page.replace('<!--KVELL-->', `<script>window.KVELL_ME = ${JSON.stringify(person.id)};</script>`));
+    }
+    if (request.method === 'GET' && url.pathname === '/app.js') {
+        const app = await env.ASSETS.fetch(new Request(new URL('/app.js', url)));
+        return reply(app.status, 'text/javascript; charset=utf-8', app.body);
+    }
+    if (request.method === 'GET' && url.pathname === '/kvellRules.wasm') {
+        const rules = await env.ASSETS.fetch(new Request(new URL('/kvellRules.wasm', url)));
+        return reply(rules.status, 'application/wasm', rules.body);
+    }
+    // The browser's tab shows Kvell's mark (D173).
+    const icon = { '/kvell-mark.svg': ['/kvell-mark.svg', 'image/svg+xml'], '/favicon.ico': ['/kvell.ico', 'image/x-icon'] }[url.pathname];
+    if (request.method === 'GET' && icon) {
+        const file = await env.ASSETS.fetch(new Request(new URL(icon[0], url)));
+        return reply(file.status, icon[1], file.body);
+    }
+    const call = /^\/apex\/([A-Za-z]+\.[A-Za-z]+)$/.exec(url.pathname);
+    if (request.method !== 'POST' || !call) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
+    // CLOUD-1: only Kvell's own page calls: another site's page can't send this header to this address.
+    if (request.headers.get('X-Kvell') !== '1' || (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin)) {
+        logRefusal('not from Kvell\'s own page', url.pathname);
+        return reply(403, 'text/plain; charset=utf-8', SIGN_IN);
+    }
+    const body = await request.arrayBuffer();
+    if (body.byteLength > LIMIT) return reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
+    const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
+    return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body });
+}

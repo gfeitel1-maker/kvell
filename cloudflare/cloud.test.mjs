@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { front, personOf, formKeyMatches } from './front.js';
+import { front, personOf, formKeyMatches, ALWAYS } from './front.js';
 import { Place, deliverCloud, NO_EMAIL, overseersOf, FORM_LINK_HERE } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
@@ -751,4 +751,43 @@ test('CLOUD-550 FORM-9 FORM-10 on Cloudflare at most 3 a day from one address an
     for (let i = 0; i < 47; i++) assert.equal((await outcome(k, asked({ email: `someone.${i}@example.org` }))).outcome, 'sent');
     assert.deepEqual(await outcome(k, asked({ email: 'one.more@example.org' })), { outcome: 'full', errors: {}, message: null });
     assert.equal(requests(k).length, 50);
+});
+
+test('CLOUD-9 each refusal writes one line with its reason and path only: no email, address, token or query', async () => {
+    const k = kvell();
+    const lines = [];
+    const warn = console.warn;
+    console.warn = (...args) => lines.push(args.join(' '));
+    try {
+        await k.request('/?token=madeUpToken123');
+        await k.call(DANA, 'KvellController.changesSince', { since: null }, { 'X-Forwarded-For': '203.0.113.9' });
+        await k.request('/form/aGuessedKeyThatIsNotTheCentersOwn_0000');
+        await k.request('/', { as: DANA }); // let in: nothing written
+    } finally {
+        console.warn = warn;
+    }
+    assert.deepEqual(lines, [
+        'Kvell refused (403): not signed in at /',
+        "Kvell refused (403): not from Kvell's own page at /apex/KvellController.changesSince",
+        'Kvell refused (403): not signed in at /form/…'
+    ]);
+    for (const line of lines) for (const secret of [DANA, 'madeUpToken', '203.0.113.9', 'aGuessedKey', '?']) assert.ok(!line.includes(secret), line);
+});
+
+test('CLOUD-10 every answer carries HSTS and nosniff: refusals, pages, the form, robots.txt and the place\'s own', async () => {
+    const k = kvell();
+    const answers = [
+        await k.request('/'),
+        await k.request('/', { as: DANA }),
+        await k.request('/nowhere', { as: DANA }),
+        await k.request('/robots.txt'),
+        await k.request(FORM),
+        await k.request(`${FORM}/send`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } }),
+        await k.request('/apex/KvellController.changesSince', { as: DANA, method: 'POST', body: JSON.stringify({ since: null }), headers: { 'X-Kvell': '1' } })
+    ];
+    assert.deepEqual(ALWAYS, { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains', 'X-Content-Type-Options': 'nosniff' });
+    for (const a of answers) {
+        assert.equal(a.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+        assert.equal(a.headers.get('x-content-type-options'), 'nosniff');
+    }
 });
