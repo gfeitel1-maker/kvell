@@ -208,22 +208,38 @@ try {
             } catch (e) {
                 throw new Error(`${where}: ${e.message}`, { cause: e });
             }
-            // What scrolls: a panel open over the page that scrolls by itself, or else the page.
+            // What scrolls: a panel open over the page that scrolls by itself; else an open window (a pop-up over the
+            // page) whose content doesn't fit in its own frame, which scrolls inside itself, so its own end is
+            // pictured, not the page behind it; else the page.
             await js(`blurAll(); window.scrollTo(0, 0); await wait(300);
-                const panel = deep(document, '.kv-panel-open').find((p) => p.scrollHeight > p.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(p).overflowY));
-                window.__scroller = panel ? (y) => { panel.scrollTop = y; } : (y) => window.scrollTo(0, y);
-                window.__room = panel ? panel.scrollHeight - panel.clientHeight : document.documentElement.scrollHeight - innerHeight;`);
+                const scrolls = (e) => e.scrollHeight > e.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(e).overflowY);
+                const roomOf = (e) => e.scrollHeight - e.clientHeight;
+                const panel = deep(document, '.kv-panel-open').find(scrolls);
+                const inWindow = panel ? null : deep(document, '[aria-modal=true]').flatMap((d) => [d, ...deep(d, '*')]).filter(scrolls).sort((a, b) => roomOf(b) - roomOf(a))[0];
+                const box = panel ?? inWindow;
+                window.__scroller = box ? (y) => { box.scrollTop = y; } : (y) => window.scrollTo(0, y);
+                window.__reached = box ? () => box.scrollTop : () => window.scrollY;
+                window.__room = box ? roomOf(box) : document.documentElement.scrollHeight - innerHeight;`);
             const room = await js(`return window.__room;`);
             const top = size.phone && screen.phoneTop ? Math.min(room, await js(screen.phoneTop)) : 0;
             // Short: the top only. Longer than the window by any of it (past a few pixels of rounding): its top and
-            // bottom, so nothing at a page's end goes unpictured; very long: its middle too.
-            const at = [['top', top]];
-            if (room - top > size.height * 1.5) at.push(['middle', Math.round((top + room) / 2)]);
-            if (room - top > 4) at.push(['bottom', room]);
-            for (const [place, y] of at) {
-                const name = `${size.key}-${screen.name}${at.length > 1 ? `-${place}` : ''}`;
-                await js(`window.__scroller(${y}); await wait(300);`);
+            // bottom, so nothing at a page's end goes unpictured; very long: its middle too. Each is taken where the
+            // scroll actually reached; one that reached where another already did, or that shows exactly what
+            // another shows (a page whose content stays put while it scrolls), is not taken twice.
+            const wanted = [['top', top]];
+            if (room - top > size.height * 1.5) wanted.push(['middle', Math.round((top + room) / 2)]);
+            if (room - top > 4) wanted.push(['bottom', room]);
+            const shots = [];
+            for (const [place, y] of wanted) {
+                const reached = await js(`window.__scroller(${y}); await wait(300); return Math.round(window.__reached());`);
+                if (shots.some((s) => Math.abs(s.reached - reached) <= 1)) continue;
                 const png = await still(send);
+                const pixels = PNG.sync.read(png).data;
+                if (shots.some((s) => s.pixels.equals(pixels))) continue;
+                shots.push({ place, reached, png, pixels });
+            }
+            for (const { place, png } of shots) {
+                const name = `${size.key}-${screen.name}${shots.length > 1 ? `-${place}` : ''}`;
                 writeFileSync(join(outDir, 'current', `${name}.png`), png);
                 taken.push(name);
                 const why = compare(name, png);

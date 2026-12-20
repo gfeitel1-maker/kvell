@@ -14,6 +14,7 @@ await bundle.close();
 // Read whole, comments too, so nothing can hide in what looks like one.
 const code = output.find((o) => o.type === 'chunk').code;
 const page = fs.readFileSync(here('index.html'), 'utf8');
+const previewPage = fs.readFileSync(here('../../core/preview/index.html'), 'utf8');
 const headers = fs.readFileSync(here('_headers'), 'utf8');
 const wrangler = JSON.parse(fs.readFileSync(here('wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 
@@ -64,7 +65,10 @@ test('CLOUD-582 the trial site has none of the preview\'s tools for builders, an
     // What stays: the picker of example centers.
     assert.ok(code.includes("'Example center'"));
     // The title says it is a preview, and nothing else on the page describes it: the header holds the title alone.
-    assert.match(page, /<title>Kvell Preview<\/title>/);
+    assert.match(page, /<title>Kvell \(preview\)<\/title>/);
+    // The preview it is built from has the same title (D228).
+    assert.match(previewPage, /<title>Kvell \(preview\)<\/title>/);
+    assert.match(previewPage, /<header>\s*<h1>Kvell \(preview\)<\/h1>\s*<\/header>/);
     assert.match(page, /<header>\s*<h1>Kvell \(preview\)<\/h1>\s*<\/header>/);
-    assert.doesNotMatch(page.replace(/<title>Kvell Preview<\/title>|<h1>Kvell \(preview\)<\/h1>/g, ''), /preview|trial|made.up|invented|synthetic|salesforce|reload/i);
+    assert.doesNotMatch(page.replace(/<title>Kvell \(preview\)<\/title>|<h1>Kvell \(preview\)<\/h1>/g, ''), /preview|trial|made.up|invented|synthetic|salesforce|reload/i);
 });
