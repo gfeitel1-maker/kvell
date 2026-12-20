@@ -66,7 +66,7 @@ function timeOf(v) {
  * change made while setting up so (MSG-60).
  *
  * Inputs: `data`, `today`, `saved` (the answer to a change sent with a token), `locations`, `location`.
- * Events: `save` { change } (with its token); `openfile` (Setup's Back up or move, FILE-9);
+ * Events: `save` { change } (with its token); `openfile` (Setup's History, holding Back up or move, FILE-9, D262);
  * `location` { id } (another location, with several); `finished` once setting up is saved as finished.
  */
 export default class KvellFirstSetup extends LightningElement {

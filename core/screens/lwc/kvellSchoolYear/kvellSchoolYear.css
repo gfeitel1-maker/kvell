@@ -198,6 +198,18 @@ button.day.kv-selected {
     white-space: nowrap;
 }
 
+/* SETUP-40 (D264): a special day's date is the house link opening its day, its words beside it on the
+   link's baseline and wrapping under themselves, so a tall touch target never spreads their lines apart. */
+.note_link {
+    display: flex;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+}
+
+.note_link .note-date {
+    flex: none;
+}
+
 .note-text {
     color: var(--kv-muted);
 }

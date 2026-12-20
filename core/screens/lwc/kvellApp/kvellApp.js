@@ -1884,7 +1884,7 @@ export default class KvellApp extends LightningElement {
 
     // ---------- the first setup (D190, SETUP-170 to SETUP-180) ----------
 
-    setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, until another screen is asked for
+    setupAside = false; // "Open a Kvell file" from the box: Setup's History, holding Back up or move (D262), shows instead, until another screen is asked for
     wasSettingUp = false; // the first setup was drawn last time: its end opens Coverage
 
     /**
@@ -1897,10 +1897,10 @@ export default class KvellApp extends LightningElement {
         return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }
 
-    /** The box's "Open a Kvell file": Setup's Back up or move (FILE-9). */
+    /** The box's "Open a Kvell file": Setup's History, which holds Back up or move (FILE-9, D262). */
     openKvellFile() {
         this.setupAside = true;
-        this.show({ screen: 'setup', startSection: 'file' });
+        this.show({ screen: 'setup', startSection: 'history' });
     }
 
     /** Setting up finished, said by the first setup: its Coverage card opens Coverage (SETUP-180); later openings are on Today (SHOW-638). */

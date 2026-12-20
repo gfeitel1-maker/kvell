@@ -78,7 +78,7 @@ Access works; that is the center's to decide (above).
 10. **Sign the local tool out.** `npx wrangler logout`, so the builder's computer keeps no way into
     the center's account.
 11. **Hand over:** the address, the commit, who Access lets in and where to change it (step 6's
-    screen), who oversees (step 7), how to back up (Setup, "Back up or move"), and what
+    screen), who oversees (step 7), how to back up (Setup, History, "Back up or move"), and what
     [this part's sheet](../README.md) says doesn't work here yet.
 
 ## The teacher form (only when the center asks for it)

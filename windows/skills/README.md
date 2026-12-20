@@ -37,7 +37,7 @@ requests don't come in, and there is no form online.
 
 ## Backups, and leaving
 
-Nothing is kept anywhere else. Setup's "Back up or move" saves and opens a Kvell file as everywhere
+Nothing is kept anywhere else. Setup's History, "Back up or move", saves and opens a Kvell file as everywhere
 (FILE-1 to FILE-10); that is the backup to keep. Copying the folder while Kvell is closed is one too.
 
 ## What doesn't work here
