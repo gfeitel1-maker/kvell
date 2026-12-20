@@ -48,7 +48,7 @@ function keptWords(n) {
  * `needdata` { date } when the first day a move applies is outside the records held (ROOMS-707).
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ key: string, pointerId: number, x: number, y: number, height: number, moved: boolean, ghost: HTMLElement | null, over: string | null, edge: number, frame: number }} Drag
+ * @typedef {{ key: string, pointerId: number, x: number, y: number, height: number, moved: boolean, ghost: HTMLElement | null, over: string | null, edge: number, frame: number, card: HTMLElement }} Drag
  * @typedef {{ key: string, to: Id | null | undefined, from: DateText | '', days: number[], keyboard: boolean, error: string }} Ask the move's question; `days` the day marks filled
  * @typedef {{ token: string, key: string, to: Id | null, done: string, kept: number }} Pending
  */
@@ -623,8 +623,16 @@ export default class KvellUsualRooms extends LightningElement {
 
     // ---------- dragging (ROOMS-702) ----------
 
-    /** @param {PointerEvent & { currentTarget: HTMLElement }} event */
+    /**
+     * A card pressed. The press is followed wherever the pointer goes, on the window, until it is let go or
+     * taken back, so a press that leaves the card at once still ends (ROOMS-702). The pointer is held only
+     * once the press becomes a drag (moveCard): held from the press, the browser sends the click to the card
+     * rather than the name pressed, and a teacher's name never opens their card (ROOMS-712).
+     * @param {PointerEvent & { currentTarget: HTMLElement }} event
+     */
     pressCard(event) {
+        // A press never left unfinished: one still going ends before another starts.
+        this.endDrag();
         if (event.button !== 0 && event.pointerType === 'mouse') return;
         if (this.pending || this.ask) return;
         // The Move to… button is pressed, not dragged.
@@ -632,12 +640,18 @@ export default class KvellUsualRooms extends LightningElement {
         this.dragged = false;
         const card = event.currentTarget;
         const at = card.getBoundingClientRect();
-        this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0 };
-        // The pointer is held only once the press becomes a drag (moveCard): held from the press, the browser sends
-        // the click to the card rather than the name pressed, and a teacher's name never opens their card (ROOMS-712).
+        this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0, card };
+        window.addEventListener('pointermove', this.onPointerMove);
+        window.addEventListener('pointerup', this.onPointerUp);
+        window.addEventListener('pointercancel', this.onPointerCancel);
     }
 
-    /** @param {PointerEvent & { currentTarget: HTMLElement }} event */
+    /** The window's pointer events, while a card is pressed (pressCard, endDrag). */
+    onPointerMove = (/** @type {PointerEvent} */ event) => this.moveCard(event);
+    onPointerUp = (/** @type {PointerEvent} */ event) => this.releaseCard(event);
+    onPointerCancel = (/** @type {PointerEvent} */ event) => this.cancelCard(event);
+
+    /** @param {PointerEvent} event */
     moveCard(event) {
         const drag = this.drag;
         if (!drag || event.pointerId !== drag.pointerId) return;
@@ -645,12 +659,12 @@ export default class KvellUsualRooms extends LightningElement {
         event.preventDefault();
         if (!drag.moved) {
             drag.moved = true;
-            event.currentTarget.setPointerCapture?.(event.pointerId);
+            drag.card.setPointerCapture?.(event.pointerId);
             this.lifted = drag.key;
-            const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
+            const ghost = /** @type {HTMLElement} */ (drag.card.cloneNode(true));
             ghost.classList.add('card_ghost');
             ghost.setAttribute('aria-hidden', 'true');
-            ghost.style.width = `${event.currentTarget.getBoundingClientRect().width}px`;
+            ghost.style.width = `${drag.card.getBoundingClientRect().width}px`;
             /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
@@ -721,9 +735,13 @@ export default class KvellUsualRooms extends LightningElement {
         if (over !== null) this.startAsk(drag.key, over === NOT_PLACED ? null : over);
     }
 
-    /** The browser took the pointer back (a scroll, a system gesture): nothing moves. */
-    cancelCard() {
-        if (this.drag?.moved) this.dragged = true;
+    /**
+     * The browser took the pointer back (a scroll, a system gesture): nothing moves.
+     * @param {PointerEvent} event
+     */
+    cancelCard(event) {
+        if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+        if (this.drag.moved) this.dragged = true;
         this.endDrag();
     }
 
@@ -735,6 +753,9 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     endDrag() {
+        window.removeEventListener('pointermove', this.onPointerMove);
+        window.removeEventListener('pointerup', this.onPointerUp);
+        window.removeEventListener('pointercancel', this.onPointerCancel);
         if (this.drag?.frame) cancelAnimationFrame(this.drag.frame);
         this.drag?.ghost?.remove();
         this.drag = null;

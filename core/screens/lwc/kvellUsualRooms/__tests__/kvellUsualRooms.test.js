@@ -39,7 +39,8 @@ const names = (el, id) => [...column(el, id).querySelectorAll('.card-name')].map
 const cardIn = (el, id, name) => [...column(el, id).querySelectorAll('li.card')].find((c) => c.querySelector('.card-name').textContent === name);
 
 function pointer(type, target, { x, y, id = 1, kind = 'mouse' }) {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+    // As a browser's pointer events, composed: they reach the window, where a pressed card is followed (pressCard).
+    const event = new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y, button: 0 });
     Object.assign(event, { pointerId: id, pointerType: kind });
     target.dispatchEvent(event);
 }
@@ -536,6 +537,54 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board-title')]);
         // Never opened from here, a teacher's first card.
         expect(el.cardName('t-dov')).toBe(cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name'));
+    });
+
+    test('ROOMS-712 a mouse click on a name opens the teacher\'s card: the press holds no pointer, so the browser sends the click to the name, not the card', async () => {
+        const el = render();
+        const opened = jest.fn();
+        el.addEventListener('openteacher', opened);
+        await flush();
+        layOut(el);
+        const card = cardIn(el, 'r-tod', 'Ana Example');
+        const name = card.querySelector('.card-name');
+        let held = false;
+        card.setPointerCapture = () => {
+            held = true;
+        };
+        pointer('pointerdown', name, { x: 250, y: 200 });
+        pointer('pointerup', name, { x: 250, y: 200 });
+        // As a browser does: a click goes to the element holding the pointer, when one does.
+        (held ? card : name).click();
+        await flush();
+        expect([held, opened.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ teacherId: 't-ana' }]]);
+    });
+
+    test('ROOMS-702 a press that leaves its card at once and is let go elsewhere ends there: no copy left following the pointer, no move asked', async () => {
+        const el = render();
+        await flush();
+        layOut(el);
+        const ana = () => cardIn(el, 'r-tod', 'Ana Example');
+        // The first move is already off the card, below the board; it is let go there, on the page.
+        pointer('pointerdown', ana(), { x: 250, y: 200 });
+        pointer('pointermove', document.body, { x: 250, y: 900 });
+        await flush();
+        pointer('pointerup', document.body, { x: 250, y: 900 });
+        await flush();
+        expect([$(el, '.card_ghost'), $(el, '.move-ask')]).toEqual([null, null]);
+        // Hovering a card afterwards, no button held, drags nothing.
+        pointer('pointermove', ana(), { x: 450, y: 300 });
+        await flush();
+        expect([$(el, '.card_ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
+        // A second press while one is somehow still held ends the first: one copy at most.
+        pointer('pointerdown', ana(), { x: 250, y: 200 });
+        pointer('pointermove', ana(), { x: 250, y: 900 });
+        pointer('pointerdown', cardIn(el, 'r-pre', 'Dov Test'), { x: 450, y: 200, id: 2 });
+        pointer('pointermove', document.body, { x: 450, y: 900, id: 2 });
+        await flush();
+        expect(all(el, '.card_ghost').length).toBe(1);
+        pointer('pointerup', document.body, { x: 450, y: 900, id: 2 });
+        await flush();
+        expect([all(el, '.card_ghost').length, $(el, '.move-ask')]).toEqual([0, null]);
     });
 
     test('ROOMS-712 ROOMS-713 records redrawing the opener\'s card under another key (a block changed from a later day): cardName still finds that teacher\'s card there, else their first', async () => {
