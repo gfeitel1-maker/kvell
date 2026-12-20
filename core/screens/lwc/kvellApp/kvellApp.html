@@ -38,6 +38,8 @@
             </header>
             <!-- The screen under the title row: its first card lines up with the top of the list of screens beside it. -->
             <div class="screen">
+            <!-- D248, PRINT-5: on paper only, what the page is: the screen's name and its date. -->
+            <p class="print-title" data-print-title>{printTitle}</p>
             <template lwc:if={showToolbar}>
                 <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->
@@ -47,8 +49,8 @@
                     <!-- D200: on Coverage's Day view, after Undo: what the saved line doesn't say, and the ways on (U12). -->
                     <span lwc:if={isRoomsView} class="day-ways">
                         <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
                     </span>
                 </div>
             </template>
@@ -96,8 +98,8 @@
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
                     <span lwc:if={isRoomsView} slot="ways" class="day-ways">
                         <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
+                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
                     </span>
                     <div lwc:if={isDay} slot="start" class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
                         <button role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
@@ -160,12 +162,12 @@
                  under the title row or, wider than 900px, under the top bar. -->
             <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
             <div lwc:if={showHomeToSend} class="home-ways">
-                <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
             <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
             <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
+                <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} onprintplan={homePrinting} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,
                      the date between its arrows, the search; the board takes the full width under it. -->
                 <div lwc:if={isDay} class="coverage-page">

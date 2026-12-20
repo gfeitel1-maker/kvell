@@ -240,3 +240,19 @@
     visibility: hidden;
 }
 
+
+/*
+ * D248: paper has no hover, so a month's day is never cut short there: its cell grows to every fact, each written
+ * out whole, and a week's cells grow together (PRINT-2).
+ */
+@media print {
+    .cell {
+        height: auto;
+        min-height: var(--kv-day-height);
+        overflow: visible;
+    }
+
+    .cell-fact {
+        white-space: normal;
+    }
+}

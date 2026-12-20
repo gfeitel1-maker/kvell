@@ -110,7 +110,16 @@ export default class KvellHome extends LightningElement {
     focusedRoom = null; // SHOW-70: the room short that has focus, so focus can go to the row's title if it stops being short
     afterPrint = () => {
         this.printing = false;
+        this.tellPrinting(false);
     };
+
+    /**
+     * D248, PRINT-5: the frame is told while the plan is drawn to print, so its own line heading a printed screen stays off it.
+     * @param {boolean} on
+     */
+    tellPrinting(on) {
+        this.dispatchEvent(new CustomEvent('printplan', { detail: { on } }));
+    }
 
     @api
     get data() {
@@ -451,7 +460,7 @@ export default class KvellHome extends LightningElement {
     }
 
     get homeClass() {
-        return `home kv-enter${this.phone ? ' home_phone' : ''}`;
+        return `home kv-enter${this.phone ? ' home_phone' : ''}${this.printing ? ' home_printing' : ''}`;
     }
 
     /**
@@ -733,6 +742,7 @@ export default class KvellHome extends LightningElement {
         }
         this.printing = true;
         this.toPrint = true;
+        this.tellPrinting(true);
     }
 
     renderedCallback() {

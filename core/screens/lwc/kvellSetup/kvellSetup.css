@@ -43,6 +43,13 @@
     padding: 0;
 }
 
+/* PRINT-1 (D248, D262): Back up or move only works on a screen, so History prints its day's changes alone. */
+@media print {
+    .backup {
+        display: none;
+    }
+}
+
 .summary,
 .intro {
     margin: 0;

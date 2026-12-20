@@ -187,6 +187,11 @@ describe('setup', () => {
         expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ do: 'save', id: 'x' }]);
     });
 
+    test('PRINT-1 D262 on paper History prints its day\'s changes alone, Back up or move (only buttons and a screen\'s tools) left off', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
+        expect(css.replace(/\s+/g, ' ')).toContain('@media print { .backup { display: none; } }');
+    });
+
     test('SETUP-1 with nothing set yet: no center, no words, no reasons', async () => {
         const el = render({ rooms: [] });
         await flush();
@@ -1058,7 +1063,8 @@ describe('setup after the round 2 review', () => {
         // The shared layout and side panel (kv-split, kv-side, kv-panel), never a copy of its own.
         expect(html).toMatch(/<div lwc:if=\{hasPanel\} class="kv-side">\s*<aside class="side kv-panel kv-panel-open"/);
         expect(html).toMatch(/class="history-page kv-main"/);
-        expect(css).not.toMatch(/\.setup > |position: sticky|\.setup \{[^}]*grid|@media/);
+        // Screen layout is the frame's; only paper has a rule of Setup's own (PRINT-1).
+        expect(css).not.toMatch(/\.setup > |position: sticky|\.setup \{[^}]*grid|@media (?!print)/);
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: var\(--kv-field-wide\);/);
     });
 

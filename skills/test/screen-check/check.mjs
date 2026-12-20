@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
-import { SCREENS, SIZES, LINE_UP } from './screens.mjs';
+import { SCREENS, SIZES, LINE_UP, PRINTS, PAPER, PRINT_CLEAN } from './screens.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -250,6 +250,47 @@ try {
             }
             if (pageErrors.length > errorsBefore) throw new Error(`${where}: the page reported an error: ${pageErrors.slice(errorsBefore).join('; ')}`);
         }
+    }
+    // D248: the key screens and both plans on paper (screens.mjs, PRINTS): opened at a computer's size, then laid out in
+    // print media at a Letter page's size inside its margins; the picture is the first page.
+    const motion = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
+    for (const print of PRINTS.filter((p) => !only || only.some((o) => `print-${p.name}`.startsWith(o)))) {
+        const where = `${PAPER.key} ${print.name}`;
+        const errorsBefore = pageErrors.length;
+        await send('Emulation.setEmulatedMedia', { media: 'screen', features: motion });
+        await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+        await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+        await send('Page.navigate', { url: `${base}?today=${DAY}` });
+        const loaded = await js(`for (let i = 0; i < 100 && !deep(document, 'c-kvell-nav').length; i++) await wait(100); return deep(document, 'c-kvell-nav').length > 0;`);
+        if (!loaded) throw new Error(`${where}: the preview didn't load`);
+        await sleep(800);
+        try {
+            await js(print.steps);
+            await send('Emulation.setEmulatedMedia', { media: 'print', features: motion });
+            await send('Emulation.setDeviceMetricsOverride', { width: PAPER.width, height: PAPER.height, deviceScaleFactor: 1, mobile: false });
+            await js(`blurAll(); window.scrollTo(0, 0); await settle(); ${PRINT_CLEAN}`);
+            // PRINT-1: what must be on paper is there, in words that show (never a list printed empty).
+            if (print.text) await js(`const missing = ${JSON.stringify(print.text)}.filter((t) => !deep(document, '*').some((e) => !e.children.length && e.textContent.includes(t) && e.getBoundingClientRect().height > 0));
+                if (missing.length) throw new Error('PRINT-1: not on paper: ' + missing.join(', '));`);
+            // PRINT-6: a one-page summary ends with room to spare on the page, for a fuller day than this one.
+            if (print.spare) await js(`const end = Math.max(0, ...deep(document, '.sheet').map((e) => e.getBoundingClientRect().bottom + scrollY));
+                if (${PAPER.height} - end < ${print.spare}) throw new Error('PRINT-6: the summary ends ' + Math.round(${PAPER.height} - end) + 'px from the page\\'s foot, not ${print.spare}px or more');`);
+        } catch (e) {
+            throw new Error(`${where}: ${e.message}`, { cause: e });
+        }
+        const name = `${PAPER.key}-${print.name}`;
+        const png = await still(send);
+        writeFileSync(join(outDir, 'current', `${name}.png`), png);
+        taken.push(name);
+        const why = compare(name, png);
+        if (why) changed.push(`${name}: ${why}`);
+        // A real print, on Letter paper, for the pages it runs to (it ends the print, so it comes after the picture).
+        if (print.pages) {
+            const { data } = await send('Page.printToPDF', { paperWidth: 8.5, paperHeight: 11, printBackground: false, preferCSSPageSize: false });
+            const pages = (Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
+            if (pages !== print.pages) throw new Error(`${where}: printed on ${pages} Letter pages, not ${print.pages} (PRINT-6)`);
+        }
+        if (pageErrors.length > errorsBefore) throw new Error(`${where}: the page reported an error: ${pageErrors.slice(errorsBefore).join('; ')}`);
     }
 } catch (e) {
     failed = e;
