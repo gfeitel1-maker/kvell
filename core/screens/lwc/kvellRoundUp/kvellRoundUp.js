@@ -393,7 +393,8 @@ export function startPlace({ data, today, from = today, now = null, view: asked 
         (program ? programs : rooms).push({ id: planned.roomId, name, className: 'room kv-focus kv-mark-under', label: `${name}: ${underLine(ahead, planned, words)}`, start: ahead[0].start, end: ahead[0].end });
     }
     const short = [...rooms, ...programs];
-    const title = `${Word(programsOnly ? 'programs' : 'rooms', words)} short ${on}`;
+    // Titled for programs on a day only they run, or when only programs are short (SHOW-121).
+    const title = `${Word(programsOnly || (programs.length > 0 && !rooms.length) ? 'programs' : 'rooms', words)} short ${on}`;
     const what = programsOnly ? word('program', words) : anyPrograms ? `${word('room', words)} and ${word('program', words)}` : word('room', words);
     const calm = `Every ${what} is fully staffed${earlier ? ' from now on' : ''}.`;
 

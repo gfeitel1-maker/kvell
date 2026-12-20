@@ -33,8 +33,7 @@ export const openApp = {
  * arrows to the weeks before and after; right under the days (D236), one row of the rooms short on the
  * chosen day, each by its name in the board's under mark (SHOW-631), a room chosen opening its pop-up over
  * This week (SHOW-70); the three counts for the chosen day with arrows to where each is dealt with
- * (SHOW-634) and who is out this week as square marks with initials, a link away from Time off (SHOW-632),
- * kept as one block while their new shape waits on Greg; the time-off
+ * (SHOW-634) and who is out this week as square marks with initials, a link away from Time off (SHOW-632); the time-off
  * requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark chosen opens
  * that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole day, who is in
  * their place or could be (SHOW-161). Everything shown is worked out by the round-up
@@ -48,6 +47,7 @@ export const openApp = {
  * gap still to come (start, end) on the chosen day (the frame draws it, SHOW-70); the rooms short count
  * opens the chosen day on Coverage. `navigate` { screen, teacherId?, requestId? }: a count opens its screen; a person's
  * week opens `teacher`; the absent tile's link opens Time off, a request opens it chosen in Time off.
+ * `daychange`: another day or week chosen (ACT-16: what the room's pop-up said goes).
  * `needdata` { date, to }: a week moved to that isn't held. `save` { change }: the stand-in's changes, passed on.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -223,6 +223,7 @@ export default class KvellHome extends LightningElement {
             this.weekFrom = null;
             this.picked = null;
             this.change({});
+            this.dayChanged();
         }
     }
 
@@ -261,6 +262,12 @@ export default class KvellHome extends LightningElement {
         this.weekFrom = addDays(this.week.from, days);
         this.picked = null;
         this.change({});
+        this.dayChanged();
+    }
+
+    /** ACT-16: the frame is told another day or week is chosen, so the saved line about a room's pop-up goes. */
+    dayChanged() {
+        this.dispatchEvent(new CustomEvent('daychange'));
     }
 
     /**
@@ -272,6 +279,7 @@ export default class KvellHome extends LightningElement {
         this.focusDate = this.picked;
         this.weekFrom = null;
         this.change({});
+        this.dayChanged();
     }
 
     /** SHOW-632: the absent tile's link: Time off, where absences are recorded. */
@@ -448,6 +456,16 @@ export default class KvellHome extends LightningElement {
     noteFocus(event) {
         const { classList, dataset } = event.target;
         this.focusedRoom = (classList?.contains('room') && dataset?.roomId) || null;
+    }
+
+    /**
+     * SHOW-70: focus leaving This week (to the search, the top bar's arrows) is no longer on a room, so a reload
+     * never pulls it back to the row's title.
+     * @param {{ relatedTarget: EventTarget | null, currentTarget: { contains: (other: Node | null) => boolean } }} event
+     */
+    noteFocusOut(event) {
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        if (!to || !event.currentTarget.contains(to)) this.focusedRoom = null;
     }
 
     // ---------- SHOW-644: the chosen day's plan ----------

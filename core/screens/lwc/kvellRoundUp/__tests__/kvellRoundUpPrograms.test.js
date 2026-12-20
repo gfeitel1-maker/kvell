@@ -54,6 +54,8 @@ describe('special programs on Today', () => {
         const open = programCenter({ childCount: 0 });
         const fine = startPlace({ data: open, today: MONDAY, view: roundUp({ data: open, today: MONDAY }) });
         expect([fine.short.map((q) => q.name), fine.calm]).toEqual([['After-School Club'], 'Every room and special program is fully staffed.']);
+        // Only a program short on an open day: the row is titled for programs.
+        expect(fine.title).toBe('Special programs short today');
 
         // Drawn on This week: the sentence, then the program in the rooms short.
         const el = createElement('c-kvell-home', { is: KvellHome });

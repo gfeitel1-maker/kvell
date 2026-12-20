@@ -1,5 +1,5 @@
 <template>
-    <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus}>
+    <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus} onfocusout={noteFocusOut}>
         <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; its dates, the arrows to
              the weeks around it and Today are in the frame's top bar (D218, SHOW-741). -->
         <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
@@ -44,8 +44,7 @@
             <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
         </section>
 
-        <!-- SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week.
-             Kept in one block, as before D236: its new shape waits on Greg. -->
+        <!-- SHOW-634: the three counts for the chosen day, each a big number with its words, going to its screen; SHOW-632: who is out this week. -->
         <div class="tiles">
             <template for:each={start.counts} for:item="c">
                 <button key={c.key} class="kv-card tile tile_count kv-focus" data-count={c.key} data-screen={c.screen} aria-label={c.label} onclick={goCount}>
