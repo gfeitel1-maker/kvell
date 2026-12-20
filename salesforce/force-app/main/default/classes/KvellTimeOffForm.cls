@@ -145,18 +145,21 @@ public with sharing class KvellTimeOffForm {
         return new Answer('sent');
     }
 
+    /** FORM-25: whether the page's link holds a location's key; without one the page shows nothing at all. */
+    public Boolean known { get; private set; }
+
     /**
      * FORM-25 (D241): the page's action, as the site's guest. Every answer asks search engines not to list
-     * it; a link without a location's key is sent where any address the site doesn't have goes, so nobody
-     * can tell a form is here. send() checks the key again: the page is never the only gate.
+     * it and sends no referrer (the key is in the address). A link without a location's key is answered in
+     * place, with no redirect, by a page with nothing on it, as close to an address the site doesn't have
+     * as Visualforce allows. send() checks the key again: the page is never the only gate.
      */
     public PageReference open() {
         PageReference page = ApexPages.currentPage();
         page.getHeaders().put('X-Robots-Tag', 'noindex, nofollow');
-        if (new Guarded().byKey(page.getParameters().get('key')) != null) return null;
-        PageReference missing = new PageReference('/FileNotFound');
-        missing.setRedirect(true);
-        return missing;
+        page.getHeaders().put('Referrer-Policy', 'no-referrer');
+        known = new Guarded().byKey(page.getParameters().get('key')) != null;
+        return null;
     }
 
     /** FORM-25: a text's SHA-256, in hex, so two keys are compared at one length whatever theirs. */

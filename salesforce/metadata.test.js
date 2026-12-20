@@ -766,6 +766,10 @@ describe('Salesforce files', () => {
         expect(page).toContain('<meta name="robots" content="noindex, nofollow" />');
         expect(page).toContain('<meta name="referrer" content="no-referrer" />');
         expect(formApex).toContain("getHeaders().put('X-Robots-Tag', 'noindex, nofollow')");
+        expect(formApex).toContain("getHeaders().put('Referrer-Policy', 'no-referrer')");
+        // A link without the key is answered in place, with nothing on it: no redirect, no path of the site's own.
+        expect(formApex).not.toMatch(/setRedirect|FileNotFound/);
+        expect(page).toMatch(/<apex:outputPanel layout="none" rendered="\{!known\}">\s*<html/);
         expect(formApex).toMatch(/Id here = guarded\.location\(location\);/);
         expect(formApex).toMatch(/Id wanted = byKey\(key\);/);
         expect(formApex).toMatch(/differ = differ \| \(a\.charAt\(i\) \^ b\.charAt\(i\)\)/);

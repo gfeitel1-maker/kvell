@@ -306,13 +306,12 @@ private class KvellTimeOffFormTest {
                 PageReference page = Page.KvellTimeOff;
                 if (key != null) page.getParameters().put('key', key);
                 Test.setCurrentPage(page);
-                PageReference went = new KvellTimeOffForm().open();
+                KvellTimeOffForm controller = new KvellTimeOffForm();
+                PageReference went = controller.open();
                 Assert.areEqual('noindex, nofollow', page.getHeaders().get('X-Robots-Tag'), 'every answer: ' + key);
-                if (key == FORM_KEY) {
-                    Assert.isNull(went, 'the location\'s own link shows the form');
-                } else {
-                    Assert.isTrue(went.getUrl().endsWith('/FileNotFound'), 'any other link goes where a missing address goes: ' + key);
-                }
+                Assert.areEqual('no-referrer', page.getHeaders().get('Referrer-Policy'), 'the key is in the address: ' + key);
+                Assert.isNull(went, 'never a redirect, whatever the link: ' + key);
+                Assert.areEqual(key == FORM_KEY, controller.known, 'the form only by the location\'s own link, nothing at all otherwise: ' + key);
             }
         }
     }

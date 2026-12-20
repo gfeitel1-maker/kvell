@@ -139,8 +139,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
       link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`), with `?key=`
       and that location's key after it, for example `https://<site address>/timeoff?key=<the key>`. Share it
-      with that location's staff only. Without a key, or with a wrong one, the address answers as one the site
-      doesn't have, and search engines are asked not to list it (its robots.txt says so too).
+      with that location's staff only. Without a key, or with a wrong one, the address shows an empty page, and search engines are asked not to list it (its robots.txt says so too).
    6. *To replace a link* (it went further than staff, or someone left): in step 4's **Manage** list click
       **Edit** on that location's line, type a new **Key**, **Save**, and give staff the new link. The old
       link stops at once.
@@ -148,11 +147,11 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       and nothing about the center. Send a request with an invented address such as
       `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off
       should show a new request marked as from the teacher form, with no teacher matched.
-      Then open the same address without `?key=`: it should show the site's "not found" page, not the form.
+      Then open the same address without `?key=`: it should show an empty page, not the form, with no redirect.
    8. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
    Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
    opened the form through an active site, so step 7 is its first real test. Report what it showed,
-   including what the address without `?key=` answers (a redirect to the site's "not found" page is expected).
+   including what the address without `?key=` answers (an empty page, with no redirect, is expected).
 
 8. **An org that already has Kvell** may need one of these first, once. A new org needs neither: steps
    1 to 5 are all.
