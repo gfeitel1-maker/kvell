@@ -84,7 +84,10 @@ body {
     --kv-host-top: var(--kv-target-touch);
 }
 
-/* On a phone the bar is still one line, its words a step smaller so the picker's choice shows whole. */
+/*
+ * On a phone the bar is still one line, its words a step smaller, and the picker's own words ("Example center") are
+ * read to a screen reader but not shown, so the center chosen shows whole beside the title.
+ */
 @media (max-width: 599.98px) {
     .bar,
     .bar header {
@@ -96,8 +99,13 @@ body {
     }
 
     .picker {
-        gap: var(--kv-space-1);
         font-size: var(--kv-text-xs);
+    }
+
+    .picker-words {
+        position: absolute;
+        clip-path: inset(100%);
+        white-space: nowrap;
     }
 }
 

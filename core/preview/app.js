@@ -192,7 +192,10 @@ function showPicker(chosen) {
     const header = document.querySelector('header');
     const label = document.createElement('label');
     label.className = 'picker';
-    label.append('Example center');
+    const words = document.createElement('span');
+    words.className = 'picker-words';
+    words.textContent = 'Example center';
+    label.append(words);
     const select = document.createElement('select');
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
