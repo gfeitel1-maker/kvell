@@ -1,11 +1,11 @@
 // @ts-check
-/** @import { Records, Id, DateText, Stretch } from 'kvell/types' */
+/** @import { Records, Id, DateText, TimeText, Stretch, DayPlan } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
 import { specialDaysOn, dayStatus, onRulesBack, cycleWeeks, weekOfCycle } from 'c/kvellRules';
-import { addDays, weekdayOf, fullDate } from 'c/kvellDateTime';
+import { addDays, weekdayOf, longDate, clockSpan } from 'c/kvellDateTime';
 import { heldDay, holdsAll } from 'c/coverageHeld';
-import { spoken } from 'c/kvellGrid';
+import { spoken, daySummary } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word, count } from 'c/kvellWords';
 
@@ -16,22 +16,62 @@ const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 // Up and Down move a day too, so the week stacked on a phone (SHOW-169) moves as it reads.
 /** @type {Record<string, number>} */
 const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
-// SHOW-211 (D222): a day's marks, taken off the whole day and drawn small beside the count they mark.
-const DAY_MARKS = / kv-mark-(?:under|nolead)| day_heavy/g;
+// D251 (SHOW-211): how many short rooms a week's day lists, and how many people out, before "+N more", so a
+// center with 10 to 30 rooms reads calmly; everything is in the day's spoken name.
+const SHORT_SHOWN = 6;
+const OUT_SHOWN = 4;
 
 /**
- * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in the
- * shared marks by its problems and in words (how many are out, how many rooms are under or "All
- * covered", special days named), so no legend is needed (D55). Coverage's own arrows and Back to
- * today move `date` (SHOW-41); choosing a day opens it.
+ * The teachers scheduled on a day's plan and out for some of it, as its counts count them (daySummary).
+ * @param {{ readonly teachers: readonly { readonly teacherId: Id, readonly scheduled?: boolean, readonly segments: readonly { readonly place: string }[] }[] }} plan
+ * @returns {Id[]}
+ */
+function absentOn(plan) {
+    return plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => t.teacherId);
+}
+
+/**
+ * A person's name as Kvell says it.
+ * @param {Records | undefined} data
+ * @param {Id} id
+ */
+function personName(data, id) {
+    return (data?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || 'Someone with no name';
+}
+
+/**
+ * Rooms and special programs counted together: "10 rooms", "1 special program", "2 rooms and 1 special program".
+ * @param {number} rooms
+ * @param {number} programs
+ * @param {Records['words']} words
+ */
+function placesCounted(rooms, programs, words) {
+    if (!programs) return count(rooms, 'room', words);
+    return rooms ? `${count(rooms, 'room', words)} and ${count(programs, 'program', words)}` : count(programs, 'program', words);
+}
+
+/**
+ * A week's day said in full, as its spoken name starts: "Mon, Dec 21, Today".
+ * @param {{ date: DateText, today?: boolean }} tile
+ */
+function longDay(tile) {
+    return `${longDate(tile.date)}${tile.today ? ', Today' : ''}`;
+}
+
+/**
+ * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in words (how
+ * many are out, which rooms are short or "Fully staffed", special days named), so no legend is needed (D55).
+ * D251: no day is striped; a short day says so in words, and choosing a day of either opens it on
+ * Coverage's Day view (the frame gives it "‹ Week of …" or "‹ December 2026" back, D222). Coverage's own
+ * arrows and Today move `date` (SHOW-41).
  *
- * A day with a special program running (D106) says so ("1 special program"); a closed day with one
- * is no longer just "Closed day": "Closed day", "1 special program" and, when it is short, "1 under",
- * striped like any day under, with the program listed by name and time in the week (SHOW-119).
+ * A day with a special program running (D106) says so ("1 special program"); a closed day with one is
+ * no longer just "Closed": "Closed day", the program counted and, when it is short, the program listed as
+ * a room short is (SHOW-119).
  *
- * D222 (SHOW-211): the week's days are plain cards saying their date and counts in words, the day's
- * mark small beside the count it marks, today's date in Coverage's today blue; choosing a day (a
- * click, or Enter) puts its short rooms with their times in the week's panel, with "Open this day".
+ * D251 (SHOW-211): the week is one column a day across the full width, with a line for the whole week
+ * above them; each open day says its date and short count, its short rooms with their times, and who is
+ * out; a closed day is a thin grey column saying "Closed".
  *
  * Inputs: `data`, `today`, `date` (the date Coverage shows; today when not given), `view` ('week',
  * the default, or 'month'). Events: `openday` { date }; `needdata` { date, to } with the first and
@@ -52,10 +92,6 @@ export default class KvellCalendar extends LightningElement {
     /** @type {DateText | null} */
     focusDate = null; // the week's or the month's one Tab stop (roving), once the admin has moved it
     focusAfter = false;
-    /** @type {DateText | null} */
-    chosen = null; // D222: the week's day whose short rooms are in the panel
-    /** @type {string | null} */
-    focusPanel = null; // where focus goes once the panel is drawn: its title, or back on a day
 
     @api
     get data() {
@@ -83,7 +119,6 @@ export default class KvellCalendar extends LightningElement {
     /** @param {DateText | undefined} value */
     set date(value) {
         this.focusDate = null;
-        this.chosen = null;
         this.change({ date: value });
     }
 
@@ -94,10 +129,7 @@ export default class KvellCalendar extends LightningElement {
     }
     /** @param {string | undefined} value */
     set kind(value) {
-        const kind = value === 'month' ? 'month' : 'week';
-        // D222: another view leaves no day chosen, so coming back to the week opens no panel by itself.
-        if (kind !== this.input.kind) this.chosen = null;
-        this.change({ kind });
+        this.change({ kind: value === 'month' ? 'month' : 'week' });
     }
 
     /** The week and month holding the date, as offsets from today's for the round-up. */
@@ -140,12 +172,6 @@ export default class KvellCalendar extends LightningElement {
     }
 
     renderedCallback() {
-        if (this.focusPanel) {
-            const at = this.focusPanel;
-            this.focusPanel = null;
-            // The template is this component's shadow root.
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(at))?.focus();
-        }
         if (this.focusAfter) {
             this.focusAfter = false;
             // The template is this component's shadow root, and the selector names a day's button (the casts).
@@ -191,7 +217,7 @@ export default class KvellCalendar extends LightningElement {
         /** @type {Set<number>} the rows already marked */
         const marked = new Set();
         return this.view.month.days.map((d, i) => {
-            const day = d.number ? this.withPrograms(d, false) : d;
+            const day = d.number ? this.withPrograms(d) : d;
             const week = weeks > 1 && d.number && d.date ? weekOfCycle(center, d.date) : null;
             const first = week !== null && !marked.has(Math.floor(i / 7));
             if (first) marked.add(Math.floor(i / 7));
@@ -199,6 +225,8 @@ export default class KvellCalendar extends LightningElement {
             return {
                 ...day,
                 className: d.number ? `${day.className}${this.pastClass(d)}` : d.className,
+                // D251: a short day's count in the ink's weight, so it is found by its words, never a stripe.
+                facts: day.facts.map((f) => ({ ...f, className: `cell-fact${/ short$/.test(f.text) ? ' cell-fact_short' : ''}` })),
                 tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1',
                 week: first ? `Week ${week}` : '',
                 label: week === null ? day.label : `${day.label}. Week ${week} of ${weeks}`
@@ -207,101 +235,130 @@ export default class KvellCalendar extends LightningElement {
     }
 
     /**
-     * The week's days, as the month's (U18): one Tab stop, the left and right arrows moving between
-     * them; each named once, as the month names it ("Monday, December 7, Today: 3 rooms under"), with
-     * its rooms under by name and time said in full in its name. SHOW-211 (D222): each a plain card
-     * saying its date and counts in words, the day's mark (under, no lead) small beside the count it
-     * marks, never filling the day; no rooms listed in it (they are in the panel once it is chosen);
-     * today's date in Coverage's today blue, with no pill.
+     * D251 (SHOW-211): the week's days, one column each across the full width, Monday to Sunday. An open day
+     * (or a closed day with special programs running, R30) says, top to bottom: its date and one line in words
+     * ("Mon 21 · 10 rooms short", "Fully staffed"); its short rooms (and programs) by name with when they are short,
+     * stretches next to each other joined ("Acorns 8–9 AM, 3–4 PM"), the first SHORT_SHOWN then "+N more"; and who
+     * is out ("Out: Kit Marrowfield, Lou Nettlecomb", "No one out"). A closed day is a thin grey column saying
+     * "Closed". Words and numbers only: no stripes, no marks (the words carry short, never colour alone). Each day
+     * is one button opening it on Coverage's Day view, named with everything it says; the week stays one Tab stop
+     * with the arrows moving among its days (U18).
      */
     get weekDays() {
         const days = this.view.week;
         const stop = this.stopIn(days);
-        const words = this.input.data?.words;
-        const under = ` ${word('under', words)}`;
-        const noLead = ` with no ${word('lead', words)}`;
         return days.map((tile) => {
-            const d = this.withPrograms(tile, true);
-            /** @type {string[]} */
-            const marks = d.className.match(/kv-mark-(?:under|nolead)/g) ?? [];
-            /** @type {(text: string) => string} */
-            const markOf = (text) => {
-                if (marks.includes('kv-mark-under') && text.endsWith(under)) return 'fact-mark kv-mark-under';
-                if (marks.includes('kv-mark-nolead') && text.endsWith(noLead)) return 'fact-mark kv-mark-nolead';
-                return '';
-            };
-            const rooms = this.roomsUnder(d.date);
-            const said = rooms.length ? `. Under: ${rooms.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
-            const chosen = d.date === this.chosen;
-            // A closed day keeps its sunken well, even with a special program short on it (SHOW-211): its count carries the mark.
-            const closed = tile.className.includes('kv-mark-closed') && !d.className.includes('kv-mark-closed') ? ' kv-mark-closed' : '';
+            const d = this.weekDay(tile);
             return {
                 ...d,
-                className: `${d.className.replace(DAY_MARKS, '')}${closed}${this.pastClass(d)}${chosen ? ' kv-selected' : ''}`,
-                nameClass: `day-name${d.today ? ' day-name_today' : ''}`,
-                facts: d.facts.map((f) => ({ ...f, mark: markOf(f.text) })),
-                pressed: chosen ? 'true' : 'false',
-                label: `${d.label.replace(/^\S+ \d+( Today)?, ([^:.]+)/, (/** @type {string} */ all, /** @type {string | undefined} */ today, /** @type {string} */ date) => `${date}${today ? ', Today' : ''}`)}${said}`,
+                className: `day kv-card kv-focus${d.short ? ' day_short' : ''}${d.thin ? ' day_closed' : ''}${tile.className.includes('kv-mark-closed') ? ' kv-mark-closed' : ''}${this.pastClass(tile)}`,
+                nameClass: `day-name${tile.today ? ' day-name_today' : ''}`,
+                // The date and its line on one line, " · " between; a thin closed day has "Closed" under its date.
+                lineShown: d.thin ? d.line : ` · ${d.line}`,
                 // Read only inside the map over these days, so there is one to stop at.
-                tabIndex: d.date === /** @type {Day} */ (stop).date ? '0' : '-1'
+                tabIndex: tile.date === /** @type {Day} */ (stop).date ? '0' : '-1'
             };
         });
     }
 
     /**
-     * D222 (SHOW-211): the day chosen in the week, for its panel: its date, its counts, its short
-     * rooms with their times (the same plan the counts come from, D83), and any special day's name.
+     * SHOW-211: the columns' widths, an open day sharing the width, a closed one thin; on a phone they stack (CSS).
      */
-    get chosenDay() {
-        const day = this.chosen && this.weekDays.find((d) => d.date === this.chosen);
-        if (!day) return null;
-        const words = this.input.data?.words;
-        const title = fullDate(day.date);
-        // A day not loaded yet, or one the rules can't plan, says so in its counts: no "No rooms under." as if it were known.
-        const known = Boolean(heldDay(this.input.data, day.date).plan);
-        return {
-            date: day.date,
-            title,
-            kind: day.facts.map((f) => f.text).join(', '),
-            special: day.special,
-            rooms: this.roomsUnder(day.date).map((r) => ({ key: r.id, name: r.name, time: r.time })),
-            roomsLabel: `${Word('rooms', words)} ${word('under', words)}`,
-            none: known ? `No ${word('rooms', words)} ${word('under', words)}.` : '',
-            closeLabel: `Close ${title}`
-        };
-    }
-
-    get emptyNote() {
-        return `Choose a day to see its ${word('rooms', this.input.data?.words)} ${word('under', this.input.data?.words)}.`;
-    }
-
-    get panelClass() {
-        return `kv-panel week-panel${this.chosenDay ? ' kv-panel-open' : ''}`;
-    }
-
-    get panelLabel() {
-        const day = this.chosenDay;
-        return day ? `${day.title}: details` : "A day's details";
+    get weekStyle() {
+        return `--week-columns: ${this.weekDays.map((d) => (d.thin ? 'var(--week-closed)' : 'minmax(0, 1fr)')).join(' ')}`;
     }
 
     /**
-     * The rooms under on a date, in the rooms' order, each with its first time under (stretches next
-     * to each other joined) and how many other times ("and 1 more time"). Planned by the shared rules,
-     * the same plan the day's counts come from, so the list and "3 under" always agree (D83).
+     * D251 (SHOW-211): one line above the columns for the whole week: "Short on 5 of 5 days · 2 people out this
+     * week", counting the days with anything running that are planned (open, or closed with a special program), and
+     * each person out on any day of it once.
+     */
+    get weekSummary() {
+        const { data } = this.input;
+        let running = 0;
+        let short = 0;
+        /** @type {Set<Id>} */
+        const out = new Set();
+        for (const tile of this.view.week) {
+            const { plan } = heldDay(data, tile.date);
+            if (!plan) continue;
+            const closed = dayStatus(plan) !== 'open';
+            const places = closed ? plan.rooms.filter((r) => r.kind === 'program') : plan.rooms;
+            if (closed && !places.length) continue;
+            running += 1;
+            if (places.some((r) => r.under.length)) short += 1;
+            for (const t of absentOn(plan)) out.add(t);
+        }
+        const people = out.size === 0 ? 'No one out this week' : `${out.size} ${out.size === 1 ? 'person' : 'people'} out this week`;
+        if (!running) return people;
+        const days = short ? `Short on ${short} of ${running} ${running === 1 ? 'day' : 'days'}` : 'Fully staffed this week';
+        return `${days} · ${people}`;
+    }
+
+    /**
+     * One day of the week as D251 sets it out, from the round-up's tile (its date, name, special day and spoken
+     * label) and the day's plan (the same plan its counts come from, D83).
+     * @param {Day & { name?: string, special?: string }} tile
+     */
+    weekDay(tile) {
+        const { data } = this.input;
+        const words = data?.words;
+        const { plan } = heldDay(data, tile.date);
+        const head = `${tile.name} ${tile.number}`;
+        const closedWell = tile.className.includes('kv-mark-closed');
+        const base = { key: tile.date, date: tile.date, head, special: tile.special ?? '', rooms: /** @type {Line[]} */ ([]), more: '', out: '', short: false, thin: false };
+        if (!plan) {
+            // Not loaded yet, or one the rules can't plan: the tile's own words.
+            const line = tile.facts.map((f) => f.text).join(' · ');
+            return { ...base, line, label: tile.label };
+        }
+        const closed = dayStatus(plan) !== 'open';
+        const programs = plan.rooms.filter((r) => r.kind === 'program');
+        if (closed && !programs.length) {
+            return { ...base, thin: closedWell, line: 'Closed', label: `${longDay(tile)}: ${Word('closedDay', words)}${tile.special ? `. ${tile.special}` : ''}. Open this day` };
+        }
+        const under = this.roomsUnder(tile.date);
+        const leadCheck = data?.center?.leadRequired === true;
+        const summary = daySummary(plan);
+        const noLead = leadCheck && !closed ? summary.roomsNoLead : 0;
+        const unknown = closed ? 0 : summary.roomsUnknown;
+        const shortPrograms = under.filter((r) => r.program).length;
+        /** @type {string[]} */
+        const said = [];
+        if (closed) said.push(Word('closedDay', words));
+        if (under.length) said.push(`${placesCounted(under.length - shortPrograms, shortPrograms, words)} short`);
+        else if (unknown) said.push(`Needs ? in ${count(unknown, 'room', words)}`);
+        if (noLead) said.push(`${noLead} with no ${word('lead', words)}`);
+        // A closed day with programs running all covered says how many run, then "Fully staffed" as an open day does.
+        if (closed && !under.length) said.push(count(programs.length, 'program', words), 'Fully staffed');
+        else if (!said.length) said.push('Fully staffed');
+        // The programs running, said once: only when some aren't already named as short.
+        else if (programs.length > shortPrograms && !closed) said.push(count(programs.length, 'program', words));
+        const absent = absentOn(plan).map((id) => personName(data, id)).sort((a, b) => a.localeCompare(b));
+        const shown = absent.slice(0, OUT_SHOWN);
+        const outMore = absent.length - shown.length;
+        const out = absent.length ? `Out: ${shown.join(', ')}${outMore ? `, +${outMore} more` : ''}` : 'No one out';
+        const extra = under.length - SHORT_SHOWN;
+        const rooms = (extra > 0 ? under.slice(0, SHORT_SHOWN) : under).map((r) => ({ key: r.id, text: `${r.name} ${r.times.map((t) => clockSpan(t.start, t.end)).join(', ')}` }));
+        const heard = under.length ? `. Short: ${under.map((r) => `${r.name}, ${r.times.map((t) => spoken(t.start, t.end)).join(' and ')}`).join('; ')}` : '';
+        const label = `${longDay(tile)}: ${said.join(', ')}${heard}. ${absent.length ? `Out: ${absent.join(', ')}` : 'No one out'}${tile.special ? `. ${tile.special}` : ''}. Open this day`;
+        return { ...base, line: said.join(' · '), rooms, more: extra > 0 ? `+${extra} more` : '', out, short: under.length > 0, label };
+    }
+
+    /**
+     * The places short on a date, in the board's order (R35), the special programs after the rooms (and on a closed
+     * day only the programs running, R30), each with its stretches short, stretches next to each other joined.
+     * Planned by the shared rules, the same plan the day's counts come from, so the list and its count agree (D83).
      * @param {DateText} date
-     * @returns {{ id: Id, name: string, time: string }[]}
+     * @returns {{ id: Id, name: string, program: boolean, times: { start: TimeText, end: TimeText }[] }[]}
      */
     roomsUnder(date) {
         const { data } = this.input;
         const { plan } = heldDay(data, date);
         if (!plan) return [];
-        // A closed day lists only the special programs running on it (R30).
-        if (dayStatus(plan) === 'closed') return [];
-        // The rooms and the special programs, programs after the rooms, in the shared order (R27, R35).
-        /** @type {(id: Id) => string} */
-        const name = (id) => placeName(data, id);
+        const closed = dayStatus(plan) !== 'open';
         return inPlaceOrder(plan.rooms, placesById(data))
-            .filter((r) => r.under.length)
+            .filter((r) => r.under.length && (!closed || r.kind === 'program'))
             .map((r) => {
                 const times = r.under.reduce((/** @type {Stretch[]} */ joined, s) => {
                     const last = joined[joined.length - 1];
@@ -309,23 +366,20 @@ export default class KvellCalendar extends LightningElement {
                     else joined.push({ start: s.start, end: s.end });
                     return joined;
                 }, /** @type {Stretch[]} */ ([]));
-                const others = times.length - 1;
-                const more = others ? ` and ${others} more ${others === 1 ? 'time' : 'times'}` : '';
-                return { id: r.roomId, name: name(r.roomId), time: `${spoken(times[0].start, times[0].end)}${more}` };
+                return { id: r.roomId, name: placeName(data, r.roomId), program: r.kind === 'program', times };
             });
     }
 
     /**
-     * SHOW-119: a day's tile (week) or cell (month) with the special programs running on it. An open
-     * day adds "1 special program" (its rooms' count already holds a program short, R27); a closed
-     * day with programs (R30) says "Closed day" (the week), how many programs, and how many are
-     * short ("1 under"), striped as a day under when one is. A day not loaded, or with none, is as it was.
+     * SHOW-119: a month's cell with the special programs running on it. An open day adds "1 special program"
+     * (its rooms' count already holds a program short, R27) before any special day's name; a closed day with
+     * programs (R30) says how many programs, and how many are short ("1 short"), on the closed well (D251: no
+     * stripe; the words say it). A day not loaded, or with none, is as it was.
      * @template {Day} D
      * @param {D} day
-     * @param {boolean} isWeek
      * @returns {D}
      */
-    withPrograms(day, isWeek) {
+    withPrograms(day) {
         const { data } = this.input;
         const { plan } = heldDay(data, day.date);
         if (!plan) return day;
@@ -337,22 +391,18 @@ export default class KvellCalendar extends LightningElement {
         /** @type {(text: string, i: number) => Line} */
         const line = (text, i) => ({ key: `p${i}`, text });
         if (dayStatus(plan) === 'open') {
-            // In the month a special day's name is the cell's last line, so the programs go before it.
-            const at = !isWeek && specialDaysOn(/** @type {Records} */ (data).center?.specialDays, day.date).length ? day.facts.length - 1 : day.facts.length;
+            // A special day's name is the cell's last line, so the programs go before it.
+            const at = specialDaysOn(/** @type {Records} */ (data).center?.specialDays, day.date).length ? day.facts.length - 1 : day.facts.length;
             const facts = [...day.facts.slice(0, at), line(counted, 0), ...day.facts.slice(at)];
             const [head, ...rest] = day.label.split('. ');
             return { ...day, facts, label: [`${head}. ${counted}`, ...rest].join('. ') };
         }
         const short = programs.filter((r) => r.under.length).length;
-        // The week says "Closed day" in words (its special day's name has its own line); the month keeps any special day's name after.
-        const before = isWeek ? [Word('closedDay', words)] : [];
-        const after = isWeek ? [] : day.facts.map((f) => f.text);
-        const facts = [...before, counted, short ? `${short} ${word('under', words)}` : '', ...after].filter(Boolean).map(line);
-        const className = short ? day.className.replace(' kv-mark-closed', ' kv-mark-under') : day.className;
+        const facts = [counted, short ? `${short} short` : '', ...day.facts.map((f) => f.text)].filter(Boolean).map(line);
         const status = short ? `${short} ${word('under', words)}` : 'Fully staffed';
         // The label keeps the date and "closed day" it starts with, then the programs, then any special day's name.
         const [head, ...rest] = day.label.split('. ');
-        return { ...day, className, facts, label: [`${head}. ${counted}, ${status}`, ...rest].join('. ') };
+        return { ...day, facts, label: [`${head}. ${counted}, ${status}`, ...rest].join('. ') };
     }
 
     /**
@@ -389,37 +439,7 @@ export default class KvellCalendar extends LightningElement {
         this.focusAfter = true;
     }
 
-    /**
-     * D222: a week's day chosen (a click, or Enter on it): its short rooms go in the panel, focus on its title.
-     * @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button (data-date)
-     */
-    chooseDay(event) {
-        const date = event.currentTarget.dataset.date;
-        if (date === this.chosen) {
-            // Chosen already: focus goes to its panel's title again, drawn as it is.
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.kv-panel-title'))?.focus();
-            return;
-        }
-        this.chosen = date;
-        this.focusDate = date;
-        this.focusPanel = '.kv-panel-title';
-    }
-
-    /** SHOW-180: the panel's Close, or Escape in it: focus back on the day it was. */
-    closeDay() {
-        const date = this.chosen;
-        this.chosen = null;
-        this.focusPanel = `.week .day[data-date="${date}"]`;
-    }
-
-    /** @param {KeyboardEvent} event */
-    panelKey(event) {
-        if (event.key !== 'Escape' || !this.chosen) return;
-        event.preventDefault();
-        this.closeDay();
-    }
-
-    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button in the month, or the panel's "Open this day" (data-date) */
+    /** @param {{ currentTarget: { dataset: { date: DateText } } }} event a day's button in the week or the month (data-date): D251, it opens on Coverage's Day view */
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
