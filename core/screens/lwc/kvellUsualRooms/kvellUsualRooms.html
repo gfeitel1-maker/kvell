@@ -1,27 +1,6 @@
 <template>
-    <section lwc:if={hasData} class="kv-card kv-surface board-card" aria-labelledby="board-title" onkeydown={boardKey}>
-        <div class="kv-list-head board-head">
-            <h2 class="kv-title board-title" id="board-title" tabindex="-1">{title}</h2>
-            <!-- ROOMS-703, ROOMS-717, ROOMS-718 (D258): two pick lists on the title line, each showing its choice: the day the counts are on, and the age group shown. The house's own select, each named by its label in view. -->
-            <div class="board-picks">
-                <div class="kv-field board-pick">
-                    <label for="board-day">Day</label>
-                    <select id="board-day" class="kv-select" data-field="day" data-value={dayValue} onchange={chooseDay}>
-                        <template for:each={dayChoices} for:item="d">
-                            <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
-                        </template>
-                    </select>
-                </div>
-                <div lwc:if={hasAgeGroups} class="kv-field board-pick">
-                    <label for="board-group">{ageGroupLabel}</label>
-                    <select id="board-group" class="kv-select" data-field="ageGroup" data-value={ageGroupValue} onchange={chooseAgeGroup}>
-                        <template for:each={ageGroupChoices} for:item="g">
-                            <option key={g.key} value={g.value} selected={g.selected}>{g.label}</option>
-                        </template>
-                    </select>
-                </div>
-            </div>
-        </div>
+    <!-- D260: no title line; the board's Day and Age group are in the top bar (kvellRooms, ROOMS-717, ROOMS-718). -->
+    <section lwc:if={hasData} class="kv-card kv-surface board-card" onkeydown={boardKey}>
         <p class="kv-status kv-label board-status" role="status">{status}</p>
         <!-- ROOMS-718: a search match the age group chosen hides, said where it is. -->
         <p class="kv-label board-status board-hidden" aria-live="polite">{hiddenText}</p>
@@ -62,7 +41,7 @@
 
         <p class="move-line kv-label" aria-live="polite">{moveLineText}</p>
 
-        <div class="board" role="group" aria-label={boardLabel}>
+        <div class="board kv-focus" role="group" aria-label={boardLabel} tabindex="-1">
             <div class="lanes">
                 <!-- ROOMS-700: Not placed first, always in view while the rooms scroll under it. -->
                 <div class={notPlaced.className} data-column="" role="group" aria-label={notPlacedLabel}>

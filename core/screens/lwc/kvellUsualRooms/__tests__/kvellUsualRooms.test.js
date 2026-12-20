@@ -37,19 +37,11 @@ const all = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const column = (el, id) => $(el, `[data-column="${id}"]`);
 const names = (el, id) => [...column(el, id).querySelectorAll('.card-name')].map((b) => b.textContent);
 const cardIn = (el, id, name) => [...column(el, id).querySelectorAll('li.card')].find((c) => c.querySelector('.card-name').textContent === name);
-/** The title line's pick lists (D258): the Day list and the Age group list. */
-const daySelect = (el) => $(el, 'select[data-field="day"]');
-const groupSelect = (el) => $(el, 'select[data-field="ageGroup"]');
-/** What a pick list offers, as [its words, shown]: the one it shows is its selected index (what a browser draws in the box). */
-const offered = (select) => [...select.options].map((o, i) => [o.textContent, i === select.selectedIndex]);
-/** Picks a choice in a pick list by its value, as the browser does: the value changes, then change. */
-async function pick(select, value) {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+/** The day the board counts on, as Rooms' Day list in the top bar gives it (D260): 0 for every day, else the weekday (1 Monday). */
+async function pickDay(el, day) {
+    el.day = day || null;
     await flush();
 }
-/** Picks a day in the Day list: 0 for Every day, else the weekday (1 Monday). */
-const pickDay = (el, day) => pick(daySelect(el), day ? String(day) : '');
 
 function pointer(type, target, { x, y, id = 1, kind = 'mouse', buttons = type === 'pointerup' ? 0 : 1 }) {
     // As a browser's pointer events, composed: they reach the window, where a pressed card is followed (pressCard).
@@ -110,7 +102,8 @@ describe('ROOMS-700 ROOMS-701 the board', () => {
         expect(ana.querySelector('.card-name').getAttribute('aria-label')).toBe('Ana Example, Lead, Mondays to Fridays');
         expect(cardIn(el, '', 'Eli Spare').querySelector('.card-name').getAttribute('aria-label')).toBe('Eli Spare, Substitute, No days yet');
         expect($(el, '.column_out .room-name').textContent).toBe('Not placed · 2');
-        expect($(el, '.board-title').textContent).toBe('Usual rooms');
+        // D260: no title line and no lists of its own: Day and Age group are in Rooms' top bar.
+        expect([$(el, '.board-title'), $(el, '.board-head'), $(el, 'select'), $(el, '[role="radiogroup"]')]).toEqual([null, null, null, null]);
     });
 
     test('with no rooms it says so; with no records it draws nothing', async () => {
@@ -124,59 +117,27 @@ describe('ROOMS-700 ROOMS-701 the board', () => {
 });
 
 describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
-    test('ROOMS-717 D258 each room\'s dots and words; the day is picked in the Day list on the title line, starting on Every day', async () => {
+    test('ROOMS-717 D260 each room\'s dots and words, on the day given by the top bar\'s Day list, starting on every day', async () => {
         const el = render();
         await flush();
-        // D258: a pick list on the title line, after the title, showing its choice: Every day, then each open day by its whole name.
-        const select = daySelect(el);
-        expect(select.closest('.board-head').querySelector('.board-title').textContent).toBe('Usual rooms');
-        expect(offered(select)).toEqual([['Every day', true], ['Monday', false], ['Tuesday', false], ['Wednesday', false], ['Thursday', false], ['Friday', false]]);
-        expect(select.value).toBe('');
-        // The house's own select in a house field, its label in view and tied to it.
-        expect([select.className, select.parentElement.classList.contains('kv-field')]).toEqual(['kv-select', true]);
-        const label = select.parentElement.querySelector('label');
-        expect([label.textContent, label.htmlFor]).toEqual(['Day', select.id]);
-        // The two rows of buttons are gone.
-        expect(all(el, '.board-head button')).toEqual([]);
-        expect(all(el, '[role="radiogroup"]')).toEqual([]);
+        expect(el.day).toBeNull();
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
         expect([...column(el, 'r-tod').querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot dot_there']);
-        // One day: the list shows it.
         await pickDay(el, 3);
-        expect(offered(daySelect(el)).filter(([, on]) => on)).toEqual([['Wednesday', true]]);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
-        // And back to every day.
         await pickDay(el, 0);
-        expect(offered(daySelect(el))[0]).toEqual(['Every day', true]);
+        expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
     });
 
-    test('ROOMS-717 D258 the Day list offers only the days the center opens, in the week\'s order', async () => {
-        const six = center();
-        six.center = { ...six.center, openWeekdays: [1, 2, 3, 4, 5, 6] };
-        let el = render(six);
+    test('ROOMS-703 ROOMS-717 a day the center doesn\'t open counts as every day', async () => {
+        const data = center();
+        data.usualBlocks = data.usualBlocks.filter((b) => b.id !== 'ben-2');
+        const el = render(data);
         await flush();
-        expect(offered(daySelect(el)).map(([w]) => w)).toEqual(['Every day', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
-        const three = center();
-        three.center = { ...three.center, openWeekdays: [1, 3, 5] };
-        el.remove();
-        el = render(three);
-        await flush();
-        expect([...daySelect(el).options].map((o) => o.value)).toEqual(['', '1', '3', '5']);
-    });
-
-    test('ROOMS-717 ROOMS-718 D258 on a phone the two lists sit side by side under the title, each label over its list, wrapping only when they can\'t fit', () => {
-        // Jest draws no layout: the rules themselves. The screen check's 375 pictures show them drawn.
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellUsualRooms.css'), 'utf8');
-        const wide = css.slice(0, css.indexOf('@media (max-width: 599.98px) {'));
-        expect(wide).toMatch(/\.board-picks \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
-        expect(wide).toMatch(/\.board-pick \{[^}]*grid-auto-flow: column;/);
-        expect(wide).toMatch(/\.board-pick \.kv-select \{[^}]*width: auto;/);
-        const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {'));
-        expect(phone).toMatch(/\.board-picks \{[^}]*flex-basis: 100%;/);
-        expect(phone).toMatch(/\.board-pick \{[^}]*flex: 1 1 auto;[^}]*grid-auto-flow: row;/);
-        // Nothing drawn just for the lists: no colours, borders or arrows of their own.
-        const picks = css.slice(css.indexOf('.board-picks {'), css.indexOf('.board-status,')).replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(picks).not.toMatch(/background|border|color:|appearance|::after/);
+        await pickDay(el, 6);
+        expect($(el, '[data-column="r-tod"] .short-line').textContent).toBe('Short on Tue');
+        await pickDay(el, 2);
+        expect($(el, '[data-column="r-tod"] .short-line')).toBeNull();
     });
 
     test('ROOMS-715 on every day a room short on some days says which, in view and to a screen reader; on one of them, short at times', async () => {
@@ -574,8 +535,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         name.click();
         await flush();
         expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana' }]);
-        // With no card on the board, the board's own heading, so focus is never lost.
-        expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board-title')]);
+        // With no card on the board, the board itself, so focus is never lost.
+        expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board')]);
+        expect($(el, '.board').tabIndex).toBe(-1);
         // Never opened from here, a teacher's first card.
         expect(el.cardName('t-dov')).toBe(cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name'));
     });
@@ -760,39 +722,18 @@ describe('ROOMS-700 ROOMS-703 the board\'s edges', () => {
     });
 });
 
-describe('ROOMS-718 D258 the age group shown, a pick list on the title line', () => {
-    const groupChoices = (el) => offered(groupSelect(el));
+describe('ROOMS-718 D260 the age group shown, given by the top bar\'s Age group list', () => {
     const columns = (el) => all(el, '[data-column]').map((c) => c.dataset.column);
+    /** The age group chosen in Rooms' top bar, by its name; 'All' for none. */
     const choose = async (el, name) => {
-        const option = [...groupSelect(el).options].find((o) => o.textContent === name);
-        await pick(groupSelect(el), option.value);
+        el.ageGroup = name === 'All' ? null : el.data.ageGroups.find((g) => (g.name.trim() || '(no name)') === name).id;
+        await flush();
     };
-
-    test('ROOMS-718 after the Day list, "Age group" then All and each age group in the center\'s order, showing its choice', async () => {
-        const el = render();
-        await flush();
-        const select = groupSelect(el);
-        // After the Day list, on the same title line.
-        expect(all(el, '.board-head select')).toEqual([daySelect(el), select]);
-        const label = select.parentElement.querySelector('label');
-        expect([label.textContent, label.htmlFor, select.className]).toEqual(['Age group', select.id, 'kv-select']);
-        // Youngest first (ROOMS-6): Toddlers and Pre-K in their rooms' order, then Infants, which no room uses.
-        expect(groupChoices(el)).toEqual([['All', true], ['Toddlers', false], ['Pre-K', false], ['Infants', false]]);
-        expect(columns(el)).toEqual(['', 'r-tod', 'r-pre']);
-    });
-
-    test('ROOMS-718 the label is in the center\'s words', async () => {
-        const data = center();
-        const el = render({ ...data, words: { ...(data.words ?? {}), ageGroup: 'class' } });
-        await flush();
-        expect(groupSelect(el).parentElement.querySelector('label').textContent).toBe('Class');
-    });
 
     test('ROOMS-718 an age group chosen narrows the board to its rooms, Not placed staying; one with no room says so; All shows every room again', async () => {
         const el = render();
         await flush();
         await choose(el, 'Pre-K');
-        expect(groupChoices(el)).toEqual([['All', false], ['Toddlers', false], ['Pre-K', true], ['Infants', false]]);
         expect(columns(el)).toEqual(['', 'r-pre']);
         expect(all(el, '.lane-head').map((h) => h.textContent)).toEqual(['Pre-K']);
         await choose(el, 'Infants');
@@ -820,7 +761,6 @@ describe('ROOMS-718 D258 the age group shown, a pick list on the title line', ()
         await flush();
         await pickDay(el, 2);
         await choose(el, 'Pre-K');
-        expect(daySelect(el).value).toBe('2');
         expect($(el, '[data-column="r-pre"] .column-head').getAttribute('aria-label')).toMatch(/^Pre-K, 0 of 1/);
         await pickDay(el, 1);
         expect([columns(el), $(el, '[data-column="r-pre"] .column-head').getAttribute('aria-label')]).toEqual([['', 'r-pre'], 'Pre-K, 1 of 1. Open its details.']);
@@ -838,14 +778,12 @@ describe('ROOMS-718 D258 the age group shown, a pick list on the title line', ()
         expect(all(el, 'select[data-field="to"] option').map((o) => o.value)).toContain('r-pre');
     });
 
-    test('ROOMS-718 an age group with no name is "(no name)", never a blank choice', async () => {
+    test('ROOMS-718 an age group with no name is "(no name)" in what the board says', async () => {
         const data = center();
         data.ageGroups = [...data.ageGroups, { id: 'blank', name: '  ', childrenPerTeacher: 5 }];
         const el = render(data);
         await flush();
-        const blank = [...groupSelect(el).options].find((o) => o.value === 'blank');
-        expect(blank.textContent).toBe('(no name)');
-        await pick(groupSelect(el), 'blank');
+        await choose(el, '(no name)');
         expect($(el, '.board-empty').textContent).toBe('No rooms in (no name).');
     });
 
@@ -882,33 +820,19 @@ describe('ROOMS-718 D258 the age group shown, a pick list on the title line', ()
         cardIn(el, 'r-pre', 'Dov Test').querySelector('.card-name').click();
         await flush();
         await choose(el, 'Toddlers');
-        expect(el.cardName('t-dov')).toBe($(el, '.board-title'));
-        expect(el.roomHead('r-pre')).toBe($(el, '.board-title'));
+        expect(el.cardName('t-dov')).toBe($(el, '.board'));
+        expect(el.roomHead('r-pre')).toBe($(el, '.board'));
         // Shown, they come back to their own.
         expect(el.roomHead('r-tod')).toBe($(el, '[data-id="r-tod"]'));
     });
 
-    test('ROOMS-718 an age group removed while chosen puts the board back on All; with no age groups the choice is not shown', async () => {
+    test('ROOMS-718 an age group removed while chosen puts the board back on every room', async () => {
         const el = render();
         await flush();
         await choose(el, 'Pre-K');
         const data = center();
         el.data = { ...data, ageGroups: data.ageGroups.filter((g) => g.id !== 'pre') };
         await flush();
-        expect([groupChoices(el)[0], groupSelect(el).value, columns(el)]).toEqual([['All', true], '', ['', 'r-tod', 'r-pre']]);
-        el.data = { ...data, ageGroups: [] };
-        await flush();
-        expect([groupSelect(el), daySelect(el) !== null]).toEqual([null, true]);
-    });
-
-    test('ROOMS-718 neither choice is kept when the screen is left: back, the board starts on Every day and All', async () => {
-        let el = render();
-        await flush();
-        await pickDay(el, 2);
-        await choose(el, 'Pre-K');
-        el.remove();
-        el = render();
-        await flush();
-        expect([offered(daySelect(el))[0], groupChoices(el)[0]]).toEqual([['Every day', true], ['All', true]]);
+        expect(columns(el)).toEqual(['', 'r-tod', 'r-pre']);
     });
 });

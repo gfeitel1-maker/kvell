@@ -14,64 +14,6 @@
     min-width: 0;
 }
 
-.board-head {
-    padding-bottom: var(--kv-space-2);
-}
-
-.board-title {
-    margin: 0;
-}
-
-/*
- * The two pick lists on the title line (D258; ROOMS-717, ROOMS-718): the house's own field and select (kvellStyles:
- * kv-field, kv-select), each label beside its list, right after the title. The title line is the house's list head,
- * which wraps.
- */
-.board-head {
-    justify-content: flex-start;
-    column-gap: var(--kv-space-4);
-}
-
-.board-picks {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2) var(--kv-space-4);
-}
-
-.board-pick {
-    grid-auto-flow: column;
-    align-items: center;
-    gap: var(--kv-space-2);
-}
-
-.board-pick .kv-select {
-    width: auto;
-}
-
-/*
- * On a phone (below 600px) the two lists sit under the title, side by side, each label over its list as every house
- * field is, so they share the row; they wrap only when they can't fit.
- */
-@media (max-width: 599.98px) {
-    .board-picks {
-        flex-basis: 100%;
-        align-items: end;
-        gap: var(--kv-space-2) var(--kv-space-3);
-    }
-
-    .board-pick {
-        flex: 1 1 auto;
-        grid-auto-flow: row;
-        align-items: stretch;
-        gap: var(--kv-space-1);
-    }
-
-    .board-pick .kv-select {
-        width: 100%;
-    }
-}
-
 .board-status,
 .move-line {
     margin: 0;
@@ -83,12 +25,17 @@
     display: none;
 }
 
+/* D260: the card has no title line (Day and Age group are in the top bar), so a status line said first sits off its top edge. */
+.board-status {
+    padding-top: var(--kv-space-3);
+}
+
 /* The move's question, on the line above the board (never a modal): what moves, the day, which days. */
 .move-ask {
     display: grid;
     gap: var(--kv-space-2);
     justify-items: start;
-    margin: 0 var(--kv-space-4) var(--kv-space-3);
+    margin: var(--kv-space-3) var(--kv-space-4);
     font-size: var(--kv-text-sm);
 }
 

@@ -95,6 +95,27 @@
 }
 
 /*
+ * D260: a screen's pick lists after its title (Rooms' Day and Age group), the house's own field and select (kv-field,
+ * kv-select), each label beside its list. Short of room they wrap with the bar's other controls, as the views do.
+ */
+.bar-picks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-4);
+}
+
+.bar-pick {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.bar-pick .kv-select {
+    width: auto;
+}
+
+/*
  * Setup (D226): a tab's "Not saved yet" tag sits a little after its name. Where the top bar has no room
  * for its sections, they sit in the line under it, as Coverage's views do at 900px and narrower (SHOW-760).
  */
@@ -444,6 +465,24 @@
         flex-wrap: wrap;
         justify-content: center;
         max-width: 100%;
+    }
+
+    /* D258, D260: on a phone the two pick lists share the row side by side, each label over its list as house fields are, wrapping only when they can't fit. */
+    .bar-picks {
+        flex: 1 1 100%;
+        align-items: end;
+        gap: var(--kv-space-2) var(--kv-space-3);
+    }
+
+    .bar-pick {
+        flex: 1 1 auto;
+        grid-auto-flow: row;
+        align-items: stretch;
+        gap: var(--kv-space-1);
+    }
+
+    .bar-pick .kv-select {
+        width: 100%;
     }
 
     /* On a phone Setup's tabs keep one line and scroll sideways (U15), each its words' width, so the next one shows cut at the edge. */
