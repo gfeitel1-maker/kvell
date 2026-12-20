@@ -78,7 +78,8 @@ On Cloudflare (in `cloudflare/`, `<id>` from `npx wrangler whoami`, which must n
 account):
 
 8. `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list`: lists the secrets' names only (never their
-   values). Note whether `KVELL_FORM_KEY` and `KVELL_OVERSEERS` are there. The overseers' emails
+   values). Note whether `KVELL_OVERSEERS` is there, and whether an older Kvell's `KVELL_FORM_KEY`
+   is (it is no longer read: section 4, step 7). The overseers' emails
    can't be read back from Cloudflare: ask the center's person who they set.
 
 ## 2. Who oversees [person decides, agent sets]
@@ -153,22 +154,25 @@ the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
    shares it with that location's staff only.
 3. **[person] Turn the site on**, if not already: deploy-to-org step 7, sub-step 5.
 
-**On Cloudflare**, one key for the center (CLOUD-551):
+**On Cloudflare**, one link per location, made and kept by Kvell itself (CLOUD-551, CLOUD-552);
+nothing is set in Cloudflare's settings for it:
 
-4. **[agent, after a yes]** Show "set KVELL_FORM_KEY on account <id>; any old form link stops at
-   once", wait for the yes. On a Mac, where the person sits at the same computer, in `cloudflare/`:
-   `KEY=$(openssl rand -hex 32); printf '%s' "$KEY" | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_FORM_KEY && printf '%s' "$KEY" | pbcopy; unset KEY`.
-   The key goes to Cloudflare and to the clipboard, and nowhere the agent's log shows. Anywhere else,
-   this step is the person's: they run put-kvell-on-cloudflare step 0's line in their own terminal.
-5. **[person] Keep the key.** Paste it at once into the center's password manager, then copy
-   something else so the clipboard no longer holds it. The link is `<address>/form/<the key>`.
+4. **[person] Turn each location's form on** in Kvell: Setup, The center, "Teachers can send
+   requests on the form page", Save (put-kvell-on-cloudflare step A; on Salesforce FORM-24's box).
+   Kvell makes that location's link at once and shows it under the box, with **Copy** and **Make a
+   new link**.
+5. **[person] Keep the link.** **Copy** it in Setup, paste it at once into the center's password
+   manager, then copy something else so the clipboard no longer holds it. Share it with that
+   location's staff only.
 6. **[person] Let the form's addresses past Access.** Cloudflare documents this on the dashboard
    (Zero Trust, Access controls, Applications, the Kvell application, Destinations, Public path
-   overrides): put-kvell-on-cloudflare, "The teacher form", step B. It needs the key typed in, so
-   it stays the person's. An API call for it is not given here: it would need an API token, and
-   no Kvell step has used Access's API yet.
-7. **[person] Turn each location's form on** in Kvell: Setup, The center, "Teachers can send
-   requests on the form page", Save (put-kvell-on-cloudflare step A; on Salesforce FORM-24's box).
+   overrides): put-kvell-on-cloudflare, "The teacher form", step B. It is done once for every
+   location's link. It stays the person's: an API call for it is not given here, since it would
+   need an API token, and no Kvell step has used Access's API yet.
+7. **[agent, after a yes] An older Kvell's key setting.** Only if section 1 step 8 found
+   `KVELL_FORM_KEY`: it is no longer read, so removing it changes no form. Show "delete the secret
+   KVELL_FORM_KEY on account <id>; no form link changes", wait for the yes, then in `cloudflare/`:
+   `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_FORM_KEY`.
 
 ## 5. Check it
 
@@ -208,8 +212,9 @@ Replace a setting when it reached someone it shouldn't (a link shared beyond sta
 computer that showed it, someone who left). Each is asked first, as above.
 
 - **The form link.** Salesforce: section 4, step 1 again for that location; the old link stops at
-  once; give staff the new one. Cloudflare: section 4, steps 4 and 5 again, then replace the two form
-  paths in Access with the new key's (put-kvell-on-cloudflare, "Replacing the link"), then give
+  once; give staff the new one. Cloudflare: in Setup, under the location's link, **Make a new link**,
+  and answer its question; the old link stops at once and nothing changes in Access
+  (put-kvell-on-cloudflare, "Replacing the link"); keep it as in section 4, step 5, then give
   teachers the new link.
 - **A location's email address.** Make a new one (section 3, steps 3 and 4), tell that location's
   admins, then **[person]** turn the old one off: Setup, Email Services, Kvell_Requests, **Edit** on
