@@ -58,7 +58,22 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
     }
 }`;
 
+// SHOW-780 (D254): the preview's whole page as it opens, its bar and Kvell under it. The bar runs the window's full width
+// at its top, one line, its title one space in (where the frame's own margin is); the list of screens, or on a phone
+// the title row, starts right under it.
+const page = `const bar = document.querySelector('.bar'); const b = bar.getBoundingClientRect();
+    if (b.top !== 0 || b.left !== 0 || Math.abs(b.width - innerWidth) > 0.5) throw new Error('SHOW-780: the bar is not across the top: ' + JSON.stringify(b));
+    if (bar.scrollWidth > bar.clientWidth + 0.5) throw new Error('SHOW-780: the bar runs past the window');
+    for (const e of bar.querySelectorAll('h1, .picker, #status')) { const r = e.getBoundingClientRect(); if (r.height > 0 && (r.top < b.top || r.bottom > b.bottom)) throw new Error('SHOW-780: the bar takes more than one line'); }
+    const app = sr('c-kvell-app'); const margin = parseFloat(getComputedStyle(app.querySelector('.app')).paddingLeft);
+    const title = bar.querySelector('h1').getBoundingClientRect().left;
+    if (Math.abs(title - margin) > 0.5) throw new Error('SHOW-780: the bar starts its words at ' + title + 'px, Kvell at ' + margin + 'px');
+    const under = innerWidth < 600 ? app.querySelector('.toolbar') : app.querySelector('.side');
+    const top = under.getBoundingClientRect().top;
+    if (Math.abs(top - b.bottom) > 0.5) throw new Error('SHOW-780: Kvell starts at ' + top + 'px, the bar ends at ' + b.bottom + 'px');`;
+
 export const SCREENS = [
+    { name: 'page', sizes: ['1440', '375'], wide: page },
     { name: 'today', wide: today, phone: today },
     // SHOW-161, SHOW-633: the person's pop-up with the stand-in list, every group open; on a phone it fills the screen.
     { name: 'today-stand-in', wide: `${eden} ${allOfThem}` },

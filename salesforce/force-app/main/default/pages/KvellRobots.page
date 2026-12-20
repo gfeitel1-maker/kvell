@@ -1,0 +1,6 @@
+<!--
+    The teacher form's site's robots.txt (D241, FORM-25): search engines are asked to list nothing. Named as
+    the site's robots.txt page (salesforce/skills/deploy-to-org/time-off-site).
+--><apex:page contentType="text/plain; charset=utf-8" showHeader="false" sidebar="false" standardStylesheets="false" applyHtmlTag="false" applyBodyTag="false" cache="false">User-agent: *
+Disallow: /
+</apex:page>

@@ -12,7 +12,8 @@ The code is in four parts: `core/` (the same everywhere), `salesforce/`, `window
 ## Trying it without Salesforce
 
 `core/preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (two leads and an assistant),
-5 floats, and a demo Monday with absences, covers and a room closing early. Build the preview with
+5 floats, and a busy day with absences, covers and a room closing early. The preview opens on today's date, its
+made-up days placed around it (on a weekend, the next open day; D255; `?today=2026-12-07` fixes the day). Build the preview with
 `npm run preview:build`, then serve the `core/preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.
 In the preview you can move between days and assign cover; covers you choose last until the page
