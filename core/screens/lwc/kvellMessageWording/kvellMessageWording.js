@@ -11,7 +11,7 @@ import {
     FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
-import { start, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { start, isWaiting, notSaved, heldReason, lineWords } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
@@ -104,10 +104,16 @@ export default class KvellMessageWording extends LightningElement {
         return this.session.status;
     }
 
-    /** One status line in Messages: Setup's settings and the wording's saves, each said once. */
+    /**
+     * One status line in Messages: Setup's settings and the wording's saves, each said once; the answer to
+     * a save is the frame's to say, once (SHOW-134, D200), Setup's words coming so already.
+     */
     get statusShown() {
-        return [...new Set([this.outerStatus, this.status].filter(Boolean))].join(' ');
+        return [...new Set([this.outerStatus, lineWords(this.status, this.answerSaid)].filter(Boolean))].join(' ');
     }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
     /** @param {string} value */
     set status(value) {
         this.session = say(this.session, value);
@@ -129,6 +135,13 @@ export default class KvellMessageWording extends LightningElement {
     }
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         if (this.answerRemoval(value)) return;
         // An Undo makes "Saved." stale; a closed editor's save is said, the open one's settled (SHOW-134).

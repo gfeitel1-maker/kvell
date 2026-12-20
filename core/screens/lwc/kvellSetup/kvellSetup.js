@@ -15,7 +15,7 @@ import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { PAY_PERIOD_NAMES, payPeriodOf } from 'c/kvellHours';
-import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, lineWords, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
@@ -411,6 +411,21 @@ export default class KvellSetup extends LightningElement {
     }
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** The status line as shown: the answer to a save is the frame's to say, once (SHOW-134, D200). */
+    get statusShown() {
+        return lineWords(this.status, this.answerSaid);
+    }
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;

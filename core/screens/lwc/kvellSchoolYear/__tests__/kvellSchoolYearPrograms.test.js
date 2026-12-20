@@ -180,7 +180,7 @@ describe('SETUP-84 saving a special program', () => {
         expect(text(el, '.kv-status')).toBe('Saving…');
         // A refusal keeps everything, Not saved yet, with Try again.
         await answer(el, center(), false);
-        expect(text(el, '.kv-status')).toBe("Story Hour wasn't saved.");
+        expect(text(el, '.kv-status')).toBe('');
         expect($(el, '[data-program="name"]').value).toBe(' Story Hour ');
         // Still not made: its own press, Add special program, tries again.
         expect(text(el, '.program-form .kv-actions')).toBe('Add special programCancelNot saved yet');
@@ -1038,14 +1038,14 @@ describe('SETUP-42 SHOW-134 a program or placing refused and put away stays said
         expect(text(el, '.kv-status')).not.toBe("Saturday Family Gym on Wed, Dec 16 wasn't saved. Open it again to finish.");
     });
 
-    test('SETUP-42 SHOW-134 a program closed while its save waits: "Saved." once answered yes, or said not saved, kept to open again', async () => {
+    test('SETUP-42 SHOW-134 a program closed while its save waits: heard once answered yes (the frame saying it saved), or said not saved, kept to open again', async () => {
         const el = render();
         const sent = tokenedSaves(el);
         await click(el, '[data-program="p-gym"]');
         await type($(el, '[data-program="place"]'), 'Big gym', 'change');
         await click(el, '[data-program="p-club"]');
         await answer(el, center({ programs: [{ ...GYM, place: 'Big gym' }, CLUB] }));
-        expect(text(el, '.kv-status')).toBe('Saved.');
+        expect(text(el, '.kv-status')).toBe('');
         await click(el, '[data-program="p-gym"]');
         await type($(el, '[data-program="place"]'), 'Hall', 'change');
         expect(sent()).toHaveLength(2);

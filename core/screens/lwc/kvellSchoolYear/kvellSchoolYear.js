@@ -10,7 +10,7 @@ import { plusDays } from 'c/kvellCalendarFile';
 import {
     WEEKDAYS, minutesOf, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
-import { start, resume, keptOf, madeFrom, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, undid } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, lineWords, SAVED, SAVING, NOT_SAVED_YET, handOff, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, merge, aboutFor, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
@@ -358,6 +358,21 @@ export default class KvellSchoolYear extends LightningElement {
     }
     /** @param {Answer | undefined} value */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** The status line as shown: the answer to a save is the frame's to say, once (SHOW-134, D200). */
+    get statusShown() {
+        return lineWords(this.status, this.answerSaid);
+    }
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;

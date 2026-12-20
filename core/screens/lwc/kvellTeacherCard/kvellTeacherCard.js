@@ -20,7 +20,7 @@ import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf }
 import { word, Word } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
-import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
@@ -241,7 +241,8 @@ export default class KvellTeacherCard extends LightningElement {
             teacherId: st ? this.state.chosenId : null,
             open: Boolean(st),
             title: this.view.editor?.title ?? '',
-            status: this.state.status,
+            // The answer to a save is the frame's to say, once (SHOW-134, D200).
+            status: lineWords(this.state.status, this.answerSaid),
             kept: keptKeys('teachers:').join('\n')
         };
         const told = JSON.stringify(detail);
@@ -344,7 +345,13 @@ export default class KvellTeacherCard extends LightningElement {
         else if (heard.away) this.answerClosed(settled, heard.change);
         else if (heard.slot === 'block') this.answerBlockSave(settled);
         else this.answerTeacher(settled);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value.ok === false ? this.state.status : null;
+        this.tell();
     }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
 
     /**
      * The teacher (or block) open under `key`, as the records hold it now, in its editor's shape.

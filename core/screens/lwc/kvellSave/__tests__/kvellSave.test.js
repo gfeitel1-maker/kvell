@@ -152,3 +152,32 @@ describe('ACT-76 a stand-in through the save sequence', () => {
         expect(saver.undoable()).toMatchObject({ label: 'Put Ida Office in for Ana Example on Tue, Dec 8' });
     });
 });
+
+describe('SHOW-134 SHOW-291 D200 a save the screens leave to the frame to say leaves an Undo entry', () => {
+    // The screens' lines never say "Saved." for these: the frame's saved line says it, and it does so only
+    // for a change that leaves an Undo entry, so every such change must leave one. Those that leave none
+    // (who can open a location, messages written or sent) are said "Saved." by their own screens.
+    test('SHOW-134 SHOW-291 D200 every saveRecord, saveRecords and removeRecord leaves a new Undo entry; whoOpens and written messages leave none', async () => {
+        const { door } = adapter();
+        const saver = saveSequence(door, { now: () => 1 });
+        const changes = [
+            { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } },
+            { type: 'saveRecords', changes: [{ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 8 } }] },
+            { type: 'removeRecord', kind: 'room', id: 'r1' }
+        ];
+        const entries = [];
+        for (const change of changes) {
+            const result = await saver.save(change);
+            expect(result.ok).toBe(true);
+            entries.push(saver.undoable()?.entryId);
+        }
+        expect(entries.every(Boolean) && new Set(entries).size).toBe(changes.length);
+        for (const change of [
+            { type: 'whoOpens', everyone: true },
+            { type: 'saveRecords', written: true, name: 'Staff meeting', changes: [{ type: 'saveRecord', kind: 'message', record: { teacherId: 't1', text: 'Hello' } }] }
+        ]) {
+            await saver.save(change);
+            expect(saver.undoable()?.entryId).toBe(entries.at(-1));
+        }
+    });
+});

@@ -218,7 +218,10 @@ export function runsOn(d, day) {
  */
 export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
-    let time = saved?.time ?? start;
+    // Whole seconds, as Salesforce keeps its times, whatever `start` is given: a read's `seen` is taken in
+    // whole seconds, so a record stamped part way through a second would look newer than the read that
+    // followed its own save, and the admin's next change be refused over their own (D93, TEACH-4).
+    let time = Math.floor((saved?.time ?? start) / 1000) * 1000;
     let n = saved?.n ?? 0;
     const touchedAt = new Map(saved?.touched ?? []); // record id -> { at (ms), by }
     const history = saved?.history ?? []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
