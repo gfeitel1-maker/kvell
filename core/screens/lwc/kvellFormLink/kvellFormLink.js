@@ -54,6 +54,8 @@ export default class KvellFormLink extends LightningElement {
         if (value.state === 'set' && value.link && value.link !== before && !value.message) {
             this.said = before ? 'A new link was made. The old one no longer works.' : 'The link was made.';
             this.focusAfter = '[data-field="form-link"]';
+        } else if (value.error || value.message) {
+            this.focusAfter = '[data-problem]'; // not made: focus on why, never lost
         }
     }
 
@@ -105,6 +107,11 @@ export default class KvellFormLink extends LightningElement {
         return NEW_LINK_QUESTION;
     }
 
+    /** While a link is made its buttons say so but stay focusable, so focus is never dropped to the page. */
+    get makingAria() {
+        return this.making ? 'true' : 'false';
+    }
+
     get makeLabel() {
         return this.making ? 'Making a link…' : 'Make a link';
     }
@@ -121,6 +128,7 @@ export default class KvellFormLink extends LightningElement {
 
     /** Make a new link asks first: the old link stops at once (D245). */
     askNew() {
+        if (this.making) return;
         this.asking = true;
         this.said = '';
         this.focusAfter = '[data-action="new-link-yes"]';

@@ -116,6 +116,21 @@ function formStartsOff(name, params) {
     return { ...params, change: text ? JSON.stringify(change) : change };
 }
 
+/** The location a change removes (ACCESS-48), or null. */
+function removedLocation(name, params) {
+    if (name !== 'KvellController.applyChange') return null;
+    let change = params?.change;
+    if (typeof change === 'string') {
+        try {
+            change = JSON.parse(change);
+        } catch {
+            return null;
+        }
+    }
+    const step = Array.isArray(change?.steps) ? change.steps[0] : null;
+    return step?.op === 'removeLocation' && typeof step.id === 'string' ? step.id : null;
+}
+
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
@@ -217,6 +232,8 @@ export class Place {
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
         }
+        const removed = removedLocation(name, params);
+        if (removed && value?.ok) this.dropKeyOf(removed);
         // CLOUD-550 (FORM-24): the teacher form is off until a location turns it on, so Setup shows it unticked
         // until then (on Salesforce, putting the page online is the center's own step, and the switch starts on).
         if (name === 'KvellController.loadCenter' && Array.isArray(value?.records?.centers)) {
@@ -231,7 +248,28 @@ export class Place {
      * which never answer it: the front is told only whether the key opens a form.
      */
     async keyOpens(key) {
-        return locationOfKey(key, this.formKeys());
+        const location = await locationOfKey(key, this.formKeys());
+        if (!location) return null;
+        try {
+            this.open();
+        } catch {
+            return null; // nothing read, nothing opened
+        }
+        // A key left for a location that is gone opens nothing (CLOUD-552).
+        return this.door.records.centers.some((c) => c.Id === location) ? location : null;
+    }
+
+    /** CLOUD-552: a removed location's key goes with it, kept only once the removal is. */
+    dropKeyOf(location) {
+        const keys = this.formKeys();
+        if (!Object.hasOwn(keys, location)) return;
+        const next = Object.fromEntries(Object.entries(keys).filter(([id]) => id !== location));
+        try {
+            this.kept.remember('formKeys', next);
+            this.keys = next;
+        } catch {
+            // Not kept: keyOpens still opens nothing for a location that is gone.
+        }
     }
 
     /**

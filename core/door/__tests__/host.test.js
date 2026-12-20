@@ -72,7 +72,14 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         failing = false;
         await expect(outsider.call('KvellFormLink.replaceLink', { locationId: here })).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
         await expect(outsider.call('KvellFormLink.readLink', { locationId: here })).rejects.toBeTruthy();
+        // Naming no location, someone shut out of every one (or a Kvell with none) is refused too, never given
+        // a link filed under no location.
+        for (const name of ['KvellFormLink.replaceLink', 'KvellFormLink.readLink']) {
+            await expect(outsider.call(name, {})).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
+            await expect(outsider.call(name, { locationId: null })).rejects.toMatchObject({ body: { message: expect.stringContaining("isn't available") } });
+        }
         expect(n).toBe(1);
+        expect(Object.keys(keys)).toEqual([here]);
     });
 
     test('DESK-6 a change and the records come back in the door\'s shapes', async () => {

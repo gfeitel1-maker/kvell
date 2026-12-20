@@ -79,4 +79,26 @@ describe('the teacher form link', () => {
         expect(root.querySelector('.status').textContent).toBe('The link was made.');
         expect(root.activeElement?.dataset.field).toBe('form-link');
     });
+
+    test('FORM-29 while a new link is made focus stays on a control that can take it, and goes to why when it isn\'t made', async () => {
+        const { el, asked, root } = made();
+        el.link = { location: 'c1', state: 'set', link: LINK, message: null };
+        await settle(1);
+        root.querySelector('[data-action="new-link"]').click();
+        await settle(1);
+        root.querySelector('[data-action="new-link-yes"]').click();
+        await settle(1);
+        const button = root.querySelector('[data-action="new-link"]');
+        expect(root.activeElement).toBe(button);
+        expect([button.disabled, button.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        button.click(); // asks nothing more while it is made
+        await settle(1);
+        expect(root.querySelector('.kv-ask')).toBe(null);
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ make: null }, { make: 'new' }]);
+        el.link = { location: 'c1', state: 'set', link: LINK, message: "The form link wasn't replaced. Please try again." };
+        await settle(1);
+        expect(root.activeElement?.getAttribute('role')).toBe('alert');
+        expect(root.activeElement.textContent).toBe("The form link wasn't replaced. Please try again.");
+        expect(root.querySelector('[data-action="new-link"]').getAttribute('aria-disabled')).toBe('false');
+    });
 });

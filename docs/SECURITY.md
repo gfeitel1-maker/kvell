@@ -48,7 +48,11 @@ The same form, the same checks and the same answers, with Cloudflare's pieces in
   load nothing else and can't be framed) and `/form/<key>/send` (its one call). The key is the
   location's own (D241, D269, CLOUD-551, CLOUD-552): made by the Worker from cryptographic random
   (32 bytes), kept by Kvell beside the records, never in them, so no screen but Setup's form link,
-  no history, Kvell file or log holds it. It is compared whole, by digest, in constant time against
+  no history and no Kvell file holds it, and no line Kvell writes to the log names it. Cloudflare's
+  own request logs (turned on in `wrangler.jsonc`) do record every address asked for, the key in
+  it, and keep it for the days the center's Cloudflare plan keeps logs: anyone who can read the
+  account's logs can read the link. A center can keep that to the people who run Kvell (the
+  account's members), and make a new link in Setup when someone else may have seen a log. It is compared whole, by digest, in constant time against
   every location's; without one that opens a form the addresses are answered as any address that
   isn't Kvell's, so a stranger can't tell there is a form. "Make a new link" replaces the link at
   once. Every answer, `/robots.txt` and the page's own tag ask search engines to list nothing.
@@ -58,12 +62,15 @@ The same form, the same checks and the same answers, with Cloudflare's pieces in
 - **The trade-off of the wildcard.** With one key per location the public paths can't be exact, so
   Access lets any `/form/<anything>` through and the Worker's key check is the only gate there. A
   path not shaped as a key is refused in the Worker before reaching the records; one shaped as a key
-  costs one lookup in the place, answered the same as any other address that isn't Kvell's. Making
+  costs one lookup in the place, answered the same as any other address that isn't Kvell's. That
+  place is the same one that answers the admins, one call at a time, so a flood of key-shaped
+  `/form/…` requests from the internet can slow Kvell down for the admins while it lasts (the
+  optional Cloudflare rate rule in put-kvell-on-cloudflare bounds it, for a center with its own domain). Making
   a new link isn't kept in History on Cloudflare (the record keeper keeps only changes to records);
   on Salesforce it is.
 - `/form/send` takes only a POST of JSON (any other type is refused, so another site's page can't
   send one without a browser asking first, which Kvell never answers) of at most 16 KB, counted as it
-  arrives. It reads no sign-in and no cookie, passes on only the form's eleven fields, and answers only
+  arrives. It reads no sign-in and no cookie, passes on only the form's ten fields, and answers only
   the outcome, the fields to fix and a refusal's words.
 - Every check is the record keeper's (`core/engine/door/src/form.rs`), mirroring `KvellTimeOffForm`
   line for line, including the same answer for a matched and an unmatched address. The form's call is

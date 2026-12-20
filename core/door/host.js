@@ -85,6 +85,13 @@ export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_
         return { id: read.location, center: read.records.centers.find((c) => c.Id === read.location) ?? null };
     }
 
+    /** The location a form link is for: one this admin can open, never none (FORM-26, CLOUD-551). */
+    function formLocation(id) {
+        const here = locationOf(id).id;
+        if (!here) throw GONE();
+        return here;
+    }
+
     /**
      * The history entries at `location` from `from` until `to` (ms; none: no end), newest first, of `areas`
      * (none: any), at most `most`: { entries, more, undone: the ids among them an entry undoes }. A door
@@ -160,13 +167,13 @@ export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_
         // FORM-26, FORM-27 (D269): where Kvell keeps the location's key, its link, read or made new, only for
         // a location this admin can open. FORM-28: where there is no form, said so, never pretended.
         'KvellFormLink.readLink': ({ locationId }) => {
-            const here = locationOf(locationId).id;
+            const here = formLocation(locationId);
             if (!formLinks) return { location: here, state: 'elsewhere', link: null, message: formLink };
             const link = formLinks.read(here);
             return { location: here, state: link ? 'set' : 'none', link: link ?? null, message: null, note: formLinks.note ?? null };
         },
         'KvellFormLink.replaceLink': ({ locationId }) => {
-            const here = locationOf(locationId).id;
+            const here = formLocation(locationId);
             if (!formLinks) throw refusal(formLink);
             try {
                 return { location: here, state: 'set', link: formLinks.replace(here), message: null, note: formLinks.note ?? null };

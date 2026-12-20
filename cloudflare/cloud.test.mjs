@@ -643,6 +643,28 @@ test('CLOUD-551 FORM-25 the form is reached only by a location\'s own link; any 
     for (const file of ['front.js', 'place.js', 'worker.js', 'wrangler.jsonc']) assert.doesNotMatch(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), /KVELL_FORM_KEY/, file);
 });
 
+test('CLOUD-551 CLOUD-552 a removed location\'s link opens nothing, and its key goes with it', async () => {
+    const { k, id } = await formCenter();
+    const nobody = async () => null;
+    const elm = await addLocation(k, id, { Name: 'Elm Example', Time_Zone__c: 'America/New_York' });
+    await update(k, DANA, 'Kvell_Center__c', elm, { Form_Off__c: false });
+    const elmForm = await newLink(k, elm);
+    assert.equal((await k.request(elmForm, { signIn: nobody })).status, 200);
+    // A key left for a location that is gone (kept before keys went with their location) opens nothing.
+    const kept = k.place().formKeys();
+    k.place().kept.remember('formKeys', { ...kept, 'a-location-long-gone': NO_ONES_KEY });
+    k.restart();
+    assert.equal((await k.request(`/form/${NO_ONES_KEY}`, { signIn: nobody })).status, 403);
+    const removed = await k.call(DANA, 'KvellController.applyChange', { change: { label: 'Removed Elm Example', area: 'Setup', action: 'Removed', seen: await seen(k, DANA), location: elm, steps: [{ op: 'removeLocation', o: 'Kvell_Center__c', id: elm, name: 'Elm Example' }] } });
+    assert.ok(removed.body.value?.ok, JSON.stringify(removed.body));
+    assert.equal((await k.request(elmForm, { signIn: nobody })).status, 403);
+    assert.equal((await outcome(k, asked(), elmForm).catch(() => 'not answered')), 'not answered');
+    assert.ok(!Object.hasOwn(k.place().formKeys(), elm));
+    k.restart();
+    assert.ok(!Object.hasOwn(k.place().formKeys(), elm)); // kept so, not only in memory
+    assert.equal((await outcome(k, asked())).outcome, 'sent'); // the other location's link still works
+});
+
 test('CLOUD-551 FORM-25 search engines are asked to list nothing: a header on every answer, the page\'s own tag and robots.txt', async () => {
     const { k } = await formCenter();
     const FORM = k.form;
