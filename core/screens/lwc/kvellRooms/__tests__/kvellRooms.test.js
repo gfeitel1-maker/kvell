@@ -1742,7 +1742,7 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
     });
 
-    test('ROOMS-712 a room opened from its heading on the board gives focus back to that heading as it closes, or to the board\'s heading with the room gone', async () => {
+    test('ROOMS-712 a room opened from its heading on the board gives focus back to that heading as it closes, or to the board with the room gone', async () => {
         const el = render();
         const board = $(el, 'c-kvell-usual-rooms');
         const heading = () => board.shadowRoot.querySelector('.column-head[data-id="r-pre"]');
@@ -1752,8 +1752,8 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         $(el, '[data-action="close"]').click();
         await flush();
         expect([el.shadowRoot.activeElement === board, board.shadowRoot.activeElement === heading()]).toEqual([true, true]);
-        // A room no longer on the board: the board's own heading, so focus is never lost.
-        expect(board.roomHead('r-gone') === board.shadowRoot.querySelector('.board-title')).toBe(true);
+        // A room no longer on the board: the board itself, so focus is never lost.
+        expect(board.roomHead('r-gone') === board.shadowRoot.querySelector('.board')).toBe(true);
     });
 
     test('ROOMS-705 ROOMS-707 the board\'s move, the teacher\'s card\'s Open their week and the board\'s ask for a day\'s records go on as they came', async () => {
@@ -1961,5 +1961,111 @@ describe('ROOMS-740 ROOMS-741 the lists fold behind their headings (D219)', () =
         $(el, '[data-action="close"]').click();
         await flush();
         expect(el.shadowRoot.activeElement).toBe(head(el, 'ageGroups'));
+    });
+});
+
+describe('ROOMS-717 ROOMS-718 D258 D260 the board\'s Day and Age group pick lists, in the top bar', () => {
+    const picks = (el) => el.barSaid?.picks ?? [];
+    const pickOf = (el, key) => picks(el).find((p) => p.key === key);
+    const board = (el) => el.shadowRoot.querySelector('c-kvell-usual-rooms');
+    const columns = (el) => [...board(el).shadowRoot.querySelectorAll('[data-column]')].map((c) => c.dataset.column);
+    const toddlersSaid = (el) => board(el).shadowRoot.querySelector('[data-column="r-tod"] .column-head').getAttribute('aria-label');
+    const pick = async (el, key, value) => {
+        el.barPick(key, value);
+        await flush();
+    };
+    /** smallCenter's whole weeks: Ana and Ben in Toddlers, Dov in Pre-K, Ben away on Tuesdays. */
+    const placed = () => {
+        const data = withExtras();
+        const blocks = [];
+        for (const d of [1, 2, 3, 4, 5]) {
+            blocks.push({ id: `ana-${d}`, teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: d, start: '07:00', end: '18:00' });
+            if (d !== 2) blocks.push({ id: `ben-${d}`, teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: d, start: '07:00', end: '18:00' });
+            blocks.push({ id: `dov-${d}`, teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: d, start: '07:00', end: '18:00' });
+        }
+        return { ...data, usualBlocks: blocks };
+    };
+
+    test('ROOMS-717 ROOMS-718 the top bar gets Day then Age group after Rooms\' actions are said, each showing its choice: Every day and All to start', async () => {
+        const el = render(placed());
+        await flush();
+        expect(picks(el).map((p) => [p.key, p.label, p.value])).toEqual([['day', 'Day', ''], ['ageGroup', 'Age group', '']]);
+        expect(pickOf(el, 'day').choices).toEqual([
+            { value: '', label: 'Every day' }, { value: '1', label: 'Monday' }, { value: '2', label: 'Tuesday' },
+            { value: '3', label: 'Wednesday' }, { value: '4', label: 'Thursday' }, { value: '5', label: 'Friday' }
+        ]);
+        // The center's order, youngest first (ROOMS-6).
+        expect(pickOf(el, 'ageGroup').choices).toEqual([{ value: '', label: 'All' }, { value: 'tod', label: 'Toddlers' }, { value: 'pre', label: 'Pre-K' }, { value: 'inf', label: 'Infants' }]);
+        // Rooms' actions stay as they were.
+        expect(el.barSaid.actions.map((a) => a.key)).toEqual(['add-room', 'add-age-group']);
+    });
+
+    test('ROOMS-717 only the days the center opens, in the week\'s order', async () => {
+        const data = placed();
+        const el = render({ ...data, center: { ...data.center, openWeekdays: [1, 3, 5, 6] } });
+        await flush();
+        expect(pickOf(el, 'day').choices.map((c) => c.label)).toEqual(['Every day', 'Monday', 'Wednesday', 'Friday', 'Saturday']);
+    });
+
+    test('ROOMS-717 a day picked: the list shows it and the board counts that day; Every day again counts the week', async () => {
+        const el = render(placed());
+        await flush();
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short on Tue. Open its details.');
+        await pick(el, 'day', '2');
+        expect(pickOf(el, 'day').value).toBe('2');
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short at times. Open its details.');
+        await pick(el, 'day', '1');
+        expect(toddlersSaid(el)).toBe('Toddlers, 2 of 2. Open its details.');
+        await pick(el, 'day', '');
+        expect([pickOf(el, 'day').value, toddlersSaid(el)]).toEqual(['', 'Toddlers, 1 of 2, short on Tue. Open its details.']);
+    });
+
+    test('ROOMS-718 an age group picked: the list shows it and the board shows only its rooms; it works with the day; All shows every room', async () => {
+        const el = render(placed());
+        await flush();
+        const all = columns(el);
+        await pick(el, 'day', '2');
+        await pick(el, 'ageGroup', 'pre');
+        expect([pickOf(el, 'ageGroup').value, pickOf(el, 'day').value]).toEqual(['pre', '2']);
+        expect(columns(el)).toEqual(['', 'r-mix', 'r-pre']);
+        await pick(el, 'ageGroup', 'tod');
+        expect(toddlersSaid(el)).toBe('Toddlers, 1 of 2, short at times. Open its details.');
+        await pick(el, 'ageGroup', '');
+        expect([pickOf(el, 'ageGroup').value, columns(el)]).toEqual(['', all]);
+    });
+
+    test('ROOMS-718 the label in the center\'s words; a group with no name "(no name)"; with no age groups no Age group list', async () => {
+        const data = placed();
+        let el = render({ ...data, words: { ...(data.words ?? {}), ageGroup: 'class' }, ageGroups: [...data.ageGroups, { id: 'blank', name: ' ', childrenPerTeacher: 5 }] });
+        await flush();
+        expect(pickOf(el, 'ageGroup').label).toBe('Class');
+        expect(pickOf(el, 'ageGroup').choices.find((c) => c.value === 'blank')).toEqual({ value: 'blank', label: '(no name)' });
+        el.remove();
+        el = render({ ...data, ageGroups: [] });
+        await flush();
+        expect(picks(el).map((p) => p.key)).toEqual(['day']);
+    });
+
+    test('ROOMS-718 an age group removed while chosen puts the list and the board back on All', async () => {
+        const data = placed();
+        const el = render(data);
+        await flush();
+        await pick(el, 'ageGroup', 'pre');
+        el.data = { ...data, ageGroups: data.ageGroups.filter((g) => g.id !== 'pre') };
+        await flush();
+        expect(pickOf(el, 'ageGroup').value).toBe('');
+        expect(columns(el)).toContain('r-tod');
+    });
+
+    test('ROOMS-718 neither choice is kept when Rooms is left: back, the lists start on Every day and All', async () => {
+        let el = render(placed());
+        await flush();
+        await pick(el, 'day', '3');
+        await pick(el, 'ageGroup', 'pre');
+        el.remove();
+        el = render(placed());
+        await flush();
+        expect(picks(el).map((p) => p.value)).toEqual(['', '']);
+        expect(board(el).day).toBeNull();
     });
 });

@@ -30,7 +30,7 @@ private class KvellFormLinkTest {
         return got;
     }
 
-    // FORM-26
+    // FORM-26 FORM-29
     @IsTest
     static void anAdminReadsTheLinkOrNoneSet() {
         User admin = person(true);
@@ -38,6 +38,10 @@ private class KvellFormLinkTest {
         KvellFormLink.siteForTest = SITE;
         Map<String, Object> none = asPerson(admin, false, here);
         Assert.areEqual(new Map<String, Object>{ 'location' => here, 'state' => 'none', 'link' => null, 'message' => null }, none);
+        // FORM-29: with no form site, that is said whether or not there is a key.
+        KvellFormLink.siteForTest = null;
+        Assert.areEqual(new Map<String, Object>{ 'location' => here, 'state' => 'noSite', 'link' => null, 'message' => null }, asPerson(admin, false, here), 'no key and no site: the site is said');
+        KvellFormLink.siteForTest = SITE;
         insert new Kvell_Form_Link__c(Name = 'Here', Location__c = here, Key__c = OLD_KEY);
         Assert.areEqual(SITE + '?key=' + OLD_KEY, asPerson(admin, false, here).get('link'));
         Assert.areEqual('set', asPerson(admin, false, here).get('state'));

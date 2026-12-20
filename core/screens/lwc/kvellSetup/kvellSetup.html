@@ -156,6 +156,8 @@
                             </label>
                         </div>
                         <span id="formOn-hint" class="kv-label">{formOnHint}</span>
+                        <!-- FORM-29 (D245, D269): the location's link to copy, and Make a new link. -->
+                        <c-kvell-form-link lwc:if={centerDraft.formOn} link={formLink} words={words} just-on={formJustOn} onneedformlink={passNeedFormLink}></c-kvell-form-link>
                     </div>
                     <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
                     <label lwc:if={offerTeachersEmail} class="kv-check wide">

@@ -153,6 +153,8 @@ export default class KvellApp extends LightningElement {
     @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     /** @type {unknown} passed on to Setup, which reads it */
     @api access; // who can open the one shown, for Setup (SETUP-100)
+    /** @type {unknown} passed on to Setup, which reads it */
+    @api formLink; // the teacher form's link, for Setup (FORM-29)
     @api arrived = false; // shown by switching: focus starts on the title
     _leaving = false;
 
@@ -346,7 +348,7 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions);
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks);
     }
 
     get barKind() {
@@ -370,6 +372,47 @@ export default class KvellApp extends LightningElement {
 
     get hasBarActions() {
         return this.barActions.length > 0;
+    }
+
+    /**
+     * D260: the screen's pick lists after the title (Rooms' Day and Age group), each the house's select with its label
+     * beside it; `id` ties the label to its list, `value` is what it shows (set after each render, as the house's lists do).
+     */
+    get barPicks() {
+        return (this.shownBar?.picks ?? []).map((p) => ({
+            ...p,
+            id: `bar-pick-${p.key}`,
+            choices: p.choices.map((c) => ({ ...c, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
+        }));
+    }
+
+    get hasBarPicks() {
+        return this.barPicks.length > 0;
+    }
+
+    /** Wide, the pick lists sit after the title where Coverage's views and Setup's sections would. */
+    get barPicksInBar() {
+        return this.hasBarPicks && !this.isDay && !this.setupTabsInBar;
+    }
+
+    /**
+     * A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`).
+     * @param {{ currentTarget: HTMLSelectElement & { dataset: { pick: string } } }} event
+     */
+    barPick(event) {
+        const tag = screenOf(this.screen)?.component;
+        // The template is this component's shadow root; the screen shown is drawn (the casts).
+        const screen = /** @type {(Element & { barPick?: (key: string, value: string) => void }) | null} */ (tag ? /** @type {ShadowRoot} */ (this.template).querySelector(tag) : null);
+        screen?.barPick?.(event.currentTarget.dataset.pick, event.currentTarget.value);
+    }
+
+    /** Each pick list shows its choice: marking an option selected isn't enough once options change, so the value is set. */
+    showBarPicks() {
+        // The template is this component's shadow root; each list carries the value it shows (data-value) (the cast).
+        for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('select[data-pick]'))) {
+            const value = select.dataset['value'] ?? '';
+            if (select.value !== value) select.value = value;
+        }
     }
 
     /**
@@ -671,6 +714,14 @@ export default class KvellApp extends LightningElement {
     /** Setup's Who can open this location asks who can (SETUP-100). */
     passNeedAccess() {
         this.dispatchEvent(new CustomEvent('needaccess'));
+    }
+
+    /**
+     * Setup's teacher form link asks for it, or for a new one (FORM-29).
+     * @param {CustomEvent} event
+     */
+    passNeedFormLink(event) {
+        this.dispatchEvent(new CustomEvent('needformlink', { detail: event.detail }));
     }
 
     /**
@@ -2046,6 +2097,7 @@ export default class KvellApp extends LightningElement {
 
     renderedCallback() {
         this.focusBarNow();
+        this.showBarPicks();
         if (this.focusMonth) {
             this.focusMonth = false;
             // The template is this component's shadow root; the month is drawn while open (the cast).

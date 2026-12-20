@@ -196,6 +196,9 @@
             "c/kvellSetup": [
                 "./core/screens/lwc/kvellSetup/kvellSetup.js"
             ],
+            "c/kvellFormLink": [
+                "./core/screens/lwc/kvellFormLink/kvellFormLink.js"
+            ],
             "c/kvellFirstSetup": [
                 "./core/screens/lwc/kvellFirstSetup/kvellFirstSetup.js"
             ],
@@ -349,6 +352,7 @@
         "core/screens/lwc/kvellTimeField/kvellTimeField.js",
         "core/screens/lwc/kvellToSend/kvellToSend.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
+        "core/screens/lwc/kvellFormLink/kvellFormLink.js",
         "core/screens/lwc/kvellLogo/kvellLogo.js",
         "core/screens/lwc/kvellWords/kvellWords.js",
         "core/screens/lwc/kvellDraft/kvellDraft.js",

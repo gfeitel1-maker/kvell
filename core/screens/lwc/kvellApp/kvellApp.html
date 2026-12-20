@@ -57,6 +57,19 @@
             <div lwc:if={showNarrowBar} class="view-bar">
                 <button lwc:if={backLabel} class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                 <span lwc:if={barKind} class="kv-label" data-bar-kind>{barKind}</span>
+                <!-- D260: the screen's pick lists (Rooms' Day and Age group): the house's select, its label in view beside it. -->
+                <div lwc:if={hasBarPicks} class="bar-picks">
+                    <template for:each={barPicks} for:item="p">
+                        <div key={p.key} class="kv-field bar-pick">
+                            <label for={p.id}>{p.label}</label>
+                            <select id={p.id} class="kv-select" data-pick={p.key} data-value={p.value} onchange={barPick}>
+                                <template for:each={p.choices} for:item="c">
+                                    <option key={c.key} value={c.value} selected={c.selected}>{c.label}</option>
+                                </template>
+                            </select>
+                        </div>
+                    </template>
+                </div>
                 <template lwc:if={barDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
@@ -95,6 +108,19 @@
                     <div lwc:elseif={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
                         <template for:each={setupTabs} for:item="t">
                             <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
+                        </template>
+                    </div>
+                    <!-- D260: the screen's pick lists (Rooms' Day and Age group): the house's select, its label in view beside it. -->
+                    <div lwc:elseif={barPicksInBar} slot="start" class="bar-picks">
+                        <template for:each={barPicks} for:item="p">
+                            <div key={p.key} class="kv-field bar-pick">
+                                <label for={p.id}>{p.label}</label>
+                                <select id={p.id} class="kv-select" data-pick={p.key} data-value={p.value} onchange={barPick}>
+                                    <template for:each={p.choices} for:item="c">
+                                        <option key={c.key} value={c.value} selected={c.selected}>{c.label}</option>
+                                    </template>
+                                </select>
+                            </div>
                         </template>
                     </div>
                     <template lwc:if={isDay}>
@@ -228,7 +254,7 @@
                         </div>
                     </div>
                     <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel}>
-                        <c-kvell-setup class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
+                        <c-kvell-setup class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} form-link={formLink} onneedformlink={passNeedFormLink} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
                     </div>
                 </div>
                 <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
