@@ -146,3 +146,76 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         expect(render({ locations: LOCATIONS, location: 'gone' }).shadowRoot.querySelector('.location-name').textContent).toBe('Location');
     });
 });
+
+describe('SHOW-740 the bar chooses its one row by measuring what it holds (fitBar); the layout itself is laid out in Chrome (scripts/wordsFit.test.js)', () => {
+    const { fitBar } = require('c/kvellBar');
+    let observed;
+    let frames;
+    beforeEach(() => {
+        observed = [];
+        frames = [];
+        global.ResizeObserver = class {
+            constructor(fn) {
+                this.fn = fn;
+                this.watching = [];
+                observed.push(this);
+            }
+            observe(el) {
+                this.watching.push(el);
+            }
+            disconnect() {
+                this.watching = [];
+            }
+        };
+        global.requestAnimationFrame = (fn) => frames.push(fn);
+        window.matchMedia = (q) => ({ matches: q === 'not all and (max-width: 1179.98px)' });
+    });
+    afterEach(() => {
+        delete global.ResizeObserver;
+        delete global.requestAnimationFrame;
+        delete window.matchMedia;
+    });
+
+    // The bar as jsdom lays it out: each part's width on one line, while it is being measured, and the room in it.
+    function sized(section, { left, centre, right, room }) {
+        const width = { 'head-row': left, middle: centre, end: right };
+        for (const [cls, w] of Object.entries(width)) {
+            const part = section.querySelector(`.${cls}`);
+            if (part) part.getBoundingClientRect = () => ({ width: section.hasAttribute('data-measure') ? w : 1 });
+        }
+        Object.defineProperty(section, 'clientWidth', { configurable: true, value: room + 64 });
+        section.style.paddingLeft = '16px';
+        section.style.paddingRight = '16px';
+        section.style.columnGap = '16px';
+    }
+
+    test('everything on one line fits: one row; a little more in the middle than fits: as before; narrower than 1180px: never measured', () => {
+        const section = render({ bar: true }).shadowRoot.querySelector('section');
+        sized(section, { left: 80, centre: 300, right: 500, room: 880 });
+        expect([fitBar(section), section.dataset.fit, section.hasAttribute('data-measure')]).toEqual(['line', 'line', false]);
+        sized(section, { left: 80, centre: 301, right: 500, room: 880 });
+        expect([fitBar(section), section.dataset.fit]).toEqual(['', undefined]);
+        sized(section, { left: 80, centre: 0, right: 500, room: 880 });
+        window.matchMedia = () => ({ matches: false });
+        expect([fitBar(section), section.dataset.fit]).toEqual(['', undefined]);
+    });
+
+    test('a bar watches what it holds and chooses again on the next frame when any of it changes size; the card never does', async () => {
+        const el = render({ bar: true });
+        await flush();
+        const watcher = observed.at(-1);
+        expect(watcher.watching).toContain(el.shadowRoot.querySelector('section'));
+        expect(watcher.watching).toContain(el.shadowRoot.querySelector('c-kvell-search'));
+        sized(el.shadowRoot.querySelector('section'), { left: 80, centre: 0, right: 500, room: 880 });
+        watcher.fn();
+        expect(el.shadowRoot.querySelector('section').dataset.fit).toBeUndefined();
+        frames.forEach((f) => f());
+        expect(el.shadowRoot.querySelector('section').dataset.fit).toBe('line');
+        el.remove();
+        expect(watcher.watching).toEqual([]);
+        const count = observed.length;
+        render({ heading: 'Today' });
+        await flush();
+        expect(observed.length).toBe(count);
+    });
+});

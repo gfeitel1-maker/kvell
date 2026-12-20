@@ -45,3 +45,32 @@ export function tellBar(host, bar) {
 export function focusBar(host, key) {
     host.dispatchEvent(new CustomEvent('barfocus', { detail: { key } }));
 }
+
+/**
+ * SHOW-740: chooses the bar's row for what it holds, not for what changed last (kvellHeading, wider than 1180px). The
+ * title side (`.head-row`), the middle and the end (the actions, the location and a search wide enough to read) are
+ * measured each on one line (`data-measure`, kvellHeading.css, for a moment, never painted); when they fit side by side
+ * the bar keeps them on one row (`data-fit="line"`), else it lays them out as before (the search under the actions).
+ * Self-contained, so the layout test can run this same function on the bar it lays out in Chrome.
+ * @param {HTMLElement} section the bar (kvellHeading's section)
+ * @returns {string} what it chose: 'line', or '' (as before; also narrower than 1180px, where it doesn't apply)
+ */
+export function fitBar(section) {
+    const head = section.querySelector('.head-row');
+    const end = section.querySelector('.end');
+    if (!head || !end || !window.matchMedia('not all and (max-width: 1179.98px)').matches) return '';
+    const middle = section.querySelector('.middle');
+    section.setAttribute('data-measure', '');
+    const left = head.getBoundingClientRect().width;
+    const right = end.getBoundingClientRect().width;
+    const centre = middle ? middle.getBoundingClientRect().width : 0;
+    section.removeAttribute('data-measure');
+    const style = getComputedStyle(section);
+    const room = section.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2 * parseFloat(style.columnGap);
+    const fit = left + centre + right <= room ? 'line' : '';
+    if ((section.dataset['fit'] ?? '') !== fit) {
+        if (fit) section.dataset['fit'] = fit;
+        else delete section.dataset['fit'];
+    }
+    return fit;
+}
