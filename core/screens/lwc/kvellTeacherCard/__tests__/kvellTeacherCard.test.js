@@ -78,6 +78,48 @@ describe('TEACH-660 the teacher\'s card', () => {
         expect(card(el).textContent).not.toMatch(/status/i);
     });
 
+    test('TEACH-666 an employee number in Role while the center works out hours for payroll: typed, saved, cleared, its length checked (D230)', async () => {
+        const base = center();
+        const payroll = { ...base, center: { ...base.center, payrollHours: true } };
+        // With hours for payroll off and no number held, it isn't asked.
+        const off = render();
+        await choose(off, 't-ana');
+        expect($(off, '[data-field="employeeNumber"]')).toBeNull();
+        resetPage();
+        const el = render(payroll);
+        const sent = listen(el, 'save');
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="role"]');
+        const fieldsIn = [...bodyOf(el, 'role').querySelectorAll('[data-field]')].map((f) => f.dataset.field);
+        expect(fieldsIn).toEqual(['name', 'role', 'employeeNumber', 'qualifiedLead', 'active']);
+        expect($(el, '[data-field="employeeNumber"]').closest('label').querySelector('span').textContent).toBe('Employee number (optional)');
+        const number = $(el, '[data-field="employeeNumber"]');
+        number.value = ' 1042 ';
+        number.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(changes(sent).at(-1).record.employeeNumber).toBe('1042');
+        // Too long: said under it, nothing sent.
+        const count = sent.mock.calls.length;
+        number.value = '9'.repeat(41);
+        number.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect([number.getAttribute('aria-invalid'), number.closest('label').querySelector('.kv-error').textContent]).toEqual(['true', 'Use 40 characters or fewer.']);
+        expect(sent.mock.calls.length).toBe(count);
+        resetPage();
+        // One held is shown even with hours for payroll off, and clearing it writes it empty.
+        const held = { ...base, teachers: base.teachers.map((t) => (t.id === 't-ana' ? { ...t, employeeNumber: '1042' } : t)) };
+        const again = render(held);
+        const sentAgain = listen(again, 'save');
+        await choose(again, 't-ana');
+        await click(again, '[data-fold="role"]');
+        const kept = $(again, '[data-field="employeeNumber"]');
+        expect(kept.value).toBe('1042');
+        kept.value = '';
+        kept.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(changes(sentAgain).at(-1).record.employeeNumber).toBeNull();
+    });
+
     test('TEACH-660 each section opens and closes from its heading; choosing another teacher starts as before', async () => {
         const el = render();
         await choose(el, 't-ana');

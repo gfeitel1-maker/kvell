@@ -39,12 +39,12 @@ const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
 const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
-// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
-export const LIMITS = { name: 80, email: 80, mobile: 40 };
+// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c Text(40)).
+export const LIMITS = { name: 80, email: 80, mobile: 40, employeeNumber: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
-const TEACHER_ORDER = ['name', 'role', 'email', 'mobile'];
+const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'email', 'mobile'];
 const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
 // still needs, on the field at fault: the dates (TEACH-56).
@@ -130,7 +130,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ id: Id | null, name: string, role: string, qualifiedLead: boolean, email: string, mobile: string,
- *   preferredChannel: string, active: boolean }} TeacherValues a teacher as the editor holds them (draftOf)
+ *   employeeNumber: string, preferredChannel: string, active: boolean }} TeacherValues a teacher as the editor holds them (draftOf)
  * @typedef {{ key: number, id: Id | null, day: number | string | null | undefined, weekday: string, kind: string, roomId: Id, start: string,
  *   end: string, repeats: string, dates: string, weeks?: string, mode?: 'move' | 'copy' }} BlockForm a block as its form holds it
  *   (formOfBlock, startBlock); `mode` for Move… or Copy…; `weeks` (R45) the weeks ticked, "1,3" ('' every week, 'none' none)
@@ -677,7 +677,7 @@ export default class KvellTeacherCard extends LightningElement {
     @api
     add() {
         const status = this.putAway();
-        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', preferredChannel: '', active: true };
+        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', employeeNumber: '', preferredChannel: '', active: true };
         this.state = { ...this.state, folds: FOLDS_NEW, byDay: false };
         this.openEditor(null, draft, status);
         this.focusNext = '[data-field="name"]';
@@ -907,7 +907,8 @@ export default class KvellTeacherCard extends LightningElement {
         const name = draft.name.trim();
         const email = draft.email.trim();
         const mobile = draft.mobile.trim();
-        /** @type {Record<string, string> & { name?: string, role?: string, email?: string, mobile?: string }} */
+        const employeeNumber = draft.employeeNumber.trim();
+        /** @type {Record<string, string> & { name?: string, role?: string, email?: string, mobile?: string, employeeNumber?: string }} */
         const errors = {};
         if (!name) errors.name = `Give the ${word('teacher', this.words)} a name.`;
         else if (lengthOf(name) > LIMITS.name) errors.name = `Use ${LIMITS.name} characters or fewer.`;
@@ -915,11 +916,14 @@ export default class KvellTeacherCard extends LightningElement {
         if (!draft.role) errors.role = 'Choose a role.';
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
+        if (lengthOf(employeeNumber) > LIMITS.employeeNumber) errors.employeeNumber = `Use ${LIMITS.employeeNumber} characters or fewer.`;
         if (Object.keys(errors).length) return { errors, record: null };
-        /** @type {{ id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null }} */
+        /** @type {{ id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null }} */
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };
         // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
         if (draft.preferredChannel || baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
+        // TEACH-666 (D230): their employee number, written only when one is typed or one held is cleared.
+        if (employeeNumber || baseline?.employeeNumber) record.employeeNumber = employeeNumber || null;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
@@ -1717,7 +1721,7 @@ export default class KvellTeacherCard extends LightningElement {
  * @returns {TeacherValues}
  */
 function draftOf(t, on) {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', preferredChannel: t.preferredChannel ?? '', active: activeOn(t, on) };
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', employeeNumber: t.employeeNumber ?? '', preferredChannel: t.preferredChannel ?? '', active: activeOn(t, on) };
 }
 
 /**
@@ -1890,14 +1894,14 @@ function activeHint(state) {
 function foldsView(state) {
     const st = state.teacher;
     if (!st) return null;
-    const errors = /** @type {{ email?: string, mobile?: string, name?: string, role?: string }} */ (st.errors ?? {});
+    const errors = /** @type {{ email?: string, mobile?: string, name?: string, role?: string, employeeNumber?: string }} */ (st.errors ?? {});
     /** @type {(chosen: boolean, held: boolean) => { open: boolean, held: boolean, hidden: boolean, expanded: string }} */
     const one = (chosen, held) => ({ open: chosen || held, held, hidden: !(chosen || held), expanded: String(chosen || held) });
     return {
         week: one(state.folds.week, false),
         schedule: one(state.folds.schedule, Boolean(state.block)),
         contact: one(state.folds.contact, Boolean(errors.email || errors.mobile)),
-        role: one(state.folds.role, Boolean(errors.name || errors.role))
+        role: one(state.folds.role, Boolean(errors.name || errors.role || errors.employeeNumber))
     };
 }
 
@@ -1931,6 +1935,8 @@ function editorView(state, words, center) {
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
+        // TEACH-666 (D230): asked while the center works out hours for payroll, or while they have one.
+        employeeNumberShown: Boolean(center?.payrollHours) || Boolean(draft.employeeNumber),
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',
