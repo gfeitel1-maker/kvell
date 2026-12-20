@@ -70,11 +70,6 @@ public with sharing class KvellAnswers {
         };
     }
 
-    /**
-     * A six-character code ("K7Q-4MX") with the problem kept under it in the support log, after any
-     * rollback so the log stays (at most 50 a person an hour, so a loop can't fill the org). The
-     * code is returned even when the log couldn't be kept, so the admin always has something to pass on.
-     */
     /** A six-character code ("K7Q-4MX"), of characters that can't be mistaken for one another. */
     private static String newCode() {
         String code = '';
@@ -111,6 +106,11 @@ public with sharing class KvellAnswers {
         return code;
     }
 
+    /**
+     * A six-character code ("K7Q-4MX") with the problem kept under it in the support log, after any
+     * rollback so the log stays (at most 50 a person an hour, so a loop can't fill the org). The
+     * code is returned even when the log couldn't be kept, so the admin always has something to pass on.
+     */
     public static String supportCode(String doing, Exception problem) {
         String code = newCode();
         try {

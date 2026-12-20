@@ -6,7 +6,8 @@
  *
  * Every answer is { location, state, link, message }: state 'set' (link is the whole address), 'none' (no
  * key, or one too short to open anything), or 'noSite' (a key, but no form site to give an address for);
- * message is always null here (Cloudflare and one computer answer 'elsewhere' with words, FORM-28).
+ * message is null, except when replacing failed: then the answer is the link as it still is, and message
+ * says it wasn't replaced, with a support code (Cloudflare and one computer answer 'elsewhere', FORM-28).
  */
 public with sharing class KvellFormLink {
     /** The form's site (salesforce/skills/deploy-to-org/time-off-site). */
@@ -51,7 +52,11 @@ public with sharing class KvellFormLink {
             ), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(before);
-            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportLine(REPLACED, 'Saving the teacher form link failed: ' + e.getTypeName(), 50) + '.');
+            // Answered, never thrown: a throw would take the support log's line back with it.
+            String code = KvellAnswers.supportLine(REPLACED, 'Saving the teacher form link failed: ' + e.getTypeName(), 50);
+            Map<String, Object> asItWas = answer(here);
+            asItWas.put('message', 'The form link wasn\'t replaced. Please try again. For support: ' + code + '.');
+            return asItWas;
         }
         return answer(here);
     }
