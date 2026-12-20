@@ -1016,6 +1016,32 @@ pub fn usual_hours(
     }))
 }
 
+/// R46 (D203): `usual_hours` for each teacher named, in order, from one preparation of the date (the day
+/// is prepared the same whoever is asked about, so each answer is the one `usual_hours` gives). For the
+/// shift switch's list of everyone (T8): one preparation in place of one per teacher. Ids that aren't a
+/// list are refused as a list is everywhere, after the records and the date.
+pub fn usual_hours_of(
+    data: &Value,
+    teacher_ids: &Value,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let ctx = prepare(data, date, order)?;
+    let ids = items(teacher_ids)?;
+    Ok(list(
+        ids.iter()
+            .map(|id| {
+                if ctx.closed {
+                    return Value::Null;
+                }
+                usual_span(&ctx, id).map_or(Value::Null, |(a, b)| {
+                    record(vec![("start", s(&to_time(a))), ("end", s(&to_time(b)))])
+                })
+            })
+            .collect(),
+    ))
+}
+
 /// R46 (D203): a teacher's hours set for one day (a shift switch). The change names the teacher's usual
 /// hours that day (`usualStart`, `usualEnd`: from the start of their first block to the end of their last,
 /// of their room, on-shift, break and planning blocks that apply) and the new ones (`start`, `end`). Their

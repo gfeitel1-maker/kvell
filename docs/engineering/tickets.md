@@ -170,3 +170,34 @@ Written as each phase starts:
   caught. The varied centers are well formed. Misshapen records stay the random
   comparison's job (`core/engine/compare`). Lost breaks got their invariants with T4 (D230): lost
   only with its minutes and what took it, never on a plain day.
+
+## Phase 5. Faster calculations
+
+### T8a. Everyone's usual hours from one question
+
+- **Issue:** the shift switch's list of who can switch hours asks each teacher's usual hours on the
+  day (R46). The rules prepared the whole center again for each teacher: 140 people meant 140
+  preparations, 237 ms on the large center the first time.
+- **Why it matters:** opening the shift switch on a larger center stalled the screen for a quarter of
+  a second, and a center with more people stalls longer, in step with its size.
+- **Decision:** a new question, `usualHoursOf(records, teacher ids, date)`, answers each teacher in
+  order from one preparation. A teacher plays no part in preparing the day, so each answer is the one
+  `usualHours` gives (the same function reads it). The screens' doorway (`kvellRules`) keeps each
+  answer as `usualHours` keeps its own, so asking one teacher afterwards costs nothing; the shift switch
+  asks once for everyone. Algorithm before caching: nothing new is kept.
+- **Files:** `core/engine/rules/src/plan.rs` (`usual_hours_of`), `lib.rs` (the question),
+  `scripts/coverCases/questions.js`, `kvellRules.js` (`usualHoursOf`), `kvellShiftSwitch.js`,
+  `core/preview/testRules.js`, the rebuilt `kvellRules.resource`, the shift switch cases, the random
+  comparison (`compare.mjs`, `recorded.json`), `invariants.test.js`, `benchmarks.md`.
+- **Tests added:** two recorded cases (`shiftSwitch.json`); an invariant on the eight varied centers,
+  six days each (a closed Saturday included): everyone asked at once gets exactly what each gets asked
+  alone, in the order asked. The random comparison asks it 9,000 times.
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass. Before adding the new question's asks,
+  the comparison found the 43 existing questions' answers identical on all 3,000 centers; it was then
+  recorded again with the new asks, and the 43 existing questions' fingerprints in the new recording
+  match the old one center for center. The Jest files touched pass (1,089 tests).
+- **Performance effect:** every teacher's usual hours, cold: large 237 → 4.4 ms (54 times faster),
+  medium 105 → 3.1 ms, small 2.7 → 0.6 ms. The WebAssembly grows 1,802 bytes (0.4%). Memory unchanged.
+- **Remaining risks:** the recording was made again rather than updated, because the comparison
+  refuses to update one whose questions changed; the check above stands in for that. Hours for a pay
+  period are unchanged (T8b).

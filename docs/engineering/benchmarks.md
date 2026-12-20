@@ -24,7 +24,12 @@ Milliseconds, the middle of three runs; Node 26 in Jest's page, on the developme
 | Hours for a 31-day pay period, warm | 0.2 | 0.9 | 0.9 | T1 baseline |
 | Every teacher's usual hours on a day, cold | 2.7 | 105 | 237 | T1 baseline |
 | Every teacher's usual hours on a day, warm | 0.1 | 0.2 | 0.3 | T1 baseline |
+| Every teacher's usual hours on a day, cold | 0.6 | 3.1 | 4.4 | T8a: one question for everyone |
+| Every teacher's usual hours on a day, warm | 0.1 | 0.3 | 0.4 | T8a |
+| Hours for a 31-day pay period, cold | 58 | 348 | 551 | T8a (unchanged; T8b next) |
 
-- Rules WebAssembly (`kvellRules.resource`): 434,757 bytes (T1 baseline).
+- Rules WebAssembly (`kvellRules.resource`): 434,757 bytes (T1 baseline); 435,440 with T4's lost
+  breaks; 437,242 with T8a's question for everyone (+0.6% in all).
 - Peak memory of the whole benchmark run, Jest included, measured from outside with
-  `/usr/bin/time -l npm run -s bench` (maximum resident set size): about 270 MB (T1 baseline).
+  `/usr/bin/time -l npm run -s bench` (maximum resident set size): about 270 MB (T1 baseline); about
+  268 MB with T8a.

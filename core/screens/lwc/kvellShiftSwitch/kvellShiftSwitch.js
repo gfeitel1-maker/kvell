@@ -23,7 +23,7 @@
  * @typedef {{ key: string, people: { teacherId: Id, name: string, change: DayChange }[] }} Switch
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, dayStatus, usualHours, onRulesBack } from 'c/kvellRules';
+import { activeOn, dayStatus, usualHours, usualHoursOf, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
@@ -57,11 +57,13 @@ export function switchable(data, date) {
     if (!data) return [];
     /** @type {{ id: Id, name: string, start: TimeText, end: TimeText }[]} */
     const out = [];
-    for (const t of /** @type {Teacher[]} */ (data.teachers ?? [])) {
-        if (!activeOn(t, date)) continue;
-        const usual = usualHours(data, t.id, date);
+    const active = /** @type {Teacher[]} */ (data.teachers ?? []).filter((t) => activeOn(t, date));
+    // Everyone's usual hours from one question (T8): the rules prepare the day once, not once a teacher.
+    const hours = usualHoursOf(data, active.map((t) => t.id), date);
+    active.forEach((t, i) => {
+        const usual = hours[i];
         if (usual) out.push({ id: t.id, name: t.name?.trim() || 'Someone with no name', start: usual.start, end: usual.end });
-    }
+    });
     return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
