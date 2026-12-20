@@ -36,9 +36,8 @@ describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
         const [, totals] = hoursSheets(hoursFor(data, WEEK), 'today');
         const people = totals.rows.filter((r) => r[0] === 'Jordan Lee');
         expect(people).toHaveLength(2);
-        expect(totals.columns.map((c) => c.header)).not.toContain('Employee number');
-        // The only column that differs is the hours themselves.
-        expect(people.map((r) => r[0])).toEqual(['Jordan Lee', 'Jordan Lee']);
+        // Nothing but the name says who a row is: no other column could tell them apart.
+        expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost']);
     });
 
     test('3.2 7 h 05 m on three days: each day 7.08, the days add to 21.24, the total says 21.25', () => {

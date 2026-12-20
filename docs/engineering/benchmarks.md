@@ -3,7 +3,7 @@
 `npm run -s bench` (`scripts/engineering/bench.js`) times the rules on three synthetic centers, one
 job at a time, and prints one JSON line per measure. Each time is the middle of three runs.
 
-- **Cold:** a data set the rules haven't seen, which is the first look at a screen.
+- **Cold:** a data set the rules haven't seen (the rules themselves already loaded and warmed by one run first), as when a screen first shows new records.
 - **Warm:** the same data set asked again. The screens keep an answer per data set until it changes.
 
 | Center | Rooms | People | Each day of December |
@@ -16,7 +16,7 @@ Run it on a quiet machine. On the shared development Mac, run nothing else heavy
 
 ## Results
 
-Milliseconds, the middle of three runs; Node 24 in Jest's page, on the development Mac.
+Milliseconds, the middle of three runs; Node 26 in Jest's page, on the development Mac.
 
 | Measure | small | medium | large | Ticket |
 | --- | --- | --- | --- | --- |
@@ -26,4 +26,5 @@ Milliseconds, the middle of three runs; Node 24 in Jest's page, on the developme
 | Every teacher's usual hours on a day, warm | 0.1 | 0.2 | 0.3 | T1 baseline |
 
 - Rules WebAssembly (`kvellRules.resource`): 434,757 bytes (T1 baseline).
-- Peak memory of the whole benchmark run (Jest included): about 270 MB (T1 baseline).
+- Peak memory of the whole benchmark run, Jest included, measured from outside with
+  `/usr/bin/time -l npm run -s bench` (maximum resident set size): about 270 MB (T1 baseline).

@@ -33,7 +33,7 @@ decided, and the four parts, the design and the tokens stay unchanged.
   computer will differ by a constant factor. The cold and warm times, and how they grow with the
   center's size, are what the later tickets compare.
 
-What was reproduced (2026-12-19, this Mac, Node 24):
+What was reproduced (2026-12-19, the development Mac, Node 26):
 
 | Review finding | Reproduced? | What was found |
 | --- | --- | --- |
@@ -41,8 +41,8 @@ What was reproduced (2026-12-19, this Mac, Node 24):
 | 2. First usual-hours and availability work took 796 ms; cached, 6 ms | Yes in kind | 237 ms cold for every teacher's usual hours on one day (the shift switch's list), 0.3 ms warm. `usual_hours` sets up the whole center for **each teacher** (`prepare` per call), so it grows with teachers × center size. |
 | 3.1 Two "Jordan Lee" rows that can't be told apart | Yes | The Days and Totals sheets carry only the name. Inside, the two are kept apart by id. |
 | 3.2 7 h 05 m on three days: 7.08 × 3 = 21.24 against a total of 21.25 | Yes, exactly | Each cell is rounded to two places on its own (`asHours` in `kvellHours.js`). |
-| 3.3 A meeting over the break: worked 395 → 425 minutes (example: 450 → 480), break 30 → 0, "break lost" No | Yes | `hours.rs` marks a break lost only when a cover or placement sits on it (R10). A meeting over the break counts as worked time, and the break is not marked lost. |
-| 1. JavaScript ways kept inside the engine | Yes (counted, not yet judged) | `value.rs` keeps a dynamic value read the JavaScript way, with string-keyed fields (`get("…")` about 390 times in the rules). The engine has 264 `.clone()` calls, 24 `.unwrap()`, 1 `.expect(` and 1 `panic!`, which T7 audits one by one. Breakdown in phase 4. |
+| 3.3 A meeting over the break: worked 395 → 425 minutes (example: 450 → 480), break 30 → 0, "break lost" No | Yes | `hours.rs` marks a break lost only when a cover sits on it (R10). A meeting over the break counts as worked time, and the break is not marked lost. |
+| 1. JavaScript ways kept inside the engine | Yes (counted, not yet judged) | `value.rs` keeps a dynamic value read the JavaScript way, with string-keyed fields (`get("…")` 394 times in `rules/src`). Across `rules/src` and `door/src` together: 264 `.clone()` (164 + 100), 24 `.unwrap()` (17 + 7), 1 `.expect(` (door) and 1 `panic!` (rules). The rules' unwraps and its `panic!` are in test code. T7 audits them one by one. |
 | 4. Large modules | Yes | `plan.rs` is 3,047 lines. The large screens are as the review lists them. |
 
 ## Phase 2. Employee identity and hours that reconcile
