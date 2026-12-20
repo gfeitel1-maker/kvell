@@ -62,9 +62,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       Give it to that location's admins only, who may save it as a contact named "Kvell". Then type it
       into Kvell, with that location open: **Setup**, **The center**, **Kvell's email address** (until
       then that box reads "Not set up yet.", D101). Until it is typed there, mail to it is dropped:
-      Kvell takes mail only at an address one location holds, and only when the envelope's sender is
-      the email's From line. Dropped mail gets no reply; each is one line in Kvell's support log
-      (Where: "Kvell email address"), holding nothing of the message.
+      Kvell takes mail only at an address exactly one location holds. Dropped mail gets no reply; each
+      is one line in Kvell's support log (Where: "Kvell email address"), saying whether no location or
+      two locations hold the address, and holding nothing of the message.
    5b. *To replace a location's address* (it reached people it shouldn't, or spam arrives): on the
       **Kvell_Requests** page, click **New Email Address** and make a new one as in step 4, type the new
       address into that location's **Kvell's email address** in Kvell, tell its admins, then back on

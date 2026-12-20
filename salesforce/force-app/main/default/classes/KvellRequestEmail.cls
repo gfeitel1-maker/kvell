@@ -12,8 +12,10 @@
  * local part Salesforce generates, typed in that location's Setup (Kvell_Email__c). The address the mail
  * was delivered to (its envelope's To) names the one location it may act on, and a request belongs there
  * (D126) only when the admin forwarding it can open that location, whatever the user this runs as can
- * (LEAVE-76). Mail to an address no location has, or whose envelope's sender isn't its From line's, is
- * dropped unanswered, with a line in the support log that holds nothing of the message.
+ * (LEAVE-76). Mail to an address no location has, or that two locations share, is dropped unanswered,
+ * with a line in the support log that holds nothing of the message. Who sent it is proven by the
+ * service's sender authentication (ACCESS-49) and then checked as an admin (ACCESS-25); the envelope's
+ * sender is not compared, since forwarding (SRS) and mail gateways rewrite it.
  *
  * A center may also take requests from its teachers' own addresses (LEAVE-82, D199, Teachers_Email__c):
  * then mail from anyone who isn't an admin is taken only from an address that matches exactly one active
@@ -54,7 +56,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     @TestVisible
     private static final String UNKNOWN_ADDRESS = 'Mail came to an address no location has as its Kvell address. Dropped.';
     @TestVisible
-    private static final String MIXED_SENDER = 'Mail whose envelope sender was not its From line. Dropped.';
+    private static final String SHARED_ADDRESS = 'Mail came to an address two locations share as their Kvell address. Dropped; give each its own.';
 
     /** ACCESS-50: a dropped email, for the support log. */
     public class Dropped extends Exception {}
@@ -73,10 +75,11 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             return result;
         }
         String sender = email.fromAddress;
-        // ACCESS-50 (D242): the address it was delivered to names its one location, and the envelope's sender
-        // must be the From line's; otherwise it is dropped, unanswered, and only the support log says so.
-        Id here = new ByAddress().location(envelope == null ? null : envelope.toAddress);
-        String dropped = here == null ? UNKNOWN_ADDRESS : !sameSender(envelope, sender) ? MIXED_SENDER : null;
+        // ACCESS-50 (D242): the address it was delivered to names its one location; otherwise it is dropped,
+        // unanswered, and only the support log says so.
+        List<Id> holders = new ByAddress().locations(envelope == null ? null : envelope.toAddress);
+        Id here = holders.size() == 1 ? holders[0] : null;
+        String dropped = holders.isEmpty() ? UNKNOWN_ADDRESS : holders.size() > 1 ? SHARED_ADDRESS : null;
         if (dropped != null) {
             KvellAnswers.supportCode('Kvell email address', new Dropped(dropped));
             result.success = true;
@@ -123,24 +126,18 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
-     * ACCESS-50 (D242): the one location whose own Kvell address this is (compared without case), or null
-     * when none has it, or more than one. Without sharing: which address is whose is a check, never shown,
-     * whatever the user this runs as can see.
+     * ACCESS-50 (D242): the locations whose own Kvell address this is (compared without case), at most two:
+     * one is the location the mail is for; none, or two, and it is dropped. Without sharing: which address
+     * is whose is a check, never shown, whatever the user this runs as can see.
      */
     private without sharing class ByAddress {
-        Id location(String address) {
-            if (String.isBlank(address)) return null;
+        List<Id> locations(String address) {
+            List<Id> ids = new List<Id>();
+            if (String.isBlank(address)) return ids;
             String wanted = address.trim();
-            List<Kvell_Center__c> found = [SELECT Id FROM Kvell_Center__c WHERE Kvell_Email__c = :wanted WITH SYSTEM_MODE LIMIT 2];
-            return found.size() == 1 ? found[0].Id : null;
+            for (Kvell_Center__c c : [SELECT Id FROM Kvell_Center__c WHERE Kvell_Email__c = :wanted WITH SYSTEM_MODE LIMIT 2]) ids.add(c.Id);
+            return ids;
         }
-    }
-
-    /** ACCESS-50: the envelope's sender is the From line's, compared without case; neither blank. */
-    @TestVisible
-    private static Boolean sameSender(Messaging.InboundEnvelope envelope, String sender) {
-        String envelopeFrom = envelope == null ? null : envelope.fromAddress;
-        return String.isNotBlank(envelopeFrom) && String.isNotBlank(sender) && envelopeFrom.trim().equalsIgnoreCase(sender.trim());
     }
 
     /**
