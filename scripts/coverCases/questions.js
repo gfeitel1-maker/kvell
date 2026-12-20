@@ -48,5 +48,6 @@ module.exports = Object.freeze([
     'cycleWeeks',
     'usualHours',
     'requestChecks',
-    'dayHours'
+    'dayHours',
+    'usualHoursOf'
 ]);

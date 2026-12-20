@@ -21,6 +21,7 @@ export {
     nextOpenDay,
     usualDay,
     usualHours,
+    usualHoursOf,
     dayHours,
     requestChecks,
     usualRoomBlocks,

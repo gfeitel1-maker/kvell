@@ -2,6 +2,7 @@
 //! are under, and the problems a person should see. Everything here works from the records alone: no
 //! clock, no time zone, nothing random, so the same records and date always plan the same day.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use crate::dates::{
@@ -259,23 +260,45 @@ fn s(v: &str) -> Value {
 /// Records in a fixed order: by id, then by their whole content, so a missing id can't reorder.
 fn sort_records(records: &Value) -> Answer<Vec<Value>> {
     let list = items(records)?;
-    let mut keyed = Vec::with_capacity(list.len());
+    let mut ids = Vec::with_capacity(list.len());
     for r in list {
         if r.is_nullish() {
             return Err(Thrown::type_error("a record that is missing"));
         }
-        let id = r.get("id").or_else(s(""));
-        keyed.push((
-            format!(
-                "{}\u{0}{}",
-                id.to_text(),
-                stringify(r).unwrap_or_else(|| "undefined".into())
-            ),
-            r.clone(),
-        ));
+        ids.push(r.get("id").or_else(s("")).to_text());
     }
-    sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
-    Ok(keyed.into_iter().map(|(_, r)| r).collect())
+    let content = |r: &Value| stringify(r).unwrap_or_else(|| "undefined".into());
+    // The order is the text "id, a NUL, the record written out" (T8b). With no NUL in any id, that is
+    // the ids' order, then the records' own for ids alike, so a record is written out only when another
+    // shares its id: the same order, without writing every record out.
+    if ids.iter().any(|id| id.contains('\u{0}')) {
+        let mut keyed: Vec<(String, Value)> = list
+            .iter()
+            .zip(&ids)
+            .map(|(r, id)| (format!("{id}\u{0}{}", content(r)), r.clone()))
+            .collect();
+        sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
+        return Ok(keyed.into_iter().map(|(_, r)| r).collect());
+    }
+    // How many records share each id.
+    let mut seen: KeyMap<usize> = KeyMap::new();
+    for id in &ids {
+        *seen.entry(&s(id), || 0) += 1;
+    }
+    let shared = |id: &str| seen.get(&s(id)).is_some_and(|n| *n > 1);
+    let written: Vec<Option<String>> = list
+        .iter()
+        .zip(&ids)
+        .map(|(r, id)| shared(id).then(|| content(r)))
+        .collect();
+    let mut at: Vec<usize> = (0..list.len()).collect();
+    sort_by(&mut at, |&a, &b| {
+        compare_text(&ids[a], &ids[b]).then_with(|| match (&written[a], &written[b]) {
+            (Some(x), Some(y)) => compare_text(x, y),
+            _ => Ordering::Equal,
+        })
+    });
+    Ok(at.into_iter().map(|i| list[i].clone()).collect())
 }
 
 /// The day planned: R1 to R38. Throws (an `Error`) when the day can't be planned: a date that isn't a
@@ -286,6 +309,19 @@ pub fn plan_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Val
 
 /// The day planned, with its working.
 pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
+    analyse_with(data, date, order, true)
+}
+
+/// The day worked out as far as where everyone is (`ctx` and `whereabouts`, and the places judged), for
+/// questions that read only that (R60, T8b): the public plan isn't built, so `segments` is empty and
+/// `plan` is null. Every step that can refuse the records still runs, in the same order (a room marked
+/// fine is checked as the public plan would check it), so records refused by `analyse` are refused here
+/// with the same error.
+pub fn analyse_whereabouts(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
+    analyse_with(data, date, order, false)
+}
+
+fn analyse_with(data: &Value, date: &Value, order: &dyn TextOrder, public: bool) -> Answer<Work> {
     let mut ctx = prepare(data, date, order)?;
     let mut whereabouts = Vec::with_capacity(ctx.teachers.len());
     for i in 0..ctx.teachers.len() {
@@ -310,6 +346,18 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
         places.push(judge_program(&mut ctx, i, t));
     }
     not_needed_covers(&mut ctx, &places, &whereabouts)?;
+    if !public {
+        for r in &places {
+            fine_slots(&ctx, &r.id, ctx.hours_for(&r.id))?;
+        }
+        return Ok(Work {
+            ctx,
+            whereabouts,
+            places,
+            segments: Vec::new(),
+            plan: Value::Null,
+        });
+    }
     let hours = if ctx.closed {
         if programs_only {
             program_span(&ctx)
@@ -1014,6 +1062,32 @@ pub fn usual_hours(
     Ok(usual_span(&ctx, teacher_id).map_or(Value::Null, |(a, b)| {
         record(vec![("start", s(&to_time(a))), ("end", s(&to_time(b)))])
     }))
+}
+
+/// R46 (D203): `usual_hours` for each teacher named, in order, from one preparation of the date (the day
+/// is prepared the same whoever is asked about, so each answer is the one `usual_hours` gives). For the
+/// shift switch's list of everyone (T8): one preparation in place of one per teacher. Ids that aren't a
+/// list are refused as a list is everywhere, after the records and the date.
+pub fn usual_hours_of(
+    data: &Value,
+    teacher_ids: &Value,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let ctx = prepare(data, date, order)?;
+    let ids = items(teacher_ids)?;
+    Ok(list(
+        ids.iter()
+            .map(|id| {
+                if ctx.closed {
+                    return Value::Null;
+                }
+                usual_span(&ctx, id).map_or(Value::Null, |(a, b)| {
+                    record(vec![("start", s(&to_time(a))), ("end", s(&to_time(b)))])
+                })
+            })
+            .collect(),
+    ))
 }
 
 /// R46 (D203): a teacher's hours set for one day (a shift switch). The change names the teacher's usual
@@ -3044,4 +3118,58 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
             list(crate::sort::sort_values(&room_ids.values(), by_key)),
         ),
     ]))
+}
+
+#[cfg(test)]
+mod sort_records_tests {
+    use super::*;
+    use crate::json::parse;
+
+    /// The order as it was first written: every record keyed "id, a NUL, the record written out".
+    fn as_first_written(records: &Value) -> Vec<Value> {
+        let mut keyed: Vec<(String, Value)> = items(records)
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let id = r.get("id").or_else(s("")).to_text();
+                let content = stringify(r).unwrap_or_else(|| "undefined".into());
+                (format!("{id}\u{0}{content}"), r.clone())
+            })
+            .collect();
+        sort_by(&mut keyed, |a, b| compare_text(&a.0, &b.0));
+        keyed.into_iter().map(|(_, r)| r).collect()
+    }
+
+    fn written(list: &[Value]) -> Vec<String> {
+        list.iter().map(|r| stringify(r).unwrap()).collect()
+    }
+
+    #[test]
+    fn t8b_the_same_order_as_first_written() {
+        // Ids alike, a prefix of another, numbers beside text, missing, empty, letters past ASCII and
+        // past the first 65,536, records alike but for one field; short lists and one past 64.
+        let tricky = r#"[{"id":"b","x":2},{"id":"a","x":9},{"id":"a","x":1},{"id":"ab"},{"id":1},{"id":"1","y":0},
+            {"x":3},{"id":""},{"id":"é"},{"id":"e"},{"id":"😀"},{"id":"￿"},{"id":"a","x":1,"z":null},
+            {"id":null},{"id":true},{"id":[1,2]},{"id":{"k":1}},{"id":"a\u0000"}]"#;
+        let small = parse(tricky).unwrap();
+        let mut long = items(&small).unwrap().to_vec();
+        for i in 0..80 {
+            long.push(
+                parse(&format!(
+                    r#"{{"id":"{}","n":{}}}"#,
+                    ["b", "a", "ab", "é"][i % 4],
+                    i % 7
+                ))
+                .unwrap(),
+            );
+        }
+        let long = list(long);
+        let no_nul = list(items(&small).unwrap()[..17].to_vec());
+        for records in [&small, &long, &no_nul] {
+            assert_eq!(
+                written(&sort_records(records).unwrap()),
+                written(&as_first_written(records))
+            );
+        }
+    }
 }
