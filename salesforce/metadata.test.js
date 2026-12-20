@@ -25,7 +25,9 @@ function parse(file) {
 
 const text = (doc, tag) => doc.getElementsByTagName(tag)[0]?.textContent;
 
-const objects = fs.readdirSync(objectsDir).map((api) => {
+// The Kvell Form Link setting (FORM-25) is a custom setting, not records: it is held to its own test below.
+const SETTINGS = ['Kvell_Form_Link__c'];
+const objects = fs.readdirSync(objectsDir).filter((api) => !SETTINGS.includes(api)).map((api) => {
     const dir = path.join(objectsDir, api);
     const fieldFiles = fs.existsSync(path.join(dir, 'fields')) ? fs.readdirSync(path.join(dir, 'fields')) : [];
     const fields = fieldFiles.map((f) => ({ file: f, doc: parse(path.join(dir, 'fields', f)) }));
@@ -709,7 +711,7 @@ describe('Salesforce files', () => {
         const fields = [...formSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field'));
         expect(fields.sort()).toEqual(FORM_FIELDS.map((f) => `Kvell_Request__c.${f}`));
         expect([...formSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'))).toEqual(['KvellTimeOffForm']);
-        expect([...formSet.getElementsByTagName('pageAccesses')].map((c) => text(c, 'apexPage'))).toEqual(['KvellTimeOff']);
+        expect([...formSet.getElementsByTagName('pageAccesses')].map((c) => text(c, 'apexPage'))).toEqual(['KvellRobots', 'KvellTimeOff']);
         const allowed = new Set(['classAccesses', 'description', 'fieldPermissions', 'hasActivationRequired', 'label', 'objectPermissions', 'pageAccesses']);
         expect([...formSet.documentElement.children].map((e) => e.tagName).filter((t) => !allowed.has(t))).toEqual([]);
         // The Apex test builds its guest from the same list, so it tests what ships.
@@ -725,7 +727,7 @@ describe('Salesforce files', () => {
         const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
         expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
         expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
-        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true, true, true]);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true, true]);
         expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
         expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
         expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();', '@AuraEnabled public String message;']);
@@ -745,6 +747,34 @@ describe('Salesforce files', () => {
         expect(site).toMatch(/<active>false<\/active>/);
         expect(site).toMatch(/<indexPage>KvellTimeOff<\/indexPage>/);
         expect(site).toMatch(/<clickjackProtectionLevel>SameOriginOnly<\/clickjackProtectionLevel>/);
+    });
+
+    test('FORM-25 the form opens only by a location\'s private link, kept where no one is granted it, and asks search engines to list nothing', () => {
+        // The keys live in a list custom setting no permission set grants, so the guest can't read them.
+        const setting = parse(path.join(objectsDir, 'Kvell_Form_Link__c/Kvell_Form_Link__c.object-meta.xml'));
+        expect([text(setting, 'customSettingsType'), text(setting, 'visibility')]).toEqual(['List', 'Protected']);
+        expect(fs.readdirSync(path.join(objectsDir, 'Kvell_Form_Link__c/fields')).sort()).toEqual(['Key__c.field-meta.xml', 'Location__c.field-meta.xml']);
+        for (const file of fs.readdirSync(path.join(root, 'permissionsets'))) {
+            const xml = fs.readFileSync(path.join(root, 'permissionsets', file), 'utf8');
+            expect([file, /Kvell_Form_Link__c|customSettingAccesses/.test(xml)]).toEqual([file, false]);
+        }
+        // The page checks the key first, then the call checks it again, by digest, every character compared.
+        const page = fs.readFileSync(path.join(root, 'pages/KvellTimeOff.page'), 'utf8');
+        expect(page).toMatch(/<apex:page controller="KvellTimeOffForm" action="\{!open\}"/);
+        expect(page).toContain("{ location: '{!JSENCODE($CurrentPage.parameters.key)}' }");
+        expect(page).not.toContain('parameters.location');
+        expect(page).toContain('<meta name="robots" content="noindex, nofollow" />');
+        expect(page).toContain('<meta name="referrer" content="no-referrer" />');
+        expect(formApex).toContain("getHeaders().put('X-Robots-Tag', 'noindex, nofollow')");
+        expect(formApex).toMatch(/Id here = guarded\.location\(location\);/);
+        expect(formApex).toMatch(/Id wanted = byKey\(key\);/);
+        expect(formApex).toMatch(/differ = differ \| \(a\.charAt\(i\) \^ b\.charAt\(i\)\)/);
+        expect(formApex).toMatch(/Crypto\.generateDigest\('SHA-256'/);
+        // robots.txt, named on the site.
+        const robots = fs.readFileSync(path.join(root, 'pages/KvellRobots.page'), 'utf8');
+        expect(robots).toMatch(/contentType="text\/plain; charset=utf-8"[^>]*>User-agent: \*\nDisallow: \/\n<\/apex:page>/);
+        const site = fs.readFileSync(path.join(repo, 'salesforce/skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
+        expect(site).toMatch(/<robotsTxtPage>KvellRobots<\/robotsTxtPage>/);
     });
 
     test('ACCESS-25 who sent a forwarded email is looked up without sharing, so an admin is known even where Users are private, and no screen can ask', () => {

@@ -628,8 +628,17 @@ private class KvellLocationsTest {
         for (Kvell_Request__c r : [SELECT Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Email']) Assert.isNull(r.Teacher__c, 'still guesses no teacher (D66)');
     }
 
+    /** FORM-25: the form asked by the link for this location, its key made up here; none named, no key at all. */
     private static String ask(String location) {
-        return KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(Date.today().addDays(3)), '', true, null, null, '', '', 9000, location).outcome;
+        return KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(Date.today().addDays(3)), '', true, null, null, '', '', 9000, keyFor(location)).outcome;
+    }
+
+    /** FORM-25: the made-up key of the link kept for this location (whatever it names), kept now if it isn't yet. */
+    private static String keyFor(String location) {
+        if (String.isBlank(location)) return location;
+        String key = 'madeUpFormKeyForTests_' + location.replaceAll('[^A-Za-z0-9]', '');
+        if (Kvell_Form_Link__c.getInstance(location) == null) insert new Kvell_Form_Link__c(Name = location, Location__c = location, Key__c = key);
+        return key;
     }
 
     // FORM-22 FORM-6
@@ -662,19 +671,18 @@ private class KvellLocationsTest {
         }
     }
 
-    // FORM-22
+    // FORM-22 FORM-25
     @IsTest
-    static void aLinkGivenOutBeforeThereWereSeveralStillReachesTheFirst() {
-        // Birch is the later Id but the earlier made, so it is when each was made that counts.
-        Test.setCreatedDate(birch(), Datetime.now().addDays(-9));
+    static void aLinkWithoutALocationsKeyReachesNone() {
+        Id birchId = birch();
         System.runAs(admin()) {
-            Assert.areEqual('sent', ask(null));
-            Assert.areEqual('sent', ask(''));
+            Assert.areEqual('closed', ask(null), 'no longer the first location: a link needs its location\'s key');
+            Assert.areEqual('closed', ask(''));
         }
-        for (Kvell_Request__c r : [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Form']) Assert.areEqual(birch(), r.Center__c);
-        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form']);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form']);
+        Assert.areEqual('sent', ask(birchId));
         removeEverything();
-        Assert.areEqual('closed', ask(null), 'no center yet');
+        Assert.areEqual('closed', ask(birchId), 'its location gone, its link reaches nothing');
     }
 
     // FORM-22 FORM-9 FORM-10

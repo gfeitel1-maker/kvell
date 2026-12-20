@@ -111,18 +111,36 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    3. *The org's owner: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
       Default Owner** should be your own name. (A request belongs to its location, which the guest
       can't open, so the guest can't read one back.)
-   4. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
-      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
-      locations, each has its own link: that address with `?location=` and the location's Salesforce
-      id after it (FORM-22); without it the form is for the first location. Share it
-      with staff only.
-   5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
+   4. *The org's owner: give each location its private link (D241, FORM-25).* Without one, the form
+      reaches no location. In Setup, type **Custom Settings** in Quick Find and open it. On the line
+      **Kvell Form Link** click **Manage**, then **New**:
+      - **Name**: the location's name (only for you to tell the lines apart).
+      - **Location**: the location's Salesforce id: open the location's record (in the App Launcher,
+        search **Kvell Centers**, open it) and copy the 15 or 18 letters and digits after
+        `/Kvell_Center__c/` in the browser's address bar.
+      - **Key**: a long random secret, at least 32 letters and digits (`-` and `_` allowed too). Use
+        your password manager's generator at 64 characters with no symbols, or, on a Mac, run
+        `openssl rand -hex 32` in Terminal and copy what it prints. Never reuse one, never put it in a
+        file or a ticket.
+      Click **Save**. One line for each location that takes the form. The keys are readable only in
+      Setup: no permission set grants them, so the site's guest can't read them.
+   5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`), with `?key=`
+      and that location's key after it, for example `https://<site address>/timeoff?key=<the key>`. Share it
+      with that location's staff only. Without a key, or with a wrong one, the address answers as one the site
+      doesn't have, and search engines are asked not to list it (its robots.txt says so too).
+   6. *To replace a link* (it went further than staff, or someone left): in step 4's **Manage** list click
+      **Edit** on that location's line, type a new **Key**, **Save**, and give staff the new link. The old
+      link stops at once.
+   7. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
       `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off
       should show a new request marked as from the teacher form, with no teacher matched.
-   6. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
+      Then open the same address without `?key=`: it should show the site's "not found" page, not the form.
+   8. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
    Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
-   opened the form through an active site, so step 5 is its first real test. Report what it showed.
+   opened the form through an active site, so step 7 is its first real test. Report what it showed,
+   including what the address without `?key=` answers (a redirect to the site's "not found" page is expected).
 
 8. **An org that already has Kvell** may need one of these first, once. A new org needs neither: steps
    1 to 5 are all.

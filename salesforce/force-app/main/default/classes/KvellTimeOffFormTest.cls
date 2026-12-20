@@ -16,6 +16,10 @@ private class KvellTimeOffFormTest {
         'From__c', 'Kind__c', 'Start_Date__c', 'End_Date__c', 'Start_Time__c', 'End_Time__c', 'Text__c'
     };
     private static final Integer HUMAN_MS = 9000;
+    // FORM-25: the location's private link, made up here (never a real one).
+    private static final String LINK_NAME = 'Test location';
+    private static final String FORM_KEY = 'madeUpFormKeyForTests_0123456789abcdef';
+    private static final String NEW_KEY = 'aNewMadeUpKeyAfterRotation_0123456789';
     // The time zone of the form's user here. The form judges dates by that user's today (Date.today()),
     // which isn't the test runner's after midnight in one zone and before it in the other.
     private static final String FORM_ZONE = 'America/New_York';
@@ -81,7 +85,16 @@ private class KvellTimeOffFormTest {
             String startTime, String endTime, String note, String extra, Integer elapsedMs) {
         KvellTimeOffForm.Answer answer;
         System.runAs(u) {
-            answer = KvellTimeOffForm.send(email, kind, firstDay, lastDay, wholeDay, startTime, endTime, note, extra, elapsedMs, null);
+            answer = KvellTimeOffForm.send(email, kind, firstDay, lastDay, wholeDay, startTime, endTime, note, extra, elapsedMs, FORM_KEY);
+        }
+        return answer;
+    }
+
+    /** A whole-day sick request sent by the link with this key (FORM-25). */
+    private static KvellTimeOffForm.Answer sendWith(User u, String key) {
+        KvellTimeOffForm.Answer answer;
+        System.runAs(u) {
+            answer = KvellTimeOffForm.send('ana@example.invalid', 'sick', day(7), '', true, null, null, 'Doctor visit', '', HUMAN_MS, key);
         }
         return answer;
     }
@@ -101,6 +114,8 @@ private class KvellTimeOffFormTest {
             new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid'),
             new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid')
         };
+        // FORM-25: the location's private link.
+        insert new Kvell_Form_Link__c(Name = LINK_NAME, Location__c = KvellTestLocations.here(), Key__c = FORM_KEY);
         // Open every day, so the tests below send for any day of the week they run on; FORM-23's own tests close some.
         update new Kvell_Center__c(Id = KvellTestLocations.here(), Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday;Saturday;Sunday');
     }
@@ -235,6 +250,86 @@ private class KvellTimeOffFormTest {
         insert earlier;
         Assert.areEqual('full', sendAs(guest(), 'ana@example.invalid').outcome);
         Assert.areEqual(51, saved().size());
+    }
+
+    // FORM-25
+    @IsTest
+    static void onlyTheLocationsOwnKeyReachesTheFormAndANewKeyReplacesTheOld() {
+        User u = guest();
+        List<String> wrong = new List<String>{
+            null, '', 'short', FORM_KEY.left(FORM_KEY.length() - 1), FORM_KEY + 'x', FORM_KEY.toUpperCase(), ' ' + FORM_KEY, KvellTestLocations.here()
+        };
+        for (String key : wrong) {
+            KvellTimeOffForm.Answer answer = sendWith(u, key);
+            Assert.areEqual('closed', answer.outcome, 'as a form not turned on: ' + key);
+            Assert.isNull(answer.message, 'nothing said of the center');
+        }
+        Assert.areEqual(0, saved().size());
+        Assert.areEqual('sent', sendWith(u, FORM_KEY).outcome);
+        // Replaced in Setup, the old link stops at once and the new one works.
+        Kvell_Form_Link__c link = Kvell_Form_Link__c.getInstance(LINK_NAME);
+        link.Key__c = NEW_KEY;
+        update link;
+        Assert.areEqual('closed', sendWith(u, FORM_KEY).outcome, 'the old link');
+        Assert.areEqual('sent', sendWith(u, NEW_KEY).outcome, 'the new link');
+        // A key too short to be secret opens nothing, even when it is the one kept.
+        link.Key__c = 'abc';
+        update link;
+        Assert.areEqual('closed', sendWith(u, 'abc').outcome);
+        // A key two entries share opens neither.
+        link.Key__c = NEW_KEY;
+        update link;
+        Id other = KvellTestLocations.one('Kvell_Teacher__c', KvellTestLocations.here()); // any other Id: not a location
+        insert new Kvell_Form_Link__c(Name = 'Another', Location__c = KvellTestLocations.here(), Key__c = NEW_KEY);
+        Assert.areEqual('sent', sendWith(u, NEW_KEY).outcome, 'two entries for the same location still name one');
+        update new Kvell_Form_Link__c(Id = Kvell_Form_Link__c.getInstance('Another').Id, Location__c = other);
+        Assert.areEqual('closed', sendWith(u, NEW_KEY).outcome, 'shared with another entry, it names no one location');
+        Assert.areEqual(3, saved().size());
+    }
+
+    // FORM-25
+    @IsTest
+    static void keysAreComparedWholeEveryCharacterEveryTime() {
+        Assert.isTrue(KvellTimeOffForm.same('abc', 'abc'));
+        Assert.isFalse(KvellTimeOffForm.same('abc', 'abd'));
+        Assert.isFalse(KvellTimeOffForm.same('xbc', 'abc'));
+        Assert.isFalse(KvellTimeOffForm.same('abc', 'abcd'));
+        Assert.isFalse(KvellTimeOffForm.same('', 'a'));
+        Assert.isTrue(KvellTimeOffForm.KEY_MIN >= 32);
+    }
+
+    // FORM-25
+    @IsTest
+    static void thePageOpensOnlyByItsLinkAndAsksSearchEnginesNotToListIt() {
+        System.runAs(guest()) {
+            for (String key : new List<String>{ FORM_KEY, null, 'wrong', NEW_KEY }) {
+                PageReference page = Page.KvellTimeOff;
+                if (key != null) page.getParameters().put('key', key);
+                Test.setCurrentPage(page);
+                PageReference went = new KvellTimeOffForm().open();
+                Assert.areEqual('noindex, nofollow', page.getHeaders().get('X-Robots-Tag'), 'every answer: ' + key);
+                if (key == FORM_KEY) {
+                    Assert.isNull(went, 'the location\'s own link shows the form');
+                } else {
+                    Assert.isTrue(went.getUrl().endsWith('/FileNotFound'), 'any other link goes where a missing address goes: ' + key);
+                }
+            }
+        }
+    }
+
+    // FORM-25 ACCESS-28
+    @IsTest
+    static void theGuestCanNotReadWhereTheKeysAreKept() {
+        System.runAs(guest()) {
+            Assert.isFalse(Schema.SObjectType.Kvell_Form_Link__c.isAccessible(), 'the setting holding the keys');
+            Boolean refused = false;
+            try {
+                Database.query('SELECT Key__c FROM Kvell_Form_Link__c LIMIT 1', AccessLevel.USER_MODE);
+            } catch (QueryException e) {
+                refused = true;
+            }
+            Assert.isTrue(refused, 'the guest must not read the keys');
+        }
     }
 
     // ACCESS-29

@@ -578,7 +578,7 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     assert.match(part, /the project's owner's too/);
 });
 
-test('CLOUD-551 the form is reached only by the center\'s secret link; any other is answered as an address that isn\'t there', async () => {
+test('CLOUD-551 FORM-25 the form is reached only by the center\'s secret link; any other is answered as an address that isn\'t there', async () => {
     const k = kvell({ clock: () => NOW });
     const nobody = async () => null;
     const admin = async () => ({ email: DANA });
@@ -613,7 +613,7 @@ test('CLOUD-551 the form is reached only by the center\'s secret link; any other
     assert.match(send, /fetch\(`\$\{window\.location\.pathname\.replace\(\/\\\/\+\$\/, ''\)\}\/send`/);
 });
 
-test('CLOUD-551 search engines are asked to list nothing: a header on every answer, the page\'s own tag and robots.txt', async () => {
+test('CLOUD-551 FORM-25 search engines are asked to list nothing: a header on every answer, the page\'s own tag and robots.txt', async () => {
     const k = kvell({ clock: () => NOW });
     const nobody = async () => null;
     for (const res of [await k.request(FORM, { signIn: nobody }), await sendForm(k, asked()).then(() => k.request(`${FORM}/send`, { method: 'POST', body: JSON.stringify(asked()), headers: JSON_TYPE, signIn: nobody })), await k.request('/', { signIn: nobody }), await k.request('/', { as: DANA })]) {
