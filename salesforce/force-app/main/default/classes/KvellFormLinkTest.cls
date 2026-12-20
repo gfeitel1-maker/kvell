@@ -65,16 +65,13 @@ private class KvellFormLinkTest {
             }
         }
         Assert.areEqual(OLD_KEY, Kvell_Form_Link__c.getInstance('Here').Key__c, 'nothing replaced');
+        // Salesforce can't run a test as an inactive user, so the check allowed() makes is asserted directly:
+        // once deactivated, the admin is no longer among Kvell's admins, which is what refuses them.
+        Assert.isTrue(KvellAccess.holders(KvellAccess.ADMIN_SET).contains(admin.Id), 'active admin counts');
         System.runAs(new User(Id = UserInfo.getUserId())) {
             update new User(Id = admin.Id, IsActive = false);
         }
-        Boolean refused = false;
-        try {
-            asPerson(admin, false, here);
-        } catch (AuraHandledException e) {
-            refused = true;
-        }
-        Assert.isTrue(refused, 'no longer active');
+        Assert.isFalse(KvellAccess.holders(KvellAccess.ADMIN_SET).contains(admin.Id), 'no longer active: not an admin, so refused');
     }
 
     // FORM-27 FORM-25
