@@ -7,9 +7,8 @@
     font-size: 11pt;
 }
 
-/* US Letter with half-inch margins, so nothing touches the paper's edge. */
+/* Half-inch margins, so nothing touches the paper's edge, on the paper the printer holds, Letter or A4 (D248, PRINT-6). */
 @page {
-    size: letter;
     margin: 0.5in;
 }
 
@@ -114,6 +113,7 @@
  */
 .sheet {
     font-size: 9pt;
+    line-height: var(--kv-leading-tight);
 }
 
 .sheet .title {
@@ -130,7 +130,7 @@
 }
 
 .plan-part {
-    margin-bottom: 8pt;
+    margin-bottom: 6pt;
 }
 
 .part-title {
@@ -151,9 +151,10 @@
     width: 12em;
 }
 
+/* D248: a line's own padding kept small, so 30 rooms fit one Letter page inside the paper's half-inch margins. */
 .day-rooms th,
 .day-rooms td {
-    padding: 1.5pt 4pt;
+    padding: 0.5pt 4pt;
 }
 
 .day-rooms tbody th {

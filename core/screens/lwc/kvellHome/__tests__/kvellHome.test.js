@@ -669,8 +669,8 @@ describe('The chosen day\'s plan: print, email or text', () => {
         window.dispatchEvent(new Event('afterprint'));
         const sheet = css('kvellHome/kvellHome.css');
         expect(sheet).toMatch(/@media screen \{\s*\.print-plan \{\s*display: none;/);
-        expect(sheet).toMatch(/@media print \{[\s\S]*\.home > :not\(\.print-plan\) \{\s*display: none;/);
-        expect(css('kvellApp/kvellApp.css')).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar \{\s*display: none;/);
+        expect(sheet).toMatch(/@media print \{[\s\S]*\.home_printing > :not\(\.print-plan\) \{\s*display: none;/);
+        expect(css('kvellApp/kvellApp.css')).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar,[^{]*\{\s*display: none !important;/);
     });
 
     test('SHOW-640 SHOW-642 a closed today shows the next open day, saying so in one line, with no closed-day card and no Next open day link', async () => {

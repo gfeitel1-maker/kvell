@@ -55,8 +55,10 @@ describe('printed daily plan', () => {
         expect([text(tod, 'caption'), tod.querySelector('caption').className]).toEqual(['Toddlers, Mon, Dec 7, 2026', 'sr']);
         expect(rows(pre)).toEqual([['7:00 AM to 6:00 PM', '1 of 1', 'Dov Test']]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellPrintPlan.css'), 'utf8');
-        // U15: Letter pages with margins, each room after the first on a new page, the same columns in every room.
-        expect(css).toMatch(/@page \{\s*size: letter;\s*margin: 0\.5in;/);
+        // U15, D248: half-inch margins on the printer's own paper (never a size forced on it), each room after the first
+        // on a new page, the same columns in every room.
+        expect(css).toMatch(/@page \{\s*margin: 0\.5in;\s*\}/);
+        expect(css).not.toMatch(/[\s{;]size:/);
         expect(css).toMatch(/\.room \+ \.room \{\s*break-before: page;/);
         expect(css).toMatch(/\.stretches \{[^}]*table-layout: fixed;/);
         expect([...tod.querySelectorAll('col')].map((c) => c.className)).toEqual(['col-time', 'col-count', '']);

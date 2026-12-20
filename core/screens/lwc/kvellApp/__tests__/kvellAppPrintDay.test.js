@@ -64,9 +64,9 @@ describe('SETUP-96 Print day on Coverage', () => {
         await flush();
         expect([q(el, 'c-kvell-print-plan'), q(el, 'main').className]).toEqual([null, 'main']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        expect(css).toMatch(/@media print \{[\s\S]*\.main_printing > :not\(\.print-plan\) \{\s*display: none;/);
-        expect(css).toMatch(/@media screen \{\s*\.print-plan \{\s*display: none;/);
-        expect(css).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar \{\s*display: none;/);
+        expect(css).toMatch(/@media print \{[\s\S]*\.main_printing > :not\(\.print-plan\) \{\s*display: none !important;/);
+        expect(css).toMatch(/@media screen \{\s*\.print-plan,\s*\.print-title \{\s*display: none;/);
+        expect(css).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar,[^{]*\{\s*display: none !important;/);
     });
 
     test('SETUP-96 offered on the Day view only; on today it prints today\'s summary as Today does', async () => {

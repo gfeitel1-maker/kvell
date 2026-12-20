@@ -12,6 +12,8 @@
             <c-kvell-nav class="nav" items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
         </div>
         <main class={mainClass}>
+            <!-- D248, PRINT-5: on paper only, what the page is: the screen's name and its date. -->
+            <p class="print-title" data-print-title>{printTitle}</p>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
             <header lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
@@ -139,7 +141,7 @@
             <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
             <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
+                <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} onprintplan={homePrinting} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
                 <!-- Coverage (D90): one white bar across the top on a wide window (D193): the title and the views,
                      the date between its arrows, the search; the board takes the full width under it. -->
                 <div lwc:if={isDay} class="coverage-page">
