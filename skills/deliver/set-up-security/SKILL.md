@@ -135,12 +135,15 @@ the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
    org <alias>; any old link for it stops at once", wait for the yes. Then let Kvell make the key
    itself (FORM-27: Salesforce makes it, it never passes through the agent, and the location's
    history notes the change): write a file in your scratchpad, `replace-link.apex`, holding only
-   `if (KvellFormLink.replaceLink('<location Id>').get('message') != null) throw new IllegalStateException('Not replaced');`
-   (no `System.debug`: the answer holds the new link, so it is never printed), and run
-   `sf apex run --target-org <alias> --file <that file> --json > /dev/null && echo done`, so nothing
-   it answers reaches the log. Only `done` means the link was replaced. Without it (the command
-   failed, or Kvell answered that the link wasn't replaced), the old link is still live: stop, and
-   tell the person it wasn't replaced. The running user must be a Kvell admin who can open that
+   `String m = (String) KvellFormLink.replaceLink('<location Id>').get('message'); System.debug(LoggingLevel.ERROR, 'KVELL-RESULT ' + (m == null ? 'replaced' : m));`
+   (only the message is printed, never the answer itself, which holds the new link; and nothing is
+   thrown, so a failure's support line stays logged), and run
+   `sf apex run --target-org <alias> --file <that file> --json | grep -o 'KVELL-RESULT [^"\\]*'`, so
+   only that one line reaches you, never the rest of the log. Only `KVELL-RESULT replaced` means the
+   link was replaced. Anything else (no line, the command failed, or Kvell's "The form link wasn't
+   replaced… For support: <code>") means the old link is still live: stop, and tell the person it
+   wasn't replaced, with the support code word for word. The running user must be a Kvell admin who
+   can open that
    location. Delete the file after.
 2. **[person] Keep the link.** In Setup, Custom Settings, Kvell Form Link, **Manage**: the
    location's line holds the key. The link is the site's Default Web Address, then `?key=` and that
