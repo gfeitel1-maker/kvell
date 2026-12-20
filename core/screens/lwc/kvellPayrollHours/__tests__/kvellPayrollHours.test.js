@@ -80,6 +80,27 @@ describe('LEAVE-500 the Hours tab', () => {
         expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost (20 min) to a cover and a meeting');
     });
 
+    test('LEAVE-500 TEACH-666 employee numbers in their own column while anyone has one, and two people with one name and no numbers named in a warning (D230)', async () => {
+        const blocks = ['t-ana', 't-two'].flatMap((t) => [1, 2, 3, 4, 5].map((weekday) => ({ id: t + weekday, teacherId: t, kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '15:00' })));
+        const two = (a, b) => center({
+            teachers: [
+                { id: 't-ana', name: 'Jordan Lee', role: 'lead', active: true, employeeNumber: a },
+                { id: 't-two', name: 'Jordan Lee', role: 'lead', active: true, employeeNumber: b }
+            ],
+            usualBlocks: blocks
+        });
+        const told = render(two('1042', '2210'));
+        await flush();
+        expect($$(told, '[data-table="totals"] thead th').map(text)).toContain('Employee number');
+        expect($$(told, '[data-table="totals"] tbody tr').map((r) => text(r.querySelectorAll('td')[0])).sort()).toEqual(['1042', '2210']);
+        expect($$(told, '[data-note="same-name"]')).toHaveLength(0);
+        resetPage();
+        const untold = render(two(undefined, undefined));
+        await flush();
+        expect($$(untold, '[data-table="totals"] thead th').map(text)).not.toContain('Employee number');
+        expect($$(untold, '[data-note="same-name"]').map(text)).toEqual(['Two people are named Jordan Lee: add an employee number on their teacher cards to tell them apart.']);
+    });
+
     test('LEAVE-500 dates dropped by a later read are asked for again', async () => {
         const el = render(center());
         const asked = [];
