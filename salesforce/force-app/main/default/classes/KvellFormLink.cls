@@ -43,8 +43,9 @@ public with sharing class KvellFormLink {
         Savepoint before = Database.setSavepoint();
         try {
             if (!lines.isEmpty()) Database.delete(lines, AccessLevel.SYSTEM_MODE);
-            if (Test.isRunningTest() && failForTest) throw new DmlException('duplicate value found: Key__c duplicates value on record with id: ' + line.Key__c);
             Database.upsert(line, AccessLevel.SYSTEM_MODE);
+            // The test's failure comes after the old lines are gone and the new key is saved, so the rollback is proven.
+            if (Test.isRunningTest() && failForTest) throw new DmlException('duplicate value found: Key__c duplicates value on record with id: ' + line.Key__c);
             Database.insert(new Kvell_Change__c(
                 Center__c = here, Label__c = REPLACED, Area__c = 'Setup', Action__c = 'Changed',
                 // Undo can't bring an old key back: Kvell's door refuses a kind of record it doesn't write.
@@ -54,8 +55,15 @@ public with sharing class KvellFormLink {
             Database.rollback(before);
             // Answered, never thrown: a throw would take the support log's line back with it.
             String code = KvellAnswers.supportLine(REPLACED, 'Saving the teacher form link failed: ' + e.getTypeName(), 50);
-            Map<String, Object> asItWas = answer(here);
-            asItWas.put('message', 'The form link wasn\'t replaced. Please try again. For support: ' + code + '.');
+            String message = 'The form link wasn\'t replaced. Please try again. For support: ' + code + '.';
+            Map<String, Object> asItWas;
+            try {
+                asItWas = answer(here);
+            } catch (Exception again) {
+                // Reading the link back failed too: answer the message alone, still without a throw.
+                asItWas = new Map<String, Object>{ 'location' => here, 'state' => 'none', 'link' => null };
+            }
+            asItWas.put('message', message);
             return asItWas;
         }
         return answer(here);
