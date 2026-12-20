@@ -369,12 +369,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
     Ok(slots)
 }
 
-pub(crate) fn usual_place(
-    ctx: &mut Ctx,
-    teacher_id: &Value,
-    blocks: &[usize],
-    slot: usize,
-) -> Whereabouts {
+fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Whereabouts {
     if blocks.is_empty() {
         return Whereabouts::of(WhereKind::None);
     }
@@ -418,7 +413,7 @@ pub(crate) fn usual_place(
     room_place(ctx, teacher_id, &rooms, slot, "usualBlock")
 }
 
-pub(crate) fn place_from_covers(
+fn place_from_covers(
     ctx: &mut Ctx,
     teacher_id: &Value,
     covers: &[usize],
@@ -440,7 +435,7 @@ pub(crate) fn place_from_covers(
 }
 
 /// R10: in two rooms at once is double-booked and counts in neither; the same room twice counts once and is flagged.
-pub(crate) fn room_place(
+fn room_place(
     ctx: &mut Ctx,
     teacher_id: &Value,
     records: &[(Value, Value)],
@@ -479,14 +474,14 @@ pub(crate) fn room_place(
     Whereabouts::in_place(room_ids.values()[0].clone())
 }
 
-pub(crate) fn without_slot(p: &Value) -> Value {
+fn without_slot(p: &Value) -> Value {
     let mut o = p.as_object().cloned().unwrap_or_default();
     o.remove("slot");
     Value::Object(Rc::new(o))
 }
 
 /// Slot-level problems for one teacher become stretches with start and end times.
-pub(crate) fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Whereabouts]) {
+fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Whereabouts]) {
     let (mine, rest): (Vec<Value>, Vec<Value>) = std::mem::take(&mut ctx.slot_problems)
         .into_iter()
         .partition(|p| p.get("teacherId").same(teacher_id));

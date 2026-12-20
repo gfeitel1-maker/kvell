@@ -156,11 +156,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
 }
 
 /// R27, R31: the special programs running on the date planned, ordered by start time, then name, then id.
-pub(crate) fn prepare_program_days(
-    ctx: &mut Ctx,
-    data: &Value,
-    order: &dyn TextOrder,
-) -> Answer<()> {
+fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> Answer<()> {
     for p in uniques(&mut ctx.problems, &data.get("programs"), "program")? {
         let active = !matches!(p.get("active"), Value::Bool(false));
         ctx.programs_by_id
@@ -267,7 +263,7 @@ pub(crate) fn prepare_program_days(
 }
 
 /// R22: an override is used only when its times are usable and its room is active.
-pub(crate) fn check_overrides(ctx: &mut Ctx, overrides: Vec<Value>) {
+fn check_overrides(ctx: &mut Ctx, overrides: Vec<Value>) {
     for o in overrides {
         if let Some(refused) = check_times(&o.get("start"), &o.get("end")) {
             ctx.problem(vec![
@@ -318,7 +314,7 @@ pub(crate) fn count_value(c: Option<Option<f64>>) -> Value {
 
 /// R1, R12, R36: usual blocks that can never apply are shown; R10: identical breaks, planning or
 /// on-shift blocks for one teacher on one day count once and are flagged.
-pub(crate) fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
+fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
     let mut today: KeyMap<Value> = KeyMap::new();
     for i in 0..ctx.all_blocks.len() {
         let b = ctx.all_blocks[i].rec.clone();
@@ -389,7 +385,7 @@ pub(crate) fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
 /// can't apply changes nothing and is shown: a kind that isn't a break or planning time, times that can't
 /// be used (R11), a teacher not on the list (R12), usual times no break or planning time of theirs has
 /// that day (one another change took off already included), or neither usual times nor its own.
-pub(crate) fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
+fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
     if ctx.closed {
         return;
     }
@@ -509,7 +505,7 @@ pub(crate) fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
 /// R46: a teacher's usual hours on the day planned: from the start of the first to the end of the last of
 /// their usual room, on-shift, break and planning blocks that repeat onto it (R1, R36, R45), as the usual
 /// week has them (no change for one day read, and none skipped for it left out); none when they have none.
-pub(crate) fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
+fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
     let spans: Vec<(i32, i32)> = ctx
         .blocks_by_teacher
         .get(teacher_id)?
@@ -607,7 +603,7 @@ pub fn usual_hours_of(
 /// break moves with them. Usual hours that are no longer theirs that day (`dayChangeNoBlock`), or times
 /// that can't be used (R11), change nothing and are flagged. A break or planning stretch carries the change's id.
 /// Says whether the hours were set.
-pub(crate) fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
+fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
     let id = rec.get("id");
     let teacher_id = rec.get("teacherId");
     let flag = |ctx: &mut Ctx, rule: &str, why: &str| {
@@ -691,7 +687,7 @@ pub(crate) fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
 /// block does (R1, R36: every week on its weekday, or on chosen dates, within its effective dates). It is
 /// laid over their day ahead of everything else: in a meeting they are in no room and counted nowhere, so a
 /// room they would be in is judged without them (R7), and they aren't free to cover (R41).
-pub(crate) fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
+fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
     Ok(sort_records(&data.get("meetings").or_else(list(vec![])))?
         .into_iter()
         .map(|m| UsualBlock {
@@ -717,7 +713,7 @@ pub(crate) fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
 }
 
 /// R12: a usual block, meeting, absence or cover naming a teacher who isn't on the list is shown.
-pub(crate) fn check_teacher_links(ctx: &mut Ctx) {
+fn check_teacher_links(ctx: &mut Ctx) {
     let mut found = Vec::new();
     for b in &ctx.all_blocks {
         found.push((b.record_kind(), b.rec.clone()));
@@ -741,7 +737,7 @@ pub(crate) fn check_teacher_links(ctx: &mut Ctx) {
 }
 
 /// R24: a room's own usual hours: None when it has neither time; Err(kind) when they can't be used.
-pub(crate) fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
+fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
     let (o, c) = (room.get("openTime"), room.get("closeTime"));
     if !o.truthy() && !c.truthy() {
         return None;
@@ -767,7 +763,7 @@ pub(crate) fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32
 }
 
 /// R24: each room's usual hours before special days; the usual span is the center's widened to every active room's (R25).
-pub(crate) fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
+fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
     let (mut open, mut close) = (ctx.usual_open, ctx.usual_close);
     for i in 0..ctx.rooms.len() {
         if !ctx.rooms[i].active {
@@ -795,12 +791,12 @@ pub(crate) fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
     Ok(())
 }
 
-pub(crate) fn room_ids_of(d: &Value) -> Value {
+fn room_ids_of(d: &Value) -> Value {
     d.get("roomIds").or_else(list(vec![]))
 }
 
 /// R2a: special days close the whole day, or open late or close early, for the center or chosen rooms; R24: they narrow each room's own hours.
-pub(crate) fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
+fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
     let all = items(special_days)?.to_vec();
     // R23: a repeat-until that can't be used is shown on the special day's own date; it repeats nothing.
     for d in &all {
@@ -942,7 +938,7 @@ pub(crate) fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<
 }
 
 /// R25: the usual hours a special day is judged against.
-pub(crate) fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
+fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
     let named: Vec<Value> = items(&room_ids_of(d))?
         .iter()
         .filter(|id| ctx.room_active(id))
@@ -958,7 +954,7 @@ pub(crate) fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
     ))
 }
 
-pub(crate) fn special_times_refused(d: &Value, ctx: &Ctx) -> Answer<Option<&'static str>> {
+fn special_times_refused(d: &Value, ctx: &Ctx) -> Answer<Option<&'static str>> {
     let (o, c) = (d.get("openTime"), d.get("closeTime"));
     let refused = if o.truthy() && c.truthy() {
         check_times(&o, &c)

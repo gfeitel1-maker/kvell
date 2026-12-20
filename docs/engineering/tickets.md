@@ -309,7 +309,7 @@ Written as each phase starts:
 
 ## Phase 6. Large modules split where it helps
 
-### T9. The day planner in four parts
+### T9. The day planner split by job, into five files
 
 - **Issue:** `core/engine/rules/src/plan.rs` had grown to about 3,200 lines holding every step of
   planning a day, from reading the records to writing the answer.
@@ -321,7 +321,8 @@ Written as each phase starts:
   programs), `plan/times.rs` (a teacher's hours, the stretches they can be placed in, how an absence
   counts), `plan/locate.rs` (where each teacher is, slot by slot, and the problems about it) and
   `plan/judge.rs` (each room and special program judged against its need, and the answer written).
-  Functions keep their names; ones the other parts call are now visible inside the crate only. The
+  Functions keep their names; those another file calls are now visible inside the crate (never outside
+  it), and those used only in their own file stay private. The
   screens the review named (the teacher card, setup, school year, import plan, leave) are not split here:
   each is a screen with its own tests and a split there changes how its state flows, so each would be its
   own change with a browser check, and none is blocking work now.

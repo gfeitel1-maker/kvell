@@ -13,8 +13,8 @@ public plan skipped for hours (T8b), `Segment.place` an enum (T7, step 1 below),
 of Q13 (T7). The rest stands as recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
-`prepare.rs` (lines 453-1512 here), `times.rs` (1513-1838), `locate.rs` (1839-2420) and `judge.rs`
-(2421-3004); the functions kept their names, so a line cited here is found by its function's name.
+`prepare.rs` (lines 453-1437 here), `times.rs` (1438-1763), `locate.rs` (1764-2345) and `judge.rs`
+(2346-2927); the functions kept their names, so a line cited here is found by its function's name.
 
 Plain-English summary: the engine's JavaScript-style reading of values is mostly *needed*, because the
 records really do arrive loose (Salesforce text fields, blank-vs-null, old saved repeats) and every

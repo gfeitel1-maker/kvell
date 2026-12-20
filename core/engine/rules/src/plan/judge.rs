@@ -296,11 +296,11 @@ pub(crate) fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec
     Ok(fine)
 }
 
-pub(crate) fn num(n: f64) -> Value {
+fn num(n: f64) -> Value {
     Value::Number(n)
 }
 
-pub(crate) fn need_value(n: Option<f64>) -> Value {
+fn need_value(n: Option<f64>) -> Value {
     n.map_or(Value::Null, num)
 }
 

@@ -38,7 +38,7 @@ pub(crate) fn teacher_hours(ctx: &Ctx, blocks: &[usize]) -> Hours {
 }
 
 /// The hours a usual block shrinks to on a special day (R2a).
-pub(crate) fn shrink_hours(ctx: &Ctx, block: &Value, blocks: &[usize], own: Hours) -> Hours {
+fn shrink_hours(ctx: &Ctx, block: &Value, blocks: &[usize], own: Hours) -> Hours {
     if block.get("kind").is("room") {
         return ctx.hours_for(&block.get("roomId"));
     }
