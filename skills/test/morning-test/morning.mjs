@@ -3,7 +3,7 @@
 // Usage: node skills/test/morning-test/morning.mjs <outDir> [width] [height]
 //   PORT=5310        where the preview is served (python3 -m http.server 5310 --directory core/preview)
 //   DEBUG_PORT=9335  Chrome's remote-debugging port (pick a free one when other agents shoot too)
-//   CENTERS=demo,small,split,large,messy   which example centers to run (default: all five)
+//   CENTERS=demo,split,large,messy   which example centers to run (default: all four)
 //   AX=1             also write what a screen reader is told and anything cut off, per step
 //
 // For each center it opens the preview fresh, picks the teacher who calls in sick (scenario setup,
@@ -30,7 +30,7 @@ const out = process.argv[2] || join(here, '..', '..', '..', '.shots', 'morning')
 const W = Number(process.argv[3] || 1440), H = Number(process.argv[4] || 900);
 const PORT = process.env.PORT || '5310';
 const DEBUG = process.env.DEBUG_PORT || '9335';
-const CENTERS = (process.env.CENTERS || 'demo,small,split,large,messy').split(',');
+const CENTERS = (process.env.CENTERS || 'demo,split,large,messy').split(',');
 const DAY = '2026-12-07'; // the preview's demo Monday
 // Estimated human time (keystroke-level model, Card, Moran and Newell): point and click 1.3 s, a key
 // 0.28 s, 1.35 s to think before each new screen or choice, 0.5 s to read each cover option passed.

@@ -1,15 +1,18 @@
 /**
- * A synthetic center for trying Kvell without Salesforce (Greg, 2026-12-05): 30 rooms, three
- * teachers per room (two leads and an assistant, D75) and 5 floats. Every name is invented, and the
- * ratios are sample figures, not any state's rules.
+ * A TEST FIXTURE, not the demo: a synthetic center of 30 rooms, three teachers per room (two leads and an
+ * assistant, D75) and 5 floats, with a busy day (thirtyRoomFixture). It was the preview's demo center until
+ * D274 made the 10-room school the demo (centers/demo.js); it is no longer offered in the preview, the trial
+ * or the Salesforce loader, and is kept for the tests that need a center of this size (scripts/synthetic.test.js,
+ * scripts/demoRecords.test.js). Every name is invented, and the ratios are sample figures, not any state's rules.
  *
+ * Also here: the day helpers every example center uses (DEMO_DATE, shownDay, openDaysFrom, dayWords).
  * The same input always gives the same center: nothing here is random.
  */
 
 // The demo day the tests and the screen check use (a Monday). The preview itself opens on the computer's own date
 // (D255): every center is built around a day it is given, its made-up records placed from that day, never on dates of their own.
 export const DEMO_DATE = '2026-12-07';
-// The demo week's Saturday and the next, when the demo center's family gym runs (D106), with the demo day above.
+// The demo week's Saturday and the next, when the demo center's family gym runs (D106, DATA-32), with the demo day above.
 export const SATURDAY = '2026-12-12';
 export const NEXT_SATURDAY = '2026-12-19';
 
@@ -45,13 +48,13 @@ export function shownDay(today) {
 }
 
 /** A date as Kvell's messages write it: "Mon, Dec 7" (or "Mon Dec 7", as a teacher might, without the comma). */
-function dayWords(date, comma = true) {
+export function dayWords(date, comma = true) {
     const d = asDate(date);
     return `${DAY_WORDS[d.getUTCDay()]}${comma ? ',' : ''} ${MONTH_WORDS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 /** "28th": a date's day of the month as a teacher writes it. */
-function ordinal(date) {
+export function ordinal(date) {
     const n = asDate(date).getUTCDate();
     const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
     return `${n}${end}`;
@@ -177,13 +180,13 @@ export function usualCenter() {
 }
 
 /**
- * The demo day: some teachers out, some floats placed and one room closing early. Reasons are included to prove they never reach any screen but the absences table.
+ * The fixture's busy day (test-only, D274): some teachers out, some floats placed and one room closing early. Reasons are included to prove they never reach any screen but the absences table.
  *
  * D255: everything is placed from `day`, the day shown (DEMO_DATE, a Monday, unless the preview gives its own): `on(n)`
  * is n open days after it (before it when negative), `at(n, time)` a moment n calendar days from it, and the Saturdays
  * are the shown week's and the next. With DEMO_DATE, every record is where it always was.
  */
-export function demoCenter(day = DEMO_DATE) {
+export function thirtyRoomFixture(day = DEMO_DATE) {
     const data = usualCenter();
     const t = (n) => `t-${String(n).padStart(3, '0')}`;
     const on = (n) => openDaysFrom(day, n);

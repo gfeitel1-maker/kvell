@@ -1,7 +1,7 @@
 /**
  * Loads an example center into a Salesforce org: node salesforce/load-demo.mjs [center] [YYYY-MM-DD]
- * The center is one of the example centers' keys (core/preview/centers/index.js: demo, small, split,
- * large, messy, empty); it defaults to demo. The date is the demo day (absences, covers, a field
+ * The center is one of the example centers' keys (core/preview/centers/index.js: demo, split, large,
+ * messy, cycle, empty; "small", its old key, loads the demo, D274); it defaults to demo. The date is the demo day (absences, covers, a field
  * trip); it defaults to the coming Monday (today, on a Monday). Always into the org with alias "kvell". Refuses if the org has any Kvell
  * record at all, so it never doubles up; it only adds records, never changes or deletes them.
  * Steps: salesforce/skills/load-demo-center.
@@ -12,8 +12,7 @@ import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolve, load } from './connect/hooks.mjs';
-import { DEMO_DATE } from '../core/preview/syntheticCenter.js';
-import { EXAMPLE_CENTERS, DEFAULT_CENTER } from '../core/preview/centers/index.js';
+import { EXAMPLE_CENTERS, DEFAULT_CENTER, knownKey } from '../core/preview/centers/index.js';
 
 // The records are written by kvellRecords (`c/kvellRecords`), which Node finds through the connector's hooks.
 registerHooks({ resolve, load });
@@ -44,10 +43,11 @@ function sf(args, during) {
 }
 
 const args = process.argv.slice(2);
-const key = args.find((a) => !/^\d/.test(a)) ?? DEFAULT_CENTER;
+const asked = args.find((a) => !/^\d/.test(a)) ?? DEFAULT_CENTER;
 const date = args.find((a) => /^\d/.test(a)) ?? comingMonday();
-if (!Object.hasOwn(EXAMPLE_CENTERS, key)) {
-    console.error(`No example center called "${key}". Choose one of: ${Object.keys(EXAMPLE_CENTERS).join(', ')}.`);
+const key = knownKey(asked);
+if (!key) {
+    console.error(`No example center called "${asked}". Choose one of: ${Object.keys(EXAMPLE_CENTERS).join(', ')}.`);
     process.exit(1);
 }
 // Every example center is open Monday to Friday; the date is checked before anything is built.
@@ -56,7 +56,7 @@ if (problem) {
     console.error(problem);
     process.exit(1);
 }
-// Every center but the demo is built around its demo day, so its dates need no moving.
+// Every center is built around its demo day (D255), so its dates need no moving afterwards.
 const data = EXAMPLE_CENTERS[key].build(date);
 const empty = data.rooms.length === 0 && data.teachers.length === 0;
 
@@ -74,7 +74,7 @@ if (empty) {
 }
 
 const dir = mkdtempSync(path.join(tmpdir(), 'kvell-demo-'));
-const files = demoTreeFiles(data, { date: key === DEFAULT_CENTER ? date : DEMO_DATE });
+const files = demoTreeFiles(data);
 for (const f of files) writeFileSync(path.join(dir, f.name), JSON.stringify({ records: f.records }));
 const plan = files.map((f) => ({ sobject: f.sobject, files: [f.name] }));
 writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));

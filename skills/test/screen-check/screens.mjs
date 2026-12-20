@@ -1,5 +1,5 @@
 // The pictures the screen check takes (D164): each main screen of the preview, at each size below.
-// `center` is the preview's ?center= (the demo center when left out); `wide` and `phone` are what to do in
+// `center` is the preview's ?center= (the demo center, the 10-room school of D274, when left out); `wide` and `phone` are what to do in
 // the page first (script text, with the helpers in check.mjs's PRELUDE); `phoneTop`, where to start a phone's
 // top picture when the page's own top would only repeat another screen's. A long page is taken at its top,
 // middle and bottom; the names say which. A long page whose pictures would all be the same (its content stays
@@ -16,9 +16,9 @@ const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); a
     const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
-// Eden's name in Time off's pop-up (D256) opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
-const eden = `${today} const r = sr('c-kvell-home'); r.querySelector('[data-count=timeOff]').click(); await settle();
-    const who = [...r.querySelectorAll('button.out-name')].find((b) => b.textContent.includes('Eden Cedarline')); if (!who) throw new Error('Eden Cedarline is not out this week'); who.click(); await settle();`;
+// The Twos 1 lead's name in Time off's pop-up (D256), out sick all day, opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+const outAllDay = `${today} const r = sr('c-kvell-home'); r.querySelector('[data-count=timeOff]').click(); await settle();
+    const who = [...r.querySelectorAll('button.out-name')].find((b) => b.textContent.includes('Jordan Lindenmoss')); if (!who) throw new Error('Jordan Lindenmoss is not out this week'); who.click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
@@ -76,10 +76,10 @@ export const SCREENS = [
     { name: 'page', sizes: ['1440', '375'], wide: page },
     { name: 'today', wide: today, phone: today },
     // SHOW-161, SHOW-633: the person's pop-up with the stand-in list, every group open; on a phone it fills the screen.
-    { name: 'today-stand-in', wide: `${eden} ${allOfThem}` },
+    { name: 'today-stand-in', wide: `${outAllDay} ${allOfThem}` },
     // R40, SHOW-177: a split-shift teacher out all day, in the split-shift center, whose whole day nobody can
     // take: one list for each shift, under the day's heading (kvellStandInDay's h3), in their pop-up.
-    { name: 'today-shifts', center: 'split', wide: `${eden.replace('Eden Cedarline', 'Ira Sorrelby')}` },
+    { name: 'today-shifts', center: 'split', wide: `${outAllDay.replaceAll('Jordan Lindenmoss', 'Ira Sorrelby')}` },
     // SHOW-643, D237: Requests' and Messages' pop-ups over This week, on a computer and filling a phone; a request
     // chosen opens beside its list on a computer and under it on a phone.
     { name: 'today-requests', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=requests]').click(); await settle();
@@ -104,13 +104,13 @@ export const SCREENS = [
     { name: 'coverage-month', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
-    { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },
+    { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();` },
     // D216, TEACH-663, TEACH-664: a teacher's week under the top bar, their card beside it.
-    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
     // The same weeks moved forward, at a phone's size (weekMoved).
     { name: 'today-week-moved', sizes: ['375'], wide: `${today} ${weekMoved}` },
-    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();
+    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); ${weekMoved}` },
     { name: 'room-week-moved', sizes: ['375'], wide: `nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
         clickText('c-kvell-rooms', /^Open its week$/); await settle(); ${weekMoved}` },
@@ -144,7 +144,7 @@ export const SIZES = [
 // out a print: print media, at the width and height of a Letter page inside its half-inch margins (7.5 by 10 inches,
 // PAPER). The picture is that print-styled view's top, 720 by 960, never split into pages. `pages`: how many Letter
 // pages it must print to, counted from a real print. `spare`: the least room, in pixels, a one-page summary leaves at
-// the page's foot. `text`: words that must show on paper.
+// the page's foot. `text`: words that must show on paper. `center`: the preview's ?center=, as for the screens.
 // Before the picture, PRINT_CLEAN fails the run if anything that only works on a screen shows, or anything runs past
 // the paper's edge.
 export const PAPER = { key: 'print-letter', width: 720, height: 960 };
@@ -160,20 +160,23 @@ export const PRINTS = [
     { name: 'coverage-month', steps: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', steps: `nav('Calendar'); await settle();` },
     // PRINT-8: every room, wrapped to the page; PRINT-1: the choices as one line, the age groups and rooms lists open.
-    { name: 'rooms', steps: `nav('Rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Every day · All age groups', 'used by 4 rooms', '8 children'] },
+    { name: 'rooms', steps: `nav('Rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Every day · All age groups', 'used by 3 rooms', '8 children'] },
     // PRINT-1: a link whose words are content prints as words: Needs you's names, never blank rows.
-    { name: 'teachers', steps: `nav('Teachers'); await settle();`, text: ['Needs you', 'Not placed in rooms', 'Morgan Elmstead', 'Quinn Elmstead'] },
+    { name: 'teachers', steps: `nav('Teachers'); await settle();`, text: ['Needs you', 'No way to message', 'Cam Gorsemoor'] },
     // PRINT-3: the person chosen prints alone.
     // PRINT-3: a chosen teacher's card alone, every section opened by the browser's Print.
-    { name: 'teachers-person', steps: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Week', 'Contact', 'Email', 'Role', 'Name (required)'] },
+    { name: 'teachers-person', steps: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Week', 'Contact', 'Email', 'Role', 'Name (required)'] },
     { name: 'time-off', steps: `nav('Time off'); await settle();` },
     { name: 'to-send', steps: `nav('To send'); await settle();` },
     { name: 'setup', steps: `nav('Setup'); await settle();` },
     // PRINT-1: History's chips left off, the area chosen printed as one line.
     { name: 'history', steps: `nav('Setup'); await settle(); deep(document, '[role=tab][data-section=history]')[0].click(); await settle();`, text: ['Show: All'] },
-    // SETUP-9, SETUP-76: This week's Print, both plans; PRINT-6: the Daily summary of the demo's 30 rooms on one page.
+    // SETUP-9, SETUP-76: This week's Print, both plans, in the demo center.
     { name: 'plan-all-rooms', steps: printPlan('all') },
-    { name: 'plan-summary', steps: printPlan('summary'), pages: 1, spare: 48 }
+    { name: 'plan-summary', steps: printPlan('summary'), pages: 1, spare: 48 },
+    // PRINT-6: the Daily summary of a center of about 30 rooms on one page, in the 30-room test fixture (the preview's
+    // demo before D274, opened only by this key outside the trial, never in the picker).
+    { name: 'plan-summary-thirty-rooms', center: 'thirty-rooms', steps: printPlan('summary'), pages: 1, spare: 48 }
 ];
 
 // PRINT-1, PRINT-8: on paper nothing that only works on a screen shows (the page's own header over Kvell included), and

@@ -8,6 +8,9 @@
  * time, covers Infants 3's lunches and the Pre-K lead's break. Pre-K's second teacher works Monday,
  * Wednesday and Friday mornings, so on Tuesday and Thursday mornings that room is 1 under: the gap a
  * small center lives with, and the expected problem the tests check. Every name is invented.
+ *
+ * Not offered on its own since D274: the demo center (demo.js) is this school with a demo day around it, and the
+ * two-week cycle (cycle.js) and the three locations' Birch (locations.js) are built on it too.
  */
 import { DEMO_DATE } from '../syntheticCenter.js';
 import { staffBuilder, centerData } from './people.js';

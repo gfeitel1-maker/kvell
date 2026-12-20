@@ -3,9 +3,11 @@
  * by the same path a real org does, and the coverage rules run over every day of its week with the
  * results a center admin would expect. Also the scale test: the large center over a month.
  */
-const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('../core/preview/centers');
+const { EXAMPLE_CENTERS, DEFAULT_CENTER, OLD_KEYS, centerKey, knownKey, exampleCenter } = require('../core/preview/centers');
+const { demoExampleCenter } = require('../core/preview/centers/demo');
+const { smallExampleCenter } = require('../core/preview/centers/small');
 const { FIRST_NAMES, SURNAMES, personName } = require('../core/preview/centers/people');
-const { FIRST, LAST, DEMO_DATE, demoCenter, shownDay, openDaysFrom } = require('../core/preview/syntheticCenter');
+const { FIRST, LAST, DEMO_DATE, shownDay, openDaysFrom } = require('../core/preview/syntheticCenter');
 const fs = require('fs');
 const path = require('path');
 const { demoTreeFiles, refOf } = require('../core/preview/demoRecords');
@@ -33,16 +35,28 @@ const kindsOn = (data, date) => [...new Set(planDay(data, date).problems.map((p)
 const blocksOf = (data, teacherId) => data.usualBlocks.filter((b) => b.teacherId === teacherId);
 
 describe('the example centers', () => {
-    test('there are seven, demo is the default, and an unknown key falls back to it', () => {
-        expect(KEYS).toEqual(['demo', 'small', 'split', 'large', 'messy', 'cycle', 'empty']);
+    test('DATA-61 there are six, the demo (the 10-room school, D274) is the default, an old link to the small center opens it, and an unknown key falls back to it', () => {
+        expect(KEYS).toEqual(['demo', 'split', 'large', 'messy', 'cycle', 'empty']);
         expect(DEFAULT_CENTER).toBe('demo');
+        expect(EXAMPLE_CENTERS.demo.label).toBe('Demo center');
+        // "Small center" is no longer a second entry in the picker: the small school is the demo.
+        expect(Object.values(EXAMPLE_CENTERS).map((c) => c.label)).not.toContain('Small center');
         expect(centerKey('large')).toBe('large');
+        expect(centerKey('small')).toBe('demo');
+        expect(OLD_KEYS).toEqual({ small: 'demo' });
+        expect([knownKey('small'), knownKey('demo'), knownKey('nope'), knownKey(undefined)]).toEqual(['demo', 'demo', null, null]);
         expect(centerKey('nope')).toBe('demo');
         expect(centerKey(undefined)).toBe('demo');
         expect(centerKey('toString')).toBe('demo');
-        expect(exampleCenter('demo')).toEqual(demoCenter());
-        expect(exampleCenter()).toEqual(demoCenter());
+        expect(exampleCenter('demo')).toEqual(demoExampleCenter());
+        expect(exampleCenter()).toEqual(demoExampleCenter());
+        expect(exampleCenter('small')).toEqual(demoExampleCenter());
+        expect(exampleCenter().center.name).toBe('Demo Center (synthetic)');
         for (const key of KEYS) expect(EXAMPLE_CENTERS[key].label).toBeTruthy();
+        // The 30-room fixture it replaced opens only by its own key, and never in the trial (TRIAL, cloudflare/trial).
+        const app = fs.readFileSync(path.join(__dirname, '..', 'core/preview/app.js'), 'utf8');
+        expect(app).toMatch(/!TRIAL && new URLSearchParams\(window\.location\.search\)\.get\('center'\) === 'thirty-rooms' \? thirtyRoomFixture\(SHOWN\)/);
+        expect(app).toMatch(/new Option\(c\.label, k/);
     });
 
     test.each(KEYS)('DATA-20 %s is invented: made-up names, unreachable addresses, marked synthetic', (key) => {
@@ -67,8 +81,18 @@ describe('the example centers', () => {
 });
 
 describe('each center has the unevenness it was made for (D95)', () => {
+    test('the demo is the small school (D273, D274): its rooms and usual weeks, with a substitute and an admin added', () => {
+        const demo = exampleCenter('demo');
+        const school = smallExampleCenter();
+        expect(demo.rooms).toEqual(school.rooms);
+        expect(demo.ageGroups).toEqual(school.ageGroups);
+        expect(demo.teachers.slice(0, 25).map((t) => [t.id, t.name, t.role])).toEqual(school.teachers.map((t) => [t.id, t.name, t.role]));
+        expect(demo.teachers.slice(25).map((t) => t.role)).toEqual(['substitute', 'admin']);
+        expect(demo.usualBlocks.filter((b) => !b.id.startsWith('ub-s'))).toEqual(school.usualBlocks);
+    });
+
     test('small (D273): 10 rooms (three infant rooms, two each of ones, twos and threes, one pre-K), 25 teachers, part-timers on mornings three days a week, floats covering lunches', () => {
-        const data = exampleCenter('small');
+        const data = smallExampleCenter();
         expect([data.rooms.length, data.teachers.length]).toEqual([10, 25]);
         const groupOf = (r) => data.ageGroups.find((g) => g.id === r.ageGroupIds[0]).name;
         const count = {};
@@ -143,7 +167,7 @@ describe('each center has the unevenness it was made for (D95)', () => {
         expect(messy.usualBlocks.some((b) => b.effectiveFrom === '2027-01-11')).toBe(true);
         const large = exampleCenter('large', day);
         expect(planDay(large, '2027-01-08').hours.close).toBe('15:30');
-        expect(exampleCenter('small', day).absences[0].date).toBe(day);
+        expect(exampleCenter('demo', day).absences[0].date).toBe(day);
     });
 });
 
@@ -184,8 +208,21 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
         for (const date of WEEK.slice(5)) expect(underOn(data, date)).toEqual(key === 'demo' && date === WEEK[5] ? { 'Saturday Family Gym': ['09:00-12:00 x2'] } : {});
     });
 
+    test('demo: the demo day leaves Ones 2 short in the morning and Twos 1 and Threes 1 in the afternoon, with nothing to fix; the rest of the week is the school\'s', () => {
+        const data = exampleCenter('demo');
+        expect(underOn(data, MON)).toEqual({ 'Ones 2': ['07:30-12:00 x1'], 'Twos 1': ['13:30-14:00 x1', '14:30-17:30 x1'], 'Threes 1': ['13:30-14:00 x1', '14:30-17:30 x1'] });
+        expect(kindsOn(data, MON)).toEqual([]);
+        // Threes 2's field trip closes it at 1:00 PM; the After-School Club runs in Pre-K, covered.
+        const plan = planDay(data, MON);
+        expect(plan.rooms.find((r) => r.roomId === roomByName(data, 'Threes 2')).hours).toEqual({ open: '07:30', close: '13:00' });
+        for (const date of [TUE, WED, THU, FRI]) {
+            expect(underOn(data, date)).toEqual(underOn(smallExampleCenter(), date));
+            expect(kindsOn(data, date)).toEqual([]);
+        }
+    });
+
     test('small: the Ones 2 assistant\'s morning out on the demo day, and Pre-K short on Tuesday and Thursday mornings', () => {
-        const data = exampleCenter('small');
+        const data = smallExampleCenter();
         expect(underOn(data, MON)).toEqual({ 'Ones 2': ['07:30-12:00 x1'] });
         expect(underOn(data, TUE)).toEqual({ 'Pre-K': ['07:30-12:30 x1'] });
         expect(underOn(data, WED)).toEqual({});
@@ -259,7 +296,7 @@ describe('DATA-32 the demo center has one special program of each kind (D106)', 
         expect(planDay(data, addDays(WEEK[5], 7)).rooms.map((r) => r.name)).toEqual(['Saturday Family Gym']);
         expect(planDay(data, addDays(WEEK[5], 14)).programsOnly).toBeUndefined();
         const club = planDay(data, MON).rooms.find((r) => r.kind === 'program');
-        expect(club).toMatchObject({ name: 'After-School Club', place: 'Pre-K 1', children: 12, ageGroupId: 'ag-pre', hours: { open: '15:30', close: '17:30' } });
+        expect(club).toMatchObject({ name: 'After-School Club', place: 'Pre-K', children: 12, ageGroupId: 'ag-prk', hours: { open: '15:30', close: '17:30' } });
         expect(club.staffing).toEqual([{ need: 1, have: 1, start: '15:30', end: '17:30' }]);
         expect(planDay(data, TUE).rooms.some((r) => r.kind === 'program')).toBe(false);
         // Every other center has none.
@@ -337,8 +374,8 @@ describe('DATA-60 the preview runs on the real date, its made-up records placed 
     });
 
     test('with the demo day (the tests and the screen check), every record is where it always was', () => {
-        const data = demoCenter(DEMO_DATE);
-        expect(data).toEqual(demoCenter());
+        const data = demoExampleCenter(DEMO_DATE);
+        expect(data).toEqual(demoExampleCenter());
         expect(data.requests.map((r) => [r.startDate, r.endDate, r.added])).toEqual([
             ['2026-12-08', null, '2026-12-06T21:10:00.000Z'],
             ['2026-12-21', '2026-12-23', '2026-12-05T14:00:00.000Z'],
@@ -358,12 +395,12 @@ describe('DATA-60 the preview runs on the real date, its made-up records placed 
             ['2026-12-04', 'A change to your day on Fri, Dec 4', '2026-12-03T22:40:00.000Z']
         ]);
         expect(data.programDays.map((d) => [d.date, d.repeatUntil])).toEqual([['2026-12-12', '2026-12-19'], ['2026-12-07', null]]);
-        expect(data.usualBlocks.find((b) => b.id === 'ub-s04').dates).toEqual(['2026-12-10', '2026-12-17']);
+        expect(data.usualBlocks.find((b) => b.id === 'ub-s03').dates).toEqual(['2026-12-10', '2026-12-17']);
     });
 
     test.each(['2026-12-10', '2026-12-18', '2027-03-01'])('built around %s, the demo center keeps the same mix there, on open days', (day) => {
-        const data = demoCenter(day);
-        const before = demoCenter(DEMO_DATE);
+        const data = demoExampleCenter(day);
+        const before = demoExampleCenter(DEMO_DATE);
         // The day's absences, covers, special day, club and drafts are on the day shown, as many as on the demo day.
         expect(data.absences.filter((a) => a.date === day)).toHaveLength(before.absences.filter((a) => a.date === DEMO_DATE).length);
         expect(data.covers.every((c) => c.date === day)).toBe(true);
