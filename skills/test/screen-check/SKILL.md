@@ -25,7 +25,7 @@ What it takes is listed in `screens.mjs`:
 - On a phone only: This week, a teacher's week and a room's week each moved on a week, and Time off's Absences
 
 On every screen in the frame, at every size, the check also measures one spacing rule (SHOW-763, D239) before
-taking its pictures: the top bar's left edge and the first card's under it must be one place (`LINE_UP` in
+taking its pictures: the top bar's left edge and the leftmost card's under it must be one place (`LINE_UP` in
 `screens.mjs`). A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
 frame or the screen, never the pictures.
 
