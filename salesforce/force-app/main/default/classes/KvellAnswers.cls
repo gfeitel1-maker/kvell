@@ -90,15 +90,15 @@ public with sharing class KvellAnswers {
      */
     public static String supportLine(String doing, String detail, Integer most) {
         String code = newCode();
-        String where = KvellText.shorten(doing, 255);
+        String place = KvellText.shorten(doing, 255);
         try {
-            if (!linesThisHour.containsKey(where)) {
+            if (!linesThisHour.containsKey(place)) {
                 Datetime hourAgo = Datetime.now().addHours(-1);
-                linesThisHour.put(where, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :where AND CreatedDate >= :hourAgo WITH USER_MODE]);
+                linesThisHour.put(place, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :place AND CreatedDate >= :hourAgo WITH USER_MODE]);
             }
-            if (linesThisHour.get(where) < most) {
-                insert as user new Kvell_Support_Log__c(Code__c = code, Where__c = where, Detail__c = KvellText.shorten(detail, 32768));
-                linesThisHour.put(where, linesThisHour.get(where) + 1);
+            if (linesThisHour.get(place) < most) {
+                insert as user new Kvell_Support_Log__c(Code__c = code, Where__c = place, Detail__c = KvellText.shorten(detail, 32768));
+                linesThisHour.put(place, linesThisHour.get(place) + 1);
             }
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getTypeName());
