@@ -258,7 +258,9 @@ Written as each phase starts:
   list past 64. The case files, the invariants and the random comparison stand guard on the rest.
 - **Regression results:** `cargo fmt`, `clippy` and `test` pass. The random comparison finds no
   difference in any answer of any of the 44 questions on its 3,000 centers, misshapen ones included.
-  The case files and the Jest files touched pass (1,923 tests).
+  The case files and the Jest files touched pass (1,923 tests). The record keeper shares the sort, so
+  `kvellDoor.wasm` is rebuilt too; its random twin run against memoryDoor finds no difference in 450
+  runs (21,288 calls), and its shared cases pass.
 - **Performance effect:** a pay period's hours, cold: large 551 → 215 ms, medium 348 → 144 ms, small
   58 → 24 ms (about 2.5 times faster). Every other question gains from the sort: a day planned, large,
   14.4 → 13.4 ms; the usual day 4.3 → 3.3 ms. The WebAssembly grows 3,716 bytes over T8a (440,958 in
