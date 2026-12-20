@@ -84,11 +84,20 @@ body {
     --kv-host-top: var(--kv-target-touch);
 }
 
-/* On a phone the bar is still one line: the picker's words give way to its choice. */
+/* On a phone the bar is still one line, its words a step smaller so the picker's choice shows whole. */
 @media (max-width: 599.98px) {
     .bar,
     .bar header {
         gap: var(--kv-space-3);
+    }
+
+    .bar h1 {
+        font-size: var(--kv-text-sm);
+    }
+
+    .picker {
+        gap: var(--kv-space-1);
+        font-size: var(--kv-text-xs);
     }
 }
 
