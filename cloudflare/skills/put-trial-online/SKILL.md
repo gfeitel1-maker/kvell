@@ -25,12 +25,14 @@ still needs its own yes (rule 6).
    `cloudflare/trial/public/`) and `node --no-warnings --test cloudflare/trial/trial.test.mjs`: three
    passing.
 3. **Try it here.** `npm run trial:dev` (in the background) serves it at `http://localhost:8787`. Open
-   it: the demo center's This week, under the title "Kvell (preview)" with the "Example center"
-   picker, and no line describing the center, its data or what a reload does (D228). Choose another center, mark someone
+   it: the demo center's This week on today's date (on a weekend, "Not open today" and the next open day,
+   D255), its absences, requests and messages around that day; above it one slim bar across the top with
+   the title "Kvell (preview)" and the "Example center" picker, in the house's type and colours, the list of
+   screens right under it (D254), and no line describing the center, its data or what a reload does (D228). Choose another center, mark someone
    out, cover them and send the message from To send: each says it was saved, and the browser's console
-   shows no error. Reload: the center is back as it began. Stop it.
+   shows no error (none refused by the page's Content-Security-Policy either). Reload: the center is back as it began. Stop it.
 4. **Dry run.** In `cloudflare/`, `npx wrangler deploy --config trial/wrangler.jsonc --dry-run`: it
-   says it read 6 files and found no bindings, ends without an error and sends nothing.
+   says it read 7 files and found no bindings, ends without an error and sends nothing.
 5. **Check the account.** In `cloudflare/`, `npx wrangler whoami` (or `npx wrangler login` first, the
    builder signing in themselves): it must name the builders' own account. Note its account ID.
 6. **Put it there.** In `cloudflare/`,
@@ -41,7 +43,7 @@ still needs its own yes (rule 6).
    - `curl -sI <address>` says `200`, with a `content-security-policy` line that has
      `connect-src 'self'` and `frame-ancestors 'none'`.
    - Open the address in a browser with its developer tools' Network tab open, and do step 3's walk
-     again: every request goes to the address itself (the page, `app.js`, `kvellRules.wasm`, the icons)
+     again: every request goes to the address itself (the page, `app.js`, `kvell-page.css`, `kvellRules.wasm`, the icons)
      and none anywhere else; Application, Storage shows nothing kept for the site.
    - Kvell on Cloudflare is untouched: `curl -s -o /dev/null -w '%{http_code}\n' <kvell's address>` still
      says `302` (Access in front).
