@@ -395,6 +395,7 @@ export function usualHours(data, teacherId, date) {
  */
 export function usualHoursOf(data, teacherIds, date) {
     // Ids that aren't a list, or none, are the rules' to answer (refused, or the records checked).
+    // any: the rules' answer to a misshapen call is a refusal or an empty list, typed below as the list.
     if (!Array.isArray(teacherIds) || !teacherIds.length) return /** @type {any} */ (askAbout('usualHoursOf', data, teacherIds, date));
     const missing = teacherIds.filter((id) => !isKept(data, 'usualHours', [id, date]));
     if (missing.length) {
