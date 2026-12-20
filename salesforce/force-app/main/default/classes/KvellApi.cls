@@ -306,7 +306,7 @@ global with sharing class KvellApi {
         String typed = given == null ? '' : String.valueOf(given).toUpperCase().replaceAll('[^0-9A-Z]', '');
         if (String.isNotBlank(typed)) {
             for (Integer back = 0; back < CONFIRM_MINUTES; back++) {
-                if (typed == codeFor(seed, minute - back, key)) return null;
+                if (sameCode(typed, codeFor(seed, minute - back, key))) return null;
             }
         }
         String said = String.isBlank(typed) ? question
@@ -314,6 +314,19 @@ global with sharing class KvellApi {
         return new Map<String, Object>{
             'ok' => false, 'kind' => 'ask', 'message' => said, 'would' => lines, 'confirm' => codeFor(seed, minute, key), 'minutes' => CONFIRM_MINUTES
         };
+    }
+
+    /**
+     * API-14: whether a typed code is the one Kvell made, compared in constant time: both are hashed
+     * first, so neither the length typed nor where the two first differ shows in the time taken.
+     */
+    @TestVisible
+    private static Boolean sameCode(String typed, String made) {
+        String a = EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(typed == null ? '' : typed)));
+        String b = EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(made == null ? '' : made)));
+        Integer differ = 0;
+        for (Integer i = 0; i < a.length(); i++) differ |= a.charAt(i) ^ b.charAt(i);
+        return differ == 0;
     }
 
     private static String codeFor(String seed, Long minute, String key) {
