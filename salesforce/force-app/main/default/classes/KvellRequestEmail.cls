@@ -1,7 +1,8 @@
 /**
  * Kvell's email address (D65): an admin forwards a teacher's email to it, and it becomes a new
  * time-off request on the Time off screen. Only mail from an active Salesforce user who holds Kvell
- * Admin is taken (ACCESS-25); anything else, too large, or without text is refused in a reply in
+ * Admin is taken (ACCESS-25); anyone else's is flagged as suspicious in the support log, unanswered
+ * (ACCESS-51); an admin's too large or without text is refused in a reply in
  * plain words and nothing is saved (LEAVE-51). Attachments are never kept (ACCESS-26).
  *
  * Nothing is guessed here (D66): the request keeps the email's subject and text, with the forwarded
@@ -35,9 +36,6 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final Integer MAX_TEXT = 32000;
 
     @TestVisible
-    private static final String NOT_ALLOWED = 'This request wasn\'t saved. Only the center\'s Kvell admins can forward requests, '
-        + 'from the email address on their Salesforce account.';
-    @TestVisible
     private static final String NO_TEXT = 'This request wasn\'t saved because the email had no text. '
         + 'Please forward it with the message in the body.';
     @TestVisible
@@ -47,10 +45,17 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String NOT_SAVED = 'This request wasn\'t saved. '
         + 'Please ask whoever manages Kvell at your center to check the permissions on its email address.';
 
-    /** LEAVE-76: what an admin hears who forwarded to a location's address they can't open. */
+    /**
+     * ACCESS-51 (Greg: "Flag it. As suspicious"): mail from someone who isn't an admin of the address's location
+     * gets no reply and is saved nowhere; the support log keeps this line and the sender's address, nothing else.
+     */
     @TestVisible
-    private static final String NOT_THEIRS = 'This request wasn\'t saved because you can\'t open this location in Kvell. '
-        + 'Please forward it to your own location\'s Kvell address, or ask whoever manages Kvell at your center.';
+    private static final String SUSPICIOUS = 'Suspicious mail to a location\'s Kvell address from a sender who is not its admin: ';
+    @TestVisible
+    private static final String SUSPICIOUS_WHERE = 'Suspicious mail';
+    /** ACCESS-51: the most such lines an hour, so a flood of mail can't fill the support log. */
+    @TestVisible
+    private static final Integer SUSPICIOUS_PER_HOUR = 20;
 
     /** ACCESS-50: why mail was dropped unanswered, as the support log keeps it (nothing of the message). */
     @TestVisible
@@ -98,8 +103,14 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             result.success = true;
             return result;
         }
-        String refusal = forwarders.isEmpty() ? NOT_ALLOWED : null;
-        String text = refusal == null ? requestText(email) : null;
+        // ACCESS-51: not an admin here, or an admin who can't open this location: flagged as suspicious, never answered.
+        if (forwarders.isEmpty() || !KvellLocations.openTo(forwarders).contains(here)) {
+            flagSuspicious(sender);
+            result.success = true;
+            return result;
+        }
+        String refusal = null;
+        String text = requestText(email);
         if (refusal == null && String.isBlank(text)) {
             refusal = NO_TEXT;
         } else if (refusal == null && text.length() > MAX_TEXT) {
@@ -107,14 +118,9 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                // LEAVE-76: only an admin who can open the address's own location, never another's.
-                if (!KvellLocations.openTo(forwarders).contains(here)) {
-                    refusal = NOT_THEIRS;
-                } else {
-                    Database.insert(new Kvell_Request__c(
-                        Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
-                    ), AccessLevel.USER_MODE);
-                }
+                Database.insert(new Kvell_Request__c(
+                    Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
+                ), AccessLevel.USER_MODE);
             } catch (Exception e) {
                 refusal = NOT_SAVED;
             }
@@ -123,6 +129,22 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         result.success = refusal == null;
         result.message = refusal;
         return result;
+    }
+
+    /**
+     * ACCESS-51: one support-log line that suspicious mail came, with the sender's address (cut to 254) so an
+     * admin can tell a coworker on the wrong account from a stranger; never its subject, text or attachments,
+     * nor the location's own address. At most SUSPICIOUS_PER_HOUR an hour.
+     */
+    private static void flagSuspicious(String sender) {
+        try {
+            Datetime hourAgo = Datetime.now().addHours(-1);
+            if ([SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :SUSPICIOUS_WHERE AND CreatedDate >= :hourAgo WITH USER_MODE] >= SUSPICIOUS_PER_HOUR) return;
+        } catch (Exception e) {
+            return;
+        }
+        String who = String.isBlank(sender) ? '(none given)' : KvellText.clip(sender.trim(), 254);
+        KvellAnswers.supportCode(SUSPICIOUS_WHERE, new Dropped(SUSPICIOUS + who));
     }
 
     /**

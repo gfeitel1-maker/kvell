@@ -764,7 +764,7 @@ private class KvellAccessTest {
         return result;
     }
 
-    // LEAVE-76 ACCESS-42 ACCESS-50
+    // LEAVE-76 ACCESS-42 ACCESS-50 ACCESS-51
     @IsTest
     static void aForwardedEmailGoesOnlyToItsAddresssLocationAndOnlyFromAnAdminWhoCanOpenIt() {
         walls();
@@ -783,9 +783,14 @@ private class KvellAccessTest {
         insert new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid');
         Assert.isTrue(forwarded('Blake', oakley, birchId, 'From: max@example.invalid\nOut').success);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email' AND Center__c != :birchId]);
-        // To Maple's address, Blake, who can't open Maple, saves nothing there, and is told in plain words.
-        Assert.areEqual(KvellRequestEmail.NOT_THEIRS, forwarded('Blake', oakley, mapleId, 'Ana Example is out').message);
-        Assert.areEqual(KvellRequestEmail.NOT_THEIRS, forwarded('Sam', oakley, birchId, 'Ana Example is out').message, 'chosen nowhere');
+        // To Maple's address, Blake, who can't open Maple, saves nothing there: flagged as suspicious, unanswered (ACCESS-51).
+        for (Messaging.InboundEmailResult flagged : new List<Messaging.InboundEmailResult>{
+            forwarded('Blake', oakley, mapleId, 'Ana Example is out'), forwarded('Sam', oakley, birchId, 'Ana Example is out') // Sam: chosen nowhere
+        }) {
+            Assert.isTrue(flagged.success);
+            Assert.isNull(flagged.message);
+        }
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :KvellRequestEmail.SUSPICIOUS_WHERE]);
         // Who opens both is never asked which: the address says.
         Assert.isTrue(forwarded('Oakley', oakley, mapleId, 'Ana Example is out').success);
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email' AND Center__c = :mapleId]);

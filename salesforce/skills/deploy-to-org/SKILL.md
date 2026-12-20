@@ -70,8 +70,12 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       address into that location's **Kvell's email address** in Kvell, tell its admins, then back on
       **Kvell_Requests** click **Edit** on the old address, untick **Active** and **Save** (or delete
       it). Mail to the old address then stops at once.
-   6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
-      Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
+   6. Mail from anyone who isn't an admin of that location gets no reply and is saved nowhere: it is
+      flagged in Kvell's support log as suspicious (Where: "Suspicious mail", with the sender's
+      address only, at most 20 lines an hour; ACCESS-51). No Kvell screen or tab shows the support log; whoever
+      looks after Kvell reads it. An admin's
+      own mail with no text, or too long, is answered by a reply from Salesforce, sent only if
+      **Setup > Deliverability** has Access level **All email**.
    7. Only if the center will let teachers email requests (Kvell's **Setup**, **The center**, "Teachers
       may also email time-off requests here", LEAVE-82): give Kvell a shared address to reply from, so
       no admin's own name or address reaches whoever wrote. Without one, Kvell saves teachers' mail
