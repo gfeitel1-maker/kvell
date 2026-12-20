@@ -35,6 +35,8 @@ describe('LEAVE-15 the absences list', () => {
         expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(1\) \{\s*grid-row: 1;\s*grid-column: 2;/);
         expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(2\) \{\s*grid-row: 1;\s*grid-column: 1;/);
         expect(phone).toMatch(/\.pick::after \{\s*content: '';\s*position: absolute;\s*inset: 0;/);
+        // The tabs' card never widens the middle past the screen for its words (the cards stay inside a phone).
+        expect(css).toMatch(/\n\.views-card \{\s*min-width: 0;/);
         // Nothing of it reaches a wider screen: the table and its heads stay as they are.
         expect(css.slice(0, css.lastIndexOf('@media (max-width: 599.98px) {'))).not.toMatch(/\.pick::after/);
     });

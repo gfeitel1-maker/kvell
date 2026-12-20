@@ -13,8 +13,11 @@
     min-width: 0;
 }
 
-/* The tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151). */
+/* The tabs, alone in a card head at the top of the middle, level with the menu and the heading card (D151).
+   It is the middle's width, never its tab row's: wider words scroll the tabs sideways (SHOW-172)
+   rather than push every card past a phone's edge (SHOW-71). */
 .views-card {
+    min-width: 0;
     padding: var(--kv-space-2);
 }
 
