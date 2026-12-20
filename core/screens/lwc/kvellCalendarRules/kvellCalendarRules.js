@@ -448,7 +448,7 @@ export function openedDraft(draft, token) {
 }
 
 /**
- * SETUP-5, SETUP-70: the record a special day's draft saves; `held` is the day as the records hold it, if any.
+ * SETUP-70, SETUP-93: the record a special day's draft saves; `held` is the day as the records hold it, if any.
  * @param {SpecialDayDraft} draft
  * @param {SpecialDay | null} [held]
  * @returns {SpecialDayRecord}

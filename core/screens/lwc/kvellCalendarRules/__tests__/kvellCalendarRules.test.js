@@ -186,8 +186,8 @@ describe('SETUP-7 a new special day sent and not yet saved counts among the othe
     });
 });
 
-describe('SETUP-5 SETUP-70 a special day\'s draft, and the record it saves', () => {
-    test('SETUP-5 a new draft is closed all day for the whole center; a held day opens as it is', () => {
+describe('SETUP-93 SETUP-70 a special day\'s draft, and the record it saves', () => {
+    test('SETUP-93 a new draft is closed all day for the whole center; a held day opens as it is', () => {
         expect(specialDayDraft(null, '2026-12-08')).toEqual({ date: '2026-12-08', label: '', closed: true, openTime: '', closeTime: '', roomIds: [], repeats: false, repeatUntil: '' });
         expect(specialDayDraft(null).date).toBe('');
         const held = { id: 's1', date: '2026-12-04', repeatUntil: '2027-01-29', label: ' Early ', closed: false, openTime: null, closeTime: '15:30', roomIds: ['r-pre'] };

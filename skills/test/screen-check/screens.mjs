@@ -123,6 +123,8 @@ export const SCREENS = [
     { name: 'first-setup', center: 'empty', wide: '' },
     { name: 'first-setup-cards', center: 'empty', wide: `clickText('c-kvell-first-setup', /^Start by hand/); await settle();` },
     { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },
+    // D262: History holds the day's changes, then Back up or move.
+    { name: 'setup-history', wide: `nav('Setup'); await settle(); clickText('c-kvell-app', /^History$/); await settle();` },
     // With its first day chosen, so who returns shows (SHOW-162). Its tab is in the frame's top bar (D226).
     { name: 'setup-new-year', wide: `nav('Setup'); await settle(); clickText('c-kvell-app', /^New school year/); await settle();
         const field = sr('c-kvell-date-field').querySelector('input'); field.value = 'Aug 30, 2027';

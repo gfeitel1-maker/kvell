@@ -226,6 +226,35 @@ describe('SETUP-40 the school year', () => {
         expect([$(empty, '.kv-side .year-notes'), text(empty, '.kv-side .year-notes-none')]).toEqual([null, 'No special days yet.']);
     });
 
+    test('SETUP-40 D264 each special day in the year\'s list opens its day in the panel: its date a link, reached by Tab, its line said whole', async () => {
+        const data = center();
+        const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
+        data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'));
+        const el = render(data);
+        const link = [...$(el, '.kv-side .year-notes').querySelectorAll('.note-date')].find((b) => b.textContent.startsWith('Dec 28'));
+        // The house link (kv-link, the focus ring): a button, so Tab reaches it and Enter or Space opens it.
+        expect([link.tagName, link.className, link.getAttribute('tabindex'), link.getAttribute('aria-label')])
+            .toEqual(['BUTTON', 'kv-link kv-focus note-date', null, 'Open Dec 28 to 29: Winter break · Closed day']);
+        // The narrow card's list opens the same way; the programs' lines stay words.
+        expect($(el, '.year-notes-narrow .note-date').dataset.date).toBe($(el, '.kv-side .note-date').dataset.date);
+        link.click();
+        await flush();
+        expect([text(el, '.kv-panel-title'), focused(el), day(el, '2026-12-28').classList.contains('kv-selected')]).toEqual(['Mon, Dec 28, 2026', $(el, '.kv-panel-title'), true]);
+    });
+
+    test('SETUP-40 D264 a special day on a weekday the center no longer opens: Close puts focus back on its link in the year list, the day being a quiet number', async () => {
+        const data = center();
+        data.center.specialDays.push({ id: 'sat', date: '2026-12-05', label: 'Old Saturday event', closed: true, roomIds: [] });
+        const el = render(data);
+        const link = [...$(el, '.kv-side .year-notes').querySelectorAll('.note-date')].find((b) => b.dataset.date === '2026-12-05');
+        link.click();
+        await flush();
+        expect(text(el, '.kv-panel-title')).toBe('Sat, Dec 5, 2026');
+        $$(el, 'button').find((b) => b.textContent.trim() === 'Close').click();
+        await flush();
+        expect([day(el, '2026-12-05').tagName, focused(el), focused(el)?.dataset.date]).toEqual(['SPAN', $(el, '.kv-side .note-date[data-date="2026-12-05"]'), '2026-12-05']);
+    });
+
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
         const el = render();
         expect(day(el, '2026-12-05').tagName).toBe('SPAN');

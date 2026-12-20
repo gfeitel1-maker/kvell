@@ -22,7 +22,7 @@ What it takes is listed in `screens.mjs`:
 - Calendar and Rooms
 - Teachers with a person open, and a teacher's week
 - Time off and To send
-- Setup, and Setup's New school year
+- Setup, Setup's History (the day's changes, then Back up or move, D262), and Setup's New school year
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open
