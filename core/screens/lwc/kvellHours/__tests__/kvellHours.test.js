@@ -137,7 +137,7 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
         expect(totals.rows.slice(0, 2).map((r) => r[1]).sort()).toEqual(['12', '7']);
         // One of them has no number: the sheets, the .csv and the warning words say so, by name.
         const untold = hoursFor(jordans('7', ''), WEEK);
-        expect(untold.sameNames).toEqual(['Jordan Lee']);
+        expect(untold.sameNames).toEqual([{ name: 'Jordan Lee', count: 2 }]);
         const warning = 'Two people are named Jordan Lee: add an employee number on their staff cards to tell them apart.';
         expect(sameNameWarnings(untold.sameNames, 'Staff')).toEqual([warning]);
         const [d2, t2] = hoursSheets(untold, 'now', 'Staff');
@@ -146,6 +146,10 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
         expect(hoursCsv(untold, 'now', 'Staff').split('\r\n')).toContain(warning);
         // Different names, or nobody with hours sharing one: nothing to say.
         expect(hoursFor(center(), WEEK).sameNames).toEqual([]);
+        // Three share it: said as three. Names left blank aren't a shared name.
+        expect(sameNameWarnings([{ name: 'Jordan Lee', count: 3 }])[0]).toMatch(/^Three people are named Jordan Lee: add an employee number on their teacher cards/);
+        const blank = center({ teachers: [{ id: 't-ana', name: '', role: 'lead', active: true }, { id: 't-sam', name: ' ', role: 'substitute', active: true }], covers: [{ id: 'c1', teacherId: 't-sam', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
+        expect(hoursFor(blank, WEEK).sameNames).toEqual([]);
     });
 
     test('LEAVE-500 minutes as a person reads them', () => {

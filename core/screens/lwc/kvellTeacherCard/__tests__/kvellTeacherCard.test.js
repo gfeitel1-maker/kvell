@@ -114,7 +114,11 @@ describe('TEACH-660 the teacher\'s card', () => {
         await click(again, '[data-fold="role"]');
         const kept = $(again, '[data-field="employeeNumber"]');
         expect(kept.value).toBe('1042');
+        // Emptied as it is typed, the box stays, so the change that clears it can be made.
         kept.value = '';
+        kept.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        expect($(again, '[data-field="employeeNumber"]')).toBe(kept);
         kept.dispatchEvent(new CustomEvent('change'));
         await flush();
         expect(changes(sentAgain).at(-1).record.employeeNumber).toBeNull();

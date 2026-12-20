@@ -1935,8 +1935,9 @@ function editorView(state, words, center) {
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
-        // TEACH-666 (D230): asked while the center works out hours for payroll, or while they have one.
-        employeeNumberShown: Boolean(center?.payrollHours) || Boolean(draft.employeeNumber),
+        // TEACH-666 (D230): asked while the center works out hours for payroll, or while they have one saved
+        // or typed, so emptying it to clear it never takes the box away mid-edit.
+        employeeNumberShown: Boolean(center?.payrollHours) || Boolean(st.ed.baseline.employeeNumber) || Boolean(draft.employeeNumber),
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',

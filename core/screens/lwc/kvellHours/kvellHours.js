@@ -17,16 +17,14 @@
  *   one person's day, in minutes, time out by reason
  * @typedef {{ teacherId: Id, name: string, employeeNumber: string, worked: number, break: number, timeOut: Record<string, number>, beyond: number,
  *   asNeeded: number, days: number, breaksLost: number, breakLostMinutes: number }} HoursTotal one person's pay period, in minutes
- * @typedef {{ period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean, sameNames: string[] }} Hours
- *   `sameNames`: the names two or more people with hours share while one of them has no employee number (D230)
+ * @typedef {{ period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean, sameNames: { name: string, count: number }[] }} Hours
+ *   `sameNames`: each name two or more people with hours share while one of them has no employee number, and how many share it (D230)
  */
 import { addDays, weekLabel, fullDate } from 'c/kvellDateTime';
 import { dayHours, compareNames } from 'c/kvellRules';
 
 /** LEAVE-500: a pay period is at most 31 days, which every center's choice fits. */
 export const MOST_DAYS = 31;
-/** A person with no name, as the warning names them. */
-const NO_NAME = 'Someone with no name';
 /** Time out whose absence gives no reason. */
 export const NO_REASON = 'No reason given';
 /** A Monday, from which weekly periods run when a center hasn't said (Setup always asks for a first day). */
@@ -170,7 +168,8 @@ export function hoursFor(data, period) {
         const key = t.name.trim().toLocaleLowerCase();
         byNameKey.set(key, [...(byNameKey.get(key) ?? []), t]);
     }
-    const sameNames = [...byNameKey.values()].filter((ts) => ts.length > 1 && ts.some((t) => !t.employeeNumber)).map((ts) => ts[0].name.trim() || NO_NAME);
+    // A name left blank isn't a name two people share: those rows show blank, for the center to name them.
+    const sameNames = [...byNameKey.entries()].filter(([key, ts]) => key && ts.length > 1 && ts.some((t) => !t.employeeNumber)).map(([, ts]) => ({ name: ts[0].name.trim(), count: ts.length }));
     const order = new Map(totals.map((t, i) => [t.teacherId, i]));
     days.sort((a, b) => (order.get(a.teacherId) ?? 0) - (order.get(b.teacherId) ?? 0) || a.date.localeCompare(b.date));
     // The center's own reasons in its order, then any other an absence gives, then none given.
@@ -195,14 +194,16 @@ export function hoursWords(minutes) {
     return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
 }
 
+const COUNTS = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
 /**
  * D230: the warning for people with hours who share a name and can't be told apart, one line per name.
- * @param {readonly string[]} names `Hours.sameNames`
+ * @param {readonly { name: string, count: number }[]} names `Hours.sameNames`
  * @param {string} [person] the center's word for a teacher
  * @returns {string[]}
  */
 export function sameNameWarnings(names, person = 'Teacher') {
-    return names.map((n) => `Two people are named ${n}: add an employee number on their ${person.toLocaleLowerCase()} cards to tell them apart.`);
+    return names.map(({ name, count }) => `${COUNTS[count] ?? count} people are named ${name}: add an employee number on their ${person.toLocaleLowerCase()} cards to tell them apart.`);
 }
 
 /**

@@ -117,6 +117,10 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
   types numbers on each card. That would be a new import column, which is new product function. The
   numbers are not checked for being unique: payroll may share one between two jobs, and Kvell judges
   nothing about pay.
+  A number with leading zeros (`00123`) is text in the spreadsheet, but a program that opens the .csv
+  may drop the zeros; a payroll program reading it as text keeps them. The record keepers' side-by-side
+  comparison (`core/door/compare/twin.mjs`) doesn't try the new field yet: adding it changes that
+  comparison's random records, so it waits for its own change.
 
 ### T4. What counts as a lost break
 
