@@ -9,6 +9,7 @@
 /** @import { Errors as MoveErrors } from 'c/kvellUsualSchedule' */
 import { LightningElement, api } from 'lwc';
 import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, onRulesBack } from 'c/kvellRules';
+import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText, unworkableText } from 'c/kvellGrid';
 import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
@@ -315,7 +316,7 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /**
      * What a teacher's week puts in the frame's top bar, once the teacher is found: their role beside their
-     * name (the bar's title), the week between Coverage's arrows with the Today button back to today's week,
+     * name (the bar's title), the week between Coverage's arrows with the Today button back to this week (D214),
      * and Record absence (the main one) and Assign cover for an active teacher.
      * @returns {import('c/kvellBar').Bar}
      */
@@ -328,7 +329,7 @@ export default class KvellTeacherWeek extends LightningElement {
         if (this.canAssign) actions.push({ key: 'assign', label: this.assignLabel });
         return {
             kind: [v.facts, v.inactiveNote].filter(Boolean).join(' · '),
-            dates: { label: /** @type {string} */ (v.weekLabel), previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: "Back to today's week", away: this.input.offset !== 0 },
+            dates: { label: /** @type {string} */ (v.weekLabel), previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: backToWeek(this.input.data, /** @type {DateText} */ (this.input.today)), away: this.input.offset !== 0 },
             actions
         };
     }
@@ -1149,7 +1150,9 @@ export default class KvellTeacherWeek extends LightningElement {
         const { data, teacherId, today, offset } = this.input;
         const words = data?.words;
         // Their messages are shown only on a week shown, which is drawn from today (the casts).
-        const first = addDays(/** @type {DateText} */ (today), 1 - weekdayOf(/** @type {DateText} */ (today)) + 7 * offset);
+        // The week shown (buildWeek): today's, or the next open day's when today is closed (the casts).
+        const startDate = startDay(data, /** @type {DateText} */ (today));
+        const first = addDays(startDate, 1 - weekdayOf(startDate) + 7 * offset);
         /** @type {(date: DateText | null | undefined) => boolean} */
         // Boolean(date) checked there is one (it doesn't narrow) (the casts).
         const inWeek = (date) => Boolean(date) && /** @type {DateText} */ (date) >= first && /** @type {DateText} */ (date) <= addDays(first, 6);
@@ -1336,7 +1339,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
         };
     }
     const roomsById = placesById(data); // rooms, and special programs (R27)
-    const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
+    // D214, SHOW-640: this week is today's, or the next open day's when today is closed.
+    const startDate = startDay(data, today);
+    const weekStart = addDays(startDate, 1 - weekdayOf(startDate) + 7 * offset);
     // The center's open days, as one room's week shows them (every day, each closed, when it opens on none).
     const open = weekDays(data.center);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program

@@ -23,6 +23,12 @@ afterEach(() => {
 });
 
 describe('one teacher\'s week', () => {
+    test('TEACH-13 D214 on a day the center is closed (a Sunday), this week is the next open day\'s, as This week shows (SHOW-640)', () => {
+        const el = render(smallCenter(), 't-ana', '2026-12-13');
+        expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
+            .toEqual(['Mon, Dec 14', 'Tue, Dec 15', 'Wed, Dec 16', 'Thu, Dec 17', 'Fri, Dec 18']);
+    });
+
     test('TEACH-13 the week containing today: days across the top, time down the left with hour lines (D42, D69)', () => {
         const el = render(smallCenter(), 't-ana', WEDNESDAY);
         // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).
@@ -45,6 +51,42 @@ describe('one teacher\'s week', () => {
         expect(today.textContent).toBe('Wed, Dec 9Today, Wed, Dec 9: open this day in Coverage');
         expect(today.querySelector('.sr').textContent).toBe(', Wed, Dec 9: open this day in Coverage');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
+    });
+
+    test('TEACH-13 TEACH-663 SHOW-741 D214 on a weekday holiday that closes a Friday, the coming week shows, and the Today button names the day it goes back to', async () => {
+        const FRIDAY = '2026-12-11';
+        const data = smallCenter();
+        data.center = { ...data.center, specialDays: [{ id: 'hol', date: FRIDAY, label: 'Winter break', closed: true }] };
+        const el = render(data, 't-ana', FRIDAY);
+        expect(el.barSaid.dates).toEqual({ label: 'Dec 14 to 18, 2026', previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: 'Back to Mon, Dec 14', away: false });
+        // The week holding today is a week back; the Today button goes forward to the coming one.
+        el.barAction('previous');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away, el.barSaid.dates.today]).toEqual(['Dec 7 to 11, 2026', true, 'Back to Mon, Dec 14']);
+        el.barAction('today');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 14 to 18, 2026', false]);
+    });
+
+    test('TEACH-663 SHOW-741 D214 on a midweek holiday (a closed Wednesday), the week holding it shows, and away from it the Today button names Thursday', async () => {
+        const data = smallCenter();
+        data.center = { ...data.center, specialDays: [{ id: 'hol', date: WEDNESDAY, label: 'Staff day', closed: true }] };
+        const el = render(data, 't-ana', WEDNESDAY);
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', false]);
+        el.barAction('next');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away, el.barSaid.dates.today]).toEqual(['Dec 14 to 18, 2026', true, 'Back to Thu, Dec 10']);
+        el.barAction('today');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', false]);
+    });
+
+    test('TEACH-13 D214 a center open on Saturdays: on a Saturday the week holding it stays, the Today button back to today\'s week', () => {
+        const SATURDAY = '2026-12-12';
+        const data = smallCenter();
+        data.center = { ...data.center, openWeekdays: [1, 2, 3, 4, 5, 6] };
+        const el = render(data, 't-ana', SATURDAY);
+        expect([el.barSaid.dates.label, el.barSaid.dates.today, el.barSaid.dates.away]).toEqual(['Dec 7 to 12, 2026', "Back to today's week", false]);
     });
 
     test('TEACH-663 D216 the top bar moves between weeks with Coverage\'s arrows and the Today button, back to today\'s week; no This week', async () => {

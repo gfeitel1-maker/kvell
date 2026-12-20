@@ -3,6 +3,7 @@
 /** @import { HeldDay } from 'c/coverageHeld' */
 import { LightningElement, api } from 'lwc';
 import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
+import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
@@ -99,7 +100,7 @@ export default class KvellRoomWeek extends LightningElement {
 
     /**
      * D218, D223: what the room's week puts in the frame's top bar, once the room is found: the week
-     * between Coverage's arrows, with the Today button back to today's week. Its name is the bar's title;
+     * between Coverage's arrows, with the Today button back to this week (today's, or the next open day's, D214). Its name is the bar's title;
      * its facts are in the side panel; nothing to change it here (room setup is on Rooms).
      * @returns {import('c/kvellBar').Bar}
      */
@@ -107,7 +108,7 @@ export default class KvellRoomWeek extends LightningElement {
         const { facts, weekLabel: label } = this.view;
         if (!facts || this.view.missing) return {};
         return {
-            dates: { label: /** @type {string} */ (label), previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: "Back to today's week", away: this.input.weeks !== 0 }
+            dates: { label: /** @type {string} */ (label), previous: 'Previous week', next: 'Next week', group: 'Choose a week', today: backToWeek(this.input.data, /** @type {DateText} */ (this.input.today)), away: this.input.weeks !== 0 }
         };
     }
 
@@ -169,7 +170,9 @@ function layOut({ data, today, roomId, weeks }) {
     if (!room) return { ready: true, missing: `This ${word('room', words)} isn't on the list.` };
 
     const name = nameOf(room);
-    const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
+    // D214, SHOW-640: this week is today's, or the next open day's when today is closed.
+    const start = startDay(data, today);
+    const monday = addDays(start, 1 - weekdayOf(start) + 7 * weeks);
     /** @type {DateText[]} */
     const dates = weekDays(data.center).map((/** @type {number} */ weekday) => addDays(monday, weekday - 1));
     // D223: its facts in the side panel, one to a line: the age groups, the child count and the nap

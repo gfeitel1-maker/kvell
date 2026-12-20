@@ -332,6 +332,17 @@ export function startDay(data, today) {
 }
 
 /**
+ * D214, SHOW-640, SHOW-741: a week screen's Today button, named for where it goes: "Back to today's week", or,
+ * when today is closed, the next open day it opens on ("Back to Mon, Dec 21"), as Coverage's names its day.
+ * @param {Records | undefined} data
+ * @param {DateText} today
+ */
+export function backToWeek(data, today) {
+    const start = startDay(data, today);
+    return start === today ? "Back to today's week" : `Back to ${shortDate(start, today)}`;
+}
+
+/**
  * The start page's chosen day (D207, D214, SHOW-630): pictures and numbers worked out from that day's
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
  *   counts  the three counts with where each goes (SHOW-634): rooms short that day (on today, Coverage's own
