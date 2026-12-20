@@ -1,7 +1,8 @@
 /**
  * Words fit in any font (SHOW-174, SHOW-175). A center's computers draw Kvell in their own fonts, some
  * wider than a Mac's, so these are laid out in Chrome with a wide one (Verdana where it exists) standing
- * in for them: a name never breaks inside a word, and the search box shows its words whole.
+ * in for them: a name never breaks inside a word, and the search box shows its words whole. The top bar's
+ * actions and search hold still, laid out the same way (SHOW-740).
  *
  * On GitHub these run in the screen check's job (ci.yml), on its pinned machine with the pinned Chrome for
  * Testing (KVELL_CHROME), as the pictures do, never a Chrome that changes under them; the Jest job, which
@@ -16,6 +17,7 @@ const { createElement } = require('lwc');
 const KvellToSend = require('c/kvellToSend').default;
 const KvellSearch = require('c/kvellSearch').default;
 const KvellApp = require('c/kvellApp').default;
+const KvellHeading = require('c/kvellHeading').default;
 const { smallCenter, MONDAY } = require('../core/preview/testCenters');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
@@ -249,4 +251,46 @@ describe('SHOW-175 the search box shows its words whole', () => {
         expect(head.slice(0, head.indexOf('>', head.indexOf('<c-kvell-heading')))).toMatch(/<c-kvell-heading bar (?![^>]*\bnarrow\b)/);
         expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*\bcard\b[^>]*narrow=\{narrow\}/);
     });
+});
+
+describe('SHOW-740 SHOW-291 nothing in the top bar moves when the dates come into its middle or the saved line comes', () => {
+    // The bar as the frame fills it: Time off's two actions, then, after, the dates between their arrows in the middle
+    // (on Absences only, D220) and the saved line under it, as after an absence is removed.
+    const PROBE = `(root) => {
+        const section = root.querySelector('section');
+        const actions = document.createElement('span');
+        actions.style.cssText = 'display:flex;gap:12px;white-space:nowrap';
+        actions.innerHTML = '<button class="kv-button">Add request</button><button class="kv-button kv-button_secondary">Record absence</button>';
+        root.querySelector('slot[name=actions]').replaceWith(actions);
+        const at = () => {
+            const s = section.getBoundingClientRect();
+            const a = actions.getBoundingClientRect();
+            const f = root.querySelector('.search').getBoundingClientRect();
+            return { height: Math.round(s.height), actionsTop: Math.round(a.top + a.height / 2), searchTop: Math.round(f.top + f.height / 2), actionsRight: Math.round(a.right),
+                inside: f.right <= s.right && a.left >= s.left };
+        };
+        const before = at();
+        const dates = document.createElement('span');
+        dates.style.cssText = 'display:flex;align-items:center;gap:32px;white-space:nowrap';
+        dates.innerHTML = '<button class="kv-button kv-button_secondary">&lt;</button><span style="font-size:24px;font-weight:600">Tue, Dec 1 to Wed, Jan 20</span><button class="kv-button kv-button_secondary">&gt;</button>';
+        root.querySelector('.middle slot').replaceWith(dates);
+        const line = root.querySelector('[data-note=frame]');
+        line.textContent = 'Removed an absence, Amir Example on Wed, Dec 16. Saved.';
+        const after = at();
+        // Only the search's own width may give way to the dates; the row and the bar's height stay.
+        return { oneRow: [Math.abs(before.actionsTop - before.searchTop) <= 1, Math.abs(after.actionsTop - after.searchTop) <= 1], height: [before.height, after.height], inside: after.inside, before, after };
+    }`;
+
+    // The bar's width at each window: the window less the list of screens (220px) and the frame's margins (16px each side).
+    // Below 1180px the dates have a line of their own under the title and the search (kvellHeading.css), so only
+    // there may the bar grow when they come; the row above them still holds still.
+    test.each([[1024, 772], [1280, 1028], [1440, 1188]])('at %ipx (the bar %ipx wide), the actions and the search keep one row, where they were', async (width, box) => {
+        needChrome();
+        const markup = await markupOf('c-kvell-heading', KvellHeading, { bar: true, heading: 'Time off', teachers: [], rooms: [], undoShown: true, note: '' });
+        const r = layOut({ markup, component: 'kvellHeading', width, box, probe: PROBE, font: 'Arial' });
+        expect(r.oneRow).toEqual([true, true]);
+        expect(r.after.actionsTop).toBe(r.before.actionsTop);
+        if (width >= 1180) expect(r.height[1]).toBeLessThanOrEqual(r.height[0] + 8); // the arrows stand a little taller than the buttons
+        expect(r.inside).toBe(true);
+    }, 60000);
 });
