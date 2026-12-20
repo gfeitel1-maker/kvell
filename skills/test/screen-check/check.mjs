@@ -224,19 +224,22 @@ try {
             const top = size.phone && screen.phoneTop ? Math.min(room, await js(screen.phoneTop)) : 0;
             // Short: the top only. Longer than the window by any of it (past a few pixels of rounding): its top and
             // bottom, so nothing at a page's end goes unpictured; very long: its middle too. Each is taken where the
-            // scroll actually reached, and one that reached where another already did is not taken twice.
+            // scroll actually reached; one that reached where another already did, or that shows exactly what
+            // another shows (a page whose content stays put while it scrolls), is not taken twice.
             const wanted = [['top', top]];
             if (room - top > size.height * 1.5) wanted.push(['middle', Math.round((top + room) / 2)]);
             if (room - top > 4) wanted.push(['bottom', room]);
-            const at = [];
+            const shots = [];
             for (const [place, y] of wanted) {
                 const reached = await js(`window.__scroller(${y}); await wait(300); return Math.round(window.__reached());`);
-                if (!at.some(([, r]) => Math.abs(r - reached) <= 1)) at.push([place, reached]);
-            }
-            for (const [place, y] of at) {
-                const name = `${size.key}-${screen.name}${at.length > 1 ? `-${place}` : ''}`;
-                await js(`window.__scroller(${y}); await wait(300);`);
+                if (shots.some((s) => Math.abs(s.reached - reached) <= 1)) continue;
                 const png = await still(send);
+                const pixels = PNG.sync.read(png).data;
+                if (shots.some((s) => s.pixels.equals(pixels))) continue;
+                shots.push({ place, reached, png, pixels });
+            }
+            for (const { place, png } of shots) {
+                const name = `${size.key}-${screen.name}${shots.length > 1 ? `-${place}` : ''}`;
                 writeFileSync(join(outDir, 'current', `${name}.png`), png);
                 taken.push(name);
                 const why = compare(name, png);

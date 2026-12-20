@@ -37,7 +37,8 @@ A page longer than the window is also taken at its bottom, and a very long one a
 say which: `1440-today-stand-in-middle.png`. Where a window is open over the page and is longer than the
 screen (a person's pop-up with the stand-in list), that window is scrolled to its own end, not the page
 behind it; a person's card open beside the page scrolls the same way. Each picture is taken where the
-scroll actually got to, and a bottom that couldn't move past the top is not taken again.
+scroll actually got to, and one that shows exactly what another already shows (a page that couldn't
+scroll, or whose content stays put while it does) is not taken again.
 
 The approved pictures are in `approved/`. They are made on GitHub's Linux machine (`ubuntu-26.04`), by
 Chrome for Testing at the version in `approved/chrome-version.txt`, with its scroll bars hidden. Text is
