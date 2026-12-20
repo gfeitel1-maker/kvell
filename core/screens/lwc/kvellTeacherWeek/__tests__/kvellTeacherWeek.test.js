@@ -23,6 +23,12 @@ afterEach(() => {
 });
 
 describe('one teacher\'s week', () => {
+    test('TEACH-13 D214 on a day the center is closed (a Sunday), this week is the next open day\'s, as This week shows (SHOW-640)', () => {
+        const el = render(smallCenter(), 't-ana', '2026-12-13');
+        expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
+            .toEqual(['Mon, Dec 14', 'Tue, Dec 15', 'Wed, Dec 16', 'Thu, Dec 17', 'Fri, Dec 18']);
+    });
+
     test('TEACH-13 the week containing today: days across the top, time down the left with hour lines (D42, D69)', () => {
         const el = render(smallCenter(), 't-ana', WEDNESDAY);
         // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).

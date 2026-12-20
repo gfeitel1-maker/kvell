@@ -38,6 +38,12 @@ afterEach(() => {
 });
 
 describe("one room's week", () => {
+    test('ROOMS-8 D214 on a day the center is closed (a Sunday), this week is the next open day\'s, as This week shows (SHOW-640)', async () => {
+        const el = render(smallCenter(), { today: '2026-12-13' });
+        await flush();
+        expect([column(el, '2026-12-07'), Boolean(column(el, '2026-12-14')), Boolean(column(el, '2026-12-18'))]).toEqual([null, true, true]);
+    });
+
     test('ROOMS-8 the week containing today, the center\'s open days across the top (as a teacher\'s week), time down the left with hour lines', () => {
         const el = render();
         expect($(el, '[data-week]').textContent).toBe('Dec 7 to 11, 2026');

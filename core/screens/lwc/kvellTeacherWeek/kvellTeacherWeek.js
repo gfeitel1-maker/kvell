@@ -9,6 +9,7 @@
 /** @import { Errors as MoveErrors } from 'c/kvellUsualSchedule' */
 import { LightningElement, api } from 'lwc';
 import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, onRulesBack } from 'c/kvellRules';
+import { startDay } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText, unworkableText } from 'c/kvellGrid';
 import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
@@ -1149,7 +1150,9 @@ export default class KvellTeacherWeek extends LightningElement {
         const { data, teacherId, today, offset } = this.input;
         const words = data?.words;
         // Their messages are shown only on a week shown, which is drawn from today (the casts).
-        const first = addDays(/** @type {DateText} */ (today), 1 - weekdayOf(/** @type {DateText} */ (today)) + 7 * offset);
+        // The week shown (buildWeek): today's, or the next open day's when today is closed (the casts).
+        const start = startDay(data, /** @type {DateText} */ (today));
+        const first = addDays(start, 1 - weekdayOf(start) + 7 * offset);
         /** @type {(date: DateText | null | undefined) => boolean} */
         // Boolean(date) checked there is one (it doesn't narrow) (the casts).
         const inWeek = (date) => Boolean(date) && /** @type {DateText} */ (date) >= first && /** @type {DateText} */ (date) <= addDays(first, 6);
@@ -1336,7 +1339,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
         };
     }
     const roomsById = placesById(data); // rooms, and special programs (R27)
-    const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
+    // D214, SHOW-640: this week is today's, or the next open day's when today is closed.
+    const startDate = startDay(data, today);
+    const weekStart = addDays(startDate, 1 - weekdayOf(startDate) + 7 * offset);
     // The center's open days, as one room's week shows them (every day, each closed, when it opens on none).
     const open = weekDays(data.center);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program

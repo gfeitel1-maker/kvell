@@ -13,6 +13,7 @@ import { LightningElement, api } from 'lwc';
 import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { whereWords } from 'c/kvellWhere';
+import { startDay } from 'c/kvellRoundUp';
 import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
@@ -1831,7 +1832,9 @@ export function cardView(state) {
  * @param {Map<Id, Room>} roomsById
  */
 function glanceView(data, teacherId, today, realToday, words, roomsById) {
-    const monday = addDays(today, 1 - weekdayOf(today));
+    // D214, SHOW-640: the week of the day the card works from, or of the next open day when that day is closed.
+    const start = startDay(data, today);
+    const monday = addDays(start, 1 - weekdayOf(start));
     /** @type {DateText | null} */
     let firstUnloaded = null;
     const days = weekDays(data.center).map((weekday) => {

@@ -3,6 +3,7 @@
 /** @import { HeldDay } from 'c/coverageHeld' */
 import { LightningElement, api } from 'lwc';
 import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellRules';
+import { startDay } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
@@ -169,7 +170,9 @@ function layOut({ data, today, roomId, weeks }) {
     if (!room) return { ready: true, missing: `This ${word('room', words)} isn't on the list.` };
 
     const name = nameOf(room);
-    const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
+    // D214, SHOW-640: this week is today's, or the next open day's when today is closed.
+    const start = startDay(data, today);
+    const monday = addDays(start, 1 - weekdayOf(start) + 7 * weeks);
     /** @type {DateText[]} */
     const dates = weekDays(data.center).map((/** @type {number} */ weekday) => addDays(monday, weekday - 1));
     // D223: its facts in the side panel, one to a line: the age groups, the child count and the nap
