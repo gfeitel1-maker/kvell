@@ -1,5 +1,6 @@
 // @ts-check
 /** @import { Records, Id } from 'kvell/types' */
+/** @import { CenterWords } from 'c/kvellWords' */
 import { word, Word } from 'c/kvellWords';
 
 /**
@@ -60,10 +61,10 @@ export const SCREENS = [
 
 /**
  * The small label over a group in the list of screens (D208), by its number; a group with none has only a line.
- * Never "Setup", which names a screen in that group (SHOW-601).
- * @type {Record<number, string>}
+ * Never "Setup", which names a screen in that group (SHOW-601). In the center's own word for itself (D265).
+ * @type {Record<number, (words: CenterWords) => string>}
  */
-export const GROUP_LABELS = { 2: 'Center' };
+export const GROUP_LABELS = { 2: (words) => Word('center', words) };
 
 /**
  * The screen with that key, or undefined.

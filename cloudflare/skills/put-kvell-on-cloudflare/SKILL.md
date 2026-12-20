@@ -87,7 +87,7 @@ the two steps below, Access keeps both closed and the form is off. Putting a pub
 the center's decision, and for Kvell's builders the project's owner's too: never start this without both. The
 builder or agent only explains; the center's person does every step on their own screen.
 
-A. **Turn the form on for each location that wants it.** In Kvell, Setup, The center: tick "Teachers
+A. **Turn the form on for each location that wants it.** In Kvell, Setup, Your Center: tick "Teachers
    can send requests on the form page", then Save. Until then that location's form says "The form
    isn't taking requests right now. Please contact the office." and saves nothing.
 B. **Let the form's two addresses past Access**, and nothing else. In the center's Cloudflare

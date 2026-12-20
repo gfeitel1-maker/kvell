@@ -111,3 +111,13 @@ describe('D104 D152 one short way to say a closed day', () => {
         expect(closedDaySentence('Today', { closedDay: 'inservice day' })).toBe('Not open today.');
     });
 });
+
+describe('SETUP-191 the center\'s own word for itself (D265)', () => {
+    const { plural, count } = require('c/kvellWords');
+    test('"center" by default, renamed like any other word, its plural made from the center\'s own', () => {
+        expect([word('center'), Word('center'), plural('center'), DEFAULT_WORDS.centers]).toEqual(['center', 'Center', 'centers', 'centers']);
+        const words = { center: ' co-op ' };
+        expect([word('center', words), Word('center', words), plural('center', words), word('centers', words), count(2, 'center', words)]).toEqual(['co-op', 'Co-op', 'co-ops', 'co-ops', '2 co-ops']);
+        expect(aWord('center', { center: 'early learning collaborative' })).toBe('an early learning collaborative');
+    });
+});

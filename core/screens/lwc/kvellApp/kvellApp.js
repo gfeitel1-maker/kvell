@@ -1356,7 +1356,7 @@ export default class KvellApp extends LightningElement {
         let group = null;
         for (const screen of SCREENS.filter((s) => s.group)) {
             // A line between groups, and a group's small label when it has one (D208).
-            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)] });
+            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)]?.(words) });
             // Filtered to those with a group (the cast).
             group = /** @type {number} */ (screen.group);
             items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === this.withinKey });
@@ -1534,7 +1534,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get unworkableNote() {
-        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
+        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped }, this.words);
     }
 
     /** SHOW-633: a person's pop-up is open on Today (only while Today is shown). */

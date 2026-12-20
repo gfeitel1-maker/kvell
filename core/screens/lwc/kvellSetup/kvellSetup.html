@@ -64,7 +64,7 @@
             </div>
             <p lwc:if={summaryHere} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
             <p lwc:if={formStatus} class="kv-label kv-status status" role="status">{status}</p>
-            <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
+            <p lwc:if={errors.centerFirst} class="kv-error focus-error" tabindex="-1">{errors.centerFirst}</p>
 
             <template lwc:if={isCenter}>
                 <div class="fields">
@@ -149,7 +149,7 @@
                                 <span>Teachers can send requests on the form page</span>
                             </label>
                         </div>
-                        <span id="formOn-hint" class="kv-label">The page is online only where it has been set up for the center. Unticked, it takes no requests.</span>
+                        <span id="formOn-hint" class="kv-label">{formOnHint}</span>
                     </div>
                     <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
                     <label lwc:if={offerTeachersEmail} class="kv-check wide">
@@ -216,7 +216,7 @@
             </template>
 
             <template lwc:if={isWords}>
-                <p class="kv-label intro">Use your center's own words.</p>
+                <p class="kv-label intro">{wordsIntro}</p>
                 <div class="fields words">
                     <template for:each={wordRows} for:item="row">
                         <div key={row.key} class="kv-field word">

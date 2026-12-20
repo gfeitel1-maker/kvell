@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Id, Records } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { aWord } from 'c/kvellWords';
+import { word, aWord } from 'c/kvellWords';
 import { toCenterData, toRecordFields } from 'c/kvellRecords';
 import { isEmail, lengthOf } from 'c/kvellFieldErrors';
 
@@ -840,9 +840,10 @@ const differs = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].s
 export function compared(file, lists, ids, name) {
     const data = held(lists);
     const problems = [];
-    if (differs({ ...file.records.center, name }, data.center)) problems.push("The center's details aren't the same.");
+    const center = word('center', /** @type {Fields} */ (file.records.words ?? {}));
+    if (differs({ ...file.records.center, name }, data.center)) problems.push(`The ${center}'s details aren't the same.`);
     // A file's words are blank or words, each as text, as readFile checks (the cast).
-    if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push("The center's words aren't the same.");
+    if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push(`The ${center}'s words aren't the same.`);
     /** @type {Record<string, number>} */
     const counts = {};
     for (const def of LISTS) {

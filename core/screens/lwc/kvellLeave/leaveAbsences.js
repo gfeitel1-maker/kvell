@@ -144,7 +144,7 @@ export function dayEffect(data, date, words) {
     const w = (/** @type {string} */ k) => word(k, words);
     const on = shortDate(date);
     const plan = planDay(data, date);
-    if (dayStatus(plan) !== 'open') return `The center is closed on ${on}.`;
+    if (dayStatus(plan) !== 'open') return `The ${w('center')} is closed on ${on}.`;
     const n = daySummary(plan).roomsUnder;
     if (!n) return `Every ${w('room')} is covered on ${on}.`;
     return `${count(n, 'room', words)} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;

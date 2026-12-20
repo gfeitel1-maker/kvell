@@ -1849,7 +1849,7 @@ function glanceView(data, teacherId, today, realToday, words, roomsById) {
             firstUnloaded = firstUnloaded ?? date;
             return { key: date, date, name, text: 'Loading…' };
         }
-        if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held) };
+        if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held, words) };
         const segments = held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? [];
         const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
         if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
@@ -1975,7 +1975,7 @@ function channelView(draft, center, words) {
     /** @type {(c: string) => string} */
     const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
     const channels = [
-        { key: 'default', value: '', label: `The center's default (${nameOf(fallback)})`, selected: !chosen },
+        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${nameOf(fallback)})`, selected: !chosen },
         ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
     ];
     if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
@@ -2078,7 +2078,7 @@ function scheduleView(state, words, rooms, roomsById) {
             // Why it can't is said as a warning (the drawn ⚠ and blue words), never by colour alone.
             dropNoteClass: `kv-label drop-note${target?.refused ? ' kv-warning' : ''}`,
             name: DAY_NAMES[day],
-            note: open.includes(day) ? '' : 'The center is closed on this day.',
+            note: open.includes(day) ? '' : `The ${word('center', words)} is closed on this day.`,
             blocks,
             items,
             hasItems: items.length > 0,

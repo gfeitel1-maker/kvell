@@ -412,7 +412,7 @@ export default class KvellMessageWording extends LightningElement {
     get editorKind() {
         if (!this.chosen) return '';
         if (this.isOwn) return this.chosen.id ? Word('message', this.words) : '';
-        return this.isChanged ? "The center's wording" : "Kvell's wording";
+        return this.isChanged ? `The ${word('center', this.words)}'s wording` : "Kvell's wording";
     }
 
     get closeLabel() {

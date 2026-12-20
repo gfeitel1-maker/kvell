@@ -605,7 +605,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     get noDaysText() {
         const c = this._data?.center;
-        return this.askNoDays && c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the center's hours. Change them on their card after.` : '';
+        return this.askNoDays && c?.openTime && c.closeTime ? `${daysWords(weekDays(c))}, the ${word('center', this.words)}'s hours. Change them on their card after.` : '';
     }
 
     /** @param {Event & { target: HTMLInputElement }} event */
