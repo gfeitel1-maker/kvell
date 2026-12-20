@@ -62,7 +62,7 @@
                     <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
                     <ul lwc:if={hasYearNotes} class="year-notes">
                         <template for:each={yearNotes} for:item="n">
-                            <li key={n.key} class="note"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
+                            <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                         </template>
                     </ul>
                     <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
@@ -105,7 +105,7 @@
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
                 <ul lwc:if={hasYearNotes} class="year-notes">
                     <template for:each={yearNotes} for:item="n">
-                        <li key={n.key} class="note"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
+                        <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                     </template>
                 </ul>
                 <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
