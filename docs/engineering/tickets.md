@@ -293,11 +293,13 @@ Written as each phase starts:
   written as its name only in the answer. The hours wording now says the plan's order is used, not
   the order sent.
 - **Files:** `core/engine/rules/src/plan.rs`, `cover.rs`, `hours.rs` (a comment),
-  `docs/engineering/rust-audit.md` (new), the rebuilt `kvellRules.resource`.
+  `docs/engineering/rust-audit.md` (new), the rebuilt `kvellRules.resource` and `kvellDoor.wasm` (the
+  record keeper uses the rules).
 - **Tests added:** none new. The change is internal, and the case files and the random comparison pin
   every answer that reads it (the coverage panel's facts and the stand-in pieces).
 - **Regression results:** `cargo fmt`, `clippy` and `test` pass; the random comparison finds no
-  difference on its 3,000 centers; the case files pass (807).
+  difference on its 3,000 centers; the case files pass (807); the record keeper's twin run finds no difference in 450
+  runs.
 - **Performance effect:** none measurable; the WebAssembly is 76 bytes smaller.
 - **Remaining risks:** the larger typed steps (times, blocks, absences, teachers and rooms, and the
   split of `prepare` into a date-free part and a per-date part) are written down but not done here;
