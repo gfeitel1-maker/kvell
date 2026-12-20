@@ -247,7 +247,7 @@ describe('setup', () => {
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
         // Saved only when the records show it (SETUP-7).
         await host.answer();
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect(unsavedOf(el, 'center')).toBeNull();
         expect([field(el, 'name').value, field(el, 'timeZone').value]).toEqual(['Maple Street', 'America/Chicago']);
     });
@@ -413,7 +413,7 @@ describe('setup', () => {
         const back = center();
         back.words = {};
         await answer(el, back);
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         el.data = data;
         await flush();
         expect($(el, '[data-key="rooms"]').value).toBe('classrooms');
@@ -639,7 +639,7 @@ describe('setup', () => {
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'specialDay', record: { id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] } });
         saved.center.specialDays.at(-1).roomIds = ['r-tod'];
         await answer(el, saved);
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         // Close puts it away; another Add starts afresh.
         await click(el, '[data-action="close-special"]');
         expect([$(el, '.editor'), focused(el)]).toEqual([null, $(el, '[data-edit="s-snow"]')]);
@@ -722,7 +722,7 @@ describe('setup', () => {
         const gone = center();
         gone.center.specialDays = gone.center.specialDays.filter((d) => d.id !== 's-mid');
         await answer(el, gone);
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect($(el, 'tr[data-id="s-mid"]')).toBeNull();
         await click(el, '[data-edit="s-new"]');
         await click(el, '[data-remove="s-old"]');
@@ -924,7 +924,7 @@ describe('setup', () => {
         await leave(field(el, 'name'));
         // As in Salesforce: a refusal is shown by the frame, the records reload unchanged, then the save is answered.
         await answer(el, unchanged(), { ok: false });
-        expect(status()).toBe("The center wasn't saved.");
+        expect(status()).toBe('');
         expect(field(el, 'name').value).toBe('Maple Street');
         expect(unsaved()).toEqual(['center']);
         expect($(el, '.kv-actions').textContent).toBe('Try againCancelNot saved yet');
@@ -957,7 +957,7 @@ describe('setup', () => {
         const all = center({ name: 'Maple Street' });
         all.words = wordsSaved.words;
         await answer(el, all);
-        expect(status()).toBe('Saved.');
+        expect(status()).toBe('');
         expect(unsaved()).toEqual([]);
     });
 
@@ -1260,13 +1260,13 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(1);
         // Refused, the answer is said in the editor it came back to, what was typed kept; its press sends it again.
         await answer(el, center(), { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved.");
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect(special(el, 'label').value).toBe('Snow');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(2);
     });
 
-    test('SETUP-7 SHOW-134 a special day\'s editor closed while its save waits: the answer still says "Saved.", or keeps what was typed to open again', async () => {
+    test('SETUP-7 SHOW-134 a special day\'s editor closed while its save waits: the answer is still heard (the frame saying it saved), or keeps what was typed to open again', async () => {
         const el = render();
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
@@ -1279,7 +1279,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const made = center();
         made.center.specialDays.push({ id: 's-snow2', date: '2026-12-18', label: 'Snow', closed: true, roomIds: [] });
         await answer(el, made);
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         // Refused after Close: said, and Add brings back what was typed.
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Ice');
@@ -1310,7 +1310,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(1);
         // Refused: the records come back without it; what was typed stays, and Try again sends it, still new.
         await answer(el, { rooms: [] }, { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("The center wasn't saved.");
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
@@ -1355,7 +1355,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: [] });
         await answer(el, part, { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Trip wasn't saved.");
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect($(el, '.editor h3').textContent).toBe('Change Trip');
         expect($(el, 'tr[data-id="s-trip"]').className).toBe('kv-selected');
         await click(el, '[data-action="try-again"]');
@@ -1394,7 +1394,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'closeTime'), '12:00');
         await answer(el, center(), { ok: false });
-        expect(status()).toBe("Staff training wasn't saved.");
+        expect(status()).toBe('');
         // A words save answered yes while the refused day is still held: still not saved, and which.
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'classroom');
@@ -1417,7 +1417,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await answer(el, both);
         expect(status()).toBe('Saving…');
         await answer(el, both, { which: -2 });
-        expect(status()).toBe('Saved.');
+        expect(status()).toBe('');
     });
 
     test('SETUP-7 a reload for an earlier save settles no later one: a new special day waiting its answer stays saving, so it is never sent twice', async () => {
@@ -1500,7 +1500,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         saved.range = data.range;
         saved.center.specialDays.push(data.center.specialDays[3], { id: 's-snow', date: '2027-03-01', label: 'Snow', closed: true, roomIds: [] });
         await answer(el, saved);
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect($(el, 'tr[data-id="s-snow"]')).not.toBeNull();
         // Changed later, it is changed by its id, not made again.
         await type(special(el, 'label'), 'Snow day');
@@ -1755,7 +1755,7 @@ describe('setup after the round 2 review', () => {
         // Saved only once the records hold it.
         await host.answer();
         expect(host.data().center).toMatchObject({ channels: ['email', 'copy'], defaultChannel: 'copy' });
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
     });
 
     test('MSG-61 Messages offers whether Kvell drafts a message when a teacher\'s day changes: on by default, unticked saved as drafts off', async () => {
@@ -1907,7 +1907,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         expect(sent()[1].record).toMatchObject({ id: 's-new', label: 'Staff day two' });
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
         await host.answer();
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         expect(host.data().center.specialDays.find((d) => d.id === 's-new').label).toBe('Staff day two');
     });
 
@@ -1940,13 +1940,13 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         expect(sent()[0].record).toMatchObject({ name: 'Mine' });
     });
 
-    test('SETUP-7 SHOW-134 "Saved." goes when an edit can\'t be saved, and when an Undo reaches the form', async () => {
+    test('SETUP-7 SHOW-134 D200 the line never says "Saved." (the frame does, once): not after an edit that can\'t be saved, nor when an Undo reaches the form', async () => {
         const el = render();
         tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Maple');
         await leave(field(el, 'name'));
         await answer(el, center({ name: 'Maple' }));
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect($(el, '[role="status"]').textContent).toBe('');
         el.data = center();
         await flush();
         expect([field(el, 'name').value, $(el, '[role="status"]').textContent]).toEqual(['Maple Street Early Learning', '']);
@@ -2056,7 +2056,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
         back.saved = { token: firstToken, ok: true };
         await flush();
         expect(again()).toEqual([]);
-        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+        expect($(back, '[role="status"]').textContent).toBe('');
     });
 
     test('SETUP-7 SHOW-134 its answer heard by the frame while Setup is gone: back, Add opens the day made with the change typed after the press, never a second add', async () => {
@@ -2112,7 +2112,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
         back.saved = { token, ok: true };
         await flush();
         expect(again()).toEqual([]);
-        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+        expect($(back, '[role="status"]').textContent).toBe('');
     });
 });
 

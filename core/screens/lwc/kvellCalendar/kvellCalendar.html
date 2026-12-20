@@ -1,44 +1,23 @@
 <template>
     <div class="calendar kv-enter" lwc:if={hasData}>
-        <!-- D222: the week beside its panel; choosing a day puts its short rooms in the panel, with the way to open it. -->
-        <div lwc:if={isWeek} class="week-layout">
-            <div class="kv-card kv-surface group" data-card="week" role="group" aria-label={weekName}>
-                <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
-                <div class="week" onkeydown={moveInWeek}>
-                    <template for:each={weekDays} for:item="day">
-                        <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} aria-pressed={day.pressed} data-date={day.date} onclick={chooseDay}>
-                            <!-- SHOW-211 (D222): its date, then its counts in words, a small mark beside the one it is marked by. -->
-                            <span class={day.nameClass}>{day.name} {day.number}</span>
-                            <template for:each={day.facts} for:item="fact">
-                                <span key={fact.key} class="day-fact kv-label"><span lwc:if={fact.mark} class={fact.mark} aria-hidden="true"></span>{fact.text}</span>
-                            </template>
-                            <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
-                        </button>
-                    </template>
-                </div>
+        <!-- D251 (SHOW-211): the week across the full width, one column a day, a line for the whole week above them;
+             each day is one button opening it on Coverage's Day view. Words and numbers only: no stripes, no marks. -->
+        <div lwc:if={isWeek} class="kv-card kv-surface group week-card" data-card="week" role="group" aria-label={weekName}>
+            <p class="week-summary" data-week-summary>{weekSummary}</p>
+            <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
+            <div class="week" style={weekStyle} onkeydown={moveInWeek}>
+                <template for:each={weekDays} for:item="day">
+                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} data-date={day.date} onclick={openDay}>
+                        <span class="day-head" aria-hidden="true"><span class={day.nameClass}>{day.head}</span><span class="day-line">{day.lineShown}</span></span>
+                        <span lwc:if={day.rooms.length} class="day-rooms" aria-hidden="true">
+                            <template for:each={day.rooms} for:item="room"><span key={room.key} class="day-room">{room.text}</span></template>
+                            <span lwc:if={day.more} class="day-more">{day.more}</span>
+                        </span>
+                        <span lwc:if={day.out} class="day-out" aria-hidden="true">{day.out}</span>
+                        <span lwc:if={day.special} class="day-special" aria-hidden="true">{day.special}</span>
+                    </button>
+                </template>
             </div>
-            <aside class={panelClass} aria-label={panelLabel} onkeydown={panelKey}>
-                <section lwc:if={chosenDay} class="kv-card kv-surface kv-panel-card" aria-label={chosenDay.title}>
-                    <div class="kv-panel-head">
-                        <div class="kv-panel-heading">
-                            <h2 class="kv-panel-title kv-focus" tabindex="-1">{chosenDay.title}</h2>
-                            <p class="kv-panel-kind">{chosenDay.kind}</p>
-                        </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close" aria-label={chosenDay.closeLabel} onclick={closeDay}>Close</button>
-                    </div>
-                    <p lwc:if={chosenDay.special} class="kv-label">{chosenDay.special}</p>
-                    <ul lwc:if={chosenDay.rooms.length} class="kv-lines short-rooms" aria-label={chosenDay.roomsLabel}>
-                        <template for:each={chosenDay.rooms} for:item="room">
-                            <li key={room.key}><b>{room.name}</b><span class="kv-label">{room.time}</span></li>
-                        </template>
-                    </ul>
-                    <p lwc:elseif={chosenDay.none} class="kv-label">{chosenDay.none}</p>
-                    <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-action="open-day" data-date={chosenDay.date} onclick={openDay}>Open this day</button>
-                    </div>
-                </section>
-                <p lwc:else class="kv-card kv-surface kv-empty">{emptyNote}</p>
-            </aside>
         </div>
         <div lwc:else class="kv-card kv-surface group" data-card="month" role="group" aria-label={monthName}>
             <!-- One Tab stop for the month; arrow keys move between its days (U18). -->
@@ -51,7 +30,7 @@
                         <!-- The date and the facts on one white backing (U18). -->
                         <span class="cell-body kv-on-mark">
                             <span class="cell-head"><span class="cell-number">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span><span lwc:if={cell.week} class="cell-week kv-label" aria-hidden="true">{cell.week}</span></span>
-                            <template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template>
+                            <template for:each={cell.facts} for:item="fact"><span key={fact.key} class={fact.className}>{fact.text}</span></template>
                         </span>
                     </button>
                 </template>

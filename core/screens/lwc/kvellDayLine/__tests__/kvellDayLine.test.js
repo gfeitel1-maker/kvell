@@ -44,22 +44,31 @@ afterEach(() => {
 });
 
 describe('SHOW-620 D209 one day line above the board', () => {
-    test('SHOW-620 the day\'s notice, Change breaks for this day and Switch hours are pieces of one line, in that order', async () => {
+    test('SHOW-620 D253 the day\'s notice with Change breaks for this day, then the switches made, are pieces of one line; Switch hours is not on it', async () => {
         const el = render();
         await flush();
         expect(line(el)).not.toBeNull();
         expect([early(el).parentElement, shift(el).parentElement]).toEqual([line(el), line(el)]);
         const drawn = pieces(el);
-        expect(drawn.map((p) => p.className)).toEqual(['early-head', 'switch-head']);
+        expect(drawn.map((p) => p.className)).toEqual(['early-head']);
         expect(drawn[0].textContent).toBe('Early release · Closes at 1:00 PMChange breaks for this day');
-        expect(drawn[1].textContent).toBe('Switch hours');
+        expect(line(el).textContent).not.toContain('Switch hours');
+        expect(shift(el).corner).toBe(false);
     });
 
-    test('SHOW-620 with no notice the line holds just the buttons that apply; with none, nothing is drawn', async () => {
-        // Wednesday: no special day, the center open: Switch hours alone.
+    test('SHOW-620 D253 with no notice and no switch made, a day that opens has nothing on the line, so it takes no space; a switch made shows with its Put back', async () => {
+        // Wednesday: no special day, the center open: nothing on the line (Switch hours is the board's corner icon).
         let el = render('2026-12-09');
         await flush();
-        expect(pieces(el).map((p) => p.className)).toEqual(['switch-head']);
+        expect(pieces(el)).toEqual([]);
+        clearPage();
+        const data = center();
+        data.dayChanges = [{ id: 'h1', teacherId: 't-ana', date: '2026-12-09', kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' }];
+        el = createElement('c-kvell-day-line', { is: KvellDayLine });
+        Object.assign(el, { data, date: '2026-12-09', today: MONDAY });
+        document.body.appendChild(el);
+        await flush();
+        expect(pieces(el).map((p) => p.className)).toEqual(['switches']);
         clearPage();
         // A day already past: neither applies, so nothing is on the line.
         el = render('2026-12-04');
@@ -76,7 +85,7 @@ describe('SHOW-620 D209 one day line above the board', () => {
         expect(css('kvellEarlyBreaks')).toMatch(/:host \{\s*display: contents;\s*\}/);
         expect(css('kvellShiftSwitch')).toMatch(/:host \{\s*display: contents;\s*\}/);
         expect(css('kvellEarlyBreaks')).toMatch(/\.early-head \{[^}]*padding-top: var\(--kv-space-3\);/);
-        expect(css('kvellShiftSwitch')).toMatch(/\.switch-head,\s*\.switch-made \{[^}]*padding-top: var\(--kv-space-3\);/);
+        expect(css('kvellShiftSwitch')).toMatch(/\.switch-made \{[^}]*padding-top: var\(--kv-space-3\);/);
         // Neither form takes a place on the line: each opens as a pop-up over the board (SHOW-293, SHOW-622).
         for (const piece of ['kvellEarlyBreaks', 'kvellShiftSwitch']) expect(css(piece)).toMatch(/\.popup \{[^}]*position: fixed;/);
     });
@@ -88,6 +97,18 @@ describe('SHOW-620 D209 one day line above the board', () => {
         early(el).dispatchEvent(new CustomEvent('save', { detail: { change: { token: 't1' } } }));
         shift(el).dispatchEvent(new CustomEvent('save', { detail: { change: { token: 't2' } } }));
         expect(saved.mock.calls.map((c) => c[0].detail.change.token)).toEqual(['t1', 't2']);
+    });
+
+    test('SHOW-620 D253 the frame opens the switch\'s form through the line, and hears when it is done', async () => {
+        const el = render('2026-12-09');
+        const done = listen(el, 'switchdone');
+        await flush();
+        el.openSwitch();
+        await flush();
+        expect(shift(el).shadowRoot.querySelector('.switch-form')).not.toBeNull();
+        shift(el).shadowRoot.querySelector('[data-action="switch-cancel"]').click();
+        await flush();
+        expect([shift(el).shadowRoot.querySelector('.switch-form'), done.mock.calls.length]).toEqual([null, 1]);
     });
 
     test('SHOW-620 the answer to a change reaches both pieces', async () => {

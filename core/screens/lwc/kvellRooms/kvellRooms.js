@@ -18,7 +18,7 @@ import {
 } from 'c/kvellRoomFacts';
 import { clock, checkTimes } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
-import { SAVING, SAVED, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { SAVING, SAVED, lineWords, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
@@ -179,6 +179,16 @@ export default class KvellRooms extends LightningElement {
     }
     /** @param {Answer | undefined} value nothing until a save is answered */
     set saved(value) {
+        this.hearSaved(value);
+        // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
+        this.answerSaid = value?.ok === false ? this.status : null;
+    }
+
+    /** What a refusal just answered put on the status line (SHOW-134), or null. */
+    answerSaid = /** @type {string | null} */ (null);
+
+    /** @param {Answer | undefined} value */
+    hearSaved(value) {
         this._saved = value;
         // The teacher's card's own change, maybe: answered there (ROOMS-713).
         const card = this.card;
@@ -705,7 +715,9 @@ export default class KvellRooms extends LightningElement {
      * the room or age group put away to open it left unsaved (ROOMS-712); else the screen's.
      */
     get panelStatus() {
-        return this.cardTold.open ? this.cardTold.status || this.status : this.status;
+        // The answer to a save is the frame's to say, once (SHOW-134, D200); the card's words come so already.
+        const own = lineWords(this.status, this.answerSaid);
+        return this.cardTold.open ? this.cardTold.status || own : own;
     }
 
     // ---------- a teacher chosen on the board (ROOMS-712, ROOMS-713, D225) ----------

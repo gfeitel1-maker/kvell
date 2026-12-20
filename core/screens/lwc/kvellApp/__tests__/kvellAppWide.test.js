@@ -432,7 +432,10 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         const home = q(el, 'c-kvell-home');
         const before = tabbable(el.shadowRoot).map(said);
         expect(tabbable(el.shadowRoot).some((n) => within(n, q(el, '.side')))).toBe(true);
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         const pop = home.shadowRoot.querySelector('[data-panel="person"]');
         const reach = tabbable(el.shadowRoot);
@@ -444,24 +447,30 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
         expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
         // Their week, from the pop-up: the frame around it is back in reach.
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         q(el, 'c-kvell-home').shadowRoot.querySelector('[data-action="teacher"]').click();
         await flush();
         expect([q(el, 'c-kvell-home') === null, q(el, '.side').inert, q(el, '.main').inert]).toEqual([true, false, false]);
     });
 
-    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going to Today\'s title as their mark is gone', async () => {
+    test('a reload that takes the person off Today\'s out list closes the pop-up, focus going back to the Time off count', async () => {
         const el = await render();
         await flush();
         const home = q(el, 'c-kvell-home');
-        home.shadowRoot.querySelector('.who').click();
+        // D256: their name in Time off's pop-up opens it.
+        home.shadowRoot.querySelector('[data-count="timeOff"]').click();
+        await flush();
+        home.shadowRoot.querySelector('.out-name').click();
         await flush();
         el.data = busy({ absences: [] });
         await flush();
         await flush();
         expect([home.shadowRoot.querySelector('[data-panel="person"]') === null, q(el, '.side').inert]).toEqual([true, false]);
-        expect(q(el, 'c-kvell-heading').shadowRoot.activeElement?.textContent.trim()).toBe('This week');
+        expect(home.shadowRoot.activeElement?.dataset.count).toBe('timeOff');
     });
 });
 
@@ -608,5 +617,22 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         const el = await opened(false);
         expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);
         expect(tabs(el)).toHaveLength(9);
+    });
+});
+
+describe('SHOW-134 SHOW-291 wider than 900px, a refusal in the heading\'s saved line', () => {
+    test('SHOW-134 SHOW-291 the refusal goes to the heading apart from its note, so only it takes the warning\'s look; Undo stays for what saved', async () => {
+        const el = await render();
+        await flush();
+        const heading = () => q(el, 'c-kvell-heading');
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-1' };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['Changed Ana Example. Saved.', '', true]);
+        el.notice = { text: 'Not saved: No.', refused: true };
+        await flush();
+        expect([heading().note, heading().refusal, heading().undoShown]).toEqual(['', 'Not saved: No.', true]);
+        el.undoable = { label: 'Changed Ana Example', entryId: 'h-2' };
+        await flush();
+        expect([heading().note, heading().refusal]).toEqual(['Changed Ana Example. Saved.', '']);
     });
 });

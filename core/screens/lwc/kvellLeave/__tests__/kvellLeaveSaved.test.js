@@ -59,7 +59,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await host.answer();
         expect(madeFor(host, 't-ben')).toMatchObject({ start: null, end: null });
         expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
-        expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', 'Saved.', false]);
+        expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', '', false]);
         expect(sent()).toHaveLength(1); // the Save pressed meanwhile changed nothing, so nothing more goes
         const link = $(el, '[data-action="openday"]');
         expect([link.className, text(link)]).toEqual(['kv-link kv-link_forward kv-screen-only kv-focus', 'Open Mon, Dec 7 in Coverage']);
@@ -102,7 +102,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await record(el, 't-ben');
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce was busy.' };
         await flush();
-        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved.");
+        expect(text($(el, '[data-status="record"]'))).toBe('');
         expect([$(el, '.note'), text(el.shadowRoot).includes('Salesforce was busy')]).toEqual([null, false]);
         const form = $(el, '[data-panel="record"]');
         expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-ben', 'Not saved yet']);
@@ -110,7 +110,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         expect(sent()).toHaveLength(2);
         el.saved = { token: sent()[1].token, ok: false };
         await flush();
-        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved.");
+        expect(text($(el, '[data-status="record"]'))).toBe('');
     });
 
     test('LEAVE-16 SHOW-134 a new absence not recorded yet survives leaving the screen and coming back, and is never made until pressed', async () => {

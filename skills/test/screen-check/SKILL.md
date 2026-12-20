@@ -16,9 +16,9 @@ What it takes is listed in `screens.mjs`:
   picture the check measures that the bar runs the window's full width at its top in one line, its title one space in
   (where Kvell's own margin is), and the list of screens, or on a phone the title row, starts right under it. Every
   other picture shows the bar too.
-- This week, and This week with an absent person's pop-up open, holding the stand-in list
+- This week, This week with Time off's pop-up of who is out open (D256, at 1440 and on a phone), and This week with an absent person's pop-up open, holding the stand-in list
 - This week in the split-shift center, with a split-shift teacher's pop-up open: nobody can take their whole day, so one list for each shift (R40)
-- Coverage's day board and its week
+- Coverage's day board, its week, and its month (at 1440 and on a phone)
 - Calendar and Rooms
 - Teachers with a person open, and a teacher's week
 - Time off and To send
@@ -30,7 +30,8 @@ What it takes is listed in `screens.mjs`:
 
 On every screen in the frame, at every size, the check also measures one spacing rule (SHOW-763, D239) before
 taking its pictures: the top bar's left edge and the leftmost card's under it must be one place (`LINE_UP` in
-`screens.mjs`). A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
+`screens.mjs`). The same check holds the top bar's controls apart (D257): the date between its arrows, the week of the
+cycle and the views' controls, side by side, must be at least the house spacing (8px) apart, never touching. A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
 frame or the screen, never the pictures.
 
 All of them are taken with the demo center (the split-shift one with the split-shift center, the cycle ones with the cycle center, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:

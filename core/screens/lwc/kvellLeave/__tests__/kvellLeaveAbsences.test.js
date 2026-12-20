@@ -250,7 +250,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' }, token: expect.stringMatching(/^absence-\d+$/) });
         await answer(el, sent()[1]);
         expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM\. /);
-        expect([Boolean(panel(el, 'record')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual([true, 'Saved.', false]);
+        expect([Boolean(panel(el, 'record')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual([true, '', false]);
     });
 
     test('missing teacher, date or times, and a clash with one already recorded, are said in words', async () => {
