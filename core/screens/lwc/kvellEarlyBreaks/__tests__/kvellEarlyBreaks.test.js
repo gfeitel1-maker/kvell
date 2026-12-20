@@ -213,6 +213,25 @@ describe('breaks on a day that closes early (D198, D201)', () => {
         expect([$(el, '.early-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'early-breaks']);
     });
 
+    test('SHOW-623 a Tab the browser takes out of the pop-up, behind the scrim, comes straight back to Close; closed, focus is left alone', async () => {
+        const behind = document.createElement('button');
+        document.body.appendChild(behind);
+        const el = render();
+        await openForm(el);
+        $(el, '[data-action="early-close"]').focus();
+        let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        behind.focus();
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('early-close');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        behind.focus();
+        expect(document.activeElement === behind).toBe(true);
+    });
+
     test('SHOW-623 with focus dropped out of the pop-up (its title clicked, a button gone disabled), Tab brings it back in and Escape still closes', async () => {
         const behind = document.createElement('button');
         document.body.appendChild(behind);

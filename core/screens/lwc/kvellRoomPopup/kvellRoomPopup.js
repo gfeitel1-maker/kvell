@@ -9,7 +9,7 @@ import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
 import { lostTimes, availableText, absentText } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
-import { keepTabInside } from 'c/kvellKeepFocus';
+import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 
 /**
  * The Coverage board's room view (D184, D187, D191, D192, SHOW-203 to SHOW-215): a pop-up over the board,
@@ -224,15 +224,22 @@ export default class KvellRoomPopup extends LightningElement {
     connectedCallback() {
         this.onKey = (/** @type {KeyboardEvent} */ event) => this.key(event);
         window.addEventListener('keydown', this.onKey);
+        // SHOW-623: a Tab the browser took out of the pop-up, behind the scrim, comes straight back.
+        this.onFocusIn = (/** @type {FocusEvent} */ event) => keepFocusIn(event, /** @type {HTMLElement | null} */ (this.root.querySelector('[role="dialog"]')));
+        window.addEventListener('focusin', this.onFocusIn);
     }
 
     disconnectedCallback() {
         window.removeEventListener('keydown', this.onKey);
+        window.removeEventListener('focusin', this.onFocusIn);
         this.endDrag();
     }
 
     /** @type {(event: KeyboardEvent) => void} */
     onKey = () => {};
+
+    /** @type {(event: FocusEvent) => void} */
+    onFocusIn = () => {};
 
     renderedCallback() {
         // A question or form whose subject a reload took away (a cover or a mark gone, the room no longer
