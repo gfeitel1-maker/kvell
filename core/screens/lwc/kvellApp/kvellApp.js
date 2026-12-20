@@ -1506,8 +1506,22 @@ export default class KvellApp extends LightningElement {
      * fresh each time the frame draws; the minute (moved on by the timer) only makes it draw again.
      */
     get nowClock() {
-        const { date, today, data } = this.state;
-        return this.minute >= 0 && date && date === today ? clockIn(data?.center?.timeZone, Date.now()) : null;
+        const { date, today } = this.state;
+        return date && date === today ? this.centerClock : null;
+    }
+
+    /**
+     * The center's clock whenever today is known, for This week, which keeps its own chosen day and uses the
+     * clock only on today (SHOW-631): the frame's date may still be another day a room's pop-up opened on.
+     */
+    get centerClock() {
+        const { today, data } = this.state;
+        return this.minute >= 0 && today ? clockIn(data?.center?.timeZone, Date.now()) : null;
+    }
+
+    /** ACT-16: another day or week chosen on This week: what the room's pop-up said there is no longer about it. */
+    homeDayChanged() {
+        this.cover = quiet(this.cover);
     }
 
     get isLoading() {

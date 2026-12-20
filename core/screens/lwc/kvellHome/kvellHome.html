@@ -1,5 +1,5 @@
 <template>
-    <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus}>
+    <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus} onfocusout={noteFocusOut}>
         <!-- D237, SHOW-634: the four counts for the week shown, or what is new, each one button named with its count. Coverage and Time off
              open their screens; Messages and Requests open their lists in a pop-up over the page. SHOW-632: who is out this week, as marks. -->
         <div class="tiles" data-panel="tiles">

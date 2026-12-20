@@ -48,7 +48,8 @@ export const openApp = {
  * first gap still to come (start, end) on the chosen day (the frame draws it, SHOW-70); Coverage's count opens
  * the week on Coverage's Week (view 'week'); a day named in a list's note opens on Coverage. `navigate`
  * { screen, teacherId?, startTab? }: Time off's count opens Time off's absences, a person's week opens
- * `teacher`, a list's own links their screens. `needdata` { date, to }: a week moved to that isn't held, or
+ * `teacher`, a list's own links their screens. `daychange`: another day or week chosen (ACT-16: what the
+ * room's pop-up said goes). `needdata` { date, to }: a week moved to that isn't held, or
  * dates a list asks for. `save` { change }: the stand-in's and the lists' changes, passed on.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
@@ -218,6 +219,7 @@ export default class KvellHome extends LightningElement {
             this.weekFrom = null;
             this.picked = null;
             this.change({});
+            this.dayChanged();
         }
     }
 
@@ -256,6 +258,12 @@ export default class KvellHome extends LightningElement {
         this.weekFrom = addDays(this.week.from, days);
         this.picked = null;
         this.change({});
+        this.dayChanged();
+    }
+
+    /** ACT-16: the frame is told another day or week is chosen, so the saved line about a room's pop-up goes. */
+    dayChanged() {
+        this.dispatchEvent(new CustomEvent('daychange'));
     }
 
     /**
@@ -267,6 +275,7 @@ export default class KvellHome extends LightningElement {
         this.focusDate = this.picked;
         this.weekFrom = null;
         this.change({});
+        this.dayChanged();
     }
 
     // ---------- D237, SHOW-634: the four counts ----------
@@ -505,6 +514,16 @@ export default class KvellHome extends LightningElement {
     noteFocus(event) {
         const { classList, dataset } = event.target;
         this.focusedRoom = (classList?.contains('room') && dataset?.roomId) || null;
+    }
+
+    /**
+     * SHOW-70: focus leaving This week (to the search, the top bar's arrows) is no longer on a room, so a reload
+     * never pulls it back to the row's title.
+     * @param {{ relatedTarget: EventTarget | null, currentTarget: { contains: (other: Node | null) => boolean } }} event
+     */
+    noteFocusOut(event) {
+        const to = /** @type {Node | null} */ (event.relatedTarget);
+        if (!to || !event.currentTarget.contains(to)) this.focusedRoom = null;
     }
 
     // ---------- SHOW-644: the chosen day's plan ----------

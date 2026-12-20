@@ -469,6 +469,16 @@ describe('This week, the short start place (D207, D214)', () => {
         el.data = smallCenter();
         await flush();
         expect([rooms(el).length, el.shadowRoot.activeElement?.dataset.roomsTitle]).toEqual([0, '']);
+        // Focus moved off This week (the search, the top bar's arrows) stays there when a reload takes the room away.
+        const away = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const search = document.createElement('input');
+        document.body.appendChild(search);
+        away.focusAssign('r-tod');
+        rooms(away)[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: search }));
+        search.focus();
+        away.data = smallCenter();
+        await flush();
+        expect([document.activeElement === search, away.shadowRoot.activeElement?.dataset.roomsTitle ?? null]).toEqual([true, null]);
         // A day loading draws no rooms row: the frame puts focus on the page's title.
         const loading = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(loading.focusAssign('r-tod')).toBe(false);

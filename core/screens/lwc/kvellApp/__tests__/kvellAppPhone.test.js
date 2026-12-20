@@ -339,6 +339,47 @@ describe('Today\'s room pop-up on a phone', () => {
         await flush();
         expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([true, 'This week']);
     });
+
+    test('SHOW-631 SHOW-70 D236 This week keeps the center\'s clock after a room\'s pop-up on another day: back on today, a gap already over is not short', async () => {
+        // 12:00 PM in the center: Ben's 9:00 to 11:00 gap is over.
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 7, 17, 0));
+        mockWidth(false);
+        const el = await render();
+        await flush();
+        const home = () => q(el, 'c-kvell-home').shadowRoot;
+        const short = () => [...home().querySelectorAll('.room')].map((r) => r.dataset.roomId);
+        expect(short()).not.toContain('r-tod');
+        // Tuesday chosen, a room opened there (the frame's date moves to Tuesday) and closed.
+        home().querySelector(`button.day[data-date="${TUESDAY}"]`).click();
+        await flush();
+        home().querySelector('.room[data-room-id="r-tod"]').click();
+        await flush();
+        q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        // Monday again: still judged by the clock, so Toddlers is not short.
+        home().querySelector(`button.day[data-date="${MONDAY}"]`).click();
+        await flush();
+        expect([short().includes('r-tod'), home().querySelector('[data-note="calm"]')?.textContent ?? '']).toEqual([false, 'Every room is fully staffed from now on.']);
+    });
+
+    test('ACT-16 SHOW-70 D236 the saved line on This week goes once another day or week is chosen there', async () => {
+        mockWidth(false);
+        const el = await render();
+        await flush();
+        await openSheet(el);
+        const saves = jest.fn();
+        el.addEventListener('save', saves);
+        placeIn(q(el, 'c-kvell-room-popup'), 't-cara');
+        await flush();
+        const { change } = saves.mock.calls[0][0].detail;
+        el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
+        el.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect(q(el, '[data-note="cover"]').textContent).toContain('Cara Float is now covering Toddlers');
+        q(el, 'c-kvell-home').shadowRoot.querySelector(`button.day[data-date="${TUESDAY}"]`).click();
+        await flush();
+        expect([q(el, '[data-note="cover"]')?.textContent ?? '', q(el, '.home-ways')]).toEqual(['', null]);
+    });
 });
 
 describe('Today\'s room pop-up on a phone, marking a room fine', () => {
