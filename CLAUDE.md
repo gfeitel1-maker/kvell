@@ -49,10 +49,10 @@ the vault commits straight to `main` (kvell never does).
 Paths here are relative to the kvell repo (or the worktree you are in).
 
 - Branch and open a pull request for every change; never commit to `main`. The checks run on GitHub
-  (D168, `.github/workflows/ci.yml`: lint, the screens' type check (`npm run -s types`, `skills/change/type-a-screen`), the full Jest suite, the Node tests, `npm run build:all`, Rust's
+  (D168, `.github/workflows/ci.yml`: lint, the screens' type check (`npm run -s types`, `skills/change/type-a-screen`), the full Jest suite, the Node tests, the benchmark's ratio guard (`npm run -s bench`), `npm run build:all`, Rust's
   formatter, checker and tests of `core/engine`, and the screen check on GitHub's Linux machine, `skills/test/screen-check`). A pull request that changes anything
   Salesforce deploys (the folders in `sfdx-project.json`, it or a `.forceignore`) also needs the Salesforce dry run on this Mac
-  (`salesforce/skills/deploy-to-org`, step 2), its result written on the pull request, unless it is
+  (`salesforce/skills/deploy-to-org`, step 2: one async job per head commit, read at most every 5 minutes), its result written on the pull request, unless it is
   a typing batch whose `node skills/change/type-a-screen/same-code.mjs` output, run on its latest commit
   against a freshly fetched main, ends "Comments only." and is written there instead (the dry run
   before any deploy still covers it). Merge only when

@@ -38,7 +38,7 @@ is fine and the session goes ahead without it.
 
 ## Setup with the participant (3 minutes)
 
-- Let them look at the Today screen for up to a minute without a task. Ask: "What do you think this
+- Let them look at the This week screen for up to a minute without a task. Ask: "What do you think this
   screen is telling you?" Write down what they say, word for word where you can.
 - Don't explain the screens. If they ask what something does, answer: "What would you expect it to
   do?" You may explain only to get them unstuck after the two-minute rule below.
@@ -118,7 +118,7 @@ Thank them. Reload the page before the next participant.
 Session: Admin ___      Date: __________      Center: demo      Window width: ______
 Consent to be timed: yes / no       Screen recording: yes / no / not asked
 
-First look at Today ("what is this screen telling you?"):
+First look at This week ("what is this screen telling you?"):
 ______________________________________________________________________________
 
 Milestones (mm:ss)

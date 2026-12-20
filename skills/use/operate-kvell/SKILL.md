@@ -69,7 +69,7 @@ Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-
 
 ## What the connector won't do
 
-Undo, remove an absence, put someone in an absent teacher's place for the day (Today does it),
+Undo, remove an absence, put someone in an absent teacher's place for the day (This week does it),
 change rooms, teachers, usual schedules or settings, set a message's text, "Don't send", or accept
 a request that changes an earlier one. Say so, and point the person to
 Kvell's own screen for it.

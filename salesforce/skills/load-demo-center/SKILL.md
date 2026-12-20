@@ -23,7 +23,7 @@ example center is invented (`core/preview/centers/`, DATA-20); never load real s
    | `empty` | nothing: loads no records, so Kvell opens on the first setup's box |
 2. **Choose the demo day.** It defaults to the coming Monday (today, if today is Monday). It must
    be a real date, Monday to Friday; the loader refuses anything else before it sends a record.
-   Absences, covers, a daily count and a field trip land on that day; every other weekday shows the
+   Absences, covers and a field trip land on that day; every other weekday shows the
    usual week. The demo center's special programs (D106) move with it: an after-school club on the
    demo day, and a family gym on that week's Saturday and the next.
    Every center but `demo` is built around that day: its absences land on it, and the dates that

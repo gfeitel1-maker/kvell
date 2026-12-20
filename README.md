@@ -18,6 +18,8 @@ setting does this on port 5310). Every name in it is invented.
 In the preview you can move between days and assign cover; covers you choose last until the page
 is reloaded. A change that moves a teacher drafts a message in To send, as in Salesforce; the
 preview never sends anything.
+The same preview is online for anyone with the link as the trial site (`npm run trial:build`,
+`cloudflare/skills/put-trial-online`, D202).
 
 ## Kvell on one computer
 
@@ -43,18 +45,18 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
 | `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, the room's pop-up; its screens described once in `screens.js` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
-| `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |
+| `kvellHome` | This week, the start page Kvell opens on (D207, D214): the school week's days, the counts for the chosen day, who is out this week, one square per room, the time-off requests waiting, and the day's plan to print, email or text |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellRoomPopup` | The Coverage board's pop-up for one room: its people on one clock, its gaps, Search for who to put in (each with one plain fact), placing by dragging or choosing; who covers there, and "It's fine: fewer children" |
-| `kvellStandIn` | A whole-day stand-in on Today: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38); or one shift of it (R40) |
+| `kvellStandIn` | A whole-day stand-in on This week: the day the person would take, everyone who could, with plain facts and never ranked, Put in and Take out (R38); or one shift of it (R40) |
 | `kvellDayLine` | Coverage's day line under the top bar: the day's notice, Change breaks for this day and Switch hours on one line, each only when it applies (D209) |
 | `kvellEarlyBreaks` | On Coverage, a day that closes early: its breaks, one line per usual time, each changed or skipped for that day only (D198, D201; R43) |
 | `kvellShiftSwitch` | On Coverage's day: Switch hours, a pop-up setting two or three people's hours for that day only, each keeping their own room, and each switch's Put back (D203, D209; R46) |
 | `kvellCycleWeek` | Beside Coverage's date, where the center's schedules repeat over several weeks: which week of the cycle it is ("Week 2 of 4"), and numbering that week another (D197; R45) |
 | `kvellMeetings` | On the Calendar, the center's meetings: each one's name, day or weekday, times and people, who are out of their rooms for its time (D195, R44) |
-| `kvellStandInDay` | Who is in an absent teacher's place on Today: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |
-| `kvellCoverSession` | Putting in a cover, as a conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
+| `kvellStandInDay` | Who is in an absent teacher's place on This week: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |
+| `kvellCoverSession` | Putting in a cover, as a conversation without a screen: the change sent, what each answer says, what is offered next (the board and This week's phone sheet) |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `kvellRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |

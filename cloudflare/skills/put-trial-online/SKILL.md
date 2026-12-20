@@ -12,7 +12,7 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 visitor's browser only, kept nowhere. It is its own Worker, `kvell-try`, serving files only
 (`cloudflare/trial/wrangler.jsonc`); it never touches Kvell on Cloudflare (`kvell`) or anything it keeps.
 
-**Whose yes.** The trial site is open to anyone with the link: Greg said yes to that (D202). It goes on
+**Whose yes.** The trial site is open to anyone with the link: the project's owner said yes to that (D202). It goes on
 the builders' own account only, never a center's. Opening anything else to people who aren't signed in
 still needs its own yes (rule 6).
 
@@ -22,7 +22,8 @@ still needs its own yes (rule 6).
    `cloudflare/trial/public/`) and `node --no-warnings --test cloudflare/trial/trial.test.mjs`: three
    passing.
 3. **Try it here.** `npm run trial:dev` (in the background) serves it at `http://localhost:8787`. Open
-   it: the demo center's Today, with "Example center" above it. Choose another center, mark someone
+   it: the demo center's This week, under the title "Kvell (preview)" with the "Example center"
+   picker, and no line describing the center, its data or what a reload does (D228). Choose another center, mark someone
    out, cover them and send the message from To send: each says it was saved, and the browser's console
    shows no error. Reload: the center is back as it began. Stop it.
 4. **Dry run.** In `cloudflare/`, `npx wrangler deploy --config trial/wrangler.jsonc --dry-run`: it
@@ -43,6 +44,6 @@ still needs its own yes (rule 6).
      says `302` (Access in front).
 8. **Say what was done:** the address, the commit, and what was checked.
 
-**Taking it down,** only when Greg asks. In `cloudflare/`,
+**Taking it down,** only when the project's owner asks. In `cloudflare/`,
 `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler delete --config trial/wrangler.jsonc` deletes the Worker
 `kvell-try` and nothing else. Anyone with the link then gets nothing.
