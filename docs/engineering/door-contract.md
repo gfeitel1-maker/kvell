@@ -24,7 +24,7 @@ ones (`core/door/compare/twin.mjs`); Salesforce is not part of those two.
 ## A change
 
 ```
-{ label, area?, action?, group?, seen, location?, words?, steps: [step, ...] }   or   { undo: entryId, words? }
+{ label, area?, action?, group?, seen, location?, words?, steps: [step, ...] }   or   { undo: entryId, location?, words? }
 ```
 
 - `seen`: when the records were read. A record saved after it is never written over, and a cover is
@@ -34,7 +34,7 @@ ones (`core/door/compare/twin.mjs`); Salesforce is not part of those two.
 - `group` starting `file:`: opening a Kvell file (FILE-5), which may hold only `fill` steps and the
   location's own creation, and can't be undone.
 - No steps: "There was nothing to save." A step the door doesn't know: "That change couldn't be made.
-  Nothing was saved."
+  Nothing was saved." (No statement words these two; the shared table pins them.)
 
 Steps:
 
@@ -49,29 +49,38 @@ Steps:
 | `whoOpens` | who may open a location kept to the people chosen | ACCESS-42 to ACCESS-47 |
 | `removeLocation` | an empty location, alone in its change | ACCESS-48 |
 
-A cover is made only by a `cover` step, never as a plain record (HIST-19). A step naming a record that
-was removed since, or that is nowhere, is refused: "That was removed by someone else. Nothing was
-saved." (ACT-7, HIST-21).
+A cover is made only by a `cover` step, never as a plain record (HIST-19). Records that aren't there:
+
+- a step making or changing a record to point at one removed since: refused, "That was removed by
+  someone else. Nothing was saved." (ACT-7);
+- a step changing or removing a record that was itself removed since: `changed`, "Field trip was
+  removed by someone else. Nothing was saved." (HIST-3);
+- a step naming a record that is nowhere, or at another location: refused, "That belongs to another
+  location. Nothing was saved." (HIST-21).
 
 ## The answer
 
 ```
-{ ok: true, entryId, ids, said?, touched? }        or        { ok: false, kind: 'refused' | 'changed', message }
+{ ok: true, entryId, ids, said?, touched? }        or        { ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }
 ```
 
-- `changed`: someone else saved since `seen`; the words name who and when, and end "Nothing was saved."
+- `changed`: someone else saved since `seen`; the words say what changed (and, where the door knows,
+  who and when), and end "Nothing was saved."
 - `refused`: the change can't be made as it is; plain words, never a code.
+- `problem`: a failure the door can't explain; on Salesforce it carries a support code (HIST-10). The
+  other keepers don't answer this kind (see the open differences below).
 - All or nothing: a refused change leaves every record, and the history, as it was (HIST-2, HIST-6),
   including records an earlier step of it made or removed (cases "HIST-2 a record made by a change that
   is then refused is not kept" and "HIST-2 CLOUD-7 records removed ... all come back").
-- Undo: only by the admin who made the change, once, never over a newer change, never of opening a file
-  or adding a location (HIST-8, FILE-5).
+- Undo: only by the admin who made the change, once, never over a newer change, never of an Undo, of a
+  sent message, of opening a file or of adding a location (HIST-8, FILE-5).
 
 ## The shared table
 
 `core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, the cases and the field
-cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `answer`, `counts`, `fields`,
-`madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`). A new case needs its Apex method in
+cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
+`madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
+records must then hold, by list and id. A new case needs its Apex method in
 `KvellDoorCasesTest.cls` and the count there raised. A behaviour that every keeper must share gets a
 case here, not only a test in one keeper.
 
@@ -92,7 +101,8 @@ empty org ("Please set up your center first").
   second (CLOUD-7, `core/door/rustDoor.js`).
 - Time: Salesforce uses real seconds; memoryDoor and Rust use a clock that moves one second a change.
   The Apex runner compares messages with their time taken out.
-- A one-time absence (R39) is held only by the door on one computer or in the cloud (HIST-4).
+- An absence with only one of its two times (R39) can be held only by the door on one computer or in
+  the cloud (HIST-4); Kvell's screens and Salesforce never save one.
 - The teacher form on Cloudflare (`core/engine/door/src/form.rs`): the location's clock, off until turned
   on, saved as a history entry no admin can undo.
 - A duplicate link refused by Salesforce's unique key is taken as done (DATA-8).
@@ -104,7 +114,8 @@ either a statement or a change. None is changed here:
 
 - Removing a teacher or a room: Salesforce refuses it (its permission set), memoryDoor and the Rust
   keeper allow it (ACCESS-3 says Kvell never removes them; no screen sends it).
-- Support codes (HIST-10, "the door MUST"): only Salesforce gives one; Cloudflare answers an unexplained
-  failure with the reload words, and memoryDoor has none.
+- Support codes (HIST-10, "the door MUST"): only Salesforce gives one; on Cloudflare a failure in the
+  keeper reaches the screen as "Something went wrong. Please try again." (`cloudflare/place.js`), and
+  memoryDoor has none.
 - memoryDoor saves a cover ending before it starts, a ratio of 0 or a time off the 5-minute marks; this
   is written only as "not modelled" in its own comment, not in the Windows part's statements (DESK).

@@ -640,7 +640,7 @@
             ],
             "change": { "undo": "$last" },
             "answer": { "ok": true, "said": "Undone: changed Twos 2." },
-            "counts": { "rooms": 2 }
+            "fields": { "rooms": { "r2": { "Child_Count__c": 12 } } }
         },
         {
             "name": "HIST-2 a change with no steps saves nothing, in plain words",
@@ -656,7 +656,8 @@
         {
             "name": "HIST-3 a change whose reading time can't be read asks for a reload, saving nothing",
             "change": { "seen": "not a time", "label": "Changed Twos 2", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "fields": { "Child_Count__c": 13 }, "name": "Twos 2" }] },
-            "answer": { "ok": false, "message": "That didn't go through. Please reload the page and try again." }
+            "answer": { "ok": false, "kind": "refused", "message": "That didn't go through. Please reload the page and try again." },
+            "fields": { "rooms": { "r2": { "Child_Count__c": 12 } } }
         },
         {
             "name": "HIST-2 a record made by a change that is then refused is not kept",
