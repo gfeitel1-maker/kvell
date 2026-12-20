@@ -1,9 +1,22 @@
-import { keepTabInside, reachable } from 'c/kvellKeepFocus';
+import { keepTabInside, keepFocusIn, reachable } from 'c/kvellKeepFocus';
 
 function dialog() {
     document.body.innerHTML = `<button id="behind">Behind</button>
         <div id="pop" role="dialog"><button id="a">A</button><button disabled>Off</button><input id="b" /><span tabindex="-1">No</span><select id="c"></select></div>`;
     return /** @type {HTMLElement} */ (document.getElementById('pop'));
+}
+// A piece the page draws (jsdom draws nothing, so its boxes are given).
+const drawn = (el) => {
+    el.getClientRects = () => /** @type {DOMRectList} */ (/** @type {unknown} */ ([{ width: 10, height: 10 }]));
+    return el;
+};
+// A piece whose inside the pop-up can't see, holding these controls.
+function closedPiece(html) {
+    const piece = document.createElement('c-piece');
+    const root = piece.attachShadow({ mode: 'open' });
+    root.innerHTML = html;
+    Object.defineProperty(piece, 'shadowRoot', { get: () => null });
+    return { piece: drawn(piece), root };
 }
 const tab = (shiftKey = false) => new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
 
@@ -93,6 +106,7 @@ describe('SHOW-623 a pop-up keeps Tab inside it', () => {
         const root = piece.attachShadow({ mode: 'open' });
         root.innerHTML = '<button id="in1">In 1</button>';
         Object.defineProperty(piece, 'shadowRoot', { get: () => null });
+        drawn(piece);
         pop.appendChild(piece);
         expect(reachable(pop).map((el) => el.id)).toEqual(['a', 'b']);
         // From the last control the pop-up can see, Tab goes on into the piece (the browser's own).
@@ -118,5 +132,75 @@ describe('SHOW-623 a pop-up keeps Tab inside it', () => {
         expect(document.activeElement?.id).toBe('c');
         const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
         expect([keepTabInside(escape, pop, null), escape.defaultPrevented]).toEqual([false, false]);
+    });
+});
+
+describe('SHOW-623 a Tab the browser takes out of a piece the pop-up can\'t see into comes straight back', () => {
+    /** @type {HTMLElement} */
+    let pop;
+    const guard = (event) => keepFocusIn(event, pop);
+    beforeEach(() => window.addEventListener('focusin', guard));
+    afterEach(() => window.removeEventListener('focusin', guard));
+
+    test('SHOW-623 the piece last: Tab from its last control lands behind the scrim and is brought back to the first control', () => {
+        pop = dialog();
+        const { piece, root } = closedPiece('<button id="in1">In 1</button>');
+        pop.appendChild(piece);
+        const in1 = /** @type {HTMLElement} */ (root.getElementById('in1'));
+        in1.focus();
+        const event = tab();
+        expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        // The browser's own Tab puts focus on the page behind.
+        /** @type {HTMLElement} */ (document.getElementById('behind')).focus();
+        expect(document.activeElement?.id).toBe('a');
+    });
+
+    test('SHOW-623 the piece first: Shift+Tab from its first control lands behind the scrim and is brought back to the last control', () => {
+        pop = dialog();
+        const { piece, root } = closedPiece('<button id="in1">In 1</button>');
+        pop.insertBefore(piece, pop.firstChild);
+        /** @type {HTMLElement} */ (root.getElementById('in1')).focus();
+        const event = tab(true);
+        expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        /** @type {HTMLElement} */ (document.getElementById('behind')).focus();
+        expect(document.activeElement?.id).toBe('c');
+    });
+
+    test('SHOW-623 focus moved by the screen itself, not by a Tab, is left where it is; so is focus that stays inside', async () => {
+        pop = dialog();
+        /** @type {HTMLElement} */ (document.getElementById('behind')).focus();
+        expect(document.activeElement?.id).toBe('behind');
+        // A Tab inside, then (once the browser has moved focus) the screen moves it out: left alone.
+        keepTabInside(tab(), pop, document.getElementById('a'));
+        /** @type {HTMLElement} */ (document.getElementById('b')).focus();
+        expect(document.activeElement?.id).toBe('b');
+        keepTabInside(tab(), pop, document.getElementById('a'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        /** @type {HTMLElement} */ (document.getElementById('behind')).focus();
+        expect(document.activeElement?.id).toBe('behind');
+    });
+
+    test('SHOW-623 a pop-up whose only controls are in a piece it can\'t see into leaves Tab to the browser; one with nothing to reach keeps Tab still', () => {
+        document.body.innerHTML = '<button id="behind">Behind</button><div id="pop" role="dialog"><h2 tabindex="-1" id="title">Title</h2></div>';
+        pop = /** @type {HTMLElement} */ (document.getElementById('pop'));
+        let event = tab();
+        expect([keepTabInside(event, pop, document.getElementById('title')), event.defaultPrevented]).toEqual([false, true]);
+        const { piece, root } = closedPiece('<button id="in1">In 1</button>');
+        pop.appendChild(piece);
+        /** @type {HTMLElement} */ (root.getElementById('in1')).focus();
+        event = tab();
+        expect([keepTabInside(event, pop, piece), event.defaultPrevented]).toEqual([false, false]);
+        // Out behind the scrim: back to the title, the one place it can stand.
+        /** @type {HTMLElement} */ (document.getElementById('behind')).focus();
+        expect(document.activeElement?.id).toBe('title');
+    });
+
+    test('SHOW-623 a closed piece that draws nothing (no controls to reach) is no stop: Tab from the last control wraps past it', () => {
+        pop = dialog();
+        const piece = document.createElement('c-icon');
+        Object.defineProperty(piece, 'shadowRoot', { get: () => null });
+        pop.appendChild(piece);
+        const event = tab();
+        expect([keepTabInside(event, pop, document.getElementById('c')), document.activeElement?.id]).toEqual([true, 'a']);
     });
 });

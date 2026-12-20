@@ -109,4 +109,19 @@ describe('SHOW-161 a stand-in on Today', () => {
         // Closed, the window's keys are left alone.
         expect(key('Tab')).toBe(false);
     });
+
+    test('SHOW-633 SHOW-623 a Tab the browser takes out of the person\'s pop-up, behind the scrim, comes straight back to Close', async () => {
+        const behind = document.createElement('button');
+        document.body.appendChild(behind);
+        const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', null, null)] }), today: MONDAY });
+        await flush();
+        mark(el, 't-ben').click();
+        await flush();
+        pop(el).querySelector('[data-action="teacher"]').focus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        behind.focus();
+        expect(el.shadowRoot.activeElement === pop(el).querySelector('[data-action="close"]')).toBe(true);
+    });
 });

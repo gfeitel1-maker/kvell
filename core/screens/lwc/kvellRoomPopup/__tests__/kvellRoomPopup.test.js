@@ -91,6 +91,21 @@ describe('SHOW-623 the room\'s pop-up keeps Tab inside it', () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(closed).toHaveBeenCalledTimes(1);
     });
+
+    test('SHOW-623 a Tab the browser takes out of the pop-up, behind the scrim, comes straight back to Close', async () => {
+        const behind = document.createElement('button');
+        document.body.appendChild(behind);
+        const el = render();
+        await flush();
+        const dialog = $(el, '[role="dialog"]');
+        const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled])')];
+        controls[1].focus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+        window.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        behind.focus();
+        expect(el.shadowRoot.activeElement === $(el, '[data-action="close"]')).toBe(true);
+    });
 });
 
 describe('SHOW-204 the room\'s day: its people across one clock', () => {
