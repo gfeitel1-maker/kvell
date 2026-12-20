@@ -411,3 +411,22 @@ Written as each phase starts:
 - **Performance effect:** none.
 - **Remaining risks:** like any page that summarises others, it can drift; it cites the file each
   statement comes from, so a reader can check, and the protocol and the code win where they differ.
+
+## Paused 2026-12-20; what's next
+
+The pass stops here, with T1 to T11 merged and nothing in progress. What remains, in order, each its own
+ticket and pull request:
+
+1. The typed steps of `rust-audit.md` section 2.3: step 0 (pure speed), the rest of step 1 (cover groups
+   as an enum), then steps 2 to 5 (`Time`, `Block`, `Absence`, and the teacher, room and center records),
+   each with the traps and the order of errors that section and 2.4 list.
+2. Step 6: `prepare` split into a part that doesn't depend on the date and a part per date.
+3. With step 6 in, a day's hours reuses the first analysis's reading for the usual day (the second
+   analysis T8b left); the usual day itself is still worked out apart, as T8b explains.
+4. Step 7 (optional), Q12 (one case first, as section 4 says), and the batch question of section 3.4
+   (optional).
+5. The shared door cases' format extended to what T10 lists as not yet sayable, and the twin run taught
+   the employee number (T3).
+
+Waiting for a decision, not started: the three differences between record keepers in
+`door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
