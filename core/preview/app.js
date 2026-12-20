@@ -10,7 +10,8 @@
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 //
 // Built as the public trial site (D202, cloudflare/trial), TRIAL is true: the picker stays, and every
-// tool for builders (?screen=, ?form=, ?other=, the load time, the "until reload" notes) is left out.
+// tool for builders (?screen=, ?form=, ?other=, the load time) is left out. Both say only that they are
+// a preview, in the page's title, with no line describing the center or what the preview is (D228).
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
@@ -30,7 +31,7 @@ import { TRIAL } from './trial';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
-const PEOPLE = { [ME]: TRIAL ? 'You' : 'You (preview)', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
+const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
@@ -131,10 +132,9 @@ function listen() {
         // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens; a refusal
         // with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
         const refusal = result.message || 'Something went wrong. Please try again.';
-        const untilReload = TRIAL ? '' : ' (until reload)';
         const said = change.type === 'undo'
-            ? (result.ok ? `${result.said}${untilReload}` : `Not undone: ${refusal}`)
-            : (result.ok ? `Saved${untilReload}.` : `Not saved: ${refusal}`);
+            ? (result.ok ? result.said : `Not undone: ${refusal}`)
+            : (result.ok ? 'Saved.' : `Not saved: ${refusal}`);
         status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
         // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
         // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
@@ -161,7 +161,6 @@ function showLocation(id) {
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
 if (!TRIAL && new URLSearchParams(location.search).has('form')) {
-    document.querySelector('header p').textContent = "The teacher's time-off form, as a teacher sees it from the link. Nothing is sent.";
     const form = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
     form.today = DEMO_DATE;
     form.sendRequest = (request) =>
@@ -177,11 +176,9 @@ if (!TRIAL && new URLSearchParams(location.search).has('form')) {
     }
 }
 
-/** The banner's line about the center, and a picker that reloads the preview with another one. */
+/** A picker under the title that reloads the preview with another example center. */
 function showPicker(chosen) {
     const header = document.querySelector('header');
-    const about = several ? 'Three locations: a small center, one of split shifts, and one just added.' : EXAMPLE_CENTERS[chosen].about;
-    header.querySelector('p').textContent = TRIAL ? `${about} Opens on Monday 7 December 2026.` : `${about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
     const style = document.createElement('style');
     style.textContent = `.picker { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 .picker select { font: inherit; padding: 4px 8px; border: 1px solid #dcd9d2; border-radius: 8px; background: #ffffff; color: #2b2a27; }
