@@ -386,6 +386,21 @@ export default class KvellUsualRooms extends LightningElement {
             ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board-title'));
     }
 
+    /**
+     * ROOMS-712: where focus goes back to when a room opened from its heading closes: that heading, or, with the
+     * room no longer on the board, the board's own heading, so focus is never lost.
+     * @param {string} roomId
+     * @returns {HTMLElement | null}
+     */
+    @api
+    roomHead(roomId) {
+        // The template is this component's shadow root; each heading is a button with its room's id (the cast).
+        const heads = [.../** @type {NodeListOf<HTMLElement>} */ (this.root.querySelectorAll('.column-head[data-id]'))];
+        return heads.find((h) => h.dataset['id'] === roomId)
+            // The board's heading (tabindex -1), there whenever the board is drawn (the cast).
+            ?? /** @type {HTMLElement | null} */ (this.root.querySelector('.board-title'));
+    }
+
     // ---------- the move's question (ROOMS-704, ROOMS-705) ----------
 
     get asking() {

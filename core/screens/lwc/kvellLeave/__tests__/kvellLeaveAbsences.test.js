@@ -27,6 +27,18 @@ describe('LEAVE-15 the absences list', () => {
         expect($(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected')).toBe('true');
     });
 
+    test('LEAVE-15 SHOW-71 on a phone each absence is a stacked row: the name over the whole row (its thumb target), the date at its right, then the time and the reason, no column heads', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
+        const phone = css.slice(css.lastIndexOf('@media (max-width: 599.98px) {'));
+        expect(phone).toMatch(/\.table-wrap thead \{\s*display: none;/);
+        expect(phone).toMatch(/\.table-wrap tbody tr \{[^}]*position: relative;[^}]*display: grid;[^}]*min-height: var\(--kv-target-touch\);/);
+        expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(1\) \{\s*grid-row: 1;\s*grid-column: 2;/);
+        expect(phone).toMatch(/\.table-wrap tbody td:nth-child\(2\) \{\s*grid-row: 1;\s*grid-column: 1;/);
+        expect(phone).toMatch(/\.pick::after \{\s*content: '';\s*position: absolute;\s*inset: 0;/);
+        // Nothing of it reaches a wider screen: the table and its heads stay as they are.
+        expect(css.slice(0, css.lastIndexOf('@media (max-width: 599.98px) {'))).not.toMatch(/\.pick::after/);
+    });
+
     test('U8 U24 the list has the house head (its name, count and Record absence) and a caption; no column of buttons (U9)', async () => {
         const el = render();
         await showAbsenceList(el);

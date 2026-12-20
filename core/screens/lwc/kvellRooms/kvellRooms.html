@@ -79,8 +79,9 @@
                     <div class="kv-panel-heading">
                         <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
                         <p lwc:if={editorKind} class="kv-panel-kind">{editorKind}</p>
-                        <a lwc:if={weekRoomId} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="open-week" data-id={weekRoomId}
-                            aria-label={openWeekLabel} onclick={openWeek}>Open its week</a>
+                        <!-- D224: the way into the room's week is the shared small secondary button, as the teacher card's. -->
+                        <button lwc:if={weekRoomId} type="button" class="kv-button kv-button_secondary kv-button_small kv-focus week-open" data-action="open-week" data-id={weekRoomId}
+                            aria-label={openWeekLabel} onclick={openWeek}>Open its week</button>
                     </div>
                     <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                         aria-label={closeLabel} onclick={closePanel}>Close</button>

@@ -121,7 +121,7 @@
         <!-- SHOW-633: a person out this week, chosen: their pop-up over the page, the room pop-up's pattern (D187). -->
         <template lwc:if={person}>
             <div class="scrim" onclick={closePerson}></div>
-            <section class="kv-card kv-surface popup" role="dialog" aria-modal="true" aria-labelledby="person-title" onkeydown={personKey} data-panel="person">
+            <section class="kv-card kv-surface popup" role="dialog" aria-modal="true" aria-labelledby="person-title" data-panel="person">
                 <header class="popup-head">
                     <div>
                         <h2 id="person-title" class="popup-title" tabindex="-1" data-person-title>{person.name}</h2>

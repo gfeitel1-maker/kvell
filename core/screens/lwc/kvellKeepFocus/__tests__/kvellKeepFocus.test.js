@@ -30,6 +30,42 @@ describe('SHOW-623 a pop-up keeps Tab inside it', () => {
         expect(event.defaultPrevented).toBe(false);
     });
 
+    test('SHOW-623 a piece inside the pop-up with its own shadow root: its controls count where it sits, and Tab from its last wraps', () => {
+        const pop = dialog();
+        const piece = document.createElement('div');
+        piece.id = 'piece';
+        const root = piece.attachShadow({ mode: 'open' });
+        root.innerHTML = '<button id="in1">In 1</button><div hidden><button id="gone">Gone</button></div><button id="in2">In 2</button>';
+        pop.insertBefore(piece, document.getElementById('c'));
+        expect(reachable(pop).map((el) => el.id)).toEqual(['a', 'b', 'in1', 'in2', 'c']);
+        pop.removeChild(/** @type {HTMLElement} */ (document.getElementById('c')));
+        const in2 = /** @type {HTMLElement} */ (root.getElementById('in2'));
+        in2.focus();
+        // The page sees the piece as focused; the control inside it is what counts.
+        const event = tab();
+        expect(keepTabInside(event, pop, piece)).toBe(true);
+        expect([event.defaultPrevented, document.activeElement?.id]).toEqual([true, 'a']);
+    });
+
+    test('SHOW-623 from its title (no control, where focus lands as it opens) Shift+Tab goes to its last and Tab to its first', () => {
+        const pop = dialog();
+        const title = document.createElement('h2');
+        title.tabIndex = -1;
+        pop.insertBefore(title, pop.firstChild);
+        title.focus();
+        let event = tab(true);
+        expect([keepTabInside(event, pop, title), event.defaultPrevented, document.activeElement?.id]).toEqual([true, true, 'c']);
+        title.focus();
+        event = tab();
+        // A control comes after the title: the browser's own Tab reaches it.
+        expect([keepTabInside(event, pop, title), event.defaultPrevented]).toEqual([false, false]);
+        const end = document.createElement('p');
+        end.tabIndex = -1;
+        pop.appendChild(end);
+        event = tab();
+        expect([keepTabInside(event, pop, end), document.activeElement?.id]).toEqual([true, 'a']);
+    });
+
     test('SHOW-623 focus outside the pop-up is brought back in; other keys are left alone', () => {
         const pop = dialog();
         expect(keepTabInside(tab(), pop, document.getElementById('behind'))).toBe(true);

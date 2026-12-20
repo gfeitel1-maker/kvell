@@ -180,3 +180,76 @@
     font-weight: 600;
     overflow-wrap: anywhere;
 }
+
+/*
+ * LEAVE-15, SHOW-71: on a phone the absences are stacked rows, as every other phone list (kv-row): the
+ * teacher's name with the date at the row's right, then the times, then the reason, the column heads
+ * gone. The name's button reaches over the whole row, so the row is the thumb's target (44px and more).
+ */
+@media (max-width: 599.98px) {
+    .table-wrap {
+        overflow-x: visible;
+    }
+
+    .table-wrap thead {
+        display: none;
+    }
+
+    .table-wrap table,
+    .table-wrap tbody {
+        display: block;
+    }
+
+    .table-wrap tbody tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--kv-space-1) var(--kv-space-3);
+        min-height: var(--kv-target-touch);
+        padding: var(--kv-space-3) var(--kv-space-4);
+        border-top: 1px solid var(--kv-line-faint);
+    }
+
+    .table-wrap tbody td {
+        display: block;
+        padding: 0;
+        border: 0;
+    }
+
+    .table-wrap tbody td:nth-child(1) {
+        grid-row: 1;
+        grid-column: 2;
+        color: var(--kv-muted);
+    }
+
+    .table-wrap tbody td:nth-child(2) {
+        grid-row: 1;
+        grid-column: 1;
+    }
+
+    .table-wrap tbody td:nth-child(n + 3) {
+        grid-column: 1 / -1;
+    }
+
+    .table-wrap tbody td:nth-child(4) {
+        color: var(--kv-muted);
+    }
+
+    .pick::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+
+    .table-wrap tbody tr.kv-selected {
+        box-shadow: inset 0 0 0 2px var(--kv-blue);
+    }
+
+    .table-wrap tbody tr.kv-selected > * {
+        box-shadow: none;
+    }
+
+    .times .guess {
+        width: auto;
+    }
+}

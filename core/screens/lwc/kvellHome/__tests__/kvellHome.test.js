@@ -159,10 +159,10 @@ describe('This week, the short start place (D207, D214)', () => {
         // Escape closes it too (another key doesn't), as does the scrim.
         marks(el)[0].click();
         await flush();
-        panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, composed: true }));
         await flush();
         expect(panel(el, 'person')).not.toBeNull();
-        panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        panel(el, 'person').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         await flush();
         expect(panel(el, 'person')).toBeNull();
         marks(el)[0].click();

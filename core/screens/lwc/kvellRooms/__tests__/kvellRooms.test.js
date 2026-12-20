@@ -171,13 +171,11 @@ describe('rooms list', () => {
         el.addEventListener('navigate', handler);
         expect(all(el, '[data-action="open-week"]')).toHaveLength(0);
         await chooseRoom(el, 'r-pre');
-        // Going to another screen is a link with an arrow under the title, never a button (D68, U7).
+        // D224: the shared small secondary button under the title, as the teacher card's "Open their week", never a blue link.
         const button = $(el, 'form .kv-panel-heading [data-action="open-week"]');
-        expect([button.tagName, button.getAttribute('href'), button.className, button.dataset.id, button.textContent, button.getAttribute('aria-label')])
-            .toEqual(['A', '#', 'kv-link kv-link_forward kv-focus kv-panel-link', 'r-pre', 'Open its week', 'Open its week: Pre-K']);
-        const go = new CustomEvent('click', { cancelable: true });
-        button.dispatchEvent(go);
-        expect(go.defaultPrevented).toBe(true);
+        expect([button.tagName, button.type, button.className, button.dataset.id, button.textContent, button.getAttribute('aria-label')])
+            .toEqual(['BUTTON', 'button', 'kv-button kv-button_secondary kv-button_small kv-focus week-open', 'r-pre', 'Open its week', 'Open its week: Pre-K']);
+        button.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ screen: 'room', roomId: 'r-pre' });
         expect(handler).toHaveBeenCalledTimes(1);
         $(el, '[data-action="add-room"]').click();
@@ -237,7 +235,7 @@ describe('choosing and editing', () => {
         expect(layout).not.toMatch(/position: sticky/);
         // The panel's header (U7): the name as the title, the kind under it, the week link, and Close at the right.
         expect([...$(el, 'form .kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
-        expect([...$(el, 'form .kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Toddlers'], ['P', 'Room'], ['A', 'Open its week']]);
+        expect([...$(el, 'form .kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Toddlers'], ['P', 'Room'], ['BUTTON', 'Open its week']]);
         expect([$(el, 'form h2').className, $(el, '[data-action="close"]').textContent, $(el, '[data-action="close"]').getAttribute('aria-label')])
             .toEqual(['kv-panel-title kv-focus', 'Close', 'Close Toddlers']);
         expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
@@ -1742,6 +1740,20 @@ describe('ROOMS-700 ROOMS-712 the usual-rooms board on the Rooms screen', () => 
         board.dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-gone' } }));
         await flush();
         expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
+    });
+
+    test('ROOMS-712 a room opened from its heading on the board gives focus back to that heading as it closes, or to the board\'s heading with the room gone', async () => {
+        const el = render();
+        const board = $(el, 'c-kvell-usual-rooms');
+        const heading = () => board.shadowRoot.querySelector('.column-head[data-id="r-pre"]');
+        heading().click();
+        await flush();
+        expect($(el, '[data-editor-title]').textContent).toBe('Pre-K');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect([el.shadowRoot.activeElement === board, board.shadowRoot.activeElement === heading()]).toEqual([true, true]);
+        // A room no longer on the board: the board's own heading, so focus is never lost.
+        expect(board.roomHead('r-gone') === board.shadowRoot.querySelector('.board-title')).toBe(true);
     });
 
     test('ROOMS-705 ROOMS-707 the board\'s move, the teacher\'s card\'s Open their week and the board\'s ask for a day\'s records go on as they came', async () => {

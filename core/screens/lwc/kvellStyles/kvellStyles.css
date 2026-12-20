@@ -1138,7 +1138,7 @@ button.day-mark[aria-pressed='true']:hover {
  *                    .kv-panel-close_always.
  *   .kv-panel-head   the panel's header: the chosen thing's name (.kv-panel-title, panel-title size)
  *                    with a muted kind line under it (.kv-panel-kind) and Close at the right; a link
- *                    to another screen (.kv-panel-link, "Open its week ›") sits under the title.
+ *                    to another screen (.kv-panel-link, To send's "Add an email address") sits under the title.
  * A closed panel below 1180px shows only its status line (at the top of the screen), so a
  * placeholder such as "Choose one…" is never shown under a long list.
  */
