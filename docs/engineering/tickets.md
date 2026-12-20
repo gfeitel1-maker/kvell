@@ -168,5 +168,5 @@ Written as each phase starts:
 - **Remaining risks:** the centers hold no special programs, so nothing here checks them. Ids are
   renamed with a prefix, which keeps their order, so an answer that depends on how ids sort isn't
   caught. The varied centers are well formed. Misshapen records stay the random
-  comparison's job (`core/engine/compare`). Lost breaks (T4) get their own invariants once T4 is
-  merged.
+  comparison's job (`core/engine/compare`). Lost breaks got their invariants with T4 (D230): lost
+  only with its minutes and what took it, never on a plain day.
