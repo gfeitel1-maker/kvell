@@ -60,8 +60,10 @@ Access works; that is the center's to decide (above).
    - `printf '%s' 'https://<team>.cloudflareaccess.com' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put ACCESS_TEAM_DOMAIN`
      (the address from step 6 without `/cdn-cgi/access/certs`);
    - `printf '%s' '<the audience tag>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put ACCESS_AUD`;
-   - `printf '%s' '<emails, separated by commas, or everyone>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`,
-     as the center says (CLOUD-4). Empty, nobody oversees every location.
+   - `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`,
+     as the center says (CLOUD-4): each overseer's own email, in full. Never `everyone`, `*` or a
+     domain such as `@example.org`: Kvell then lets nobody oversee and writes "KVELL_OVERSEERS must
+     list admins' emails" in the Worker's log (CLOUD-8). Empty, nobody oversees every location.
    They stay when Kvell is put there again.
 8. **Check Access is in front.** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <address>`
    now says `302` and a `cloudflareaccess.com` login address; `curl -s <the certs address>` answers

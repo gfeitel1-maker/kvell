@@ -37,8 +37,9 @@ put there from main on 2026-12-20 (D231). The builders' own app and the trial si
 Cloudflare Access signs each admin in, with the ways the center turns on there (a one-time code by
 email is the simplest); Kvell checks Access's signed note on every request and answers nobody else
 (CLOUD-1). Each admin is known by their email; their first name is its first part, up to a dot,
-dash, underscore or plus. The overseers are the emails in the `KVELL_OVERSEERS` setting, or every
-admin when it says `everyone`; when it is empty, nobody (CLOUD-4). The settings are kept in
+dash, underscore or plus. The overseers are the emails named in the `KVELL_OVERSEERS` setting (D243);
+when it is empty, nobody (CLOUD-4), and when it holds anything but emails (`everyone`, `*`, a domain),
+nobody either, said in the Worker's log (CLOUD-8). The settings are kept in
 Cloudflare, sent there by [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md), and putting
 Kvell there again keeps them. Kvell's address is its `workers.dev` one, with Access in front of it. Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
 the admins who have signed in at least once. Someone taken out of Access can't get in, but stays in

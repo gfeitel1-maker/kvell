@@ -21,12 +21,25 @@ export function deliverCloud(message) {
 }
 
 /**
- * CLOUD-4: the overseers the center named (KVELL_OVERSEERS: emails, or "everyone"); when it named
- * nobody, or the setting was lost, nobody oversees, so a lost setting never lets everyone in everywhere.
+ * CLOUD-4 (D243): the overseers the center named in KVELL_OVERSEERS, by email alone, compared without case
+ * once trimmed. A setting that isn't only named emails ("everyone", "*", a domain such as "@example.org",
+ * a pattern) makes nobody an overseer, and says so in Cloudflare's log, so a slip never lets everyone in
+ * everywhere; when it names nobody, or the setting was lost, nobody oversees too.
  */
+const NAMED_EMAIL = /^[^\s@,*?]+@[^\s@,*?]+\.[^\s@,*?]+$/;
+export function overseersOf(setting, log = console.error) {
+    const named = String(setting ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const wrong = named.filter((e) => !NAMED_EMAIL.test(e));
+    if (wrong.length) {
+        log(`Kvell: KVELL_OVERSEERS must list admins' emails, separated by commas; it holds ${wrong.length} that isn't one, so nobody oversees until it is fixed.`);
+        return new Set();
+    }
+    return new Set(named);
+}
+
 function overseerTest(env) {
-    const named = String(env.KVELL_OVERSEERS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-    return (email) => named.includes('everyone') || named.includes(email);
+    const named = overseersOf(env.KVELL_OVERSEERS);
+    return (email) => named.has(String(email ?? '').trim().toLowerCase());
 }
 
 /**

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { front, personOf } from './front.js';
-import { Place, deliverCloud, NO_EMAIL } from './place.js';
+import { Place, deliverCloud, NO_EMAIL, overseersOf } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
 import { whoIs, forgetKeys } from './signin.js';
@@ -19,6 +19,7 @@ const FORM_PAGE = '<html><head></head><body><div id="form"></div><!--FORM--></bo
 const FORM_JS = 'form("</script>", "<!--");\r\n// a line end as Windows writes it\r';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
+const BOTH = `${DANA},${SAM}`; // both oversee, named (CLOUD-4)
 
 /** Cloudflare's Durable Object storage, as the place uses it, over SQLite in memory. `failing()` makes writes fail. */
 function storage(db = new DatabaseSync(':memory:')) {
@@ -48,7 +49,7 @@ function storage(db = new DatabaseSync(':memory:')) {
 }
 
 /** A Kvell: the front, one place behind it, and who is signed in for each request. */
-function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock } = {}) {
+function kvell({ store = storage(), env = { KVELL_OVERSEERS: BOTH }, clock } = {}) {
     let place = new Place({ storage: store }, env, { clock, wasm: KEEPER });
     const whole = {
         ...env,
@@ -422,7 +423,7 @@ test('CLOUD-7 when the keeper itself fails, the place opens it again from what i
     assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
 });
 
-test('CLOUD-4 the overseers are the admins the center names, or everyone; when it names nobody, nobody', async () => {
+test('CLOUD-4 the overseers are the admins the center names by email; when it names nobody, nobody', async () => {
     const named = kvell({ env: { KVELL_OVERSEERS: ` ${DANA.toUpperCase()} , ` } });
     await addCenter(named, DANA);
     const location = (await named.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
@@ -432,10 +433,40 @@ test('CLOUD-4 the overseers are the admins the center names, or everyone; when i
     await addCenter(nobody, DANA);
     const there = (await nobody.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
     assert.equal((await nobody.call(DANA, 'KvellAccess.whoCanOpen', { locationId: there })).body.value.canChange, false);
-    const everyone = kvell();
-    await addCenter(everyone, DANA);
-    const at = (await everyone.call(SAM, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
-    assert.equal((await everyone.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, true);
+    const both = kvell();
+    await addCenter(both, DANA);
+    const at = (await both.call(SAM, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+    assert.equal((await both.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, true);
+});
+
+test('CLOUD-8 "everyone", a pattern or a domain makes nobody an overseer, and says so in the log', async () => {
+    for (const setting of ['everyone', 'Everyone', '*', `${DANA},everyone`, '@example.org', 'example.org', '*@example.org', `${DANA}, *`, 'dana.example@*']) {
+        const said = [];
+        assert.deepEqual([setting, [...overseersOf(setting, (line) => said.push(line))]], [setting, []]);
+        assert.equal(said.length, 1, setting);
+        assert.match(said[0], /KVELL_OVERSEERS must list admins' emails[\s\S]*nobody oversees/);
+        assert.ok(!said[0].includes(DANA), 'the log names no one');
+    }
+    const quiet = [];
+    assert.deepEqual([...overseersOf(` ${SAM.toUpperCase()} ,${DANA}, `, (line) => quiet.push(line))], [SAM, DANA]);
+    assert.deepEqual([...overseersOf('', (line) => quiet.push(line))], []);
+    assert.deepEqual(quiet, []); // a list of emails, or none, is no problem
+    const logged = console.error;
+    console.error = () => {};
+    try {
+        const k = kvell({ env: { KVELL_OVERSEERS: 'everyone' } });
+        await addCenter(k, DANA);
+        const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+        assert.equal((await k.call(DANA, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, false);
+    } finally {
+        console.error = logged;
+    }
+    // Who someone is comes from Access's signed note alone: a header naming someone else is not read.
+    const k = kvell({ env: { KVELL_OVERSEERS: DANA } });
+    await addCenter(k, DANA);
+    const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+    const forged = { 'X-Kvell': '1', Origin: 'https://kvell.example.workers.dev', 'X-Kvell-Person': encodeURIComponent(JSON.stringify(await personOf(DANA))), 'Cf-Access-Authenticated-User-Email': DANA };
+    assert.equal((await k.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at }, forged)).body.value.canChange, false);
 });
 
 test('CLOUD-5 no email is sent yet: an email fails saying how to send it; a copied one is sent', () => {
