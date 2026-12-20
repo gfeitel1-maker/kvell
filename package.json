@@ -6,6 +6,7 @@
   "scripts": {
     "lint": "eslint .",
     "types": "tsc -p tsconfig.json",
+    "bench": "sfdx-lwc-jest -- --maxWorkers=1 --testMatch '**/scripts/engineering/bench.js'",
     "test": "sfdx-lwc-jest -- --maxWorkers=2",
     "test:coverage": "sfdx-lwc-jest --coverage -- --maxWorkers=2",
     "preview:build": "rollup -c core/preview/rollup.config.mjs && cp core/brand/kvell-mark.svg core/preview/dist/",
