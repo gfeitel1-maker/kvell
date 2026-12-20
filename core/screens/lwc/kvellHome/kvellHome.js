@@ -460,12 +460,13 @@ export default class KvellHome extends LightningElement {
 
     /**
      * SHOW-70: focus leaving This week (to the search, the top bar's arrows) is no longer on a room, so a reload
-     * never pulls it back to the row's title.
+     * never pulls it back to the row's title. With nowhere named (the room's button removed by a reload, which
+     * Chrome reports as focus going nowhere) the room is kept, so focus can go to the row's title.
      * @param {{ relatedTarget: EventTarget | null, currentTarget: { contains: (other: Node | null) => boolean } }} event
      */
     noteFocusOut(event) {
         const to = /** @type {Node | null} */ (event.relatedTarget);
-        if (!to || !event.currentTarget.contains(to)) this.focusedRoom = null;
+        if (to && !event.currentTarget.contains(to)) this.focusedRoom = null;
     }
 
     // ---------- SHOW-644: the chosen day's plan ----------

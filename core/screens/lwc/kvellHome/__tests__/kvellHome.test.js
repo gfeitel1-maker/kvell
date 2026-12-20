@@ -421,6 +421,13 @@ describe('This week, the short start place (D207, D214)', () => {
         el.data = smallCenter();
         await flush();
         expect([rooms(el).length, el.shadowRoot.activeElement?.dataset.roomsTitle]).toEqual([0, '']);
+        // The room's button removed by a reload: Chrome says focus went nowhere, and focus still goes to the title.
+        const gone = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        gone.focusAssign('r-tod');
+        rooms(gone)[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }));
+        gone.data = smallCenter();
+        await flush();
+        expect(gone.shadowRoot.activeElement?.dataset.roomsTitle).toBe('');
         // Focus moved off This week (the search, the top bar's arrows) stays there when a reload takes the room away.
         const away = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const search = document.createElement('input');

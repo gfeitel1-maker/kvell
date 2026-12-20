@@ -378,7 +378,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect(q(el, '[data-note="cover"]').textContent).toContain('Cara Float is now covering Toddlers');
         q(el, 'c-kvell-home').shadowRoot.querySelector(`button.day[data-date="${TUESDAY}"]`).click();
         await flush();
-        expect([q(el, '[data-note="cover"]')?.textContent ?? '', q(el, '.home-ways')]).toEqual(['', null]);
+        expect([q(el, '[data-note="cover"]')?.textContent ?? '', !!q(el, '.home-ways')]).toEqual(['', false]);
     });
 });
 
