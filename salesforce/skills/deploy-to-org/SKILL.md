@@ -128,17 +128,21 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       Default Owner** should be your own name. (A request belongs to its location, which the guest
       can't open, so the guest can't read one back.)
    4. *An admin: give each location its private link (D241, D269, FORM-25, FORM-29).* Without one, the
-      form reaches no location. In Kvell, Setup, the center's section, for each location that takes the
-      form: tick **Teachers can send requests on the form page** (Kvell makes the link at once), or, where
-      it is already ticked and says "This location has no form link yet.", press **Make a link**. Kvell
-      makes the key itself (32 random bytes from Salesforce's Crypto) and keeps it in the **Kvell Form
-      Link** custom setting, which no permission set grants, so the site's guest can't read it. Until the
-      site is active (step 5) Setup says the form's page isn't online yet and shows no link.
+      form reaches no location. First look in Kvell, Setup, Your Center, under **Teachers can send
+      requests on the form page**: if it says "The form's page isn't online yet…" (no link, and no
+      **Make a link**), Kvell can't see the site's address yet: do step 5 first, then come back here.
+      Then, for each location that takes the form: tick **Teachers can send requests on the form page**
+      (Kvell makes the link at once), or, where it is already ticked and says "This location has no form
+      link yet.", press **Make a link**. Kvell makes the key itself (32 random bytes from Salesforce's
+      Crypto) and keeps it in the **Kvell Form Link** custom setting, which no permission set grants, so
+      the site's guest can't read it. (An active site with no key yet answers every address with an
+      empty page, so turning it on first lets nobody in.)
       (By hand instead, in Setup, **Custom Settings**, **Kvell Form Link**, **Manage**, **New**: **Name**
       the location's name, **Location** its Salesforce id, **Key** at least 32 letters and digits, `-` and
       `_` allowed, from your password manager's generator or `openssl rand -hex 32`. Never put one in a
       file or a ticket.)
-   5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+   5. *The org's owner: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. If
+      you came here from step 4, go back to it now and make the links. The
       link teachers use is then shown in Kvell's Setup under the switch, with **Copy**: the site's
       **Default Web Address** (it ends in `/timeoff`) with `?key=` and that location's key. Share it
       with that location's staff only. Without a key, or with a wrong one, the address shows an empty page, and search engines are asked not to list it (its robots.txt says so too).

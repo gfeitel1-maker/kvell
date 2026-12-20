@@ -1,15 +1,56 @@
 @import 'c/kvellStyles';
 
 /*
- * Shift switches (D203): pieces of Coverage's day line (D209, SHOW-620), so the host adds no box of its own:
- * "Switch hours", then each switch made that day, side by side while they fit. The form opens as a pop-up
- * over the board (SHOW-622).
+ * Shift switches (D203): the switches made that day are pieces of Coverage's day line (D209, SHOW-620), so the
+ * host adds no box of its own; "Switch hours" is an icon button in the board's corner (D253). The form opens as
+ * a pop-up over the board (SHOW-622).
  */
 :host {
     display: contents;
 }
 
-.switch-head,
+/*
+ * D253: the corner's "Switch hours", an icon button: the house line icon (kvellNav's: 16px, 1.5 stroke, in the
+ * words' colour) on a target at least a control's size, a phone's touch size there, white with the house's quiet
+ * border and the blue of a secondary button, lifting when pointed at; the shared focus ring (kv-focus).
+ */
+.corner-button {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--kv-control);
+    height: var(--kv-control);
+    padding: 0;
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    color: var(--kv-blue);
+    cursor: pointer;
+    transition: transform var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+.corner-button:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--kv-shadow-lift);
+}
+
+.icon {
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 599.98px) {
+    .corner-button {
+        width: var(--kv-target-touch);
+        height: var(--kv-target-touch);
+    }
+}
+
 .switch-made {
     display: flex;
     flex-wrap: wrap;

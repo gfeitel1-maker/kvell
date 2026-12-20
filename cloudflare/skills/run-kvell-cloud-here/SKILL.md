@@ -29,7 +29,7 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
    saying to copy it (CLOUD-5).
 6. **Check it kept.** Stop it (Ctrl+C, or end the process), start it again with the same folder,
    reload, and see that everything is still there.
-7. **The teacher form** (CLOUD-550). In Setup, the center's section, tick "Teachers can send requests on
+7. **The teacher form** (CLOUD-550). In Setup, Your Center, tick "Teachers can send requests on
    the form page": the location's link shows under it (CLOUD-552). Choose **Copy**, and open the link in a
    private window (so no sign-in comes with it): it shows only "Ask for time off" and its fields. Send a request with a made-up
    address; after "Thanks, your request was sent." it is on Time off as New. Here the form answers

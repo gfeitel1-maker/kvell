@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createElement } from 'lwc';
-import KvellShiftSwitch, { switchPlan, traded, switchable, switchesOn } from 'c/kvellShiftSwitch';
+import KvellShiftSwitch, { switchPlan, traded, switchable, switchesOn, SWITCH_ICON } from 'c/kvellShiftSwitch';
 import { describeChange } from 'c/kvellChangeWords';
 import { toDoorSteps } from 'c/kvellRecords';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
@@ -24,14 +24,27 @@ const center = (dayChanges = []) => {
     };
 };
 
-function render(data = center(), date = MONDAY, today = SUNDAY) {
+/** The day line's switch (its switches made and its form), or with `corner` the board's corner icon (D253). */
+function render(data = center(), date = MONDAY, today = SUNDAY, corner = false) {
     const el = createElement('c-kvell-shift-switch', { is: KvellShiftSwitch });
     el.data = data;
     el.date = date;
     el.today = today;
+    el.corner = corner;
+    // D253: the form closing (or a switch saved or put back) tells the frame, which puts focus on the corner's icon.
+    el.told = 0;
+    el.addEventListener('switchdone', () => {
+        el.told += 1;
+    });
     document.body.appendChild(el);
     return el;
 }
+/** D253: whether the frame was told to put focus back on "Switch hours" since last asked. */
+const told = (el) => {
+    const was = el.told;
+    el.told = 0;
+    return was ? 'switch-hours' : '';
+};
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 async function pick(el, row, id) {
@@ -48,12 +61,14 @@ afterEach(() => {
 
 describe('SHOW-297 R46 switching hours for one day', () => {
     test('SHOW-297 the button on a day the center opens, today or later; the form offers the people scheduled that day, A to Z', async () => {
-        expect($(render(center(), MONDAY, '2026-12-08'), '[data-action="switch-hours"]')).toBeNull();
+        expect($(render(center(), MONDAY, '2026-12-08', true), '[data-action="switch-hours"]')).toBeNull();
         clearPage();
-        expect($(render(center(), '2026-12-12'), '[data-action="switch-hours"]')).toBeNull(); // a Saturday, closed
+        expect($(render(center(), '2026-12-12', SUNDAY, true), '[data-action="switch-hours"]')).toBeNull(); // a Saturday, closed
+        clearPage();
+        expect($(render(center(), MONDAY, SUNDAY, true), '[data-action="switch-hours"]')).not.toBeNull();
         clearPage();
         const el = render();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         expect($(el, '[data-switch-field="who"]')).toBe(el.shadowRoot.activeElement);
         expect([...$(el, 'select[data-row="0"]').options].map((o) => o.textContent)).toEqual(['Choose someone', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
@@ -64,7 +79,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
     test('SHOW-297 two people chosen: each starts with the other\'s usual hours; Save sends one change for both, sharing a key', async () => {
         const el = render();
         const saved = listen(el, 'save');
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         await pick(el, 0, 't-ana');
         await pick(el, 1, 't-dov');
@@ -95,7 +110,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         expect(describeChange(three, center()).label).toBe('Switched hours on Mon, Dec 7: Ana Example, Ben Sample and Dov Test');
         const el = render();
         const saved = listen(el, 'save');
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         await pick(el, 0, 't-ana');
         await pick(el, 1, 't-dov');
@@ -145,7 +160,7 @@ describe('SHOW-297 R46 switching hours for one day', () => {
     test('SHOW-297 on the screen: one person is refused in words; bad times on a row, a gap row left, point at that row; a save answered closes the form, a refusal keeps it; another day starts closed', async () => {
         const el = render();
         const saved = listen(el, 'save');
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         await pick(el, 0, 't-ana');
         $(el, '[data-action="switch-save"]').click();
@@ -178,20 +193,20 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         el.saved = { token: changes(saved)[1].token, ok: true };
         await flush();
         expect($(el, '.switch-form')).toBeNull();
-        expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
+        expect(told(el)).toBe('switch-hours');
         // Opened again, then another day shown: closed, nothing chosen.
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         $(el, '[data-action="switch-cancel"]').click();
         await flush();
         expect($(el, '.switch-form')).toBeNull();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         await pick(el, 0, 't-ana');
         el.date = '2026-12-14';
         await flush();
         expect($(el, '.switch-form')).toBeNull();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         expect($(el, 'select[data-row="0"]').value).toBe('');
     });
@@ -214,28 +229,68 @@ describe('SHOW-297 R46 switching hours for one day', () => {
         const [change] = changes(saved);
         expect(change.changes).toEqual([{ type: 'removeRecord', kind: 'dayChange', id: 'h1' }, { type: 'removeRecord', kind: 'dayChange', id: 'h2' }]);
         expect(describeChange(change, center(made)).label).toBe('Put back the hours Ana Example and Dov Test switched on Mon, Dec 7');
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($(el, '.switch-form')).toBeNull();
-        expect(el.shadowRoot.activeElement?.dataset.action).toBe('switch-hours');
+        expect(told(el)).toBe('switch-hours');
+    });
+});
+
+describe('SHOW-620 D253 Switch hours is an icon in the board\'s corner, never a line of its own', () => {
+    test('SHOW-620 the corner draws only the icon button: named and titled "Switch hours", saying it opens a dialog, two arrows trading places; pressed, it asks the frame to open the form', async () => {
+        const el = render(center(), MONDAY, SUNDAY, true);
+        const asked = jest.fn();
+        el.addEventListener('switchhours', asked);
+        const button = $(el, '[data-action="switch-hours"]');
+        expect([button.getAttribute('aria-label'), button.getAttribute('title'), button.getAttribute('aria-haspopup'), button.textContent.trim()]).toEqual(['Switch hours', 'Switch hours', 'dialog', '']);
+        expect([button.className, $(el, 'svg.icon path').getAttribute('d'), $(el, 'svg.icon').getAttribute('aria-hidden')]).toEqual(['corner-button kv-focus', SWITCH_ICON, 'true']);
+        expect([$(el, '.switches'), $(el, '.switch-form')]).toEqual([null, null]);
+        button.click();
+        await flush();
+        expect([asked.mock.calls.length, $(el, '.switch-form')]).toEqual([1, null]);
+        // Asked to, it takes focus.
+        el.focusButton();
+        expect(el.shadowRoot.activeElement).toBe(button);
+    });
+
+    test('SHOW-620 the day line\'s switch draws no button: only the switches made, and the form once the frame opens it; opened on a day it doesn\'t apply to, nothing opens', async () => {
+        const made = [{ id: 'h1', teacherId: 't-ana', date: MONDAY, kind: 'hours', switchKey: 'k0', usualStart: '07:00', usualEnd: '15:00', start: '10:00', end: '18:00' }];
+        const el = render(center(made));
+        expect([$(el, '[data-action="switch-hours"]'), $(el, '.switches') !== null]).toEqual([null, true]);
+        el.openSwitch();
+        await flush();
+        expect($(el, '.switch-form')).not.toBeNull();
+        clearPage();
+        const past = render(center(), MONDAY, '2026-12-08');
+        past.openSwitch();
+        await flush();
+        expect($(past, '.switch-form')).toBeNull();
+    });
+
+    test('SHOW-620 the icon is the house\'s line icon on a target at least a control\'s size (a phone\'s touch size there), with the shared focus ring, centred in the board\'s corner', () => {
+        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellShiftSwitch.css'), 'utf8');
+        expect(own).toMatch(/\.corner-button \{[^}]*width: var\(--kv-control\);[^}]*height: var\(--kv-control\);/);
+        expect(own).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke: currentColor;[^}]*stroke-width: 1\.5;/);
+        expect(own).toMatch(/@media \(max-width: 599\.98px\) \{\s*\.corner-button \{[^}]*width: var\(--kv-target-touch\);/);
+        const board = fs.readFileSync(path.join(__dirname, '..', '..', 'kvellDailyView', 'kvellDailyView.css'), 'utf8');
+        expect(board).toMatch(/\.corner \{[^}]*grid-row: 1 \/ span 2;[^}]*display: grid;[^}]*place-items: center;/);
+        const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'kvellNav', 'kvellNav.css'), 'utf8');
+        expect(nav).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke-width: 1\.5;/);
     });
 });
 
 describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
-    test('SHOW-622 the form is a dialog named by its title, with Close; the button says it opens one', async () => {
+    test('SHOW-622 the form is a dialog named by its title, with Close', async () => {
         const el = render();
-        const button = $(el, '[data-action="switch-hours"]');
-        expect([button.getAttribute('aria-haspopup'), button.getAttribute('aria-expanded')]).toEqual(['dialog', 'false']);
-        button.click();
+        el.openSwitch();
         await flush();
         const dialog = $(el, '.switch-form');
         expect([dialog.getAttribute('role'), dialog.getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
         const title = $(el, '.popup-title');
         expect([dialog.getAttribute('aria-labelledby'), title.textContent]).toEqual([title.id, 'Switch hours on Mon, Dec 7, for this day only']);
         expect($(el, '.scrim')).not.toBeNull();
-        expect(button.getAttribute('aria-expanded')).toBe('true');
         expect($(el, '[data-action="switch-close"]').getAttribute('aria-label')).toBe('Close Switch hours');
     });
 
@@ -243,23 +298,23 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         const el = render();
         const saved = listen(el, 'save');
         for (const close of ['switch-close', 'switch-scrim']) {
-            $(el, '[data-action="switch-hours"]').click();
+            el.openSwitch();
             await flush();
             await pick(el, 0, 't-ana');
             $(el, `[data-action="${close}"]`).click();
             await flush();
-            expect([$(el, '.switch-form'), $(el, '.scrim'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, null, 'switch-hours']);
+            expect([$(el, '.switch-form'), $(el, '.scrim'), told(el)]).toEqual([null, null, 'switch-hours']);
         }
         expect(saved).not.toHaveBeenCalled();
         // Opened again: nothing chosen.
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         expect($(el, 'select[data-row="0"]').value).toBe('');
     });
 
     test('SHOW-622 SHOW-623 Tab and Shift+Tab stay inside the pop-up; Escape closes it, focus back on its button', async () => {
         const el = render();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         const close = $(el, '[data-action="switch-close"]');
         const cancel = $(el, '[data-action="switch-cancel"]');
@@ -272,14 +327,14 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         expect([tab.defaultPrevented, el.shadowRoot.activeElement?.dataset.action]).toEqual([true, cancel.dataset.action]);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect([$(el, '.switch-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'switch-hours']);
+        expect([$(el, '.switch-form'), told(el)]).toEqual([null, 'switch-hours']);
     });
 
     test('SHOW-623 a Tab the browser takes out of the pop-up, behind the scrim, comes straight back to Close; closed, focus is left alone', async () => {
         const behind = document.createElement('button');
         document.body.appendChild(behind);
         const el = render();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         $(el, '[data-switch-field="who"]').focus();
         let tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
@@ -299,7 +354,7 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         const behind = document.createElement('button');
         document.body.appendChild(behind);
         const el = render();
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         const close = $(el, '[data-action="switch-close"]');
         const cancel = $(el, '[data-action="switch-cancel"]');
@@ -316,7 +371,7 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         behind.focus();
         behind.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
-        expect([$(el, '.switch-form'), el.shadowRoot.activeElement?.dataset.action]).toEqual([null, 'switch-hours']);
+        expect([$(el, '.switch-form'), told(el)]).toEqual([null, 'switch-hours']);
         // Closed, the window's keys are left alone.
         tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
         window.dispatchEvent(tab);
@@ -326,7 +381,7 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
     test('SHOW-622 a save refused is said in the pop-up, which covers the saved line; the pop-up stays, choices kept', async () => {
         const el = render();
         const saved = listen(el, 'save');
-        $(el, '[data-action="switch-hours"]').click();
+        el.openSwitch();
         await flush();
         await pick(el, 0, 't-ana');
         await pick(el, 1, 't-dov');

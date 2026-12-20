@@ -449,11 +449,12 @@ export const RULES_STOPPED_TEXT = "Kvell's rules stopped working. Reload the pag
 /**
  * @param {string | null | undefined} who
  * @param {{ stopped?: boolean } | null | undefined} [held]
+ * @param {CenterWords} [words]
  * @returns {string}
  */
-export function unworkableText(who, held) {
+export function unworkableText(who, held, words) {
     if (held?.stopped) return RULES_STOPPED_TEXT;
-    const why = "Check the center's opening hours in Setup.";
+    const why = `Check the ${word('center', words)}'s opening hours in Setup.`;
     return who ? `${who} can't be planned yet. ${why}` : why;
 }
 /**

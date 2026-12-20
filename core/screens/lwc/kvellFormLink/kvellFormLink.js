@@ -2,10 +2,17 @@
 /** @import { Id } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { escapeKeeps } from 'c/kvellAskFirst';
+import { word } from 'c/kvellWords';
 
-/** FORM-29 (D100): where the form's page isn't online yet, said in place of a link. */
-export const NO_SITE = "The form's page isn't online yet, so there is no link to give out. Putting it online is your center's own step: "
-    + 'a Salesforce Site, whose terms your center accepts. Whoever looks after your Kvell does it by the deploy-to-org skill, step 7, "Turn on the teacher\'s time-off form".';
+/**
+ * FORM-29 (D100): where the form's page isn't online yet, said in place of a link, in the center's own word (SETUP-191).
+ * @param {import('c/kvellWords').CenterWords} [words]
+ */
+export function noSite(words) {
+    const center = word('center', words);
+    return `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step: `
+        + `a Salesforce Site, whose terms your ${center} accepts. Whoever looks after your Kvell does it by the deploy-to-org skill, step 7, "Turn on the teacher's time-off form".`;
+}
 /** FORM-29 (D245): the question before a new link, in plain words. */
 export const NEW_LINK_QUESTION = 'Make a new link? The old link stops working at once, and teachers who have it will need the new one.';
 
@@ -15,7 +22,7 @@ export const NEW_LINK_QUESTION = 'Make a new link? The old link stops working at
  * which asks first. Where there is no link yet, Make a link; where the page isn't online (Salesforce,
  * "noSite") or there is no form (one computer, "elsewhere"), only words, and no link.
  *
- * Inputs: `link`, as KvellFormLink.readLink answers it ({ location, state, link, message, note? }), or
+ * Inputs: `words`, the center's own (SETUP-191); `link`, as KvellFormLink.readLink answers it ({ location, state, link, message, note? }), or
  * { error } when it couldn't be read, or none while it is read; `justOn`, true when the switch was just
  * ticked (saved off): then a link is made at once if there is none (D269).
  * Events: `needformlink` { make } as it opens (make 'ifNone' when just ticked, else null) and when a link
@@ -27,6 +34,8 @@ export const NEW_LINK_QUESTION = 'Make a new link? The old link stops working at
 export default class KvellFormLink extends LightningElement {
     /** @type {boolean} */
     @api justOn = false;
+    /** The center's own words (SETUP-191), for the center and the location. @type {import('c/kvellWords').CenterWords} */
+    @api words;
     asking = false; // Make a new link, asked and not yet answered
     making = false; // a new link asked for, until it is answered
     copied = ''; // what Copy did, said beside it
@@ -100,7 +109,11 @@ export default class KvellFormLink extends LightningElement {
     }
 
     get noSite() {
-        return NO_SITE;
+        return noSite(this.words);
+    }
+
+    get noLinkYet() {
+        return `This ${word('location', this.words)} has no form link yet.`;
     }
 
     get question() {

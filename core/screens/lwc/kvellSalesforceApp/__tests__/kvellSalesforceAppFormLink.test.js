@@ -12,7 +12,7 @@ import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOfLocations } from 'kvell-test/previewCenter';
 import { exampleLocations } from 'kvell-test/centers/locations';
 import { flushTask, resetPage, mount } from 'kvell-test/testSupport';
-import { NO_SITE, NEW_LINK_QUESTION } from 'c/kvellFormLink';
+import { noSite, NEW_LINK_QUESTION } from 'c/kvellFormLink';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
@@ -33,7 +33,7 @@ let site;
 let made;
 const answerOf = (locationId) => {
     const key = keys[locationId];
-    const state = !key ? 'none' : site ? 'set' : 'noSite';
+    const state = !site ? 'noSite' : key ? 'set' : 'none'; // as KvellFormLink.answer: no site said first
     return { location: locationId, state, link: state === 'set' ? `${site}?key=${key}` : null, message: null };
 };
 beforeEach(() => {
@@ -136,10 +136,22 @@ describe('the teacher form link in Setup', () => {
         const el = await opened();
         await openSetup(el);
         expect(setup(el).querySelector('[data-field="formOn"]').checked).toBe(true);
-        expect(block(el).querySelector('[data-note="no-site"]').textContent).toBe(NO_SITE);
-        expect(NO_SITE).toMatch(/Salesforce Site, whose terms your center accepts.*deploy-to-org/);
+        expect(block(el).querySelector('[data-note="no-site"]').textContent).toBe(noSite());
+        expect(noSite()).toMatch(/Salesforce Site, whose terms your center accepts.*deploy-to-org/);
+        expect(noSite({ center: 'co-op' })).toMatch(/your co-op's own step: a Salesforce Site, whose terms your co-op accepts/);
         expect(block(el).querySelector('[data-field="form-link"]')).toBe(null);
         expect(block(el).textContent).not.toContain('aKeyAlreadyMade');
+    });
+
+    test('FORM-29 FORM-26 with no page online and no key, the Site line shows, and ticking the switch makes nothing', async () => {
+        site = null;
+        door.records.centers.forEach((c) => (c.Form_Off__c = true));
+        const el = await opened();
+        await openSetup(el);
+        await tick(el, true);
+        expect(block(el).querySelector('[data-note="no-site"]').textContent).toBe(noSite());
+        expect([block(el).querySelector('[data-action="make-link"]'), block(el).textContent.includes('no form link yet')]).toEqual([null, false]);
+        expect(replaceLink).not.toHaveBeenCalled();
     });
 
     test('FORM-29 FORM-26 a refusal is said in its own words; a failed new link says so and keeps the link', async () => {

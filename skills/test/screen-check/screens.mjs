@@ -16,8 +16,9 @@ const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); a
     const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
-// Eden's "absent this week" mark opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
-const eden = `${today} const r = sr('c-kvell-home'); [...r.querySelectorAll('button.who')].find((b) => b.getAttribute('aria-label').includes('Eden Cedarline')).click(); await settle();`;
+// Eden's name in Time off's pop-up (D256) opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
+const eden = `${today} const r = sr('c-kvell-home'); r.querySelector('[data-count=timeOff]').click(); await settle();
+    const who = [...r.querySelectorAll('button.out-name')].find((b) => b.textContent.includes('Eden Cedarline')); if (!who) throw new Error('Eden Cedarline is not out this week'); who.click(); await settle();`;
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
@@ -43,6 +44,18 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
     if (!cards.length) throw new Error('SHOW-763: no card under the top bar');
     const [first, r] = cards[0];
     if (Math.abs(r.left - bar) > 0.5) throw new Error('SHOW-763: the top bar starts at ' + Math.round(bar) + 'px but the cards under it (' + first.className + ') at ' + Math.round(r.left) + 'px');
+    // D257: the top bar's controls side by side (the date between its arrows, the week of the cycle, the views) are
+    // set apart by the house spacing, never touching: at least 8px between any two on the same row.
+    const middle = heading && heading.shadowRoot.querySelector('.middle slot');
+    const groups = [...(middle ? middle.assignedElements({ flatten: true }) : []), ...app.querySelectorAll('.toolbar .view-bar > *')]
+        .map((e) => [e, e.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.height > 0);
+    for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+        const [a, ra] = groups[i];
+        const [b, rb] = groups[j];
+        if (a.parentElement !== b.parentElement || Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) <= 0) continue;
+        const gap = Math.max(rb.left - ra.right, ra.left - rb.right);
+        if (gap < 8) throw new Error('D257: in the top bar ' + a.tagName.toLowerCase() + '.' + a.className + ' and ' + b.tagName.toLowerCase() + '.' + b.className + ' are ' + Math.round(gap) + 'px apart, closer than the house spacing');
+    }
 }`;
 
 // SHOW-780 (D254): the preview's whole page as it opens, its bar and Kvell under it. The bar runs the window's full width
@@ -71,6 +84,8 @@ export const SCREENS = [
     // chosen opens beside its list on a computer and under it on a phone.
     { name: 'today-requests', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=requests]').click(); await settle();
         const row = sr('c-kvell-leave').querySelector('button.kv-row'); if (!row) throw new Error('no request waiting'); row.click(); await settle(); blurAll();` },
+    // D256: Time off's pop-up over This week: who is out this week, each with their days and times.
+    { name: 'today-out', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=timeOff]').click(); await settle(); blurAll();` },
     { name: 'today-messages', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=messages]').click(); await settle(); blurAll();` },
     { name: 'coverage-day', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
     // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
@@ -85,6 +100,8 @@ export const SCREENS = [
     { name: 'menu-folded', sizes: ['1440'], wide: `nav('Coverage'); await settle(); view('rooms'); await settle();
         sr('c-kvell-nav').querySelector('[data-action=fold]').click(); localStorage.removeItem('kvell.rail'); await settle();` },
     { name: 'coverage-week', wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
+    // D251: the month in words, no stripes, on a computer and a phone.
+    { name: 'coverage-month', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Avery Brookfield/); await settle();` },

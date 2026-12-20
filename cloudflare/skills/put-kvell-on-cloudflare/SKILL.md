@@ -94,7 +94,7 @@ this without both. The builder or agent only explains; the center's person does 
 own screen. Nothing is set in Cloudflare's settings for it: an older Kvell's `KVELL_FORM_KEY` setting is
 no longer read (if one is there, delete it: `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_FORM_KEY`).
 
-A. **Turn the form on for each location that wants it.** In Kvell, Setup, the center's section: tick
+A. **Turn the form on for each location that wants it.** In Kvell, Setup, Your Center: tick
    "Teachers can send requests on the form page". Kvell saves it and makes that location's link at once,
    shown under the box with **Copy** and **Make a new link**. Until it is ticked that location's form says
    "The form isn't taking requests right now. Please contact the office." and saves nothing.

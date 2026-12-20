@@ -97,6 +97,14 @@ describe('MSG-2 what may move a teacher, and what never does', () => {
         expect(out.map((m) => m.teacherId)).toEqual(['t-ana', 't-ben', 't-cara', 't-dov']);
         expect(out[0].body).toContain('The center is closed that day.');
     });
+
+    test('SETUP-191 a drafted message names the center by its own word for itself, and still signs with its name', () => {
+        const before = { ...center(), words: { center: 'co-op' } };
+        const after = { ...before, center: { ...before.center, specialDays: [{ id: 's1', date: MONDAY, closed: true }] } };
+        const out = records(draftsFor({ before, after, change: { type: 'saveRecord', kind: 'specialDay', record: { date: MONDAY, closed: true } }, today: SUNDAY }));
+        expect(out[0].body).toContain('The co-op is closed that day.');
+        expect(out[0].body).not.toContain('center');
+    });
 });
 
 describe('MSG-3 a usual-schedule change is told for the next 7 days', () => {

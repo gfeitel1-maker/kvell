@@ -101,4 +101,16 @@ describe('the teacher form link', () => {
         expect(root.activeElement.textContent).toBe("The form link wasn't replaced. Please try again.");
         expect(root.querySelector('[data-action="new-link"]').getAttribute('aria-disabled')).toBe('false');
     });
+
+    test('FORM-29 SETUP-191 it names the center and the location in the center\'s own words', async () => {
+        const words = { center: 'co-op', location: 'site' };
+        const { el, root } = made({ words });
+        el.link = { location: 'c1', state: 'none', link: null, message: null };
+        await settle(1);
+        expect(root.textContent).toContain('This site has no form link yet.');
+        el.link = { location: 'c1', state: 'noSite', link: null, message: null };
+        await settle(1);
+        expect(root.querySelector('[data-note="no-site"]').textContent).toMatch(/^The form's page isn't online yet.*your co-op's own step: a Salesforce Site, whose terms your co-op accepts\./);
+        expect(root.querySelector('[data-action="make-link"]')).toBe(null);
+    });
 });

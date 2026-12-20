@@ -176,8 +176,8 @@
                                 <button lwc:if={ways.also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{ways.also.allLabel}</button>
                             </div>
                         </div>
-                        <!-- D209: one day line: the day's notice, "Change breaks for this day" (D198) and "Switch hours" (D203). -->
-                        <c-kvell-day-line lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave}></c-kvell-day-line>
+                        <!-- D209: one day line: the day's notice, "Change breaks for this day" (D198) and the switches made (D203); D253: "Switch hours" is in the board's corner. -->
+                        <c-kvell-day-line lwc:if={isRoomsView} data={data} date={date} today={today} saved={saved} onsave={passSave} onswitchdone={focusSwitchHours}></c-kvell-day-line>
                         <c-kvell-calendar lwc:if={isCalendarView} class="page" data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
@@ -198,6 +198,8 @@
                                 onshowcovers={showCovers}
                                 onopenroom={openRoom}
                             >
+                                <!-- D253 (SHOW-620): "Switch hours" as an icon button in the board's top-left corner; its form opens from the day line. -->
+                                <c-kvell-shift-switch slot="corner" corner data={data} date={date} today={today} onswitchhours={openSwitchHours}></c-kvell-shift-switch>
                             </c-kvell-daily-view>
                         </div>
                     </div>

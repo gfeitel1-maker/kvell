@@ -647,8 +647,8 @@ describe('all locations', () => {
             expect([id, parseInt(own.requests, 10)]).toEqual([id, parseInt(badge('leave').replace(', ', '') || '0', 10)]);
             expect([id, own.send]).toEqual([id, (badge('tosend') || ', 0 to send').slice(2)]);
             await openScreen(el, 'home');
-            // With everyone out today, This week's marks for who is out (SHOW-632) count them as this line does.
-            const marks = inApp(el, 'c-kvell-home').shadowRoot.querySelectorAll('.who').length;
+            // With everyone out today, This week's Time off count of who is out (SHOW-632, D256) counts them as this line does.
+            const marks = Number(inApp(el, 'c-kvell-home').shadowRoot.querySelector('[data-count="timeOff"] .num').textContent);
             expect([id, marks]).toEqual([id, parseInt(own.out, 10)]);
         }
     });
@@ -666,10 +666,15 @@ describe('all locations', () => {
         for (const id of ['birch', 'maple']) {
             if (app(el).location !== id) await choose(el, id, 30);
             await openScreen(el, 'home');
-            const marks = inApp(el, 'c-kvell-home').shadowRoot.querySelectorAll('.who').length;
-            // Today's absent (the line, as the round-up counts them) are marked too; Wednesday's is the one more mark.
+            const home = inApp(el, 'c-kvell-home').shadowRoot;
+            const marks = Number(home.querySelector('[data-count="timeOff"] .num').textContent);
+            // Today's absent (the line, as the round-up counts them) are listed too; Wednesday's is the one more (D256).
+            home.querySelector('[data-count="timeOff"]').click();
+            await Promise.resolve();
             const later = door.records.absences.find((a) => a.Id === `${id}-later`).Teacher__c;
-            const marked = inApp(el, 'c-kvell-home').shadowRoot.querySelector(`[data-teacher-id="${later}"]`);
+            const marked = home.querySelector(`.out-name[data-teacher-id="${later}"]`);
+            home.querySelector('[data-panel="sheet"] [data-action="close"]').click();
+            await Promise.resolve();
             expect([id, marked !== null, marks - parseInt(seen[id].out, 10)]).toEqual([id, true, 1]);
         }
     });

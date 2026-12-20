@@ -22,7 +22,7 @@
             </div>
         </template>
         <template lwc:if={isNone}>
-            <p class="kv-label">This location has no form link yet.</p>
+            <p class="kv-label">{noLinkYet}</p>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="make-link" aria-disabled={makingAria} onclick={makeNew}>{makeLabel}</button>
         </template>
         <p lwc:if={isNoSite} class="kv-label" data-note="no-site">{noSite}</p>

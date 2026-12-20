@@ -3,7 +3,7 @@
 /** @import { Session, CoverRequest, Saved } from 'c/kvellCoverSession' */
 /** @import { Target } from './screens' */
 import { LightningElement, api } from 'lwc';
-import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack } from 'c/kvellRules';
+import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack, cycleWeeks } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason, startDay } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
@@ -1393,7 +1393,7 @@ export default class KvellApp extends LightningElement {
         let group = null;
         for (const screen of SCREENS.filter((s) => s.group)) {
             // A line between groups, and a group's small label when it has one (D208).
-            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)] });
+            if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[/** @type {number} */ (screen.group)]?.(words) });
             // Filtered to those with a group (the cast).
             group = /** @type {number} */ (screen.group);
             items.push({ key: screen.key, label: labelOf(screen, words), ...badges[screen.key], current: screen === current || screen.key === this.withinKey });
@@ -1449,7 +1449,8 @@ export default class KvellApp extends LightningElement {
 
     /** SHOW-295: the week of the cycle beside the date, on Coverage's day and week (the month shows it on each week). */
     get showCycleWeek() {
-        return this.isDay && this.coverageView.unit !== 'month';
+        // D257: only where schedules repeat, so an empty piece never takes a gap beside the date.
+        return this.isDay && this.coverageView.unit !== 'month' && cycleWeeks(this.data?.center) > 1;
     }
 
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
@@ -1571,7 +1572,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get unworkableNote() {
-        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped });
+        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day', { stopped: this.rulesStopped }, this.words);
     }
 
     /** SHOW-633: a person's pop-up is open on Today (only while Today is shown). */
@@ -1773,6 +1774,20 @@ export default class KvellApp extends LightningElement {
             this.update({ request: /** @type {CoverRequest} */ ({ roomId, start, end }) });
             this.awaitingCover = true;
         }
+    }
+
+    /** D253 (SHOW-620): the board's corner "Switch hours" pressed: the day line's switch opens its form. */
+    openSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const line = /** @type {{ openSwitch?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-day-line')));
+        line?.openSwitch?.();
+    }
+
+    /** D253: the switch's form closed, or a switch saved or put back: focus back on the corner's "Switch hours". */
+    focusSwitchHours() {
+        // The element is the child component's host, which carries its @api members (the cast).
+        const corner = /** @type {{ focusButton?: () => void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).querySelector('c-kvell-shift-switch[slot="corner"]')));
+        corner?.focusButton?.();
     }
 
     /**

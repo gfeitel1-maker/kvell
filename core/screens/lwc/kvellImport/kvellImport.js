@@ -407,7 +407,7 @@ export default class KvellImport extends LightningElement {
         if (this.plan.unanswered) return `Answer the ${this.plan.unanswered === 1 ? 'question' : `${this.plan.unanswered} questions`} above first.`;
         if (!this.plan.toSave) return 'There is nothing to add or change.';
         // HIST-22: nothing saves before the center does, so the import says so before, never at the end (SETUP-178).
-        if (this.centerMissing) return 'Save your center first.';
+        if (this.centerMissing) return `Save your ${word('center', this.words)} first.`;
         return 'Not saved yet';
     }
 

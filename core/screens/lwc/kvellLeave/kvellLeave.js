@@ -123,7 +123,7 @@ const ADDING = 'Adding the request…';
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token, `requestId` (a request to open on Requests), `teacherId`
- * (a teacher to choose in Record absence), `startTab` ('absences': open on Absences, D237) and `inPopup`
+ * (a teacher to choose in Record absence), `startTab` ('absences': open on Absences, D256; 'new': on the New requests, D252) and `inPopup`
  * (held in This week's Requests pop-up: the New list only, SHOW-643).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record, token },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
@@ -717,7 +717,7 @@ export default class KvellLeave extends LightningElement {
 
     /** @type {string | null | undefined} */
     _startTab;
-    /** D237: This week's Time off count opens on the absences (SHOW-632). */
+    /** D256: This week's Time off pop-up opens on the absences; D252: its Requests pop-up on the New requests (SHOW-643). */
     @api
     get startTab() {
         return this._startTab;
@@ -726,6 +726,7 @@ export default class KvellLeave extends LightningElement {
     set startTab(value) {
         this._startTab = value;
         if (value === 'absences') Object.assign(this, { section: 'absences', note: null });
+        else if (value === 'new') Object.assign(this, { section: 'requests', statusFilter: 'new', note: null });
     }
 
     /** A request opened by name from another screen (SHOW-110): chosen under the tab holding it, New for one not held yet (LEAVE-77). */

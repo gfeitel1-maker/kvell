@@ -200,7 +200,7 @@ export default class KvellFilePanel extends LightningElement {
     }
 
     get nameLabel() {
-        return this.openOnly ? "The center's name" : `Name for the new ${word('location', this.words)}`;
+        return this.openOnly ? `The ${word('center', this.words)}'s name` : `Name for the new ${word('location', this.words)}`;
     }
 
     get nameInvalid() {
