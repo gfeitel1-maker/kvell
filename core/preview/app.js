@@ -1,5 +1,6 @@
 // Local preview: Kvell's screens with an example center (core/preview/centers, D95), no Salesforce.
-// ?center=small (or split, large, messy, cycle, empty, or locations: three in one, D119) picks one; the demo center is the default; empty
+// ?center=split (or large, messy, cycle, empty, or locations: three in one, D119) picks one; the demo center (the 10-room school, D274) is the
+// default, and ?center=small, its old key, opens it too; empty
 // opens on the first setup's box (SETUP-170), and the example files in core/preview/examples load it. It plays
 // the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events. The
 // records sit in the in-memory door (memoryDoor.js) as Salesforce would hold them, and every change
@@ -9,19 +10,21 @@
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
+// Outside the trial, the 30-room test fixture (syntheticCenter.js, its key below) opens too, never offered in the picker
+// (D274), so the screen check can print the Daily summary of a center of about 30 rooms on one page (PRINT-6).
 //
 // Setup's teacher form link (D269, FORM-30) works here and in the trial: the link is this page with #form=<key>,
 // which shows only the form while the key is one this page made; a request sent lands in Time off (previewForm.js).
 //
 // Built as the public trial site (D202, cloudflare/trial), TRIAL is true: the picker stays, and every
-// tool for builders (?screen=, ?form=, ?other=, the load time) is left out. Both say only that they are
+// tool for builders (?screen=, ?form=, ?other=, the 30-room fixture, the load time) is left out. Both say only that they are
 // a preview, in the page's title, with no line describing the center or what the preview is (D228).
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
-import { shownDay } from './syntheticCenter';
+import { shownDay, thirtyRoomFixture } from './syntheticCenter';
 import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
@@ -61,7 +64,7 @@ try {
     throw e;
 }
 const places = several ? exampleLocations(SHOWN) : null;
-const data = several ? places[0].data : exampleCenter(key, SHOWN);
+const data = several ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
@@ -245,6 +248,8 @@ function showPicker(chosen) {
     const select = document.createElement('select');
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
+    // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
+    if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);

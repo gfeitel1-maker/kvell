@@ -1,11 +1,12 @@
 /**
- * The synthetic center (30 rooms, 3 teachers each with two leads, 5 floats) run through the real
- * rules, plus a check that the fast "what would choosing them do" gives the same answer as planning
- * the whole day again with the cover added.
+ * The 30-room test fixture (30 rooms, 3 teachers each with two leads, 5 floats; the preview's demo until
+ * D274, kept for its size) run through the real rules, plus a check that the fast "what would choosing
+ * them do" gives the same answer as planning the whole day again with the cover added.
  */
-import { usualCenter, demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
+import { usualCenter, thirtyRoomFixture, DEMO_DATE } from '../core/preview/syntheticCenter';
 import { awkwardCenter } from '../core/preview/testCenters';
 import { planDay, coverOptions } from '../core/preview/testRules';
+import { demoExampleCenter } from '../core/preview/centers/demo';
 
 /** The slow, obviously correct way: plan the day again with the trial cover in it. */
 function slowEffects(data, teacherId, roomId, start, end, date = DEMO_DATE) {
@@ -72,21 +73,22 @@ describe('synthetic center', () => {
         expect(checked.rooms.flatMap((r) => r.noLead)).toEqual([]);
     });
 
-    test('ACCESS-7 the demo day has rooms under, flags, and never carries a reason', () => {
-        const plan = planDay(demoCenter(), DEMO_DATE);
-        expect(plan.rooms.filter((r) => r.under.length).length).toBeGreaterThan(0);
-        expect(JSON.stringify(plan)).not.toMatch(/Sick|Planned leave|Appointment|Family|Training/);
+    test('ACCESS-7 the busy day, here and in the demo center (D274), has rooms under, flags, and never carries a reason', () => {
+        for (const plan of [planDay(thirtyRoomFixture(), DEMO_DATE), planDay(demoExampleCenter(), DEMO_DATE)]) {
+            expect(plan.rooms.filter((r) => r.under.length).length).toBeGreaterThan(0);
+            expect(JSON.stringify(plan)).not.toMatch(/Sick|Planned leave|Appointment|Family|Training/);
+        }
     });
 
     test('a whole day plans quickly at this size', () => {
         const start = performance.now();
-        planDay(demoCenter(), DEMO_DATE);
+        planDay(thirtyRoomFixture(), DEMO_DATE);
         expect(performance.now() - start).toBeLessThan(2000);
     });
 
     test('assign-cover options for 97 teachers (the demo day adds a substitute, D154, and an admin, D163) come back quickly', () => {
         const start = performance.now();
-        const options = coverOptions(demoCenter(), DEMO_DATE, 'room-04', '09:00', '12:00');
+        const options = coverOptions(thirtyRoomFixture(), DEMO_DATE, 'room-04', '09:00', '12:00');
         expect(options).toHaveLength(97);
         expect(options.find((o) => o.teacherId === 't-096').available).toEqual([{ start: '07:30', end: '12:30' }]);
         // Generous so a slow CI machine can't fail it; locally this is about 30 ms.
@@ -100,7 +102,7 @@ describe('synthetic center', () => {
         ['room-30', '07:30', '17:30'],
         ['room-01', '06:30', '08:00']
     ])('R14 fast effects match replanning the whole day (%s %s-%s)', (roomId, start, end) => {
-        const data = demoCenter();
+        const data = thirtyRoomFixture();
         for (const option of coverOptions(data, DEMO_DATE, roomId, start, end)) {
             expect([option.teacherId, fastEffects(option)]).toEqual([option.teacherId, slowEffects(data, option.teacherId, roomId, start, end)]);
         }

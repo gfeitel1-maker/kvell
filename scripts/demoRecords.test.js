@@ -1,8 +1,10 @@
 /**
- * The demo center's Salesforce records: read back through kvellRecords (as if Salesforce had saved
- * them), they plan exactly the same day as the demo center itself.
+ * The demo center's Salesforce records (the 10-room school with its demo day, D274, what the loader loads
+ * by default): read back through kvellRecords (as if Salesforce had saved them), they plan exactly the
+ * same day as the demo center itself.
  */
-import { demoCenter, DEMO_DATE } from '../core/preview/syntheticCenter';
+import { DEMO_DATE } from '../core/preview/syntheticCenter';
+import { demoExampleCenter as demoCenter } from '../core/preview/centers/demo';
 import { demoTreeFiles, demoDayProblem, RECORDS_PER_FILE, KVELL_OBJECTS } from '../core/preview/demoRecords';
 import { asLoaded, withRefIds } from '../core/preview/testRecords';
 import { toCenterData } from '../core/screens/lwc/kvellRecords/kvellRecords';
@@ -15,7 +17,7 @@ describe('demo records', () => {
         const loaded = toCenterData(asLoaded(files));
         const expected = withRefIds(demoCenter());
         for (const date of [DEMO_DATE, '2026-12-08']) {
-            expect(planDay(expected, date).rooms.filter((r) => r.kind === 'room')).toHaveLength(30);
+            expect(planDay(expected, date).rooms.filter((r) => r.kind === 'room')).toHaveLength(10);
             expect(planDay(loaded, date)).toEqual(planDay(expected, date));
         }
     });
