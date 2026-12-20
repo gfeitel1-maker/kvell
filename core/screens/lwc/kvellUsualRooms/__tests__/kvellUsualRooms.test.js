@@ -143,6 +143,26 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         expect(marks()[0][1]).toBe('true');
     });
 
+    test('ROOMS-717 D238 on a phone a week of five days stays on one row; six or seven wrap, each day one width; the label\'s gap is wider than the focus halo', async () => {
+        let el = render();
+        await flush();
+        expect($(el, '.board-days').classList.contains('board-days_many')).toBe(false);
+        const six = center();
+        six.center = { ...six.center, openWeekdays: [1, 2, 3, 4, 5, 6] };
+        el.remove();
+        el = render(six);
+        await flush();
+        expect([all(el, '.board-days button').length, $(el, '.board-days').classList.contains('board-days_many')]).toEqual([7, true]);
+        // The phone rules themselves (Jest draws no layout): one row by default, wrapping for many days, one width each.
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellUsualRooms.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px) {'));
+        expect(phone).toMatch(/\.board-filters \{[^}]*gap: var\(--kv-space-2\) 0;/);
+        expect(phone).toMatch(/\.board-days \{[^}]*flex-wrap: nowrap;/);
+        expect(phone).toMatch(/\.board-days \.board-choice_day \{[^}]*flex: 1 1 0;/);
+        expect(phone).toMatch(/\.board-days_many \{[^}]*flex-wrap: wrap;/);
+        expect(phone).toMatch(/\.board-days_many \.board-choice_day \{[^}]*flex: 0 0 calc\(var\(--kv-control\) \+ var\(--kv-space-4\)\);/);
+    });
+
     test('ROOMS-717 D238 the arrow keys, Home and End move along the days and choose, as the house chip groups do', async () => {
         const el = render();
         await flush();

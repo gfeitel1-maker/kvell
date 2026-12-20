@@ -199,6 +199,11 @@ export default class KvellUsualRooms extends LightningElement {
         };
     }
 
+    /** ROOMS-717: on a phone the days stay on one row for a week of five or fewer; more than five wrap (board-days_many). */
+    get countsOnClass() {
+        return `board-days board-choices${weekDays(this._data?.center).length > 5 ? ' board-days_many' : ''}`;
+    }
+
     /** @param {Event & { currentTarget: HTMLElement }} event */
     chooseDay(event) {
         this.day = Number(event.currentTarget.dataset['value']) || null;

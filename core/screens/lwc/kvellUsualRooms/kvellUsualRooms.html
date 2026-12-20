@@ -6,7 +6,7 @@
             <div class="board-filters">
                 <div class="board-filter">
                     <span class="kv-label board-filter-label" id="counts-on">Counts on</span>
-                    <div class="board-days board-choices" role="radiogroup" aria-labelledby="counts-on" onkeydown={moveChoice}>
+                    <div class={countsOnClass} role="radiogroup" aria-labelledby="counts-on" onkeydown={moveChoice}>
                         <template for:each={dayChoices} for:item="d">
                             <button key={d.key} type="button" role="radio" class={d.className} data-value={d.value} aria-checked={d.checked} tabindex={d.tabIndex} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
                         </template>
