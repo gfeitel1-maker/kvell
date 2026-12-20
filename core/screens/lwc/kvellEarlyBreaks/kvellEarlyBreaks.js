@@ -194,11 +194,17 @@ export default class KvellEarlyBreaks extends LightningElement {
         this.stopRules = onRulesBack(() => {
             this.forms = { ...this.forms };
         });
+        // Heard on the window, so a key still reaches the pop-up when focus has dropped out of it (SHOW-623).
+        window.addEventListener('keydown', this.onKey);
     }
 
     disconnectedCallback() {
         this.stopRules?.();
+        window.removeEventListener('keydown', this.onKey);
     }
+
+    /** @param {KeyboardEvent} event */
+    onKey = (event) => this.key(event);
 
     renderedCallback() {
         if (!this.focusNext) return;
@@ -290,16 +296,19 @@ export default class KvellEarlyBreaks extends LightningElement {
     }
 
     /**
-     * Escape closes the form with nothing saved; Tab and Shift+Tab stay inside it (SHOW-623).
-     * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+     * While the form is open, wherever focus is: Escape closes it with nothing saved; Tab and Shift+Tab
+     * stay inside it, focus outside it brought back in (SHOW-623).
+     * @param {KeyboardEvent} event
      */
     key(event) {
+        if (!this.open) return;
         if (event.key === 'Escape') {
             event.stopPropagation();
             this.cancel();
             return;
         }
-        keepTabInside(event, event.currentTarget, /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template)).activeElement);
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('[role="dialog"]')), root.activeElement);
     }
 
     /**

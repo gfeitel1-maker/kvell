@@ -17,15 +17,16 @@
 }
 
 /*
- * SHOW-211: set tight (2px between days, 4px at the week's sides, 2px inside each day's sides), so beside the 380px panel at 1280px
- * a day's short counts ("Closed day", "Fully staffed", "3 under") stay on one line; a longer one ("1 special
- * program") breaks between words.
+ * SHOW-211: beside the 380px panel (1180px and wider) the week is set tight, half a step between days, at
+ * the week's sides and inside each day's sides, so at 1280px a day's short counts ("Closed day", "Fully
+ * staffed", "3 under") stay on one line; a longer one ("1 special program") or a special day's name
+ * ("Pre-K 7 field trip") breaks between words. With the panel a drawer, and on a phone, the house spacing.
  */
 .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: calc(var(--kv-space-1) / 2);
-    padding: var(--kv-space-2) var(--kv-space-1);
+    gap: var(--kv-space-half);
+    padding: var(--kv-space-2) var(--kv-space-half);
 }
 
 /*
@@ -50,7 +51,7 @@
     align-items: flex-start;
     gap: var(--kv-space-1);
     min-height: var(--kv-day-height);
-    padding: var(--kv-space-2) calc(var(--kv-space-1) / 2);
+    padding: var(--kv-space-2) var(--kv-space-half);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     font: inherit;
@@ -147,6 +148,16 @@
 @media (max-width: 1179.98px) {
     .week-layout {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* SHOW-211: the week the card's full width, so the house spacing. */
+    .week {
+        gap: var(--kv-space-2);
+        padding: var(--kv-space-4);
+    }
+
+    .day {
+        padding: var(--kv-space-2);
     }
 }
 

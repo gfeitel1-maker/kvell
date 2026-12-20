@@ -23,6 +23,8 @@
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
+    /* Half a step, for the few places a whole step is too much (Coverage's Week beside its panel, SHOW-211). */
+    --kv-space-half: 2px;
     --kv-space-1: 4px;
     --kv-space-2: 8px;
     --kv-space-3: 12px;
