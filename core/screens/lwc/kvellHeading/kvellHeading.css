@@ -76,10 +76,9 @@
     flex-wrap: nowrap;
 }
 
-/* The screen's actions, then the search; short of room (a teacher's week at 1280px) the search goes under them. */
+/* The screen's actions, then the search, on one line whatever the room (SHOW-740, see .heading_bar .search). */
 .heading_bar .end {
     display: flex;
-    /* SHOW-740: never under them now, whatever the room: one line (see .heading_bar .search). */
     flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
