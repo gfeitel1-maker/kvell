@@ -115,7 +115,7 @@ deploy; its addresses don't.
    Show "make a new active address `maple@…` for service Kvell_Requests in org <alias>, running as
    <name>", wait for the yes, then
    `sf data create record --target-org <alias> --sobject EmailServicesAddress --values "LocalPart=maple FunctionId=<service id> RunAsUserId=<user id> IsActive=true"`.
-   Who makes a location's address: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own.
+   Who makes a location's address: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
    Without that yes, hand the person deploy-to-org step 4a.
 4. **[person] Type it into Kvell.** The person copies the full address (Setup, Email Services,
    Kvell_Requests, under Email Addresses, ending in `apex.salesforce.com`), opens Kvell with that
