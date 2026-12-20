@@ -58,13 +58,34 @@ Two parts were questions, answered on 2026-12-19 (the project's decision record)
 
 ### T2. Exact minutes inside; exports that reconcile; rounding written down
 
-- **Issue:** 3.2. **Why it matters:** payroll checks the sum of the days against the total. Today
-  they differ by a cent's worth of hours.
-- **Decision (planned):** minutes stay the only number inside (they already are). The spreadsheet
-  carries each duration as an exact time value with duration formatting (so totals over 24 h read
-  right), plus an exact minutes column. The .csv carries exact minutes. Hours to two places, where
-  shown, are said to be display rounding only. Kvell sets no payroll rounding policy. LEAVE-501 is
-  read and changed with it.
+- **Issue:** 3.2. Each day was rounded to two places on its own, so 7 h 05 m on three days showed as
+  7.08 each (21.24) against a total of 21.25.
+- **Why it matters:** payroll checks that the days add up to the total. Before this change they
+  could differ.
+- **Decision:** minutes stay the only number inside (they already were). The spreadsheet now writes
+  every time as a length of time, exact to the minute, formatted `[h]:mm`: a day reads 7:05 and a
+  total past 24 hours reads 31:40. Every total is the exact sum of its days (with their breaks, where
+  the center adds breaks to the totals), and Excel's own sum agrees. The .csv, for programs, gives whole minutes, with each heading saying so ("Worked
+  (minutes)"). Both sheets carry a line saying times are exact and Kvell rounds nothing. Decimal hours
+  were dropped rather than kept beside the exact times: two numbers for one time invite the rounding
+  mismatch back. A center that wants decimal hours can get them in its spreadsheet (`=A2*24`). Kvell
+  sets no payroll rounding policy (it is a double check, never where pay is decided). LEAVE-501 was
+  read first and is changed with this ticket.
+- **Files:** `core/screens/lwc/kvellHours/kvellHours.js` (`asTime`, `TIMES_NOTE`, `hoursCsv`),
+  `core/screens/lwc/kvellSheets/kvellSheets.js` (a `{ minutes }` cell, style 3, number format 164
+  `[h]:mm`), `docs/protocol/leave.md` (LEAVE-501), their tests, `scripts/engineering/baseline.test.js`
+  (3.2 now pins the fix).
+- **Tests added:** the days add up to the totals over a 31-day period of 7 h 05 m days, with time out
+  and a lost break, in the sheet and in the .csv; a `{ minutes }` cell is written exact with the
+  `[h]:mm` format; the existing LEAVE-501 tests expect exact times.
+- **Regression results:** the Hours, Hours tab and Sheets tests pass locally (98 tests); the full suite
+  runs on GitHub.
+- **Performance effect:** none measurable (a cell is an object rather than a number).
+- **Remaining risks:** Kvell's own spreadsheet reader reads an `[h]:mm` cell as a time of day, so a
+  total past 24 hours would read back wrong. Nothing reads the hours export back today.
+  A spreadsheet program other than Excel must understand the `[h]:mm` format.
+  LibreOffice and Google Sheets do. Anyone who had built on the .csv's decimal hours will now see
+  minutes. The feature is days old and its headings say so.
 
 ### T3. Two people with the same name
 

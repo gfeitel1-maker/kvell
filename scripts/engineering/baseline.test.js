@@ -40,15 +40,14 @@ describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
         expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost']);
     });
 
-    test('3.2 7 h 05 m on three days: each day 7.08, the days add to 21.24, the total says 21.25', () => {
+    test('3.2 (fixed by T2) 7 h 05 m on three days: each day 7:05 exactly, and the days add to the total', () => {
         // 7:00 to 14:35 with a 30-minute break is 7 h 05 m worked.
         const data = twoTeachers([{ id: 't-a', name: 'Ana Example', role: 'lead', active: true, end: '14:35' }]);
         const period = { from: MONDAY, to: WEDNESDAY };
         const [days, totals] = hoursSheets(hoursFor(data, period), 'today');
         const worked = days.rows.filter((r) => r[0] === 'Ana Example').map((r) => r[2]);
-        expect(worked).toEqual([7.08, 7.08, 7.08]);
-        expect(Math.round(worked.reduce((a, b) => a + b, 0) * 100) / 100).toBe(21.24);
-        expect(totals.rows[0][1]).toBe(21.25);
+        expect(worked).toEqual([{ minutes: 425 }, { minutes: 425 }, { minutes: 425 }]);
+        expect(totals.rows[0][1]).toEqual({ minutes: 3 * 425 });
     });
 
     test('3.3 a meeting over the break: worked goes up 30, break goes to 0, and the break is not marked lost', () => {

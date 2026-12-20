@@ -1,5 +1,5 @@
 // Hours for payroll (D199): pay periods, a period's hours, and the spreadsheet. Every name is invented.
-import { periodOf, payPeriods, datesIn, hoursFor, hoursSheets, hoursCsv, hoursWords, payPeriodOf, NO_REASON } from 'c/kvellHours';
+import { periodOf, payPeriods, datesIn, hoursFor, hoursSheets, hoursCsv, hoursWords, payPeriodOf, NO_REASON, TIMES_NOTE } from 'c/kvellHours';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Ana works Toddlers 7:00 to 3:00 with a break at 11:00, every weekday; Sam is a substitute with no usual week.
@@ -18,6 +18,8 @@ const center = (more = {}, centerMore = {}) => {
     };
 };
 const WEEK = { from: MONDAY, to: '2026-12-13' };
+/** A time in the spreadsheet, exact to the minute. */
+const m = (minutes) => ({ minutes });
 
 describe('LEAVE-500 pay periods', () => {
     test('LEAVE-500 SETUP-500 a pay period is weekly unless the center says; each kind runs as Setup says', () => {
@@ -100,7 +102,7 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
         expect(hours.reasons).toEqual(['Jury duty', 'Sick']);
         expect(hours.totals.map((t) => [t.name, t.timeOut])).toEqual([['Ana Example', { 'Jury duty': 480, Sick: 480 }], ['Sam Example', {}]]);
         const [, sheet] = hoursSheets(hours, 'now');
-        expect(sheet.rows[1]).toEqual(['Sam Example', 1, 0, 0, 0, 0, 0, 1, 0]);
+        expect(sheet.rows[1]).toEqual(['Sam Example', m(60), m(0), m(0), m(0), m(0), m(0), 1, 0]);
         // No absences held, and a person with no name.
         const bare = center({ absences: undefined, teachers: [{ id: 't-ana', role: 'lead', active: true }] });
         expect(hoursFor(bare, WEEK).totals.map((t) => [t.name, t.days])).toEqual([['', 5]]);
@@ -114,14 +116,16 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
 describe('LEAVE-501 the spreadsheet', () => {
     const data = center({ absences: [{ id: 'ab1', teacherId: 't-ana', date: '2026-12-08', start: '07:00', end: '11:00', reason: 'Sick' }] });
 
-    test('LEAVE-501 a Days sheet and a Totals sheet, in hours to two places, each saying when it was pulled', () => {
+    test('LEAVE-501 a Days sheet and a Totals sheet, times exact to the minute, each saying when it was pulled', () => {
         const [days, totals] = hoursSheets(hoursFor(data, WEEK), 'Dec 14, 2026 at 9:00 AM');
         expect([days.name, totals.name]).toEqual(['Days', 'Totals']);
         expect(days.columns.map((c) => c.header)).toEqual(['Teacher', 'Date', 'Worked', 'Break', 'Time out: Sick', 'Usual', 'Beyond usual', 'As needed', 'Break lost']);
-        expect(days.rows[1]).toEqual(['Ana Example', 'Tue, Dec 8, 2026', 3.5, 0.5, 4, 7.5, 0, 0, '']);
+        expect(days.rows[1]).toEqual(['Ana Example', 'Tue, Dec 8, 2026', m(210), m(30), m(240), m(450), m(0), m(0), '']);
+        expect(days.rows.at(-2)?.[0]).toBe(TIMES_NOTE);
         expect(days.rows.at(-1)?.[0]).toBe("Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM. Worked out from Kvell's records as they stood then; a later change to a day changes its hours.");
         expect(totals.columns.map((c) => c.header)).toEqual(['Teacher', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days worked', 'Breaks lost']);
-        expect(totals.rows[0]).toEqual(['Ana Example', 33.5, 2.5, 4, 0, 0, 5, 0]);
+        expect(totals.rows[0]).toEqual(['Ana Example', m(2010), m(150), m(240), m(0), m(0), 5, 0]);
+        expect(totals.rows.at(-2)?.[0]).toBe(TIMES_NOTE);
         expect(totals.rows.at(-1)?.[0]).toMatch(/^Hours for Dec 7 to 13, 2026, pulled Dec 14, 2026 at 9:00 AM\./);
         // In the center's word for a teacher.
         expect(hoursSheets(hoursFor(data, WEEK), 'now', 'Staff')[0].columns[0].header).toBe('Staff');
@@ -129,11 +133,39 @@ describe('LEAVE-501 the spreadsheet', () => {
         expect(hoursSheets(hoursFor(center({}, { breaksInTotals: true }), WEEK), 'now')[1].columns[1].header).toBe('Worked, breaks added');
     });
 
+    test('LEAVE-501 the days add up to the totals exactly: 7 h 05 m on every day of a 31-day period, a break lost, time out', () => {
+        // 7:00 to 2:35 with a 30-minute break is 7 h 05 m; on Dec 9 an absence takes 1 h 15 m, on Dec 10 a cover the break.
+        const odd = center({
+            usualBlocks: [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) => [
+                { id: `a${weekday}`, teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '14:35' },
+                { id: `b${weekday}`, teacherId: 't-ana', kind: 'break', weekday, start: '11:00', end: '11:30' }
+            ]),
+            absences: [{ id: 'ab1', teacherId: 't-ana', date: '2026-12-09', start: '07:00', end: '08:15', reason: 'Sick' }],
+            covers: [{ id: 'c1', teacherId: 't-ana', roomId: 'r-pre', date: '2026-12-10', start: '11:00', end: '11:30' }]
+        }, { openWeekdays: [1, 2, 3, 4, 5, 6, 7] });
+        const month = { from: '2026-12-01', to: '2026-12-31' };
+        const [days, totals] = hoursSheets(hoursFor(odd, month), 'now');
+        const ana = days.rows.filter((r) => r[0] === 'Ana Example');
+        expect(ana).toHaveLength(31);
+        for (const col of [2, 3, 4]) {
+            const sum = ana.reduce((a, r) => a + /** @type {{ minutes: number }} */ (r[col]).minutes, 0);
+            expect(m(sum)).toEqual(totals.rows[0][col - 1]);
+        }
+        expect(totals.rows[0].slice(1, 4)).toEqual([m(31 * 425 - 75 + 30), m(30 * 30), m(75)]);
+        // The .csv's minutes add up to the same.
+        const lines = hoursCsv(hoursFor(odd, month), 'now').split('\r\n');
+        expect(lines[0]).toBe('Teacher,Date,Worked (minutes),Break (minutes),Time out: Sick (minutes),Usual (minutes),Beyond usual (minutes),As needed (minutes),Break lost');
+        // Each day's line ends with its eight cells after the quoted date (which holds a comma): worked is the first.
+        const worked = lines.slice(1, 32).map((line) => Number(line.slice(line.lastIndexOf('"') + 2).split(',')[0]));
+        expect(worked.reduce((a, b) => a + b, 0)).toBe(31 * 425 - 75 + 30);
+        expect(lines.slice(32, 34)).toEqual(['', expect.stringMatching(/^"Hours for Dec 1 to 31, 2026, pulled now\./)]);
+    });
+
     test('LEAVE-501 a .csv of the days, a cell that could be read as a formula kept as text (an apostrophe first)', () => {
         const odd = center({ teachers: [{ id: 't-ana', name: '=Ana, "the" Example', role: 'lead', active: true }] });
         const lines = hoursCsv(hoursFor(odd, WEEK), 'now').split('\r\n');
-        expect(lines[0]).toBe('Teacher,Date,Worked,Break,Usual,Beyond usual,As needed,Break lost');
-        expect(lines[1]).toBe('"\'=Ana, ""the"" Example","Mon, Dec 7, 2026",7.5,0.5,7.5,0,0,');
+        expect(lines[0]).toBe('Teacher,Date,Worked (minutes),Break (minutes),Usual (minutes),Beyond usual (minutes),As needed (minutes),Break lost');
+        expect(lines[1]).toBe('"\'=Ana, ""the"" Example","Mon, Dec 7, 2026",450,30,450,0,0,');
         const tab = center({ teachers: [{ id: 't-ana', name: '\t=1+1', role: 'lead', active: true }] });
         expect(hoursCsv(hoursFor(tab, WEEK), 'now').split('\r\n')[1].startsWith("'\t=1+1,")).toBe(true);
         expect(lines.at(-1)).toMatch(/^"?Hours for Dec 7 to 13, 2026, pulled now\./);

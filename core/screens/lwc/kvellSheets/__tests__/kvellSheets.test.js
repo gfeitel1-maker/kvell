@@ -330,6 +330,17 @@ describe('IMPORT-4 the template workbook is written by Kvell itself and reads ba
         expect(utf8Decode(await files.get('xl/styles.xml')())).toContain('numFmtId="18"');
     });
 
+    test('LEAVE-501 a length of time is written exact to the minute, shown as hours and minutes past 24 hours', async () => {
+        const bytes = writeWorkbook([{ name: 'Totals', columns: [{ header: 'Worked' }], rows: [[{ minutes: 425 }], [{ minutes: 1900 }]] }]);
+        const files = readZip(bytes);
+        const sheet = utf8Decode(await files.get('xl/worksheets/sheet1.xml')());
+        expect(sheet).toContain(`<c r="A2" s="3"><v>${425 / 1440}</v></c>`);
+        expect(sheet).toContain(`<c r="A3" s="3"><v>${1900 / 1440}</v></c>`);
+        const styles = utf8Decode(await files.get('xl/styles.xml')());
+        expect(styles).toContain('<numFmt numFmtId="164" formatCode="[h]:mm"/>');
+        expect(styles).toMatch(/<cellXfs count="4">(<xf [^>]*\/>){3}<xf numFmtId="164"/);
+    });
+
     test('IMPORT-4 the same workbook is the same bytes every time, and names in any language survive', async () => {
         const one = writeZip([{ name: 'ü.txt', data: 'Ünïcödé 😀' }]);
         expect(writeZip([{ name: 'ü.txt', data: 'Ünïcödé 😀' }])).toEqual(one);

@@ -30,7 +30,7 @@
  *   an XML element's attributes (those a workbook's parts are read by named)
  * @typedef {{ attrs: Attrs, body: string | null }} XmlElement
  * @typedef {'date' | 'time' | 'datetime'} FormatKind
- * @typedef {string | number | { time: string } | null | undefined} WriteCell a cell to write
+ * @typedef {string | number | { time: string } | { minutes: number } | null | undefined} WriteCell a cell to write
  * @typedef {{ name: string, columns: { header: WriteCell, width?: number }[], rows: WriteCell[][] }} WriteSheet a sheet to write
  * @typedef {{ name: string, data: string | Uint8Array }} ZipFile
  */
@@ -811,8 +811,9 @@ export function sheetName(name) {
 
 /**
  * An .xlsx workbook: sheets [{ name, columns: [{ header, width }], rows: [[cell]] }], with the
- * header row in bold and kept in view. A cell is text, a number, or { time: "07:30" } (written as
- * Excel's own time, shown like 7:30 AM).
+ * header row in bold and kept in view. A cell is text, a number, { time: "07:30" } (written as
+ * Excel's own time, shown like 7:30 AM), or { minutes: 425 } (a length of time, exact to the minute,
+ * shown as hours and minutes like 7:05 and past 24 hours like 31:40, so a sum of them is exact too).
  * @param {readonly WriteSheet[]} sheets
  * @returns {Uint8Array}
  */
@@ -842,7 +843,7 @@ export function writeWorkbook(sheets) {
         },
         {
             name: 'xl/styles.xml',
-            data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="18" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>'
+            data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="[h]:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="18" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>'
         },
         ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))
     ];
@@ -859,6 +860,7 @@ function sheetXml(sheet) {
         const ref = `${columnName(c)}${r}`;
         if (value === null || value === undefined || value === '') return '';
         if (typeof value === 'number') return `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${value}</v></c>`;
+        if (typeof value === 'object' && 'minutes' in value) return `<c r="${ref}" s="3"><v>${value.minutes / 1440}</v></c>`;
         if (typeof value === 'object') {
             const [h, m] = value.time.split(':').map(Number);
             return `<c r="${ref}" s="2"><v>${(h * 60 + m) / 1440}</v></c>`;
