@@ -655,6 +655,12 @@ export default class KvellUsualRooms extends LightningElement {
     moveCard(event) {
         const drag = this.drag;
         if (!drag || event.pointerId !== drag.pointerId) return;
+        // A mouse moving with no button down was let go where the board never heard it (a menu or an alert took
+        // the release, a ctrl-click): the press ends there, nothing moved and nothing asked.
+        if (event.pointerType === 'mouse' && event.buttons === 0) {
+            this.endDrag();
+            return;
+        }
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_PX) return;
         event.preventDefault();
         if (!drag.moved) {

@@ -38,9 +38,9 @@ const column = (el, id) => $(el, `[data-column="${id}"]`);
 const names = (el, id) => [...column(el, id).querySelectorAll('.card-name')].map((b) => b.textContent);
 const cardIn = (el, id, name) => [...column(el, id).querySelectorAll('li.card')].find((c) => c.querySelector('.card-name').textContent === name);
 
-function pointer(type, target, { x, y, id = 1, kind = 'mouse' }) {
+function pointer(type, target, { x, y, id = 1, kind = 'mouse', buttons = type === 'pointerup' ? 0 : 1 }) {
     // As a browser's pointer events, composed: they reach the window, where a pressed card is followed (pressCard).
-    const event = new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+    const event = new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons });
     Object.assign(event, { pointerId: id, pointerType: kind });
     target.dispatchEvent(event);
 }
@@ -557,6 +557,23 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         (held ? card : name).click();
         await flush();
         expect([held, opened.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ teacherId: 't-ana' }]]);
+    });
+
+    test('ROOMS-702 a mouse moving with no button down ends a press whose release the board never heard: no copy left, no move asked', async () => {
+        const el = render();
+        await flush();
+        layOut(el);
+        const ana = () => cardIn(el, 'r-tod', 'Ana Example');
+        pointer('pointerdown', ana(), { x: 250, y: 200 });
+        pointer('pointermove', ana(), { x: 450, y: 300 });
+        await flush();
+        expect(all(el, '.card_ghost').length).toBe(1);
+        // The release went elsewhere (a menu took it); the next move has no button down.
+        pointer('pointermove', document.body, { x: 460, y: 310, buttons: 0 });
+        await flush();
+        pointer('pointerup', document.body, { x: 460, y: 310 });
+        await flush();
+        expect([$(el, '.card_ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
     });
 
     test('ROOMS-702 a press that leaves its card at once and is let go elsewhere ends there: no copy left following the pointer, no move asked', async () => {
