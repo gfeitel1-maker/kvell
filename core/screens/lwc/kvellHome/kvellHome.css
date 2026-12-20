@@ -2,8 +2,8 @@
 
 /*
  * This week, the short start place (D207, D214): pictures and numbers in one column beside the list of
- * screens: the counts and who is out this week, the week's days, right under them the chosen day's rooms
- * short (D236), the time-off requests waiting, then the chosen day's plan in a quiet row.
+ * screens: the week's days, right under them the chosen day's rooms short (D236), the counts and who is
+ * out this week, the time-off requests waiting, then the chosen day's plan in a quiet row.
  */
 .home {
     display: grid;

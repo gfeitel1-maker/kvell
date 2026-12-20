@@ -35,17 +35,17 @@ afterEach(() => {
 });
 
 describe('This week, the short start place (D207, D214)', () => {
-    test('SHOW-630 SHOW-110 D236 pictures and numbers in order, the counts first, the rooms short right under the days, no item\'s actions and no pop-up as it opens', () => {
+    test('SHOW-630 SHOW-110 D236 pictures and numbers in order, the rooms short right under the days, then the counts, no item\'s actions and no pop-up as it opens', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY }] }));
         const parts = [...el.shadowRoot.querySelector('.home').children].map((c) => c.dataset.panel ?? c.className.split(' ').find((k) => ['tiles', 'today-note', 'head'].includes(k)));
-        expect(parts).toEqual(['tiles', 'week', 'rooms', 'requests', 'plan']);
+        expect(parts).toEqual(['week', 'rooms', 'tiles', 'requests', 'plan']);
         // No rows of items, no item's actions, no pop-up as it opens.
         expect([el.shadowRoot.querySelectorAll('[data-group], [data-action="assign"]').length, panel(el, 'person')]).toEqual([0, null]);
         expect([...el.shadowRoot.querySelectorAll('.kv-row')].every((r) => panel(el, 'requests').contains(r))).toBe(true);
         expect(el.shadowRoot.querySelector('[data-panel="coming-up"], [data-panel="glance"], [data-panel="chosen"]')).toBeNull();
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
-        // The frame's top bar heads the page (D218, SHOW-740): no heading of its own, the counts first.
-        expect([el.shadowRoot.querySelector('slot'), el.shadowRoot.querySelector('.home').firstElementChild.className]).toEqual([null, 'tiles']);
+        // The frame's top bar heads the page (D218, SHOW-740): no heading of its own, the week first.
+        expect([el.shadowRoot.querySelector('slot'), el.shadowRoot.querySelector('.home').firstElementChild.dataset.panel]).toEqual([null, 'week']);
         // Before its records, nothing is drawn.
         const empty = createElement('c-kvell-home', { is: KvellHome });
         document.body.appendChild(empty);
@@ -394,7 +394,7 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(planText(el.data, TUESDAY, 'all').subject).toBe('Daily plan · Tue, Dec 8');
     });
 
-    test('SHOW-637 SHOW-71 on a phone the same start place, stacked: two tiles across, the days one under another, the rooms short wrapping, everything a thumb\'s size', () => {
+    test('SHOW-637 SHOW-71 on a phone the same start place, stacked: the days one under another, the rooms short wrapping, two tiles across, everything a thumb\'s size', () => {
         const el = mount('c-kvell-home', KvellHome, { data: smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), today: MONDAY, phone: true });
         expect([el.shadowRoot.querySelector('.home').className, rooms(el).length, marks(el).length, days(el).length]).toEqual(['home kv-enter home_phone', 1, 1, 5]);
         const sheet = css('kvellHome/kvellHome.css');

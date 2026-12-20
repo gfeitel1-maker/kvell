@@ -28,12 +28,13 @@ export const openApp = {
 /**
  * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
  * numbers, its work done in the pop-ups over it. Under the frame's top bar (D218), which holds its week's dates,
- * in this order (D236): the three counts for the chosen day with arrows to where each is dealt with (SHOW-634)
- * and who is out this week as square marks with initials, a link away from Time off (SHOW-632); the school
- * week, a day for each day the center opens, each with its rooms short and who is out, one of them chosen
- * (SHOW-641: today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before
- * and after; right under the days, one row of the rooms short on the chosen day, each by its name in the
- * board's under mark (SHOW-631), a room chosen opening its pop-up over This week (SHOW-70); the time-off
+ * in this order: the school week, a day for each day the center opens, each with its rooms short and who
+ * is out, one of them chosen (SHOW-641: today, or the next open day when today is closed, SHOW-640), with
+ * arrows to the weeks before and after; right under the days (D236), one row of the rooms short on the
+ * chosen day, each by its name in the board's under mark (SHOW-631), a room chosen opening its pop-up over
+ * This week (SHOW-70); the three counts for the chosen day with arrows to where each is dealt with
+ * (SHOW-634) and who is out this week as square marks with initials, a link away from Time off (SHOW-632),
+ * kept as one block while their new shape waits on Greg; the time-off
  * requests waiting (SHOW-643); then the chosen day's plan in one quiet row (SHOW-644). A mark chosen opens
  * that person's pop-up (SHOW-633), with their week a link away and, for someone out a whole day, who is in
  * their place or could be (SHOW-161). Everything shown is worked out by the round-up
