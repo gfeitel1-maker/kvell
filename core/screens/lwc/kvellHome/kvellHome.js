@@ -337,7 +337,8 @@ export default class KvellHome extends LightningElement {
      */
     get sheetList() {
         const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        return /** @type {any} */ (root.querySelector('[data-panel="sheet"] c-kvell-to-send, [data-panel="sheet"] c-kvell-leave'));
+        // The element is the child component's host, which carries its @api members (the casts).
+        return /** @type {{ barAction?: (key: string) => void, hasOpen?: boolean, putAwayOpen?: () => void } | null} */ (/** @type {unknown} */ (root.querySelector('[data-panel="sheet"] c-kvell-to-send, [data-panel="sheet"] c-kvell-leave')));
     }
 
     /** @param {{ currentTarget: { dataset: { key: string } } }} event one of those actions (data-key) */

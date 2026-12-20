@@ -345,13 +345,17 @@
     justify-self: stretch;
 }
 
-/* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body. */
+/* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body,
+   down to the pop-up's foot on a phone, its screen's own padding its only margin (as on that screen, so a phone's
+   width holds the same tabs). */
 .popup_list {
     max-width: calc(48 * var(--kv-space-5));
 }
 
 .popup-list {
+    flex: 1 1 auto;
     justify-items: stretch;
+    padding: 0;
     background: var(--kv-grey);
 }
 
