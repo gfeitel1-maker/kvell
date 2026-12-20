@@ -162,7 +162,7 @@ describe('setup', () => {
         await flush();
         const tabs = () => tabsOf.get(el);
         expect(tabs().map((t) => [t.key, t.label, t.short ?? null])).toEqual([
-            ['center', 'The center', null],
+            ['center', 'Your Center', null],
             ['words', 'Words', null],
             ['reasons', 'Absence reasons', 'Reasons'],
             ['special', 'Special days', null],
@@ -174,8 +174,8 @@ describe('setup', () => {
             ['history', 'History', null]
         ]);
         expect(tabs().map((t) => t.current)).toEqual(['true', null, null, null, null, null, null, null, null]);
-        expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
-        expect($(el, '.form h2').textContent).toBe('The center');
+        expect($(el, '.form').getAttribute('aria-label')).toBe('Your Center');
+        expect($(el, '.form h2').textContent).toBe('Your Center');
         await open(el, 'special');
         expect(tabs().filter((t) => t.current).map((t) => t.key)).toEqual(['special']);
         expect($(el, '.form h2').textContent).toBe('Special days');
@@ -201,7 +201,7 @@ describe('setup', () => {
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
         await flush();
-        expect(tabsOf.get(el).map((t) => t.label)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'New school year', 'Back up or move', 'History']);
+        expect(tabsOf.get(el).map((t) => t.label)).toEqual(['Your Center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet', 'New school year', 'Back up or move', 'History']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map(pressed)).toEqual([true, true, true, true, true, false, false]);
@@ -377,20 +377,63 @@ describe('setup', () => {
         el.locations = [{ id: 'ctr', name: 'Example Center' }, { id: 'ctr2', name: 'Another Example' }];
         await flush();
         const inputs = $$(el, '.words input');
-        const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests'].includes(k));
-        expect(Object.keys(DEFAULT_WORDS)).toEqual(expect.arrayContaining(['reasons', 'timeOff', 'request', 'requests']));
+        // D265: the center's word for itself comes first; no screen says more than one center, so its plural isn't offered.
+        const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests', 'centers'].includes(k));
+        expect(Object.keys(DEFAULT_WORDS)).toEqual(expect.arrayContaining(['reasons', 'timeOff', 'request', 'requests', 'centers']));
         expect(shown).toContain('reasons');
+        expect(shown[0]).toBe('center');
         expect(shown.slice(-4)).toEqual(['message', 'messages', 'location', 'locations']);
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
         // No placeholder that could pass for a typed word (U17): Kvell's word is its label, and only a word that needs it has a hint under it.
         expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));
-        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label')?.textContent ?? null).slice(0, 3)).toEqual([null, 'More than one', null]);
-        expect(inputs.slice(0, 3).map((i) => Boolean(i.getAttribute('aria-describedby')?.includes('-hint')))).toEqual([false, true, false]);
-        expect(inputs.slice(0, 2).map((i) => [i.closest('.kv-field').querySelector('label').textContent, i.value])).toEqual([['Room', 'classroom'], ['Rooms', 'classrooms']]);
+        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label')?.textContent ?? null).slice(0, 4)).toEqual(['What Kvell calls your whole organization, as in "the center is closed"', null, 'More than one', null]);
+        expect(inputs.slice(1, 4).map((i) => Boolean(i.getAttribute('aria-describedby')?.includes('-hint')))).toEqual([false, true, false]);
+        expect(inputs.slice(0, 3).map((i) => [i.closest('.kv-field').querySelector('label').textContent, i.value])).toEqual([['Center', ''], ['Room', 'classroom'], ['Rooms', 'classrooms']]);
         await type($(el, '[data-key="teacher"]'), ' educator ');
         await type($(el, '[data-key="lead"]'), 'lead');
         await click(el, '[data-save="words"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: { room: 'classroom', rooms: 'classrooms', teacher: 'educator', message: 'note' } } }]);
+    });
+
+    test('SETUP-191 the center\'s own word for itself names its tab, its words, its hints and its errors; saved as one of its words', async () => {
+        const data = center();
+        data.words = { center: 'co-op' };
+        const el = render(data);
+        const sent = tokenedSaves(el, TOKEN);
+        await flush();
+        // D266: the tab is "Your Center", capitalised, in the center's word.
+        expect(tabsOf.get(el)[0]).toEqual(expect.objectContaining({ key: 'center', label: 'Your Co-op' }));
+        expect($(el, '.form h2').textContent).toBe('Your Co-op');
+        await type(field(el, 'name'), '');
+        await click(el, '[data-save="center"]');
+        expect(errors(el)).toContain('Give the co-op a name.');
+        await open(el, 'words');
+        expect($(el, '.intro').textContent).toBe("Use your co-op's own words.");
+        expect($(el, '[data-key="center"]').value).toBe('co-op');
+        await type($(el, '[data-key="center"]'), 'collaborative');
+        await click(el, '[data-save="words"]');
+        expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: { center: 'collaborative' } } });
+    });
+
+    test('SETUP-191 the tab capitalises every word of the center\'s word, as every tab is; a hyphenated word keeps its own', async () => {
+        const data = center();
+        data.words = { center: 'early learning collaborative' };
+        const el = render(data);
+        await flush();
+        expect(tabsOf.get(el)[0].label).toBe('Your Early Learning Collaborative');
+        data.words = { center: 'co-op' };
+        resetPage();
+        const other = render(data);
+        await flush();
+        expect(tabsOf.get(other)[0].label).toBe('Your Co-op');
+    });
+
+    test('SETUP-191 before the center is saved, words wait for it in its own word', async () => {
+        const el = render({ rooms: [], words: { center: 'co-op' } });
+        await open(el, 'words');
+        await type($(el, '[data-key="room"]'), 'class');
+        await leave($(el, '[data-key="room"]'));
+        expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the co-op's details first."]);
     });
 
     test('SETUP-3 SHOW-134 Use Kvell\'s words asks first, then saves Kvell\'s words as one change that Undo takes back; a word too long is refused', async () => {
@@ -2183,7 +2226,7 @@ describe('FILE-9 Setup opened at a section', () => {
         Object.assign(other, { today: MONDAY, data: center(), startSection: 'nowhere' });
         document.body.appendChild(other);
         await flush();
-        expect(other.shadowRoot.querySelector('.form h2').textContent).toBe('The center');
+        expect(other.shadowRoot.querySelector('.form h2').textContent).toBe('Your Center');
     });
 
     test('FILE-9 before there is a center, Back up or move only opens a Kvell file', async () => {

@@ -214,7 +214,7 @@ export function checkRoom(draft, words, center = {}) {
         else if (!blank(draft.napStart) && /** @type {string} */ (draft.napEnd) <= /** @type {string} */ (draft.napStart)) errors.napEnd = `${nap} end must be after ${word('nap', words)} start.`;
     }
     const hours = 'openTime' in draft || 'closeTime' in draft;
-    if (hours) Object.assign(errors, hoursErrors(draft, center));
+    if (hours) Object.assign(errors, hoursErrors(draft, center, words));
     if (Object.keys(errors).length) return { errors, record: null };
     // No errors, so the name is there and the child count is read; a blank display order stays null.
     /** @type {Omit<Room, 'id'> & { id?: Id }} */
@@ -237,9 +237,10 @@ export function checkRoom(draft, words, center = {}) {
  * opening), a blank one standing for the center's, so a room closing before the center opens is refused.
  * @param {RoomDraft} draft
  * @param {Center} center
+ * @param {CenterWords} [words]
  * @returns {Errors}
  */
-function hoursErrors(draft, center) {
+function hoursErrors(draft, center, words) {
     /** @type {Errors} */
     const errors = {};
     // As const, so each key is one of RoomDraft's own fields.
@@ -254,7 +255,7 @@ function hoursErrors(draft, center) {
     if (open && close && checkTimes(open, close)) {
         errors.closeTime = draft.openTime && draft.closeTime
             ? 'Closing must be after opening.'
-            : `Closing must be after opening: the center's ${draft.openTime ? 'closing' : 'opening'} time is ${clock(draft.openTime ? close : open)}.`;
+            : `Closing must be after opening: the ${word('center', words)}'s ${draft.openTime ? 'closing' : 'opening'} time is ${clock(draft.openTime ? close : open)}.`;
     }
     return errors;
 }

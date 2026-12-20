@@ -21,15 +21,16 @@ afterEach(() => {
     clearPage();
 });
 
-describe('PRINT-1 the board\'s choices on paper', () => {
-    test('PRINT-1 what the bar has chosen is one plain line, left off the screen; it follows the choice', async () => {
+describe('PRINT-1 Rooms\' choices on paper', () => {
+    test('PRINT-1 what the top bar\'s Day and Age group have chosen is one plain line over the board; it follows the choice', async () => {
         const el = render();
         await flush();
         const line = $(el, '[data-print-filters]');
-        expect(line.textContent).toMatch(/^Every day( · All .+)?$/);
-        $(el, '.board-days button:nth-child(4)').click();
+        expect(line.textContent).toMatch(/^Every day · All .+$/);
+        el.day = 3;
+        el.ageGroup = smallCenter().ageGroups[0].id;
         await flush();
-        expect(line.textContent).toMatch(/^Wednesday( · All .+)?$/);
+        expect(line.textContent).toBe(`Wednesday · ${smallCenter().ageGroups[0].name}`);
     });
 });
 

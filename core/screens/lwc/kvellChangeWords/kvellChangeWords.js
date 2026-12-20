@@ -166,7 +166,7 @@ export function recordName(part, data) {
             // R44: "Ana Example in Staff meeting".
             return `${teacher} in ${r.name?.trim() || aWord('meeting', words)}`;
         case 'center':
-            return "the center's settings";
+            return `the ${word('center', words)}'s settings`;
         case 'messageTemplate':
             if (r.kind === 'own') return r.name?.trim() || `the ${readyMade(words, false)}`;
             return `Kvell's wording for ${wordingName(r.kind, words)}`;
@@ -233,7 +233,7 @@ function partLabel(part, data) {
                 // The first setup's own mark (STARTED) is never one an admin made: not said.
                 const added = record.setupDone.filter((k) => !was.includes(k) && k !== 'started');
                 /** @type {Record<string, string>} */
-                const names = { center: 'the center', ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
+                const names = { center: `the ${word('center', words)}`, ageGroups: word('ageGroups', words), rooms: word('rooms', words), teachers: `${word('teachers', words)} and their week` };
                 if (added.length && ['center', 'ageGroups', 'rooms', 'teachers'].every((k) => (record.setupDone ?? []).includes(k))) return 'Finished setting up Kvell';
                 if (added.length) return `Marked ${added.map((k) => names[k] ?? k).join(' and ')} done in setting up Kvell`;
             }
@@ -262,7 +262,7 @@ function partLabel(part, data) {
             if ((record.payPeriod !== undefined && record.payPeriod !== (c?.payPeriod ?? 'weekly')) || (record.payPeriodFrom !== undefined && record.payPeriodFrom !== (c?.payPeriodFrom ?? null))) {
                 return 'Changed the pay period for hours for payroll';
             }
-            return "Changed the center's settings";
+            return `Changed the ${word('center', words)}'s settings`;
         }
         case 'override': {
             // ACT-60, ACT-61: "Marked Infants 3 fine on Tuesday, December 8, 9:00 AM to 10:15 AM: fewer children".

@@ -1,28 +1,7 @@
 <template>
-    <section lwc:if={hasData} class="kv-card kv-surface board-card" aria-labelledby="board-title" onkeydown={boardKey}>
-        <div class="kv-list-head board-head">
-            <h2 class="kv-title board-title" id="board-title" tabindex="-1">{title}</h2>
-            <!-- ROOMS-703, ROOMS-717, ROOMS-718 (D215, D238): one bar of choices, day marks filled when chosen: the days the counts are on, then the age groups shown. Each row is one choice (a radio group): the arrow keys move along it, Tab leaves it. -->
-            <div class="board-filters">
-                <div class="board-filter">
-                    <span class="kv-label board-filter-label" id="counts-on">Counts on</span>
-                    <div class={countsOnClass} role="radiogroup" aria-labelledby="counts-on" onkeydown={moveChoice}>
-                        <template for:each={dayChoices} for:item="d">
-                            <button key={d.key} type="button" role="radio" class={d.className} data-value={d.value} aria-checked={d.checked} tabindex={d.tabIndex} aria-label={d.label} onclick={chooseDay}>{d.short}</button>
-                        </template>
-                    </div>
-                </div>
-                <div lwc:if={hasAgeGroups} class="board-filter board-filter_groups">
-                    <span class="kv-label board-filter-label" id="age-groups">{ageGroupsLabel}</span>
-                    <div class="board-groups board-choices" role="radiogroup" aria-labelledby="age-groups" onkeydown={moveChoice}>
-                        <template for:each={ageGroupChoices} for:item="g">
-                            <button key={g.key} type="button" role="radio" class={g.className} data-value={g.value} aria-checked={g.checked} tabindex={g.tabIndex} aria-label={g.label} onclick={chooseAgeGroup}>{g.short}</button>
-                        </template>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <!-- PRINT-1 (D248): on paper, what the bar above has chosen, as one plain line. -->
+    <!-- D260: no title line; the board's Day and Age group are in the top bar (kvellRooms, ROOMS-717, ROOMS-718). -->
+    <section lwc:if={hasData} class="kv-card kv-surface board-card" onkeydown={boardKey}>
+        <!-- PRINT-1 (D248): on paper, what the top bar's Day and Age group have chosen, as one plain line. -->
         <p class="kv-label print-filters" data-print-filters>{printFilters}</p>
         <p class="kv-status kv-label board-status" role="status">{status}</p>
         <!-- ROOMS-718: a search match the age group chosen hides, said where it is. -->
@@ -64,7 +43,7 @@
 
         <p class="move-line kv-label" aria-live="polite">{moveLineText}</p>
 
-        <div class="board" role="group" aria-label={boardLabel}>
+        <div class="board kv-focus" role="group" aria-label={boardLabel} tabindex="-1">
             <div class="lanes">
                 <!-- ROOMS-700: Not placed first, always in view while the rooms scroll under it. -->
                 <div class={notPlaced.className} data-column="" role="group" aria-label={notPlacedLabel}>

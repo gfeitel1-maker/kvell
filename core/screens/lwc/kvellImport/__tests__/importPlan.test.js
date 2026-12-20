@@ -951,7 +951,7 @@ describe('IMPORT-37 how a row repeats, and availability (D154, D163)', () => {
         const weekly = plan({ 'Usual week': [WEEKS, ['Ana Example', 'Mon', 'Room', 'Toddlers', '08:00', '12:00', '', '', '1']] }, { data: data() });
         expect(blocks(weekly)).toEqual([]);
         expect(texts(section(weekly, 'usualWeek').problems)).toEqual([
-            'Row 2: Weeks ("1") are read only when schedules repeat over several weeks. Choose how many in Setup, The center, then import again. The row was left out.'
+            'Row 2: Weeks ("1") are read only when schedules repeat over several weeks. Choose how many in Setup, Your Center, then import again. The row was left out.'
         ]);
     });
 

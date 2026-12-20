@@ -7,6 +7,9 @@
  * @typedef {Readonly<Record<string, unknown>> | null | undefined} CenterWords the center's renamed words; anything not a string is not a word
  */
 export const DEFAULT_WORDS = Object.freeze({
+    // D265: what Kvell calls the whole place itself (a co-op, a collaborative), never its name.
+    center: 'center',
+    centers: 'centers',
     room: 'room',
     rooms: 'rooms',
     ageGroup: 'age group',
@@ -53,6 +56,7 @@ export const DEFAULT_WORDS = Object.freeze({
 // Each term with a plural of its own among Kvell's words: singular key to plural key.
 /** @type {Readonly<Record<string, string | undefined>>} */
 const PLURAL_KEYS = Object.freeze({
+    center: 'centers',
     room: 'rooms',
     ageGroup: 'ageGroups',
     teacher: 'teachers',

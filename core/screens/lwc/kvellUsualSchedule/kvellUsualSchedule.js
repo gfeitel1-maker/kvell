@@ -463,13 +463,13 @@ function moveRefusal(data, b, to, copy, today) {
     if (errors.weekday) return { field: 'weekday', text: errors.weekday };
     if (errors.times) return { field: 'times', text: errors.times };
     const day = Number(to.weekday);
-    if (!openWeekdays(data?.center).includes(day)) return { field: 'weekday', text: `The center is closed on ${DAY_NAMES[day]}.` };
+    if (!openWeekdays(data?.center).includes(day)) return { field: 'weekday', text: `The ${word('center', words)} is closed on ${DAY_NAMES[day]}.` };
     const start = toMinutes(to.start);
     const end = toMinutes(to.end);
     const { openTime, closeTime } = data?.center ?? {};
     // checkTimes has just read both as times (the casts).
     if (!checkTimes(openTime, closeTime) && (start < toMinutes(/** @type {TimeText} */ (openTime)) || end > toMinutes(/** @type {TimeText} */ (closeTime)))) {
-        return { field: 'times', text: `That's outside the center's hours, ${spoken(openTime, closeTime)}.` };
+        return { field: 'times', text: `That's outside the ${word('center', words)}'s hours, ${spoken(openTime, closeTime)}.` };
     }
     // Another of the same layer at those times on a date both fall on (R36: a block on chosen dates only clashes on the dates it shares).
     const moved = { ...b, weekday: day, effectiveFrom: b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today };

@@ -178,7 +178,7 @@ export const PRINTS = [
 
 // PRINT-1, PRINT-8: on paper nothing that only works on a screen shows (the page's own header over Kvell included), and
 // nothing is cut off at the paper's edge, the page's or a box's that scrolls sideways on screen.
-export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .board-filters, .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > .bar';
+export const PRINT_CLEAN = `const screenOnly = 'c-kvell-nav, .toolbar, .view-bar, .screen-head, .saved-line, c-kvell-search, input[type=search], .kv-button, .kv-tabs, [role=tablist], [role=radiogroup], .filter-row, .kv-popover, .kv-screen-only, .kv-link_back, .kv-side-actions, [aria-modal=true], body > .bar';
     const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
     const shown = [...document.querySelectorAll('body > .bar'), ...deep(document, screenOnly)].filter(seen);
     if (shown.length) throw new Error('PRINT-1: on paper, ' + [...new Set(shown.map((e) => (e.className || e.tagName.toLowerCase()) + ' "' + e.textContent.trim().slice(0, 30) + '"'))].join('; '));

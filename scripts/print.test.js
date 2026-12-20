@@ -60,9 +60,9 @@ describe('PRINT-1 nothing that only works on a screen prints', () => {
         }
     });
 
-    test('PRINT-1 the usual rooms\' bar of choices and History\'s chips are left off, what they chose printed as one line', () => {
-        const board = printRules(lwc('kvellUsualRooms'));
-        expect([ruleFor(board, '.board-filters'), ruleFor(board, '.print-filters')]).toEqual([expect.stringMatching(/display: none;/), expect.stringMatching(/display: block;/)]);
+    test('PRINT-1 Rooms\' and History\'s choices are left off, what they chose printed as one line', () => {
+        // Rooms' Day and Age group are in the top bar, which the frame leaves off (D260); the board prints the line.
+        expect(ruleFor(printRules(lwc('kvellUsualRooms')), '.print-filters')).toMatch(/display: block;/);
         const history = printRules(lwc('kvellHistory'));
         expect([ruleFor(history, '.filter-row'), ruleFor(history, '.print-filter')]).toEqual([expect.stringMatching(/display: none;/), expect.stringMatching(/display: block;/)]);
     });
