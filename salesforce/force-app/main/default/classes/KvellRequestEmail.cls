@@ -64,7 +64,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String SHARED_ADDRESS = 'Mail came to an address two locations share as their Kvell address. Dropped; give each its own.';
 
     /** ACCESS-50: a dropped email, for the support log. */
-    public class Dropped extends Exception {}
+    public class DroppedException extends Exception {}
 
     /** LEAVE-82: what every sender who isn't an admin is told, once a location takes teachers' mail. */
     @TestVisible
@@ -86,7 +86,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         Id here = holders.size() == 1 ? holders[0] : null;
         String dropped = holders.isEmpty() ? UNKNOWN_ADDRESS : holders.size() > 1 ? SHARED_ADDRESS : null;
         if (dropped != null) {
-            KvellAnswers.supportCode('Kvell email address', new Dropped(dropped));
+            KvellAnswers.supportCode('Kvell email address', new DroppedException(dropped));
             result.success = true;
             return result;
         }
@@ -144,7 +144,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             return;
         }
         String who = String.isBlank(sender) ? '(none given)' : KvellText.clip(sender.trim(), 254);
-        KvellAnswers.supportCode(SUSPICIOUS_WHERE, new Dropped(SUSPICIOUS + who));
+        KvellAnswers.supportCode(SUSPICIOUS_WHERE, new DroppedException(SUSPICIOUS + who));
     }
 
     /**

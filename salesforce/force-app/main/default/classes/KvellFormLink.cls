@@ -22,7 +22,7 @@ public with sharing class KvellFormLink {
     private static Boolean failForTest = false;
 
     /** What the support log keeps of a failed replacing: its kind alone, never Salesforce's words, which may hold the key. */
-    public class NotReplaced extends Exception {}
+    public class NotReplacedException extends Exception {}
 
     /** FORM-26: the location's form link, as it is now. */
     @AuraEnabled
@@ -53,7 +53,7 @@ public with sharing class KvellFormLink {
             ), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(before);
-            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, new NotReplaced('Saving the teacher form link failed: ' + e.getTypeName())) + '.');
+            throw KvellAnswers.refusal('The form link wasn\'t replaced. Please try again. For support: ' + KvellAnswers.supportCode(REPLACED, new NotReplacedException('Saving the teacher form link failed: ' + e.getTypeName())) + '.');
         }
         return answer(here);
     }
