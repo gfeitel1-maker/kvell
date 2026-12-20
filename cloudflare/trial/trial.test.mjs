@@ -34,6 +34,8 @@ test('CLOUD-580 the trial site asks for nothing but its own files, and the brows
     assert.deepEqual(code.replace(/\/\*\*? @type \{[^}]*\}\s*\*\//g, '').split('\n').filter((line) => line.includes('import(') && !/^\s*(\*|\/\/|\/\*)/.test(line)), []);
     // Messages go nowhere: the preview's sending marks them in the page (MSG-12), never through the door's own email.
     assert.match(code, /deliver: sendInPreview/);
+    // ...and read as Salesforce's result does, with no note that it is a preview (D228).
+    assert.match(code, /function sendInPreview[\s\S]*?return \{\s*status: 'Sent',\s*result: 'Sent by email\.'\s*\};\s*\}/);
     for (const p of policies) {
         assert.deepEqual(p['default-src'], ["'self'"]);
         assert.deepEqual(p['connect-src'], ["'self'"]);
@@ -56,7 +58,7 @@ test('CLOUD-581 the trial site keeps nothing: no storage in the browser, and no 
 });
 
 test('CLOUD-582 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
-    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'sendRequest = (']) {
+    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "createElement('c-kvell-time-off-form'", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'really sent', 'sendRequest = (']) {
         assert.ok(!code.includes(tool), tool);
     }
     // What stays: the picker of example centers.
