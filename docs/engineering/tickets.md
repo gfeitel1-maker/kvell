@@ -272,3 +272,31 @@ Written as each phase starts:
   weeks field trims a few unusual space characters differently from the rest of the engine (Q12); no
   real record is known to hold one, and changing it would change answers.
 
+## Phase 6. Large modules split where it helps
+
+### T9. The day planner in four parts
+
+- **Issue:** `core/engine/rules/src/plan.rs` had grown to about 3,200 lines holding every step of
+  planning a day, from reading the records to writing the answer.
+- **Why it matters:** a newcomer (person or AI tool) looking for where, say, a special day narrows the
+  hours had to search one long file; a change to one step showed up as a change to "the planner".
+- **Decision:** split by responsibility, moving code without changing it: `plan/mod.rs` (the day's types,
+  `analyse`, the problem list, the next open day), `plan/prepare.rs` (reading, checking and narrowing the
+  records to the date: usual blocks, one-day changes, new hours, meetings, special days, special
+  programs), `plan/times.rs` (a teacher's hours, the stretches they can be placed in, how an absence
+  counts), `plan/locate.rs` (where each teacher is, slot by slot, and the problems about it) and
+  `plan/judge.rs` (each room and special program judged against its need, and the answer written).
+  Functions keep their names; ones the other parts call are now visible inside the crate only. The
+  screens the review named (the teacher card, setup, school year, import plan, leave) are not split here:
+  each is a screen with its own tests and a split there changes how its state flows, so each would be its
+  own change with a browser check, and none is blocking work now.
+- **Files:** `core/engine/rules/src/plan.rs` → `plan/mod.rs`, `prepare.rs`, `times.rs`, `locate.rs`,
+  `judge.rs`; a comment in `kvellTeacherWeek.js`; a note in `rust-audit.md`; the rebuilt
+  `kvellRules.resource`.
+- **Tests added:** none; it moves code only.
+- **Regression results:** `cargo fmt`, `clippy` and `test` pass; the random comparison finds no difference
+  on 3,000 centers; the case files pass (807).
+- **Performance effect:** none; the WebAssembly is the same size as before T7's enum (440,958 bytes).
+- **Remaining risks:** none known beyond those of any move; `git log --follow` keeps `mod.rs`'s history,
+  and the other four files' history is in `plan.rs` before this change.
+

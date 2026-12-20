@@ -1362,7 +1362,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         // that day, their time there is still drawn (TEACH-55).
         const status = dayStatus(plan);
         if (status === 'closed' || (status === 'programsOnly' && !mine?.segments.length)) return { ...day, state: 'closed' };
-        // The plan has every teacher in the records (plan.rs), so this one, found above (the casts, here and
+        // The plan has every teacher in the records (core/engine/rules/src/plan), so this one, found above (the casts, here and
         // below); with none of their stretches that day, it returned above.
         if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: /** @type {PlannedTeacher} */ (mine).segments, problems: [] };
         // The texts kept are those Boolean finds, never null (the cast).
