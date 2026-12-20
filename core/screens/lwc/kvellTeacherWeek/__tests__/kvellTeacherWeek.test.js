@@ -68,6 +68,19 @@ describe('one teacher\'s week', () => {
         expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 14 to 18, 2026', false]);
     });
 
+    test('TEACH-663 SHOW-741 D214 on a midweek holiday (a closed Wednesday), the week holding it shows, and away from it the Today button names Thursday', async () => {
+        const data = smallCenter();
+        data.center = { ...data.center, specialDays: [{ id: 'hol', date: WEDNESDAY, label: 'Staff day', closed: true }] };
+        const el = render(data, 't-ana', WEDNESDAY);
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', false]);
+        el.barAction('next');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away, el.barSaid.dates.today]).toEqual(['Dec 14 to 18, 2026', true, 'Back to Thu, Dec 10']);
+        el.barAction('today');
+        await flush();
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Dec 7 to 11, 2026', false]);
+    });
+
     test('TEACH-13 D214 a center open on Saturdays: on a Saturday the week holding it stays, the Today button back to today\'s week', () => {
         const SATURDAY = '2026-12-12';
         const data = smallCenter();
