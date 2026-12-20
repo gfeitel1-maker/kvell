@@ -87,3 +87,9 @@ A message that can't go by email can always be copied and marked as sent.
 Kvell is free to read, fork and use for noncommercial purposes under the
 [PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it or using it commercially needs
 the copyright holder's permission.
+
+One file is under a different licence: `skills/deliver/set-up-security/by-hand-requirements.json`
+holds requirement texts copied, with credit, from [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS);
+its API entries hold only an ID and a short Kvell note describing each prevention item of the
+[OWASP API Security Top 10 2023](https://owasp.org/API-Security/). It is under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not PolyForm.
