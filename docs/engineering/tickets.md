@@ -202,6 +202,27 @@ Written as each phase starts:
   comparison's job (`core/engine/compare`). Lost breaks got their invariants with T4 (D230): lost
   only with its minutes and what took it, never on a plain day.
 
+### T6. The benchmark on every pull request, with a guard that works on any machine
+
+- **Issue:** the benchmark ran only by hand on the development Mac, so a change that brought back the
+  slowness T8 fixed would pass every check.
+- **Why it matters:** the admin team feels slowness on the Hours and shift-switch screens; it should be
+  caught before it merges, not after a center complains.
+- **Decision:** GitHub runs `npm run -s bench` on every pull request and every push to main. Raw times differ between machines,
+  so none is compared with a fixed number. Each run times two yardsticks in the same process, by turns
+  with the call they measure, five times each (every day of the period planned, one usual day), and fails when a pay period's hours take more than 1.4 times
+  the days planned, or everyone's usual hours more than 10 times one usual day, on the medium or large
+  center. The small center is left out: its times are too short to compare.
+- **Files:** `scripts/engineering/bench.js`, `.github/workflows/ci.yml`, `benchmarks.md`.
+- **Tests added:** the two ratio checks inside the benchmark.
+- **Regression results:** with T8, three runs on the development Mac (Node 26; GitHub uses 22) gave 0.76 to 0.82 for hours and 1.13
+  to 1.21 for usual hours, all passing. Run against the engine before T8, the same benchmark fails:
+  hours 1.9, usual hours 39 to 60.
+- **Performance effect:** none on Kvell; about 5 seconds more on GitHub.
+- **Remaining risks:** a slowness that grows the yardsticks as much as the call (one inside planning a
+  day itself) is not caught by these ratios; the times are in the log to compare by eye. GitHub's
+  first runs will show whether its machines keep the ratios as steady as this Mac does.
+
 ## Phase 5. Faster calculations
 
 ### T8a. Everyone's usual hours from one question
