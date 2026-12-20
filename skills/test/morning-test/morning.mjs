@@ -414,7 +414,7 @@ async function morning(center) {
     run.shortBefore = roomsUnder(start);
     run.sick = sickTeacher(start);
     if (!run.sick) { run.error = 'no teacher works in a room today'; return run; }
-    await send('Page.navigate', { url: `http://localhost:${PORT}/?center=${center}` });
+    await send('Page.navigate', { url: `http://localhost:${PORT}/?center=${center}&today=${DAY}` });
     await sleep(2500);
     await noteScreen();
     run.loadMs = await js(`return window.kvellPreviewLoadMs ?? null`);

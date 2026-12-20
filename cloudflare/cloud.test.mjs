@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { front, personOf } from './front.js';
-import { Place, deliverCloud, NO_EMAIL } from './place.js';
+import { front, personOf, formKeyMatches } from './front.js';
+import { Place, deliverCloud, NO_EMAIL, overseersOf, FORM_LINK_HERE } from './place.js';
 import { PIECE, keptIn } from '../core/door/kept.js';
 import fs from 'node:fs';
 import { whoIs, forgetKeys } from './signin.js';
@@ -19,6 +19,10 @@ const FORM_PAGE = '<html><head></head><body><div id="form"></div><!--FORM--></bo
 const FORM_JS = 'form("</script>", "<!--");\r\n// a line end as Windows writes it\r';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
+const BOTH = `${DANA},${SAM}`; // both oversee, named (CLOUD-4)
+// The teacher form's secret link (CLOUD-551), made up for these tests.
+const FORM_KEY = 'madeUpFormKeyForTests_0123456789abcdef';
+const FORM = `/form/${FORM_KEY}`;
 
 /** Cloudflare's Durable Object storage, as the place uses it, over SQLite in memory. `failing()` makes writes fail. */
 function storage(db = new DatabaseSync(':memory:')) {
@@ -48,7 +52,7 @@ function storage(db = new DatabaseSync(':memory:')) {
 }
 
 /** A Kvell: the front, one place behind it, and who is signed in for each request. */
-function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock } = {}) {
+function kvell({ store = storage(), env = { KVELL_OVERSEERS: BOTH, KVELL_FORM_KEY: FORM_KEY }, clock } = {}) {
     let place = new Place({ storage: store }, env, { clock, wasm: KEEPER });
     const whole = {
         ...env,
@@ -422,7 +426,7 @@ test('CLOUD-7 when the keeper itself fails, the place opens it again from what i
     assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
 });
 
-test('CLOUD-4 the overseers are the admins the center names, or everyone; when it names nobody, nobody', async () => {
+test('CLOUD-4 the overseers are the admins the center names by email; when it names nobody, nobody', async () => {
     const named = kvell({ env: { KVELL_OVERSEERS: ` ${DANA.toUpperCase()} , ` } });
     await addCenter(named, DANA);
     const location = (await named.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
@@ -432,10 +436,40 @@ test('CLOUD-4 the overseers are the admins the center names, or everyone; when i
     await addCenter(nobody, DANA);
     const there = (await nobody.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
     assert.equal((await nobody.call(DANA, 'KvellAccess.whoCanOpen', { locationId: there })).body.value.canChange, false);
-    const everyone = kvell();
-    await addCenter(everyone, DANA);
-    const at = (await everyone.call(SAM, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
-    assert.equal((await everyone.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, true);
+    const both = kvell();
+    await addCenter(both, DANA);
+    const at = (await both.call(SAM, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+    assert.equal((await both.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, true);
+});
+
+test('CLOUD-8 "everyone", a pattern or a domain makes nobody an overseer, and says so in the log', async () => {
+    for (const setting of ['everyone', 'Everyone', '*', `${DANA},everyone`, '@example.org', 'example.org', '*@example.org', `${DANA}, *`, 'dana.example@*']) {
+        const said = [];
+        assert.deepEqual([setting, [...overseersOf(setting, (line) => said.push(line))]], [setting, []]);
+        assert.equal(said.length, 1, setting);
+        assert.match(said[0], /KVELL_OVERSEERS must list admins' emails[\s\S]*nobody oversees/);
+        assert.ok(!said[0].includes(DANA), 'the log names no one');
+    }
+    const quiet = [];
+    assert.deepEqual([...overseersOf(` ${SAM.toUpperCase()} ,${DANA}, `, (line) => quiet.push(line))], [SAM, DANA]);
+    assert.deepEqual([...overseersOf('', (line) => quiet.push(line))], []);
+    assert.deepEqual(quiet, []); // a list of emails, or none, is no problem
+    const logged = console.error;
+    console.error = () => {};
+    try {
+        const k = kvell({ env: { KVELL_OVERSEERS: 'everyone' } });
+        await addCenter(k, DANA);
+        const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+        assert.equal((await k.call(DANA, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, false);
+    } finally {
+        console.error = logged;
+    }
+    // Who someone is comes from Access's signed note alone: a header naming someone else is not read.
+    const k = kvell({ env: { KVELL_OVERSEERS: DANA } });
+    await addCenter(k, DANA);
+    const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+    const forged = { 'X-Kvell': '1', Origin: 'https://kvell.example.workers.dev', 'X-Kvell-Person': encodeURIComponent(JSON.stringify(await personOf(DANA))), 'Cf-Access-Authenticated-User-Email': DANA };
+    assert.equal((await k.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at }, forged)).body.value.canChange, false);
 });
 
 test('CLOUD-5 no email is sent yet: an email fails saying how to send it; a copied one is sent', () => {
@@ -478,7 +512,7 @@ const NOW = Date.parse('2026-12-07T15:00:00Z'); // Monday, 10:00 AM at a New Yor
 const JSON_TYPE = { 'Content-Type': 'application/json' };
 const asked = (over = {}) => ({ email: 'cara.float@example.org', kind: 'vacation', firstDay: '2026-12-15', lastDay: '', wholeDay: true, startTime: null, endTime: null, note: 'Family visit', extra: '', elapsedMs: 5000, ...over });
 async function sendForm(k, body, headers = JSON_TYPE) {
-    const res = await k.request('/form/send', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers, signIn: async () => assert.fail('the form never reads a sign-in') });
+    const res = await k.request(`${FORM}/send`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers, signIn: async () => assert.fail('the form never reads a sign-in') });
     return { status: res.status, text: await res.text() };
 }
 const outcome = async (k, body) => JSON.parse((await sendForm(k, body)).text);
@@ -505,7 +539,7 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     let asked_ = 0;
     const counted = async () => (asked_++, null);
     // The page: only the form, its script allowed by its hash alone, never through sign-in.
-    const page = await k.request('/form', { signIn: counted });
+    const page = await k.request(FORM, { signIn: counted });
     const html = await page.text();
     assert.equal(page.status, 200);
     // As the browser reads it: "</script" can't end the tag early, and line ends are LF, so the hash matches.
@@ -517,8 +551,8 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     assert.ok(!html.includes('KVELL_ME') && !html.includes('app.js'));
     assert.equal(asked_, 0);
     // The call: only POST, only JSON, only a few KB, and nothing but an outcome back, whatever cookie comes.
-    assert.equal((await k.request('/form', { method: 'POST', signIn: counted })).status, 405);
-    assert.equal((await k.request('/form/send', { signIn: counted })).status, 405);
+    assert.equal((await k.request(FORM, { method: 'POST', signIn: counted })).status, 405);
+    assert.equal((await k.request(`${FORM}/send`, { signIn: counted })).status, 405);
     assert.equal((await sendForm(k, asked(), { 'Content-Type': 'text/plain' })).status, 415);
     assert.equal((await sendForm(k, asked(), { 'Content-Type': 'application/x-www-form-urlencoded' })).status, 415);
     assert.equal((await sendForm(k, asked(), {})).status, 415);
@@ -528,10 +562,10 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     const sent = await sendForm(k, asked(), { ...JSON_TYPE, Cookie: 'CF_Authorization=anything', 'Cf-Access-Jwt-Assertion': 'a.b.c' });
     assert.deepEqual([sent.status, JSON.parse(sent.text)], [200, { outcome: 'closed', errors: {}, message: null }]);
     // Everything else still needs Access: nobody signed in gets nothing, near the form's addresses too.
-    for (const path of ['/', '/app.js', '/form/', '/form/send/', '/form.js', '/form.html', '/forms', '/form/x']) {
+    for (const path of ['/', '/app.js', '/form', '/form/send', '/form/', `${FORM}/`, `${FORM}/send/`, '/form.js', '/form.html', '/forms', '/form/x']) {
         assert.equal((await k.request(path, { signIn: counted })).status, 403, path);
     }
-    assert.equal(asked_, 8);
+    assert.equal(asked_, 11);
     assert.equal((await k.call(null, 'KvellTimeOffForm.send', asked())).status, 403);
     // An admin can't reach the form's call as one of Kvell's own: that isn't something Kvell does.
     assert.equal((await k.call(DANA, 'KvellTimeOffForm.send', asked())).body.ok, false);
@@ -539,9 +573,72 @@ test('CLOUD-550 the form\'s two addresses answer anyone, read no sign-in, and ar
     // The center lets exactly the two addresses past Access, by its own step, never with a wildcard.
     const skill = fs.readFileSync(new URL('../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md', import.meta.url), 'utf8');
     const part = skill.slice(skill.indexOf('## The teacher form'));
-    assert.match(part, /Public path overrides[\s\S]*- `\/form`\n\s*- `\/form\/send`\n/);
+    assert.match(part, /Public path overrides[\s\S]*- `\/form\/<the form key>`\n\s*- `\/form\/<the form key>\/send`\n\s*- `\/robots.txt`\n/);
     assert.match(part, /Never a pattern with `\*`/);
     assert.match(part, /the project's owner's too/);
+});
+
+test('CLOUD-551 FORM-25 the form is reached only by the center\'s secret link; any other is answered as an address that isn\'t there', async () => {
+    const k = kvell({ clock: () => NOW });
+    const nobody = async () => null;
+    const admin = async () => ({ email: DANA });
+    // An address that isn't Kvell's, and the form's with a wrong key: the same answer, signed in or not.
+    for (const signIn of [nobody, admin]) {
+        const unknown = await k.request('/no-such-address', { signIn });
+        for (const path of ['/form', '/form/send', `/form/${FORM_KEY.slice(0, -1)}`, `/form/${FORM_KEY}x`, `/form/${FORM_KEY.toUpperCase()}`, `/form/${FORM_KEY.slice(0, -1)}/send`, `/form/${FORM_KEY}%20`]) {
+            const res = await k.request(path, { signIn });
+            assert.deepEqual([path, res.status, await res.text()], [path, unknown.status, await (await k.request('/no-such-address', { signIn })).text()]);
+            const sent = await k.request(path, { signIn, method: 'POST', body: JSON.stringify(asked()), headers: JSON_TYPE });
+            assert.notEqual(sent.status, 200, path);
+        }
+    }
+    assert.equal(k.place().door?.records.requests?.length ?? 0, 0); // the place was never asked
+    // With no key set, or one too short to be secret, there is no form at all.
+    for (const key of [undefined, '', 'short', 'x'.repeat(31), 'has spaces in it and is long enough too', 'with/slash'.repeat(4)]) {
+        const without = kvell({ clock: () => NOW, env: { KVELL_OVERSEERS: BOTH, KVELL_FORM_KEY: key } });
+        assert.equal((await without.request(`/form/${key}`, { signIn: nobody })).status, 403, String(key));
+        assert.equal(await formKeyMatches(key, { KVELL_FORM_KEY: key }), false, String(key));
+    }
+    // The key is compared whole, by its hash, in constant time.
+    assert.equal(await formKeyMatches(FORM_KEY, { KVELL_FORM_KEY: FORM_KEY }), true);
+    assert.equal(await formKeyMatches(FORM_KEY.slice(0, 32), { KVELL_FORM_KEY: FORM_KEY }), false);
+    assert.equal(await formKeyMatches(undefined, { KVELL_FORM_KEY: FORM_KEY }), false);
+    assert.match(fs.readFileSync(new URL('front.js', import.meta.url), 'utf8'), /differ \|= a\[i\] \^ b\[i\]/);
+    // Replaced, the old link stops at once and the new one works (rotating it is a secret put again).
+    const old = kvell({ clock: () => NOW, env: { KVELL_OVERSEERS: BOTH, KVELL_FORM_KEY: 'aNewMadeUpKeyAfterRotation_0123456789' } });
+    assert.equal((await old.request(FORM, { signIn: nobody })).status, 403);
+    assert.equal((await old.request('/form/aNewMadeUpKeyAfterRotation_0123456789', { signIn: nobody })).status, 200);
+    // The call goes back to the address the page came from, so the key is never written into the script.
+    const send = fs.readFileSync(new URL('formSend.js', import.meta.url), 'utf8');
+    assert.match(send, /fetch\(`\$\{window\.location\.pathname\.replace\(\/\\\/\+\$\/, ''\)\}\/send`/);
+});
+
+test('CLOUD-551 FORM-25 search engines are asked to list nothing: a header on every answer, the page\'s own tag and robots.txt', async () => {
+    const k = kvell({ clock: () => NOW });
+    const nobody = async () => null;
+    for (const res of [await k.request(FORM, { signIn: nobody }), await sendForm(k, asked()).then(() => k.request(`${FORM}/send`, { method: 'POST', body: JSON.stringify(asked()), headers: JSON_TYPE, signIn: nobody })), await k.request('/', { signIn: nobody }), await k.request('/', { as: DANA })]) {
+        assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    }
+    const robots = await k.request('/robots.txt', { signIn: async () => assert.fail('robots.txt reads no sign-in') });
+    assert.equal(robots.status, 200);
+    assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+    assert.equal(robots.headers.get('x-robots-tag'), 'noindex, nofollow');
+    const page = fs.readFileSync(new URL('form.html', import.meta.url), 'utf8');
+    assert.match(page, /<meta name="robots" content="noindex, nofollow">/);
+});
+
+test('CLOUD-552 FORM-28 Setup\'s form link says it is replaced in Cloudflare settings, never pretends, and replacing it is refused', async () => {
+    const k = kvell({ clock: () => NOW });
+    await addCenter(k, DANA);
+    const here = k.place().door.records.centers[0].Id;
+    const read = await k.call(DANA, 'KvellFormLink.readLink', { locationId: here });
+    assert.deepEqual(read.body, { ok: true, value: { location: here, state: 'elsewhere', link: null, message: FORM_LINK_HERE } });
+    assert.match(FORM_LINK_HERE, /replaced in Cloudflare settings \(the KVELL_FORM_KEY secret\)/);
+    assert.ok(!JSON.stringify(read.body).includes(FORM_KEY), 'the key is never answered');
+    const replaced = await k.call(DANA, 'KvellFormLink.replaceLink', { locationId: here });
+    assert.deepEqual([replaced.body.ok, replaced.body.error.message], [false, FORM_LINK_HERE]);
+    assert.equal((await k.request(FORM, { signIn: async () => null })).status, 200, 'the link still works');
+    assert.equal((await k.call(null, 'KvellFormLink.readLink', { locationId: here })).status, 403, 'only someone signed in');
 });
 
 test('CLOUD-550 FORM-24 on Cloudflare the form is off until a location turns it on, and Setup shows it so', async () => {

@@ -5,7 +5,7 @@
  * kept: windows/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
  * another backend can use it as it is.
  *
- * kvellHost(door, { me, deliver }) -> { call(name, params), changes(name) }: every call is answered as `me`,
+ * kvellHost(door, { me, deliver, formLink }) -> { call(name, params), changes(name) }: every call is answered as `me`,
  * the admin it is from, and tells the door so. `call` answers one Apex method by its name
  * ("KvellController.loadCenter") with its parameters, or throws as Apex throws a refusal
  * ({ body: { message } }); `changes` says whether a method can change what is kept.
@@ -59,7 +59,10 @@ function zoneOf(center) {
     }
 }
 
-export function kvellHost(door, { me, deliver = deliverHere }) {
+/** FORM-28: where there is no teacher form at all (Kvell on one computer). */
+export const NO_FORM_LINK = 'There is no teacher form here.';
+
+export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_LINK }) {
     const GONE = () => refusal("That location isn't available. Please reload the page.");
     const as = { by: me }; // who each call to the door is from (CLOUD-3)
 
@@ -145,6 +148,13 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
             } catch {
                 throw GONE();
             }
+        },
+        // FORM-26, FORM-28 (D245): the form link is kept outside the door here (on Cloudflare a Worker secret,
+        // CLOUD-551), which no screen can read or change: said so, never pretended.
+        'KvellFormLink.readLink': ({ locationId }) => ({ location: locationOf(locationId).id, state: 'elsewhere', link: null, message: formLink }),
+        'KvellFormLink.replaceLink': ({ locationId }) => {
+            locationOf(locationId);
+            throw refusal(formLink);
         },
         'KvellFile.readPart': async ({ locationId, kind, afterId }) => {
             if (afterId) return { records: [], more: false }; // every part comes at once here

@@ -8,6 +8,7 @@
 // until the page is reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
+// ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 //
 // Built as the public trial site (D202, cloudflare/trial), TRIAL is true: the picker stays, and every
 // tool for builders (?screen=, ?form=, ?other=, the load time) is left out. Both say only that they are
@@ -17,7 +18,7 @@ import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
-import { DEMO_DATE } from './syntheticCenter';
+import { shownDay } from './syntheticCenter';
 import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
@@ -34,6 +35,11 @@ const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
+// D255: today is the computer's own date, as a center's Kvell takes its own. Outside the trial, ?today=2026-12-07 fixes
+// it instead, so the tests and the screen check see the same day on every run. The example centers' made-up records are
+// placed from the day shown: today, or on a closed day the next open one, where the frame goes ("Not open today").
+const TODAY = todayAsked() ?? localToday();
+const SHOWN = shownDay(TODAY);
 showPicker(key);
 const started = performance.now();
 // The rules are made ready before anything is built or shown, as the frame in Salesforce waits for them
@@ -42,11 +48,16 @@ try {
     await rulesReady();
 } catch (e) {
     // Nothing can be shown without the rules: say so rather than leave the page blank.
-    document.getElementById('status').textContent = `Kvell's rules could not be loaded, so nothing can be shown. Reload the page to try again. (${e.message})`;
+    // Said under the bar, as the page's own note (D254), not cut short in the bar's one line.
+    const note = document.createElement('p');
+    note.className = 'page-note';
+    note.setAttribute('role', 'alert');
+    note.textContent = `Kvell's rules could not be loaded, so nothing can be shown. Reload the page to try again. (${e.message})`;
+    document.getElementById('app').appendChild(note);
     throw e;
 }
-const places = several ? exampleLocations(DEMO_DATE) : null;
-const data = several ? places[0].data : exampleCenter(key);
+const places = several ? exampleLocations(SHOWN) : null;
+const data = several ? places[0].data : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
@@ -63,7 +74,7 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, today: DEMO_DATE });
+const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, today: TODAY });
 const { door, saver } = center;
 const status = document.getElementById('status');
 const firstLocation = center.location();
@@ -76,7 +87,7 @@ function listen() {
     app.location = center.location();
     app.locations = center.locations();
     app.data = center.data();
-    app.today = DEMO_DATE;
+    app.today = TODAY;
     app.addEventListener('switchlocation', (e) => showLocation(e.detail.id));
     app.addEventListener('addlocation', (e) => {
         const { name, token } = e.detail;
@@ -111,7 +122,7 @@ function listen() {
     });
     app.addEventListener('shown', (e) => {
         if (e.detail.screen !== 'locations') return;
-        app.overview = center.locations().map(({ id, name }) => ({ id, name, counts: atAGlance({ data: toCenterData(door.load(null, null, id).records), today: DEMO_DATE }) }));
+        app.overview = center.locations().map(({ id, name }) => ({ id, name, counts: atAGlance({ data: toCenterData(door.load(null, null, id).records), today: TODAY }) }));
     });
     app.addEventListener('needhistory', (e) => {
         const { day, area } = e.detail;
@@ -162,7 +173,7 @@ function showLocation(id) {
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
 if (!TRIAL && new URLSearchParams(location.search).has('form')) {
     const form = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
-    form.today = DEMO_DATE;
+    form.today = TODAY;
     form.sendRequest = (request) =>
         new Promise((resolve) => setTimeout(() => resolve({ outcome: request.email === 'busy@example.invalid' ? 'tooMany' : 'sent', errors: {} }), 300));
     document.getElementById('app').appendChild(form);
@@ -176,17 +187,15 @@ if (!TRIAL && new URLSearchParams(location.search).has('form')) {
     }
 }
 
-/** A picker under the title that reloads the preview with another example center. */
+/** A picker beside the title, in the page's bar (D254, its look in core/build/page.css), that reloads the preview with another example center. */
 function showPicker(chosen) {
     const header = document.querySelector('header');
-    const style = document.createElement('style');
-    style.textContent = `.picker { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
-.picker select { font: inherit; padding: 4px 8px; border: 1px solid #dcd9d2; border-radius: 8px; background: #ffffff; color: #2b2a27; }
-.picker select:focus-visible { outline: 2px solid #2f5d8a; outline-offset: 2px; }`;
-    document.head.appendChild(style);
     const label = document.createElement('label');
     label.className = 'picker';
-    label.append('Example center');
+    const words = document.createElement('span');
+    words.className = 'picker-words';
+    words.textContent = 'Example center';
+    label.append(words);
     const select = document.createElement('select');
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
@@ -208,7 +217,7 @@ if (!TRIAL && new URLSearchParams(window.location.search).get('other')) {
         const room = held.rooms[3];
         const made = door.history.length;
         for (const [i, t] of free.entries()) {
-            const change = { type: 'addCover', cover: { teacherId: t.id, roomId: room.id, date: DEMO_DATE, start: i ? '13:00' : '09:00', end: i ? '14:00' : '10:00' } };
+            const change = { type: 'addCover', cover: { teacherId: t.id, roomId: room.id, date: SHOWN, start: i ? '13:00' : '09:00', end: i ? '14:00' : '10:00' } };
             door.apply({ ...describeChange(change, held), seen: door.now(), words: held.words ?? {}, steps: toDoorSteps(change, held) }, { by: JORDAN });
         }
         const arrived = center.history().slice(0, door.history.length - made);
@@ -217,15 +226,29 @@ if (!TRIAL && new URLSearchParams(window.location.search).get('other')) {
     }, 3000);
 }
 
-/** A few changes made earlier on the demo day by another admin, so History has something to show. */
+/** A few changes made earlier on the shown day by another admin, so History has something to show. */
 function earlierToday(center) {
-    const cover = center.covers.find((c) => c.date === DEMO_DATE);
-    const absence = center.absences.find((a) => a.date === DEMO_DATE);
-    const at = (clock) => new Date(`${DEMO_DATE}T${clock}:00-05:00`).toISOString();
+    const cover = center.covers.find((c) => c.date === SHOWN);
+    const absence = center.absences.find((a) => a.date === SHOWN);
+    const at = (clock) => new Date(`${SHOWN}T${clock}:00-05:00`).toISOString();
     const made = [
         absence && { change: { type: 'saveRecord', kind: 'absence', record: { ...absence, id: undefined } }, at: at('07:12') },
         cover && { change: { type: 'addCover', cover }, at: at('07:41') },
         center.rooms[0] && { change: { type: 'saveRecord', kind: 'room', record: { id: center.rooms[0].id, childCount: center.rooms[0].childCount } }, at: at('08:05') }
     ].filter(Boolean);
-    return made.map((m, i) => ({ id: `h-early-${i}`, byId: 'preview-jordan', by: 'Jordan', day: DEMO_DATE, at: m.at, undone: false, ...describeChange(m.change, center), records: [] })).reverse();
+    return made.map((m, i) => ({ id: `h-early-${i}`, byId: 'preview-jordan', by: 'Jordan', day: SHOWN, at: m.at, undone: false, ...describeChange(m.change, center), records: [] })).reverse();
+}
+
+/** ?today=YYYY-MM-DD, a real date, outside the trial (D255); else null. */
+function todayAsked() {
+    const asked = TRIAL ? null : new URLSearchParams(window.location.search).get('today');
+    if (!asked || !/^\d{4}-\d{2}-\d{2}$/.test(asked)) return null;
+    const date = new Date(`${asked}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(asked) ? asked : null;
+}
+
+/** The computer's own date (D255). */
+function localToday() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
