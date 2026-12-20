@@ -14,6 +14,13 @@ job at a time, and prints one JSON line per measure. Each time is the middle of 
 
 Run it on a quiet machine. On the shared development Mac, run nothing else heavy at the same time.
 
+**On GitHub (T6).** Every pull request runs it after the tests. GitHub's machines are not this Mac,
+so no time there is compared with the tables below. Instead each run times two yardsticks itself,
+every day of the period planned and one usual day, and fails when, on the medium or large center, a
+pay period's hours take more than 1.4 times the days planned (0.8 now, 1.9 before T8b) or everyone's
+usual hours more than 10 times one usual day (1.2 now, 39 to 60 before T8a). The times are in the
+job's log.
+
 ## Results
 
 Milliseconds, the middle of three runs; Node 26 in Jest's page, on the development Mac.
