@@ -4,7 +4,8 @@ Some security requirements can't be proved by Kvell's tests or code scanners: th
 center's own Salesforce, Cloudflare or Windows settings, or in what its people do. This file turns
 the 194 such requirements in [by-hand-requirements.json](by-hand-requirements.json) (168 from OWASP
 ASVS 5.0.0, 26 from the OWASP API Security Top 10 2023) into one short list per platform. Each line
-is one setting or one habit, and names the requirements it answers. Requirements Kvell's own design
+is one setting or one habit, and names the requirements it answers. The requirement texts are
+OWASP's, under CC BY-SA 4.0 (credit in [SKILL.md](SKILL.md)). Requirements Kvell's own design
 already answers, or that don't apply, are in [the appendix](#appendix-every-requirement-and-where-it-went).
 
 Step 7 of [SKILL.md](SKILL.md) runs this list. Everything here is a check: **nothing in this file
@@ -17,10 +18,12 @@ the skill, or the person's own decision, asked separately.
   doing (watching logs, replacing keys, handling leavers).
 - **[agent-read]**: a read-only command the agent runs. Rules 1 to 3 of SKILL.md hold: name the org
   (`--target-org <alias>`) or account (`CLOUDFLARE_ACCOUNT_ID=<id>`), one job at a time on an org,
-  and never print a key, a full Kvell email address or a token. Cloudflare API reads use a token
-  the person made with read-only permissions and put in the shell as `CLOUDFLARE_API_TOKEN`; it is
-  only ever written as `$CLOUDFLARE_API_TOKEN`, never in a file or the chat. Without such a token,
-  the line is the person's, on the screen named.
+  and never print a key, a full Kvell email address or a token. A Cloudflare API read (the `curl`
+  lines) runs **in the person's own terminal, not the agent's**: the person makes a read-only token,
+  puts it in their own shell as `CLOUDFLARE_API_TOKEN`, runs the line as written (it only ever says
+  `$CLOUDFLARE_API_TOKEN`) and shows the agent what came back. The agent never receives, reads or
+  stores the token ([skills/README.md](../../README.md), rule 1). Without such a token, the line is
+  the person's, on the screen named.
 - **[person]**: which screen to open, and what it should show.
 - **Should be**: what passes. Anything else is a fail, with what was seen. A line not checked is
   reported as not checked, never as a pass.
@@ -52,7 +55,7 @@ Covers: V8.4.1 (1)
   named (section 2); Kvell Time Off Form only the site's guest (`UserType` `Guest`), never a person
   (ACCESS-1).
 - [agent-read] Nothing sees past a location:
-  `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType LIKE 'Kvell%' AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
+  `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType IN ('Kvell_Absence__c','Kvell_Age_Group__c','Kvell_Calendar_Event__c','Kvell_Center__c','Kvell_Change__c','Kvell_Cover__c','Kvell_Daily_Count__c','Kvell_Day_Change__c','Kvell_Form_Link__c','Kvell_Meeting__c','Kvell_Message_Template__c','Kvell_Message__c','Kvell_Override__c','Kvell_Program_Day__c','Kvell_Program__c','Kvell_Request__c','Kvell_Room_Age_Group__c','Kvell_Room__c','Kvell_Special_Day_Room__c','Kvell_Special_Day__c','Kvell_Support_Log__c','Kvell_Teacher__c','Kvell_Usual_Block__c') AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
   Should be: Kvell_Overseer on `Kvell_Center__c`, and profiles of the people in SF-1; nothing else (ACCESS-40).
 - [agent-read] Sharing defaults:
   `sf data query --target-org <alias> --query "SELECT QualifiedApiName, InternalSharingModel, ExternalSharingModel FROM EntityDefinition WHERE QualifiedApiName LIKE 'Kvell%'"`.
@@ -63,7 +66,7 @@ Covers: V8.4.1 (1)
 
 ### SF-3 How people sign in: multi-factor, and every way in (a)
 
-Covers: V6.1.3, V6.3.3, V6.3.6, V6.4.3, V6.6.1, V7.1.3, V7.6.1, API2-P6, API2-P7 (9)
+Covers: V6.1.3, V6.3.3, V6.3.6, V6.4.3, V6.6.1, V7.1.3, V7.5.1, V7.6.1, API2-P5, API2-P6, API2-P7 (11)
 
 - [person] Setup, Identity Verification. Should be: multi-factor authentication required for all
   direct logins to the user interface (Salesforce turns this on for most orgs); in the verification
@@ -73,7 +76,13 @@ Covers: V6.1.3, V6.3.3, V6.3.6, V6.4.3, V6.6.1, V7.1.3, V7.6.1, API2-P6, API2-P7
   users, and its session lifetime is written next to SF-5's.
 - [agent-read] Who has a second factor registered:
   `sf data query --target-org <alias> --query "SELECT User.Name, HasSalesforceAuthenticator, HasTotp, HasU2F FROM TwoFactorMethodsInfo WHERE User.IsActive = true"`.
+  This read works only for a user with the "Manage Multi-Factor Authentication in API" permission;
+  without it Salesforce answers that the object is not supported. Then it is the person's: the
+  Identity Verification Methods report (Reports, New Report, "Identity Verification Methods").
   Should be: every Kvell admin has one (an authenticator app or a security key).
+- [person] Setup, Session Settings, Identity Verification. Should be: "Require identity
+  verification for email address changes" ticked, if the org shows it; if it doesn't, say so
+  (V7.5.1, API2-P5).
 - [person] The ways into Kvell are exactly: Salesforce's login (as above), the Salesforce CLI's own
   login for the connector (SF-8, API-1), the email service (SF-7) and, if turned on, the form's site
   (SF-6). Should be: no other (no extra login page, community or connected app for Kvell). A
@@ -175,8 +184,9 @@ Covers: V6.4.4, V6.4.6, V6.5.6, V7.4.2, V7.4.5 (5)
 
 Covers: V6.3.5, V16.1.1, V16.2.3, V16.2.4, V16.3.1, V16.3.3, V16.4.3 (7)
 
-- [agent-read] Failed sign-ins in the last week:
-  `sf data query --target-org <alias> --query "SELECT LoginTime, Status, LoginType, Application FROM LoginHistory WHERE Status != 'Success' AND LoginTime = LAST_N_DAYS:7 ORDER BY LoginTime DESC"`;
+- [agent-read] Sign-ins in the last week (Salesforce can't filter on `Status`, so the failed ones
+  are picked out by eye, every `Status` other than `Success`):
+  `sf data query --target-org <alias> --query "SELECT LoginTime, Status, LoginType, Application FROM LoginHistory WHERE LoginTime = LAST_N_DAYS:7 ORDER BY LoginTime DESC"`;
   recent setup changes:
   `sf data query --target-org <alias> --query "SELECT CreatedDate, CreatedBy.Name, Section, Action FROM SetupAuditTrail ORDER BY CreatedDate DESC LIMIT 50"`;
   Kvell's own flags, without their detail:
@@ -231,15 +241,18 @@ Covers: V7.1.1, V7.1.2, V7.1.3, V7.3.1, V7.4.1, V7.4.4, V7.6.1, V8.3.2 (8)
 
 - [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/apps"`
   (find the Kvell one by its domain; read `domain`, `destinations` or `self_hosted_domains`,
-  `session_duration`), then its policies:
-  `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/apps/<app>/policies"`.
-- [person] Or Zero Trust, Access, Applications, the Kvell application. Should be: it covers Kvell's
+  `session_duration`), then the account's reusable policies, with what each allows and how many
+  applications use it:
+  `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/policies"`
+  (read `name`, `decision`, `include`, `app_count`; the Kvell application's screen names which of
+  them it uses).
+- [person] Or Zero Trust, Access controls, Applications, the Kvell application. Should be: it covers Kvell's
   whole address (every path); the only public paths are the form's two, and only once the center
   turned the form on (SKILL.md section 4 step 6); its one Allow policy includes named emails or a
   named group, never "Everyone" or a whole email domain the center doesn't control; session
-  duration 24 hours or less, written down with why. Signing out is
-  `<address>/cdn-cgi/access/logout`: Kvell's screens have no sign-out button of their own, so
-  admins are told this address (a known gap, V7.4.4).
+  duration 24 hours or less, written down with why. Kvell's screens on Cloudflare get a Sign out
+  button of their own (D250, planned); until D250 ships, admins sign out at
+  `<address>/cdn-cgi/access/logout` and are told this address (V7.4.4).
 
 ### CF-2 The identity provider and multi-factor (a)
 
@@ -247,7 +260,7 @@ Covers: V6.1.1, V6.1.2, V6.1.3, V6.2.1, V6.2.2, V6.2.3, V6.2.4, V6.2.5, V6.2.9, 
 
 - [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/identity_providers"`
   (the names and types of the login methods only).
-- [person] Zero Trust, Settings, Authentication, Login methods. Should be: the center's own
+- [person] Zero Trust, Integrations, Identity providers (the Login methods card). Should be: the center's own
   identity provider (such as Microsoft or Google), not "One-time PIN" (a code sent by email, which
   makes email the only factor); in that provider's own admin screens, multi-factor required for
   everyone allowed into Kvell, no text-message codes, passwords at least 8 characters with no
@@ -285,8 +298,8 @@ preload list, and only HTTPS is answered. Pass, and say so. On the center's own 
 
 Covers: V3.5.4, API9-P6 (2)
 
-- [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/workers/scripts/kvell/subdomain"`
-  and `"$CF/accounts/<id>/workers/domains"`.
+- [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/workers/workers/kvell"`
+  (read `subdomain.enabled` and `subdomain.previews_enabled`) and `"$CF/accounts/<id>/workers/domains"`.
 - [person] Should be: every address that reaches the Worker `kvell` is behind the Access
   application in CF-1. If Kvell runs on the center's own domain, its `workers.dev` address is off.
   Preview addresses are off (`preview_urls: false` in `cloudflare/wrangler.jsonc`). The trial site
@@ -311,7 +324,7 @@ Covers: V6.3.5, V16.1.1, V16.2.3, V16.2.4, V16.3.1, V16.3.3, V16.4.3 (7)
   `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/logs/access_requests"`;
   account changes: `"$CF/accounts/<id>/audit_logs"`. The Worker's own log, for a minute:
   `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` (it prints requests, not secrets).
-- [person] Or Zero Trust, Logs, Access; Manage Account, Audit Log; Workers & Pages, kvell, Logs.
+- [person] Or Zero Trust, Insights, Logs, Access authentication logs; Manage Account, Audit Log; Workers & Pages, kvell, Logs.
   Should be: someone named reads them at a set interval (monthly at least), including any
   "KVELL_OVERSEERS must list admins' emails" line (CLOUD-8). Cloudflare's free plan keeps these
   only a short time; if the center wants them longer or apart from Cloudflare, it exports them on
@@ -332,7 +345,7 @@ Covers: API4-P4, API4-P7, API6-P2, API6-P6 (4)
 Covers: V6.4.4, V6.5.6, V7.4.2, V7.4.5, V10.4.9 (5)
 
 - [person] The same day: they are taken out of the identity provider or the Access policy's list
-  (CF-1); Zero Trust, My Team, Users, the person, Revoke session; out of `KVELL_OVERSEERS`
+  (CF-1); Zero Trust, Team & Resources, Users, tick the person, Action, Revoke, Revoke sessions; out of `KVELL_OVERSEERS`
   (SKILL.md section 2); removed from the account's Members (CF-3). A lost factor is reset in the
   identity provider only after identifying the person.
 - [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/users"`:
@@ -395,10 +408,10 @@ any requirement is missing here.
 | V1.1.1 | b: input is parsed once as JSON, then checked (FORM-4, KvellTimeOffForm.cls) | b: JSON parsed once, then checked by the record keeper (CLOUD-550) | b: the same door (DESK-6) |
 | V1.1.2 | b: Lightning escapes text; screens show text as text (SECURITY.md, FORM-4 row) | b: the same screens (CLOUD intro, DESK-6) | b: the same screens (DESK-6) |
 | V1.3.1 | c: no rich-text editor anywhere | c: no rich-text editor anywhere | c: no rich-text editor anywhere |
-| V1.3.3 | b: lengths, ranges and control characters checked on the server (FORM-4, API-5) | b: FORM-4 in the record keeper (CLOUD-550) | b: the same door (DESK-6) |
+| V1.3.3 | b: lengths, ranges and control characters checked on the server (FORM-4) | b: FORM-4 in the record keeper (CLOUD-550) | b: the same door (DESK-6) |
 | V1.3.4 | c: no SVG is ever taken in | c: no SVG is ever taken in | c: no SVG is ever taken in |
-| V1.3.11 | b: messages go only to teachers' addresses after an admin reviews them (MSG-15); form input is never mailed (FORM-3) | b: sends no email (CLOUD-5) | b: sends no email (DESK-5) |
-| V1.4.2 | b: numbers checked to ranges (FORM-4, IMPORT-10); typed Rust rules (D229) | b: the same record keeper (CLOUD-7) | b: the same door (DESK-6) |
+| V1.3.11 | b: Kvell mails only addresses on its own records: messages an admin sends (MSG-15) and LEAVE-51's reply, in fixed words, to an admin's own address, sent without review; form input is never mailed (FORM-3) | b: sends no email (CLOUD-5) | b: sends no email (DESK-5) |
+| V1.4.2 | b: numbers checked to ranges (FORM-4, IMPORT-10) | b: numbers checked to ranges in the record keeper (FORM-4, CLOUD-550) | b: the same door (DESK-6) |
 | V1.5.3 | b: one record keeper everywhere; its differences from Salesforce are listed (CLOUD-7) | b: CLOUD-7 | b: DESK-6 |
 | V2.1.1 | b: docs/protocol (FORM-4, IMPORT-10) | b: docs/protocol (FORM-4, IMPORT-10) | b: docs/protocol (IMPORT-10) |
 | V2.1.2 | b: docs/rules.md, FORM-4, ACCESS-38 | b: docs/rules.md, FORM-4 | b: docs/rules.md |
@@ -406,29 +419,29 @@ any requirement is missing here.
 | V2.2.1 | b: FORM-4, API-5, API-10 | b: FORM-4 (CLOUD-550) | b: DESK-6 |
 | V2.2.2 | b: every field checked on the server too (FORM-4); the door checks every change | b: the record keeper checks (CLOUD-550) | b: DESK-6 |
 | V2.2.3 | b: ACCESS-38, FORM-4 | b: FORM-4 | b: DESK-6 |
-| V2.3.1 | b: ask-first codes (API-13, API-14); import saves in order (IMPORT-11) | b: IMPORT-11 | b: IMPORT-11 |
+| V2.3.1 | b: an ask-first change goes ahead only with the code from its own first answer, with nothing changed since (API-13, API-14); an import saves phase by phase, each only after the last one's answer (IMPORT-11) | b: IMPORT-11 | b: IMPORT-11 |
 | V2.3.2 | b: FORM-9, FORM-10, each tested | b: FORM-9, FORM-10 (CLOUD-550) | b: DESK-6 |
-| V2.3.4 | b: no change writes over a newer save (HIST-3) | b: one keeper, one call at a time (CLOUD-3) | b: HIST-3, DESK-2 |
-| V2.3.5 | b: a request does nothing until an admin accepts it (FORM-3); sending asks the person (API-15) | b: FORM-3 | b: FORM-3 |
+| V2.3.4 | b: no change writes over a newer save (HIST-3) | b: one keeper, one call at a time (CLOUD-3) | b: HIST-3, one call at a time in one process (windows/server.mjs) |
+| V2.3.5 | b: a request does nothing until an admin accepts it (FORM-3); sending asks the person (API-13) | b: FORM-3 | c: one person on their own computer and no form, so there is no second person to approve (DESK-1) |
 | V2.4.2 | b: FORM-8 (3-second fill time) | b: FORM-8 | c: no form on one computer (FORM intro) |
-| V3.1.1 | b: the headers asked for are written down (FORM-11, FORM-25) | b: CLOUD-550, CLOUD-551, front.js | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V3.2.1 | b: the site's content-sniffing protection is on (time-off-site) | b: nosniff and an exact Content-Type on every answer (front.js) | b: nosniff, typed answers (windows/server.mjs) |
-| V3.2.3 | b: Lightning components, no globals (core/screens) | b: the same screens | b: the same screens |
+| V3.1.1 | b (gap): the headers asked for are written down (FORM-11, FORM-25), but not what happens in a browser without them (V3.7.5: no fallback is promised) | b (gap): the headers are written down (CLOUD-550, CLOUD-551, front.js), but not what happens in a browser without them | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| V3.2.1 | b: the site's content-sniffing protection is on (FORM-11, salesforce/skills/deploy-to-org/time-off-site) | b (gap): the admin calls' answers under /apex are passed on as the place gives them (front.js:202), with only a Content-Type (place.js:77), so they lack nosniff; a code change | b: nosniff, typed answers (windows/server.mjs:109) |
+| V3.2.3 | b: Lightning Web Components, each in its own module (core/screens) | b (gap): the screens are the same modules, but the page sets one global, window.KVELL_ME (front.js:177); a code change if wanted | b (gap): the same global (windows/server.mjs:76) |
 | V3.3.5 | c: Kvell sets no cookie; Salesforce's are its own | c: Kvell sets no cookie; Access's is Cloudflare's | c: no cookie; the key travels in a header (DESK-1) |
 | V3.4.1 | SF-5 | CF-4 | c: plain http on 127.0.0.1, never leaves the computer (DESK-1) |
-| V3.4.4 | b: content-sniffing protection on the site (time-off-site); Salesforce's pages set it | b: front.js HEADERS | b: windows/server.mjs |
-| V3.4.5 | b: FORM-25; the site's referrer policy (time-off-site) | b: no-referrer on every answer (front.js) | b: no-referrer (windows/server.mjs) |
-| V3.4.6 | SF-5 | b: frame-ancestors 'none' on every answer (front.js) | c: only reachable from the same computer, and calls need the page's key (DESK-1) |
+| V3.4.4 | b: content-sniffing protection on the site (FORM-11); Salesforce's pages set it | b (gap): the admin calls' answers under /apex are passed on as the place gives them (front.js:202), with only a Content-Type (place.js:77); a code change | b: windows/server.mjs:109 |
+| V3.4.5 | b: FORM-25; the site's referrer policy (FORM-11) | b (gap): the admin calls' answers under /apex are passed on as the place gives them (front.js:202), with only a Content-Type (place.js:77), so they lack Referrer-Policy; a code change | b: no-referrer (windows/server.mjs:109) |
+| V3.4.6 | SF-5 | b (gap): the admin calls' answers under /apex are passed on as the place gives them (front.js:202), with only a Content-Type (place.js:77), so they lack frame-ancestors; front.js's own answers have it; a code change | c: only reachable from the same computer, and calls need the page's key (DESK-1) |
 | V3.4.7 | c: Salesforce writes its own CSP | b (gap): front.js names no report address; a code change if wanted | c: local page only (DESK-1) |
 | V3.4.8 | c: Salesforce's own headers | b (gap): front.js sends no Cross-Origin-Opener-Policy; a code change if wanted | c: local page only (DESK-1) |
 | V3.5.4 | c: Salesforce's own domains | CF-5 | c: one program on one address |
-| V3.5.7 | b: data only through Apex calls, never in script files | b: app.js is built code; data only through POST calls (front.js) | b: the same (windows/server.mjs) |
-| V3.5.8 | c: Salesforce's own | b: calls need X-Kvell and Kvell's own Origin (front.js, CLOUD-1) | b: calls need the page's key (DESK-1) |
-| V3.7.1 | b: Lightning and JavaScript only | b: JavaScript only | b: JavaScript only |
+| V3.5.7 | b: data only through Apex calls, never in script files (KvellApi.cls, core/screens) | b: app.js is built code; data only through POST calls (front.js) | b: the same (windows/server.mjs) |
+| V3.5.8 | c: Salesforce's own | b: what a GET answers (the page, app.js, the rules) holds no records; records come only from calls that need the X-Kvell header, which another site's page can't send without the browser asking Kvell first; an Origin, when sent, must be Kvell's own (front.js:196, CLOUD-1) | b: calls need the page's key (DESK-1, windows/server.mjs:126) |
+| V3.7.1 | b: Lightning and JavaScript only (core/screens) | b: JavaScript only (front.js, core/screens) | b: JavaScript only (windows/server.mjs, core/screens) |
 | V3.7.3 | c: Kvell sends no one to an outside address | c: Kvell sends no one to an outside address | c: Kvell sends no one to an outside address |
 | V3.7.4 | c: Salesforce's own domains | CF-4 | c: local address |
 | V3.7.5 | c: no browser fallback is promised; Salesforce's supported browsers apply | c: no browser fallback is promised | c: no browser fallback is promised |
-| V4.1.1 | c: Salesforce writes its answers' types | b: every answer typed with charset (front.js) | b: typed with charset (windows/server.mjs) |
+| V4.1.1 | c: Salesforce writes its answers' types | b (gap): JSON answers (front.js:141, front.js:154, front.js:200, place.js:77) and the SVG mark (front.js:188) name no charset; a code change | b (gap): text/plain answers (windows/server.mjs:114, :121, :123, :126), JSON answers and the SVG mark (windows/server.mjs:119) name no charset; a code change |
 | V4.1.2 | c: Salesforce's own | CF-4 | c: local http only |
 | V4.1.4 | b: KvellApi takes only GET and POST (KvellApi.cls) | b: other methods get 405 or 404 (front.js) | b: other methods get 404 (windows/server.mjs) |
 | V4.1.5 | c: no message crosses systems beyond TLS | b: Access's signed note is verified on every request (signin.js) | c: nothing crosses systems |
@@ -437,14 +450,14 @@ any requirement is missing here.
 | V4.3.2 | c: no GraphQL or query language reaches Kvell | c: no GraphQL or query language reaches Kvell | c: no GraphQL or query language reaches Kvell |
 | V4.4.3 | c: no WebSockets | c: no WebSockets | c: no WebSockets |
 | V4.4.4 | c: no WebSockets | c: no WebSockets | c: no WebSockets |
-| V5.1.1 | b: IMPORT-2, FILE, ACCESS-26 | b: IMPORT-2, FILE | b: IMPORT-2, FILE |
-| V5.2.2 | b: IMPORT-2 refuses what isn't .xlsx or .csv; FILE checks a file's shape | b: IMPORT-2, FILE | b: IMPORT-2, FILE |
-| V5.2.4 | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) |
+| V5.1.1 | b (gap): each upload's kinds of file are written down (IMPORT-2, SETUP-43, LEAVE-13, FILE-4) and mail attachments are refused (ACCESS-26); only LEAVE-13 states a largest size (1 MB); none is stated for a sheet, a calendar or a Kvell file | b (gap): the same uploads and the same missing sizes (IMPORT-2, SETUP-43, LEAVE-13, FILE-4) | b (gap): the same (IMPORT-2, SETUP-43, LEAVE-13, FILE-4) |
+| V5.2.2 | b: each upload refuses a kind of file it doesn't take, and checks what it reads (IMPORT-2, SETUP-43, LEAVE-13, FILE-4) | b: IMPORT-2, SETUP-43, LEAVE-13, FILE-4 | b: IMPORT-2, SETUP-43, LEAVE-13, FILE-4 |
+| V5.2.4 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
 | V5.2.5 | b: the workbook is unzipped in the browser, reading only its named parts (IMPORT-1) | b: IMPORT-1 | b: IMPORT-1 |
 | V5.2.6 | c: no images are taken in | c: no images are taken in | c: no images are taken in |
-| V5.3.1 | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) |
-| V5.4.1 | b: downloads are named by Kvell (FILE: "<location> <date>.kvell"), made in the browser | b: FILE | b: FILE |
-| V5.4.3 | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) |
+| V5.3.1 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
+| V5.4.1 | b: a chosen file's name is kept only as text and shown as text, never used as a path (IMPORT-15; kvellLeave.js:1435); downloads are made in the browser and named by Kvell (docs/protocol/file.md), so no Content-Disposition is sent | b: the same (IMPORT-15, kvellLeave.js) | b: the same (IMPORT-15, kvellLeave.js) |
+| V5.4.3 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
 | V6.1.1 | SF-4 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V6.1.2 | c: Salesforce has no list of banned words to set; Kvell keeps no passwords | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V6.1.3 | SF-3 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
@@ -478,7 +491,7 @@ any requirement is missing here.
 | V7.1.1 | SF-5 | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.1.2 | SF-5 | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.1.3 | SF-3 | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V7.2.2 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | b: each request carries Access's signed, expiring note, not a fixed key (signin.js) | b: a key made new each start (DESK-1) |
+| V7.2.2 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | b: each request carries Access's signed, expiring note, not a fixed key (signin.js) | c: no sessions: one person on their own computer; the page key, made new each start (windows/server.mjs:75), only shows a call came from Kvell's own page (DESK-1) |
 | V7.2.4 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | c: Access and the identity provider own sign-in; Kvell only checks Access's signed note (signin.js) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.3.1 | SF-5 | CF-1 | WIN-1 |
 | V7.4.1 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
@@ -486,17 +499,17 @@ any requirement is missing here.
 | V7.4.3 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.4.4 | c: Salesforce's header has Log Out | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.4.5 | SF-10 | CF-9 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V7.5.1 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it (it verifies identity before an email change) | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| V7.5.1 | SF-3 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.5.2 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.5.3 | c: no transaction warrants step-up; large changes and sending ask first (API-13, API-14) | c: no transaction warrants step-up | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.6.1 | SF-3 | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V7.6.2 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | c: Access and the identity provider own sign-in; Kvell only checks Access's signed note (signin.js) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V8.1.1 | b: docs/protocol/access.md (ACCESS-1 to ACCESS-51) | b: CLOUD-1, CLOUD-4, ACCESS-42 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V8.1.2 | b: ACCESS-2 (every field), ACCESS-28, ACCESS-43 | b: the same door (CLOUD-7) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V8.1.3 | c: Kvell uses no time, place, IP or device in its decisions | c: Kvell uses no time, place, IP or device in its decisions | b: the computer's own address only (DESK-1) |
+| V8.1.2 | b: ACCESS-2 (every field), ACCESS-28, ACCESS-43 | b: the same door, with each location private (ACCESS-42, CLOUD-3, CLOUD-4) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| V8.1.3 | b: the only such attributes are the form's: how long it was open (FORM-8) and how many requests came today from an address and at a location (FORM-9, FORM-10); an admin's access uses no time, place, IP or device | b: the same form rules (FORM-8, FORM-9, FORM-10, CLOUD-550) | b: the computer's own address only (DESK-1) |
 | V8.1.4 | c: no risk-based decisions | c: no risk-based decisions | b: DESK-1 |
-| V8.3.2 | b: permission and sharing changes apply at once; Kvell notices a lost location within half a minute (ACCESS-47) | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V8.4.1 | SF-2 | b: ACCESS-42 through the one door (CLOUD-4, CLOUD-7) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| V8.3.2 | b: permission and sharing changes apply at once, and a save after losing a location is refused at once; only getting access back shows within half a minute (ACCESS-47) | CF-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| V8.4.1 | SF-2 | b: ACCESS-42 through the one door (CLOUD-3, CLOUD-4) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V9.2.2 | c: Kvell accepts no tokens itself | b: checks the note's signer, issuer, audience and expiry (signin.js) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V9.2.4 | c: Kvell issues no tokens | b: Access tags each note with this Kvell's audience, checked against ACCESS_AUD (signin.js) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V10.1.2 | c: Kvell is neither an OAuth client nor a server; sign-in is Salesforce's (the CLI's own login, API-1) or Access's | c: Kvell is neither an OAuth client nor a server; Access signs people in (CLOUD-1) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
@@ -515,9 +528,9 @@ any requirement is missing here.
 | V10.5.1 | c: Kvell is neither an OAuth client nor a server; sign-in is Salesforce's (the CLI's own login, API-1) or Access's | c: Kvell is neither an OAuth client nor a server; Access signs people in (CLOUD-1) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V10.5.3 | c: Kvell is neither an OAuth client nor a server; sign-in is Salesforce's (the CLI's own login, API-1) or Access's | c: Kvell is neither an OAuth client nor a server; Access signs people in (CLOUD-1) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V10.7.3 | SF-8 | c: Kvell is neither an OAuth client nor a server; Access signs people in (CLOUD-1) | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| V11.1.1 | SF-12 | CF-6 | c: the page key is made each start and kept nowhere (DESK-1) |
-| V11.1.2 | SF-12 | CF-6 | c: DESK-1 |
-| V11.1.4 | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's |
+| V11.1.1 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
+| V11.1.2 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
+| V11.1.4 | b (gap): Kvell uses SHA-256 to compare form keys (KvellTimeOffForm.cls:169), HMAC-SHA-256 for ask-first codes (KvellApi.cls:320) and Salesforce's random numbers for support codes (KvellAnswers.cls:81); TLS and storage encryption are the platform's; no plan for newer standards is written | b (gap): RS256 checks Access's note (signin.js:42), SHA-256 makes ids and compares keys (front.js:30, front.js:74); no plan for newer standards is written | b (gap): random bytes make the page key, compared in constant time (windows/server.mjs:75, :126); no plan for newer standards is written |
 | V11.2.2 | b: a form key is replaced at once (FORM-27); an email address by a new one (ACCESS-50) | b: a new KVELL_FORM_KEY replaces the link at once (CLOUD-551) | b: new key each start (DESK-1) |
 | V11.2.5 | b: keys compared by digest in constant time; nothing decrypted (FORM-25) | b: CLOUD-551 | b: timingSafeEqual (windows/server.mjs) |
 | V11.3.5 | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's | c: Kvell does no encryption of its own; TLS and storage encryption are the platform's |
@@ -527,42 +540,42 @@ any requirement is missing here.
 | V12.1.3 | c: no mutual TLS | c: no mutual TLS | c: no mutual TLS |
 | V12.3.5 | c: one platform, no internal services | b: the Worker reaches its Durable Object by binding only (worker.js, wrangler.jsonc) | c: one process |
 | V13.1.1 | SF-9 | b: its only outside service is Access's keys (signin.js) | b: none (windows/server.mjs) |
-| V13.1.2 | c: Salesforce's own limits | b: one keeper, one call at a time (CLOUD-3) | c: one process |
-| V13.1.3 | b: 60-second limit, then say it can't tell (API-12) | b: Access's keys asked at most every 5 minutes (signin.js) | c: no outside service |
-| V13.1.4 | SF-12 | CF-6 | c: DESK-1 |
+| V13.1.2 | c: Salesforce's own limits | b (gap): the place answers one call at a time (CLOUD-3); Access's keys are fetched at most every 5 minutes (signin.js:22), but no limit or behaviour for that fetch is written down | c: one process |
+| V13.1.3 | b: 60-second limit, then say it can't tell (API-12) | b (gap): Access's keys are asked at most every 5 minutes (signin.js:22), but the fetch has no timeout (signin.js:23); a code change | c: no outside service |
+| V13.1.4 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
 | V13.2.2 | SF-1 | CF-3 | c: one process, one person |
 | V13.2.5 | SF-9 | b: fetches only the team's keys; the form's page may connect only to itself (signin.js, front.js) | c: makes no requests |
-| V13.2.6 | c: no outside connections | b: signin.js | c: none |
-| V13.3.2 | SF-12 | CF-3 | c: DESK-1 |
-| V13.3.4 | SF-12 | CF-6 | c: DESK-1 |
+| V13.2.6 | c: no outside connections | b (gap): the one connection, to Access's keys, has no timeout (signin.js:23); a code change | c: none |
+| V13.3.2 | SF-12 | CF-3 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
+| V13.3.4 | SF-12 | CF-6 | c: the page key is made new each start (windows/server.mjs:75) and written only to a running file in the person's own folder (windows/server.mjs:157, mode 0600 where the system honours it; on Windows the folder's own permissions, WIN-2), removed when Kvell stops; it has no other key |
 | V13.4.7 | c: Salesforce serves only what is deployed | b: every request goes through the Worker first, which serves only named files (wrangler.jsonc run_worker_first, front.js) | b: serves only named files (windows/server.mjs) |
 | V14.1.1 | SF-14 | CF-10 | WIN-2 |
 | V14.1.2 | SF-14 | CF-10 | WIN-2 |
-| V14.2.2 | c: Salesforce's own | b: Cache-Control no-store on every answer (front.js) | b: no-store (windows/server.mjs) |
+| V14.2.2 | c: Salesforce's own | b (gap): the admin calls' answers under /apex are passed on as the place gives them (front.js:202), with only a Content-Type (place.js:77), so they lack Cache-Control: no-store; front.js's own answers have it; a code change | b: no-store (windows/server.mjs:109) |
 | V14.2.4 | SF-14 | CF-10 | WIN-1 |
-| V14.2.5 | c: Salesforce's own | b: nothing cached; unknown paths get 404 (front.js) | c: local, nothing cached |
+| V14.2.5 | c: Salesforce's own | b (gap): unknown paths get 404 (front.js:194), but the admin calls' answers carry no Cache-Control (front.js:202, place.js:77); a code change | c: local, nothing cached |
 | V14.2.7 | SF-14 | CF-10 | WIN-2 |
-| V14.2.8 | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet or Kvell file is read in the browser and only its values are saved (IMPORT-1, FILE), and mail attachments are refused (ACCESS-26) |
+| V14.2.8 | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4), and mail attachments are refused (ACCESS-26) | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail | c: Kvell keeps no uploaded file; a sheet, calendar, message or Kvell file is read in the browser and only its values are saved (IMPORT-1, SETUP-43, LEAVE-13, FILE-4); this platform takes no mail |
 | V15.1.1 | SF-13 | CF-10 | WIN-3 |
-| V15.1.3 | b: big changes ask first (API-14); imports in batches (IMPORT-11) | b: call cost bounded (CLOUD-7) | b: IMPORT-11 |
-| V15.1.4 | b: no outside library is shipped (IMPORT-1; package.json has only build tools) | b: the same | b: the same |
-| V15.1.5 | b: the form's Guarded class is the one place past the guest's access (ACCESS-29, SECURITY.md) | b: the public form (SECURITY.md, CLOUD-550) | b: none beyond DESK-1 |
-| V15.2.5 | b: the Guarded class does four fixed jobs and returns nothing it read (ACCESS-29) | b: the form's call is its own and reaches no admin call (CLOUD-550) | b: DESK-1 |
-| V15.3.7 | b: the form and KvellApi take one JSON body | b: JSON body only (CLOUD-550) | b: JSON body only (windows/server.mjs) |
-| V15.4.2 | b: checked as it saves (HIST-3) | b: one keeper, one call at a time (CLOUD-3) | b: DESK-2 |
-| V16.1.1 | SF-11 | CF-7 | c: no log beyond Kvell's own history |
-| V16.2.1 | b: history and support log keep who and when (HIST-6, HIST-10) | b: the same (CLOUD-3) | b: the same |
+| V15.1.3 | b: big changes ask first (API-14); imports save in parts of at most 40 records, one after another (IMPORT-11); a call Salesforce doesn't answer in 60 seconds says so (API-12) | b: a call is at most 10 MB (front.js:12), answered one at a time (CLOUD-3) | b: IMPORT-11; a call is at most 50 MB (windows/server.mjs:22) |
+| V15.1.4 | b: no outside library is shipped but Salesforce's own Lightning framework (lwc in package.json), which is Salesforce's platform here | b: lwc, bundled into cloudflare/app.js by its build (cloudflare/rollup.config.mjs); package.json otherwise holds build tools | b: lwc, bundled into windows/app.js (windows/rollup.config.mjs) |
+| V15.1.5 | b: the form's Guarded class is the one place past the guest's access (KvellTimeOffForm.cls:16, ACCESS-29, SECURITY.md) | b: the public form (SECURITY.md, CLOUD-550) | b (gap): starting the browser runs a program (windows/server.mjs:176); not yet written down as dangerous functionality |
+| V15.2.5 | b: the Guarded class does five narrow jobs and returns nothing it read except a refusal's words, which are the center's own (KvellTimeOffForm.cls:16, FORM-23) | b: the form's call is its own and reaches no admin call (CLOUD-550) | b: the browser is started only with Kvell's own address, never with anything a request sent (windows/server.mjs:176, :213) |
+| V15.3.7 | b: the form is an @AuraEnabled method with typed arguments (KvellTimeOffForm.cls:74); KvellApi's POST takes one JSON body and its GET reads named query parameters, each once (KvellApi.cls:57) | b: JSON body only (CLOUD-550) | b: JSON body only (windows/server.mjs:138) |
+| V15.4.2 | b: checked as it saves (HIST-3) | b: one keeper, one call at a time (CLOUD-3) | b: HIST-3, one call at a time in one process (windows/server.mjs) |
+| V16.1.1 | SF-11 | CF-7 | c: no log beyond Kvell's own history (HIST-6) |
+| V16.2.1 | b: history and support log keep who and when (HIST-6, HIST-10) | b: the same (CLOUD-3) | b: the same history (HIST-6) |
 | V16.2.3 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.2.4 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.3.1 | SF-11 | CF-7 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V16.3.3 | SF-11 | CF-7 | c: no attacker-facing path (DESK-1) |
-| V16.4.1 | b: support-log lines are fixed words plus at most an address (ACCESS-51) | b: Workers logs are structured | c: no log beyond the history |
+| V16.4.1 | b (gap): ACCESS-51's lines are fixed words plus an address, but other support-log lines keep the error's message and stack trace (KvellAnswers.cls:91); a code change moves them to fixed words | b (gap): the Worker's log lines are its own fixed words (CLOUD-8), but nothing guards what else is logged; a code change if wanted | c: no log beyond the history (HIST-6) |
 | V16.4.2 | b: history and support log can't be edited or deleted (ACCESS-20, ACCESS-21) | CF-3 | c: no log beyond the history |
 | V16.4.3 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.5.2 | b: says when it can't tell (API-12) | b: keeps nothing half done (CLOUD-2); Access down means nobody is answered (signin.js) | b: DESK-2 |
 | API2-P10 | c: no API key is used | b: no API key; who is asking comes from Access's note (signin.js) | b: the page key is no identity; one person (DESK-1) |
 | API2-P2 | b: the connector uses the CLI's own login, which is the admin (API-1, API-2) | b: CLOUD-1 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
-| API2-P5 | c: Salesforce's own sign-in, which Kvell doesn't change and which has no setting for it | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
+| API2-P5 | SF-3 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | API2-P6 | SF-3 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | API2-P7 | SF-3 | CF-2 | WIN-1 |
 | API2-P9 | SF-4 | CF-2 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
@@ -572,15 +585,15 @@ any requirement is missing here.
 | API4-P7 | c: nothing Kvell does is metered on Salesforce | CF-8 | c: nothing metered |
 | API6-P1 | b: the form and forwarded mail are named (SECURITY.md) | b: the form (SECURITY.md, CLOUD-550) | c: no public flow |
 | API6-P2 | b: SECURITY.md table | CF-8 | c: no public flow |
-| API6-P4 | b: no CAPTCHA is a recorded decision (SECURITY.md, "What these protections don't cover") | b: the same decision | c: no public flow |
+| API6-P4 | b (gap): no CAPTCHA yet; whether to add one is an open question for the project's owner (SECURITY.md, "What these protections don't cover") | b (gap): the same open question (SECURITY.md) | c: no public flow |
 | API6-P6 | c: Salesforce's own network | CF-8 | c: local only |
-| API7-P1 | c: no outbound calls | b: a Worker has no local network | c: no outbound calls |
+| API7-P1 | c: no outbound calls | b: a Worker has no local network; its only outside call is Access's keys (signin.js) | c: no outbound calls |
 | API7-P4 | c: Kvell fetches no address anyone gives it | c: Kvell fetches no address anyone gives it | c: Kvell fetches no address anyone gives it |
 | API7-P7 | b: FORM-4, API-5 | b: FORM-4 (CLOUD-550) | b: DESK-6 |
 | API7-P8 | c: Kvell passes on no outside answer | c: Kvell passes on no outside answer | c: Kvell passes on no outside answer |
-| API9-P2 | SF-9 | b: one Worker, one Durable Object, Access (CLOUD intro) | c: none |
-| API9-P3 | b: docs/protocol/api.md | b: CLOUD-550 | c: no API |
-| API9-P5 | c: Kvell is open source; its docs are public on purpose and hold no secret | c: the same | c: the same |
+| API9-P2 | SF-9 | b: one Worker, one Durable Object, Access (worker.js, wrangler.jsonc) | c: none |
+| API9-P3 | b: docs/protocol/api.md | b: the form's call (CLOUD-550); the admin calls are the screens' own, answered as Salesforce's are (CLOUD-1, docs/protocol/cloud.md) | c: no API |
+| API9-P5 | c: Kvell's source is published under the PolyForm Noncommercial licence (source-available, LICENSE.md); its docs are public on purpose and hold no secret | c: the same (LICENSE.md) | c: the same (LICENSE.md) |
 | API9-P6 | b: one REST version, /kvell/v1 (KvellApi.cls) | CF-5 | c: one local address |
 | API9-P7 | SF-14 | CF-10 | WIN-2 |
 | API9-P8 | SF-13 | CF-10 | WIN-3 |

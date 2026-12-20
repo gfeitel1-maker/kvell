@@ -7,6 +7,11 @@ description: Set up a center's Kvell security settings, one confirmed change at 
 
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
+**Credit:** the requirement texts in [by-hand-requirements.json](by-hand-requirements.json) are copied, with credit, from
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS) and the [OWASP API Security Top 10 2023](https://owasp.org/API-Security/)
+(the OWASP Foundation). That file is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), separate
+from Kvell's PolyForm Noncommercial licence (D249).
+
 What these settings protect, and why, is `docs/SECURITY.md`. The statements they serve: FORM-25 to
 FORM-28 (the form's private link), ACCESS-49 to ACCESS-51 (each location's own email address, and
 mail from anyone else), CLOUD-4 and CLOUD-8 (overseers named by email), CLOUD-551 and CLOUD-552 (the
@@ -182,7 +187,7 @@ Report each check as passed, failed, or not run (and why). A check not run is ne
    `@domain`), and the Worker's log has no "KVELL_OVERSEERS must list admins' emails"
    (`CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` for a minute while an overseer opens Kvell;
    it prints requests, not secrets). An overseer signing in sees every location.
-5. **The security scanners [agent].** From the kvell folder:
+5. **The security scanners [agent, optional].** Only where the scanners are installed. From the kvell folder:
    `python3 ~/.claude/skills/security-architect/scripts/scan_salesforce.py .` and
    `python3 ~/.claude/skills/security-architect/scripts/scan_web.py .`. Each finding is fixed or has
    a recorded decision (in `docs/SECURITY.md`, or the pull request that accepted it). These scanners
@@ -218,8 +223,10 @@ first as a separate change.
 1. **[agent]** For each line of the center's platforms, run its [agent-read] commands, following
    this skill's rules 1 to 3 (name the org or account, one job at a time, nothing secret printed).
    Show the person what came back next to the line's "Should be". A Cloudflare API read needs a
-   read-only token the person made and put in the shell as `CLOUDFLARE_API_TOKEN`; without one, that
-   read becomes the line's [person] check.
+   read-only token, and it runs in the person's own terminal, not the agent's: the person makes the
+   token, puts it in their own shell as `CLOUDFLARE_API_TOKEN`, runs the line and shows what came
+   back. The agent never receives, reads or stores the token ([rule 1](../../README.md#rules-for-every-section)).
+   Without a token, that read becomes the line's [person] check.
 2. **[person]** Walk the person through each [person] check: the screen to open, what to look at,
    what it should show. They say what they see.
 3. **[agent]** Record each line as **pass**, **fail** (with what was seen) or **not checked** (with
