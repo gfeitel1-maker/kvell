@@ -35,8 +35,8 @@ const FORM_WORDS_LENGTH = 255; // the center's Form_Words__c is Text(255)
 const CONTACT_LENGTH = 255; // the center's Center_Contact__c is Text(255)
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
-// one would change nothing.
-const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
+// one would change nothing. No screen says more than one center (D265); its plural is made from the word.
+const UNUSED_WORDS = ['timeOff', 'request', 'requests', 'centers'];
 const LOCATION_WORDS = ['location', 'locations'];
 // Object.keys gives DEFAULT_WORDS's own keys, each a word of Kvell's (the cast).
 const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter((k) => !UNUSED_WORDS.includes(k));
@@ -45,6 +45,7 @@ const SHOWN_WORDS = /** @type {WordKey[]} */ (Object.keys(DEFAULT_WORDS)).filter
 // Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
 /** @type {Readonly<Record<string, string>>} */
 const WORD_HINTS = {
+    center: 'what Kvell calls your whole organization, as in "the center is closed"',
     rooms: 'more than one',
     teachers: 'more than one',
     reasons: 'more than one',
@@ -395,7 +396,7 @@ export default class KvellSetup extends LightningElement {
      * @returns {string}
      */
     sectionLabel(key) {
-        return { center: 'The center', words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
+        return { center: `The ${word('center', this.words)}`, words: 'The list of words', reasons: `The list of ${word('reasons', this.words)}`, channels: `The list of ${word('message', this.words)} settings` }[key];
     }
 
     /**
@@ -562,6 +563,14 @@ export default class KvellSetup extends LightningElement {
     // ---------- the list of sections ----------
 
     // The center's own plural, never one built from its word: "category" + "s" would read wrongly (U15).
+    get formOnHint() {
+        return `The page is online only where it has been set up for the ${word('center', this.words)}. Unticked, it takes no requests.`;
+    }
+
+    get wordsIntro() {
+        return `Use your ${word('center', this.words)}'s own words.`;
+    }
+
     get reasonsTitle() {
         return `${Word('absence', this.words)} ${word('reasons', this.words)}`;
     }
@@ -569,7 +578,9 @@ export default class KvellSetup extends LightningElement {
     /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
     get sections() {
         return [
-            { key: 'center', label: 'The center' },
+            // D265, D266: the center's own word for itself, each word capitalised as every tab is ("Your Co-op",
+            // "Your Early Learning Collaborative").
+            { key: 'center', label: `Your ${word('center', this.words).split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}` },
             { key: 'words', label: 'Words' },
             // D226: "reasons" in the tabs, as Greg named the section.
             { key: 'reasons', label: this.reasonsTitle, short: Word('reasons', this.words) },
@@ -1241,7 +1252,7 @@ export default class KvellSetup extends LightningElement {
         const name = d.name.trim();
         const typedZone = d.timeZone.trim();
         const timeZone = canonicalTimeZone(typedZone);
-        if (!name) errors.name = 'Give the center a name.';
+        if (!name) errors.name = `Give the ${word('center', this.words)} a name.`;
         else if (lengthOf(name) > NAME_MAX) errors.name = `Use ${NAME_MAX} characters or fewer.`;
         // Two of one name couldn't be told apart; one named so already never blocks the section.
         else if (!sameName(this.source?.center?.name, name) && this.isLocation(name)) errors.name = this.alreadyCalled(name);
@@ -1250,9 +1261,9 @@ export default class KvellSetup extends LightningElement {
         if (openProblem) errors.openTime = openProblem;
         if (closeProblem) errors.closeTime = closeProblem;
         if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
-        if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
+        if (!d.openWeekdays.length) errors.openWeekdays = `Choose at least one day the ${word('center', this.words)} is open.`;
         // Chosen from a list, so only a value the records already held can be wrong.
-        if (!typedZone) errors.timeZone = "Choose the center's time zone.";
+        if (!typedZone) errors.timeZone = `Choose the ${word('center', this.words)}'s time zone.`;
         // One the browser doesn't know, or a short form: a short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
         else if (!timeZone || (!typedZone.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = 'Choose a time zone from the list.';
@@ -1453,7 +1464,7 @@ export default class KvellSetup extends LightningElement {
      * @returns {Made | null}
      */
     needsCenter() {
-        return this.centerId ? null : { errors: { center: "Save the center's details first." }, record: null };
+        return this.centerId ? null : { errors: { centerFirst: `Save the ${word('center', this.words)}'s details first.` }, record: null };
     }
 
     /** @returns {Made} */
@@ -1886,7 +1897,7 @@ export default class KvellSetup extends LightningElement {
                 label,
                 change: specialDayWords(d, this.words),
                 // Just found to hold some (the cast).
-                rooms: (d.roomIds ?? []).length ? /** @type {Id[]} */ (d.roomIds).map((id) => this.roomName(id)).join(', ') : 'Whole center',
+                rooms: (d.roomIds ?? []).length ? /** @type {Id[]} */ (d.roomIds).map((id) => this.roomName(id)).join(', ') : `Whole ${word('center', this.words)}`,
                 // A repeat still to come isn't past, though its first date is (SETUP-70).
                 // A repeat has its last date (repeats) (the cast).
                 past: Boolean(this.today && isDate(d.date) && /** @type {DateText} */ (again ? d.repeatUntil : d.date) < this.today),

@@ -609,7 +609,7 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     const status = dayStatus(plan);
     /** @type {string} */
     let where;
-    if (status === 'closed' || (status === 'programsOnly' && !now.length)) where = `The center is closed that day.`;
+    if (status === 'closed' || (status === 'programsOnly' && !now.length)) where = `The ${word('center', data?.words)} is closed that day.`;
     else if (!now.length) where = `You aren't on the plan that day.`;
     else where = ['Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`)].join('\n');
     // MSG-44: the center's own wording for this kind, or Kvell's, with its fill-in fields filled.

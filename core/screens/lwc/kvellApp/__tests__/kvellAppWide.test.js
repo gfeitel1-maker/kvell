@@ -488,9 +488,9 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         const el = await opened();
         const list = q(el, '.screen-head c-kvell-heading > [slot="start"].kv-tabs[role="tablist"]');
         expect([Boolean(list), list.getAttribute('aria-label'), q(el, '.setup-page > .view-bar')]).toEqual([true, 'Setup sections', null]);
-        expect(tabs(el).map((t) => t.textContent)).toEqual(['The center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
+        expect(tabs(el).map((t) => t.textContent)).toEqual(['Your Center', 'Words', 'Reasons', 'Special days', 'Messages', 'Import', 'New year', 'Back up', 'History']);
         expect(tabs(el).map((t) => [t.className, t.getAttribute('aria-label'), t.getAttribute('aria-selected'), t.tabIndex]).slice(0, 3)).toEqual([
-            ['kv-tab kv-focus', 'The center', 'true', 0],
+            ['kv-tab kv-focus', 'Your Center', 'true', 0],
             ['kv-tab kv-focus', 'Words', 'false', -1],
             ['kv-tab kv-focus', 'Absence reasons', 'false', -1]
         ]);
@@ -531,7 +531,7 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         await flush();
         await flush(); // Setup tells the frame, which draws its tabs again
         const center = tabs(el)[0];
-        expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'The center, Not saved yet', null]);
+        expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'Your Center, Not saved yet', null]);
     });
 
     test('where the bar has no room they move under it; a wider window, once it has settled and no tab has focus, tries the bar again', async () => {

@@ -460,6 +460,12 @@ describe('Kvell app shell, home', () => {
         expect(needed.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
     });
 
+    test('SETUP-191 the list of screens labels the center\'s own screens with its word for itself', async () => {
+        const el = await render({ ...smallCenter(), words: { center: 'co-op' } });
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.separator).label).toBe('Co-op');
+    });
+
     test('SHOW-21 SHOW-601 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = await render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');

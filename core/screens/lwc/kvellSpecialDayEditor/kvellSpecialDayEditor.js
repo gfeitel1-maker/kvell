@@ -6,7 +6,7 @@
 /** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 /** @import { Values } from 'c/kvellDraft' */
 import { LightningElement, api } from 'lwc';
-import { Word } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { clock, shortDate } from 'c/kvellDateTime';
@@ -417,7 +417,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     get roomsHint() {
-        return 'Leave all unticked for the whole center.';
+        return `Leave all unticked for the whole ${word('center', this.words)}.`;
     }
 
     /** The rooms in use, in display order; a room no longer in use (or gone) stays listed while ticked, so it can be unticked. */

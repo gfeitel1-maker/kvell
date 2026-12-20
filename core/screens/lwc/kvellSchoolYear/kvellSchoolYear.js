@@ -702,7 +702,7 @@ export default class KvellSchoolYear extends LightningElement {
                 const mark = centerOpen ? markOf(days) : '';
                 const isToday = d === this.today;
                 const programWords = placed.map((p) => `${word('program', this.words)}: ${placedWords(p)}`).join('; ');
-                const label = `${fullDate(d)}${isToday ? ', today' : ''}: ${centerOpen ? this.dayWords(days) : 'the center is closed on these days'}${programWords ? `; ${programWords}` : ''}`;
+                const label = `${fullDate(d)}${isToday ? ', today' : ''}: ${centerOpen ? this.dayWords(days) : `the ${word('center', this.words)} is closed on these days`}${programWords ? `; ${programWords}` : ''}`;
                 cells.push({
                     key: d,
                     date: d,
