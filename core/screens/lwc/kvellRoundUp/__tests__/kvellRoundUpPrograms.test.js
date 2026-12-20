@@ -5,6 +5,7 @@ import { roundUp, startPlace, weekPlace, weekCounts } from 'c/kvellRoundUp';
 import { daySheet, planText } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'kvell-test/testRules';
+import { dayStatus } from 'c/kvellRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
@@ -74,6 +75,13 @@ describe('special programs on Today', () => {
         const data = programCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] });
         const week = weekPlace({ data, today: MONDAY, week: MONDAY, chosen: SATURDAY });
         expect([week.roomsShort, week.programsShort]).toEqual([2, 2]);
+        // The same whichever day is chosen: Saturday, outside the open weekdays and running only its program, counts
+        // with Monday chosen, or none, as Coverage's Week counts it (SHOW-634).
+        expect(dayStatus(planDay(data, SATURDAY))).toBe('programsOnly');
+        for (const chosen of [MONDAY, null]) {
+            const other = weekPlace({ data, today: MONDAY, week: MONDAY, chosen });
+            expect([chosen, other.roomsShort, other.programsShort, other.days.some((d) => d.date === SATURDAY)]).toEqual([chosen, 2, 2, false]);
+        }
         expect(weekCounts({ data, week, view: roundUp({ data, today: MONDAY }) }).coverage).toEqual({ number: '4', words: 'rooms short this week', go: 'Coverage', label: "2 rooms and 2 special programs short this week, open Coverage's week" });
         const monday = roundUp({ data, today: MONDAY });
         expect(monday.roomsShort).toBe(2);
@@ -154,7 +162,7 @@ describe('special programs on Today', () => {
         expect(count({ roomsShort: 0, programsShort: 0 })).toMatchObject({ number: '0', words: 'rooms short this week', label: "0 rooms short this week, open Coverage's week" });
         // Counted from the week's plans: with only the gym placed, one program short, on Saturday.
         const gymOnly = programCenter({ programDays: programCenter().programDays.filter((d) => d.programId === 'p-gym') });
-        expect(weekPlace({ data: gymOnly, today: MONDAY, week: MONDAY, chosen: SATURDAY }).programsShort).toBe(1);
+        expect(weekPlace({ data: gymOnly, today: MONDAY, week: MONDAY, chosen: MONDAY }).programsShort).toBe(1);
     });
 
     test('SHOW-130 SHOW-158 a cover naming a special program on a day it doesn\'t run, or naming a room too, and a day naming no program, are setup needs in plain words, counted beside the Calendar', () => {

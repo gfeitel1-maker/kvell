@@ -144,6 +144,18 @@ export default class KvellToSend extends LightningElement {
     /** D237: held in Messages' pop-up over This week: the same lists and panel, what is chosen under its list (kv-in-popup). */
     @api inPopup = false;
 
+    /** D237: whether a message is open in the panel, wherever focus is (SHOW-643). */
+    @api
+    get hasOpen() {
+        return Boolean(this.chosenId);
+    }
+
+    /** D237: Escape from the pop-up with a message open puts it away, as Escape in its panel does (SHOW-643). */
+    @api
+    putAwayOpen() {
+        if (this.chosenId && !this.asking) this.close();
+    }
+
     get rootClass() {
         return `tosend kv-enter${this.inPopup ? ' kv-in-popup' : ''}`;
     }

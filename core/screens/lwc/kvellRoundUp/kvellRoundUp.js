@@ -5,7 +5,7 @@
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor, openWeekdays } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
+import { NO_NAME, daySummary, placesUnder, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
@@ -453,7 +453,7 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
     const chosen = asked && dates.includes(asked) && !closedOn(asked) ? asked : (dates.find((d) => !closedOn(d)) ?? null);
     /** @type {Map<Id, { teacherId: Id, name: string, days: { date: DateText, when: string, detail: string, allDay: boolean }[] }>} */
     const people = new Map();
-    /** @type {Map<Id, boolean>} D237: each place short on any open day of the week, once (D83), and whether it is a program */
+    /** @type {Map<Id, boolean>} D237: each place short on any day of the week, once (D83), and whether it is a program */
     const shortPlaces = new Map();
     const days = dates.map((date) => {
         const held = heldDay(data, date);
@@ -471,7 +471,6 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
         }
         // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
         const counts = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
-        if (counts) for (const r of /** @type {Plan} */ (held.plan).rooms) if (r.under.length > 0) shortPlaces.set(r.roomId, r.kind === 'program');
         const short = counts ? counts.roomsUnder : null;
         const facts = held.status === 'unworkable' ? [UNWORKABLE_SHORT] : !held.plan ? ['Loading…'] : closed ? [Word('closedDay', words)] : [
             ...roomFacts(/** @type {Counts} */ (counts), words, true),
@@ -503,6 +502,14 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             initials: initialsOf(p.name),
             label: `${p.name}, ${word('absent', words)} ${p.days.map((d) => `${d.when}: ${d.detail}`).join('; ')}`
         }));
+    // D237, SHOW-634: every day of the week with a plan counts, as Coverage's Week counts it, whichever day is
+    // chosen: a special program's day outside the open weekdays too, and on a closed day its programs alone (R30).
+    for (let i = 0; i < 7; i++) {
+        const plan = heldDay(data, addDays(monday, i)).plan;
+        if (!plan) continue;
+        const closed = dayStatus(plan) === 'closed';
+        for (const r of placesUnder(plan)) if (!closed || r.kind === 'program') shortPlaces.set(r.roomId, r.kind === 'program');
+    }
     const programsShort = [...shortPlaces.values()].filter(Boolean).length;
     return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday, roomsShort: shortPlaces.size - programsShort, programsShort };
 }

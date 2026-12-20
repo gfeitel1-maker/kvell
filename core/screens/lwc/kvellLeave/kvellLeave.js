@@ -775,6 +775,29 @@ export default class KvellLeave extends LightningElement {
         return !this.inPopup;
     }
 
+    /** D237: whether a request (or New request) is open in the panel, wherever focus is (SHOW-643). */
+    @api
+    get hasOpen() {
+        return this.showDetail || this.adding;
+    }
+
+    /** D237: Escape from the pop-up with a request open puts it away, as Escape in its panel does (SHOW-643). */
+    @api
+    putAwayOpen() {
+        if (this.adding) this.cancelAdding();
+        else if (this.plan) this.keepPlan();
+        else this.closePanel();
+    }
+
+    /** In the pop-up the list has no tab to be labelled by: the pop-up's title names it (SHOW-643). */
+    get requestsRole() {
+        return this.inPopup ? null : 'tabpanel';
+    }
+
+    get requestsLabelledBy() {
+        return this.inPopup ? null : this.requestsTabId;
+    }
+
     get rootClass() {
         return `screen kv-split kv-enter${this.inPopup ? ' kv-in-popup' : ''}`;
     }

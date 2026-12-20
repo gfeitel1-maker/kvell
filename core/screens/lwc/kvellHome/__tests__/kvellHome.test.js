@@ -251,7 +251,7 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\.kv-link_forward::after \{\s*content: '\\203A';/);
     });
 
-    test('SHOW-643 SHOW-110 D237 Requests and Messages open their lists in a pop-up over This week: Time off\'s New list and To send\'s lists, Close and Escape back on the tile', async () => {
+    test('SHOW-643 SHOW-644 SHOW-110 D237 Requests and Messages open their lists in a pop-up over This week: Time off\'s New list and To send\'s lists, Close and Escape back on the tile', async () => {
         const requests = [{ id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY, reason: 'PRIVATE-REASON' }, { id: 'q2', teacherId: 't-ana', status: 'accepted', startDate: TUESDAY }];
         const messages = [{ id: 'm1', teacherId: 't-ben', date: MONDAY, status: 'draft', channel: 'copy', body: 'Hi' }];
         const el = render(smallCenter({ requests, messages }));
@@ -265,6 +265,9 @@ describe('This week, the short start place (D207, D214)', () => {
         // Time off's own screen, its New list only: no tabs, no Add request; nothing chosen until the admin chooses (SHOW-110).
         const leave = sheet.querySelector('c-kvell-leave');
         expect([leave.inPopup, leave.shadowRoot.querySelector('section').classList.contains('kv-in-popup'), leave.shadowRoot.querySelectorAll('[role="tab"]').length, leave.shadowRoot.querySelector('[data-panel="request"]')]).toEqual([true, true, 0, null]);
+        // No tab is drawn, so the list is no tab's panel: the pop-up's title names it.
+        const list = leave.shadowRoot.querySelector('[data-section="requests"]');
+        expect([list.getAttribute('role'), list.getAttribute('aria-labelledby')]).toEqual([null, null]);
         expect([...leave.shadowRoot.querySelectorAll('.kv-row')].map((r) => r.dataset.id)).toEqual(['q1']);
         // Everything behind it is out of reach.
         expect([panel(el, 'week').inert, panel(el, 'tiles').inert, Boolean(sheet.inert)]).toEqual([true, true, false]);
@@ -274,6 +277,14 @@ describe('This week, the short start place (D207, D214)', () => {
         const open = leave.shadowRoot.querySelector('[data-panel="request"]');
         expect(Boolean(open)).toBe(true);
         open.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flushTask();
+        expect([Boolean(panel(el, 'sheet')), Boolean(leave.shadowRoot.querySelector('[data-panel="request"]'))]).toEqual([true, false]);
+        // Chosen again, with focus on its row as Time off leaves it: Escape from the row puts the request away, not the pop-up.
+        leave.shadowRoot.querySelector('.kv-row').click();
+        await flushTask();
+        const row = leave.shadowRoot.querySelector('.kv-row');
+        row.focus();
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         await flushTask();
         expect([Boolean(panel(el, 'sheet')), Boolean(leave.shadowRoot.querySelector('[data-panel="request"]'))]).toEqual([true, false]);
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -315,9 +326,26 @@ describe('This week, the short start place (D207, D214)', () => {
         await flushTask();
         const email = panel(mailing, 'sheet').querySelector('[data-key="send-all"]');
         expect([email.textContent, email.disabled, email.className]).toEqual(['Email 1 message', false, 'kv-button kv-button_small kv-focus']);
+        // SHOW-644's one exception: the solid button over This week is To send's, in its pop-up's head.
+        const solid = [...mailing.shadowRoot.querySelectorAll('button, a')].filter((b) => /\bkv-button\b/.test(b.className) && !/kv-button_secondary/.test(b.className));
+        expect(solid.map((b) => b.dataset.key)).toEqual(['send-all']);
         email.click();
         await flushTask();
-        expect(Boolean(panel(mailing, 'sheet').querySelector('c-kvell-to-send').shadowRoot.querySelector('[data-action="send-all-yes"]'))).toBe(true);
+        const toSend = panel(mailing, 'sheet').querySelector('c-kvell-to-send');
+        expect(Boolean(toSend.shadowRoot.querySelector('[data-action="send-all-yes"]'))).toBe(true);
+        // Keep answers it: focus comes back to the Email button in the head, as To send's top bar has it.
+        toSend.shadowRoot.querySelector('[data-action="send-all-no"]').click();
+        await flushTask();
+        expect([Boolean(toSend.shadowRoot.querySelector('[data-action="send-all-yes"]')), mailing.shadowRoot.activeElement?.dataset.key]).toEqual([false, 'send-all']);
+        // A message open, focus on its row: Escape puts the message away, the pop-up stays.
+        toSend.shadowRoot.querySelector('.kv-row').click();
+        await flushTask();
+        expect(toSend.hasOpen).toBe(true);
+        const mrow = toSend.shadowRoot.querySelector('.kv-row');
+        mrow.focus();
+        mrow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flushTask();
+        expect([Boolean(panel(mailing, 'sheet')), toSend.hasOpen]).toEqual([true, false]);
         // Below 1180px what is chosen opens under its list in the pop-up, never as a drawer over it; the pop-up fills a phone.
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\.kv-in-popup \.kv-panel\.kv-panel-open \{\s*position: static;/);
         expect(css('kvellHome/kvellHome.css')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*\.popup \{\s*width: auto;\s*max-width: none;/);

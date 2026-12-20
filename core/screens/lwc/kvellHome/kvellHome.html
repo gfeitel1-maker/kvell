@@ -145,7 +145,7 @@
                     </div>
                 </header>
                 <div class="popup-body popup-list">
-                    <c-kvell-to-send lwc:if={messagesOpen} in-popup data={data} today={today} saved={saved} onbar={takeSheetBar} onsave={passSave} onnavigate={passOn}></c-kvell-to-send>
+                    <c-kvell-to-send lwc:if={messagesOpen} in-popup data={data} today={today} saved={saved} onbar={takeSheetBar} onbarfocus={focusSheetAction} onsave={passSave} onnavigate={passOn}></c-kvell-to-send>
                     <c-kvell-leave lwc:if={requestsOpen} in-popup data={data} today={today} saved={saved} onsave={passSave} onnavigate={passOn} onopenday={passOn} onneeddata={passNeedData}></c-kvell-leave>
                 </div>
             </section>

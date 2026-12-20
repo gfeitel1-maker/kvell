@@ -104,7 +104,7 @@ export default class KvellHome extends LightningElement {
     /** @type {BarAction[]} */
     sheetActions = []; // D237: the main action of the list in the pop-up (To send's Email N), drawn in its head
     /** @type {string | null} */
-    focusAfter = null; // what takes focus once drawn: 'person' or 'sheet' (a pop-up's title), 'tile:' and a count's key, or a mark's teacher id
+    focusAfter = null; // what takes focus once drawn: 'person' or 'sheet' (a pop-up's title), 'tile:' and a count's key, 'key:' and a pop-up action's key, or a mark's teacher id
     dialogSaid = false; // SHOW-633: whether the frame was last told a person's pop-up is open
     /** @type {Id | null} */
     focusedRoom = null; // SHOW-70: the room short that has focus, so focus can go to the row's title if it stops being short
@@ -331,11 +331,28 @@ export default class KvellHome extends LightningElement {
         this.sheetActions = (event.detail?.actions ?? []).filter((a) => a.main);
     }
 
+    /**
+     * The list in the open pop-up, To send's or Time off's own component.
+     * @returns {{ barAction?: (key: string) => void, hasOpen?: boolean, putAwayOpen?: () => void } | null}
+     */
+    get sheetList() {
+        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
+        return /** @type {any} */ (root.querySelector('[data-panel="sheet"] c-kvell-to-send, [data-panel="sheet"] c-kvell-leave'));
+    }
+
     /** @param {{ currentTarget: { dataset: { key: string } } }} event one of those actions (data-key) */
     pressSheetAction(event) {
-        const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        const list = /** @type {{ barAction?: (key: string) => void } | null} */ (/** @type {unknown} */ (root.querySelector('c-kvell-to-send')));
-        list?.barAction?.(event.currentTarget.dataset.key);
+        this.sheetList?.barAction?.(event.currentTarget.dataset.key);
+    }
+
+    /**
+     * To send asks for focus on its main action after a question from it is answered (Keep, Send all, MSG-15): in
+     * the pop-up that is the action in its head, or its title once the action has gone.
+     * @param {CustomEvent<{ key: string }>} event
+     */
+    focusSheetAction(event) {
+        // Once drawn: the action may be re-enabled only by the bar To send sends with it.
+        this.focusAfter = `key:${event.detail?.key}`;
     }
 
     /** Messages' pop-up keeps its way on to To send itself. */
@@ -450,8 +467,17 @@ export default class KvellHome extends LightningElement {
     personKey(event) {
         if (!this.personId && !this.sheet) return;
         if (event.key === 'Escape') {
-            // D237: Escape in a list's open message or request puts that away first, as on its own screen.
-            if (this.sheet && event.composedPath?.().some((el) => /** @type {Element} */ (el).classList?.contains('kv-panel-open'))) return;
+            // D237: with a request or message open in a list's pop-up, Escape puts that away first, as on its own
+            // screen: from inside its panel the list does it itself; from anywhere else (its row) it is asked to.
+            if (this.sheet) {
+                if (event.composedPath?.().some((el) => /** @type {Element} */ (el).classList?.contains('kv-panel-open'))) return;
+                const list = this.sheetList;
+                if (list?.hasOpen) {
+                    event.stopPropagation();
+                    list.putAwayOpen?.();
+                    return;
+                }
+            }
             event.stopPropagation();
             if (this.sheet) this.closeSheet();
             else this.closePerson();
@@ -698,8 +724,9 @@ export default class KvellHome extends LightningElement {
         if (this.focusAfter) {
             const to = this.focusAfter;
             this.focusAfter = null;
+            const action = to.startsWith('key:') && root.querySelector(`[data-panel="sheet"] [data-key="${to.slice(4)}"]:not([disabled])`);
             const target = /** @type {HTMLElement | null} */ (
-                to === 'person' ? root.querySelector('[data-person-title]') : to === 'sheet' ? root.querySelector('[data-sheet-title]') : to.startsWith('tile:') ? root.querySelector(`[data-count="${to.slice(5)}"]`) : root.querySelector(`.who[data-teacher-id="${to}"]`)
+                action ? action : to.startsWith('key:') ? root.querySelector('[data-sheet-title]') : to === 'person' ? root.querySelector('[data-person-title]') : to === 'sheet' ? root.querySelector('[data-sheet-title]') : to.startsWith('tile:') ? root.querySelector(`[data-count="${to.slice(5)}"]`) : root.querySelector(`.who[data-teacher-id="${to}"]`)
             );
             target?.focus();
             // Their mark gone too: the frame puts focus on Today's title.

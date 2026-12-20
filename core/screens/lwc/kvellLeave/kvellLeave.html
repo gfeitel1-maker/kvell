@@ -33,7 +33,7 @@
                 Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
                 drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
             -->
-            <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role="tabpanel" aria-labelledby={requestsTabId}>
+            <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role={requestsRole} aria-labelledby={requestsLabelledBy}>
                 <div class="kv-card kv-surface list">
                     <!-- The house list head (U8); Add request is in the right column's main buttons (D151). -->
                     <div class="kv-list-head">
