@@ -248,6 +248,8 @@ function showPicker(chosen) {
     const select = document.createElement('select');
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
+    // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
+    if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);

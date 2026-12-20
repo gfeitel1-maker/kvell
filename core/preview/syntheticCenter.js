@@ -153,7 +153,7 @@ export function usualCenter() {
 
     return {
         center: {
-            name: 'Demo Center (synthetic)',
+            name: 'Thirty-Room Fixture (synthetic)',
             openTime: '07:30',
             closeTime: '17:30',
             openWeekdays: WEEKDAYS,
@@ -242,7 +242,7 @@ export function thirtyRoomFixture(day = DEMO_DATE) {
     const float3 = data.teachers.find((x) => x.id === t(93));
     delete float3.email;
     data.teachers.find((x) => x.id === t(95)).preferredChannel = 'copy';
-    const sign = '\n\nThank you,\nDemo Center (synthetic)';
+    const sign = '\n\nThank you,\nThirty-Room Fixture (synthetic)';
     const monday = dayWords(DEMO);
     const before = dayWords(on(-1));
     data.messages = [

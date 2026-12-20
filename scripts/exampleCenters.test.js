@@ -7,7 +7,7 @@ const { EXAMPLE_CENTERS, DEFAULT_CENTER, OLD_KEYS, centerKey, knownKey, exampleC
 const { demoExampleCenter } = require('../core/preview/centers/demo');
 const { smallExampleCenter } = require('../core/preview/centers/small');
 const { FIRST_NAMES, SURNAMES, personName } = require('../core/preview/centers/people');
-const { FIRST, LAST, DEMO_DATE, shownDay, openDaysFrom } = require('../core/preview/syntheticCenter');
+const { FIRST, LAST, DEMO_DATE, shownDay, openDaysFrom, thirtyRoomFixture } = require('../core/preview/syntheticCenter');
 const fs = require('fs');
 const path = require('path');
 const { demoTreeFiles, refOf } = require('../core/preview/demoRecords');
@@ -57,6 +57,9 @@ describe('the example centers', () => {
         const app = fs.readFileSync(path.join(__dirname, '..', 'core/preview/app.js'), 'utf8');
         expect(app).toMatch(/!TRIAL && new URLSearchParams\(window\.location\.search\)\.get\('center'\) === 'thirty-rooms' \? thirtyRoomFixture\(SHOWN\)/);
         expect(app).toMatch(/new Option\(c\.label, k/);
+        // Opened so, the picker names the fixture (never the demo), and its name says it is no demo.
+        expect(app).toMatch(/=== 'thirty-rooms'\) select\.append\(new Option\('30-room test fixture', 'thirty-rooms', false, true\)\)/);
+        expect(thirtyRoomFixture().center.name).toBe('Thirty-Room Fixture (synthetic)');
     });
 
     test.each(KEYS)('DATA-20 %s is invented: made-up names, unreachable addresses, marked synthetic', (key) => {
