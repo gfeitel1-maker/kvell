@@ -2,14 +2,24 @@
 /**
  * A pop-up keeps the keyboard inside it while it is open (SHOW-623): Tab from its last control goes to its
  * first, and Shift+Tab from its first to its last, so focus never reaches the page behind the scrim. A
- * pop-up calls `keepTabInside` from its keydown handler with the event and its dialog; Escape stays the
- * pop-up's own (it closes and gives focus back to what opened it). Plain JavaScript with no Salesforce imports.
+ * pop-up calls `keepTabInside` from its keydown handler with the event and its dialog, and `keepFocusIn`
+ * from a focusin handler on the window: a Tab the pop-up let the browser take (from inside a screen piece it
+ * can't see into) that lands focus behind the scrim is brought straight back. Escape stays the pop-up's own
+ * (it closes and gives focus back to what opened it). Plain JavaScript with no Salesforce imports.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`).
  */
 
 /** What Tab can reach inside a pop-up: its enabled controls and anything given a place in the Tab order. */
 const REACHABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The Tab being taken now, while the browser moves focus for it: which pop-up, and which way. Kept only until
+ * the browser has moved focus (the next task), so focus moved by the screen itself (closing, opening a
+ * teacher) is never pulled back.
+ * @type {{ dialog: HTMLElement, shift: boolean } | null}
+ */
+let tabbing = null;
 
 /**
  * @typedef {{ el: HTMLElement, opaque: boolean }} Stop a control Tab reaches, or a screen piece whose inside
@@ -35,8 +45,9 @@ function scan(dialog, at) {
             if (el.hidden || el.hasAttribute('inert')) continue;
             const inner = el.shadowRoot;
             if (inner) walk(inner);
-            // A screen piece (a custom element) whose inside this pop-up can't see: a stop of its own.
-            else if (el.localName.includes('-')) stops.push({ el, opaque: true });
+            // A screen piece (a custom element) whose inside this pop-up can't see: a stop of its own, when it
+            // draws anything at all (one that draws nothing holds nothing Tab can reach).
+            else if (el.localName.includes('-') && el.getClientRects().length > 0) stops.push({ el, opaque: true });
             walk(el);
         }
     };
@@ -77,11 +88,18 @@ function deepest(active) {
  */
 export function keepTabInside(event, dialog, active) {
     if (event.key !== 'Tab' || !dialog) return false;
+    const taking = { dialog, shift: event.shiftKey };
+    tabbing = taking;
+    setTimeout(() => {
+        if (tabbing === taking) tabbing = null;
+    }, 0);
     const at = deepest(active);
     const { stops, atIndex } = scan(dialog, at);
     const controls = stops.filter((s) => !s.opaque).map((s) => s.el);
     if (!controls.length) {
-        event.preventDefault();
+        // Nothing at all Tab can reach: it stays where it is. Controls only inside a piece it can't see
+        // into: the browser's own Tab, keepFocusIn bringing back whatever lands outside.
+        if (!stops.length) event.preventDefault();
         return false;
     }
     const first = controls[0];
@@ -98,6 +116,27 @@ export function keepTabInside(event, dialog, active) {
     }
     if (!to) return false;
     event.preventDefault();
+    to.focus();
+    return true;
+}
+
+/**
+ * Focus landed somewhere (a focusin heard on the window): when a Tab taken in this open pop-up has just put it
+ * outside, as Tab from the last control of a piece it can't see into does, it goes back in: to the first
+ * control for Tab, the last for Shift+Tab, else the pop-up's title. Returns whether it moved focus.
+ * @param {FocusEvent} event
+ * @param {HTMLElement | null | undefined} dialog
+ * @returns {boolean}
+ */
+export function keepFocusIn(event, dialog) {
+    if (!dialog || !tabbing || tabbing.dialog !== dialog) return false;
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
+    if (path.includes(dialog)) return false;
+    const { shift } = tabbing;
+    tabbing = null;
+    const controls = reachable(dialog);
+    const to = (shift ? controls[controls.length - 1] : controls[0]) ?? /** @type {HTMLElement | null} */ (dialog.querySelector('[tabindex="-1"]'));
+    if (!to) return false;
     to.focus();
     return true;
 }
