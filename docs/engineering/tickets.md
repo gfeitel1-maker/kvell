@@ -1,0 +1,87 @@
+# The engineering pass: tickets
+
+An engineering pass after the move of the coverage rules to Rust: first the rules worked in Rust, now
+they should read as Rust. An outside review set the work out in seven phases. This file holds one
+ticket per change, each merged as its own pull request. Each ticket records the issue, why it matters,
+the decision, the files, the tests added, the regression results, the performance effect and the
+risks that remain. A ticket is written before its work starts and filled in when it merges.
+
+The review's numbers came from the reviewer's own machine. Every finding is reproduced here before
+anything changes; what could not be reproduced is said.
+
+Scope stays as it is: no new product features, Kvell stays coverage first and is never where pay is
+decided, and the four parts, the design and the tokens stay unchanged.
+
+## Phase 1. Baseline
+
+### T1. Reproduce the review's findings and set a baseline
+
+- **Issue:** the review reported a slow pay period of hours, slow first answers for usual hours, two
+  people with the same name exported as identical rows, day rows that don't add up to the total, and a
+  meeting over a break that isn't counted as a lost break.
+- **Why it matters:** a fix needs a test that fails without it, and a speed-up needs a number to beat.
+- **Decision:** each payroll finding is pinned as today's behaviour in
+  `scripts/engineering/baseline.test.js`. The ticket that fixes one changes its test on purpose. The
+  engine's speed is measured by `npm run -s bench` (`scripts/engineering/bench.js`), which isn't part
+  of the test suite. Results are in [benchmarks.md](benchmarks.md).
+- **Files:** `scripts/engineering/baseline.test.js`, `scripts/engineering/bench.js`, `package.json`
+  (`bench`), this file, `benchmarks.md`.
+- **Tests added:** three baseline tests (3.1, 3.2, 3.3 below). The benchmark is a measurement, not a test.
+- **Regression results:** nothing in the product changes.
+- **Performance effect:** none. This ticket sets the baseline.
+- **Remaining risks:** the benchmark runs in Jest's page (jsdom on Node). A browser on a center's
+  computer will differ by a constant factor. The cold and warm times, and how they grow with the
+  center's size, are what the later tickets compare.
+
+What was reproduced (2026-12-19, the development Mac, Node 26):
+
+| Review finding | Reproduced? | What was found |
+| --- | --- | --- |
+| 2. 31 days of hours took 2.14 s on a 60-room, 140-person center | Yes in kind, not in size | 0.55 s cold on the large bench center (60 rooms, 140 people), 0.9 ms warm. Each date asks `dayHours` (R60), and `hours.rs` runs the whole day's plan **twice**: once as it stands, once with covers, absences and meetings removed to find the usual minutes. Each plan sets up the whole center again (`plan::prepare`). |
+| 2. First usual-hours and availability work took 796 ms; cached, 6 ms | Yes in kind | 237 ms cold for every teacher's usual hours on one day (the shift switch's list), 0.3 ms warm. `usual_hours` sets up the whole center for **each teacher** (`prepare` per call), so it grows with teachers × center size. |
+| 3.1 Two "Jordan Lee" rows that can't be told apart | Yes | The Days and Totals sheets carry only the name. Inside, the two are kept apart by id. |
+| 3.2 7 h 05 m on three days: 7.08 × 3 = 21.24 against a total of 21.25 | Yes, exactly | Each cell is rounded to two places on its own (`asHours` in `kvellHours.js`). |
+| 3.3 A meeting over the break: worked 395 → 425 minutes (example: 450 → 480), break 30 → 0, "break lost" No | Yes | `hours.rs` marks a break lost only when a cover sits on it (R10). A meeting over the break counts as worked time, and the break is not marked lost. |
+| 1. JavaScript ways kept inside the engine | Yes (counted, not yet judged) | `value.rs` keeps a dynamic value read the JavaScript way, with string-keyed fields (`get("…")` 394 times in `rules/src`). Across `rules/src` and `door/src` together: 264 `.clone()` (164 + 100), 24 `.unwrap()` (17 + 7), 1 `.expect(` (door) and 1 `panic!` (rules). The rules' unwraps and its `panic!` are in test code. T7 audits them one by one. |
+| 4. Large modules | Yes | `plan.rs` is 3,047 lines. The large screens are as the review lists them. |
+
+## Phase 2. Employee identity and hours that reconcile
+
+Two parts were questions, answered on 2026-12-19 (the project's decision record):
+
+- A break is **lost** when a scheduled duty takes all or part of it: a cover (as before) or a meeting.
+  The day says what took it and how many break minutes were taken. A break moved or skipped for the
+  day isn't lost, and a day with no break scheduled has none to lose.
+- An optional **employee number** on the teacher card, typed in by the center, has its own column in
+  the export. Kvell shows no system ids and makes up no code of its own. When two people with hours
+  share a name and either has no number, the Hours tab and the export say so by name.
+
+### T2. Exact minutes inside; exports that reconcile; rounding written down
+
+- **Issue:** 3.2. **Why it matters:** payroll checks the sum of the days against the total. Today
+  they differ by a cent's worth of hours.
+- **Decision (planned):** minutes stay the only number inside (they already are). The spreadsheet
+  carries each duration as an exact time value with duration formatting (so totals over 24 h read
+  right), plus an exact minutes column. The .csv carries exact minutes. Hours to two places, where
+  shown, are said to be display rounding only. Kvell sets no payroll rounding policy. LEAVE-501 is
+  read and changed with it.
+
+### T3. Two people with the same name
+
+- **Issue:** 3.1. **Decision (planned):** the optional employee number, and the warning by name.
+
+### T4. What counts as a lost break
+
+- **Issue:** 3.3. **Decision (planned):** as answered above. The labels, exports and totals say what
+  took the break.
+
+## Phases 3 to 7
+
+Written as each phase starts:
+
+- T5 invariant tests and T6 benchmarks in CI's reach (phase 3).
+- T7 Rust domain types with JavaScript ways only at the edges (phase 4).
+- T8 usual hours and hours for payroll without setting the center up again for every teacher and
+  date (phase 5).
+- T9 splitting `plan.rs` where it helps (phase 6).
+- T10 shared cross-platform fixtures and T11 a handoff document (phase 7).
