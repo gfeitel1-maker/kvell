@@ -5,15 +5,22 @@
  * change only what is new or different is written, in one transaction, so what is kept is always a
  * whole save, never half of one (DESK-2, CLOUD-2).
  *
- * keptIn(sql) -> { read(), write(door), recall(key), remember(key, value) }, where `sql` is
+ * keptIn(sql) -> { read(), write(door), recall(key), remember(key, value), note(problem) }, where `sql` is
  * { all(query, ...values) -> rows, run(query, ...values), transaction(fn) }: `transaction` runs `fn`
  * all or nothing, and throws when it can't. Plain JavaScript, no imports.
+ *
+ * A location removed takes its history with it (ACCESS-48): when a center the last write kept is gone, the
+ * entries kept at it are dropped in the same transaction, as the door dropped them.
  *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
 export const PIECE = 400000; // characters: at most 1.2 MB of UTF-8 each, under Cloudflare's 2 MB a value
 const IN_PIECES = '@pieces';
+/** HIST-10: at most this many problems a person an hour are kept, as KvellAnswers.LOGS_PER_HOUR. */
+export const PROBLEMS_PER_HOUR = 50;
+/** HIST-10: how long a kept problem stays in the file. */
+export const SUPPORT_DAYS = 30;
 const SHAPE = [
     'CREATE TABLE IF NOT EXISTS records (list TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (list, id))',
     'CREATE TABLE IF NOT EXISTS changes (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)',
@@ -51,6 +58,7 @@ export function keptIn(sql) {
     const whole = (owner, text) => (text === IN_PIECES ? sql.all('SELECT data FROM pieces WHERE owner = ? ORDER BY n', owner).map((r) => r.data).join('') : text);
     let written = new Map(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
+    let lastSeq = 0; // the seq of the last entry kept (entries of a removed location leave gaps)
 
     const recall = (key) => {
         const row = sql.all('SELECT value FROM kept WHERE key = ?', key)[0];
@@ -66,15 +74,30 @@ export function keptIn(sql) {
             (records[row.list] ??= []).push(JSON.parse(row.data));
             written.set(JSON.stringify([row.list, row.id]), row.data);
         }
-        const history = sql.all('SELECT seq, data FROM changes ORDER BY seq').map((r) => JSON.parse(whole(`change ${r.seq}`, r.data)));
+        const rows = sql.all('SELECT seq, data FROM changes ORDER BY seq');
+        const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data)));
         changesWritten = history.length;
+        lastSeq = rows.length ? Number(rows.at(-1).seq) : 0;
         return { records, history, state: recall('state') };
+    }
+
+    /** ACCESS-48: the kept entries at `location` dropped, with their pieces; how many. */
+    function dropHistoryAt(location) {
+        // CASE keeps json_extract off the pieces marker, which isn't JSON, whatever order SQLite evaluates in.
+        const plain = sql.all("SELECT seq FROM changes WHERE CASE WHEN data = ? THEN NULL ELSE json_extract(data, '$.location') END = ?", IN_PIECES, location);
+        const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => JSON.parse(whole(`change ${r.seq}`, IN_PIECES)).location === location);
+        for (const { seq } of [...plain, ...pieced]) {
+            sql.run('DELETE FROM pieces WHERE owner = ?', `change ${seq}`);
+            sql.run('DELETE FROM changes WHERE seq = ?', seq);
+        }
+        return plain.length + pieced.length;
     }
 
     /** What the door holds now that isn't kept yet, written all at once or not at all. */
     function write(door) {
         const now = new Map();
         let added = [];
+        let dropped = 0;
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
@@ -88,16 +111,36 @@ export function keptIn(sql) {
                 if (now.has(key)) continue;
                 const [list, id] = JSON.parse(key);
                 sql.run(DROP, list, id);
+                if (list === 'centers') dropped += dropHistoryAt(id); // ACCESS-48: as the door dropped them
             }
             // Only the entries not kept yet (a door that can give them alone, as the keeper in Rust, isn't
             // asked for all of them).
-            added = door.historySince ? door.historySince(changesWritten) : door.history.slice(changesWritten);
-            added.forEach((entry, j) => sql.run(ADD_CHANGE, changesWritten + j + 1, entry.id, stored(`change ${changesWritten + j + 1}`, JSON.stringify(entry))));
+            const from = changesWritten - dropped;
+            added = door.historySince ? door.historySince(from) : door.history.slice(from);
+            added.forEach((entry, j) => sql.run(ADD_CHANGE, lastSeq + j + 1, entry.id, stored(`change ${lastSeq + j + 1}`, JSON.stringify(entry))));
             remember('state', door.state());
         });
         written = now;
-        changesWritten += added.length;
+        changesWritten += added.length - dropped;
+        lastSeq += added.length;
     }
 
-    return { read, write, recall, remember };
+    /**
+     * HIST-10 (D233): a problem kept for support under its code (host.js's `keep`: { code, at, by, doing,
+     * detail }, fixed words only), in a table of its own that nothing reads back into the door; at most
+     * PROBLEMS_PER_HOUR a person an hour, none older than SUPPORT_DAYS.
+     */
+    let supportMade = false;
+    function note({ code, at, by, doing, detail }) {
+        if (!supportMade) sql.run('CREATE TABLE IF NOT EXISTS support (code TEXT NOT NULL, at TEXT NOT NULL, by TEXT, doing TEXT NOT NULL, detail TEXT NOT NULL)');
+        supportMade = true;
+        const hourAgo = new Date(Date.parse(at) - 3600000).toISOString();
+        const lately = sql.all('SELECT COUNT(*) AS n FROM support WHERE by IS ? AND at >= ?', by ?? null, hourAgo)[0];
+        if (Number(lately?.n ?? 0) >= PROBLEMS_PER_HOUR) return;
+        sql.run('INSERT INTO support (code, at, by, doing, detail) VALUES (?, ?, ?, ?, ?)', code, at, by ?? null, doing, detail);
+        // HIST-10: what is older than 30 days goes when another is written.
+        sql.run('DELETE FROM support WHERE at < ?', new Date(Date.parse(at) - SUPPORT_DAYS * 86400000).toISOString());
+    }
+
+    return { read, write, recall, remember, note };
 }

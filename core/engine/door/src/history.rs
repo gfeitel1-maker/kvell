@@ -60,6 +60,11 @@ impl History {
         self.entries.truncate(len);
     }
 
+    /// ACCESS-48: every entry at `location` gone, as a removed location's history goes with it.
+    pub fn drop_at(&mut self, location: &Value) {
+        self.entries.retain(|e| !e.location.same(location));
+    }
+
     pub fn iter(&self) -> std::slice::Iter<'_, Entry> {
         self.entries.iter()
     }

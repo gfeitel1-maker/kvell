@@ -178,9 +178,8 @@ describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
         const center = open({ ...smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, reason: 'Private' }] }), messages: [] });
         await center.saver.save({ type: 'saveRecords', changes: [
             { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', childCount: 12 } },
-            { type: 'removeRecord', kind: 'absence', id: 'a1' },
-            { type: 'saveRecord', kind: 'teacher', record: { name: 'Eve New', role: 'assistant', active: true } }
-        ] });
+            { type: 'removeRecord', kind: 'absence', id: 'a1' }
+        ] }); // not a teacher added: Undo refuses that on every part (HIST-8, D288)
         expect(center.history()[0]).toMatchObject({ byId: ME, by: 'You', day: MONDAY, area: 'Rooms', action: 'Changed', undone: false });
         expect(center.history()[0].label).not.toContain('Private');
         expect(center.saver.undoable()).toMatchObject({ label: center.history()[0].label });
@@ -189,7 +188,6 @@ describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
         const back = center.data();
         expect(back.rooms.find((r) => r.id === 'r-pre').childCount).toBe(10);
         expect(back.absences.map((a) => [a.teacherId, a.reason])).toEqual([['t-ben', 'Private']]);
-        expect(back.teachers.map((t) => t.name)).not.toContain('Eve New');
         expect(center.history().map((h) => [h.action, h.undone])).toEqual([['Undone', false], ['Changed', true]]);
         expect(await center.saver.save({ type: 'undo' })).toMatchObject({ ok: false, message: 'Nothing to undo.' });
     });

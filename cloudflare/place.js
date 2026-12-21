@@ -8,7 +8,7 @@
  * the keeper's compiled WebAssembly (`wasm`: Cloudflare imports the file; Node compiles its bytes).
  */
 import { rustDoor } from '../core/door/rustDoor.js';
-import { kvellHost } from '../core/door/host.js';
+import { kvellHost, problemIn } from '../core/door/host.js';
 import { keptIn } from '../core/door/kept.js';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
@@ -131,6 +131,15 @@ function removedLocation(name, params) {
     return step?.op === 'removeLocation' && typeof step.id === 'string' ? step.id : null;
 }
 
+/**
+ * HIST-10 (D233): a problem kept for support in the Worker's log, which Cloudflare keeps for whoever runs this
+ * Kvell, as one line of fixed words: its code, the call, its kind and where in Kvell's code; never who, nor
+ * what was sent.
+ */
+export function keepInLog(problem, log = console.error) {
+    log(`Kvell support ${problem.code}: ${problem.doing}, ${problem.detail}.`);
+}
+
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
@@ -206,10 +215,16 @@ export class Place {
         this.know(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin) });
+        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), keep: (p) => keepInLog(p) });
         let value;
         try {
             value = await host.call(name, params);
+            // A problem the keeper itself failed in is answered with its code (HIST-10); the door is opened
+            // again from what is kept before the next call, and nothing of it is written (CLOUD-7).
+            if (this.door?.broken) {
+                this.door = null;
+                return value;
+            }
         } catch (e) {
             // A refusal, or something the place answered throwing, leaves the door as it was: it goes on.
             // Only when the keeper itself failed is it opened again from what is kept before the next call,
@@ -339,7 +354,7 @@ export class Place {
             const value = await this.answer(name, params, person, origin);
             return answered({ ok: true, value: value ?? null });
         } catch (e) {
-            return answered({ ok: false, error: { message: e.body?.message ?? 'Something went wrong. Please try again.' } });
+            return answered({ ok: false, error: { message: e.body?.message ?? problemIn(name, e, { keep: (p) => keepInLog(p) }).message } });
         }
     }
 }

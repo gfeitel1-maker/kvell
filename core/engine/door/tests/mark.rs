@@ -43,7 +43,8 @@ fn a_door_put_back_to_its_mark_is_as_it_was_records_history_and_maps_in_order() 
     );
     let before = whole(&d);
     let mark = d.mark();
-    // Changes of every kind the maps see: touched again and anew, removed, and a refusal inside.
+    // Changes of every kind the maps see: touched again and anew, removed (an age group: a room never is,
+    // ACCESS-3), and a refusal inside.
     assert!(
         apply(
             &mut d,
@@ -53,15 +54,18 @@ fn a_door_put_back_to_its_mark_is_as_it_was_records_history_and_maps_in_order() 
         .truthy()
     );
     assert!(
-        apply(&mut d, r#"[{"op":"delete","o":"Kvell_Room__c","id":"r2"}]"#)
-            .get("ok")
-            .truthy()
+        apply(
+            &mut d,
+            r#"[{"op":"delete","o":"Kvell_Age_Group__c","id":"g2"}]"#
+        )
+        .get("ok")
+        .truthy()
     );
-    assert!(apply(&mut d, r#"[{"op":"create","o":"Kvell_Teacher__c","fields":{"Name":"Kim Sample","Role__c":"Float"}}]"#).get("ok").truthy());
+    assert!(apply(&mut d, r#"[{"op":"update","o":"Kvell_Teacher__c","id":"t1","fields":{"Mobile__c":"555-0100"}}]"#).get("ok").truthy());
     assert!(
         !apply(
             &mut d,
-            r#"[{"op":"update","o":"Kvell_Room__c","id":"r2","fields":{"Child_Count__c":1}}]"#
+            r#"[{"op":"update","o":"Kvell_Age_Group__c","id":"g2","fields":{"Children_Per_Teacher__c":5}}]"#
         )
         .get("ok")
         .truthy()
@@ -87,9 +91,12 @@ fn a_door_put_back_to_its_mark_is_as_it_was_records_history_and_maps_in_order() 
     assert_eq!(whole(&d), before);
     // And it goes on as a door that never made them.
     assert!(
-        apply(&mut d, r#"[{"op":"delete","o":"Kvell_Room__c","id":"r2"}]"#)
-            .get("ok")
-            .truthy()
+        apply(
+            &mut d,
+            r#"[{"op":"delete","o":"Kvell_Age_Group__c","id":"g2"}]"#
+        )
+        .get("ok")
+        .truthy()
     );
 }
 
@@ -99,9 +106,12 @@ fn a_mark_let_go_keeps_what_changed_and_the_next_mark_goes_back_only_to_itself()
     let mut d = door();
     let first = d.mark();
     assert!(
-        apply(&mut d, r#"[{"op":"delete","o":"Kvell_Room__c","id":"r2"}]"#)
-            .get("ok")
-            .truthy()
+        apply(
+            &mut d,
+            r#"[{"op":"delete","o":"Kvell_Age_Group__c","id":"g2"}]"#
+        )
+        .get("ok")
+        .truthy()
     );
     d.release(first);
     let kept = whole(&d);
