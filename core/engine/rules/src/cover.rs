@@ -702,7 +702,18 @@ impl CoverGroup {
         CoverGroup::Here,
         CoverGroup::Absent,
     ];
+}
 
+// `g as usize` is a group's place in `ALL`: a reordering of one but not the other fails the build.
+const _: () = {
+    let mut i = 0;
+    while i < CoverGroup::ALL.len() {
+        assert!(CoverGroup::ALL[i] as usize == i);
+        i += 1;
+    }
+};
+
+impl CoverGroup {
     fn name(self) -> &'static str {
         match self {
             CoverGroup::Free => "free",
