@@ -77,18 +77,41 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, the cases and the field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 98 cases and 36 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
-records must then hold, by list and id. A new case needs its Apex method in
-`KvellDoorCasesTest.cls` and the count there raised. A behaviour that every keeper must share gets a
-case here, not only a test in one keeper.
+records must then hold, by list and id. Since T13 a case may also say:
 
-What the format can't say yet, so these are tested in each keeper's own tests or between memoryDoor and
-Rust only: Undo inside `earlier` changes (Undo twice, Undo of an Undo); what a history entry holds;
-`fill`, `whoOpens`, `removeLocation` and sending; two saves in one second (HIST-3's same-second rule,
-which each keeper's clock handles its own way); a case one keeper answers differently on purpose; an
-empty org ("Please set up your center first").
+- an Undo among the `earlier` changes (`{ by, change: { undo: '$<n>' } }`), so Undo of a change that
+  isn't the latest, Undo twice and Undo of an Undo are cases;
+- a Send, earlier or as the change (`{ send: [message ids], label }`): memoryDoor's and the Rust
+  keeper's `send`, `KvellController.sendMessages` on Salesforce, its refusal read as the door's;
+- `history`: the whole history after the case, oldest first, each entry holding the keys given
+  (`label`, `area`, `action`, `by` (the admin's first name), `undoes` (`'$<n>'`, or null), and
+  `records`, each `{ op, name }`);
+- `overseers`: the admins who hold Kvell Overseer (none unless given), for `whoOpens`;
+- `seen: 'same'`: the records read in the very second the last earlier change saved them (HIST-3);
+- `empty`: no records at all, not even the center;
+- `keepers`: what one keeper (`memoryDoor`, `rust` for both Rust runners, `salesforce`) must answer
+  instead, with `why`. Used only where the keepers differ on purpose (two cases: the field limits
+  memoryDoor doesn't keep, DATA-47, D177; and the same-second rule, below).
+
+A new case needs its Apex method in `KvellDoorCasesTest.cls` and the count there raised. A behaviour
+that every keeper must share gets a case here, not only a test in one keeper.
+
+What the format still doesn't say, so it is tested in each keeper's own tests or between memoryDoor and
+Rust only:
+
+- A history entry's `before` and `after` values, its time and its location: the format pins the entry's
+  words, who made it, what it undoes and each record's op and name, not the values each keeper writes.
+- The history after a location is removed: Salesforce's goes with it (ACCESS-48), memoryDoor and the
+  Rust keeper keep it (below, in the open differences), so the removal case pins the answer and the
+  locations only.
+- A Send by email, and its answer's `results`: how a message goes is each place's own (Salesforce's
+  email, the Windows program's, Cloudflare's "can't send email yet"), so the cases send copied messages
+  and pin what the message and the history then hold.
+- `whoOpens` with `add` or `remove`, which name a person by Salesforce's user id; the table's admins
+  are `u1` and `u2`, which the Apex runner doesn't turn into users' ids.
 
 ## Differences meant to be there
 
@@ -100,7 +123,11 @@ empty org ("Please set up your center first").
   JavaScript does; a lone half of a UTF-16 pair is stored as U+FFFD; a failed call takes back the clock's
   second (CLOUD-7, `core/door/rustDoor.js`).
 - Time: Salesforce uses real seconds; memoryDoor and Rust use a clock that moves one second a change.
-  The Apex runner compares messages with their time taken out.
+  The Apex runner compares messages with their time taken out. So the records read in the very second
+  another admin saved them (`seen: 'same'`) are refused on Salesforce, as HIST-3 says, and let through by
+  memoryDoor and Rust, whose clocks never put a read before a save in that save's second (case "HIST-3
+  another admin's save in the second the records were read counts as after it", with `keepers`). The
+  admin's own save in that second refuses nothing on any keeper.
 - An absence with only one of its two times (R39) can be held only by the door on one computer or in
   the cloud (HIST-4); Kvell's screens and Salesforce never save one.
 - The teacher form on Cloudflare (`core/engine/door/src/form.rs`): the location's clock, off until turned
@@ -109,8 +136,9 @@ empty org ("Please set up your center first").
 
 ## Differences found that no statement mentions (open)
 
-These exist in the code today but no statement calls them intended. Each needs a decision, and then
-either a statement or a change. None is changed here:
+These exist in the code today but no statement calls them intended (the last two go against a
+statement's own words). Each needs a decision, and then either a statement or a change. None is changed
+here (nor by T13):
 
 - Removing a teacher or a room: Salesforce refuses it (its permission set), memoryDoor and the Rust
   keeper allow it (ACCESS-3 says Kvell never removes them; no screen sends it).
@@ -119,3 +147,9 @@ either a statement or a change. None is changed here:
   memoryDoor has none.
 - memoryDoor saves a cover ending before it starts, a ratio of 0 or a time off the 5-minute marks; this
   is written only as "not modelled" in its own comment, not in the Windows part's statements (DESK).
+- A location removed (ACCESS-48: "Everything set up there, its history too, goes with it"): on
+  Salesforce its history goes with it (`Kvell_Change__c` is held to its location master-detail);
+  memoryDoor and the Rust keeper keep those entries in their history (found by T13).
+- HIST-3's same-second words name no keeper as an exception, while memoryDoor and Rust let through a
+  read in the second another admin saved (above, under Time): either the statement says why, or they
+  change.

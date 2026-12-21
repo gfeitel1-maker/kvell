@@ -12,7 +12,12 @@
  *   for that ref;
  * - records the table keeps at its one location are made at its first, as Salesforce needs;
  * - a record the case lists as `gone` is deleted outside Kvell, by the test itself, before the case;
- * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own.
+ * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own;
+ * - `overseers` hold the Kvell Overseer permission set; `empty` makes no record at all;
+ * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
+ * - `seen: 'same'` is the second the last earlier change saved its first record in;
+ * - `history` is read from Kvell_Change__c, oldest first; `keepers.salesforce`, when a case gives
+ *   it, replaces what this keeper must answer.
  * The table's field cases (fieldNN plays field case NN - 1) are played the same way: Salesforce's own
  * field checks answer Kvell's field contract (core/door/fields.json, DATA-47).
  */
@@ -67,8 +72,8 @@ private class KvellDoorCasesTest {
         return found == null ? new List<Object>() : (List<Object>) found;
     }
 
-    /** An admin with only Kvell's permission set (made before any Kvell record; MIXED_DML). */
-    private static User admin(String firstName) {
+    /** An admin with Kvell's permission set, and the overseers' too when `overseer` (made before any Kvell record; MIXED_DML). */
+    private static User admin(String firstName, Boolean overseer) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User u = new User(
             Alias = 'kvdc', Email = 'kvell.cases@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = firstName,
@@ -78,8 +83,10 @@ private class KvellDoorCasesTest {
         );
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert u;
-            PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+            List<String> sets = overseer ? new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' } : new List<String>{ 'Kvell_Admin' };
+            for (PermissionSet kvell : [SELECT Id FROM PermissionSet WHERE Name IN :sets]) {
+                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+            }
         }
         return u;
     }
@@ -211,13 +218,66 @@ private class KvellDoorCasesTest {
         playCase((Map<String, Object>) fieldCases()[index]);
     }
 
+    /** '$last', '$first', '$<n>': the history entry an earlier change made. */
+    private static String entry(String which, List<String> entries) {
+        return which == '$last' ? entries[entries.size() - 1] : which == '$first' ? entries[0] : entries[Integer.valueOf(which.substring(1)) - 1];
+    }
+
+    /** One change sent by `by`: an Undo of an earlier entry, a Send (KvellController.sendMessages), or a change read at `seen`. */
+    private static Map<String, Object> call(Map<String, Object> change, String seen, List<String> entries, User by) {
+        Map<String, Object> sent = change;
+        if (change.get('undo') != null) {
+            sent.put('undo', entry((String) change.get('undo'), entries));
+        } else if (change.get('send') == null) {
+            sent = new Map<String, Object>{ 'seen' => seen };
+            sent.putAll(change);
+        }
+        Map<String, Object> answer;
+        System.runAs(by) {
+            answer = sent.get('send') != null ? send(sent) : KvellDoor.apply(JSON.serialize(sent));
+        }
+        return answer;
+    }
+
+    /** A Send answered as the door answers: { ok: true, entryId }, or KvellController's refusal as { ok: false, kind: 'refused', message }. */
+    private static Map<String, Object> send(Map<String, Object> change) {
+        List<Id> messageIds = new List<Id>();
+        for (Object id : (List<Object>) change.get('send')) messageIds.add((Id) id);
+        try {
+            KvellController.sendMessages(messageIds, (String) change.get('label'));
+        } catch (AuraHandledException e) {
+            return new Map<String, Object>{ 'ok' => false, 'kind' => 'refused', 'message' => e.getMessage() };
+        }
+        Kvell_Change__c last = [SELECT Id FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
+        return new Map<String, Object>{ 'ok' => true, 'entryId' => String.valueOf(last.Id) };
+    }
+
+    /** `seen: 'same'`: the second the last earlier change saved its first record in. */
+    private static String sameSecond(List<String> entries) {
+        Id last = entries[entries.size() - 1];
+        Kvell_Change__c done = [SELECT Records__c FROM Kvell_Change__c WHERE Id = :last];
+        Map<String, Object> first = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(done.Records__c))[0];
+        Id saved = (Id) String.valueOf(first.get('id'));
+        SObject record = Database.query('SELECT LastModifiedDate FROM ' + String.valueOf(first.get('o')) + ' WHERE Id = :saved');
+        return stamp((Datetime) record.get('LastModifiedDate'));
+    }
+
     private static void playCase(Map<String, Object> c) {
         String name = (String) c.get('name');
-        Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana'), 'u2' => admin('Jordan') };
-        makeRecords(c.get('also') == true);
+        Set<String> overseers = new Set<String>();
+        if (c.get('overseers') != null) {
+            for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
+        }
+        Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
+        if (c.get('empty') != true) makeRecords(c.get('also') == true);
         removeGone(c.get('gone'), c.get('also') == true);
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
+        // What this keeper must answer: the case's own, or what it names for Salesforce on purpose.
+        Map<String, Object> expected = new Map<String, Object>(c);
+        Map<String, Object> keepers = (Map<String, Object>) c.get('keepers');
+        if (keepers != null && keepers.get('salesforce') != null) expected.putAll((Map<String, Object>) keepers.get('salesforce'));
         Map<String, Object> answer;
+        Integer changes = 0; // the earlier changes that aren't an Undo, each kept in the history
         Test.startTest();
         // What the admin read: after the table's records were saved (to the second, as Salesforce keeps it).
         nextSecond();
@@ -226,12 +286,9 @@ private class KvellDoorCasesTest {
         List<String> entries = new List<String>();
         for (Object raw : earlier) {
             Map<String, Object> e = (Map<String, Object>) raw;
-            Map<String, Object> change = new Map<String, Object>{ 'seen' => stamp(Datetime.now().addMinutes(1)) };
-            change.putAll((Map<String, Object>) translate(e.get('change'), null, null));
-            Map<String, Object> done;
-            System.runAs(users.get((String) e.get('by'))) {
-                done = KvellDoor.apply(JSON.serialize(change));
-            }
+            Map<String, Object> change = (Map<String, Object>) translate(e.get('change'), null, null);
+            if (change.get('undo') == null) changes++;
+            Map<String, Object> done = call(change, stamp(Datetime.now().addMinutes(1)), entries, users.get((String) e.get('by')));
             Assert.areEqual(true, done.get('ok'), name + ': an earlier change: ' + done);
             entries.add((String) done.get('entryId'));
             if (done.get('ids') instanceof Map<String, Object>) {
@@ -239,31 +296,21 @@ private class KvellDoorCasesTest {
                 for (String ref : refs.keySet()) made.put(ref, (Id) refs.get(ref));
             }
         }
-        Map<String, Object> change = (Map<String, Object>) translate(c.get('change'), null, null);
-        if (change.get('undo') != null) {
-            String undo = (String) change.get('undo');
-            change.put('undo', undo == '$last' ? entries[entries.size() - 1] : undo == '$first' ? entries[0] : entries[Integer.valueOf(undo.substring(1)) - 1]);
-        } else {
-            Map<String, Object> sent = new Map<String, Object>{ 'seen' => c.get('seen') == 'start' ? startSeen : stamp(Datetime.now().addMinutes(1)) };
-            sent.putAll(change);
-            change = sent;
-        }
-        System.runAs(users.get('u1')) {
-            answer = KvellDoor.apply(JSON.serialize(change));
-        }
+        String seen = c.get('seen') == 'start' ? startSeen : c.get('seen') == 'same' ? sameSecond(entries) : stamp(Datetime.now().addMinutes(1));
+        answer = call((Map<String, Object>) translate(c.get('change'), null, null), seen, entries, users.get('u1'));
         Test.stopTest();
 
-        Map<String, Object> wanted = (Map<String, Object>) c.get('answer');
+        Map<String, Object> wanted = (Map<String, Object>) expected.get('answer');
         for (String key : wanted.keySet()) {
             Assert.areEqual(withoutTime(wanted.get(key)), withoutTime(answer.get(key)), name + ': ' + key + '. The door answered ' + answer);
         }
-        Map<String, Object> counts = (Map<String, Object>) c.get('counts');
+        Map<String, Object> counts = (Map<String, Object>) expected.get('counts');
         if (counts != null) {
             for (String listName : counts.keySet()) {
                 Assert.areEqual(counts.get(listName), Database.countQuery('SELECT COUNT() FROM ' + OBJECT_OF.get(listName)), name + ': how many ' + listName);
             }
         }
-        Map<String, Object> fields = (Map<String, Object>) c.get('fields');
+        Map<String, Object> fields = (Map<String, Object>) expected.get('fields');
         if (fields != null) {
             for (String listName : fields.keySet()) {
                 Map<String, Object> byId = (Map<String, Object>) fields.get(listName);
@@ -279,6 +326,35 @@ private class KvellDoorCasesTest {
                 }
             }
         }
+        List<Object> history = (List<Object>) expected.get('history');
+        if (history != null) {
+            // The whole history, oldest first, each entry holding what the case gives of it.
+            List<Kvell_Change__c> kept = [SELECT Label__c, Area__c, Action__c, Undoes__c, Records__c, CreatedBy.FirstName FROM Kvell_Change__c ORDER BY CreatedDate, Id];
+            Assert.areEqual(history.size(), kept.size(), name + ': how many history entries: ' + kept);
+            for (Integer i = 0; i < kept.size(); i++) {
+                Map<String, Object> want = (Map<String, Object>) history[i];
+                Map<String, Object> have = new Map<String, Object>{
+                    'label' => kept[i].Label__c, 'area' => kept[i].Area__c, 'action' => kept[i].Action__c, 'by' => kept[i].CreatedBy.FirstName,
+                    'undoes' => kept[i].Undoes__c == null ? null : String.valueOf(kept[i].Undoes__c)
+                };
+                for (String key : want.keySet()) {
+                    String at = name + ': history entry ' + (i + 1) + ', ' + key;
+                    if (key == 'records') {
+                        List<Object> wantRecords = (List<Object>) want.get(key);
+                        List<Object> haveRecords = (List<Object>) JSON.deserializeUntyped(String.isBlank(kept[i].Records__c) ? '[]' : kept[i].Records__c);
+                        Assert.areEqual(wantRecords.size(), haveRecords.size(), at);
+                        for (Integer j = 0; j < wantRecords.size(); j++) {
+                            Map<String, Object> w = (Map<String, Object>) wantRecords[j];
+                            for (String field : w.keySet()) Assert.areEqual(w.get(field), ((Map<String, Object>) haveRecords[j]).get(field), at + ' ' + field);
+                        }
+                    } else if (key == 'undoes' && want.get(key) != null) {
+                        Assert.areEqual(entry((String) want.get(key), entries), have.get(key), at);
+                    } else {
+                        Assert.areEqual(want.get(key), have.get(key), at);
+                    }
+                }
+            }
+        }
         if (c.get('madeAt') != null) {
             Id at = ids.get((String) c.get('madeAt'));
             Assert.areEqual(at, [SELECT Center__c FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Center__c, name + ': the history entry\'s location');
@@ -286,13 +362,13 @@ private class KvellDoorCasesTest {
         }
         // A refusal leaves no history entry (HIST-6).
         if (answer.get('ok') != true) {
-            Assert.areEqual(earlier.size(), [SELECT COUNT() FROM Kvell_Change__c WHERE Undoes__c = null], name + ': history after a refusal');
+            Assert.areEqual(changes, [SELECT COUNT() FROM Kvell_Change__c WHERE Undoes__c = null], name + ': history after a refusal');
         }
     }
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(81, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(98, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(36, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -717,6 +793,108 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case81() {
         play(80);
+    }
+
+    // HIST-8
+    @IsTest
+    static void case82() {
+        play(81);
+    }
+
+    // HIST-8
+    @IsTest
+    static void case83() {
+        play(82);
+    }
+
+    // HIST-8
+    @IsTest
+    static void case84() {
+        play(83);
+    }
+
+    // MSG-12 HIST-8
+    @IsTest
+    static void case85() {
+        play(84);
+    }
+
+    // MSG-12
+    @IsTest
+    static void case86() {
+        play(85);
+    }
+
+    // ACCESS-43
+    @IsTest
+    static void case87() {
+        play(86);
+    }
+
+    // ACCESS-43 HIST-8
+    @IsTest
+    static void case88() {
+        play(87);
+    }
+
+    // ACCESS-48
+    @IsTest
+    static void case89() {
+        play(88);
+    }
+
+    // ACCESS-48
+    @IsTest
+    static void case90() {
+        play(89);
+    }
+
+    // ACCESS-48
+    @IsTest
+    static void case91() {
+        play(90);
+    }
+
+    // FILE-5
+    @IsTest
+    static void case92() {
+        play(91);
+    }
+
+    // FILE-5
+    @IsTest
+    static void case93() {
+        play(92);
+    }
+
+    // HIST-3 TEACH-4
+    @IsTest
+    static void case94() {
+        play(93);
+    }
+
+    // HIST-3
+    @IsTest
+    static void case95() {
+        play(94);
+    }
+
+    // DATA-47 D177
+    @IsTest
+    static void case96() {
+        play(95);
+    }
+
+    // HIST-22
+    @IsTest
+    static void case97() {
+        play(96);
+    }
+
+    // HIST-22 ACCESS-47
+    @IsTest
+    static void case98() {
+        play(97);
     }
 
     // DATA-47

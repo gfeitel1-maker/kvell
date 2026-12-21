@@ -430,3 +430,40 @@ ticket and pull request:
 
 Waiting for a decision, not started: the three differences between record keepers in
 `door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
+
+### T13. The door cases' format says what T10 left unsayable; seventeen shared cases added
+
+- **Issue:** T10 listed what the shared door cases couldn't say, so it was tested in one keeper's own
+  tests or only between memoryDoor and Rust: Undo inside the earlier changes, what the history holds,
+  `fill`, `whoOpens`, `removeLocation` and sending, the same-second rule, a case one keeper answers
+  differently on purpose, and an org with no records at all.
+- **Why it matters:** a behaviour only one keeper's tests hold can drift apart on another without any
+  check failing, so a center would see different answers depending on where Kvell runs.
+- **Decision:** the format gains an Undo or a Send among the earlier changes or as the change, `history`
+  (the whole history after the case, entry by entry: words, who, what it undoes, each record's op and
+  name), `overseers`, `seen: 'same'`, `empty`, and `keepers` (what one named keeper answers instead,
+  with why, used in two cases only). No keeper's behaviour changed. Seventeen cases use it: Undo of a
+  change that isn't the latest, with the history it leaves; undone once can't be undone again; an Undo
+  can't be undone (HIST-8); a Send kept as one entry that Undo refuses, and a Send of a message sent
+  meanwhile (MSG-12); only an overseer changes who opens a location, and Undo leaves that to Setup
+  (ACCESS-43); the only location is never removed, a removal comes on its own, an empty one is removed
+  (ACCESS-48); a file's records brought into the location it made, and never into another (FILE-5); the
+  admin's own save in the second of the read, and another admin's (HIST-3); a name over its length
+  (DATA-47, memoryDoor named as the keeper that saves it, D177); and with no records at all, a change
+  refused before the center and the center made first (HIST-22, ACCESS-47).
+- **Files:** `core/door/cases/staticresources/KvellDoorCases.json` (17 cases, its `about`), the four
+  runners (`scripts/memoryDoor.test.js`, `core/engine/door/tests/cases.rs`, `core/door/rustDoor.test.mjs`,
+  `KvellDoorCasesTest.cls`: 17 methods, the count 98), `docs/engineering/door-contract.md`,
+  `docs/engineering/handoff.md` (the counts).
+- **Tests added:** the 17 cases, played by all four runners.
+- **Regression results:** memoryDoor's runner passes (569, with the Apex-method check and the protocol
+  check); the Rust runner passes with nothing pending, and `cargo fmt --check` and `clippy` are clean;
+  the WebAssembly runner passes (25); lint is clean. The Apex run is in the Salesforce dry run on the
+  pull request; it couldn't be run here.
+- **Performance effect:** none.
+- **Remaining risks:** two more differences were found and are listed as open, unchanged: a location
+  removed takes its history on Salesforce, as ACCESS-48 says, while memoryDoor and Rust keep it; and
+  HIST-3's same-second words name no exception, while memoryDoor and Rust, whose clocks never put a read
+  before a save in that save's second, let it through (the case pins this by name). Still unsaid by the
+  format: a history entry's values, time and location; the history after a location is removed; a Send
+  by email and its `results`; `whoOpens` adding or removing a person.

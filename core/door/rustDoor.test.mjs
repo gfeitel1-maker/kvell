@@ -55,9 +55,9 @@ function removeGone(records, gone) {
 
 /** One case played, as scripts/memoryDoor.test.js plays it: what didn't hold. */
 function play(c) {
-    const records = c.also ? twoLocations() : clone(table.records);
+    const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
     const removed = removeGone(records, c.gone ?? []);
-    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
     const startSeen = door.now();
     const made = [];
     const refs = {};
@@ -66,30 +66,42 @@ function play(c) {
         if (!(v.slice(6) in refs)) throw new Error(`no earlier change made ${v}`);
         return refs[v.slice(6)];
     });
+    // '$last', '$first', '$<n>': the history entry an earlier change made.
+    const entry = (n) => (n === '$last' ? made.at(-1) : n === '$first' ? made[0] : made[Number(n.slice(1)) - 1]);
+    // An Undo, a Send (as KvellController.sendMessages) or a change with when its records were read.
+    const send = (change, seen, by) => {
+        if (change.send) return door.send(change.send, change.label, { by });
+        if (change.undo) return door.apply({ ...change, undo: entry(change.undo) }, { by });
+        return door.apply({ seen, ...change }, { by });
+    };
     for (const e of c.earlier ?? []) {
-        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        const answer = send(resolve(e.change), door.now(), e.by);
         if (answer.ok !== true) return [`an earlier change was answered ${JSON.stringify(answer)}`];
         made.push(answer.entryId);
         Object.assign(refs, answer.ids);
     }
-    let change = resolve(c.change);
-    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
-    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
-    const answer = door.apply(change);
+    // 'same': the second the last earlier change was saved in.
+    const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
+    const answer = send(resolve(c.change), seen, 'u1');
+    // What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`).
+    const want = { ...c, ...(c.keepers?.rust ?? {}) };
     const wrong = [];
-    if (!matches(answer, c.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
+    if (!matches(answer, want.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
     const all = door.records;
-    for (const [list, count] of Object.entries(c.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
-    for (const [list, byId] of Object.entries(c.fields ?? {})) {
+    for (const [list, count] of Object.entries(want.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
+    for (const [list, byId] of Object.entries(want.fields ?? {})) {
         for (const [id, fields] of Object.entries(byId)) {
             const rows = all[list] ?? [];
             const fine = id === '$only' ? rows.length === 1 && matches(rows[0], fields) : matches(rows.find((r) => r.Id === id), fields);
             if (!fine) wrong.push(`${list} ${id} isn't ${JSON.stringify(fields)}`);
         }
     }
+    if (want.history && !matches(door.history, want.history.map((e) => ('undoes' in e && e.undoes !== null ? { ...e, undoes: entry(e.undoes) } : e)))) {
+        wrong.push(`the history is ${JSON.stringify(door.history)}`);
+    }
     if (c.madeAt && (door.history.at(-1)?.location !== c.madeAt || all.ageGroups.at(-1)?.Center__c !== c.madeAt)) wrong.push(`not made at ${c.madeAt}`);
     // A refusal leaves no history entry (HIST-6).
-    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).length) wrong.push('a refusal left a history entry');
+    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).filter((e) => !e.change.undo).length) wrong.push('a refusal left a history entry');
     return wrong;
 }
 
