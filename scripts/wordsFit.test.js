@@ -1,7 +1,8 @@
 /**
  * Words fit in any font (SHOW-174, SHOW-175). A center's computers draw Kvell in their own fonts, some
  * wider than a Mac's, so these are laid out in Chrome with a wide one (Verdana where it exists) standing
- * in for them: a name never breaks inside a word, and the search box shows its words whole.
+ * in for them: a name never breaks inside a word, and the search box shows its words whole. The top bar's
+ * actions and search hold still, laid out the same way (SHOW-740).
  *
  * On GitHub these run in the screen check's job (ci.yml), on its pinned machine with the pinned Chrome for
  * Testing (KVELL_CHROME), as the pictures do, never a Chrome that changes under them; the Jest job, which
@@ -16,6 +17,7 @@ const { createElement } = require('lwc');
 const KvellToSend = require('c/kvellToSend').default;
 const KvellSearch = require('c/kvellSearch').default;
 const KvellApp = require('c/kvellApp').default;
+const KvellHeading = require('c/kvellHeading').default;
 const { smallCenter, MONDAY } = require('../core/preview/testCenters');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
@@ -249,4 +251,102 @@ describe('SHOW-175 the search box shows its words whole', () => {
         expect(head.slice(0, head.indexOf('>', head.indexOf('<c-kvell-heading')))).toMatch(/<c-kvell-heading bar (?![^>]*\bnarrow\b)/);
         expect(fs.readFileSync(path.join(lwc, 'kvellHeading', 'kvellHeading.html'), 'utf8')).toMatch(/<c-kvell-search [^>]*\bcard\b[^>]*narrow=\{narrow\}/);
     });
+});
+
+describe('SHOW-740 the top bar keeps one row when everything fits on one, and never runs past its edge', () => {
+    const LONG = LONG_NAME;
+    // What the frame puts in the bar, as each screen fills it: the way back, what the teacher is, the dates between their
+    // arrows (Time off's on Absences only, D275), the main actions. The frame's own styles for them (kvellApp.css) are
+    // drawn inline, as they measure.
+    const SCREENS = {
+        'Time off, Absences': { title: 'Time off', dates: 'Dec 1 to Jan 20', actions: ['Add request', 'Record absence'] },
+        'Time off, New': { title: 'Time off', actions: ['Add request', 'Record absence'] },
+        'To send': { title: 'To send', actions: ['Email messages', 'Write a message'] },
+        'a teacher\'s week': { back: 'Teachers', title: 'Avery Brookfield', kind: 'Lead', dates: 'Dec 7 to 11, 2026', actions: ['Record absence', 'Assign cover'] },
+        'a teacher\'s week, a 40-character name': { back: 'Teachers', title: LONG, kind: 'Lead', dates: 'Dec 7 to 11, 2026', actions: ['Record absence', 'Assign cover'] }
+    };
+    const LOCATIONS = { locations: [{ id: 'a', name: 'Riverside Early Learning Center' }, { id: 'b', name: 'Hillcrest' }], location: 'a' };
+    const { fitBar } = require('c/kvellBar');
+
+    const probe = (screen) => `(root) => {
+        const S = ${JSON.stringify(screen)};
+        const el = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
+        const back = root.querySelector('slot[name=back]');
+        if (S.back) back.replaceWith(el('<button class="kv-link kv-link_back">' + S.back + '</button>')); else back.remove();
+        root.querySelector('slot[name=start]').remove();
+        const middle = root.querySelector('.middle slot');
+        if (S.dates) middle.replaceWith(el('<span style="display:inline-flex;align-items:center;gap:var(--kv-space-3)"><button class="kv-button kv-button_secondary" style="width:var(--kv-target-touch);height:var(--kv-target-touch);padding:0">&lt;</button>'
+            + '<span style="padding:var(--kv-space-1) var(--kv-space-2);font-size:var(--kv-text-lg);font-weight:600;white-space:nowrap">' + S.dates + '</span>'
+            + '<button class="kv-button kv-button_secondary" style="width:var(--kv-target-touch);height:var(--kv-target-touch);padding:0">&gt;</button></span>'));
+        else middle.remove();
+        root.querySelector('slot[name=actions]').replaceWith(el('<span class="kv-actions" style="flex-wrap:nowrap;white-space:nowrap">'
+            + S.actions.map((a, i) => '<button class="kv-button' + (i ? ' kv-button_secondary' : '') + '">' + a + '</button>').join('') + '</span>'));
+        root.querySelector('.search').style.height = '36px';
+        const section = root.querySelector('section');
+        const fit = (${fitBar.toString()})(section);
+        const box = section.getBoundingClientRect();
+        const style = getComputedStyle(section);
+        const inner = [box.left + parseFloat(style.paddingLeft), box.right - parseFloat(style.paddingRight)];
+        let past = 0;
+        let who = '';
+        for (const e of section.querySelectorAll('*')) {
+            const r = e.getBoundingClientRect();
+            const by = Math.max(r.right - inner[1], inner[0] - r.left);
+            if (r.width && by > past) [past, who] = [by, e.tagName.toLowerCase() + '.' + e.className];
+        }
+        const actions = root.querySelector('.kv-actions').getBoundingClientRect();
+        const search = root.querySelector('.search').getBoundingClientRect();
+        const left = [...root.querySelector('.head-row').children].map((c) => c.getBoundingClientRect()).filter((r) => r.width);
+        const h1 = root.querySelector('h1');
+        return { who, fit, past: Math.round(past), height: Math.round(box.height), oneRow: Math.abs((actions.top + actions.bottom) - (search.top + search.bottom)) < 4,
+            actionsTop: Math.round(actions.top), search: Math.round(search.width),
+            nameOneLine: h1.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h1).lineHeight),
+            titleOneLine: left.every((r) => r.top < left[0].bottom - 2) && h1.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h1).lineHeight) };
+    }`;
+
+    // The bar's width at each window: the window less the list of screens (220px) and the frame's margins (16px each side).
+    const bar = async (width, screen, font, more = {}) => {
+        const s = SCREENS[screen];
+        const markup = await markupOf('c-kvell-heading', KvellHeading, { bar: true, heading: s.title, kind: s.kind ?? '', teachers: [], rooms: [], ...more });
+        return layOut({ markup, component: 'kvellHeading', width, box: width - 252, probe: probe(s), font });
+    };
+    const WIDTHS = [1024, 1180, 1240, 1280, 1440];
+    const CASES = WIDTHS.flatMap((w) => Object.keys(SCREENS).flatMap((s) => ['Arial', 'Verdana'].flatMap((f) => [[w, s, f, false], [w, s, f, true]])));
+
+    test.each(CASES)('at %ipx, %s in %s (several locations: %s), nothing runs past the bar\'s edge', async (width, screen, font, several) => {
+        needChrome();
+        const r = await bar(width, screen, font, several ? LOCATIONS : {});
+        // What runs past it, by how many pixels, if anything does.
+        expect(r.past > 0 ? `${r.who} by ${r.past}px` : 'nothing').toBe('nothing');
+        // One row whenever it chose one; the search never below its readable width on it.
+        if (r.fit) expect([r.oneRow, r.titleOneLine, r.search >= 224]).toEqual([true, true, true]);
+        // Narrower than 1180px the bar is as it was: nothing measured.
+        if (width < 1180) expect(r.fit).toBe('');
+    }, 60000);
+
+    test.each([1240, 1280, 1440])('at %ipx Time off keeps its one row as Absences\' dates come: the actions and the search stay where they were', async (width) => {
+        needChrome();
+        const [before, after] = [await bar(width, 'Time off, New', 'Arial'), await bar(width, 'Time off, Absences', 'Arial')];
+        expect([before.fit, after.fit, before.oneRow, after.oneRow]).toEqual(['line', 'line', true, true]);
+        expect(after.actionsTop - before.actionsTop).toBeLessThanOrEqual(4); // the arrows stand a little taller than the buttons
+        expect(after.height - before.height).toBeLessThanOrEqual(8);
+    }, 60000);
+
+    test.each([[1280, ''], [1440, 'line']])('at %ipx a teacher\'s week is no worse than before: one row only where it fits (%s), the name on one line, the search readable', async (width, fit) => {
+        needChrome();
+        const r = await bar(width, 'a teacher\'s week', 'Arial');
+        expect([r.fit, r.titleOneLine, r.search >= 224]).toEqual([fit, true, true]);
+    }, 60000);
+
+    test.each(WIDTHS)('at %ipx a teacher\'s name that leaves the rest room keeps its one line; only a 40-character one may take two', async (width) => {
+        needChrome();
+        expect((await bar(width, 'a teacher\'s week', 'Arial')).nameOneLine).toBe(true);
+        expect((await bar(width, 'a teacher\'s week', 'Verdana', LOCATIONS)).nameOneLine).toBe(true);
+    }, 60000);
+
+    test.each([1240, 1280, 1440])('at %ipx To send keeps one row with the search\'s words whole', async (width) => {
+        needChrome();
+        const r = await bar(width, 'To send', 'Arial');
+        expect([r.fit, r.oneRow, r.search >= 224]).toEqual(['line', true, true]);
+    }, 60000);
 });

@@ -137,7 +137,7 @@ describe('LEAVE-15 the absences list', () => {
         data.teachers.push({ id: 't-blank', name: '', active: true });
         const el = render(data);
         await showAbsences(el);
-        expect(el.barSaid.dates.label).toBe('Tue, Dec 1 to Thu, Dec 31');
+        expect(el.barSaid.dates.label).toBe('Dec 1 to Dec 31'); // D275: no weekdays
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['not a date', '(no name)', 'Whole day', '—'],
             ['Wed, Dec 2', '(no name) (inactive)', '9am to ?', '—'],
@@ -164,7 +164,7 @@ describe('LEAVE-15 SHOW-741 D220 every absence can be reached: the top bar\'s ar
         const el = render(data);
         const asked = asks(el);
         await showAbsences(el);
-        expect(el.barSaid.dates).toEqual({ label: 'Tue, Dec 1 to Thu, Jan 7', previous: 'Show the absence records before Tue, Dec 1', next: 'Show the absence records after Thu, Jan 7', group: 'Choose the dates shown', today: 'Show the absence records around today', away: false });
+        expect(el.barSaid.dates).toEqual({ label: 'Dec 1 to Jan 7', previous: 'Show the absence records before Tue, Dec 1', next: 'Show the absence records after Thu, Jan 7', group: 'Choose the dates shown', today: 'Show the absence records around today', away: false });
         // No Earlier or Later of its own (D220).
         expect([$(el, '[data-action="earlier"]'), $(el, '[data-action="later"]'), $(el, '.range-row')]).toEqual([null, null, null]);
         el.barAction('previous');
@@ -179,7 +179,7 @@ describe('LEAVE-15 SHOW-741 D220 every absence can be reached: the top bar\'s ar
         el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' }, absences: [{ id: 'old', teacherId: 't-ana', date: '2026-10-14', start: null, end: null, reason: 'Sick' }] };
         await flush();
         // Dates that leave out today: the today mark shows, and asks for those around today.
-        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Thu, Oct 1 to Mon, Nov 30', true]);
+        expect([el.barSaid.dates.label, el.barSaid.dates.away]).toEqual(['Oct 1 to Nov 30', true]);
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['old']);
         el.barAction('next');
         await flush();
