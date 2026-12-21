@@ -24,7 +24,7 @@
                 </div>
                 <template for:each={people} for:item="person">
                     <div key={person.key} class={person.className} role="presentation">
-                        <span class="label"><span class="person-name">{person.name}</span><span lwc:if={person.sub} class="person-sub">{person.sub}</span></span>
+                        <span class="label"><span class="person-name">{person.name}</span><span lwc:if={person.sub} class="person-sub kv-label">{person.sub}</span></span>
                         <span class="track">
                             <template for:each={person.bars} for:item="bar">
                                 <span key={bar.key} class={bar.className} style={bar.style} title={bar.title}><span class="bar-label">{bar.label}</span><span class="sr">{bar.title}</span></span>
@@ -151,8 +151,8 @@
                     <template for:each={coverRows} for:item="row">
                         <li key={row.id} class="cover-row kv-box" data-cover-id={row.id}>
                             <span class="card-name">{row.name}</span>
-                            <span lwc:if={row.place} class="card-fact" data-fact="stand-in">{row.place}</span>
-                            <span class="card-fact">{row.times}</span>
+                            <span lwc:if={row.place} class="card-fact kv-label" data-fact="stand-in">{row.place}</span>
+                            <span class="card-fact kv-label">{row.times}</span>
                             <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
                                 <p>{row.question}</p>
                                 <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={remove}>{row.button}</button>
@@ -181,8 +181,8 @@
                             onpointercancel={cancelCard}
                         >
                             <span class="card-name">{card.name}</span>
-                            <span class="card-fact">{card.fact}</span>
-                            <span lwc:if={card.available} class="card-fact" data-fact="available">{card.available}</span>
+                            <span class="card-fact kv-label">{card.fact}</span>
+                            <span lwc:if={card.available} class="card-fact kv-label" data-fact="available">{card.available}</span>
                         </button>
                     </li>
                 </template>

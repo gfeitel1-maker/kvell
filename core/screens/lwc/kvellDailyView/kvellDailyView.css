@@ -29,7 +29,7 @@
     border-bottom: 1px solid var(--kv-line-faint);
     background: var(--kv-grey);
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
     /* A long name is cut at its rooms' edge (said whole on hover), never over the next group; clip keeps its name sticky. */
     overflow: clip;
@@ -147,7 +147,7 @@ ul.column_first {
     max-width: none;
     /* Level with the room's name beside it. */
     line-height: var(--kv-control);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

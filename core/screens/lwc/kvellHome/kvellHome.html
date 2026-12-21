@@ -64,7 +64,7 @@
             <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
             <ul lwc:elseif={hasShort} class="rooms" role="list">
                 <template for:each={start.short} for:item="s">
-                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="room-short" aria-hidden="true">Short on coverage</span><span lwc:if={s.earlier} class="room-earlier" aria-hidden="true">Earlier today</span></button></li>
+                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="kv-label" aria-hidden="true">Short on coverage</span><span lwc:if={s.earlier} class="room-earlier kv-label" aria-hidden="true">Earlier today</span></button></li>
                 </template>
             </ul>
             <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>

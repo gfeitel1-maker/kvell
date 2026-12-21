@@ -18,7 +18,7 @@
 .month {
     margin: 0;
     font-size: var(--kv-text-md);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* The month arrows: the shared link's own arrow (kv-link_back, kv-link_forward), on a 32px target. */
@@ -39,7 +39,7 @@
 .days th {
     padding: 0 0 var(--kv-space-1);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-muted);
     text-align: center;
 }
@@ -69,12 +69,12 @@
 }
 
 .day.is-today {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
 }
 
 .day.chosen {
     background: var(--kv-blue-50);
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
-    font-weight: 600;
+    box-shadow: var(--kv-ring-chosen);
+    font-weight: var(--kv-weight-strong);
 }

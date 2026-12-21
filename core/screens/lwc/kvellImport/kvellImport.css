@@ -68,7 +68,7 @@
 
 /* The phase saving now is the one in ink; the others are quiet. */
 .step-now {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* A question answered by typing a number: a short box, its error under it. */
