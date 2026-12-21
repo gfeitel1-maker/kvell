@@ -39,7 +39,7 @@
 
 .filter-label {
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .chips {

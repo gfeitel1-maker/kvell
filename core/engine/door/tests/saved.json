@@ -19,7 +19,8 @@
         "Time_Zone__c": "America/New_York",
         "Open_Time__c": "07:00:00.000Z",
         "Close_Time__c": "18:00:00.000Z",
-        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+        "Only_People_Chosen__c": false
       }
     ],
     "ageGroups": [
@@ -417,7 +418,8 @@
               "Time_Zone__c": "America/New_York",
               "Open_Time__c": "07:00:00.000Z",
               "Close_Time__c": "18:00:00.000Z",
-              "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+              "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+              "Only_People_Chosen__c": false
             }
           ],
           "ageGroups": [
@@ -687,7 +689,8 @@
           "Time_Zone__c": "America/New_York",
           "Open_Time__c": "07:00:00.000Z",
           "Close_Time__c": "18:00:00.000Z",
-          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+          "Only_People_Chosen__c": false
         },
         {
           "Name": "Maple",
@@ -1270,7 +1273,8 @@
             "Time_Zone__c": "America/New_York",
             "Open_Time__c": "07:00:00.000Z",
             "Close_Time__c": "18:00:00.000Z",
-            "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+            "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+            "Only_People_Chosen__c": false
           },
           {
             "Name": "Maple",

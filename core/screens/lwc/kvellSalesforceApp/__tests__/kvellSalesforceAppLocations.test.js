@@ -648,7 +648,7 @@ describe('all locations', () => {
             expect([id, own.send]).toEqual([id, (badge('tosend') || ', 0 to send').slice(2)]);
             await openScreen(el, 'home');
             // With everyone out today, This week's Time off count of who is out (SHOW-632, D256) counts them as this line does.
-            const marks = Number(inApp(el, 'c-kvell-home').shadowRoot.querySelector('[data-count="timeOff"] .num').textContent);
+            const marks = Number(inApp(el, 'c-kvell-home').shadowRoot.querySelector('[data-count="timeOff"] .kv-figure').textContent);
             expect([id, marks]).toEqual([id, parseInt(own.out, 10)]);
         }
     });
@@ -667,7 +667,7 @@ describe('all locations', () => {
             if (app(el).location !== id) await choose(el, id, 30);
             await openScreen(el, 'home');
             const home = inApp(el, 'c-kvell-home').shadowRoot;
-            const marks = Number(home.querySelector('[data-count="timeOff"] .num').textContent);
+            const marks = Number(home.querySelector('[data-count="timeOff"] .kv-figure').textContent);
             // Today's absent (the line, as the round-up counts them) are listed too; Wednesday's is the one more (D256).
             home.querySelector('[data-count="timeOff"]').click();
             await Promise.resolve();

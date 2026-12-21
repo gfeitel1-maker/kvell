@@ -35,10 +35,13 @@ function removeGone(records, gone) {
     return removed;
 }
 
+/** What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`). */
+const wanted = (c) => ({ ...c, ...(c.keepers?.memoryDoor ?? {}) });
+
 function play(c) {
-    const records = c.also ? twoLocations() : clone(table.records);
+    const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
     const removed = removeGone(records, c.gone ?? []);
-    const door = memoryDoor(records, { me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    const door = memoryDoor(records, { me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
     const startSeen = door.now();
     const made = [];
     const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
@@ -47,35 +50,45 @@ function play(c) {
         if (!(v.slice(6) in refs)) throw new Error(`${c.name}: no earlier change made ${v}.`);
         return refs[v.slice(6)];
     });
+    // '$last', '$first', '$<n>': the history entry an earlier change made.
+    const entry = (n) => (n === '$last' ? made.at(-1) : n === '$first' ? made[0] : made[Number(n.slice(1)) - 1]);
+    // An Undo, a Send (as KvellController.sendMessages) or a change with when its records were read.
+    const send = (change, seen, by) => {
+        if (change.send) return door.send(change.send, change.label, { by });
+        if (change.undo) return door.apply({ ...change, undo: entry(change.undo) }, { by });
+        return door.apply({ seen, ...change }, { by });
+    };
     for (const e of c.earlier ?? []) {
-        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        const answer = send(resolve(e.change), door.now(), e.by);
         expect(answer).toMatchObject({ ok: true });
         made.push(answer.entryId);
         Object.assign(refs, answer.ids);
     }
-    let change = resolve(c.change);
-    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
-    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
-    return { door, answer: door.apply(change) };
+    // 'same': the second the last earlier change was saved in.
+    const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
+    const history = (want) => want.map((e) => ('undoes' in e && e.undoes !== null ? { ...e, undoes: entry(e.undoes) } : e));
+    return { door, answer: send(resolve(c.change), seen, 'u1'), history };
 }
 
 describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
-        const { door, answer } = play(c);
-        expect(answer).toMatchObject(c.answer);
-        for (const [list, count] of Object.entries(c.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
-        for (const [list, byId] of Object.entries(c.fields ?? {})) {
+        const { door, answer, history } = play(c);
+        const want = wanted(c);
+        expect(answer).toMatchObject(want.answer);
+        for (const [list, count] of Object.entries(want.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
+        for (const [list, byId] of Object.entries(want.fields ?? {})) {
             for (const [id, fields] of Object.entries(byId)) {
                 if (id === '$only') expect(door.records[list]).toEqual([expect.objectContaining(fields)]);
                 else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
             }
         }
+        if (want.history) expect(door.history).toMatchObject(history(want.history));
         if (c.madeAt) {
             expect(door.history.at(-1).location).toBe(c.madeAt);
             expect(door.records.ageGroups.at(-1).Center__c).toBe(c.madeAt);
         }
         // A refusal leaves no history entry (HIST-6).
-        if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).length);
+        if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).filter((e) => !e.change.undo).length);
     });
 });
 

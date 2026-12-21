@@ -348,7 +348,7 @@ describe('Today\'s room pop-up on a phone', () => {
         const el = await render();
         await flush();
         const home = () => q(el, 'c-kvell-home').shadowRoot;
-        const earlier = () => [...home().querySelectorAll('.room')].filter((r) => r.querySelector('.room-earlier')).map((r) => r.dataset.roomId);
+        const earlier = () => [...home().querySelectorAll('.room')].filter((r) => r.querySelector('[data-note="earlier"]')).map((r) => r.dataset.roomId);
         expect(earlier()).toContain('r-tod');
         // Tuesday chosen, a room opened there (the frame's date moves to Tuesday) and closed.
         home().querySelector(`button.day[data-date="${TUESDAY}"]`).click();

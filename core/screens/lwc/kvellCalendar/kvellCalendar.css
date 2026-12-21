@@ -26,7 +26,7 @@
 .week-summary {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .week {
@@ -61,13 +61,8 @@
 }
 
 .day-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
-}
-
-/* Today's date in Coverage's today blue, as the date picker marks it (D222), never a pill. */
-.day-name_today {
-    color: var(--kv-blue);
 }
 
 /* The short rooms, one a line, each its name and when ("Acorns 8–9 AM, 3–4 PM"), then "+N more". */
@@ -89,7 +84,7 @@
 
 /* D251: a short day's line in the ink's weight: the words say it, never a stripe or a colour alone. */
 .day_short .day-line {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* Who is out sits at the foot of the day, so every day's line of people lines up across the week. */
@@ -175,7 +170,7 @@
 /* A day before today: its date quiet, so the days still to come stand out (U18). */
 .past .day-name,
 .past .cell-number {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -233,7 +228,7 @@
 }
 
 .cell-fact_short {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .cell_outside {
