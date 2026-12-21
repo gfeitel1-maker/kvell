@@ -226,7 +226,7 @@ private class KvellDoorCasesTest {
     }
 
     /** One change sent by `by`: an Undo of an earlier entry, a Send (KvellController.sendMessages), or a change read at `seen`. */
-    private static Map<String, Object> call(Map<String, Object> change, String seen, List<String> entries, User by) {
+    private static Map<String, Object> call(Map<String, Object> change, String seen, List<String> entries, User sender) {
         Map<String, Object> sent = change;
         if (change.get('undo') != null) {
             sent.put('undo', entry((String) change.get('undo'), entries));
@@ -235,7 +235,7 @@ private class KvellDoorCasesTest {
             sent.putAll(change);
         }
         Map<String, Object> answer;
-        System.runAs(by) {
+        System.runAs(sender) {
             answer = sent.get('send') != null ? send(sent) : KvellDoor.apply(JSON.serialize(sent));
         }
         return answer;
