@@ -4,24 +4,24 @@
              its Week; Time off, Messages and Requests open their lists in a pop-up over the page (D256, SHOW-643). -->
         <div class="tiles" data-panel="tiles">
             <button class="kv-card tile tile_count kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
-                <span class="num" aria-hidden="true">{counts.coverage.number}</span>
-                <span class="what" aria-hidden="true">{counts.coverage.words}</span>
+                <span class={counts.coverage.numberClass} aria-hidden="true">{counts.coverage.number}</span>
+                <span class="what" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}> · <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.coverage.go}</span>
             </button>
             <!-- D252, D256: Time off is a count like the others, one button opening its pop-up of who is out this week. -->
             <button class="kv-card tile tile_count kv-focus" data-count="timeOff" data-sheet="out" aria-label={counts.timeOff.label} aria-haspopup="dialog" onclick={openSheet}>
-                <span class="num" aria-hidden="true">{counts.timeOff.number}</span>
-                <span class="what" aria-hidden="true">{counts.timeOff.words}</span>
+                <span class={counts.timeOff.numberClass} aria-hidden="true">{counts.timeOff.number}</span>
+                <span class="what" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}> · <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.timeOff.go}</span>
             </button>
             <button class="kv-card tile tile_count kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
-                <span class="num" aria-hidden="true">{counts.messages.number}</span>
-                <span class="what" aria-hidden="true">{counts.messages.words}</span>
+                <span class={counts.messages.numberClass} aria-hidden="true">{counts.messages.number}</span>
+                <span class="what" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}> · <span class="kv-problem-words">{counts.messages.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.messages.go}</span>
             </button>
             <button class="kv-card tile tile_count kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
-                <span class="num" aria-hidden="true">{counts.requests.number}</span>
-                <span class="what" aria-hidden="true">{counts.requests.words}</span>
+                <span class={counts.requests.numberClass} aria-hidden="true">{counts.requests.number}</span>
+                <span class="what" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}> · <span class="kv-problem-words">{counts.requests.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.requests.go}</span>
             </button>
         </div>
@@ -37,16 +37,30 @@
                     <div key={d.date} class="day-slot">
                         <!-- A closed day can't be chosen: no button, its words read as they are. -->
                         <div lwc:if={d.closed} class={d.className} title={d.label} data-date={d.date}>
-                            <span class="day-head"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
+                            <span class="day-head"><span class={d.nameClass}>{d.name}</span></span>
                             <span class="day-fact">{d.line}</span>
                         </div>
                         <button lwc:else class={d.className} aria-current={d.current} aria-label={d.label} title={d.label} tabindex={d.tabIndex} data-date={d.date} onclick={chooseDay}>
-                            <span class="day-head" aria-hidden="true"><span class="day-name">{d.name}</span><span lwc:if={d.today} class="kv-today">Today</span></span>
-                            <!-- D252: its numbers in a row, in words, no mark ("10 under · 0 absent"). -->
-                            <span class="day-fact" aria-hidden="true">{d.line}</span>
+                            <span class="day-head" aria-hidden="true"><span class={d.nameClass}>{d.name}</span></span>
+                            <!-- D286: its words in a row, no mark: "3 rooms short" (blue, bold) or "Fully staffed" (quiet), "1 absent" only when someone is. -->
+                            <span class="day-fact" aria-hidden="true"><template for:each={d.facts} for:item="f"><span key={f.key} class={f.className}>{f.text}</span></template></span>
                         </button>
                     </div>
                 </template>
+            </div>
+            <!-- SHOW-631 (D286): in the same card, under the days, the chosen day's short rooms as plain rows. -->
+            <div lwc:if={start.open} class="school" data-panel="rooms">
+                <h2 id="rooms-title" class="sr" tabindex="-1" data-rooms-title>{start.title}</h2>
+                <p lwc:if={start.noRooms} class="kv-label school-calm">{noRoomsText}</p>
+                <ul lwc:elseif={hasShort} class="rooms" role="list" aria-labelledby="rooms-title">
+                    <template for:each={start.short} for:item="s">
+                        <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} aria-haspopup="dialog" onclick={openRoom}>
+                            <span class="kv-row-what" aria-hidden="true"><b>{s.name}</b><span>{s.when}</span></span>
+                            <span class="room-need" aria-hidden="true"><span class={s.needClass}>{s.under}</span><span lwc:if={s.more} class="kv-muted">{s.more}</span><span lwc:if={s.earlier} class="kv-label" data-note="earlier">Earlier today</span></span>
+                        </button></li>
+                    </template>
+                </ul>
+                <p lwc:else class="kv-label school-calm" data-note="calm">{start.calm}</p>
             </div>
         </section>
 
@@ -55,25 +69,10 @@
             <p role="status">{dayNote}</p>
         </div>
 
-        <!-- SHOW-631 (D236, D252, D268): directly under the days, every room short at any time on the chosen day (as its day
-             card counts) as plain cards of one size, each its name and "Short on coverage", one short only earlier today
-             saying "Earlier today", the special programs short after them; choosing one opens its pop-up over the
-             page (SHOW-70). With none short, one calm line. -->
-        <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-labelledby="rooms-title">
-            <h2 id="rooms-title" class="kv-title kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
-            <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
-            <ul lwc:elseif={hasShort} class="rooms" role="list">
-                <template for:each={start.short} for:item="s">
-                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="room-short" aria-hidden="true">Short on coverage</span><span lwc:if={s.earlier} class="room-earlier" aria-hidden="true">Earlier today</span></button></li>
-                </template>
-            </ul>
-            <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
-        </section>
-
         <!-- SHOW-644: the chosen day's plan, quiet, at the foot. -->
         <div class="kv-card kv-surface start-foot" data-panel="plan">
             <div class="plan-row">
-                <span class="kv-label plan-name">{planName}</span>
+                <span class="kv-choice-label plan-name">{planName}</span>
                 <!-- D104: a closed day has nothing to print, email or text, said in one line. -->
                 <p lwc:if={nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{nothingToPrint}</p>
                 <template lwc:if={planOffered}>

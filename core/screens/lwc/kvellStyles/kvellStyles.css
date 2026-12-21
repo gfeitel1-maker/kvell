@@ -34,6 +34,8 @@
     --kv-text-sm: 0.85rem;
     --kv-text-md: 1rem;
     --kv-text-lg: 1.2rem;
+    /* D285: a count's big number (This week's four counts), a step over the largest type, from the scale rather than a multiple written in a screen. */
+    --kv-text-display: calc(1.5 * var(--kv-text-lg));
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
     --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -400,6 +402,42 @@ h3[tabindex='-1']:focus-visible {
     background: var(--kv-white);
     color: var(--kv-blue);
     font-size: var(--kv-text-xs);
+    font-weight: 600;
+}
+
+/*
+ * D285: today's name on a week of days in Coverage's today blue, as the date picker marks it (D222), never a
+ * pill: the same on Coverage's Week and This week's days. A screen puts this class on the name; it never
+ * colours it again.
+ */
+.kv-today-name {
+    color: var(--kv-blue);
+}
+
+/* D285: a name beside a row of choices ("Today's plan"), the size of the choices (kv-check) and bold, never the quiet small label. */
+.kv-choice-label {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-ink);
+}
+
+/*
+ * D285: a count's big number in plain ink (no problem colour when nothing is wrong); kv-figure_problem is the
+ * deep blue of a count that is something wrong (Coverage's, when any room is short).
+ */
+.kv-figure {
+    font-size: var(--kv-text-display);
+    font-weight: 600;
+    line-height: var(--kv-leading-tight);
+    color: var(--kv-ink);
+}
+.kv-figure_problem {
+    color: var(--kv-blue-deep);
+}
+
+/* D285: a few words saying what is wrong ("3 rooms short", "1 failed"): deep blue and bold, never colour alone, the count says it. */
+.kv-problem-words {
+    color: var(--kv-blue-deep);
     font-weight: 600;
 }
 

@@ -812,7 +812,7 @@ function emptyStart() {
  * @returns {Counts}
  */
 function emptyCounts() {
-    const none = { number: '', words: '', go: '', label: '' };
+    const none = { number: '', words: '', go: '', label: '', numberClass: 'kv-figure', also: '' };
     return { coverage: none, timeOff: none, messages: none, requests: none };
 }
 

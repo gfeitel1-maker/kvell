@@ -766,7 +766,7 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-count="requests"] .num').textContent).toBe('2');
+        expect(home().shadowRoot.querySelector('[data-count="requests"] .kv-figure').textContent).toBe('2');
         // Nothing is counted beside This week itself; requests are counted beside Time off (U7).
         expect(navItem('home').badge).toBeUndefined();
         home().shadowRoot.querySelector('[data-count="requests"]').click();

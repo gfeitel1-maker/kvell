@@ -7,25 +7,33 @@
  */
 .home {
     display: grid;
-    gap: var(--kv-space-4);
+    /* D285: one rhythm: a space-5 between the bands (counts, the week and its rooms, the plan), space-4 inside the counts, space-3 between the days and their rooms. */
+    gap: var(--kv-space-5);
     align-content: start;
     min-width: 0;
 }
 
 /* SHOW-641: the week: which day is shown, then a day for each the center opens (its dates are in the top bar). */
+/*
+ * D286: the days and the chosen day's short rooms are one card: the days across the top, the rooms under them as plain
+ * rows (the shared kv-row) the card's full width, so a row's shade reaches the card's edges (clipped to its corners).
+ */
 .week {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+    padding: var(--kv-space-3) 0 0;
+    overflow: hidden;
 }
 
 .week-note {
     margin: 0;
+    padding: 0 var(--kv-space-4);
     font-size: var(--kv-text-sm);
 }
 
 /* The days side by side, as many as the center opens, each as wide as the others. */
 .days {
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
@@ -73,12 +81,20 @@
     white-space: nowrap;
 }
 
+/* D286: its words in a row, each kept whole ("3 rooms short", "1 absent"), wrapping only between them, a dot after all but the last. */
 .day-fact {
     display: flex;
-    align-items: center;
-    gap: var(--kv-space-1);
+    flex-wrap: wrap;
+    column-gap: var(--kv-space-1);
     font-size: var(--kv-text-sm);
-    overflow-wrap: anywhere;
+}
+
+.day-fact > span {
+    white-space: nowrap;
+}
+
+.day-fact > span:not(:last-child)::after {
+    content: ' ·';
 }
 
 /* ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. */
@@ -95,6 +111,7 @@
 
 .tile {
     display: grid;
+    grid-template-rows: auto 1fr auto;
     align-content: start;
     justify-items: start;
     gap: var(--kv-space-1);
@@ -111,16 +128,7 @@
     transition: box-shadow var(--kv-motion);
 }
 
-.tile_count:hover {
-    box-shadow: var(--kv-shadow-lift);
-}
-
-.num {
-    font-size: calc(2 * var(--kv-text-lg));
-    font-weight: 600;
-    line-height: var(--kv-leading-tight);
-    color: var(--kv-blue-deep);
-}
+/* The big number is the shared kv-figure (plain ink; deep blue only on Coverage's when rooms are short, D285). */
 
 .what {
     margin: 0;
@@ -136,22 +144,23 @@
     font-size: var(--kv-text-sm);
 }
 
-/* SHOW-631 (D236): right under the days, the rooms short on the chosen day: a title, then the cards across the card, wrapping. */
+/*
+ * SHOW-631 (D236, D286): in the week's card under the days, a faint line, then the chosen day's short rooms, one row each:
+ * its name over when it is short, and how short at the right. The row is the shared kv-row (shaded when pointed at,
+ * its focus drawn inside), a thumb's height on a phone.
+ */
 .school {
-    display: grid;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
-.school p {
+.school-calm {
     margin: 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
 }
 
-/* D252: every room short one card of one size, as many across as fit, the last row starting at the left. */
 .rooms {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(10 * var(--kv-space-4)), 1fr));
-    gap: var(--kv-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -162,35 +171,21 @@
     min-width: 0;
 }
 
-/*
- * D252: a room short is a plain house card (kv-card, lifting when pointed at as every card that opens something
- * does, D189), no stripe: its name, then "Short on coverage" in words, so short never rests on colour.
- */
+.rooms > li:first-child > .room {
+    border-top: 0;
+}
+
 .room {
-    display: grid;
-    align-content: start;
-    gap: 2px;
-    min-width: 0;
-    min-height: calc(var(--kv-control) + var(--kv-space-4));
-    padding: var(--kv-space-2) var(--kv-space-3);
-    border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
 }
 
-.room-name {
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.room-short {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
-}
-
-/* D268: a room whose shortage is all over today says so, quieter still: the house's quiet text, the same card. */
-.room-earlier {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
+.room-need {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 0 var(--kv-space-2);
+    text-align: right;
 }
 
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
@@ -208,10 +203,6 @@
     align-items: center;
     gap: var(--kv-space-2) var(--kv-space-3);
     min-width: 0;
-}
-
-.plan-name {
-    font-weight: 600;
 }
 
 /* Its hidden legend (the shared fieldset's, 100% wide) is measured from the group, so it never widens the page. */
@@ -365,16 +356,39 @@
 /* A phone (SHOW-637): the same pictures stacked, closer together; the days a row each; the rooms short wrapping, a thumb's height. */
 @media (max-width: 599.98px) {
     .home {
-        gap: var(--kv-space-3);
+        gap: var(--kv-space-4);
     }
 
     .tiles {
         gap: var(--kv-space-3);
     }
 
-    /* SHOW-637: the week's days one under another, each a row as wide as the card. */
+    /* SHOW-637, D286: the days stay one compact strip across the card, their names and words wrapping, the rooms right under it. */
     .days {
-        grid-auto-flow: row;
+        gap: var(--kv-space-1);
+        padding-inline: var(--kv-space-3);
+    }
+
+    .day {
+        padding: var(--kv-space-2) var(--kv-space-1);
+        text-align: center;
+    }
+
+    .day-head,
+    .day-fact {
+        justify-content: center;
+    }
+
+    .day-name,
+    .day-fact,
+    .day-fact > span {
+        font-size: var(--kv-text-xs);
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
+
+    .day-fact > span:not(:last-child)::after {
+        content: none;
     }
 
     .room {

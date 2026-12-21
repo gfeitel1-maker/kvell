@@ -65,11 +65,6 @@
     white-space: nowrap;
 }
 
-/* Today's date in Coverage's today blue, as the date picker marks it (D222), never a pill. */
-.day-name_today {
-    color: var(--kv-blue);
-}
-
 /* The short rooms, one a line, each its name and when ("Acorns 8–9 AM, 3–4 PM"), then "+N more". */
 .day-rooms {
     display: grid;
