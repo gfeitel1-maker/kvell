@@ -430,3 +430,55 @@ ticket and pull request:
 
 Waiting for a decision, not started: the three differences between record keepers in
 `door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
+
+### T12. The audit's step 0: the same answers, less work
+
+- **Issue:** step 0 of `rust-audit.md` section 2.3 (sections 3.2, 3.3, Q10 and Q11): work the rules did
+  again and again inside one question. Who could stand in for an absent teacher worked the whole day out
+  once for the day's list and once more for each shift's (a two-shift teacher's day: four times in all,
+  counting the day without their absence). Each person's effects on other rooms rebuilt the list of
+  rooms by id. Every time and date read was first copied into new text. The three name sorts read each
+  name, and wrote it out as text, on every comparison.
+- **Why it matters:** the stand-in screen for a teacher who works two shifts took over 60 ms on the large
+  center; the rest is small on its own, but is paid on every question.
+- **Decision:** five changes, none changing an answer (Q9, the index sort, was already done in T8b).
+  1. `standInOptions` works the day out once, and the day's list and each shift's list read that one
+     (`stand_in_options_from` takes the `Work`). Working the day out is pure and gives the same `Work`
+     for the same records, date and order, so each list is what it was; with no piece to stand in for,
+     the day is not worked out, as before, so records that throw there still throw only when they did.
+  2. `places_by_id` is made the first time it is asked and kept with the `Work` (a `OnceCell`), so
+     questions that never ask it pay nothing.
+  3. `to_minutes` and the date reader lend a text value as it is, and write anything else as its text as
+     before (a list holding one time is still that time; a number is still not one); missing or null
+     still read as blank, and the refusal still names the value as it came. `day_number` reads its text
+     directly instead of wrapping it first.
+  4. The three name sorts (who could cover, Assign cover's groups, who could go in) work out each
+     item's name text once and sort by it (`sort_by_keys`): the comparisons are the same pairs in the
+     same order as before, so the lists are the same, and the page's name order is still asked for every
+     comparison.
+  5. `Value::get_ref` lends a field instead of copying it (the same value `get` gives for every key but
+     "length"), used in the lines these changes touch: names, absences' teacher and date, nap times,
+     options' fields. The other lookups stay as they are, for the typed steps that remove most of them.
+- **Files:** `core/engine/rules/src/cover.rs`, `dates.rs`, `order.rs` (`name_text`), `plan/mod.rs`
+  (`Work`), `sort.rs` (`sort_by_keys`), `value.rs` (`get_ref`), `rust-audit.md` (step 0 marked done),
+  the rebuilt `kvellRules.resource` and `kvellDoor.wasm` (the record keeper uses the rules),
+  `benchmarks.md`.
+- **Tests added:** `get_ref` gives what `get` gives for records, lists, text, numbers and missing
+  values; a time or date held in a one-item list still reads; a number is not a time; `day_number` of a
+  date and of a date that isn't one. The case files and the random comparison pin every answer the
+  stand-in, cover and could-go-in questions give.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass. The random
+  comparison finds no difference on its 3,000 centers (1,455,502 questions, `standInOptions` 9,000 of
+  them). The case files pass (807). The WebAssembly's own tests pass (7), and the record keeper's (25);
+  its twin run against memoryDoor finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** measured with a probe beside `npm run -s bench` (the large center,
+  2026-12-09, cold, the middle of five, before and after by turns; the two-shift teacher is one of the
+  day's absent teachers with their room block split at 12:00 and 13:00; the probe isn't kept): who could stand in for a teacher
+  with two shifts 62.5 → 39.6 ms (one analysis instead of three); for a teacher with one shift 31 →
+  30 ms; who could cover a stretch and who could go in unchanged (16, 13 ms). The benchmark's own
+  measures are unchanged within the Mac's noise (a day planned, large, 31 days: 273 → 278 ms; a pay
+  period's hours 209 → 213 ms). The WebAssembly grows 4,052 bytes (445,010 in all, 2.4% over the T1
+  baseline).
+- **Remaining risks:** the probe isn't part of the benchmark, so GitHub doesn't time the stand-in
+  question. The other 300-odd lookups still copy, and every question still prepares the whole center:
+  steps 1 to 6 address those.

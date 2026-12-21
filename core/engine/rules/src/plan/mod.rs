@@ -2,6 +2,7 @@
 //! are under, and the problems a person should see. Everything here works from the records alone: no
 //! clock, no time zone, nothing random, so the same records and date always plan the same day.
 
+use std::cell::OnceCell;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
@@ -240,16 +241,32 @@ pub struct Work {
     pub places: Vec<JudgedPlace>,
     pub segments: Vec<Vec<Segment>>,
     pub plan: Value,
+    /// `places_by_id`, made the first time it is asked (T12).
+    by_place: OnceCell<KeyMap<usize>>,
 }
 
 impl Work {
-    /// The rooms and programs judged, by id (a later one with the same id wins, as the plan's lookups do).
-    pub fn places_by_id(&self) -> KeyMap<usize> {
-        let mut m = KeyMap::new();
-        for (i, r) in self.places.iter().enumerate() {
-            m.set(r.id.clone(), i);
+    fn new(ctx: Ctx, whereabouts: Vec<Vec<Whereabouts>>, places: Vec<JudgedPlace>) -> Self {
+        Work {
+            ctx,
+            whereabouts,
+            places,
+            segments: Vec::new(),
+            plan: Value::Null,
+            by_place: OnceCell::new(),
         }
-        m
+    }
+
+    /// The rooms and programs judged, by id (a later one with the same id wins, as the plan's lookups
+    /// do). Made once per day worked out, however often cover asks it.
+    pub fn places_by_id(&self) -> &KeyMap<usize> {
+        self.by_place.get_or_init(|| {
+            let mut m = KeyMap::new();
+            for (i, r) in self.places.iter().enumerate() {
+                m.set(r.id.clone(), i);
+            }
+            m
+        })
     }
 
     /// A teacher's segments, found by id as the plan's teachers are.
@@ -360,13 +377,7 @@ fn analyse_with(data: &Value, date: &Value, order: &dyn TextOrder, public: bool)
         for r in &places {
             fine_slots(&ctx, &r.id, ctx.hours_for(&r.id))?;
         }
-        return Ok(Work {
-            ctx,
-            whereabouts,
-            places,
-            segments: Vec::new(),
-            plan: Value::Null,
-        });
+        return Ok(Work::new(ctx, whereabouts, places));
     }
     let hours = if ctx.closed {
         if programs_only {
@@ -405,11 +416,9 @@ fn analyse_with(data: &Value, date: &Value, order: &dyn TextOrder, public: bool)
     plan.set("teachers", list(teachers));
     plan.set("problems", list(sort_problems(&ctx.problems.list)));
     Ok(Work {
-        ctx,
-        whereabouts,
-        places,
         segments,
         plan: Value::Object(Rc::new(plan)),
+        ..Work::new(ctx, whereabouts, places)
     })
 }
 

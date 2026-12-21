@@ -282,6 +282,20 @@ impl Value {
         }
     }
 
+    /// `get` without the copy (Q11): the field itself, borrowed. The same value `get` gives for every
+    /// key but "length", which is worked out, not held; ask `get` for that.
+    pub fn get_ref(&self, key: &str) -> &Value {
+        const MISSING: &Value = &Value::Undefined;
+        debug_assert!(key != "length", "get_ref can't lend a length");
+        match self {
+            Value::Object(o) => o.get(key).unwrap_or(MISSING),
+            Value::Array(a) => index_key(key)
+                .and_then(|i| a.get(i as usize))
+                .unwrap_or(MISSING),
+            _ => MISSING,
+        }
+    }
+
     /// The same value, as the rules match ids: equal text, equal numbers (never not-a-number), or the
     /// very same list or record.
     pub fn same(&self, other: &Value) -> bool {
@@ -628,6 +642,25 @@ mod tests {
         ]);
         let keys: Vec<&str> = o.entries().map(|(k, _)| k).collect();
         assert_eq!(keys, ["1", "2", "b", "a"]);
+    }
+
+    #[test]
+    fn get_ref_lends_what_get_gives() {
+        let rec = record(vec![("name", text("Ann")), ("n", Value::Number(2.0))]);
+        let items = list(vec![text("a"), Value::Null]);
+        let values = [
+            rec,
+            items,
+            text("abc"),
+            Value::Number(1.0),
+            Value::Undefined,
+        ];
+        for v in &values {
+            for key in ["name", "n", "0", "1", "2", "missing", "01"] {
+                let (lent, got) = (v.get_ref(key), v.get(key));
+                assert!(lent.same(&got) && lent.is_undefined() == got.is_undefined());
+            }
+        }
     }
 
     #[test]
