@@ -77,7 +77,7 @@
 
 .day-name {
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
 }
 
@@ -138,7 +138,7 @@
 .what {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -241,7 +241,7 @@
 .scrim {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--kv-layer-scrim);
     background: var(--kv-scrim);
 }
 
@@ -249,7 +249,7 @@
 .popup {
     position: fixed;
     inset: var(--kv-host-top, 0px) 0 0;
-    z-index: 101;
+    z-index: var(--kv-layer-dialog);
     margin: var(--kv-space-5) auto auto;
     width: calc(100vw - 2 * var(--kv-space-5));
     max-width: calc(32 * var(--kv-space-5));
@@ -324,7 +324,7 @@
 }
 
 .out-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* A day out and its times, wrapping between words on a phone (SHOW-632). */

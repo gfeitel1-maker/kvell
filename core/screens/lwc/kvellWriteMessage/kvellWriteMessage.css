@@ -30,7 +30,7 @@
 }
 
 .chips-label {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -48,7 +48,7 @@
 .preview-subject {
     margin: 0 0 var(--kv-space-2);
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .preview-text {

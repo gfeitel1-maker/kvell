@@ -44,7 +44,7 @@
 }
 
 .ask-title {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* Said again to a screen reader when the room chosen changes what it would be (Move to…). */
@@ -80,7 +80,7 @@
     margin: 0;
     padding: var(--kv-space-2) var(--kv-space-3);
     border-bottom: 1px solid var(--kv-line-faint);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .group-rooms {
@@ -113,11 +113,11 @@
 
 .column_over {
     background: var(--kv-blue-50);
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    box-shadow: var(--kv-ring-chosen);
 }
 
 .column_found .column-head {
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    box-shadow: var(--kv-ring-chosen);
 }
 
 .column_inactive .room-name {
@@ -150,7 +150,7 @@ button.column-head:hover {
 }
 
 .room-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     font-size: var(--kv-text-sm);
     overflow-wrap: anywhere;
 }
@@ -176,7 +176,7 @@ button.column-head:hover {
 .would {
     margin: 0;
     padding: 0 var(--kv-space-2);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue-deep);
 }
 
@@ -230,7 +230,7 @@ button.column-head:hover {
     background: transparent;
     color: var(--kv-ink);
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     font-size: var(--kv-text-sm);
     text-align: left;
     cursor: pointer;
@@ -238,11 +238,6 @@ button.column-head:hover {
 
 .card-name:hover {
     text-decoration: underline;
-}
-
-.card-line {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
 }
 
 .card-days {
@@ -299,7 +294,7 @@ button.day-mark_filled:hover {
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 102;
+    z-index: var(--kv-layer-drag);
     box-sizing: border-box;
     pointer-events: none;
     box-shadow: var(--kv-shadow-overlay);

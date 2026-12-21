@@ -136,7 +136,7 @@ describe('search at the top', () => {
         expect([input.getAttribute('aria-expanded'), list.hidden, status(el)]).toEqual(['true', false, '4 matches']);
         const active = () => options(el).findIndex((o) => o.getAttribute('aria-selected') === 'true');
         expect([active(), input.getAttribute('aria-activedescendant')]).toEqual([0, options(el)[0].id]);
-        expect(options(el)[0].className).toBe('option option_active');
+        expect(options(el)[0].className).toBe('option option_active kv-selected');
         expect((await press(el, 'ArrowDown')).defaultPrevented).toBe(true);
         expect(active()).toBe(1);
         await press(el, 'ArrowUp');

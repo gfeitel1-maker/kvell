@@ -153,7 +153,9 @@ describe('SHOW-1 one visual system', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
         // outer space is the frame's, D239).
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view', 'plan-name']);
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view', 'plan-name',
+            // Small quiet lines that are the shared kv-label and keep their name only for tests to find (D277).
+            'room-earlier', 'person-sub', 'card-fact']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
@@ -239,15 +241,15 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         // The catalogue names only tokens that exist (backticked --kv-… outside its "not defined" line).
         const named = [...skill.split('\n').filter((l) => !/not defined/i.test(l)).join('\n').matchAll(/`(--kv-[a-z0-9-]+)`/g)].map((m) => m[1]);
         expect(named.filter((t) => !declared.has(t) && !setInCode.has(t))).toEqual([]);
-        const everywhere = sourceFiles.map((f) => fs.readFileSync(f, 'utf8').replace(/^\s*--kv-[a-z0-9-]+:/gm, '')).join('\n');
+        const everywhere = [...sourceFiles, path.join(__dirname, '..', 'core/build/page.css')].map((f) => fs.readFileSync(f, 'utf8').replace(/^\s*--kv-[a-z0-9-]+:/gm, '')).join('\n');
         expect([...declared].filter((t) => !everywhere.includes(`var(${t}`))).toEqual([]);
     });
 
     // D186: one set of sizes. A size is a token (or a sum or multiple of tokens); 0, a 1px line and a 2px ring or
-    // gap (and their negatives) are allowed, 999px is a pill, 1em follows the words, and shares of the window or
+    // gap (and their negatives) are allowed, a pill is --kv-radius-pill (never a raw 999px, D277), 1em follows the words, and shares of the window or
     // the column (%, vh, vw, fr) are not sizes of their own. Paper (the print plan) uses pt. Media queries are the
     // house widths (below). A line height is a token too, or 0 or 1 (a mark with no line of its own).
-    const RAW_OK = ['0px', '1px', '2px', '-1px', '-2px', '999px', '1em'];
+    const RAW_OK = ['0px', '1px', '2px', '-1px', '-2px', '1em'];
     const noVars = (value) => value.replace(/var\((?:[^()]|\([^()]*\))*\)/g, 'T');
     const rawSizes = (value) => (noVars(value).match(/-?\d*\.?\d+(px|rem|em|ch|pt|ex)\b/g) ?? []).filter((n) => !RAW_OK.includes(n));
     // A line height with its tokens read as T: only T, a calc of T and whole multipliers, 0, 1 or normal.
@@ -315,7 +317,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(ruleBody(shared, '.kv-target:hover')).not.toMatch(/box-shadow/);
         for (const file of cssFiles) {
             const hovers = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]*:hover[^{}]*)\{([^}]*)\}/g)]
-                .filter(([, sel, b]) => !/kv-selected|chosen|aria-(checked|pressed|selected)/.test(sel) && /inset 0 0 0 2px var\(--kv-blue\)/.test(b));
+                .filter(([, sel, b]) => !/kv-selected|chosen|aria-(checked|pressed|selected)/.test(sel) && /var\(--kv-ring-chosen\)/.test(b));
             expect([path.basename(file), hovers.map((m) => m[1].trim())]).toEqual([path.basename(file), []]);
         }
     });
@@ -328,7 +330,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         // Among a month's numbers today is a bold blue number, the same in the date picker as on the Calendar's year (never underlined).
         for (const [c, sel] of [['kvellDateField', '.day.is-today'], ['kvellSchoolYear', '.day_today']]) {
             const b = ruleBody(fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8'), sel);
-            expect([c, /color: var\(--kv-blue\);/.test(b), /font-weight: 600;/.test(b), /underline/.test(b)]).toEqual([c, true, true, false]);
+            expect([c, /color: var\(--kv-blue\);/.test(b), /font-weight: var\(--kv-weight-strong\);/.test(b), /underline/.test(b)]).toEqual([c, true, true, false]);
         }
         // The button's padding is on the spacing scale too (it was 8px by 14px).
         expect(ruleBody(shared, '.kv-button')).toMatch(/padding: var\(--kv-space-2\) var\(--kv-space-3\);/);
@@ -388,7 +390,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     });
 
     test('SHOW-189 a count beside a title is one look: "Title · N", quiet and regular, by the shared kv-title-count', () => {
-        expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
+        expect(fs.readFileSync(SHARED, 'utf8')).toMatch(/\n\.kv-title-count \{\s*font-weight: var\(--kv-weight-regular\);\s*color: var\(--kv-muted\);/);
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
         // Today has no titled lists to count (D207): its counts are its tiles' own numbers (SHOW-634).
         expect(html('kvellHome')).not.toContain('kv-title-count');
@@ -492,7 +494,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(css.indexOf(`${OPENS}:focus-visible {`)).toBeGreaterThan(css.indexOf(`${LIFTS}:is(:hover, :focus-visible) {`));
         expect(LIFTS.replace(/:where\([^]*\)$/, '')).toBe(OPENS);
         // A chosen card keeps its outline as it rises.
-        expect(rule(`${OPENS}.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover`)).toMatch(/box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
+        expect(rule(`${OPENS}.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover`)).toMatch(/box-shadow: var\(--kv-ring-chosen\), var\(--kv-shadow-lift\);/);
         expect(rule(`${OPENS}:focus-visible`)).toMatch(/^\s*box-shadow: var\(--kv-focus-ring\), var\(--kv-shadow-lift\);\s*$/);
         expect(rule(OPENS.replace(':is(', ':where('))).toMatch(/^\s*display: block;[\s\S]*cursor: pointer;/);
         // Plain: no rule lifts a card that is not a button or a link, and a working surface never lifts.
@@ -522,13 +524,76 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
 
     test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
         const shadowOk = (value) => value.split(/,(?![^(]*\))/).map((v) => v.trim()).every((v) =>
-            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay)\)$/.test(v) || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-[a-z0-9-]+\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
+            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay)\)$/.test(v) || v === 'var(--kv-ring-chosen)' || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-(?!blue\))[a-z0-9-]+\)$/.test(v) || /^inset 0 0 0 1px var\(--kv-blue\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             const bad = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/box-shadow\s*:\s*([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => !shadowOk(v));
             expect([path.basename(file), bad]).toEqual([path.basename(file), []]);
         }
         expect(shadowOk('0 2px 8px var(--kv-ink)')).toBe(false);
-        expect(shadowOk('inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift)')).toBe(true);
+        expect(shadowOk('var(--kv-ring-chosen), var(--kv-shadow-lift)')).toBe(true);
+        // D277: the chosen outline is the one token; a hand-built copy of it is not allowed (it was rebuilt 13 times).
+        expect(shadowOk('inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift)')).toBe(false);
+        expect(shadowOk('inset 0 0 0 2px var(--kv-blue)')).toBe(false);
+    });
+
+    // D277: a look that repeats comes from one shared token or piece, and a test stops copies from coming back.
+    // Every CSS file a screen or page uses, with the :host block of tokens (where the values live) taken out.
+    const pageCss = path.join(__dirname, '..', 'core/build/page.css');
+    const withoutTokens = (file) => strip(fs.readFileSync(file, 'utf8')).replace(/:host \{[^}]*\}/, '');
+    // [property, value] for every declaration of one name, in every screen's CSS and in the shared rules.
+    const valuesOf = (prop, files = [...cssFiles, pageCss]) => files.flatMap((file) =>
+        [...withoutTokens(file).matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;{}]*)`, 'g'))].map((m) => [path.basename(file), m[1].trim()]));
+
+    test('SHOW-781 D277 font weight is a token: strong (600) or regular (400), never a raw number; 700 is paper\'s, and the room pop-up\'s two stay until Greg decides', () => {
+        // The pop-up's "gap" labels are 700 on screen (the skill says 600 for every emphasis); changing them would be seen.
+        const LEFT = ['kvellRoomPopup.css font-weight: 700', 'kvellPrintPlan.css font-weight: 700', 'kvellPrintPlan.css font-weight: 400'];
+        const bad = valuesOf('font-weight').map(([f, v]) => `${f} font-weight: ${v}`)
+            .filter((d) => !/font-weight: (var\(--kv-weight-(strong|regular)\)|inherit|normal)$/.test(d) && !LEFT.includes(d));
+        expect(bad).toEqual([]);
+        expect(valuesOf('font-weight').filter(([f, v]) => f === 'kvellRoomPopup.css' && v === '700')).toHaveLength(2);
+        expect(shared).toMatch(/--kv-weight-regular: 400;\s*--kv-weight-strong: 600;/);
+    });
+
+    test('SHOW-781 D277 stacking order: a layer above the page\'s own 0 to 7 is a --kv-layer-* token, never a raw number', () => {
+        const bad = valuesOf('z-index').filter(([, v]) => !(v === 'auto' || /^-?[0-7]$/.test(v) || /^var\(--kv-layer-[a-z]+\)$/.test(v)));
+        expect(bad).toEqual([]);
+        // The layers keep their order: a popover under the bar and drawer, the scrim under its dialog, a dragged card over that dialog.
+        const layer = (name) => Number(shared.match(new RegExp(`--kv-layer-${name}: (\\d+);`))[1]);
+        expect([layer('popover') < layer('bar'), layer('bar') < layer('drawer'), layer('scrim') < layer('dialog'), layer('dialog') < layer('drag'), layer('drag') < layer('calendar')]).toEqual([true, true, true, true, true]);
+    });
+
+    test('SHOW-781 D277 opacity is 0, 1 or a token (--kv-faded for what is being dragged); the Usual rooms\' card keeps its own 0.4 until Greg decides', () => {
+        const bad = valuesOf('opacity').map(([f, v]) => `${f} opacity: ${v}`)
+            .filter((d) => !/opacity: (0|1|var\(--kv-[a-z-]+\))$/.test(d) && d !== 'kvellUsualRooms.css opacity: 0.4');
+        expect(bad).toEqual([]);
+        expect(valuesOf('opacity').filter(([, v]) => v === 'var(--kv-faded)').map(([f]) => f).sort()).toEqual(['kvellTeacherCard.css', 'kvellTeacherWeek.css']);
+    });
+
+    test('SHOW-781 D277 a small quiet line is the shared kv-label: no screen rule is only the muted colour at the smallest size', () => {
+        const copies = cssFiles.filter((f) => f !== SHARED).flatMap((file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter(([, , body]) => body.split(';').map((d) => d.trim()).filter(Boolean).sort().join(';') === 'color: var(--kv-muted);font-size: var(--kv-text-xs)')
+            .map(([, sel]) => `${path.basename(file)} ${sel.trim()}`));
+        expect(copies).toEqual([]);
+    });
+
+    test('SHOW-781 D277 corners: the pill is --kv-radius-pill, written nowhere else as 999px', () => {
+        expect(valuesOf('border-radius').filter(([, v]) => /999px/.test(v))).toEqual([]);
+        expect(shared).toMatch(/--kv-radius-pill: 999px;/);
+    });
+
+    test('SHOW-781 D277 the chosen outline is --kv-ring-chosen, written once; a screen cannot rebuild the shade and ring by hand (it takes kv-selected)', () => {
+        const raw = [...cssFiles, pageCss].filter((f) => /inset 0 0 0 2px var\(--kv-blue\)(?![-\w])/.test(withoutTokens(f))).map((f) => path.basename(f));
+        expect(raw).toEqual([]);
+        expect(shared).toMatch(/--kv-ring-chosen: inset 0 0 0 2px var\(--kv-blue\);/);
+        // A rule that fills with the chosen shade AND draws the ring is a copy of kv-selected. These stay, each because it sits on a
+        // base rule with its own fill that kv-selected would lose to (so the swap would be seen); no new one may be added.
+        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellDateField.css .day.chosen', 'kvellMonth.css .day.chosen',
+            'kvellRoomPopup.css .gap_over', 'kvellSchoolYear.css button.day.kv-selected', 'kvellTeacherWeek.css .seg.seg_preview', 'kvellUsualRooms.css .column_over'];
+        const copies = cssFiles.filter((f) => f !== SHARED).flatMap((file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter(([, , body]) => /background(-color)?: var\(--kv-blue-50\)/.test(body) && /var\(--kv-ring-chosen\)/.test(body))
+            .map(([, sel]) => `${path.basename(file)} ${sel.trim()}`));
+        expect(copies.filter((c) => !LEFT.includes(c))).toEqual([]);
+        expect(LEFT.filter((c) => !copies.includes(c))).toEqual([]);
     });
 
     test('only the house widths break the layout: 1179.98px, 900px, 720px (721px above) and the phone, 599.98px (D94)', () => {
@@ -623,9 +688,9 @@ describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
             expect([selector, shadow(selector), /outline: 2px solid transparent;/.test(body(selector))]).toEqual([selector, 'var(--kv-focus-ring)', true]);
         }
         // Chosen is the blue tint and a blue line inset on the edge; focus is never that, and chosen keeps it when focused.
-        expect([shadow('.kv-selected'), shadow('.kv-focus:focus-visible') === shadow('.kv-selected')]).toEqual(['inset 0 0 0 2px var(--kv-blue)', false]);
-        expect(shadow('.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring)');
-        expect(shadow('.kv-row.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep)');
+        expect([shadow('.kv-selected'), shadow('.kv-focus:focus-visible') === shadow('.kv-selected')]).toEqual(['var(--kv-ring-chosen)', false]);
+        expect(shadow('.kv-selected:focus-visible')).toBe('var(--kv-ring-chosen), var(--kv-focus-ring)');
+        expect(shadow('.kv-row.kv-selected:focus-visible')).toBe('var(--kv-ring-chosen), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep)');
         // No screen draws a focus look of its own.
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), /:focus-visible[^{]*\{[^}]*(outline|box-shadow)\s*:/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
@@ -759,8 +824,9 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         const shared = read('kvellStyles');
         const narrow = shared.slice(shared.indexOf('@media (max-width: 1179.98px) {'));
         const block = narrow.slice(0, narrow.indexOf('\n}\n'));
-        const drawer = Number(block.match(/\.kv-panel\.kv-panel-open \{[^}]*z-index: (\d+);/)[1]);
-        expect(Number(block.match(/\.kv-side:has\(\.kv-panel-open\) \{\s*z-index: (\d+);/)[1])).toBe(drawer);
+        const drawer = block.match(/\.kv-panel\.kv-panel-open \{[^}]*z-index: ([^;]+);/)[1];
+        expect(drawer).toBe('var(--kv-layer-drawer)');
+        expect(block.match(/\.kv-side:has\(\.kv-panel-open\) \{\s*z-index: ([^;]+);/)[1]).toBe(drawer);
     });
 
     test('SHOW-167 SHOW-743 every screen with a side panel lays it out with the shared kv-split', () => {

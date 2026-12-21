@@ -151,7 +151,7 @@ export default class KvellSearch extends LightningElement {
             domId: `found-${i}`,
             kindWord: m.action ? this.absence : Word(m.kind, this.words),
             selected: String(i === at),
-            className: `option${i === at ? ' option_active' : ''}`
+            className: `option${i === at ? ' option_active kv-selected' : ''}`
         }));
     }
 
