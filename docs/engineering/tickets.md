@@ -579,3 +579,62 @@ first. Each gets its own ticket below when it starts (T12 on).
 - **Remaining risks:** no answer changed that anything measures; the blocks still read their kind, room and
   dates from the record (step 3), and absences and covers still read their times where used (step 4).
 
+### T17. The audit's step 3: a usual block is read once (`Block`)
+
+- **Issue:** step 3 of `rust-audit.md` section 2.3. Each place in the day's planning that asked about a
+  usual block read its fields from the record again: its kind and room in every 5-minute slot that placed
+  the teacher, its repeat, weekday, effective dates, chosen dates and weeks every time anyone asked whether
+  it applied (the chosen dates and the weeks split from their text again each time). Meetings and the
+  blocks a one-day change or new hours make were built as made-up records only to be read back the same
+  way. The single-block questions (`blockAppliesOn`, `blocksMeet`, `repeatOf`, `datesOf`, `repeatLanding`,
+  `everyFewWeeks`) had their own copy of that reading.
+- **Why it matters:** the same reading repeated is slow, and two copies of a reading are where the next
+  difference between the plan and the questions would creep in.
+- **Decision:** `records::Block::read` reads a block once, with the readers that read it before
+  (`Time::read`, `whole_number`, `split_dates`, `weeks_of`), and works out once why it can never apply
+  (the TypeError of a missing block kept, to be raised where it was). The kind is an enum (`BlockKind`:
+  room, break, planning, on shift, available, anything else), read as exact text as before; the repeat is
+  one too (`Repeat`: weekly, chosen dates, or one Kvell doesn't use, kept as it came). The plan's
+  `UsualBlock` is now a `Block` and what the day does to it; meetings are read as blocks of kind "meeting"
+  with no room (`Block::meeting`), and the blocks made for one day are built directly
+  (`Block::for_the_day`). The single-block questions are `Block::read` and the typed function, so the plan
+  and the questions share one reader. Kept exactly as before, each pinned by a test written and passed
+  against the code before the change (`tests/block_traps.rs`):
+  1. Chosen dates match only their exact text: a list holding a date is a date (no refusal) but matches
+     no day, and a date asked as such a list matches none.
+  2. The weekday is `whole_number`'s answer compared as one: "4" and " 4 " are Thursday; "4.0", true and
+     a list are no weekday (badWeekday, weekly blocks only); a block on chosen dates doesn't read it.
+  3. Effective dates compare as JavaScript compares them, as text, once read as dates: a list holding one
+     date is that date.
+  4. A kind the rules don't know places the teacher on shift ("Room", 3, null, none), and R10's duplicate
+     key is built from the kind's text (missing "undefined" and null "null" differ; 1 and "1" are alike); a
+     meeting's kind is "meeting" whatever its record says.
+  5. Blocks are taken in the order of "id text, NUL, the record written out" (`sort_records`, unchanged:
+     the key is already worked out once per record, before any block is read), so 1 and "1" are ordered by
+     their records' text and an id holding a NUL by the whole key.
+  6. Blocks made for one day hold only an id, teacher, kind, room and times, and are flagged against the
+     change (`dayChange`); new hours move a break changed the same day with the rest.
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/records.rs` (`Block`, `BlockKind`, `Repeat`), `plan/mod.rs`,
+  `plan/prepare.rs`, `plan/locate.rs`, `plan/times.rs` (`valid_times`), `lib.rs` (a doc line),
+  `tests/block_traps.rs` (new), `rust-audit.md` (step 3 marked done), the rebuilt `kvellRules.resource` and
+  `kvellDoor.wasm`.
+- **Tests added:** `tests/block_traps.rs` (7: one per trap above, and the single-block questions' answers
+  and errors, among them which block `blocksMeet` refuses first). `records.rs` keeps the readings before
+  this step under `#[cfg(test)]` and asserts old equals new (principle 7) over 15,758 blocks made from
+  every pairing of odd repeats, weekdays, effective dates, chosen dates and weeks, seven dates and three
+  cycles (`applies_in`, `repeats_onto`, `in_week`, `weeks_refusal`, the refusal, `repeatOf`, `datesOf`,
+  `everyFewWeeks`, `repeatLanding`, `isAvailability`), `blocksMeet` both ways round over a sample of
+  pairs, and a block made for the day against the record the rules used to make for it. A deliberate slip
+  (chosen dates matched by text) fails them.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (81 tests). The
+  random comparison finds no difference on its 3,000 centers (1,455,502 questions); seeds 4, 5 and 6, which
+  have no recording, were recorded from T16's WebAssembly into a copy of the recording (not kept) and
+  compared with this one: no difference on their 3,000 centers. The case files pass (807); the record
+  keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T16's (a day planned,
+  31 days, 278 ms; a pay period's hours 198 ms; one run). The plan's field lookups by name fall from 196 to
+  136 in the code, and the ones left for a block are made once per block instead of once per question about
+  it. The WebAssembly is 558 bytes larger (444,791 against 444,233).
+- **Remaining risks:** no answer changed that anything measures. Absences and covers still read their
+  fields where used (step 4); teachers, rooms, special days and the center are step 5.

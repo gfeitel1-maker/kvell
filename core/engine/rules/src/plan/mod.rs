@@ -14,8 +14,8 @@ use crate::early_childhood::{is_lead, is_usable_ratio, ratio_need};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
-    active_on, cover_place_id, field, is_availability, items, open_weekdays, program_where,
-    repeat_of, repeats_onto, special_day_occurs, special_days_on, usual_block_refusal,
+    Block, BlockKind, Repeat, active_on, cover_place_id, field, items, open_weekdays,
+    program_where, special_day_occurs, special_days_on,
 };
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, text};
@@ -57,26 +57,30 @@ pub struct Room {
     pub nap_end: Time,
 }
 
+/// A usual block (or meeting place, or block made for the day) on the day planned: the block read once
+/// (`Block`, audit step 3) and what the day does to it.
 pub(crate) struct UsualBlock {
-    rec: Value,
-    /// The record's `start` and `end`, read once.
-    start: Time,
-    end: Time,
+    block: Block,
     never_applies: bool,
-    /// R43: a break or planning time a one-day change lays over the day planned (its record the change's).
+    /// R43: a break or planning time a one-day change lays over the day planned (R46: or new hours' block).
     day_change: bool,
     /// R43: a usual break or planning time a one-day change moves or skips, so it counts for nothing that day.
     off: bool,
-    /// R44: one person's place in a meeting (its record the meeting's, its kind "meeting").
+    /// R44: one person's place in a meeting (its kind "meeting").
     meeting: bool,
 }
 
+impl std::ops::Deref for UsualBlock {
+    type Target = Block;
+    fn deref(&self) -> &Block {
+        &self.block
+    }
+}
+
 impl UsualBlock {
-    fn new(rec: Value, day_change: bool, meeting: bool) -> UsualBlock {
+    fn new(block: Block, day_change: bool, meeting: bool) -> UsualBlock {
         UsualBlock {
-            start: Time::read(rec.get_ref("start")),
-            end: Time::read(rec.get_ref("end")),
-            rec,
+            block,
             never_applies: false,
             day_change,
             off: false,
@@ -532,8 +536,7 @@ impl Ctx {
         !block.never_applies
             && !block.off
             && (block.day_change
-                || (repeats_onto(&block.rec, &self.date, self.weekday)
-                    && crate::records::in_week(&block.rec, self.week)))
+                || (block.repeats_onto(&self.date, self.weekday) && block.in_week(self.week)))
     }
 }
 

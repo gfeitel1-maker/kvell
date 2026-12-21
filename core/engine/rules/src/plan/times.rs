@@ -7,9 +7,9 @@ use super::*;
 pub(crate) fn teacher_hours(ctx: &Ctx, blocks: &[usize]) -> Hours {
     let mut ids = KeySet::new();
     for &b in blocks {
-        let rec = &ctx.all_blocks[b].rec;
-        if rec.get("kind").is("room") {
-            ids.add(rec.get("roomId"));
+        let block = &ctx.all_blocks[b];
+        if block.kind == BlockKind::Room {
+            ids.add(block.room.clone());
         }
     }
     let rooms: Vec<Hours> = ids
@@ -39,18 +39,16 @@ pub(crate) fn teacher_hours(ctx: &Ctx, blocks: &[usize]) -> Hours {
 
 /// The hours a usual block shrinks to on a special day (R2a).
 fn shrink_hours(ctx: &Ctx, block: &UsualBlock, blocks: &[usize], own: Hours) -> Hours {
-    if block.rec.get("kind").is("room") {
-        return ctx.hours_for(&block.rec.get("roomId"));
+    if block.kind == BlockKind::Room {
+        return ctx.hours_for(&block.room);
     }
     let in_on_shift = |b: &UsualBlock| {
-        b.rec.get("kind").is("onShift")
+        b.kind == BlockKind::OnShift
             && check_time_pair(&b.start, &b.end).is_none()
             && matches!((b.start.ok(), block.end.ok()), (Some(x), Some(y)) if x < y)
             && matches!((block.start.ok(), b.end.ok()), (Some(x), Some(y)) if x < y)
     };
-    if block.rec.get("kind").is("onShift")
-        || blocks.iter().any(|&b| in_on_shift(&ctx.all_blocks[b]))
-    {
+    if block.kind == BlockKind::OnShift || blocks.iter().any(|&b| in_on_shift(&ctx.all_blocks[b])) {
         return ctx.center_hours();
     }
     own
@@ -89,11 +87,10 @@ pub(crate) fn slot_steps(from: f64, to: f64) -> std::ops::Range<usize> {
 /// R1, R2a, R11: the slots a usual block places its teacher in that day, as the plan places them.
 pub(crate) fn usual_range(ctx: &Ctx, b: usize, blocks: &[usize], own: Hours) -> Option<(f64, f64)> {
     let block = &ctx.all_blocks[b];
-    let rec = &block.rec;
     if check_time_pair(&block.start, &block.end).is_some() {
         return None;
     }
-    if rec.get("kind").is("room") && !ctx.room_active(&rec.get("roomId")) {
+    if block.kind == BlockKind::Room && !ctx.room_active(&block.room) {
         return None;
     }
     clip(
@@ -108,9 +105,8 @@ pub(crate) fn usual_range(ctx: &Ctx, b: usize, blocks: &[usize], own: Hours) -> 
 pub fn available_blocks(ctx: &Ctx, teacher_id: &Value) -> Option<Vec<(i32, i32)>> {
     let mut times: Vec<(i32, i32)> = Vec::new();
     for (i, b) in ctx.all_blocks.iter().enumerate() {
-        let rec = &b.rec;
-        if rec.get("teacherId").same(teacher_id)
-            && is_availability(rec)
+        if b.teacher.same(teacher_id)
+            && b.kind == BlockKind::Available
             && ctx.block_applies(i)
             && check_time_pair(&b.start, &b.end).is_none()
         {
@@ -321,12 +317,24 @@ pub(crate) fn valid_record(
         Time::read(rec.get_ref("start")),
         Time::read(rec.get_ref("end")),
     );
-    if let Some(reason) = check_time_pair(&start, &end) {
+    valid_times(ctx, &rec.get("id"), &start, &end, record_kind, hours)
+}
+
+/// `valid_record` of a record's id and times already read.
+pub(crate) fn valid_times(
+    ctx: &mut Ctx,
+    id: &Value,
+    start: &Time,
+    end: &Time,
+    record_kind: &str,
+    hours: (i32, i32),
+) -> bool {
+    if let Some(reason) = check_time_pair(start, end) {
         ctx.problem(vec![
             ("rule", s("R11")),
             ("kind", s(reason)),
             ("recordKind", s(record_kind)),
-            ("recordId", rec.get("id")),
+            ("recordId", id.clone()),
         ]);
         return false;
     }
@@ -336,7 +344,7 @@ pub(crate) fn valid_record(
             ("rule", s("R11")),
             ("kind", s("outsideOpeningHours")),
             ("recordKind", s(record_kind)),
-            ("recordId", rec.get("id")),
+            ("recordId", id.clone()),
         ]);
     }
     true

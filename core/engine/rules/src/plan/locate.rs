@@ -17,14 +17,13 @@ pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
         .unwrap_or(&[])
     {
         let block = &ctx.all_blocks[b];
-        let rec = &block.rec;
-        if !rec.get("kind").is("room")
+        if block.kind != BlockKind::Room
             || !ctx.block_applies(b)
             || check_time_pair(&block.start, &block.end).is_some()
         {
             continue;
         }
-        let room_id = rec.get("roomId");
+        let room_id = block.room.clone();
         if !ctx.room_active(&room_id) {
             continue;
         }
@@ -56,23 +55,22 @@ pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> A
     let switched = (0..ctx.all_blocks.len()).filter(|&b| ctx.all_blocks[b].day_change);
     for b in ctx.usual_blocks.iter().copied().chain(switched) {
         let block = &ctx.all_blocks[b];
-        let rec = &block.rec;
-        if !(rec.get("kind").is("room")
+        if !(block.kind == BlockKind::Room
             && ctx.block_applies(b)
             && check_time_pair(&block.start, &block.end).is_none())
         {
             continue;
         }
-        let room_id = rec.get("roomId");
-        if ctx.teacher_active(&rec.get("teacherId"))
+        let room_id = block.room.clone();
+        if ctx.teacher_active(&block.teacher)
             && ctx.room_active(&room_id)
             && !ctx.hours_for(&room_id).closed
         {
             out.push(record(vec![
-                ("teacherId", rec.get("teacherId")),
+                ("teacherId", block.teacher.clone()),
                 ("roomId", room_id),
-                ("start", rec.get("start")),
-                ("end", rec.get("end")),
+                ("start", block.start.raw.clone()),
+                ("end", block.end.raw.clone()),
             ]));
         }
     }
@@ -149,27 +147,29 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
     let own = teacher_hours(ctx, &blocks);
     if active {
         for &b in &blocks {
-            let rec = ctx.all_blocks[b].rec.clone();
-            let is_room = rec.get("kind").is("room");
-            let hours = if is_room && ctx.room_active(&rec.get("roomId")) {
-                ctx.usual_of(&rec.get("roomId"))
+            let block = &ctx.all_blocks[b];
+            let (id, room) = (block.id.clone(), block.room.clone());
+            let (start, end) = (block.start.clone(), block.end.clone());
+            let is_room = block.kind == BlockKind::Room;
+            let hours = if is_room && ctx.room_active(&room) {
+                ctx.usual_of(&room)
             } else {
                 ctx.span
             };
-            let record_kind = if ctx.all_blocks[b].day_change {
+            let record_kind = if block.day_change {
                 "dayChange"
             } else {
-                ctx.all_blocks[b].record_kind()
+                block.record_kind()
             };
-            if !valid_record(ctx, &rec, record_kind, hours) {
+            if !valid_times(ctx, &id, &start, &end, record_kind, hours) {
                 continue;
             }
-            if is_room && !ctx.room_active(&rec.get("roomId")) {
+            if is_room && !ctx.room_active(&room) {
                 ctx.problem(vec![
                     ("rule", s("R12")),
                     ("kind", s("inactiveRoom")),
                     ("recordKind", s("usualBlock")),
-                    ("recordId", rec.get("id")),
+                    ("recordId", id),
                 ]);
                 continue;
             }
@@ -378,25 +378,22 @@ fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize)
     // R44: a meeting wins over everything else in the usual day, a break included.
     if let Some(&b) = blocks.iter().find(|&&b| ctx.all_blocks[b].meeting) {
         return Whereabouts {
-            meeting_id: ctx.all_blocks[b].rec.get("id"),
+            meeting_id: ctx.all_blocks[b].id.clone(),
             ..Whereabouts::of(WhereKind::Meeting)
         };
     }
     // Breaks and planning are slices cut out of room time; they win where they overlap.
     for &b in blocks {
         let block = &ctx.all_blocks[b];
-        let kind = block.rec.get("kind");
-        let away = if kind.is("break") {
-            WhereKind::Break
-        } else if kind.is("planning") {
-            WhereKind::Planning
-        } else {
-            continue;
+        let away = match block.kind {
+            BlockKind::Break => WhereKind::Break,
+            BlockKind::Planning => WhereKind::Planning,
+            _ => continue,
         };
         // R43: a break or planning time changed for the day says which change it comes from.
         return Whereabouts {
             day_change_id: if block.day_change {
-                block.rec.get("id")
+                block.id.clone()
             } else {
                 Value::Undefined
             },
@@ -405,9 +402,9 @@ fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize)
     }
     let rooms: Vec<(Value, Value)> = blocks
         .iter()
-        .map(|&b| &ctx.all_blocks[b].rec)
-        .filter(|r| r.get("kind").is("room"))
-        .map(|r| (r.get("id"), r.get("roomId")))
+        .map(|&b| &ctx.all_blocks[b])
+        .filter(|b| b.kind == BlockKind::Room)
+        .map(|b| (b.id.clone(), b.room.clone()))
         .collect();
     if rooms.is_empty() {
         return Whereabouts::of(WhereKind::OnShift);
