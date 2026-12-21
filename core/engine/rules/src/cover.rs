@@ -9,7 +9,7 @@ use crate::plan::{
     Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
     shifts_are_covers, slot_range, stretches, without_absences,
 };
-use crate::records::{absent_all_day, field, items};
+use crate::records::{Absence, items};
 use crate::sort::{by_key, sort_by, sort_by_keys};
 use crate::value::{KeyMap, Value, compare_text, list, record, text};
 use crate::{Answer, Thrown};
@@ -298,7 +298,7 @@ fn pieces_of(
     let absences = data.get("absences").or_else(list(vec![]));
     let mut kept = Vec::new();
     for a in items(&absences)? {
-        if !(field(a, "teacherId")?.same(teacher_id) && a.get_ref("date").same(date)) {
+        if !Absence::is_of_on(a, teacher_id, date)? {
             kept.push(a.clone());
         }
     }
@@ -454,7 +454,7 @@ pub fn stand_in_options(
         Some(analyse(data, date, order)?)
     };
     let options = match &work {
-        Some(work) => stand_in_options_from(work, date, teacher_id, &pieces, order)?,
+        Some(work) => stand_in_options_from(work, teacher_id, &pieces, order)?,
         None => Vec::new(),
     };
     let parts = parts_of(&pieces, &shifts);
@@ -495,7 +495,6 @@ pub fn stand_in_options(
                     "options",
                     list(stand_in_options_from(
                         work,
-                        date,
                         teacher_id,
                         &part.pieces,
                         order,
@@ -511,19 +510,24 @@ pub fn stand_in_options(
 
 fn stand_in_options_from(
     work: &Work,
-    date: &Value,
     teacher_id: &Value,
     pieces: &[Piece],
     order: &dyn TextOrder,
 ) -> Answer<Vec<Value>> {
     let ctx = &work.ctx;
-    let ctx_absences = record(vec![("absences", list(ctx.absences.clone()))]);
-    let mut keep = Vec::new();
-    for teacher in &ctx.teachers {
-        keep.push(
-            !teacher.id.same(teacher_id) && !absent_all_day(&ctx_absences, date, &teacher.id)?,
-        );
-    }
+    // R38: not the absent teacher, and nobody away the whole day (R3). The planned day's absences are
+    // those of the date, so there is no date to match here.
+    let keep: Vec<bool> = ctx
+        .teachers
+        .iter()
+        .map(|teacher| {
+            !teacher.id.same(teacher_id)
+                && !ctx
+                    .absences
+                    .iter()
+                    .any(|a| a.teacher_id.same(&teacher.id) && a.whole_day())
+        })
+        .collect();
     let mut out = Vec::new();
     for t in in_name_order(work, order, |t| keep[t]) {
         let teacher = &ctx.teachers[t];
@@ -555,7 +559,7 @@ fn stand_in_options_from(
         let mut out_times: Vec<Value> = ctx
             .absences
             .iter()
-            .filter(|a| a.get_ref("teacherId").same(&teacher.id))
+            .filter(|a| a.teacher_id.same(&teacher.id))
             .filter_map(|a| match absence_counted(ctx, a) {
                 Counted::Times(from, to) | Counted::OneTime { from, to, .. } => Some(record(vec![
                     ("start", Value::from(to_time(from))),

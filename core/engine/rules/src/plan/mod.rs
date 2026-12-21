@@ -14,8 +14,8 @@ use crate::early_childhood::{is_lead, is_usable_ratio, ratio_need};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
-    Block, BlockKind, Repeat, active_on, cover_place_id, field, items, open_weekdays,
-    program_where, special_day_occurs, special_days_on,
+    Absence, Block, BlockKind, Repeat, active_on, field, items, open_weekdays, program_where,
+    special_day_occurs, special_days_on,
 };
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, text};
@@ -99,13 +99,34 @@ impl UsualBlock {
 }
 
 pub struct Cover {
-    pub rec: Value,
     pub id: Value,
     pub teacher_id: Value,
+    /// R11: the times, read once.
+    pub start: Time,
+    pub end: Time,
     /// R29: the cover's place: its program when it names one, else its room.
     pub place_id: Value,
     pub program: bool,
     pub two_places: bool,
+}
+
+impl Cover {
+    /// A cover read once (audit step 4). Its place is `cover_place_id`'s, with the program kept to its own
+    /// truthiness: a program id of "0" or [] is a program, 0 and "" are none.
+    pub fn read(rec: &Value) -> Cover {
+        let program_id = rec.get("programId");
+        let room_id = rec.get("roomId");
+        let program = program_id.truthy();
+        Cover {
+            id: rec.get("id"),
+            teacher_id: rec.get("teacherId"),
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+            two_places: program && room_id.truthy(),
+            place_id: if program { program_id } else { room_id },
+            program,
+        }
+    }
 }
 
 /// R27: a special program running on the day planned.
@@ -142,7 +163,7 @@ pub struct Ctx {
     all_blocks: Vec<UsualBlock>,
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
-    pub absences: Vec<Value>,
+    pub absences: Vec<Absence>,
     covers: Vec<Cover>,
     overrides_by_room: KeyMap<Vec<Value>>,
     problems: Problems,
@@ -710,6 +731,79 @@ mod sort_records_tests {
                 written(&sort_records(records).unwrap()),
                 written(&as_first_written(records))
             );
+        }
+    }
+}
+
+/// Principle 7: the cover as it was read before step 4, kept to show the typed reading answers the same.
+#[cfg(test)]
+mod step_4 {
+    use super::*;
+    use crate::records::cover_place_id;
+
+    fn odd() -> Vec<Value> {
+        let one = |v: &str| list(vec![v.into()]);
+        vec![
+            Value::Undefined,
+            Value::Null,
+            "".into(),
+            "0".into(),
+            "p1".into(),
+            "08:00".into(),
+            "08:03".into(),
+            one("p1"),
+            list(vec![]),
+            Value::Number(0.0),
+            Value::Number(800.0),
+            Value::Bool(false),
+            Value::Bool(true),
+        ]
+    }
+
+    #[test]
+    fn a_cover_is_read_as_before() {
+        let values = odd();
+        for program in &values {
+            for room in &values {
+                for time in &values {
+                    let rec = record(vec![
+                        ("id", "c1".into()),
+                        ("teacherId", "t1".into()),
+                        ("programId", program.clone()),
+                        ("roomId", room.clone()),
+                        ("start", time.clone()),
+                        ("end", time.clone()),
+                    ]);
+                    // As prepare built it: from the record, field by field.
+                    let was_program = rec.get("programId").truthy();
+                    let was_place = if was_program {
+                        cover_place_id(&rec)
+                    } else {
+                        rec.get("roomId")
+                    };
+                    let was_two = was_program && rec.get("roomId").truthy();
+                    let now = Cover::read(&rec);
+                    assert!(
+                        now.program == was_program
+                            && now.two_places == was_two
+                            && now.id.same(&rec.get("id"))
+                            && now.teacher_id.same(&rec.get("teacherId")),
+                        "{rec:?}"
+                    );
+                    assert!(now.place_id.same(&was_place), "{rec:?}");
+                    assert_eq!(
+                        (now.start.ok(), now.start.given()),
+                        (
+                            to_minutes(&rec.get("start")).ok(),
+                            rec.get("start").truthy()
+                        )
+                    );
+                    assert_eq!(
+                        check_time_pair(&now.start, &now.end),
+                        check_times(&rec.get("start"), &rec.get("end"))
+                    );
+                }
+            }
         }
     }
 }

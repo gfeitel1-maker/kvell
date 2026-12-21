@@ -63,26 +63,9 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         .map(|rec| UsualBlock::new(Block::read(&rec), false, false))
         .chain(meeting_blocks(data)?)
         .collect();
-    let absences = on_date("absences")?;
+    let absences = on_date("absences")?.iter().map(Absence::read).collect();
     // R29: a cover names a room or a special program; inside the rules both are its place.
-    let covers = on_date("covers")?
-        .into_iter()
-        .map(|c| {
-            let program = c.get("programId").truthy();
-            Cover {
-                id: c.get("id"),
-                teacher_id: c.get("teacherId"),
-                place_id: if program {
-                    cover_place_id(&c)
-                } else {
-                    c.get("roomId")
-                },
-                program,
-                two_places: program && c.get("roomId").truthy(),
-                rec: c,
-            }
-        })
-        .collect();
+    let covers = on_date("covers")?.iter().map(Cover::read).collect();
     let overrides = on_date("overrides")?;
     let day_changes = on_date("dayChanges")?;
     let mut ctx = Ctx {
@@ -686,10 +669,10 @@ fn check_teacher_links(ctx: &mut Ctx) {
         found.push((b.record_kind(), b.teacher.clone(), b.id.clone()));
     }
     for a in &ctx.absences {
-        found.push(("absence", a.get("teacherId"), a.get("id")));
+        found.push(("absence", a.teacher_id.clone(), a.id.clone()));
     }
     for c in &ctx.covers {
-        found.push(("cover", c.rec.get("teacherId"), c.rec.get("id")));
+        found.push(("cover", c.teacher_id.clone(), c.id.clone()));
     }
     for (kind, teacher, id) in found {
         if !ctx.teachers_by_id.has(&teacher) {

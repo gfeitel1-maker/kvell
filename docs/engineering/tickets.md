@@ -638,3 +638,58 @@ first. Each gets its own ticket below when it starts (T12 on).
   it. The WebAssembly is 558 bytes larger (444,791 against 444,233).
 - **Remaining risks:** no answer changed that anything measures. Absences and covers still read their
   fields where used (step 4); teachers, rooms, special days and the center are step 5.
+
+### T18. The audit's step 4: an absence and a cover's times are read once (`Absence`)
+
+- **Issue:** step 4 of `rust-audit.md` section 2.3. The plan kept absences as records and read their
+  teacher, id, start and end from the record each time anyone asked: when counting how an absence applies
+  (R3, R11, R39), when taking absences out of a teacher's stretches, when placing the teacher in a slot,
+  when checking teachers' links, and in Assign cover's stand-in list, which built a made-up record holding
+  every absence only to ask `absent_all_day` of each teacher, record by record. A cover's start and end
+  were read from its record for the times check, the opening-hours check and its slots, each time again.
+- **Why it matters:** the same reading repeated is slow, and a second copy of "away all day" (one in the
+  question, one in the plan) is where the two would drift apart.
+- **Decision:** `records::Absence::read` reads an absence once (id, teacher, and the two times as `Time`s
+  from T16); `Absence::whole_day` is the one place that says "neither time given". The plan's `Ctx` holds
+  `Absence`s, `absence_counted` takes one, and so do `without_absences`, the plan's absence loop, the
+  teacher-links check and the stand-in list. A `Cover` (plan) holds its times read once (`Cover::read`);
+  the plan's cover loop uses them for the times check, `valid_times` and the slots. The stand-in list no
+  longer builds a made-up record: it asks `Absence::whole_day` of the absences the plan already holds. The
+  `absentAllDay` question reads each record's teacher (a missing record throws where it did), then
+  `Absence::read`. `pieces_of` takes the absent teacher's absences out of the records with
+  `Absence::is_of_on`, which reads the teacher first, as `field` did. Kept exactly as before, each pinned
+  by a test written and passed against the code before the change (`tests/absence_traps.rs`):
+  1. Whole day means neither time is truthy, not neither is readable: a start or end of "0" or an empty
+     list is timed and can't be used (R11 notATime), so the teacher is not away and not listed as away all
+     day; missing, null, "", 0 and false are no time.
+  2. A list holding one time is a time; a number, true, a time with a space or off the 5-minute marks is
+     not (notATime, notOnFiveMinutes); a start or end alone counts as its shift as before (R39).
+  3. A cover is for a program when its program id is truthy ("0" and a list are; 0, "" and null are not),
+     a room only otherwise, and one naming both is flagged twoPlaces; its place is the program id or the
+     room id as given (a list room is no room); `coverPlaceId` agrees.
+  4. A cover's times are checked, then placed and clipped as before (out of order, equal, outside hours,
+     off the marks, a list, a number, missing).
+  5. `standsInFor` is read only by `standInCovers` (truthy, and the same value as the teacher: "0" matches
+     "0", not 0; a list matches nothing; ordered by the text of start, then id); the plan ignores it.
+  6. A missing record (null) among absences, covers, overrides, day changes, meetings or blocks throws the
+     TypeError `field` threw, and a data set wrong in two lists answers with the first in the order blocks,
+     meetings, absences, covers, overrides, day changes. `absentAllDay`, `standInOptions` and
+     `standInPieces` throw at the same record.
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/records.rs` (`Absence`, `absent_all_day`), `plan/mod.rs` (`Cover`,
+  `Ctx.absences`), `plan/prepare.rs`, `plan/times.rs` (`absence_counted`, `without_absences`, the unused
+  `valid_record` removed), `plan/locate.rs`, `cover.rs` (`stand_in_options_from` loses its date, which
+  the plan's absences are already of), `tests/absence_traps.rs` and `tests/absence_traps/` (new),
+  `rust-audit.md` (step 4 marked done), the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `tests/absence_traps.rs` (9, recorded from the code before this step: 386 lines
+  of answers over every odd start and end, pairs of them, several absences and covers at once, odd
+  program, room and teacher ids, and the error order for a null entry). Under `#[cfg(test)]` the readings
+  before this step are kept and asserted equal (principle 7): `absence_counted` and `without_absences`
+  over 588 absences (every pairing of 14 odd start and end values for a teacher with two shifts, a
+  substitute with covers and one with nothing; all four ways an absence counts are met), `absent_all_day`
+  over odd absences and odd lists, that a time is given exactly when its value is truthy, and a cover's
+  place, program flag, two-places flag and times against what `prepare` built from the record. A
+  deliberate slip (whole day taken as "neither time readable") fails them.
+- **Remaining risks:** `stand_in_covers`, `requests.rs`'s room-out check and the problem-subject lookups
+  still read their records' fields, as they are questions over the data as sent and not the day's
+  prepared records (step 7 for requests). Teachers, rooms, special days and the center are step 5.

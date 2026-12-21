@@ -740,15 +740,44 @@ pub fn program_where(data: &Value, program: &Value) -> Answer<Value> {
     ]))
 }
 
+/// An absence read once (audit step 4): its teacher, id and two times, as the rules read each wherever
+/// they asked. The times are `Time`s, so a start of "0" is given (truthy) yet no time: `whole_day` is
+/// "neither time given", never "neither time readable".
+#[derive(Clone, Debug)]
+pub struct Absence {
+    pub id: Value,
+    pub teacher_id: Value,
+    pub start: Time,
+    pub end: Time,
+}
+
+impl Absence {
+    pub fn read(rec: &Value) -> Absence {
+        Absence {
+            id: rec.get("id"),
+            teacher_id: rec.get("teacherId"),
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+        }
+    }
+
+    /// R3, R38: no time given (neither is truthy): away the whole day.
+    pub fn whole_day(&self) -> bool {
+        !self.start.given() && !self.end.given()
+    }
+
+    /// Whether a record of the data is one teacher's on a date. The teacher is read first, so a missing
+    /// record is the TypeError `field` throws, at that record.
+    pub fn is_of_on(rec: &Value, teacher_id: &Value, date: &Value) -> Answer<bool> {
+        Ok(field(rec, "teacherId")?.same(teacher_id) && rec.get_ref("date").same(date))
+    }
+}
+
 /// R38: the teacher has an absence on the date with no times: away the whole day.
 pub fn absent_all_day(data: &Value, date: &Value, teacher_id: &Value) -> Answer<bool> {
     let absences = data.get("absences").or_else(list(vec![]));
     for a in items(&absences)? {
-        if field(a, "teacherId")?.same(teacher_id)
-            && a.get("date").same(date)
-            && !a.get("start").truthy()
-            && !a.get("end").truthy()
-        {
+        if Absence::is_of_on(a, teacher_id, date)? && Absence::read(a).whole_day() {
             return Ok(true);
         }
     }
@@ -1188,5 +1217,103 @@ mod step_3 {
         ]);
         let read = Block::read(&rec);
         assert_eq!(format!("{made:?}"), format!("{read:?}"));
+    }
+}
+
+/// Principle 7: the readings before step 4, kept to show the typed ones answer the same.
+#[cfg(test)]
+mod step_4 {
+    use super::*;
+    use crate::json::parse;
+
+    /// R38 as it was written: the record's own start and end, each tested for truth.
+    fn old_absent_all_day(data: &Value, date: &Value, teacher_id: &Value) -> Answer<bool> {
+        let absences = data.get("absences").or_else(list(vec![]));
+        for a in items(&absences)? {
+            if field(a, "teacherId")?.same(teacher_id)
+                && a.get("date").same(date)
+                && !a.get("start").truthy()
+                && !a.get("end").truthy()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn odd() -> Vec<Value> {
+        let one = |v: &str| list(vec![v.into()]);
+        vec![
+            Value::Undefined,
+            Value::Null,
+            "".into(),
+            "0".into(),
+            "08:00".into(),
+            "08:03".into(),
+            " 08:00".into(),
+            "24:00".into(),
+            one("08:00"),
+            list(vec![]),
+            Value::Number(0.0),
+            Value::Number(f64::NAN),
+            Value::Number(800.0),
+            Value::Bool(false),
+            Value::Bool(true),
+            "false".into(),
+        ]
+    }
+
+    #[test]
+    fn a_time_is_given_when_it_is_truthy_whether_or_not_it_is_a_time() {
+        for v in odd() {
+            assert_eq!(Time::read(&v).given(), v.truthy(), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn absent_all_day_reads_as_before() {
+        let values = odd();
+        let date = Value::from("2026-01-05");
+        let mut lists = Vec::new();
+        for a in &values {
+            for b in &values {
+                lists.push(list(vec![record(vec![
+                    ("teacherId", "t1".into()),
+                    ("date", date.clone()),
+                    ("start", a.clone()),
+                    ("end", b.clone()),
+                ])]));
+            }
+        }
+        // Other teachers, other dates, the odd shapes a list may hold, and one that is not a list.
+        let any = |t: &str, d: &str| record(vec![("teacherId", t.into()), ("date", d.into())]);
+        lists.push(list(vec![any("t2", "2026-01-05"), any("t1", "2026-01-06")]));
+        lists.push(list(vec![any("t2", "2026-01-05"), any("t1", "2026-01-05")]));
+        lists.push(list(vec![Value::Number(5.0), "x".into(), list(vec![])]));
+        lists.push(list(vec![any("t1", "2026-01-05"), Value::Null]));
+        lists.push(list(vec![Value::Null, any("t1", "2026-01-05")]));
+        lists.push(list(vec![Value::Undefined]));
+        lists.push(list(vec![]));
+        lists.push(Value::Null);
+        lists.push("x".into());
+        lists.push(Value::Number(5.0));
+        lists.push(parse(r#"[{"teacherId":1,"date":"2026-01-05"}]"#).unwrap());
+        for absences in lists {
+            let data = record(vec![("absences", absences)]);
+            for t in ["t1", "t2"] {
+                let t = Value::from(t);
+                for date in [date.clone(), "2026-01-06".into(), Value::Undefined] {
+                    let new = absent_all_day(&data, &date, &t).map_err(|e| (e.name, e.message));
+                    let old = old_absent_all_day(&data, &date, &t).map_err(|e| (e.name, e.message));
+                    assert_eq!(new, old);
+                }
+            }
+        }
+        // No absences at all.
+        let none = record(vec![]);
+        assert_eq!(
+            absent_all_day(&none, &date, &"t1".into()).unwrap(),
+            old_absent_all_day(&none, &date, &"t1".into()).unwrap()
+        );
     }
 }

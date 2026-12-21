@@ -192,17 +192,14 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
     let mut cover_slots: Vec<Vec<usize>> = vec![Vec::new(); SLOTS];
     let mut cover_stretches: Vec<(i32, i32)> = Vec::new();
     for &c in &covers {
-        let (rec, cid, place_id) = (
-            ctx.covers[c].rec.clone(),
-            ctx.covers[c].id.clone(),
-            ctx.covers[c].place_id.clone(),
-        );
-        if let Some(refused) = check_times(&rec.get("start"), &rec.get("end")) {
+        let (cid, place_id) = (ctx.covers[c].id.clone(), ctx.covers[c].place_id.clone());
+        let (start, end) = (ctx.covers[c].start.clone(), ctx.covers[c].end.clone());
+        if let Some(refused) = check_time_pair(&start, &end) {
             ctx.problem(vec![
                 ("rule", s("R11")),
                 ("kind", s(refused)),
                 ("recordKind", s("cover")),
-                ("recordId", rec.get("id")),
+                ("recordId", cid),
             ]);
             continue;
         }
@@ -222,7 +219,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
                     ("rule", s("R29")),
                     ("kind", s("twoPlaces")),
                     ("recordKind", s("cover")),
-                    ("recordId", rec.get("id")),
+                    ("recordId", cid),
                 ]);
                 continue;
             }
@@ -241,7 +238,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
                     ("rule", s("R12")),
                     ("kind", s("inactiveRoom")),
                     ("recordKind", s("cover")),
-                    ("recordId", rec.get("id")),
+                    ("recordId", cid),
                 ]);
                 continue;
             }
@@ -256,8 +253,8 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
             }
         }
         let h = ctx.hours_for(&place_id);
-        valid_record(ctx, &rec, "cover", (h.open, h.close));
-        let (from, to) = slot_range(&rec.get("start"), &rec.get("end"))?;
+        valid_times(ctx, &cid, &start, &end, "cover", (h.open, h.close));
+        let (from, to) = slot_range_of(&start, &end)?;
         let to = to.min(SLOTS);
         if to > from {
             cover_stretches.push((from as i32 * SLOT_MINUTES, to as i32 * SLOT_MINUTES));
@@ -307,10 +304,10 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
     };
     ctx.shifts.set(teacher_id.clone(), shifts);
     // R3: an absence removes the teacher from everything for its time.
-    let absences: Vec<Value> = ctx
+    let absences: Vec<Absence> = ctx
         .absences
         .iter()
-        .filter(|a| a.get("teacherId").same(&teacher_id))
+        .filter(|a| a.teacher_id.same(&teacher_id))
         .cloned()
         .collect();
     for absence in absences {
@@ -321,11 +318,11 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
                     ("rule", s("R11")),
                     ("kind", s(refused)),
                     ("recordKind", s("absence")),
-                    ("recordId", absence.get("id")),
+                    ("recordId", absence.id.clone()),
                 ]);
                 continue;
             }
-            Counted::Times(..) => slot_range(&absence.get("start"), &absence.get("end"))?,
+            Counted::Times(..) => slot_range_of(&absence.start, &absence.end)?,
             Counted::OneTime {
                 from,
                 to,
@@ -342,7 +339,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
                     ("rule", s("R39")),
                     ("kind", s("oneTimeAbsence")),
                     ("teacherId", teacher_id.clone()),
-                    ("recordId", absence.get("id")),
+                    ("recordId", absence.id.clone()),
                     ("given", s(if start_given { "start" } else { "end" })),
                     ("shift", Value::Bool(shift)),
                     ("cover", Value::Bool(cover)),
@@ -362,7 +359,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
                 ]);
             }
             *slot = Whereabouts {
-                absence_id: absence.get("id"),
+                absence_id: absence.id.clone(),
                 ..Whereabouts::of(WhereKind::Absent)
             };
         }
