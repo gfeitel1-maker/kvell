@@ -53,11 +53,11 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 | `--kv-radius` | 12px | Cards, the tabs' track, the scroll cue's corner (D46). |
 | `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, inner boxes, combobox options, calendar day tiles. |
 | `--kv-radius-mark` | 4px | Small marks: the grid's stretches, a day in the Calendar's months, a link's focus rounding. |
-| (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
+| `--kv-radius-pill` | 999px | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill, a round dot. Never a raw 999px in a screen (SHOW-781). |
 | `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on a card that opens something and on `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
 | `--kv-shadow-overlay` | two layers, ink 8% and 28% | The drawer (`kv-panel-open` below 1180px) and `kv-popover`. Use it for anything floating. |
 
-Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for anything that floats over the page. There are no other shadows (styles.test.js fails any other value).
+`--kv-ring-chosen` (inset 0 0 0 2px blue) is the chosen outline, drawn inside the edge (D73): `kv-selected` has it, and a rule that sets it beside a lift or the keyboard halo writes `var(--kv-ring-chosen)`, never the shadow again (SHOW-781). `--kv-faded` (0.5) is what is being dragged, left in its place while its copy travels; the Usual rooms' card keeps its own 0.4. Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for anything that floats over the page. There are no other shadows (styles.test.js fails any other value).
 
 ### Spacing, type and motion (D68)
 | Token | Value | Typical use |
@@ -81,7 +81,7 @@ Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for any
 | `--kv-scrim` | the ink at a third | What an open drawer covers below 1180px (SHOW-94). |
 | `--kv-icon-warning`, `--kv-icon-tick`, `--kv-icon-back`, `--kv-icon-forward` | drawn shapes (SVG masks) | The warning and tick icons; the top bar's arrows (D193, D218); the Today button is a word, not an icon (D222). The list of screens has its own line icons, drawn inline in `kvellNav` (D206). Painted in the words' colour, never a text symbol; drawn alone by the shared `kv-icon` class with one `kv-icon_<name>` (`<span class="kv-icon kv-icon_back" aria-hidden="true">`), 1em. |
 
-Font weights in use: 600 for every emphasis (titles, buttons, labels in fields, chosen nav, problem words). 400 to quiet something inside a bold context. Avoid 500 and 700 on screen; 700 appears only on paper (`kvellPrintPlan`).
+Font weights in use, as tokens (SHOW-781): `--kv-weight-strong` (600) for every emphasis (titles, buttons, labels in fields, chosen nav, problem words); `--kv-weight-regular` (400) to quiet something inside a bold context. Never a raw number in a screen, and avoid 500 and 700 on screen: 700 appears on paper (`kvellPrintPlan`) and, still, on the room pop-up's two "gap" labels.
 
 Line heights: body is the browser default. Titles, quiet lines under a link and a stretch's words use `--kv-leading-tight` and long message text `--kv-leading`; nothing else (SHOW-187: a raw line height fails the test; 0 or 1 is allowed for a mark with no line of its own).
 
@@ -111,7 +111,7 @@ Line heights: body is the browser default. Titles, quiet lines under a link and 
 - Use `@media print` to hide the frame (`kvellApp`, `kvellHome`). `kvellPrintPlan` uses pt and `@page` because it is paper.
 
 ### Stacking order (z-index), so new layers fit
-grid lines 0; grid column 1; a stretch button 1; an under stretch on hover 2; the now line 2; the chosen stretch 3; a tiny stretch's label 3; the gutter 3; the grid head 4; the in-place expansion 4; the skip button 5; the scroll cue 5; a combobox list 2 (inside its field); the drawer 100.
+grid lines 0; grid column 1; a stretch button 1; an under stretch on hover 2; the now line 2; the chosen stretch 3; a tiny stretch's label 3; the gutter 3; the grid head 4; the in-place expansion 4; the skip button 5; the scroll cue 5; a combobox list 2 (inside its field); the drawer 100. Above the page's own 0 to 7, a layer is a token (SHOW-781): `--kv-layer-popover` 2 (a list under its field), `--kv-layer-bar` 50 (the preview and trial pages' bar), `--kv-layer-drawer` 100, `--kv-layer-scrim` 100 (behind a dialog), `--kv-layer-dialog` 101, `--kv-layer-drag` 102 (a card being dragged), `--kv-layer-calendar` 200 (the date picker's month).
 
 ## Shared classes (kvellStyles.css)
 

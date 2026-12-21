@@ -223,7 +223,7 @@
     position: absolute;
     top: calc(100% + var(--kv-space-1));
     left: 0;
-    z-index: 2;
+    z-index: var(--kv-layer-popover);
     box-sizing: border-box;
     width: 100%;
     max-height: min(var(--kv-popover-height), 60vh);
@@ -269,7 +269,7 @@
 .note {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
 }
 

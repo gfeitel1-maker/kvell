@@ -180,10 +180,10 @@ describe('SETUP-40 the school year', () => {
         expect(css).toMatch(/\n\.day \{[^}]*border: 0;[^}]*background: transparent;/);
         expect(css).toMatch(/\.day_closed \{\s*background: var\(--kv-well\);/);
         expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
-        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: 999px;[^}]*background: var\(--kv-blue\);/);
+        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: var\(--kv-radius-pill\);[^}]*background: var\(--kv-blue\);/);
         // Today is a bold blue number with no fill or outline, so it never looks like the chosen day (blue-50 with a blue outline).
         const today = css.match(/\n\.day_today \{([^}]*)\}/)[1];
-        expect([/color: var\(--kv-blue\);/.test(today), /font-weight: 600;/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
+        expect([/color: var\(--kv-blue\);/.test(today), /font-weight: var\(--kv-weight-strong\);/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
         expect(css).not.toMatch(/\.day_today:hover|\.day_today::after/);
         expect(css).not.toMatch(/linear-gradient/);
     });

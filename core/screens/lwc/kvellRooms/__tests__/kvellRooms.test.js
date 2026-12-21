@@ -244,7 +244,7 @@ describe('choosing and editing', () => {
         // replaces that outline with its own.
         const css = layout;
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        expect(shared).toMatch(/\.kv-selected \{[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
+        expect(shared).toMatch(/\.kv-selected \{[^}]*box-shadow: var\(--kv-ring-chosen\);/);
         expect(css).not.toMatch(/border-left\s*:|inset\s+\d+px\s+0\s+0/);
         // The row, its shade and the outline are the shared list row's (.kv-row, .kv-selected): no local copy.
         expect(shared).toMatch(/\.kv-row\.kv-selected \{\s*background-color: var\(--kv-blue-50\);\s*\}/);

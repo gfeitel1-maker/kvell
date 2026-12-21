@@ -19,7 +19,7 @@
     top: calc(100% + var(--kv-space-1));
     left: 0;
     right: 0;
-    z-index: 2;
+    z-index: var(--kv-layer-popover);
     max-height: var(--kv-list-height);
     overflow: auto;
     margin: 0;

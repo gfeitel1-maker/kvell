@@ -98,8 +98,11 @@ describe('This week, the short start place (D207, D214)', () => {
         // Short earlier and still to come: a plain card, opening at the gap still to come.
         const both = render(smallCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ben', '15:00', '16:00')] }), MONDAY, '12:00');
         expect(rooms(both).map((r) => [r.querySelector('.room-earlier'), r.getAttribute('aria-label')])).toEqual([[null, 'Toddlers, short on coverage: 1 of 2 (1 under), 3:00 PM to 4:00 PM']]);
-        const quieter = css('kvellHome/kvellHome.css');
-        expect(quieter).toMatch(/\.room-earlier \{\s*font-size: var\(--kv-text-xs\);\s*color: var\(--kv-muted\);\s*\}/);
+        // Quieter: the house's quiet small line (kv-label), not a look of its own (D277).
+        const earlierNow = rooms(noon).map((r) => r.querySelector('.room-earlier')).filter(Boolean);
+        expect(earlierNow).toHaveLength(1);
+        expect(earlierNow.every((n) => n.classList.contains('kv-label'))).toBe(true);
+        expect(css('kvellHome/kvellHome.css')).not.toMatch(/\.room-earlier/);
         // Another day: every room short that day, in the board's order, by name, wrapping across the card.
         await choose(el, TUESDAY);
         expect([panel(el, 'rooms').querySelector('h2').textContent, roomNames(el)]).toEqual(['Rooms short on Tue, Dec 8', ['Toddlers', 'Pre-K']]);

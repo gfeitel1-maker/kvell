@@ -55,7 +55,7 @@
                         <template for:each={notPlaced.cards} for:item="card">
                             <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                 <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
-                                <span class="card-line">{card.line}</span>
+                                <span class="card-line kv-label">{card.line}</span>
                                 <span class="card-days" aria-hidden="true">
                                     <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
                                 </span>
@@ -84,7 +84,7 @@
                                             <template for:each={col.cards} for:item="card">
                                                 <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                                     <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} onclick={openCard}>{card.name}</button>
-                                                    <span class="card-line">{card.line}</span>
+                                                    <span class="card-line kv-label">{card.line}</span>
                                                     <span class="card-days" aria-hidden="true">
                                                         <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
                                                     </span>

@@ -132,7 +132,7 @@
 
 .block-what {
     min-width: 0;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     overflow-wrap: anywhere;
 }
 
@@ -186,7 +186,7 @@
 }
 
 .block_dragging {
-    opacity: 0.5;
+    opacity: var(--kv-faded);
     cursor: grabbing;
 }
 
