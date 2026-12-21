@@ -32,7 +32,7 @@
 
 /* The chips' line is a label like any field's, quiet. */
 .chips-label {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -54,7 +54,7 @@
 .preview-subject {
     margin: 0 0 var(--kv-space-2);
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* The text as the teacher reads it: the body font, its own line breaks kept. */

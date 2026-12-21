@@ -69,7 +69,7 @@
 
 .day-name {
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
 }
 
@@ -111,13 +111,9 @@
     transition: box-shadow var(--kv-motion);
 }
 
-.tile_count:hover {
-    box-shadow: var(--kv-shadow-lift);
-}
-
 .num {
     font-size: calc(2 * var(--kv-text-lg));
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: var(--kv-leading-tight);
     color: var(--kv-blue-deep);
 }
@@ -125,7 +121,7 @@
 .what {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -178,21 +174,11 @@
 }
 
 .room-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     overflow-wrap: anywhere;
 }
 
-.room-short {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
-}
-
 /* D268: a room whose shortage is all over today says so, quieter still: the house's quiet text, the same card. */
-.room-earlier {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
-}
-
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
 .start-foot {
     display: flex;
@@ -211,7 +197,7 @@
 }
 
 .plan-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* Its hidden legend (the shared fieldset's, 100% wide) is measured from the group, so it never widens the page. */
@@ -245,7 +231,7 @@
 .scrim {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--kv-layer-scrim);
     background: var(--kv-scrim);
 }
 
@@ -253,7 +239,7 @@
 .popup {
     position: fixed;
     inset: var(--kv-host-top, 0px) 0 0;
-    z-index: 101;
+    z-index: var(--kv-layer-dialog);
     margin: var(--kv-space-5) auto auto;
     width: calc(100vw - 2 * var(--kv-space-5));
     max-width: calc(32 * var(--kv-space-5));
@@ -328,7 +314,7 @@
 }
 
 .out-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* A day out and its times, wrapping between words on a phone (SHOW-632). */

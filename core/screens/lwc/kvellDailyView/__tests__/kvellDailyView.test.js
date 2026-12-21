@@ -57,7 +57,7 @@ describe('daily view', () => {
         expect([under.querySelector('.seg-label').className, dots(under)]).toEqual(['seg-label seg-dots', ['there', 'missing']]);
         // No cell carries an icon; the nap's small moon is drawn on its band, not in a cell (SHOW-202).
         expect(el.shadowRoot.querySelector('.body .seg svg, .seg-icon')).toBeNull();
-        expect(shared).toMatch(/\.kv-grid \.seg\.kv-mark-under > \.seg-label \{[^}]*border-radius: 999px;\s*background: var\(--kv-white\);/);
+        expect(shared).toMatch(/\.kv-grid \.seg\.kv-mark-under > \.seg-label \{[^}]*border-radius: var\(--kv-radius-pill\);\s*background: var\(--kv-white\);/);
         expect(shared).not.toMatch(/seg-icon/);
         // Opening at 8:00 with teachers there from 7:00: an hour of closed time, grey with no word,
         // said "not open yet" on hover, and left out for a screen reader.
@@ -457,7 +457,7 @@ describe('SHOW-32 choosing a stretch widens its room in place, beside the chosen
         // so the keyboard and a screen reader reach it next (U20).
         expect([expand.parentElement, expand.previousElementSibling.querySelector('button'), expand.nextElementSibling.querySelector('button')]).toEqual([column(el, 'r-tod'), chosen, null]);
         expect(column(el, 'r-tod').nextElementSibling).toBe(column(el, 'r-pre'));
-        expect(shared).toMatch(/\.kv-grid \.seg\.kv-selected,\s*\.kv-grid \.seg\.kv-selected:hover \{\s*z-index: 3;\s*background: var\(--kv-blue-50\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
+        expect(shared).toMatch(/\.kv-grid \.seg\.kv-selected,\s*\.kv-grid \.seg\.kv-selected:hover \{\s*z-index: 3;\s*background: var\(--kv-blue-50\);\s*box-shadow: var\(--kv-ring-chosen\), var\(--kv-shadow-lift\);/);
         el.chosen = null;
         await flush();
         expect([el.shadowRoot.querySelector('.expand'), button(el).getAttribute('aria-expanded')]).toEqual([null, 'false']);

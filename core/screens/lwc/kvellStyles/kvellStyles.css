@@ -18,9 +18,35 @@
     --kv-radius-small: 8px;
     /* Small marks: a day in a month, a link's focus rounding (nested inside the 8px and 12px shapes). */
     --kv-radius-mark: 4px;
+    /* Fully round: a count, a tag, the Today pill, a dot (D277: one token, never a raw 999px in a screen). */
+    --kv-radius-pill: 999px;
     /* The sunken well (a segmented control's track, a closed day): the grey a step darker, mixed from the line. */
     --kv-well: color-mix(in srgb, var(--kv-line) 25%, var(--kv-grey));
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    /* Type weight on screen (D277): strong is every emphasis (a name, a title, a count); regular undoes a heading's bold. Paper alone (the print plan) sets 700. */
+    --kv-weight-regular: 400;
+    --kv-weight-strong: 600;
+    /* The chosen item's outline, drawn inside its edge (D73): alone, or first among a card's lift or the keyboard halo (D277). */
+    --kv-ring-chosen: inset 0 0 0 2px var(--kv-blue);
+    /* What is being dragged, left in its place while its copy travels (D277); the Usual rooms' card keeps its own 0.4 (see styles.test.js). */
+    --kv-faded: 0.5;
+    /*
+     * Layers that sit above the page's own order (the small 0 to 7 inside one piece stay local; the skill's "Stacking order").
+     *   popover   a list floating under its field (a location, a teacher, a search)
+     *   bar       the preview and trial pages' top bar
+     *   drawer    the side panel opened over the screen below 1180px
+     *   scrim     what dims the page behind a dialog (or the first setup's box)
+     *   dialog    a pop-up above its scrim
+     *   drag      a card travelling with the pointer, above the dialog it started in
+     *   calendar  the date picker's month, above everything it opens from
+     */
+    --kv-layer-popover: 2;
+    --kv-layer-bar: 50;
+    --kv-layer-drawer: 100;
+    --kv-layer-scrim: 100;
+    --kv-layer-dialog: 101;
+    --kv-layer-drag: 102;
+    --kv-layer-calendar: 200;
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
     --kv-space-1: 4px;
@@ -162,16 +188,16 @@
 }
 /* A chosen card (kv-selected, as the first setup's open card) keeps its outline as it rises. */
 :is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:where(:not(:disabled, [aria-disabled='true'])):hover {
-    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+    box-shadow: var(--kv-ring-chosen), var(--kv-shadow-lift);
 }
 :is(button, a[href], [role='button'], [role='link']).kv-card.kv-selected:focus-visible {
-    box-shadow: var(--kv-focus-ring), inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+    box-shadow: var(--kv-focus-ring), var(--kv-ring-chosen), var(--kv-shadow-lift);
 }
 
 /* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
 .kv-button {
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     padding: var(--kv-space-2) var(--kv-space-3);
     border-radius: var(--kv-radius-small);
     border: 1px solid var(--kv-blue);
@@ -244,7 +270,7 @@
     border-radius: var(--kv-radius-mark);
     background: none;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
     text-align: left;
     text-decoration: none;
@@ -284,7 +310,7 @@
     border-radius: var(--kv-radius-small);
     background: transparent;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-muted);
     cursor: pointer;
     transition: background-color var(--kv-motion), color var(--kv-motion);
@@ -322,7 +348,7 @@ h3[tabindex='-1']:focus-visible {
     background: repeating-linear-gradient(45deg, var(--kv-blue-tint), var(--kv-blue-tint) 6px, transparent 6px, transparent 12px);
     border: 2px dashed var(--kv-blue);
     color: var(--kv-blue);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .kv-muted {
@@ -335,7 +361,7 @@ h3[tabindex='-1']:focus-visible {
  */
 .kv-warning {
     color: var(--kv-blue);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 /* The drawn warning icon (U6), 1em, a small gap before the words; a screen reader is told nothing extra. */
 .kv-warning::before,
@@ -357,7 +383,7 @@ h3[tabindex='-1']:focus-visible {
 .kv-title {
     margin: 0;
     font-size: var(--kv-text-md);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .kv-label {
@@ -396,11 +422,11 @@ h3[tabindex='-1']:focus-visible {
     display: inline-block;
     padding: 0 var(--kv-space-2);
     border: 1px solid var(--kv-blue);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-white);
     color: var(--kv-blue);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /*
@@ -471,7 +497,7 @@ h3[tabindex='-1']:focus-visible {
     box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 .kv-mark-break > .kv-on-mark {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 .kv-mark-absent {
@@ -479,7 +505,7 @@ h3[tabindex='-1']:focus-visible {
     box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 .kv-mark-absent > .kv-on-mark {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 .kv-mark-double {
@@ -497,11 +523,11 @@ h3[tabindex='-1']:focus-visible {
  */
 .kv-selected {
     background-color: var(--kv-blue-50);
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    box-shadow: var(--kv-ring-chosen);
 }
 /* Chosen and focused: its outline stays on its edge, the focus halo outside it (U1). */
 .kv-selected:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring);
+    box-shadow: var(--kv-ring-chosen), var(--kv-focus-ring);
 }
 .kv-button.kv-selected:focus-visible {
     box-shadow: inset 0 0 0 1px var(--kv-blue), var(--kv-focus-ring);
@@ -519,7 +545,7 @@ h3[tabindex='-1']:focus-visible {
 /* The field's label: its first span, or its first label when the label points at the control with for. */
 .kv-field > span:first-child,
 .kv-field > label:first-child {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 .kv-input,
 .kv-select,
@@ -592,7 +618,7 @@ input[type='radio'] {
 }
 .kv-error {
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
 }
 /* A field's error span with nothing to say takes no room, so it never adds a gap to the field. */
@@ -608,7 +634,7 @@ input[type='radio'] {
     padding: var(--kv-space-2) var(--kv-space-3);
     border-bottom: 1px solid var(--kv-line);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     text-align: left;
     color: var(--kv-muted);
 }
@@ -642,7 +668,7 @@ input[type='radio'] {
     box-shadow: inset -2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue);
 }
 .kv-table tbody tr.kv-selected > :only-child {
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    box-shadow: var(--kv-ring-chosen);
 }
 /* A card that is a working surface (a list, a form, a panel, a message): never lifts. */
 .kv-surface:hover {
@@ -695,7 +721,7 @@ input[type='radio'] {
     box-shadow: var(--kv-focus-ring-inside);
 }
 .kv-row.kv-selected:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep);
+    box-shadow: var(--kv-ring-chosen), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep);
 }
 .kv-row_still {
     cursor: default;
@@ -719,7 +745,7 @@ input[type='radio'] {
     flex: none;
     padding: 2px var(--kv-space-2);
     border: 1px solid var(--kv-line);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     font-size: var(--kv-text-xs);
     color: var(--kv-muted);
 }
@@ -733,7 +759,7 @@ input[type='radio'] {
     border-color: var(--kv-blue-deep);
     background: var(--kv-blue-50);
     color: var(--kv-blue-deep);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /*
@@ -753,7 +779,7 @@ input[type='radio'] {
     background: var(--kv-white);
     font: inherit;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
     cursor: pointer;
     transition: background-color var(--kv-motion), border-color var(--kv-motion);
@@ -799,7 +825,7 @@ input[type='radio'] {
     color: var(--kv-blue-deep);
     font: inherit;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     transition: background-color var(--kv-motion), color var(--kv-motion);
 }
 button.day-mark {
@@ -960,7 +986,7 @@ button.day-mark[aria-pressed='true']:hover {
     overflow: hidden;
     font: inherit;
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: var(--kv-leading-tight);
     text-align: left;
     vertical-align: top;
@@ -984,13 +1010,13 @@ button.day-mark[aria-pressed='true']:hover {
  */
 .kv-grid .seg.kv-mark-under > .seg-label {
     padding: 0 calc(1.5 * var(--kv-space-1));
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-white);
     line-height: calc(4 * var(--kv-space-1));
 }
 /* A whole closed day on a week says the center's word ("Closed day", D104), muted on the grey. */
 .kv-grid .seg.kv-mark-closed > .seg-label {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-muted);
 }
 .kv-grid .seg.kv-mark-nolead {
@@ -1044,7 +1070,7 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-grid .seg.kv-selected:hover {
     z-index: 3;
     background: var(--kv-blue-50);
-    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+    box-shadow: var(--kv-ring-chosen), var(--kv-shadow-lift);
 }
 /* A stretch under 24px keeps its count (D70) but shows it only when pointed at or focused, never
    pressed against its edges (U24). */
@@ -1079,11 +1105,11 @@ button.day-mark[aria-pressed='true']:hover {
     transform: translateY(-50%);
     padding: 0 calc(1.5 * var(--kv-space-1));
     border: 1px solid var(--kv-blue);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-white);
     color: var(--kv-blue);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: calc(4 * var(--kv-space-1) - 2px);
 }
 /* More columns lie to the right: a soft shade at the right edge of the grid's card says it scrolls. */
@@ -1195,7 +1221,7 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-panel-title {
     margin: 0;
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: var(--kv-leading-tight);
     overflow-wrap: anywhere;
     scroll-margin-top: var(--kv-space-4);
@@ -1233,7 +1259,7 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-fold-title {
     margin: 0;
     font-size: var(--kv-text-md);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 /*
  * D224: the heading is the section title (its words and weight in ink, never a blue link) with one arrow
@@ -1365,7 +1391,7 @@ button.day-mark[aria-pressed='true']:hover {
     margin-left: var(--kv-space-2);
     padding: 0 var(--kv-space-2);
     border: 1px solid var(--kv-line);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     font-size: var(--kv-text-xs);
 }
 /* A row of actions: the main button first, then the others, then a quiet hint ("Not saved yet"). */
@@ -1415,7 +1441,7 @@ button.day-mark[aria-pressed='true']:hover {
  * History); a pill (kv-count) is only for a tab or the screens list.
  */
 .kv-title-count {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 /* A row of radios or checkboxes inside a group (kv-fieldset), wrapping when narrow. */
@@ -1456,7 +1482,7 @@ button.day-mark[aria-pressed='true']:hover {
     width: 100%;
     padding: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 /* A hint inside the group sits in its rhythm, with no margins of its own. */
 .kv-fieldset > p {
@@ -1619,7 +1645,7 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-part {
     margin: var(--kv-space-2) 0 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 .kv-side-actions > p,
 .kv-side-card p {
@@ -1659,7 +1685,7 @@ button.day-mark[aria-pressed='true']:hover {
      * keeps what is in it on its own layer, and the drawer must cover the heading card above it too.
      */
     .kv-side:has(.kv-panel-open) {
-        z-index: 100;
+        z-index: var(--kv-layer-drawer);
     }
     /* Open: a drawer over the right side, on the overlay plane, with its own scroll. */
     .kv-panel.kv-panel-open {
@@ -1667,7 +1693,7 @@ button.day-mark[aria-pressed='true']:hover {
         top: var(--kv-host-top, 0px);
         right: 0;
         bottom: 0;
-        z-index: 100;
+        z-index: var(--kv-layer-drawer);
         box-sizing: border-box;
         width: min(var(--kv-panel-width), 100%);
         max-height: none;

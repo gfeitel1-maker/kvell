@@ -396,8 +396,8 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
 
     test('SHOW-622 on the overlay plane, as a room\'s pop-up: the ink scrim, held at the top, the whole screen on a narrow window', () => {
         const own = fs.readFileSync(path.join(__dirname, '..', 'kvellShiftSwitch.css'), 'utf8');
-        expect(own).toMatch(/\.scrim \{[^}]*position: fixed;[^}]*inset: 0;[^}]*z-index: 100;[^}]*background: var\(--kv-scrim\);/);
-        expect(own).toMatch(/\.popup \{[^}]*position: fixed;[^}]*z-index: 101;[^}]*margin: var\(--kv-space-5\) auto auto;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
+        expect(own).toMatch(/\.scrim \{[^}]*position: fixed;[^}]*inset: 0;[^}]*z-index: var\(--kv-layer-scrim\);[^}]*background: var\(--kv-scrim\);/);
+        expect(own).toMatch(/\.popup \{[^}]*position: fixed;[^}]*z-index: var\(--kv-layer-dialog\);[^}]*margin: var\(--kv-space-5\) auto auto;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
         expect(own).toMatch(/@media \(max-width: 900px\) \{\s*\.popup \{[^}]*margin: 0;/);
     });
 });

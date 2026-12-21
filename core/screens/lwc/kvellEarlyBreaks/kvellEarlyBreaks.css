@@ -29,14 +29,14 @@
 .scrim {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--kv-layer-scrim);
     background: var(--kv-scrim);
 }
 
 .popup {
     position: fixed;
     inset: 0;
-    z-index: 101;
+    z-index: var(--kv-layer-dialog);
     margin: var(--kv-space-5) auto auto;
     width: calc(100vw - 2 * var(--kv-space-5));
     max-width: calc(24 * var(--kv-space-5));

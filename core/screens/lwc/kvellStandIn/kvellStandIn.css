@@ -42,7 +42,7 @@
 /* R40: "Can take the whole day", then "Can take part of it", above their groups. */
 .section {
     margin: var(--kv-space-3) 0 0;
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* One line for each person, the rest under Details (SHOW-164). */
@@ -113,7 +113,7 @@
 }
 
 .option-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     font-size: var(--kv-text-sm);
 }
 
@@ -130,7 +130,7 @@
     border-radius: var(--kv-radius-small);
     background: var(--kv-blue-50);
     color: var(--kv-blue-deep);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .when {

@@ -69,7 +69,7 @@
 }
 
 .day-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 .day-head:hover::after {
@@ -90,7 +90,7 @@
  * first (Remove a cover, a block's Move… and Copy…, Assign cover) is the shared kv-ask, on the line.
  */
 .seg.seg_whole {
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -105,7 +105,7 @@
 }
 
 .seg.seg_dragging {
-    opacity: 0.5;
+    opacity: var(--kv-faded);
     cursor: grabbing;
 }
 
@@ -114,7 +114,7 @@
     pointer-events: none;
     background: var(--kv-blue-50);
     background-clip: padding-box;
-    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-overlay);
+    box-shadow: var(--kv-ring-chosen), var(--kv-shadow-overlay);
 }
 
 .seg.seg_preview.seg_refused {
