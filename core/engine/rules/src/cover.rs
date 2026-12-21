@@ -11,7 +11,7 @@ use crate::plan::{
 };
 use crate::records::{absent_all_day, field, items};
 use crate::sort::{by_key, sort_by, sort_by_keys};
-use crate::value::{KeyMap, KeySet, Value, compare_text, list, record, text};
+use crate::value::{KeyMap, Value, compare_text, list, record, text};
 use crate::{Answer, Thrown};
 
 fn s(v: &str) -> Value {
@@ -679,23 +679,65 @@ fn option_name(option: &Value) -> &str {
         .unwrap_or("")
 }
 
-/// R14, D98, SHOW-100, SHOW-101: Assign cover's groups, in their order.
-const COVER_GROUPS: [&str; 6] = ["free", "away", "elsewhere", "off", "here", "absent"];
+/// R14, D98, SHOW-100, SHOW-101: Assign cover's groups. Answers and the orders callers send name them
+/// as text (`name`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CoverGroup {
+    Free,
+    Away,
+    Elsewhere,
+    Off,
+    Here,
+    Absent,
+}
+
+impl CoverGroup {
+    /// Assign cover's groups, in their order: the order they are declared in, so `g as usize` is
+    /// a group's place here.
+    const ALL: [CoverGroup; 6] = [
+        CoverGroup::Free,
+        CoverGroup::Away,
+        CoverGroup::Elsewhere,
+        CoverGroup::Off,
+        CoverGroup::Here,
+        CoverGroup::Absent,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            CoverGroup::Free => "free",
+            CoverGroup::Away => "away",
+            CoverGroup::Elsewhere => "elsewhere",
+            CoverGroup::Off => "off",
+            CoverGroup::Here => "here",
+            CoverGroup::Absent => "absent",
+        }
+    }
+
+    /// The group a caller's order names: exactly its name, as text. Anything else names none.
+    fn named(v: &Value) -> Option<CoverGroup> {
+        CoverGroup::ALL
+            .into_iter()
+            .find(|g| v.as_str() == Some(g.name()))
+    }
+
+    /// The group one fact's status puts a teacher in.
+    fn of_status(status: &Value) -> CoverGroup {
+        match status.as_str() {
+            Some("onShift") => CoverGroup::Free,
+            Some("break" | "planning" | "meeting") => CoverGroup::Away,
+            Some("notScheduled") => CoverGroup::Off,
+            Some("inThisRoom") => CoverGroup::Here,
+            Some("absent") => CoverGroup::Absent,
+            _ => CoverGroup::Elsewhere,
+        }
+    }
+}
+
 /// Where a partial fit goes: the first of these that any part of their stretch has.
 pub const PARTIAL_ORDER: [&str; 6] = ["elsewhere", "absent", "away", "here", "off", "free"];
 /// R38: in the stand-in list, already in the absent teacher's room comes ahead of a break.
 pub const STAND_IN_ORDER: [&str; 6] = ["elsewhere", "absent", "here", "away", "off", "free"];
-
-fn group_kind(status: &Value) -> &'static str {
-    match status.as_str() {
-        Some("onShift") => "free",
-        Some("break" | "planning" | "meeting") => "away",
-        Some("notScheduled") => "off",
-        Some("inThisRoom") => "here",
-        Some("absent") => "absent",
-        _ => "elsewhere",
-    }
-}
 
 /// The partial order a caller gives, or the usual one.
 pub fn order_or(order: &Value, default: [&str; 6]) -> Value {
@@ -706,55 +748,58 @@ pub fn order_or(order: &Value, default: [&str; 6]) -> Value {
     }
 }
 
-/// R14: { group, partial } for one teacher's facts for the stretch. No facts reads as not scheduled.
-pub fn cover_group_of(facts: &Value, order: &Value) -> Answer<Value> {
-    let mut kinds = KeySet::new();
+/// R14: one teacher's group for the stretch, and whether it is a partial fit. No facts reads as not
+/// scheduled. Facts in more than one group are a partial fit, in the first group `order` names that
+/// they have; none when it names none of them. The order is read only then, after every fact.
+fn group_of(facts: &Value, order: &Value) -> Answer<(Option<CoverGroup>, bool)> {
+    // The groups the facts have, one bit each (`CoverGroup as u8`).
+    let mut has = 0u8;
     for f in items(&facts.or_else(list(vec![])))? {
         if f.is_nullish() {
             return Err(Thrown::type_error("a fact that is missing"));
         }
-        kinds.add(s(group_kind(&f.get("status"))));
+        has |= 1 << CoverGroup::of_status(f.get_ref("status")) as u8;
     }
-    let (group, partial) = match kinds.len() {
-        0 => (s("off"), false),
-        1 => (kinds.values()[0].clone(), false),
+    let had = |g: &CoverGroup| has & (1 << *g as u8) != 0;
+    Ok(match has.count_ones() {
+        0 => (Some(CoverGroup::Off), false),
+        1 => (CoverGroup::ALL.into_iter().find(had), false),
         _ => (
-            items(order)?
-                .iter()
-                .find(|k| kinds.has(k))
-                .cloned()
-                .unwrap_or_default(),
+            items(order)?.iter().filter_map(CoverGroup::named).find(had),
             true,
         ),
-    };
+    })
+}
+
+/// R14: { group, partial } for one teacher's facts for the stretch (`group_of`); `group` is missing
+/// when `order` names none of their groups.
+pub fn cover_group_of(facts: &Value, order: &Value) -> Answer<Value> {
+    let (group, partial) = group_of(facts, order)?;
     Ok(record(vec![
-        ("group", group),
+        ("group", group.map(|g| s(g.name())).unwrap_or_default()),
         ("partial", Value::Bool(partial)),
     ]))
 }
 
 /// R14: cover options in Assign cover's groups: [{ key, options }], each group alphabetical by name,
-/// then by id, empty groups left out; each option with `partial` set.
+/// then by id, empty groups left out; each option with `partial` set. An option whose facts' groups
+/// `order` doesn't name throws a TypeError "no such group".
 pub fn group_cover_options(
     options: &Value,
     order: &Value,
     text_order: &dyn TextOrder,
 ) -> Answer<Value> {
-    let mut groups: Vec<Vec<Value>> = vec![Vec::new(); COVER_GROUPS.len()];
+    let mut groups: Vec<Vec<Value>> = vec![Vec::new(); CoverGroup::ALL.len()];
     for option in items(&options.or_else(list(vec![])))? {
         if option.is_nullish() {
             return Err(Thrown::type_error("an option that is missing"));
         }
-        let g = cover_group_of(&option.get("facts"), order)?;
-        let at = g
-            .get("group")
-            .as_str()
-            .and_then(|k| COVER_GROUPS.iter().position(|x| *x == k))
-            .ok_or_else(|| Thrown::type_error("no such group"))?;
-        groups[at].push(option.with("partial", g.get("partial")));
+        let (group, partial) = group_of(option.get_ref("facts"), order)?;
+        let group = group.ok_or_else(|| Thrown::type_error("no such group"))?;
+        groups[group as usize].push(option.with("partial", Value::Bool(partial)));
     }
     let mut out = Vec::new();
-    for (key, mut members) in COVER_GROUPS.iter().zip(groups) {
+    for (group, mut members) in CoverGroup::ALL.into_iter().zip(groups) {
         if members.is_empty() {
             continue;
         }
@@ -767,7 +812,10 @@ pub fn group_cover_options(
                     .then_with(|| text_order.text(&a.1, &b.1))
             },
         );
-        out.push(record(vec![("key", s(key)), ("options", list(members))]));
+        out.push(record(vec![
+            ("key", s(group.name())),
+            ("options", list(members)),
+        ]));
     }
     Ok(list(out))
 }

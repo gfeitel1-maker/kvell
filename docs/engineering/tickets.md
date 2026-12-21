@@ -482,3 +482,41 @@ Waiting for a decision, not started: the three differences between record keeper
 - **Remaining risks:** the probe isn't part of the benchmark, so GitHub doesn't time the stand-in
   question. The other 300-odd lookups still copy, and every question still prepares the whole center:
   steps 1 to 6 address those.
+
+### T14. The audit's step 1, the rest: Assign cover's groups as an enum
+
+- **Issue:** the rest of step 1 of `rust-audit.md` section 2.3 (T7 did `Segment.place`). Assign cover's
+  six groups were text inside the rules: each fact's status was turned into a group's name, the names
+  were gathered as values, the one chosen was written into the answer, and grouping the options read
+  that name back and looked it up in the list of names (`COVER_GROUPS`) to find its place.
+- **Why it matters:** a fixed set of states held as text can be misspelt without any check noticing,
+  and the round trip is work on every option.
+- **Decision:** the groups are now an enum (`CoverGroup`), written as their names only where an answer
+  says them (`group`, `key`). One reading, `group_of`, serves both questions: `coverGroupOf` and
+  grouping the options (`groupCoverOptions`, `groupStandInOptions`). Kept exactly as before: the order
+  for a partial fit is still the caller's list (the usual one when none is sent); each item names a
+  group only when it is exactly that name as text, so anything else (another case, spaces, a number, a
+  list holding a name) names none, a name sent twice counts where it first comes, and the order is read
+  only when the facts have more than one group, after every fact has been checked. When it names none
+  of their groups, `coverGroupOf` still answers with `group` missing, and grouping the options still
+  throws the TypeError "no such group" at that option, after the options before it and before the ones
+  after it. Groups still come out in Assign cover's order, whatever order is sent.
+- **Files:** `core/engine/rules/src/cover.rs`, `core/engine/rules/tests/cover_groups.rs` (new),
+  `rust-audit.md` (step 1 marked done), the rebuilt `kvellRules.resource` and `kvellDoor.wasm` (the
+  record keeper uses the rules).
+- **Tests added:** `tests/cover_groups.rs` (11), written and passed against the code before the change,
+  then unchanged after it: the usual order when none is sent; the first name in the caller's order the
+  facts have; a name sent twice; names that aren't groups and values that aren't names passed over;
+  no name the facts have leaving `group` missing; an order that isn't a list refused only when it is
+  read; facts checked before the order; "no such group" from `groupCoverOptions`, and which error
+  comes first when several options can't be grouped; groups in Assign cover's order whatever is sent;
+  the stand-in list keeping its own order.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass. The random
+  comparison finds no difference on its 3,000 centers (1,455,502 questions, `coverGroupOf` 25,384 and
+  `groupCoverOptions` 8,867 of them). The case files pass (807). The WebAssembly's own tests pass (7);
+  the record keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** none measurable: the benchmark's large center is within the Mac's noise of
+  T12's (a day planned, 31 days, 289 ms; a pay period's hours 217 ms; one run). The WebAssembly is 351
+  bytes smaller (444,659).
+- **Remaining risks:** none known in the answers. Problem kinds and rules stay text, as step 1 said
+  (they are answers); the typed steps 2 to 6 are still to do.
