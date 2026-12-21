@@ -76,8 +76,8 @@
     flex-wrap: nowrap;
 }
 
-/* A long name goes onto a second line between its words (or after a hyphen, SHOW-174) rather than pushing the bar past its edge. */
-.heading_bar h1 {
+/* A name too long to leave the rest room goes onto a second line between its words (or after a hyphen, SHOW-174) rather than pushing the bar past its edge (fitBar, kvellBar). */
+.heading_bar[data-name-wraps] h1 {
     white-space: normal;
     overflow-wrap: normal;
 }

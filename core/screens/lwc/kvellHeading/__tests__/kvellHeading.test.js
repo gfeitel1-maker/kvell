@@ -197,7 +197,16 @@ describe('SHOW-740 the bar chooses its one row by measuring what it holds (fitBa
         expect([fitBar(section), section.dataset.fit]).toEqual(['', undefined]);
         sized(section, { left: 80, centre: 0, right: 500, room: 880 });
         window.matchMedia = () => ({ matches: false });
-        expect([fitBar(section), section.dataset.fit]).toEqual(['', undefined]);
+        expect([fitBar(section), section.dataset.fit, section.hasAttribute('data-name-wraps')]).toEqual(['', undefined, false]);
+        // A bar running past its edge (a very long name): the name may take a second line; once it fits, one line again.
+        Object.defineProperty(section, 'scrollWidth', { configurable: true, value: 2000 });
+        fitBar(section);
+        expect(section.hasAttribute('data-name-wraps')).toBe(true);
+        Object.defineProperty(section, 'scrollWidth', { configurable: true, value: 0 });
+        fitBar(section);
+        expect(section.hasAttribute('data-name-wraps')).toBe(false);
+        // Nothing to measure: nothing chosen.
+        expect(fitBar(document.createElement('section'))).toBe('');
     });
 
     test('a bar watches what it holds and chooses again on the next frame when any of it changes size; the card never does', async () => {

@@ -300,6 +300,7 @@ describe('SHOW-740 the top bar keeps one row when everything fits on one, and ne
         const h1 = root.querySelector('h1');
         return { who, fit, past: Math.round(past), height: Math.round(box.height), oneRow: Math.abs((actions.top + actions.bottom) - (search.top + search.bottom)) < 4,
             actionsTop: Math.round(actions.top), search: Math.round(search.width),
+            nameOneLine: h1.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h1).lineHeight),
             titleOneLine: left.every((r) => r.top < left[0].bottom - 2) && h1.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h1).lineHeight) };
     }`;
 
@@ -335,6 +336,12 @@ describe('SHOW-740 the top bar keeps one row when everything fits on one, and ne
         needChrome();
         const r = await bar(width, 'a teacher\'s week', 'Arial');
         expect([r.fit, r.titleOneLine, r.search >= 224]).toEqual([fit, true, true]);
+    }, 60000);
+
+    test.each(WIDTHS)('at %ipx a teacher\'s name that leaves the rest room keeps its one line; only a 40-character one may take two', async (width) => {
+        needChrome();
+        expect((await bar(width, 'a teacher\'s week', 'Arial')).nameOneLine).toBe(true);
+        expect((await bar(width, 'a teacher\'s week', 'Verdana', LOCATIONS)).nameOneLine).toBe(true);
     }, 60000);
 
     test.each([1240, 1280, 1440])('at %ipx To send keeps one row with the search\'s words whole', async (width) => {
