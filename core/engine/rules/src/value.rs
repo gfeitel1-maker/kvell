@@ -283,7 +283,8 @@ impl Value {
     }
 
     /// `get` without the copy (Q11): the field itself, borrowed. The same value `get` gives for every
-    /// key but "length", which is worked out, not held; ask `get` for that.
+    /// key but "length", which is worked out, not held: a release build answers it as missing (the
+    /// debug check below catches a caller that asks), so ask `get` for that.
     pub fn get_ref(&self, key: &str) -> &Value {
         const MISSING: &Value = &Value::Undefined;
         debug_assert!(key != "length", "get_ref can't lend a length");

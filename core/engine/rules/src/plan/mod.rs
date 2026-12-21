@@ -238,6 +238,7 @@ pub struct JudgedPlace {
 pub struct Work {
     pub ctx: Ctx,
     pub whereabouts: Vec<Vec<Whereabouts>>,
+    /// Never changed after `Work::new`: `by_place` below is built from it once and would go stale.
     pub places: Vec<JudgedPlace>,
     pub segments: Vec<Vec<Segment>>,
     pub plan: Value,
