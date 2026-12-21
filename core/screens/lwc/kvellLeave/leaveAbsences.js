@@ -8,7 +8,7 @@ import { daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { plain } from 'c/kvellSearch';
 import { word, Word, aWord, count } from 'c/kvellWords';
-import { isDate, addDays } from 'c/kvellDateTime';
+import { isDate, addDays, monthDay } from 'c/kvellDateTime';
 import { alreadyAbsent, shortDate, timesText, timesPhrase, timeErrors, oneTimeWords, countedTimes } from 'c/kvellAcceptPlan';
 import { errorsOf, teacherName, activeTeachers, errorView, heldView } from './leaveShared';
 
@@ -213,6 +213,7 @@ export function absencesEmpty(query, words, person = '') {
 }
 
 /**
+ * The dates held, between the top bar's arrows: "Dec 1 to Jan 20", no weekdays (D275), so the bar keeps one row.
  * @param {DateRange | null | undefined} range
  * @param {unknown} rangeAsked the dates held when Earlier or Later was pressed, or null
  * @returns {string}
@@ -220,7 +221,7 @@ export function absencesEmpty(query, words, person = '') {
 export function rangeText(range, rangeAsked) {
     if (!range?.from || !range?.to) return '';
     if (rangeAsked) return 'Loading…';
-    return `${shortDate(range.from)} to ${shortDate(range.to)}`;
+    return `${monthDay(range.from)} to ${monthDay(range.to)}`;
 }
 
 /**
