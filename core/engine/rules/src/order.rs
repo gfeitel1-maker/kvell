@@ -26,8 +26,16 @@ pub trait TextOrder {
 
 /// R35: two names in the order a person reads them; a missing name reads as blank, anything else as its text.
 pub fn compare_names(order: &dyn TextOrder, a: &Value, b: &Value) -> Ordering {
-    let blank = || Value::from("");
-    order.names(&a.or_else(blank()).to_text(), &b.or_else(blank()).to_text())
+    order.names(&name_text(a), &name_text(b))
+}
+
+/// A name as `compare_names` reads it: blank when missing or null, else its text.
+pub fn name_text(name: &Value) -> String {
+    if name.is_nullish() {
+        String::new()
+    } else {
+        name.to_text()
+    }
 }
 
 /// The stand-in order for plain names (see the module's note).

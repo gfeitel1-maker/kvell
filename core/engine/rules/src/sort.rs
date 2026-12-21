@@ -26,6 +26,20 @@ pub fn sort_by<T: Clone>(items: &mut [T], mut order: impl FnMut(&T, &T) -> Order
     }
 }
 
+/// `sort_by` comparing a key worked out once per item, not once per comparison (Q10): the same
+/// comparisons in the same order, so the same list, without reading each item again every time.
+pub fn sort_by_keys<T: Clone, K>(
+    items: &mut [T],
+    key: impl FnMut(&T) -> K,
+    mut order: impl FnMut(&K, &K) -> Ordering,
+) {
+    let keys: Vec<K> = items.iter().map(key).collect();
+    let mut at: Vec<usize> = (0..items.len()).collect();
+    sort_by(&mut at, |&a, &b| order(&keys[a], &keys[b]));
+    let sorted: Vec<T> = at.iter().map(|&i| items[i].clone()).collect();
+    items.clone_from_slice(&sorted);
+}
+
 /// The run at the start already in order (one strictly falling is turned round), as the browsers find it.
 fn make_run<T>(a: &mut [T], order: &mut impl FnMut(&T, &T) -> Ordering) -> usize {
     let mut run = 2;
