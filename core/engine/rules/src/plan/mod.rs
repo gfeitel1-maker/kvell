@@ -7,21 +7,23 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use crate::dates::{
-    SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, is_date, to_minutes, to_time,
-    weekday_of, whole_number,
+    SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, to_minutes, to_time, weekday_of,
+    whole_number,
 };
 use crate::early_childhood::{AgeGroup, is_lead, ratio_need};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
-    Absence, Block, BlockKind, Repeat, field, items, open_weekdays, program_where,
-    special_day_occurs, special_days_on,
+    Absence, Block, BlockKind, Recurrence, Repeat, SpecialDay, field, items, open_weekdays,
+    program_where,
 };
 use crate::sort::{by_key, sort_by};
 use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, text};
 use crate::{Answer, Thrown};
 use std::rc::Rc;
 
+#[cfg(test)]
+mod before_step_5b;
 mod judge;
 mod locate;
 mod prepare;
@@ -99,7 +101,7 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn read(rec: &Value, center: &Value) -> Room {
+    pub fn read(rec: &Value, center: &Center) -> Room {
         Room {
             id: rec.get("id"),
             active: !matches!(rec.get("active"), Value::Bool(false)),
@@ -110,6 +112,115 @@ impl Room {
                 .map(<[Value]>::to_vec),
             own_hours: own_hours(center, rec),
         }
+    }
+}
+
+/// The center read once (audit step 5, R2, R11, R24, R45): what the planner reads of it, each as the rules
+/// read it before. The record itself stays, as the week marks are still read from it for each date. What
+/// can throw is held as the result or the time, to be raised where the planner reads it.
+pub struct Center {
+    pub rec: Value,
+    /// R11: its usual opening and closing, a missing or null one being midnight and the day's end. A time
+    /// that isn't one is raised where `prepare` asks for the minutes.
+    pub open: Time,
+    pub close: Time,
+    /// R24: what a room's missing hours fall back to: the center's when it is set, else midnight and the day's end.
+    room_open: Time,
+    room_close: Time,
+    /// R13a: the lead check is on only for `leadRequired: true` (D74).
+    pub lead_required: bool,
+    /// R2, R34: the weekdays it opens, 1 to 7.
+    pub open_weekdays: Vec<i32>,
+    /// R45: the weeks its usual schedules repeat over.
+    pub cycle_weeks: i32,
+    /// R2a: its special days. A TypeError when they aren't a list, thrown where the day's hours are narrowed.
+    pub special_days: Result<Vec<SpecialDay>, Thrown>,
+}
+
+impl Center {
+    pub fn read(rec: &Value) -> Center {
+        let set = |key: &str, default: &str| {
+            let value = rec.get(key);
+            if value.truthy() { value } else { s(default) }
+        };
+        Center {
+            rec: rec.clone(),
+            open: Time::read(&rec.get("openTime").or_else(s("00:00"))),
+            close: Time::read(&rec.get("closeTime").or_else(s("24:00"))),
+            room_open: Time::read(&set("openTime", "00:00")),
+            room_close: Time::read(&set("closeTime", "24:00")),
+            lead_required: matches!(rec.get("leadRequired"), Value::Bool(true)),
+            open_weekdays: open_weekdays(rec),
+            cycle_weeks: crate::records::cycle_weeks(rec),
+            special_days: items(&rec.get("specialDays").or_else(list(vec![])))
+                .map(|all| all.iter().map(SpecialDay::read).collect()),
+        }
+    }
+}
+
+/// A special program read once (audit step 5, R27, R28): what the planner reads of it, each as the rules
+/// read it before, and the record beside it (its room and the place typed are read from it by `program_where`).
+#[derive(Clone, Debug)]
+pub struct Program {
+    pub rec: Value,
+    pub id: Value,
+    pub name: Value,
+    /// Missing "active" means active; only `false` is not.
+    pub active: bool,
+    pub start: Time,
+    pub end: Time,
+    /// R28: a count of staff it needs, as `read_count` reads it.
+    pub staff_needed: Option<Option<f64>>,
+    /// R28: the age group it needs staff for, when it names no count.
+    pub age_group_id: Value,
+    pub child_count: Option<Option<f64>>,
+}
+
+impl Program {
+    pub fn read(rec: &Value) -> Program {
+        Program {
+            rec: rec.clone(),
+            id: rec.get("id"),
+            name: rec.get("name"),
+            active: !matches!(rec.get("active"), Value::Bool(false)),
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+            staff_needed: read_count(&rec.get("staffNeeded")),
+            age_group_id: rec.get("ageGroupId"),
+            child_count: read_count(&rec.get("childCount")),
+        }
+    }
+
+    /// R28: it names an age group.
+    pub fn has_group(&self) -> bool {
+        self.age_group_id.truthy()
+    }
+}
+
+/// One day of a special program read once (audit step 5, R27, R31).
+pub struct ProgramDay {
+    pub id: Value,
+    pub program_id: Value,
+    pub when: Recurrence,
+    /// Its own times; the program's fill in whichever it leaves out.
+    pub start: Time,
+    pub end: Time,
+}
+
+impl ProgramDay {
+    pub fn read(rec: &Value) -> ProgramDay {
+        ProgramDay {
+            id: rec.get("id"),
+            program_id: rec.get("programId"),
+            when: Recurrence::read(rec),
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+        }
+    }
+
+    /// R31: it has times of its own (either is given).
+    pub fn own_times(&self) -> bool {
+        self.start.given() || self.end.given()
     }
 }
 
@@ -190,7 +301,7 @@ impl Cover {
 pub struct RunningProgram {
     pub id: Value,
     pub program_day_id: Value,
-    pub program: Value,
+    pub program: Program,
     pub name: Value,
     pub place: Value,
     pub open: i32,
@@ -199,7 +310,7 @@ pub struct RunningProgram {
 
 /// Everything about the day planned, read and checked from the records once.
 pub struct Ctx {
-    pub center: Value,
+    pub center: Rc<Center>,
     pub date: Value,
     pub weekday: i32,
     /// R45: the planned date's week in the center's cycle; None when schedules repeat every week.
@@ -227,7 +338,7 @@ pub struct Ctx {
     scheduled: KeySet,
     room_usual: KeyMap<(i32, i32)>,
     span: (i32, i32),
-    programs_by_id: KeyMap<Value>,
+    programs_by_id: KeyMap<Program>,
     pub running: Vec<RunningProgram>,
     pub running_by_id: KeyMap<usize>,
     /// R39: each teacher's shifts that day, in minutes, and whether they are covers standing in for
@@ -867,6 +978,7 @@ mod step_4 {
 #[cfg(test)]
 mod step_5a {
     use super::*;
+    use crate::dates::is_date;
     use crate::early_childhood::is_usable_ratio;
     use crate::json::{decode, parse};
     use crate::order::PlainOrder;
@@ -1010,7 +1122,8 @@ mod step_5a {
 
     #[test]
     fn a_room_read_once_holds_what_was_read_from_it_each_time() {
-        let center = val(r#"{ "openTime": "07:00", "closeTime": "18:00" }"#);
+        let center_rec = val(r#"{ "openTime": "07:00", "closeTime": "18:00" }"#);
+        let center = Center::read(&center_rec);
         for rec in odd_records() {
             let room = Room::read(&rec, &center);
             assert!(room.id.same(&rec.get("id")));
@@ -1025,7 +1138,10 @@ mod step_5a {
                 format!("{old:?}"),
                 "{rec:?}"
             );
-            assert_eq!(room.own_hours, own_hours(&center, &rec));
+            assert_eq!(
+                room.own_hours,
+                super::before_step_5b::old_own_hours(&center_rec, &rec)
+            );
             let (a, b) = (
                 Time::read(rec.get_ref("napStart")),
                 Time::read(rec.get_ref("napEnd")),
