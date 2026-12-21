@@ -207,3 +207,71 @@ test("DESK-4 the file is kept in the person's own folder for programs' data", ()
     assert.equal(dataFolder({}, 'darwin', '/Users/dana'), '/Users/dana/Library/Application Support/Kvell');
     assert.equal(dataFolder({ KVELL_DATA: '/somewhere' }, 'win32', 'x'), '/somewhere');
 });
+
+test('HIST-10 D233 a problem on this computer is said with its support code, and kept in the file under it, in fixed words', async () => {
+    const where = folder();
+    const kvell = await start(where);
+    let said;
+    try {
+        await addCenter(kvell);
+        const door = kvell.door();
+        const apply = door.apply;
+        door.apply = () => {
+            throw new TypeError("Ellis Gorsemoor's note");
+        };
+        said = (await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed', seen: door.now(), steps: [] } })).body;
+        door.apply = apply;
+    } finally {
+        await kvell.stop();
+    }
+    assert.equal(said.ok, true);
+    assert.deepEqual([said.value.ok, said.value.kind], [false, 'problem']);
+    const code = /^Something went wrong, and nothing was saved\. Please try again\. For support: ([34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3})\.$/.exec(said.value.message)?.[1];
+    assert.ok(code, said.value.message);
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(where, 'kvell.db'));
+    try {
+        const rows = db.prepare('SELECT code, by, doing, detail FROM support').all().map((r) => ({ ...r }));
+        assert.equal(rows.length, 1);
+        assert.deepEqual([rows[0].code, rows[0].by, rows[0].doing], [code, ME.id, 'KvellController.applyChange']);
+        assert.match(rows[0].detail, /^TypeError at server\.test\.mjs:\d+:\d+$/);
+    } finally {
+        db.close();
+    }
+});
+
+test('ACCESS-48 DESK-3 a removed location\'s history goes from the file with it, and the history goes on after it', async () => {
+    const where = folder();
+    let kvell = await start(where);
+    let before;
+    try {
+        await addCenter(kvell);
+        const birch = kvell.door().records.centers[0].Id;
+        const added = await call(kvell, 'KvellController.applyChange', { change: { label: 'Added Cedar Example', area: 'Setup', action: 'Added', location: birch, seen: kvell.door().now(), steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'cedar', fields: { Name: 'Cedar Example', Time_Zone__c: 'America/New_York' } }] } });
+        const cedar = added.body.value.ids.cedar;
+        const changed = await call(kvell, 'KvellController.applyChange', { change: { label: 'Changed Cedar Example', area: 'Setup', action: 'Changed', location: cedar, seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Center__c', id: cedar, fields: { Name: 'Cedar Example 2' } }] } });
+        assert.equal(changed.body.value.ok, true);
+        assert.equal(kvell.door().history.filter((e) => e.location === cedar).length, 2);
+        const removed = await call(kvell, 'KvellController.applyChange', { change: { label: 'Removed Cedar Example 2', area: 'Setup', action: 'Removed', location: cedar, seen: kvell.door().now(), steps: [{ op: 'removeLocation', id: cedar, name: 'Cedar Example 2' }] } });
+        assert.equal(removed.body.value.ok, true, JSON.stringify(removed.body));
+        assert.deepEqual(kvell.door().history.map((e) => e.location), [birch]);
+        assert.equal((await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor')).body.value.ok, true);
+        before = structuredClone(kvell.door().history);
+    } finally {
+        await kvell.stop();
+    }
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().history, before);
+        assert.equal(before.length, 2);
+        assert.equal((await addTeacher(kvell, kvell.door().now(), 'Frankie Hazelwick')).body.value.ok, true);
+    } finally {
+        await kvell.stop();
+    }
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().history.map((e) => e.label), ['Added Birch Example', 'Added Ellis Gorsemoor', 'Added Frankie Hazelwick']);
+    } finally {
+        await kvell.stop();
+    }
+});

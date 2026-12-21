@@ -1720,58 +1720,6 @@
         "from": null
       },
       {
-        "id": "e17",
-        "location": "new-16",
-        "label": "Opened Oak",
-        "area": "Setup",
-        "action": "Changed",
-        "group": "file:oak",
-        "records": [
-          {
-            "o": "Kvell_Center__c",
-            "id": "new-16",
-            "op": "create",
-            "name": "Kvell_Center__c",
-            "before": null,
-            "after": {
-              "Name": "Oak",
-              "Time_Zone__c": "America/Chicago",
-              "Only_People_Chosen__c": true,
-              "OwnerId": "u2"
-            }
-          }
-        ],
-        "byId": "u2",
-        "by": "Jordan",
-        "at": "2026-12-07T14:00:17.000Z",
-        "undoes": null,
-        "from": null
-      },
-      {
-        "id": "e19",
-        "location": "new-16",
-        "label": "Opened Oak: rooms",
-        "area": "Setup",
-        "action": "Changed",
-        "group": "file:oak",
-        "records": [
-          {
-            "o": "Kvell_Room__c",
-            "id": "new-18",
-            "op": "create",
-            "name": "Robins",
-            "before": null,
-            "after": null,
-            "from": "oak.kvell"
-          }
-        ],
-        "byId": "u2",
-        "by": "Jordan",
-        "at": "2026-12-07T14:00:19.000Z",
-        "undoes": null,
-        "from": null
-      },
-      {
         "id": "e23",
         "location": "c1",
         "label": "Wrote 3 messages",

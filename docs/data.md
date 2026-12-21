@@ -78,7 +78,9 @@ keep the same limits.
 
 What Salesforce itself asks of a record a Kvell file brings in, checked with the file before anything
 is saved, the same on every part (`SALESFORCE_RULES` in kvellFile; its test checks it against each
-object's required fields and validation rules here). A file breaking any is refused whole.
+object's required fields and validation rules here). A file breaking any is refused whole. Of these, every record
+keeper also refuses on any save the times on five minutes, an end after its start and the ratios, in
+each rule's own words (DATA-62, D234); the rest only Salesforce refuses outside a file.
 
 - **Required:** the center's open and close times, open weekdays and time zone; an age group's
   children per teacher; a room's child count; a teacher's role; a request's source and status; a usual

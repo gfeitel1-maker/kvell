@@ -67,8 +67,9 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 - `changed`: someone else saved since `seen`; the words say what changed (and, where the door knows,
   who and when), and end "Nothing was saved."
 - `refused`: the change can't be made as it is; plain words, never a code.
-- `problem`: a failure the door can't explain; on Salesforce it carries a support code (HIST-10). The
-  other keepers don't answer this kind (see the open differences below).
+- `problem`: a failure the door can't explain, taken back whole and said with a support code (HIST-10,
+  D233): on Salesforce by `KvellDoor`, on one computer and on Cloudflare by `core/door/host.js` around
+  memoryDoor and the Rust keeper, which throw it (kept in the file, or as a line in the Worker's log).
 - All or nothing: a refused change leaves every record, and the history, as it was (HIST-2, HIST-6),
   including records an earlier step of it made or removed (cases "HIST-2 a record made by a change that
   is then refused is not kept" and "HIST-2 CLOUD-7 records removed ... all come back").
@@ -77,7 +78,7 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 98 cases and 36 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 104 cases and 36 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
 records must then hold, by list and id. Since T13 a case may also say:
@@ -104,9 +105,6 @@ Rust only:
 
 - A history entry's `before` and `after` values, its time and its location: the format pins the entry's
   words, who made it, what it undoes and each record's op and name, not the values each keeper writes.
-- The history after a location is removed: Salesforce's goes with it (ACCESS-48), memoryDoor and the
-  Rust keeper keep it (below, in the open differences), so the removal case pins the answer and the
-  locations only.
 - A Send by email, and its answer's `results`: how a message goes is each place's own (Salesforce's
   email, the Windows program's, Cloudflare's "can't send email yet"), so the cases send copied messages
   and pin what the message and the history then hold.
@@ -116,40 +114,50 @@ Rust only:
 ## Differences meant to be there
 
 - Field limits (types, lengths, picklists, numbers): every keeper but memoryDoor refuses what Salesforce
-  would (DATA-47, D177, `core/door/fields.json`); required fields, unique keys and validation rules only
+  would (DATA-47, D177, `core/door/fields.json`); every keeper refuses the validation rules of times and
+  ratios (DATA-62, D234); required fields, unique keys and Salesforce's other validation rules only
   Salesforce refuses for now (`docs/data.md`, "Field limits"). So the Windows program saves some values
-  Salesforce and Cloudflare refuse.
+  Salesforce and Cloudflare refuse, and Cloudflare some that Salesforce refuses.
 - Numbers and text: the Rust keeper reads a JSON number as JavaScript does and writes it into text as
   JavaScript does; a lone half of a UTF-16 pair is stored as U+FFFD; a failed call takes back the clock's
   second (CLOUD-7, `core/door/rustDoor.js`).
 - Time: Salesforce uses real seconds; memoryDoor and Rust use a clock that moves one second a change.
   The Apex runner compares messages with their time taken out. So the records read in the very second
-  another admin saved them (`seen: 'same'`) are refused on Salesforce, as HIST-3 says, and let through by
-  memoryDoor and Rust, whose clocks never put a read before a save in that save's second (case "HIST-3
-  another admin's save in the second the records were read counts as after it", with `keepers`). The
-  admin's own save in that second refuses nothing on any keeper.
+  another admin saved them (`seen: 'same'`) are refused on Salesforce and let through by memoryDoor and
+  Rust, as HIST-3 now says: they answer one call at a time, so a read in that second always came after
+  the save and saw it, where Salesforce can't tell which came first (case "HIST-3 another admin's save in
+  the second the records were read counts as after it", with `keepers`). The admin's own save in that
+  second refuses nothing on any keeper.
 - An absence with only one of its two times (R39) can be held only by the door on one computer or in
   the cloud (HIST-4); Kvell's screens and Salesforce never save one.
 - The teacher form on Cloudflare (`core/engine/door/src/form.rs`): the location's clock, off until turned
   on, saved as a history entry no admin can undo.
 - A duplicate link refused by Salesforce's unique key is taken as done (DATA-8).
 
+## Differences closed by T15 (D232, D233, D234)
+
+Each matches Salesforce now, with shared cases where the format can say it:
+
+- Removing a teacher or a room: every keeper refuses it in Salesforce's words (ACCESS-3, D232; cases
+  "ACCESS-3 D232 removing a teacher ..." and "... a room ...").
+- Support codes: on one computer and on Cloudflare a problem is answered as Salesforce's door answers one,
+  "Something went wrong, and nothing was saved. Please try again. For support: K7Q-4MX.", by
+  `core/door/host.js` (HIST-10, D233; tested in `core/door/__tests__/host.test.js`, `windows/server.test.mjs`
+  and `cloudflare/cloud.test.mjs`, as the cases can't make a keeper fail).
+- Salesforce's validation rules of times and ratios (a time off the 5-minute marks, an end not after its
+  start, a ratio under 1): every keeper refuses them in their own words (DATA-62, D234; `SALESFORCE_REFUSES`
+  in memoryDoor, held to the objects' rule files, and `core/engine/door/src/validation.rs`; three cases).
+  Salesforce's other validation rules and required fields are still Salesforce's alone (above).
+- A location removed takes its history on every keeper, as ACCESS-48 says (case "ACCESS-48 a removed
+  location's history goes with it, and nothing of another's"); `core/door/kept.js` drops the kept entries
+  in the same write.
+- HIST-3's same-second rule: kept as a difference, now said in HIST-3 (above, under Time).
+
 ## Differences found that no statement mentions (open)
 
-These exist in the code today but no statement calls them intended (the last two go against a
-statement's own words). Each needs a decision, and then either a statement or a change. None is changed
-here (nor by T13):
-
-- Removing a teacher or a room: Salesforce refuses it (its permission set), memoryDoor and the Rust
-  keeper allow it (ACCESS-3 says Kvell never removes them; no screen sends it).
-- Support codes (HIST-10, "the door MUST"): only Salesforce gives one; on Cloudflare a failure in the
-  keeper reaches the screen as "Something went wrong. Please try again." (`cloudflare/place.js`), and
-  memoryDoor has none.
-- memoryDoor saves a cover ending before it starts, a ratio of 0 or a time off the 5-minute marks; this
-  is written only as "not modelled" in its own comment, not in the Windows part's statements (DESK).
-- A location removed (ACCESS-48: "Everything set up there, its history too, goes with it"): on
-  Salesforce its history goes with it (`Kvell_Change__c` is held to its location master-detail);
-  memoryDoor and the Rust keeper keep those entries in their history (found by T13).
-- HIST-3's same-second words name no keeper as an exception, while memoryDoor and Rust let through a
-  read in the second another admin saved (above, under Time): either the statement says why, or they
-  change.
+- Undo of adding a teacher or a room (found by T15): Salesforce refuses it, as Undo would remove the record
+  and Kvell Admin can't delete one, so the admin sees "You don't have access to Kvell. Ask your Salesforce
+  administrator for the Kvell Admin permission set."; memoryDoor and the Rust keeper undo it. D232 says
+  people and rooms are never removed, but refusing to undo a teacher just added, in those words, is a
+  question for a decision, not for this contract: either every keeper refuses it (with words that fit), or
+  Salesforce undoes it too.

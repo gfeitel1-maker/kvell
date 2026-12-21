@@ -834,6 +834,49 @@
             "answer": { "ok": true },
             "counts": { "centers": 1, "rooms": 0 },
             "history": [{ "label": "Set up Birch Test Center", "area": "Setup", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Birch Test Center" }] }]
+        },
+        {
+            "name": "ACCESS-3 D232 removing a teacher is refused in Salesforce's words: teachers are made inactive, never removed",
+            "change": { "label": "Removed Lee Example", "area": "Teachers", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." },
+            "counts": { "teachers": 3 },
+            "history": []
+        },
+        {
+            "name": "ACCESS-3 D232 removing a room is refused the same way",
+            "change": { "label": "Removed Twos 2", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." },
+            "counts": { "rooms": 2 },
+            "history": []
+        },
+        {
+            "name": "DATA-62 D234 a cover ending before it starts is refused in Salesforce's words",
+            "change": { "label": "Added a cover", "area": "Covers", "action": "Added", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r2", "date": "2026-12-08", "start": "11:00", "end": "10:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "End Time must be after Start Time." },
+            "counts": { "covers": 2 },
+            "history": []
+        },
+        {
+            "name": "DATA-62 D234 a ratio of 0 is refused in Salesforce's words",
+            "change": { "label": "Changed the age group Twos", "area": "Setup", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Age_Group__c", "id": "g2", "name": "Twos", "fields": { "Children_Per_Teacher__c": 0 } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "A ratio must be at least 1 child per teacher." },
+            "fields": { "ageGroups": { "g2": { "Children_Per_Teacher__c": 6 } } },
+            "history": []
+        },
+        {
+            "name": "DATA-62 D234 a time off the 5-minute marks is refused in Salesforce's words",
+            "change": { "label": "Added an absence", "area": "Absences", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Absence__c", "name": "Ana Example", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Start_Time__c": "09:02:00.000Z", "End_Time__c": "10:00:00.000Z" } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Times must be on 5-minute marks." },
+            "counts": { "absences": 0 },
+            "history": []
+        },
+        {
+            "name": "ACCESS-48 a removed location's history goes with it, and nothing of another's",
+            "earlier": [{ "by": "u1", "change": { "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2", "fields": { "Child_Count__c": 11 } }] } }, { "by": "u1", "change": { "label": "Added Cedar Test Center", "area": "Setup", "action": "Added", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
+            "change": { "label": "Removed Cedar Test Center", "area": "Setup", "action": "Removed", "location": "$made.cedar", "steps": [{ "op": "removeLocation", "id": "$made.cedar", "name": "Cedar Test Center" }] },
+            "answer": { "ok": true },
+            "counts": { "centers": 1 },
+            "history": [{ "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "by": "Dana", "records": [{ "op": "update", "name": "Twos 2" }] }]
         }
     ],
     "fieldCases": [

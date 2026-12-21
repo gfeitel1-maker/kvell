@@ -322,7 +322,7 @@ test('CLOUD-7 a door opened with more history than goes in at once holds all of 
     const mem = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
     const note = 'x'.repeat(2000);
     for (let n = 0; n < 400; n++) mem.apply({ seen: mem.now(), label: `Change ${n} ${note}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] });
-    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }] });
+    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Age_Group__c', id: 'g2' }] }); // a room is never removed (ACCESS-3)
     assert.ok(JSON.stringify(mem.history).length > 3 * 256 * 1024); // several parts
     const { removed, ...state } = mem.state();
     for (const saved of [{ ...state, removed, history: mem.history }, { ...state, history: mem.history }]) {
@@ -352,8 +352,8 @@ test('CLOUD-7 records and state read as only what changed since are what reading
     const steps = [
         [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 5 } }],
         [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }],
-        [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }],
-        [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 1 } }], // refused: removed
+        [{ op: 'delete', o: 'Kvell_Age_Group__c', id: 'g2' }], // an age group: a room is never removed (ACCESS-3)
+        [{ op: 'update', o: 'Kvell_Age_Group__c', id: 'g2', fields: { Children_Per_Teacher__c: 5 } }], // refused: removed
         [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Kim Sample', Role__c: 'Float' } }]
     ];
     for (const [i, s] of steps.entries()) {

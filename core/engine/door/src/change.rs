@@ -17,6 +17,12 @@ const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved
 pub(crate) const NOTHING: &str = "Nothing was saved.";
 pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
 pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
+/// ACCESS-3 (D232): Salesforce's words when Kvell Admin's permission set refuses a removal, as
+/// KvellAnswers.NO_ACCESS.
+const NO_ACCESS: &str = "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.";
+/// ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48
+/// says).
+const NEVER_REMOVED: [&str; 2] = ["Kvell_Teacher__c", "Kvell_Room__c"];
 /// Records read with who made them and when.
 const CREATED: [&str; 2] = ["Kvell_Request__c", "Kvell_Override__c"];
 
@@ -315,6 +321,7 @@ impl<H: Host> Door<H> {
     /// A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it).
     pub(crate) fn insert(&mut self, o: &str, list: &str, fields: &Object) -> Step<Value> {
         self.not_at_removed(fields)?;
+        meets_salesforce(o, fields)?;
         let mut r = fields.clone();
         self.n += 1.0;
         let id = text(&format!("new-{}", number(self.n).to_text()));
@@ -350,12 +357,17 @@ impl<H: Host> Door<H> {
 
     pub(crate) fn write(&mut self, list: &str, id: &Value, fields: &Object) -> Step<()> {
         self.not_at_removed(fields)?;
+        let object = crate::kept::LISTS
+            .iter()
+            .find(|(_, l)| *l == list)
+            .map_or("", |(o, _)| *o);
         let rows = self.kept.records.get_mut(list);
         if let Some(r) = rows.iter_mut().find(|r| r.get("Id").same(id)) {
             let mut o = r.as_object().cloned().unwrap_or_default();
             for (k, v) in fields.entries() {
                 o.set(k, v.clone());
             }
+            meets_salesforce(object, &o)?;
             *r = obj(o);
         }
         self.stamp(id.clone());
@@ -479,6 +491,10 @@ impl<H: Host> Door<H> {
         let label = or(step.get("name"), o);
         let current = self.held(list, &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
+        // ACCESS-3 (D232): made inactive instead, as Salesforce's permission set refuses it.
+        if NEVER_REMOVED.contains(&o) {
+            return refused(NO_ACCESS);
+        }
         let mut out = Vec::new();
         match o {
             "Kvell_Program__c" => out.extend(self.program_removed(&id, &label)?),
@@ -641,6 +657,15 @@ impl<H: Host> Door<H> {
             ("from", from.or_else(Value::Null)),
         ]));
         id
+    }
+}
+
+/// DATA-62 (D234): a record as it would be saved, refused in the words of the first of Salesforce's rules
+/// it breaks.
+fn meets_salesforce(o: &str, r: &Object) -> Step<()> {
+    match crate::validation::refuses(o, r) {
+        Some(why) => refused(why),
+        None => Ok(()),
     }
 }
 

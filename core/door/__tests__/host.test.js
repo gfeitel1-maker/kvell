@@ -1,5 +1,5 @@
 // Kvell on one computer answers the screens' calls as Salesforce's Apex answers them (docs/protocol/desktop.md).
-import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED } from '../host.js';
+import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED, CODE_CHARACTERS, newCode, problemDetail } from '../host.js';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { smallCenter } from 'kvell-test/testCenters';
@@ -208,5 +208,56 @@ describe('DATA-43 a new school year prepared months ahead is held after any relo
             ['t-ana', FIRST]
         ]);
         expect([plan.covers, plan.coversTo]).toEqual([[{ teacherId: 't-ana', count: 1 }], '2027-10-02']);
+    });
+});
+
+describe('HIST-10 D233 a problem Kvell can\'t explain is said as Salesforce says it, with a support code', () => {
+    const CODE = new RegExp(`^[${CODE_CHARACTERS}]{3}-[${CODE_CHARACTERS}]{3}$`);
+
+    test('HIST-10 a code is six characters none can be mistaken for another, from the random given', () => {
+        expect(CODE_CHARACTERS).toBe('34679ACDEFGHJKMNPQRTUVWXY');
+        expect(newCode(() => [0, 1, 2, 22, 23, 24])).toBe('346-WXY');
+        for (let i = 0; i < 50; i++) expect(newCode()).toMatch(CODE);
+    });
+
+    test('HIST-10 a change that meets one is a problem ending in its code, taken back whole; any other call throws it; what is kept is fixed words', async () => {
+        const { door, here } = setUp();
+        const kept = [];
+        const host = kvellHost(door, { me: 'u1', keep: (p) => kept.push(p) });
+        const before = JSON.stringify([door.records, door.history]);
+        const apply = door.apply;
+        door.apply = () => {
+            throw new TypeError('Ana Example\'s secret note');
+        };
+        const answer = await host.call('KvellController.applyChange', { change: { label: 'Renamed', seen: door.now(), steps: [] } });
+        door.apply = apply;
+        expect(answer).toEqual({ ok: false, kind: 'problem', message: expect.stringMatching(/^Something went wrong, and nothing was saved\. Please try again\. For support: ...-...\.$/) });
+        expect(JSON.stringify([door.records, door.history])).toBe(before);
+        const code = /For support: (.{7})\.$/.exec(answer.message)[1];
+        expect(code).toMatch(CODE);
+        expect(kept).toEqual([{ code, at: expect.any(String), by: 'u1', doing: 'KvellController.applyChange', detail: expect.stringMatching(/^TypeError at host\.test\.js:\d+:\d+$/) }]);
+        expect(JSON.stringify(kept)).not.toMatch(/Ana|secret/);
+
+        const load = door.load;
+        door.load = () => {
+            throw new Error('boom');
+        };
+        await expect(host.call('KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: here })).rejects.toMatchObject({ body: { message: expect.stringMatching(/^Something went wrong, and nothing was changed\. Please try again\. For support: ...-...\.$/) } });
+        door.load = load;
+        // A refusal is said as it is, never with a code.
+        await expect(host.call('KvellController.loadHistory', { day: 'soon' })).rejects.toMatchObject({ body: { message: 'Choose a day.' } });
+        expect(kept).toHaveLength(2);
+    });
+
+    test('HIST-10 the code is said even when it couldn\'t be kept, and only the kind and a file and line of Kvell\'s are kept', async () => {
+        const { door } = setUp();
+        const host = kvellHost(door, { me: 'u1', keep: () => { throw new Error('full'); } });
+        door.apply = () => {
+            throw new Error('x');
+        };
+        expect((await host.call('KvellController.applyChange', { change: {} })).message).toMatch(/For support: ...-...\.$/);
+        const odd = Object.assign(new Error('see a.js:1:2'), { name: 'Not a <name>', stack: 'Error: typed a.js:1:2\n    at go (/x/y/memoryDoor.js:12:5)' });
+        expect(problemDetail(odd)).toBe('Error at memoryDoor.js:12:5');
+        expect(problemDetail('nothing')).toBe('Error');
     });
 });

@@ -352,7 +352,35 @@ test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper
     assert.equal(whole(back), whole(k.place().door));
 });
 
-test('CLOUD-7 a refusal, or the place throwing, leaves the door open: the next call reads nothing from storage', async () => {
+/** What a call wrote to the Worker's log while it ran: { value, lines }. */
+async function logged(run) {
+    const lines = [];
+    const real = console.error;
+    console.error = (line) => lines.push(String(line));
+    try {
+        return { value: await run(), lines };
+    } finally {
+        console.error = real;
+    }
+}
+
+/**
+ * HIST-10 (D233): a change that met a problem is answered as Salesforce answers it, ending with its support
+ * code, and the Worker's log holds that code in fixed words: the call, the kind of problem and where in Kvell's
+ * code, never who asked or what was sent.
+ */
+function saidWithCode({ value: failed, lines }) {
+    assert.equal(failed.body.ok, true);
+    const { ok, kind, message } = failed.body.value;
+    assert.deepEqual([ok, kind], [false, 'problem']);
+    const code = /^Something went wrong, and nothing was saved\. Please try again\. For support: ([34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3})\.$/.exec(message)?.[1];
+    assert.ok(code, message);
+    assert.equal(lines.length, 1, lines.join('\n'));
+    assert.match(lines[0], new RegExp(`^Kvell support ${code}: KvellController\\.applyChange, [A-Za-z]+( at [A-Za-z0-9_.-]+\\.m?js:\\d+:\\d+)?\\.$`));
+    assert.doesNotMatch(lines[0], /Ana|Dana|dana|@/);
+}
+
+test('CLOUD-7 HIST-10 a refusal, or the place throwing, leaves the door open: the next call reads nothing from storage, and the problem is said with a support code', async () => {
     let broken = false;
     let now = Date.UTC(2026, 11, 7, 14);
     const clock = () => {
@@ -385,16 +413,16 @@ test('CLOUD-7 a refusal, or the place throwing, leaves the door open: the next c
     }
     const when = await seen(k, DANA);
     broken = true;
-    const failed = await k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]));
+    const failed = await logged(() => k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }])));
     broken = false;
-    assert.equal(failed.body.ok, false);
+    saidWithCode(failed);
     assert.equal(k.place().door, door); // the door is as it was before that call
     assert.equal(rows, 0);
     assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
     assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
 });
 
-test('CLOUD-7 when the keeper itself fails, the place opens it again from what is kept before the next call', async () => {
+test('CLOUD-7 HIST-10 when the keeper itself fails, the place opens it again from what is kept before the next call, and the problem is said with a support code', async () => {
     let trap = false;
     const Real = WebAssembly.Instance;
     WebAssembly.Instance = function (module, imports) {
@@ -417,9 +445,9 @@ test('CLOUD-7 when the keeper itself fails, the place opens it again from what i
     }
     const when = await seen(k, DANA);
     trap = true;
-    const failed = await k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }]));
+    const failed = await logged(() => k.call(DANA, 'KvellController.applyChange', change(when, 'Added Ana Example', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ana Example', Role__c: 'Lead' } }])));
     trap = false;
-    assert.equal(failed.body.ok, false);
+    saidWithCode(failed);
     assert.equal(k.place().door, null); // dropped, never to answer again
     assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
     assert.notEqual(k.place().door, first);

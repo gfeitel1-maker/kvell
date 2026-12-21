@@ -145,6 +145,8 @@ impl<H: Host> Door<H> {
             *self.kept.records.get_mut(&l) = kept;
         }
         self.remove("centers", &id);
+        // ACCESS-48: its history goes with it, as on Salesforce. Last, so nothing after it can refuse the change.
+        self.history.drop_at(&id);
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("ids", obj(Object::new())),

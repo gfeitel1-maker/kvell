@@ -467,3 +467,42 @@ Waiting for a decision, not started: the three differences between record keeper
   before a save in that save's second, let it through (the case pins this by name). Still unsaid by the
   format: a history entry's values, time and location; the history after a location is removed; a Send
   by email and its `results`; `whoOpens` adding or removing a person.
+
+### T15. The record keepers match Salesforce where T10 and T13 found them apart
+
+- **Issue:** `door-contract.md` listed five differences between the keepers that no statement called
+  intended: removing a teacher or a room (allowed by memoryDoor and Rust, refused on Salesforce); support
+  codes (Salesforce only; Cloudflare said "Something went wrong. Please try again."); values Salesforce's
+  validation rules refuse (a cover ending before it starts, a ratio of 0, a time off the 5-minute marks)
+  saved by memoryDoor and Rust; a removed location's history kept by memoryDoor and Rust; and HIST-3's
+  same-second words naming no keeper as an exception.
+- **Why it matters:** a center should see the same answer wherever Kvell runs, and a file moved between
+  places should never hold what one place can't open (D232, D233, D234).
+- **Decision:** protocol first (ACCESS-3, HIST-3, HIST-10, new DATA-62), then one place per keeper.
+  The delete step refuses a teacher or a room in Salesforce's words (memoryDoor's `del`, Rust's `delete`).
+  `core/door/host.js`, which both the Windows program and Cloudflare answer through, says any problem it
+  can't explain as Salesforce's door says it, with a six-character code of the same characters, and keeps
+  it in fixed words (the call, the kind, a file and line of Kvell's): in the file on one computer (a
+  `support` table, at most 50 a person an hour), in the Worker's log on Cloudflare. memoryDoor
+  (`SALESFORCE_REFUSES`, held to the objects' rule files by a test) and Rust (`validation.rs`) refuse the
+  validation rules of times and ratios on every save, Undo included, in each rule's words. A removed
+  location's history goes from both keepers and from what `core/door/kept.js` keeps. HIST-3's
+  same-second difference stays and HIST-3 says why: these keepers answer one call at a time, so a read in
+  another admin's second always came after that save. Six shared cases replace nothing on purpose (only
+  HIST-3's and DATA-47's `keepers` remain, both meant).
+- **Files:** `core/door/memoryDoor.js`, `core/door/host.js`, `core/door/kept.js`, `core/engine/door/src/`
+  (`change.rs`, `validation.rs` new, `history.rs`, `access.rs`, `lib.rs`), `core/door/kvellDoor.wasm`,
+  `windows/server.mjs`, `windows/store.mjs`, `cloudflare/place.js`, the cases (`KvellDoorCases.json`, 6 cases;
+  `KvellDoorCasesTest.cls`, the count 104), `docs/protocol/access.md`, `history.md`, `records.md`,
+  `docs/engineering/door-contract.md`, `handoff.md`, `docs/data.md`; tests that removed a room only to have
+  something removed now remove an age group.
+- **Tests added:** the 6 cases on all four runners; DATA-62's guard against Salesforce's rule files and
+  its behaviour; ACCESS-3 in memoryDoor; HIST-10 in the host, the Windows program (the code kept in the
+  file) and Cloudflare (the code in the Worker's log); ACCESS-48 with the file reopened.
+- **Regression results:** in the pull request.
+- **Performance effect:** a few comparisons a saved record; removing a location reads the kept history once.
+- **Remaining risks:** found here and left for a decision: Undo of adding a teacher or a room is refused
+  on Salesforce (as it would remove them, in the no-access words) but done by memoryDoor and Rust
+  (`door-contract.md`). Salesforce's other validation rules and required fields, and the field limits
+  memoryDoor doesn't keep (D177), are still Salesforce's (and Cloudflare's) alone. The Apex runs of the new
+  cases are in the Salesforce dry run.

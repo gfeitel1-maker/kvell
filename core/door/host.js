@@ -5,10 +5,17 @@
  * kept: windows/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
  * another backend can use it as it is.
  *
- * kvellHost(door, { me, deliver, formLink, formLinks }) -> { call(name, params), changes(name) }: every call is answered as `me`,
+ * kvellHost(door, { me, deliver, formLink, formLinks, keep }) -> { call(name, params), changes(name) }: every call is answered as `me`,
  * the admin it is from, and tells the door so. `call` answers one Apex method by its name
  * ("KvellController.loadCenter") with its parameters, or throws as Apex throws a refusal
  * ({ body: { message } }); `changes` says whether a method can change what is kept.
+ *
+ * A problem Kvell can't explain (anything thrown that isn't a refusal) is answered as Salesforce's door
+ * answers one (HIST-10, D233): what didn't happen, ending with a support code ("For support: K7Q-4MX."), the
+ * change taken back whole by the door; applyChange answers it as { ok: false, kind: 'problem', message },
+ * any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
+ * this part keeps such things (one computer: its file; Cloudflare: the Worker's log), fixed words only: the
+ * call, the kind of problem and where in Kvell's code. The code is said even when it couldn't be kept.
  *
  * The teacher form's link (FORM-26 to FORM-28): where Kvell keeps each location's key itself (on Cloudflare,
  * D269), `formLinks` is { read(locationId) -> link or null, replace(locationId) -> link, note? }, called only
@@ -22,6 +29,45 @@ export const NO_EMAIL = "Kvell on this computer can't send email. Open the messa
 export function deliverHere(message) {
     if (message.Channel__c === 'Copy') return { status: 'Sent', result: 'Copied and sent by the admin.' };
     return { status: 'Failed', result: NO_EMAIL };
+}
+
+/** HIST-10, as KvellAnswers.CODE_CHARACTERS: a code's characters, none mistaken for another (no 0/O, 1/I/L, 2/Z, 5/S, 8/B). */
+export const CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
+
+/** HIST-10: a six-character code, "K7Q-4MX", from the platform's cryptographic random. */
+export function newCode(random = (n) => globalThis.crypto.getRandomValues(new Uint32Array(n))) {
+    const r = random(6);
+    let code = '';
+    for (let i = 0; i < 6; i++) code += CODE_CHARACTERS[r[i] % CODE_CHARACTERS.length] + (i === 2 ? '-' : '');
+    return code;
+}
+
+/**
+ * HIST-10: what is kept of a problem: its kind and where in Kvell's code it happened (the first file and line
+ * of its stack), in fixed words, never its message or the rest of its stack, which can hold what someone typed.
+ */
+export function problemDetail(error) {
+    const kind = typeof error?.name === 'string' && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error';
+    const frames = typeof error?.stack === 'string' ? error.stack.split('\n').filter((line) => /^\s+at /.test(line)) : [];
+    const place = frames.map((line) => /([A-Za-z0-9_.-]+\.m?js):(\d+):(\d+)\)?\s*$/.exec(line)).find(Boolean);
+    return place ? `${kind} at ${place[1]}:${place[2]}:${place[3]}` : kind;
+}
+
+/** HIST-10, in Salesforce's words: what didn't happen, by the call (KvellDoor for a change, KvellApi otherwise). */
+const NOT_DONE = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
+
+/**
+ * HIST-10 (D233): a problem in answering `name`, kept for support by `keep` (as `by`) and said with its code:
+ * { code, message }. Used by kvellHost, and by a part for a problem outside it (windows/server.mjs,
+ * cloudflare/place.js), so every problem is said one way.
+ */
+export function problemIn(name, error, { keep = null, by = null, now = () => new Date().toISOString(), code = newCode() } = {}) {
+    try {
+        keep?.({ code, at: now(), by, doing: typeof name === 'string' ? name.slice(0, 255) : 'a call', detail: problemDetail(error) });
+    } catch {
+        // The code is said all the same (HIST-10).
+    }
+    return { code, message: `${NOT_DONE[name] ?? 'Something went wrong, and nothing was changed.'} Please try again. For support: ${code}.` };
 }
 
 const NO_DAY = '0000-00-00'; // a day no record is on: no real date is before 0001-01-01
@@ -70,7 +116,7 @@ export const NO_FORM_LINK = 'There is no teacher form here.';
 /** FORM-27, as KvellFormLink says it: a replacing that failed changed nothing, and is answered, not thrown. */
 export const NOT_REPLACED = "The form link wasn't replaced. Please try again.";
 
-export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_LINK, formLinks = null }) {
+export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_LINK, formLinks = null, keep = null }) {
     const GONE = () => refusal("That location isn't available. Please reload the page.");
     const as = { by: me }; // who each call to the door is from (CLOUD-3)
 
@@ -207,7 +253,15 @@ export function kvellHost(door, { me, deliver = deliverHere, formLink = NO_FORM_
         async call(name, params = {}) {
             const method = methods[name];
             if (!method) throw refusal("That isn't something Kvell does.");
-            return method(params ?? {});
+            try {
+                return await method(params ?? {});
+            } catch (e) {
+                if (e?.body) throw e; // a refusal, said as it is
+                // HIST-10 (D233): a problem Kvell can't explain; the door has taken the change back whole.
+                const { message } = problemIn(name, e, { keep, by: me });
+                if (name === 'KvellController.applyChange') return { ok: false, kind: 'problem', message };
+                throw refusal(message);
+            }
         }
     };
 }
