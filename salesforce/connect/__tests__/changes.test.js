@@ -62,7 +62,7 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         expect(aside.text).toContain('Set aside. Find it under Set aside on Kvell\'s Time off screen.');
         const accepted = await call('accept_request', { teacher: 'Ana Example', first_day: '2026-12-09' });
         expect(changes(org)[2].change).toMatchObject({ label: 'Accepted Ana Example\'s request, 1 absence recorded', area: 'Requests' });
-        expect(accepted.text).toContain('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
+        expect(accepted.text).toContain("Accepted Ana Example's request. Time off: Wed, Dec 9.");
         expect(changes(org)).toHaveLength(3);
         const whole = await call('record_absence', { teacher: 'Cara Float', date: '2026-12-08' });
         expect(whole.text).toContain('Saved: Cara Float, Tue, Dec 8, whole day.');
@@ -187,20 +187,20 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(refused({ startDate: '2026-12-09' })).toBe('Wed, Dec 9: Ana Example already has an absence recorded (9:00 AM to 10:00 AM). Please change that one, or the times here.');
         expect(refused({ startDate: '2026-12-12', endDate: '2026-12-13' })).toBe('The center is closed on every one of these days.');
         const plan = acceptChange(data, { id: 'q', teacherId: 't1', status: 'setAside', kind: 'odd', startDate: '2026-12-09', endDate: '2026-12-09', start: '09:00', end: '09:30' });
-        expect(plan.done).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
+        expect(plan.done).toBe("Accepted Ana Example's request. Nothing new to record for Ana Example; 1 day already recorded.");
         expect(plan.change.changes).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'q', teacherId: 't1', reason: null, startDate: '2026-12-09', endDate: null, start: '09:00', end: '09:30', status: 'accepted', checked: true } }]);
         const joined = acceptChange({ ...data, absences: [{ teacherId: 't1', date: '2026-12-10', start: '10:00', end: '11:00' }, { teacherId: 't1', date: '2026-12-10', start: '09:00', end: '10:00' }] }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-10', start: '09:00', end: '11:00' });
-        expect(joined.done).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
+        expect(joined.done).toBe("Accepted Ana Example's request. Nothing new to record for Ana Example; 1 day already recorded.");
         const sick = acceptChange(data, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-18', endDate: '2026-12-22' });
-        expect(sick.done).toBe('Accepted. Recorded for Ana Example on 2 days (Fri, Dec 18 to Tue, Dec 22); 3 closed days skipped.');
+        expect(sick.done).toBe("Accepted Ana Example's request. Time off: Fri, Dec 18 to Tue, Dec 22; 3 closed days skipped.");
         expect(sick.change.changes[0].record.reason).toBe('Sick leave');
         // A closed day that repeats weekly (R23) is closed on every week it repeats, as on the Time off screen.
         const fridays = acceptChange({ ...data, center: { ...data.center, specialDays: [{ date: '2026-12-04', repeatUntil: '2027-01-01', closed: true }] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-17', endDate: '2026-12-18' });
-        expect(fridays.done).toBe('Accepted. Recorded for Ana Example on 1 day (Thu, Dec 17); 1 closed day skipped.');
+        expect(fridays.done).toBe("Accepted Ana Example's request. Time off: Thu, Dec 17; 1 closed day skipped.");
         // R34: with no open weekdays set the center opens Monday to Friday, as the rules plan it.
         delete data.center.openWeekdays;
         expect(acceptChange({ ...data, absences: undefined, center: { specialDays: [] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-21' }).change.changes[0].record).toMatchObject({ date: '2026-12-21', reason: null });
-        expect(acceptChange({ teachers: [], center: {}, range: data.range }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-21' }).done).toBe('Accepted. Recorded for (no name) on 1 day (Mon, Dec 21).');
+        expect(acceptChange({ teachers: [], center: {}, range: data.range }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-21' }).done).toBe("Accepted (no name)'s request. Time off: Mon, Dec 21.");
         expect(() => acceptChange({ teachers: [], center: {}, range: data.range }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-19' })).toThrow('The center is closed on every one of these days.');
     });
 });
@@ -278,7 +278,7 @@ describe('API-13 API-14 sending and big changes ask first; only the code Kvell g
         expect(org.records.absences).toHaveLength(1);
         const done = await call('accept_request', { teacher: 'Dov Test', first_day: '2026-12-14' }, { confirm: CODE });
         expect(changes(org)[1].confirm).toBe(CODE);
-        expect(done.text).toContain('Accepted. Recorded for Dov Test on 5 days (Mon, Dec 14 to Fri, Dec 18).');
+        expect(done.text).toContain("Accepted Dov Test's request. Time off: Mon, Dec 14 to Fri, Dec 18.");
         expect(org.records.absences).toHaveLength(6);
     });
 });

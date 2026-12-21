@@ -603,14 +603,14 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
             { type: 'removeRecord', kind: 'cover', id: 'c2' }
         ] }]);
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym from Sat, Dec 19 with its 1 cover.');
+        expect(text(el, '.kv-status')).toBe('1 cover taken off with it: Cara Float, Sat, Dec 19.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
         expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 removes 1 cover: Ana Example, Sat, Dec 12. Every Saturday removes 1 cover: Ana Example, Sat, Dec 12.');
         await click(el, '[data-confirm-placed-all="pd-gym"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 'c1' }] });
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym on every Saturday, with its 1 cover.');
+        expect(text(el, '.kv-status')).toBe('1 cover taken off with it: Ana Example, Sat, Dec 12.');
         expect([host.data().covers, host.data().programDays.map((d) => d.id)]).toEqual([[], ['pd-club']]);
     });
 
@@ -654,7 +654,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         await click(el, '[data-save="placing"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: expect.objectContaining({ id: 'pd-gym', repeatUntil: null }) });
         await host.answer();
-        expect(text(el, '.kv-status')).toBe('Saved Saturday Family Gym on Sat, Dec 12, and removed 1 cover on dates it no longer runs.');
+        expect(text(el, '.kv-status')).toBe('1 cover taken off on dates it no longer runs: Cara Float, Sat, Dec 19.');
         expect(host.data().covers.map((c) => c.id)).toEqual(['c1']);
     });
 

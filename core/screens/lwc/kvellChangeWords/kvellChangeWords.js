@@ -3,7 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
-import { longDate, monthDay } from 'c/kvellDateTime';
+import { longDate, monthDay, weekdayName, addDays } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
 import { nameList } from 'c/kvellCalendarRules';
 
@@ -82,6 +82,16 @@ function onDay(date) {
     if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
     return ` on ${longDate(date)}`;
 }
+
+/**
+ * @param {unknown} date
+ * @returns {date is DateText}
+ */
+function isDay(date) {
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+}
+
+const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /**
  * ", 10:45 AM to 11:15 AM"; nothing without both times.
@@ -210,8 +220,9 @@ function partLabel(part, data) {
             const was = data?.programDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
             const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
             if (taken.length === 1) return `Removed ${program}${onDay(taken[0])} only`; // One word for taking a thing away (SHOW-182)
-            if (verb === 'Added') return `Placed ${program}${onDay(r.date)}${r.repeatUntil ? `, every week until${onDay(r.repeatUntil).replace(/^ on/, '')}` : ''}`;
-            return verb === 'Removed' ? `Removed ${program}${onDay(r.date)}` : `Changed ${program}${onDay(r.date)}`;
+            // SETUP-91 (SHOW-790): a repeat names its weekday: ", every Saturday until Sat, Dec 19".
+            const every = isDay(r.date) && isDay(r.repeatUntil) ? `, every ${weekdayName(/** @type {DateText} */ (r.date))} until${onDay(r.repeatUntil).replace(/^ on/, '')}` : '';
+            return `${verb === 'Added' ? 'Placed' : verb} ${program}${onDay(r.date)}${every}`;
         }
         case 'absence':
             return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
@@ -413,11 +424,24 @@ export function describeChange(change, data) {
         const teachers = [...new Set(known.map((id) => nameOf(data?.teachers, id)))];
         if (!teachers.length) teachers.push(nameOf(data?.teachers, null));
         // A block dragged or moved by Move… or Copy… (TEACH-40, TEACH-43) says so: "Moved a block in Ana Example's usual schedule".
+        const whose = `${teachers.join(' and ')}'s ${word('usualSchedule', words)}`;
         if (change.how === 'move' || change.how === 'copy') {
+            // SHOW-790: where it landed, said here alone: "to Tuesday, 9:00 AM to 12:00 PM".
             const copied = change.how === 'copy';
-            return { label: `${copied ? 'Copied' : 'Moved'} a block in ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: copied ? 'Added' : 'Changed' };
+            const landed = parts.find((p) => p.type === 'saveRecord' && p.record?.weekday !== undefined);
+            const at = landed ? heldRecord(landed, data) : null;
+            const day = at ? WEEKDAYS[Number(at.weekday)] ?? '' : '';
+            const to = day ? ` to ${day}${atTimes(at?.start, at?.end)}` : '';
+            return { label: `${copied ? 'Copied' : 'Moved'} a block in ${whose}${to}`, area, action: copied ? 'Added' : 'Changed' };
         }
-        return { label: `Changed ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: 'Changed' };
+        // TEACH-9 (SHOW-790): one block taken off: removed outright, or ended the day before it stops applying.
+        const [only] = parts;
+        const ends = only.type === 'saveRecord' && isDay(only.record?.effectiveUntil) && Object.keys(only.record ?? {}).every((k) => k === 'id' || k === 'effectiveUntil');
+        if (parts.length === 1 && (only.type === 'removeRecord' || ends)) {
+            const from = ends ? ` from ${longDate(addDays(/** @type {DateText} */ (only.record?.effectiveUntil), 1))} on` : '';
+            return { label: `Removed a block from ${whose}${from}`, area, action: 'Removed' };
+        }
+        return { label: `Changed ${whose}`, area, action: 'Changed' };
     }
     const first = partLabel(parts[0], data);
     return { label: parts.length > 1 ? `${first}, and ${parts.length - 1} more` : first, area, action };

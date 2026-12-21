@@ -66,7 +66,7 @@ describe('R5 a request judged by its own days (D153)', () => {
         const p = acceptPlan(data(), { id: 'rq' }, draft);
         expect(p.errors).toEqual([]);
         expect(p.changes.filter((c) => c.kind === 'absence').map((c) => c.record.date)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
-        expect(p.done).toBe('Accepted. Recorded for Ben Sample on 3 days (Wed, Dec 30 to Fri, Jan 1); 2 closed days skipped, 3 days from Mon, Jan 4 skipped: Ben Sample is inactive from then.');
+        expect(p.done).toBe('Time off: Wed, Dec 30 to Fri, Jan 1; 2 closed days skipped, 3 days from Mon, Jan 4 skipped: Ben Sample is inactive from then.');
     });
 });
 
@@ -85,6 +85,6 @@ describe('R5 a shared address and closed days (D153)', () => {
         const d = data();
         d.teachers = d.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: '2027-01-02' } : t));
         const p = acceptPlan(d, { id: 'rq' }, { teacherId: 't-ben', reason: 'Sick', startDate: '2026-12-30', endDate: '2027-01-06', wholeDay: true, start: '', end: '' });
-        expect(p.done).toBe('Accepted. Recorded for Ben Sample on 3 days (Wed, Dec 30 to Fri, Jan 1); 2 closed days skipped, 3 days from Sat, Jan 2 skipped: Ben Sample is inactive from then.');
+        expect(p.done).toBe('Time off: Wed, Dec 30 to Fri, Jan 1; 2 closed days skipped, 3 days from Sat, Jan 2 skipped: Ben Sample is inactive from then.');
     });
 });

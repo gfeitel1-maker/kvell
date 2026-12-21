@@ -440,10 +440,11 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         // Days are counted inactive only with a teacher.
         inactiveDays ? `${inactiveDays} ${inactiveDays === 1 ? 'day' : 'days'} from ${shortDate(/** @type {Teacher} */ (teacher).inactiveFrom)} skipped: ${name} is inactive from then` : ''
     ].filter(Boolean);
-    const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
+    // LEAVE-22, SHOW-790: the saved line says it was accepted and how many were recorded; this says only which days, and what was skipped.
+    const recorded = days.length ? `Time off: ${datesText(days[0], days.at(-1))}` : `Nothing new to record for ${name}`;
     const removedDays = removed.map((a) => (a.start || a.end ? `${shortDate(a.date)} (${timesText(a.start, a.end)})` : shortDate(a.date))).join('; ');
     const removedCount = `${removed.length} ${removed.length === 1 ? 'day' : 'days'}`;
-    let done = `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`;
+    let done = `${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`;
     if (earlier && cancel) done = `Canceled ${name}'s earlier request.${removed.length ? ` Removed ${removedCount} (${removedDays}).` : ''}`;
     else if (earlier) done = `${done.slice(0, -1)}${removed.length ? `; removed ${removedCount} from the earlier request` : ''}.`;
     const lines = earlier
