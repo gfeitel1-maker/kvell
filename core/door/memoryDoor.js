@@ -173,8 +173,12 @@ class Answer extends Error {
     }
 }
 const refused = (message) => new Answer('refused', message);
-/** ACCESS-3 (D232): Salesforce's words when Kvell Admin's permission set refuses a removal, as KvellAnswers.NO_ACCESS. */
-export const NO_ACCESS = "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.";
+/** ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce. */
+export const NOT_REMOVED = "Teachers and rooms can't be removed. Make them inactive instead.";
+/** HIST-8 (D288): Undo of an add would remove a teacher or a room, so every keeper refuses it in these words. */
+const ADDED_TEACHER = "Adding a teacher can't be undone. Make them inactive instead.";
+const ADDED_ROOM = "Adding a room can't be undone. Make it inactive instead.";
+const ADDED_BOTH = "Adding teachers or rooms can't be undone. Make them inactive instead.";
 /** ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48 says). */
 const NEVER_REMOVED = new Set(['Kvell_Teacher__c', 'Kvell_Room__c']);
 const FIVE = 'Times must be on 5-minute marks.';
@@ -833,7 +837,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const label = step.name || o;
         const current = held(o, step.id, label);
         if (modified(current) > seen) throw changed(changedText(current, label));
-        if (NEVER_REMOVED.has(o)) throw refused(NO_ACCESS); // ACCESS-3 (D232): made inactive instead, as on Salesforce
+        if (NEVER_REMOVED.has(o)) throw refused(NOT_REMOVED); // ACCESS-3 (D232, D288): made inactive instead
         const out = [];
         if (o === 'Kvell_Program__c') {
             // ACT-68: never a program a cover staffs; its days go with it.
@@ -957,6 +961,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
+        const added = (o) => done.records.some((r) => r.o === o && r.op === 'create');
+        if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(ADDED_BOTH); // HIST-8 (D288)
+        if (added('Kvell_Teacher__c')) throw refused(ADDED_TEACHER);
+        if (added('Kvell_Room__c')) throw refused(ADDED_ROOM);
         if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);

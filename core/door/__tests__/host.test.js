@@ -1,5 +1,5 @@
 // Kvell on one computer answers the screens' calls as Salesforce's Apex answers them (docs/protocol/desktop.md).
-import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED, CODE_CHARACTERS, newCode, problemDetail } from '../host.js';
+import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED, CODE_CHARACTERS, newCode, problemDetail, problemIn } from '../host.js';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { smallCenter } from 'kvell-test/testCenters';
@@ -259,5 +259,24 @@ describe('HIST-10 D233 a problem Kvell can\'t explain is said as Salesforce says
         const odd = Object.assign(new Error('see a.js:1:2'), { name: 'Not a <name>', stack: 'Error: typed a.js:1:2\n    at go (/x/y/memoryDoor.js:12:5)' });
         expect(problemDetail(odd)).toBe('Error at memoryDoor.js:12:5');
         expect(problemDetail('nothing')).toBe('Error');
+    });
+
+    test('HIST-10 a message holding what looks like a stack frame adds nothing to what is kept', () => {
+        const sly = new Error('typed\n    at evil.js:1:1');
+        expect(problemDetail(sly)).toMatch(/^Error at host\.test\.js:\d+:\d+$/);
+        const lonely = Object.assign(new Error('x'), { stack: 'Error: x\n    at evil.js:1:1' });
+        lonely.message = 'changed\n    at evil.js:1:1'; // a message the stack never held, with a line break
+        expect(problemDetail(lonely)).toBe('Error');
+        expect(problemDetail(Object.assign(new Error('only this'), { stack: 'Error: only this' }))).toBe('Error');
+    });
+
+    test('HIST-10 what the problem was doing is kept only as Class.method, else "unknown"', () => {
+        const doing = (name) => {
+            const kept = [];
+            problemIn(name, new Error('x'), { keep: (p) => kept.push(p) });
+            return kept[0].doing;
+        };
+        expect(doing('KvellController.applyChange')).toBe('KvellController.applyChange');
+        for (const odd of ['Ana Example\'s note', 'KvellController.applyChange\n at x', 'a.b.c', 'x', '', 12, null, undefined, 'A.b '.repeat(2)]) expect(doing(odd)).toBe('unknown');
     });
 });

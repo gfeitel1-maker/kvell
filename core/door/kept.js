@@ -19,6 +19,8 @@ export const PIECE = 400000; // characters: at most 1.2 MB of UTF-8 each, under 
 const IN_PIECES = '@pieces';
 /** HIST-10: at most this many problems a person an hour are kept, as KvellAnswers.LOGS_PER_HOUR. */
 export const PROBLEMS_PER_HOUR = 50;
+/** HIST-10: how long a kept problem stays in the file. */
+export const SUPPORT_DAYS = 30;
 const SHAPE = [
     'CREATE TABLE IF NOT EXISTS records (list TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (list, id))',
     'CREATE TABLE IF NOT EXISTS changes (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, data TEXT NOT NULL)',
@@ -81,7 +83,8 @@ export function keptIn(sql) {
 
     /** ACCESS-48: the kept entries at `location` dropped, with their pieces; how many. */
     function dropHistoryAt(location) {
-        const plain = sql.all("SELECT seq FROM changes WHERE data <> ? AND json_extract(data, '$.location') = ?", IN_PIECES, location);
+        // CASE keeps json_extract off the pieces marker, which isn't JSON, whatever order SQLite evaluates in.
+        const plain = sql.all("SELECT seq FROM changes WHERE CASE WHEN data = ? THEN NULL ELSE json_extract(data, '$.location') END = ?", IN_PIECES, location);
         const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => JSON.parse(whole(`change ${r.seq}`, IN_PIECES)).location === location);
         for (const { seq } of [...plain, ...pieced]) {
             sql.run('DELETE FROM pieces WHERE owner = ?', `change ${seq}`);
@@ -125,7 +128,7 @@ export function keptIn(sql) {
     /**
      * HIST-10 (D233): a problem kept for support under its code (host.js's `keep`: { code, at, by, doing,
      * detail }, fixed words only), in a table of its own that nothing reads back into the door; at most
-     * PROBLEMS_PER_HOUR a person an hour.
+     * PROBLEMS_PER_HOUR a person an hour, none older than SUPPORT_DAYS.
      */
     let supportMade = false;
     function note({ code, at, by, doing, detail }) {
@@ -135,6 +138,8 @@ export function keptIn(sql) {
         const lately = sql.all('SELECT COUNT(*) AS n FROM support WHERE by IS ? AND at >= ?', by ?? null, hourAgo)[0];
         if (Number(lately?.n ?? 0) >= PROBLEMS_PER_HOUR) return;
         sql.run('INSERT INTO support (code, at, by, doing, detail) VALUES (?, ?, ?, ?, ?)', code, at, by ?? null, doing, detail);
+        // HIST-10: what is older than 30 days goes when another is written.
+        sql.run('DELETE FROM support WHERE at < ?', new Date(Date.parse(at) - SUPPORT_DAYS * 86400000).toISOString());
     }
 
     return { read, write, recall, remember, note };

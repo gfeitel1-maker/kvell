@@ -61,7 +61,7 @@ fn a_door_put_back_to_its_mark_is_as_it_was_records_history_and_maps_in_order() 
         .get("ok")
         .truthy()
     );
-    assert!(apply(&mut d, r#"[{"op":"create","o":"Kvell_Teacher__c","fields":{"Name":"Kim Sample","Role__c":"Float"}}]"#).get("ok").truthy());
+    assert!(apply(&mut d, r#"[{"op":"update","o":"Kvell_Teacher__c","id":"t1","fields":{"Mobile__c":"555-0100"}}]"#).get("ok").truthy());
     assert!(
         !apply(
             &mut d,

@@ -12,8 +12,9 @@
  *
  * A problem Kvell can't explain (anything thrown that isn't a refusal) is answered as Salesforce's door
  * answers one (HIST-10, D233): what didn't happen, ending with a support code ("For support: K7Q-4MX."), the
- * change taken back whole by the door; applyChange answers it as { ok: false, kind: 'problem', message },
- * any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
+ * change taken back whole by the door (a send is not: what was sent stays sent, so its words, as Salesforce's
+ * KvellApi says them for a send, are the same fixed ones); applyChange answers it as { ok: false, kind: 'problem',
+ * message }, any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
  * this part keeps such things (one computer: its file; Cloudflare: the Worker's log), fixed words only: the
  * call, the kind of problem and where in Kvell's code. The code is said even when it couldn't be kept.
  *
@@ -43,12 +44,28 @@ export function newCode(random = (n) => globalThis.crypto.getRandomValues(new Ui
 }
 
 /**
+ * The lines of `error.stack` after its message, so a message holding "\n    at x.js:1:1" never passes for a frame
+ * (HIST-10). A message that isn't found in the stack, but has a line break, gives none.
+ */
+function framesOf(error) {
+    if (typeof error?.stack !== 'string') return [];
+    const message = typeof error.message === 'string' ? error.message : '';
+    let rest = error.stack;
+    if (message) {
+        const at = rest.indexOf(message);
+        if (at < 0 && message.includes('\n')) return [];
+        if (at >= 0) rest = rest.slice(at + message.length);
+    }
+    return rest.split('\n');
+}
+
+/**
  * HIST-10: what is kept of a problem: its kind and where in Kvell's code it happened (the first file and line
  * of its stack), in fixed words, never its message or the rest of its stack, which can hold what someone typed.
  */
 export function problemDetail(error) {
     const kind = typeof error?.name === 'string' && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error';
-    const frames = typeof error?.stack === 'string' ? error.stack.split('\n').filter((line) => /^\s+at /.test(line)) : [];
+    const frames = framesOf(error).filter((line) => /^\s+at /.test(line));
     const place = frames.map((line) => /([A-Za-z0-9_.-]+\.m?js):(\d+):(\d+)\)?\s*$/.exec(line)).find(Boolean);
     return place ? `${kind} at ${place[1]}:${place[2]}:${place[3]}` : kind;
 }
@@ -57,13 +74,13 @@ export function problemDetail(error) {
 const NOT_DONE = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
 
 /**
- * HIST-10 (D233): a problem in answering `name`, kept for support by `keep` (as `by`) and said with its code:
+ * HIST-10 (D233): a problem in answering `name` (kept only as Class.method, else "unknown"), kept for support by `keep` (as `by`) and said with its code:
  * { code, message }. Used by kvellHost, and by a part for a problem outside it (windows/server.mjs,
  * cloudflare/place.js), so every problem is said one way.
  */
 export function problemIn(name, error, { keep = null, by = null, now = () => new Date().toISOString(), code = newCode() } = {}) {
     try {
-        keep?.({ code, at: now(), by, doing: typeof name === 'string' ? name.slice(0, 255) : 'a call', detail: problemDetail(error) });
+        keep?.({ code, at: now(), by, doing: /^[A-Za-z]+\.[A-Za-z]+$/.test(name) && name.length <= 255 ? name : 'unknown', detail: problemDetail(error) });
     } catch {
         // The code is said all the same (HIST-10).
     }

@@ -1421,6 +1421,18 @@ public with sharing class KvellDoor {
             throw new RefusalException('That change was already undone.');
         }
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
+        // HIST-8 (D288): undoing an add would remove a teacher or a room, which is never done; the admin makes them inactive instead.
+        Boolean addedTeacher = false;
+        Boolean addedRoom = false;
+        for (Object item : records) {
+            Map<String, Object> made = (Map<String, Object>) item;
+            if (made.get('op') != 'create') continue;
+            if (made.get('o') == 'Kvell_Teacher__c') addedTeacher = true;
+            if (made.get('o') == 'Kvell_Room__c') addedRoom = true;
+        }
+        if (addedTeacher && addedRoom) throw new RefusalException('Adding teachers or rooms can\'t be undone. Make them inactive instead.');
+        if (addedTeacher) throw new RefusalException('Adding a teacher can\'t be undone. Make them inactive instead.');
+        if (addedRoom) throw new RefusalException('Adding a room can\'t be undone. Make it inactive instead.');
         stay(records, 'Nothing was undone.');
         Datetime since = done.CreatedDate;
         Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it

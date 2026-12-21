@@ -221,7 +221,7 @@ awaits a decision). Where it and a protocol statement differ, the statement wins
 touching any keeper or adding a new place to keep records.
 
 **The door's shared cases.** `core/door/cases/staticresources/KvellDoorCases.json` is one table of cases
-every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 104 cases; count kept
+every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 107 cases; count kept
 equal, checked by `salesforce/doorCases.test.js`), `scripts/memoryDoor.test.js` in Jest, and
 `core/engine/door/tests/cases.rs` in Rust (its pending list is empty and held at 0), plus
 `core/door/rustDoor.test.mjs` through the WebAssembly build. The **twin run**

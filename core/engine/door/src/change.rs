@@ -17,9 +17,8 @@ const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved
 pub(crate) const NOTHING: &str = "Nothing was saved.";
 pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
 pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
-/// ACCESS-3 (D232): Salesforce's words when Kvell Admin's permission set refuses a removal, as
-/// KvellAnswers.NO_ACCESS.
-const NO_ACCESS: &str = "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.";
+/// ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
+const NOT_REMOVED: &str = "Teachers and rooms can't be removed. Make them inactive instead.";
 /// ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48
 /// says).
 const NEVER_REMOVED: [&str; 2] = ["Kvell_Teacher__c", "Kvell_Room__c"];
@@ -493,7 +492,7 @@ impl<H: Host> Door<H> {
         self.not_since(&current, &label.to_text(), seen)?;
         // ACCESS-3 (D232): made inactive instead, as Salesforce's permission set refuses it.
         if NEVER_REMOVED.contains(&o) {
-            return refused(NO_ACCESS);
+            return refused(NOT_REMOVED);
         }
         let mut out = Vec::new();
         match o {

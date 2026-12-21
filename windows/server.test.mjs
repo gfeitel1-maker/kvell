@@ -123,6 +123,9 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         await addCenter(kvell);
         added = (await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor')).body.value;
         await addTeacher(kvell, kvell.door().now(), 'Frankie Hazelwick');
+        // Undo can't take back an add of a teacher (HIST-8, D288), so it is a rename that is undone below.
+        const frankie = kvell.door().records.teachers.find((t) => t.Name === 'Frankie Hazelwick');
+        added = (await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed Frankie', area: 'Teachers', action: 'Changed', seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: frankie.Id, name: 'Frankie Hazelwick', fields: { Name: 'Frankie Hazelwick II' } }] } })).body.value;
         before = structuredClone({ records: kvell.door().records, history: kvell.door().history });
     } finally {
         await kvell.stop();
@@ -136,6 +139,7 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         const third = (await addTeacher(kvell, kvell.door().now(), 'Gale Inkwillow')).body.value;
         const ids = kvell.door().records.teachers.map((t) => t.Id);
         assert.equal(new Set(ids).size, 3);
+        assert.equal(added.ok, true);
         assert.notEqual(third.entryId, added.entryId);
         // A change made from what was read before an edit is still refused after the restart (HIST-3).
         const ellis = kvell.door().records.teachers.find((t) => t.Name === 'Ellis Gorsemoor');
@@ -143,13 +147,13 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         assert.equal(stale.body.value.kind, 'changed');
         // Undo of a change made before closing still works, and is kept.
         const undo = await call(kvell, 'KvellController.applyChange', { change: { undo: added.entryId } });
-        assert.equal(undo.body.value.ok, true);
+        assert.equal(undo.body.value.ok, true, JSON.stringify(undo.body));
     } finally {
         await kvell.stop();
     }
     kvell = await start(where);
     try {
-        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name).sort(), ['Frankie Hazelwick', 'Gale Inkwillow']);
+        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name).sort(), ['Ellis Gorsemoor', 'Frankie Hazelwick', 'Gale Inkwillow']);
     } finally {
         await kvell.stop();
     }
@@ -235,6 +239,25 @@ test('HIST-10 D233 a problem on this computer is said with its support code, and
         assert.equal(rows.length, 1);
         assert.deepEqual([rows[0].code, rows[0].by, rows[0].doing], [code, ME.id, 'KvellController.applyChange']);
         assert.match(rows[0].detail, /^TypeError at server\.test\.mjs:\d+:\d+$/);
+    } finally {
+        db.close();
+    }
+});
+
+test('HIST-10 a problem kept for support more than 30 days ago goes when another is kept', async () => {
+    const where = folder();
+    const store = openStore(path.join(where, 'kvell.db'));
+    try {
+        store.note({ code: 'OLD-111', at: '2026-10-01T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+        store.note({ code: 'MID-222', at: '2026-11-15T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+        store.note({ code: 'NEW-333', at: '2026-12-10T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+    } finally {
+        store.close();
+    }
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(where, 'kvell.db'));
+    try {
+        assert.deepEqual(db.prepare('SELECT code FROM support ORDER BY at').all().map((r) => r.code), ['MID-222', 'NEW-333']);
     } finally {
         db.close();
     }

@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, NO_ACCESS } from '../core/door/memoryDoor';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, NOT_REMOVED } from '../core/door/memoryDoor';
 import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
@@ -475,14 +475,34 @@ describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation 
 });
 
 describe('ACCESS-3 D232 the in-memory door never removes a teacher or a room, as Salesforce refuses it', () => {
-    test('ACCESS-3 removing either, alone or after another step, is refused whole in Salesforce\'s words; making one inactive is the way', () => {
+    test('ACCESS-3 removing either, alone or after another step, is refused whole, naming no Salesforce (D288); making one inactive is the way', () => {
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
         const both = door.apply({ seen: door.now(), label: 'Tidied up', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Active__c: false } }, { op: 'delete', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2' }] });
-        expect(both).toEqual({ ok: false, kind: 'refused', message: NO_ACCESS });
+        expect(both).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
         expect(door.records.rooms.map((r) => [r.Id, r.Active__c])).toEqual([['r1', true], ['r2', true]]);
-        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: NO_ACCESS });
+        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
         expect([door.records.teachers.length, door.history.length]).toEqual([3, 0]);
         // Made inactive instead, as the screens do.
         expect(door.apply({ seen: door.now(), label: 'Made Lee Example inactive', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example', fields: { Active__c: false } }] }).ok).toBe(true);
+    });
+
+    test('ACCESS-3 D288 the words of a removal name no Salesforce', () => {
+        expect(NOT_REMOVED).toBe("Teachers and rooms can't be removed. Make them inactive instead.");
+        expect(NOT_REMOVED).not.toMatch(/Salesforce/);
+    });
+
+    test('HIST-8 D288 Undo of a change that added a teacher, a room, or both is refused in plain words, with nothing undone', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const T = { op: 'create', o: 'Kvell_Teacher__c', name: 'Pat Test', fields: { Name: 'Pat Test', Active__c: true } };
+        const R = { op: 'create', o: 'Kvell_Room__c', name: 'Threes 1', fields: { Name: 'Threes 1', Active__c: true, Child_Count__c: 8 } };
+        const added = (label, steps) => door.apply({ seen: door.now(), label, area: 'Setup', action: 'Added', steps });
+        const refusal = (message) => ({ ok: false, kind: 'refused', message });
+        let made = added('Added Pat Test', [T]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a teacher can't be undone. Make them inactive instead."));
+        made = added('Added Threes 1', [R]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a room can't be undone. Make it inactive instead."));
+        made = added('Added both', [{ ...T, name: 'Quinn Test', fields: { Name: 'Quinn Test' } }, { ...R, name: 'Fours 1', fields: { Name: 'Fours 1', Child_Count__c: 8 } }]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding teachers or rooms can't be undone. Make them inactive instead."));
+        expect([door.records.teachers.length, door.records.rooms.length, door.history.length]).toEqual([5, 4, 3]);
     });
 });

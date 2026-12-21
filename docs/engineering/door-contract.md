@@ -78,7 +78,7 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 104 cases and 36 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 107 cases and 36 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
 records must then hold, by list and id. Since T13 a case may also say:
@@ -94,8 +94,9 @@ records must then hold, by list and id. Since T13 a case may also say:
 - `seen: 'same'`: the records read in the very second the last earlier change saved them (HIST-3);
 - `empty`: no records at all, not even the center;
 - `keepers`: what one keeper (`memoryDoor`, `rust` for both Rust runners, `salesforce`) must answer
-  instead, with `why`. Used only where the keepers differ on purpose (two cases: the field limits
-  memoryDoor doesn't keep, DATA-47, D177; and the same-second rule, below).
+  instead, with `why`. Used only where the keepers differ on purpose (four cases: the field limits
+  memoryDoor doesn't keep, DATA-47, D177; the same-second rule, below; and the two removals, whose words
+  Salesforce gives as its permission refusal, ACCESS-3, D288).
 
 A new case needs its Apex method in `KvellDoorCasesTest.cls` and the count there raised. A behaviour
 that every keeper must share gets a case here, not only a test in one keeper.
@@ -138,8 +139,14 @@ Rust only:
 
 Each matches Salesforce now, with shared cases where the format can say it:
 
-- Removing a teacher or a room: every keeper refuses it in Salesforce's words (ACCESS-3, D232; cases
-  "ACCESS-3 D232 removing a teacher ..." and "... a room ...").
+- Removing a teacher or a room: every keeper refuses it (ACCESS-3, D232). Windows and the cloud say "Teachers
+  and rooms can't be removed. Make them inactive instead." (D288: they have no Salesforce to name); Salesforce
+  says its no-access words, as Kvell Admin has no right to delete, held as that keeper's own answer in the cases
+  "ACCESS-3 D232 D288 removing a teacher ..." and "... a room ...".
+- Undo of a change that added a teacher or a room: every keeper refuses it, with nothing undone, in the same
+  words ("Adding a teacher can't be undone. Make them inactive instead.", "Adding a room can't be undone. Make
+  it inactive instead.", "Adding teachers or rooms can't be undone. Make them inactive instead."; HIST-8, D288;
+  three cases, `KvellDoor.undo`, `memoryDoor` and `undo.rs`).
 - Support codes: on one computer and on Cloudflare a problem is answered as Salesforce's door answers one,
   "Something went wrong, and nothing was saved. Please try again. For support: K7Q-4MX.", by
   `core/door/host.js` (HIST-10, D233; tested in `core/door/__tests__/host.test.js`, `windows/server.test.mjs`
@@ -155,9 +162,4 @@ Each matches Salesforce now, with shared cases where the format can say it:
 
 ## Differences found that no statement mentions (open)
 
-- Undo of adding a teacher or a room (found by T15): Salesforce refuses it, as Undo would remove the record
-  and Kvell Admin can't delete one, so the admin sees "You don't have access to Kvell. Ask your Salesforce
-  administrator for the Kvell Admin permission set."; memoryDoor and the Rust keeper undo it. D232 says
-  people and rooms are never removed, but refusing to undo a teacher just added, in those words, is a
-  question for a decision, not for this contract: either every keeper refuses it (with words that fit), or
-  Salesforce undoes it too.
+None open. The one found by T15, Undo of adding a teacher or a room, is closed by D288 (below).

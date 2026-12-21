@@ -513,19 +513,31 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   same-second difference stays and HIST-3 says why: these keepers answer one call at a time, so a read in
   another admin's second always came after that save. Six shared cases replace nothing on purpose (only
   HIST-3's and DATA-47's `keepers` remain, both meant).
+  **Follow-up (D288, Greg 2026-12-21: "Yes, refuse everywhere"):** Undo of a change that added a teacher or a
+  room is refused on every part, Salesforce included, with nothing undone, in plain words (HIST-8: "Adding a
+  teacher can't be undone. Make them inactive instead.", "Adding a room can't be undone. Make it inactive
+  instead.", "Adding teachers or rooms can't be undone. Make them inactive instead."; `KvellDoor.undo`,
+  `memoryDoor`, `undo.rs`; three new cases, the count 107). A removal on Windows and the cloud no longer names
+  Salesforce ("Teachers and rooms can't be removed. Make them inactive instead.", ACCESS-3); Salesforce keeps
+  its permission refusal, held as that keeper's `keepers.salesforce` in the two removal cases. Review minors,
+  in the shared pieces: `problemDetail` takes frames only after the message; a problem's `doing` is kept only as
+  `Class.method`, else "unknown" (`problemIn`, so Windows and Cloudflare both); `dropHistoryAt` no longer relies
+  on SQL's evaluation order (a CASE); `support` rows older than 30 days go when another is written (HIST-10);
+  a send's "nothing was done" is Salesforce's words for a send (KvellApi), and `host.js`'s header no longer says
+  a send is taken back whole.
 - **Files:** `core/door/memoryDoor.js`, `core/door/host.js`, `core/door/kept.js`, `core/engine/door/src/`
   (`change.rs`, `validation.rs` new, `history.rs`, `access.rs`, `lib.rs`), `core/door/kvellDoor.wasm`,
   `windows/server.mjs`, `windows/store.mjs`, `cloudflare/place.js`, the cases (`KvellDoorCases.json`, 6 cases;
-  `KvellDoorCasesTest.cls`, the count 104), `docs/protocol/access.md`, `history.md`, `records.md`,
+  `KvellDoorCasesTest.cls`, the count 104, then 107 with the D288 follow-up), `docs/protocol/access.md`, `history.md`, `records.md`,
   `docs/engineering/door-contract.md`, `handoff.md`, `docs/data.md`; tests that removed a room only to have
   something removed now remove an age group.
-- **Tests added:** the 6 cases on all four runners; DATA-62's guard against Salesforce's rule files and
+- **Tests added:** (D288 follow-up: 3 more cases, the removal words in memoryDoor, Undo of adds in memoryDoor, the
+  host's frame and `doing` tests, the 30-day prune in `windows/server.test.mjs`, and a removed location's history,
+  pieces included, in `cloudflare/cloud.test.mjs` through the Rust door;) the 6 cases on all four runners; DATA-62's guard against Salesforce's rule files and
   its behaviour; ACCESS-3 in memoryDoor; HIST-10 in the host, the Windows program (the code kept in the
   file) and Cloudflare (the code in the Worker's log); ACCESS-48 with the file reopened.
 - **Regression results:** in the pull request.
 - **Performance effect:** a few comparisons a saved record; removing a location reads the kept history once.
-- **Remaining risks:** found here and left for a decision: Undo of adding a teacher or a room is refused
-  on Salesforce (as it would remove them, in the no-access words) but done by memoryDoor and Rust
-  (`door-contract.md`). Salesforce's other validation rules and required fields, and the field limits
+- **Remaining risks:** Undo of adding a teacher or a room, found here, is closed by D288 (above). Salesforce's other validation rules and required fields, and the field limits
   memoryDoor doesn't keep (D177), are still Salesforce's (and Cloudflare's) alone. The Apex runs of the new
   cases are in the Salesforce dry run.

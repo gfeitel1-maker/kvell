@@ -838,16 +838,18 @@
             "history": [{ "label": "Set up Birch Test Center", "area": "Setup", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Birch Test Center" }] }]
         },
         {
-            "name": "ACCESS-3 D232 removing a teacher is refused in Salesforce's words: teachers are made inactive, never removed",
+            "name": "ACCESS-3 D232 D288 removing a teacher is refused with nothing saved: teachers are made inactive, never removed",
             "change": { "label": "Removed Lee Example", "area": "Teachers", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example" }] },
-            "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." },
+            "answer": { "ok": false, "kind": "refused", "message": "Teachers and rooms can't be removed. Make them inactive instead." },
+            "keepers": { "salesforce": { "why": "ACCESS-3, D288: Salesforce refuses a removal by Kvell Admin's permissions (it has no delete right); Windows and the cloud have no Salesforce to name.", "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." } } },
             "counts": { "teachers": 3 },
             "history": []
         },
         {
-            "name": "ACCESS-3 D232 removing a room is refused the same way",
+            "name": "ACCESS-3 D232 D288 removing a room is refused the same way",
             "change": { "label": "Removed Twos 2", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2" }] },
-            "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." },
+            "answer": { "ok": false, "kind": "refused", "message": "Teachers and rooms can't be removed. Make them inactive instead." },
+            "keepers": { "salesforce": { "why": "ACCESS-3, D288: Salesforce refuses a removal by Kvell Admin's permissions (it has no delete right); Windows and the cloud have no Salesforce to name.", "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." } } },
             "counts": { "rooms": 2 },
             "history": []
         },
@@ -879,6 +881,30 @@
             "answer": { "ok": true },
             "counts": { "centers": 1 },
             "history": [{ "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "by": "Dana", "records": [{ "op": "update", "name": "Twos 2" }] }]
+        },
+        {
+            "name": "HIST-8 D288 Undo of adding a teacher is refused: they are made inactive instead",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Active__c": true } }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding a teacher can't be undone. Make them inactive instead." },
+            "counts": { "teachers": 4 },
+            "history": [{ "label": "Added Pat Test", "area": "Teachers", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Pat Test" }] }]
+        },
+        {
+            "name": "HIST-8 D288 Undo of adding a room is refused: it is made inactive instead",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Threes 1", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding a room can't be undone. Make it inactive instead." },
+            "counts": { "rooms": 3 },
+            "history": [{ "label": "Added Threes 1", "area": "Rooms", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Threes 1" }] }]
+        },
+        {
+            "name": "HIST-8 D288 Undo of one change adding a teacher and a room is refused in one sentence",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Active__c": true } }, { "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding teachers or rooms can't be undone. Make them inactive instead." },
+            "counts": { "teachers": 4, "rooms": 3 },
+            "history": [{ "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Pat Test" }, { "op": "create", "name": "Threes 1" }] }]
         }
     ],
     "fieldCases": [
