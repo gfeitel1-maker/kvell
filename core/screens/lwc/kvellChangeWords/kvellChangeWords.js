@@ -28,7 +28,7 @@ import { nameList } from 'c/kvellCalendarRules';
  * @typedef {{ type?: string, kind: string, id?: Id, record?: Fields, from?: From }} Part one saveRecord or removeRecord (recordName is also asked of a bare { kind })
  * @typedef {{ type?: string, changes?: Change[], how?: string, kind?: string, id?: Id, record?: Fields, from?: From, cover?: Fields, standIn?: Fields,
  *   teacherId?: Id, standsInFor?: Id, date?: DateText, ids?: Id[], add?: { id: Id, name: string }, remove?: { id: Id, name: string }, everyone?: boolean,
- *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[], people?: number, names?: unknown[], days?: unknown, firstDay?: unknown, roomId?: Id | null }} Change a change from a screen, in the screens' words
+ *   written?: boolean, name?: unknown, teacherIds?: Id[], startDate?: DateText, dayChanges?: Change[], people?: number, names?: unknown[], days?: unknown, firstDay?: unknown, roomId?: Id | null, count?: number }} Change a change from a screen, in the screens' words
  * @typedef {{ label: string, area: string, action: string }} Described a change as the history and Undo name it
  * @typedef {{ byId?: Id, by?: string | null, area: string, action: string }} Entry a history entry (`by` null when the door or Salesforce has no name)
  */
@@ -285,8 +285,8 @@ function partLabel(part, data) {
             const sent = part.record ?? {};
             const request = `${teacher}'s ${word('request', words)}`;
             if (sent.status === 'new') return `Moved ${request} back to new`;
-            if (sent.replacesId) return `Linked ${request} to the earlier one`;
-            if (sent.separate === true) return `Kept ${request} as a separate one`;
+            if (sent['replacesId']) return `Linked ${request} to the earlier one`;
+            if (sent['separate'] === true) return `Kept ${request} as a separate one`;
             return `${r.status === 'setAside' ? 'Set aside' : r.status === 'notApproved' ? 'Not approved:' : 'Changed'} ${request}`;
         }
         case 'messageTemplate': {
