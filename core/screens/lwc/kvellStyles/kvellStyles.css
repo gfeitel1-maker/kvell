@@ -28,6 +28,8 @@
     --kv-space-3: 12px;
     --kv-space-4: 16px;
     --kv-space-5: 24px;
+    /* The one gap between fields side by side (SHOW-765): a pair (kv-pair) and a grid of fields. */
+    --kv-gap-fields: var(--kv-space-3);
     --kv-text-xs: 0.75rem;
     --kv-text-sm: 0.85rem;
     --kv-text-md: 1rem;
@@ -73,12 +75,20 @@
     --kv-field: 14rem;
     --kv-column: 12.5rem;
     --kv-field-short: 9rem;
+    /*
+     * A pair's one column (SHOW-765): the widest a pair holds whole in a wide font (a date with its year and
+     * calendar button, "Wed, Sep 30, 2027"; a list's "Choose an age group"), so every pair's second field
+     * starts at the same place, and an error under the first never moves it.
+     */
+    --kv-pair-col: 12rem;
     --kv-list-height: 240px;
     --kv-popover-height: 360px;
     --kv-message-height: 12rem;
     --kv-day-height: 72px;
     --kv-day-cell: 2rem;
     --kv-control: 28px;
+    /* A day mark's one width (SHOW-764): the widest short day name ("Wed") whole at the mark's type, in a wide font too. */
+    --kv-day-mark: 2.5rem;
     --kv-target: 24px;
     --kv-target-touch: 44px;
     --kv-gutter: 64px;
@@ -771,16 +781,18 @@ input[type='radio'] {
  * A day mark (D215, ROOMS-717; D227 for Setup's open days, SHOW-762): one day, filled when it is chosen
  * and unfilled when not, the way the board's staffing dots are filled (D184), in their deep blue; never a
  * tick or a check box. A button says it with aria-pressed; a mark only shown, with day-mark_filled. The
- * usual-rooms board's and Setup's open days are the same marks, in a row (day-marks).
+ * usual-rooms board's and Setup's open days are the same marks, in a row (day-marks). Every mark is one size,
+ * from one token (--kv-day-mark, SHOW-764), its day's name centred, so "Fri" is as wide as "Wed"; a board
+ * card's small marks (kvellUsualRooms) share the card's width equally instead.
  */
 .day-mark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: var(--kv-control);
+    width: var(--kv-day-mark);
     min-height: var(--kv-control);
     box-sizing: border-box;
-    padding: 0 var(--kv-space-1);
+    padding: 0;
     border: 1px solid var(--kv-blue-deep);
     border-radius: var(--kv-radius-small);
     background: var(--kv-white);
@@ -810,8 +822,8 @@ button.day-mark[aria-pressed='true']:hover {
 
 /*
  * On a phone (below 600px, D94, SHOW-71) a day mark a thumb presses is at least 44px tall (WCAG 2.5.5),
- * as wide as its day's name, so a week of them stays on one row at 375px; wider, it keeps the board's and
- * Setup's size. A mark only shown (a board card's) is left alone.
+ * still the one width (SHOW-764), so a week of them stays on one row at 375px; wider, it keeps the board's
+ * and Setup's size. A mark only shown (a board card's) is left alone.
  */
 @media (max-width: 599.98px) {
     button.day-mark {
@@ -1412,11 +1424,19 @@ button.day-mark[aria-pressed='true']:hover {
     flex-wrap: wrap;
     gap: var(--kv-space-2) var(--kv-space-4);
 }
-/* Two fields side by side, their boxes in line even when one has a hint under it. */
+/*
+ * Two fields side by side, their boxes in line even when one has a hint under it (SHOW-765): two columns of
+ * one width (--kv-pair-col), the house gap (--kv-gap-fields) between, so every pair's second field starts at the
+ * same place, never half the form across, and a hint or an error wraps inside its column rather than move the
+ * second; each box fills its column (a time's too). Narrower, the two share the room.
+ */
+/* A time's box (kvellTimeField, var(--kv-time-box, 9rem)) inherits this through its shadow: the column's width. */
 .kv-pair {
+    --kv-time-box: none;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--kv-space-3);
+    grid-template-columns: repeat(2, minmax(0, var(--kv-pair-col)));
+    justify-content: start;
+    gap: var(--kv-gap-fields);
     align-items: start;
 }
 /*

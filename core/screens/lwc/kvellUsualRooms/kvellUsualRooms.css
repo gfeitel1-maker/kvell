@@ -252,7 +252,8 @@ button.column-head:hover {
 
 /*
  * A day mark (D215, ROOMS-717): the shared one (kvellStyles: day-mark, day-mark_filled, day-marks), filled
- * when its day is chosen or covered. Here only the board's own size: a card's marks are small and share its width.
+ * when its day is chosen or covered. Here only the board's own size: a card's marks are small and share its width
+ * equally, so they take no width of their own (not the shared one, --kv-day-mark, SHOW-764), or every card would widen.
  * A filled day mark stays filled under the pointer, so its white words stay readable.
  */
 button.day-mark_filled:hover {
@@ -261,6 +262,7 @@ button.day-mark_filled:hover {
 
 .day-mark_small {
     flex: 1 1 0;
+    width: auto;
     min-width: 0;
     min-height: var(--kv-target);
     border-radius: var(--kv-radius-mark);

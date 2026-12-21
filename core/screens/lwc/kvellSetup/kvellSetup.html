@@ -79,8 +79,11 @@
                         <input id="center-name" class="kv-input" data-field="name" aria-required="true" value={centerDraft.name} aria-invalid={invalid.name} aria-describedby={described.name} oninput={typeCenter} onchange={finishCenter} />
                         <span lwc:if={errors.name} id="name-error" class="kv-error">{errors.name}</span>
                     </div>
-                    <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishCenter}></c-kvell-time-field>
-                    <c-kvell-time-field data-field="closeTime" label="Closes at (required)" required value={centerDraft.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishCenter}></c-kvell-time-field>
+                    <!-- SHOW-765: opening and closing side by side as the house pair, the house gap between them. -->
+                    <div class="kv-pair wide">
+                        <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishCenter}></c-kvell-time-field>
+                        <c-kvell-time-field data-field="closeTime" label="Closes at (required)" required value={centerDraft.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishCenter}></c-kvell-time-field>
+                    </div>
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>

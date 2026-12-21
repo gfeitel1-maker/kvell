@@ -72,7 +72,7 @@
 .fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
-    gap: var(--kv-space-4);
+    gap: var(--kv-space-4) var(--kv-gap-fields);
 }
 
 .wide {
