@@ -429,7 +429,29 @@ ticket and pull request:
    the employee number (T3).
 
 Waiting for a decision, not started: the three differences between record keepers in
-`door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
+`door-contract.md`, and an employee number column in the spreadsheet import (new function, T3). Both
+were decided on 2026-12-20; see "Resumed 2026-12-21" below.
+
+## Resumed 2026-12-21
+
+A new coordinating session checked main `cc883c54` against the list above. None of items 1 to 5 has
+started. Since the pause (`40fdd085`, #279), `core/engine/rules` changed only in `cases/README.md`; the
+record keepers changed in #292 (the clock rounded to whole seconds), which touches none of the items.
+The decisions made on 2026-12-20 replace the "waiting" paragraph above:
+
+6. The three differences between record keepers in `door-contract.md` (D232 to D234): each now matches
+   Salesforce. The Windows program and the cloud refuse removing a teacher or a room and give a support
+   code with plain words for what went wrong; the Windows program refuses what Salesforce refuses (a
+   cover ending before it starts, a ratio of 0, a time off the 5-minute marks), as the cloud already does.
+7. In place of the import column (D235): one ID number per teacher, made by Kvell when the teacher is
+   added and never reused, or typed by the admin (kept unique). It tells people with the same name apart
+   and is what the hours download carries, replacing T3's optional typed number. The spec and protocol
+   change first.
+
+The order: the rules engine (items 1 to 4 above) one pull request at a time, since each touches
+`core/engine/rules`; the record keepers beside it: the case format (item 5's first part), then 6, then
+7. Item 5's second part, the twin run, learns the ID number as part of 7 rather than T3's typed number
+first. Each gets its own ticket below when it starts (T12 on).
 
 ### T12. The audit's step 0: the same answers, less work
 
