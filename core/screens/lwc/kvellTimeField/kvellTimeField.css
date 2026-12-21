@@ -2,7 +2,8 @@
 
 /*
  * Kvell's one time field (U5): the shared label over the shared box, with its hint and error under
- * it. A time is short, so the box needs no more than about 9rem, whatever column it sits in.
+ * it. A time is short, so the box needs no more than about 9rem (--kv-time-box), whatever column it sits in;
+ * in a pair (kv-pair) it fills the pair's column, as the box beside it does (SHOW-765).
  */
 :host {
     display: block;
@@ -10,6 +11,6 @@
 }
 
 .time {
-    max-width: var(--kv-field-short);
+    max-width: var(--kv-time-box, var(--kv-field-short));
     font-variant-numeric: tabular-nums;
 }

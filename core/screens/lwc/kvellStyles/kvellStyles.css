@@ -75,6 +75,12 @@
     --kv-field: 14rem;
     --kv-column: 12.5rem;
     --kv-field-short: 9rem;
+    /*
+     * A pair's one column (SHOW-765): the widest a pair holds whole in a wide font (a date with its year and
+     * calendar button, "Wed, Sep 30, 2027"; a list's "Choose an age group"), so every pair's second field
+     * starts at the same place, and an error under the first never moves it.
+     */
+    --kv-pair-col: 12rem;
     --kv-list-height: 240px;
     --kv-popover-height: 360px;
     --kv-message-height: 12rem;
@@ -1419,13 +1425,16 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-2) var(--kv-space-4);
 }
 /*
- * Two fields side by side, their boxes in line even when one has a hint under it (SHOW-765): each column as
- * wide as its field (a time's 9rem, a date's 14rem, never more than a date's), so the second starts the house
- * gap (--kv-gap-fields) after the first, never half the form across; narrower, the two share the room.
+ * Two fields side by side, their boxes in line even when one has a hint under it (SHOW-765): two columns of
+ * one width (--kv-pair-col), the house gap (--kv-gap-fields) between, so every pair's second field starts at the
+ * same place, never half the form across, and a hint or an error wraps inside its column rather than move the
+ * second; each box fills its column (a time's too). Narrower, the two share the room.
  */
+/* A time's box (kvellTimeField, var(--kv-time-box, 9rem)) inherits this through its shadow: the column's width. */
 .kv-pair {
+    --kv-time-box: none;
     display: grid;
-    grid-template-columns: repeat(2, fit-content(var(--kv-field)));
+    grid-template-columns: repeat(2, minmax(0, var(--kv-pair-col)));
     justify-content: start;
     gap: var(--kv-gap-fields);
     align-items: start;

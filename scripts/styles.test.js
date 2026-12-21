@@ -830,7 +830,11 @@ describe('SHOW-764 SHOW-765 one size for a day mark, one gap between fields side
     });
     test('SHOW-765 the pair and Setup\'s grid of fields put --kv-gap-fields between fields side by side, and Setup\'s times are a pair', () => {
         expect(shared).toMatch(/\n {4}--kv-gap-fields: var\(--kv-space-\d\);/);
-        expect(rule('.kv-pair')).toMatch(/grid-template-columns: repeat\(2, fit-content\(var\(--kv-field\)\)\);[\s\S]*justify-content: start;[\s\S]*gap: var\(--kv-gap-fields\);/);
+        expect(shared).toMatch(/\n {4}--kv-pair-col: [\d.]+rem;/);
+        expect(rule('.kv-pair')).toMatch(/--kv-time-box: none;[\s\S]*grid-template-columns: repeat\(2, minmax\(0, var\(--kv-pair-col\)\)\);[\s\S]*justify-content: start;[\s\S]*gap: var\(--kv-gap-fields\);/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellTimeField', 'kvellTimeField.css'), 'utf8')).toMatch(/\.time \{[^}]*max-width: var\(--kv-time-box, var\(--kv-field-short\)\);/);
+        // The one pair that follows its form's columns instead: a teacher's block's Start and End (subgrid).
+        expect(fs.readFileSync(path.join(lwc, 'kvellTeacherCard', 'kvellTeacherCard.css'), 'utf8')).toMatch(/\.block-times \{[^}]*grid-template-columns: subgrid;/);
         expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.css'), 'utf8')).toMatch(/\.fields \{[^}]*gap: var\(--kv-space-4\) var\(--kv-gap-fields\);/);
         for (const c of ['kvellSetup', 'kvellFirstSetup']) {
             expect([c, /<div class="kv-pair[^"]*">\s*(<!--[^>]*-->\s*)?<c-kvell-time-field[^>]*data-field="openTime"[^>]*><\/c-kvell-time-field>\s*<c-kvell-time-field[^>]*data-field="closeTime"/.test(html(c))]).toEqual([c, true]);

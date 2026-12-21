@@ -245,7 +245,7 @@ The hatch only ever means under. Every mark also carries words: a visible count 
 | `kv-check` | the `<label>` around a checkbox or radio and its words | inline-flex, 8px gap, sm. The input itself gets `kv-focus`. |
 | `kv-error` | a `<span>` under the control, given an `id` | the error. Point `aria-describedby` at it and set `aria-invalid` on the control. Empty, it takes no room. |
 | `kv-fieldset` | a `<fieldset>` of checkboxes or radios | no frame, a grid with an 8px gap; its `<legend>` (no class) is a bold sm label inside the group; a `<p>` hint in it has no margins. Add `kv-box` after it for a framed group (Time off's "What it asks for"). |
-| `kv-pair` | a `<div>` around two fields | side by side, each as wide as its field (at most `--kv-field`), `--kv-gap-fields` (12px, the one gap between fields side by side, Setup's grid of fields too) apart, tops in line; narrower, the two share the room (SHOW-765) |
+| `kv-pair` | a `<div>` around two fields | side by side in two `--kv-pair-col` (12rem) columns, every box filling its column (a time's too, through `--kv-time-box`), `--kv-gap-fields` (12px, the one gap between fields side by side, Setup's grid of fields too) apart, tops in line; an error wraps in its column; narrower, the two share the room (SHOW-765) |
 | `kv-actions` | the action row | flex, wrap, 8px gap, centred: the main button first (Try again, after a refusal), then Cancel, then "Not saved yet" |
 
 ```html
