@@ -569,12 +569,12 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(sheet).toMatch(/\.rooms > li \{\s*display: grid;\s*min-width: 0;/);
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\.kv-row-what \{[^}]*min-width: 0;/);
         expect(sheet).not.toMatch(/max-width: 1180px/);
-        // D286: on a phone the days stay one compact strip across the card, the rooms right under it (never stacked one a row).
-        expect(sheet).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*\.days \{\s*grid-auto-flow: row;/);
-        expect(sheet).toMatch(/\.days \{\s*grid-auto-flow: row;\s*grid-template-columns: repeat\(auto-fit, minmax\(/);
-        // The strip says "3 short" on a phone (the full words stay for a screen reader), and the week's card stays whole on paper.
+        // D286: the days stay one compact strip across the card, the rooms right under it (never stacked one a row), wrapping whole to a second row when there are too many for the width.
+        expect(sheet).toMatch(/\.days \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(/);
+        expect(sheet).not.toMatch(/grid-auto-flow/);
+        // A day too narrow for its words says "3 short" (the full words stay for a screen reader), by its own width, not the phone's (SHOW-783); the week's card stays whole on paper.
         expect(sheet).toMatch(/\.fact-short \{\s*display: none;/);
-        expect(sheet).toMatch(/\.fact-twice > \.fact-full \{\s*display: none;/);
+        expect(sheet).toMatch(/@container \(max-width: 8rem\) \{[\s\S]*\.fact-twice > \.fact-full \{\s*display: none;/);
         expect(sheet).toMatch(/@media print \{[\s\S]*\.week \{\s*break-inside: avoid;/);
         // The plan's hidden legend is held inside its group, so a phone never scrolls sideways (SHOW-71).
         expect(sheet).toMatch(/\.plan-which \{\s*position: relative;/);

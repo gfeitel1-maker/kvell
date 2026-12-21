@@ -599,9 +599,11 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     test('only the house widths break the layout: 1179.98px, 900px, 720px (721px above) and the phone, 599.98px (D94)', () => {
         const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)', '(max-width: 599.98px)'];
         for (const file of cssFiles.filter((f) => !PENDING.breakpoints.includes(path.basename(f)))) {
-            const widths = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
+            // A container query measures a box's own width, not the window's: the one allowed is a day of This week (below).
+            const widths = [...strip(fs.readFileSync(file, 'utf8')).replace(/@container[^{]*/g, '').matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
             expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
         }
+        expect(cssFiles.filter((f) => /@container/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual(['kvellHome.css']);
     });
 
     test('every control has the keyboard ring, and every animation stops under reduced motion', () => {
@@ -1061,5 +1063,29 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         expect(home).toMatch(/\.home \{[^}]*gap: var\(--kv-space-5\);/);
         expect(home).toMatch(/\.tiles \{[^}]*gap: var\(--kv-space-4\);/);
         expect(home).toMatch(/\.week \{[^}]*gap: var\(--kv-space-3\);/);
+    });
+});
+
+describe('SHOW-783 a day of This week never cuts off its words, at any width (SHOW-637, SHOW-641, D277)', () => {
+    const home = fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rulesFor = (css, pattern) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => pattern.test(m[1])).map((m) => m[2]);
+
+    test('SHOW-783 no style of a day, its name or its words clips, hides overflow, ellipsizes or forbids wrapping, in This week or Coverage\'s Week', () => {
+        for (const file of ['kvellHome', 'kvellCalendar']) {
+            const css = fs.readFileSync(path.join(lwc, file, `${file}.css`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            for (const body of rulesFor(css, /(^|[\s,>])\.(day|day-head|day-name|day-fact|day-room|day-slot)\b/)) {
+                expect([file, body, /overflow(-x)?:\s*(hidden|clip)|text-overflow|white-space:\s*nowrap/.test(body)]).toEqual([file, body, file === 'kvellCalendar' && /white-space:\s*nowrap/.test(body) && !/overflow|text-overflow/.test(body)]);
+            }
+        }
+    });
+
+    test('SHOW-783 each day measures its own room: a container, so the short form follows the cell\'s width, never the window\'s', () => {
+        expect(rulesFor(home, /^\s*\.day-slot\s*$/).join(' ')).toMatch(/container-type: inline-size;/);
+        // Below 8rem across the day says "3 short" and shrinks, and its full words stay for a screen reader (hidden, not removed, on a phone and a tablet alike).
+        expect(home).toMatch(/@container \(max-width: 8rem\) \{[\s\S]*\.fact-twice > \.fact-full \{\s*display: none;[\s\S]*\.fact-twice > \.fact-short \{\s*display: inline;/);
+        expect(home).not.toMatch(/@media[^{]*\{[^@]*\.fact-twice/);
+        // The days wrap to a second row whole rather than shrink past a word's width (six or seven days, a narrow window).
+        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).toMatch(/grid-template-columns: repeat\(auto-fit, minmax\(calc\(2 \* var\(--kv-space-5\)\), 1fr\)\);/);
+        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).not.toMatch(/grid-auto-flow: column/);
     });
 });
