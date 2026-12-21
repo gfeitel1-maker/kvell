@@ -125,7 +125,7 @@ describe('SETUP-72 removing a repeat on one day asks: that day only, or every da
         await click(el, '[data-remove="s-fri"]');
         await click(el, '[data-confirm="s-fri"]');
         await answer(el, center([{ ...FRIDAYS, skippedDates: ['2026-12-18', '2026-12-25'] }]), false);
-        expect(text(el, '.kv-status')).toBe("Friday early close wasn't removed from Fri, Jan 8: Salesforce didn't confirm it.");
+        expect(text(el, '.kv-status')).toBe("Friday early close wasn't removed from Fri, Jan 8: Kvell couldn't confirm it.");
         // Every day: the whole special day goes.
         await click(el, '[data-remove="s-fri"]');
         await click(el, '[data-confirm-all="s-fri"]');

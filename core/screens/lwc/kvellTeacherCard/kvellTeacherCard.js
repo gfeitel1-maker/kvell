@@ -18,7 +18,7 @@ import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
-import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
+import { BUILT_CHANNELS, channelName, wayLabel } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
@@ -1997,18 +1997,15 @@ function channelView(draft, center, words) {
     // includes finds only a channel the center has set up, so then it has a default (the casts).
     const fallback = set.includes(/** @type {string} */ (center?.defaultChannel)) ? /** @type {string} */ (/** @type {Center} */ (center).defaultChannel) : 'copy';
     const chosen = draft.preferredChannel ?? '';
-    // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. A teacher's own is
-    // named too on Salesforce, where it is a restricted list (Salesforce Email, Outlook, Vonage, Teams,
-    // Copy, read by kvellRecords). The memory door (Windows, Cloudflare) stores any value, kept to the
-    // list only by Kvell's own paths, so there one may not be: it shows as it is. Only the list's own
-    // names are looked up, so one like `constructor` shows as it is too (TEACH-25, follow-up 42) (the cast).
-    /** @type {(c: string) => string} */
-    const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
+    // Every channel is named by the shared piece (channelName, MSG-800). A teacher's own may be a value
+    // outside the list where the records keep any value, kept to it only by Kvell's own paths: it shows as
+    // it is, as one like `constructor` does too (TEACH-25, follow-up 42).
     const channels = [
-        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${nameOf(fallback)})`, selected: !chosen },
-        ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
+        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${channelName(fallback)})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: channelName(c), selected: chosen === c }))
     ];
-    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
+    // One kept that Kvell can't send by here says so in the shared words (MSG-800); one the center hasn't set up, so.
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: wayLabel(chosen) !== channelName(chosen) ? wayLabel(chosen) : `${channelName(chosen)} (not set up)`, selected: true });
     // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
     // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
     const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';

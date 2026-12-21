@@ -397,7 +397,7 @@ export default class KvellSchoolYear extends LightningElement {
             // An editor's saves carry the about its finish gave (finishProgram, finishPlacing).
             const about = /** @type {EditorAbout | null} */ (aboutFor(st?.saves, value));
             if (!about) continue;
-            const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Kvell couldn't confirm it" } : value;
             // Refused (perhaps over someone else's change): fields not typed take what the records hold now (D93).
             const out = answer(st, confirmed, this.storedFor(which, st.ed.draft, records));
             this[which] = out.st;
@@ -415,7 +415,7 @@ export default class KvellSchoolYear extends LightningElement {
             // A special day's save (away.specialDay) has a special day's draft.
             const confirmed = away.specialDay
                 ? confirmSpecial(/** @type {SpecialSent} */ (away), value, records)
-                : value.ok && away.matches && !away.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+                : value.ok && away.matches && !away.matches(records) ? { ...value, ok: false, error: "Kvell couldn't confirm it" } : value;
             const out = hearAway(this.session, confirmed);
             this.session = out.session;
             // A closed editor's save was sent by its finish with its draft and baseline, so what is kept has both.
@@ -437,7 +437,7 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
-        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Salesforce didn't confirm it");
+        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Kvell couldn't confirm it");
     }
 
     /**

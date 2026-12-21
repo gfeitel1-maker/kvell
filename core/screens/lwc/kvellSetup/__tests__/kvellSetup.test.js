@@ -1068,7 +1068,7 @@ describe('setup after the round 2 review', () => {
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: var\(--kv-field-wide\);/);
     });
 
-    test('SETUP-12 SHOW-762 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
+    test('SETUP-12 SHOW-762 MSG-800 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not available now', async () => {
         const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
@@ -1077,9 +1077,9 @@ describe('setup after the round 2 review', () => {
         expect(boxes().map((b) => [b.dataset.channel, b.checked, b.disabled])).toEqual([
             ['email', true, false], ['copy', false, false], ['outlook', false, true], ['vonage', false, true], ['teams', false, true]
         ]);
-        // SHOW-762: the ways on one row of choices, one hint under them saying which aren't set up yet.
+        // SHOW-762: the ways on one row of choices, one hint under them saying which aren't available now (MSG-800).
         expect([boxes()[0].closest('.kv-choices') === boxes()[4].closest('.kv-choices'), $(el, '#channels-hint, [id^="channels-hint"]').textContent])
-            .toEqual([true, "Email is sent through Salesforce, which has a daily limit. With Copy, you copy the text and send it yourself. Outlook, Vonage and Microsoft Teams aren't set up yet."]);
+            .toEqual([true, "Email is sent through Salesforce, which has a daily limit. With Copy, you copy the text and send it yourself. Outlook, Vonage and Microsoft Teams aren't available now."]);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email', draftsOff: false, tellRoom: false } }]);

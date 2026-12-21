@@ -140,9 +140,9 @@
                         </template>
                     </fieldset>
                     <div class="kv-field wide">
-                        <label for="center-kvellEmail">Kvell's email address</label>
+                        <label for="center-kvellEmail">{kvellEmailLabel}</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in salesforce/skills/deploy-to-org, never on this screen). -->
-                        <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} placeholder="Not set up yet." aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />
+                        <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} placeholder="Not set up yet." disabled={kvellEmailOff} aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />
                         <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>

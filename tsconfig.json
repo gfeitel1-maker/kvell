@@ -136,6 +136,9 @@
             "c/kvellOverview": [
                 "./core/screens/lwc/kvellOverview/kvellOverview.js"
             ],
+            "c/kvellPart": [
+                "./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js"
+            ],
             "c/kvellPayrollHours": [
                 "./core/screens/lwc/kvellPayrollHours/kvellPayrollHours.js"
             ],
@@ -291,6 +294,7 @@
         "core/screens/lwc/kvellDates/kvellDates.js",
         "core/screens/lwc/kvellMessageWording/kvellMessageWording.js",
         "core/screens/lwc/kvellMessages/kvellMessages.js",
+        "salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js",
         "core/screens/lwc/kvellDailyView/kvellDailyView.js",
         "core/screens/lwc/kvellNav/kvellNav.js",
         "core/screens/lwc/kvellKept/kvellKept.js",

@@ -18,4 +18,4 @@ const swap = {
     }
 };
 
-export default screens('core/preview/app.js', 'cloudflare/trial/public/app.js', { first: [swap] });
+export default screens('core/preview/app.js', 'cloudflare/trial/public/app.js', { first: [swap], part: 'core/preview/part.js' });

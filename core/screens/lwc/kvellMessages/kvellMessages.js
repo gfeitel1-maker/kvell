@@ -8,6 +8,7 @@ import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate, addDays, toMinutes, toTime } from 'c/kvellDateTime';
 import { lengthOf, clip } from 'c/kvellFieldErrors';
 import { datesText, timesText } from 'c/kvellAcceptPlan';
+import { PART } from 'c/kvellPart';
 /** @import { Records, Id, DateText, TimeText, Teacher, Center, UsualBlock, MessageTemplate, Meeting } from 'kvell/types' */
 /** @import { Change, Fields } from 'c/kvellChangeWords' */
 /** @import { CenterWords } from 'c/kvellWords' */
@@ -41,11 +42,99 @@ import { datesText, timesText } from 'c/kvellAcceptPlan';
  * comes from the plan, which holds none.
  */
 
-/** The channels Kvell can send by today; the others are listed in Setup as not set up yet (D29). */
-export const BUILT_CHANNELS = Object.freeze(['email', 'copy']);
 /** Every channel a center may have, in the order Setup lists them (wiki/technical/integrations.md). */
 export const ALL_CHANNELS = Object.freeze(['email', 'copy', 'outlook', 'vonage', 'teams']);
 export const CHANNEL_NAMES = Object.freeze({ email: 'Email', copy: 'Copy', outlook: 'Outlook', vonage: 'Vonage', teams: 'Microsoft Teams' });
+
+// ---------- the ways to send available here (D276, D277; MSG-800 to MSG-802) ----------
+// One shared piece: which ways Kvell can send by is the part's own fact (c/kvellPart, SHOW-800), and every
+// screen that offers or names a way to send takes it, its name and the words for one not available, from here.
+
+/** The channels Kvell can send by here, in Setup's order: the part's own (D276); every other is not available now. */
+export const BUILT_CHANNELS = Object.freeze(ALL_CHANNELS.filter((c) => PART.channels.includes(c)));
+/** How a way not available here is said, everywhere (D276). */
+export const NOT_AVAILABLE = 'not available now';
+/** Whether Kvell takes email in here: forwarded and emailed time-off requests, at its own address (D276, MSG-803). */
+export const EMAIL_IN = PART.emailIn === true;
+
+/**
+ * MSG-800, MSG-803: a thing Kvell can't do here, said in one sentence: "Forwarding time-off emails to Kvell isn't available now."
+ * @param {string} what
+ * @param {boolean} [many] said of several
+ * @returns {string}
+ */
+export function notAvailableNow(what, many = false) {
+    return `${what} ${many ? "aren't" : "isn't"} available now.`;
+}
+
+/**
+ * MSG-800, MSG-803: a thing's name, marked when Kvell can't do it here: "Kvell's email address (not available now)".
+ * @param {string} name
+ * @returns {string}
+ */
+export function markedNotAvailable(name) {
+    return `${name} (${NOT_AVAILABLE})`;
+}
+
+/**
+ * Whether Kvell can send by this channel here (D276).
+ * @param {string | null | undefined} channel
+ * @returns {boolean}
+ */
+export function canSendBy(channel) {
+    return BUILT_CHANNELS.includes(/** @type {string} */ (channel));
+}
+
+/**
+ * A channel's name; one not in the list (the memory door keeps any value) as it is (TEACH-25).
+ * @param {string} channel
+ * @returns {string}
+ */
+export function channelName(channel) {
+    return Object.hasOwn(CHANNEL_NAMES, channel) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[channel] : channel;
+}
+
+/**
+ * MSG-800: a channel's name where it is offered, marked when Kvell can't send by it here: "Email (not available now)".
+ * @param {string} channel
+ * @returns {string}
+ */
+export function wayLabel(channel) {
+    return canSendBy(channel) || !Object.hasOwn(CHANNEL_NAMES, channel) ? channelName(channel) : markedNotAvailable(channelName(channel));
+}
+
+/**
+ * MSG-800: one line naming the ways Kvell can't send by here: "Outlook, Vonage and Microsoft Teams aren't available now."
+ * @param {readonly string[]} [channels] those to say (all not available here, by default)
+ * @returns {string}
+ */
+export function notAvailableLine(channels = ALL_CHANNELS.filter((c) => !canSendBy(c))) {
+    const names = channels.map(channelName);
+    if (!names.length) return '';
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    return notAvailableNow(list, names.length > 1);
+}
+
+/**
+ * MSG-801: the channel a message is shown and sent by here: its own when Kvell can send by it, otherwise
+ * Copy. A message kept by a way not available here (made before, or on another part) is shown as Copy and
+ * said so (wayNote); its record keeps its channel until the admin sends it as Copy.
+ * @param {{ channel?: string | null }} msg
+ * @returns {string}
+ */
+export function shownChannel(msg) {
+    return canSendBy(msg.channel) ? /** @type {string} */ (msg.channel) : 'copy';
+}
+
+/**
+ * MSG-801: what says a message is shown as Copy because its own way isn't available here, or it has none; '' otherwise.
+ * @param {{ channel?: string | null }} msg
+ * @returns {string}
+ */
+export function wayNote(msg) {
+    if (!msg.channel) return 'It had no way to send set, so it goes by Copy.';
+    return shownChannel(msg) !== msg.channel ? `It was set to go by ${channelName(msg.channel)}, which isn't available now, so it goes by Copy.` : '';
+}
 
 /** How many days ahead a usual-schedule change is told, from today (MSG-3). */
 export const USUAL_DAYS = 7;
@@ -1146,6 +1235,7 @@ function times(s) {
 export function emailProblem(msg, teacher, center, words) {
     if (msg.channel !== 'email') return '';
     const name = (teacher?.name ?? '').trim() || `This ${word('teacher', words)}`;
+    if (!canSendBy('email')) return notAvailableLine(['email']);
     if (!(center?.channels ?? []).includes('email')) return "Email isn't set up yet. You can turn it on in Setup.";
     if (!teacher?.email?.trim()) return `${name} has no email address.`;
     return '';

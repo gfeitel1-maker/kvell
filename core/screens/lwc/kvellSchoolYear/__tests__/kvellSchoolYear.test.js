@@ -1529,7 +1529,7 @@ describe('D158 the school\'s calendar imported again', () => {
         next.center.specialDays.push(...change.changes.filter((c) => c.kind === 'specialDay' && c.type === 'saveRecord').map((c, i) => ({ ...c.record, id: `m${i}` })));
         next.calendarEvents = eventsAfter(after.calendarEvents, change, 'cf');
         await answer(el, after); // the records as they were: not done
-        expect(text(el, '.kv-status')).toBe("Not every change was applied: Salesforce didn't confirm it.");
+        expect(text(el, '.kv-status')).toBe("Not every change was applied: Kvell couldn't confirm it.");
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
         await answer(el, next);
