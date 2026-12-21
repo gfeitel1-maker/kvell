@@ -8,7 +8,8 @@
 import { LightningElement, api } from 'lwc';
 import { openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
-import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
+import { ALL_CHANNELS, BUILT_CHANNELS, channelName, notAvailableLine, wayLabel } from 'c/kvellMessages';
+import { PART } from 'c/kvellPart';
 import { timeProblem } from 'c/kvellCalendarRules';
 import { isDate, checkTimes } from 'c/kvellDateTime';
 import { PAY_PERIOD_NAMES, payPeriodOf } from 'c/kvellHours';
@@ -416,7 +417,7 @@ export default class KvellSetup extends LightningElement {
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
             // A section's save carries its check's matches (finishSection) (the cast).
-            const confirmed = value.ok && !/** @type {{ matches(data: Records): boolean }} */ (about).matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const confirmed = value.ok && !/** @type {{ matches(data: Records): boolean }} */ (about).matches(records) ? { ...value, ok: false, error: "Kvell couldn't confirm it" } : value;
             const stored = storedOf(key, records);
             // Refused (perhaps over someone else's change): the fields not typed take what the records
             // hold now, so Try again never writes back old values (D93).
@@ -1648,18 +1649,12 @@ export default class KvellSetup extends LightningElement {
         return `You review every ${word('message', this.words)} before it's sent.`;
     }
 
-    /** Each channel: Email and Copy can be chosen; Outlook, Vonage and Teams are listed as not set up yet (integrations). */
+    /** Each channel: those Kvell can send by here can be chosen; the others are listed, not available now (MSG-800, D276). */
     get channelRows() {
         const on = new Set(this.channelsDraft.channels);
         return ALL_CHANNELS.map((key) => {
             const built = BUILT_CHANNELS.includes(key);
-            return {
-                key,
-                // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
-                label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[key],
-                checked: built && on.has(key),
-                disabled: !built
-            };
+            return { key, label: wayLabel(key), checked: built && on.has(key), disabled: !built };
         });
     }
 
@@ -1667,14 +1662,12 @@ export default class KvellSetup extends LightningElement {
      * D227 (SHOW-762): what each way means, said once under the row of ways, as a group's hint is (kv-fieldset).
      */
     get channelsHint() {
-        // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
-        const names = /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES);
-        const later = ALL_CHANNELS.filter((c) => !BUILT_CHANNELS.includes(c)).map((c) => names[c]);
-        const notYet = later.length > 1 ? `${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}` : later[0];
         return [
-            BUILT_CHANNELS.includes('email') ? `${names['email']} is sent through Salesforce, which has a daily limit.` : '',
-            BUILT_CHANNELS.includes('copy') ? `With ${names['copy']}, you copy the text and send it yourself.` : '',
-            notYet ? `${notYet} ${later.length > 1 ? "aren't" : "isn't"} set up yet.` : ''
+            // How Email goes is the part's own fact (SHOW-800).
+            BUILT_CHANNELS.includes('email') ? PART.emailHow : '',
+            BUILT_CHANNELS.includes('copy') ? `With ${channelName('copy')}, you copy the text and send it yourself.` : '',
+            // MSG-800: the ways not available here, in the shared words.
+            notAvailableLine()
         ].filter(Boolean).join(' ');
     }
 
@@ -1685,8 +1678,9 @@ export default class KvellSetup extends LightningElement {
     get defaultChannelChoices() {
         const on = BUILT_CHANNELS.filter((c) => this.channelsDraft.channels.includes(c));
         const at = this.channelsDraft.defaultChannel;
-        // Every one of BUILT_CHANNELS is named in CHANNEL_NAMES (the cast).
-        const choices = on.map((c) => ({ value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c], selected: c === at }));
+        const choices = on.map((c) => ({ value: c, label: channelName(c), selected: c === at }));
+        // MSG-801: a usual way kept from before that Kvell can't send by here is shown as it is, marked, never quietly changed.
+        if (at && !BUILT_CHANNELS.includes(at) && this.channelsDraft.channels.includes(at)) choices.push({ value: at, label: wayLabel(at), selected: true });
         if (!choices.some((c) => c.selected)) choices.unshift({ value: '', label: on.length ? 'Choose one' : 'Choose a way above first', selected: true });
         return choices;
     }

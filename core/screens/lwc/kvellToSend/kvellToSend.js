@@ -5,7 +5,7 @@
 /** @import { Editor, Answered, Checked } from 'c/kvellAutosave' */
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
-import { emailProblem, TEXT_MAX } from 'c/kvellMessages';
+import { canSendBy, emailProblem, notAvailableLine, shownChannel, TEXT_MAX, wayLabel, wayNote } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
 import { start, isWaiting, notSaved, heldReason, tellFrame, NOT_SAVED_YET, SAVED } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway as putTextAway, close as closeEditor, rekey, type, save as saveEditor, hear as hearSave, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
@@ -49,7 +49,7 @@ const startsItself = (why) => /^(Nothing was sent|This email couldn't be sent)/.
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {Records & { me?: Id | null }} ToSendData the records, with the signed-in admin's id (`me`, the frame's: none
  *   in the preview)
- * @typedef {{ what: 'send', ids: Id[], next: Id | null } | { what: 'save' | 'discard', id?: Id, channel?: string }} Action
+ * @typedef {{ what: 'send' | 'asCopy', ids: Id[], next: Id | null } | { what: 'save' | 'discard', id?: Id, channel?: string }} Action
  *   a decision sent: Send (with the next draft to open), a saved choice (a channel, a text, Keep mine), or Don't send
  * @typedef {{ id: Id, ids: Id[], said: string, next: Id | null }} SendAfter a Send waiting for its message's own text to save
  * @typedef {Answered & { id: Id, again?: boolean }} TextAnswer a text's save answered, sent by finishText with its message's id
@@ -223,7 +223,7 @@ export default class KvellToSend extends LightningElement {
         const p = done.settled;
         // Settled only by an answer to its token, so there is one (the casts).
         if (!/** @type {Answer} */ (value).ok) {
-            const why = (typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim() : '') || 'Salesforce said no.';
+            const why = (typeof /** @type {Answer} */ (value).error === 'string' ? /** @type {string} */ (/** @type {Answer} */ (value).error).trim() : '') || 'it was refused.';
             // Whether it went can't be told (the call failed on its own): said in the host's words,
             // never as "Nothing was sent", and nothing is sent again by itself (MSG-42, SHOW-134).
             if (outcomeUnknown(why)) this.fail(why);
@@ -232,6 +232,11 @@ export default class KvellToSend extends LightningElement {
         }
         if (p.what === 'save') {
             this.status = SAVED;
+            return;
+        }
+        if (p.what === 'asCopy') {
+            // Saved as Copy (MSG-801): now marked sent, as the admin asked (the casts: it carries the ids).
+            this.send(/** @type {Id[]} */ (p.ids), this.status, /** @type {Id | null} */ (p.next ?? null), true);
             return;
         }
         if (p.what === 'discard') {
@@ -380,6 +385,9 @@ export default class KvellToSend extends LightningElement {
      */
     route(m) {
         const teacher = this.teacherOf(m);
+        // MSG-801: one kept by a way Kvell can't send by here is shown as Copy, and said so.
+        const kept = wayNote(m);
+        if (kept) return { line: 'Copy it and send it yourself', canEmail: false, problem: kept };
         const problem = emailProblem(m, teacher, this.source?.center, this.words);
         // No problem by email means the teacher has an email address (emailProblem) (the cast).
         if (m.channel === 'email' && !problem) return { line: `By email to ${/** @type {string} */ (/** @type {Teacher} */ (teacher).email).trim()}`, canEmail: true, problem };
@@ -534,7 +542,8 @@ export default class KvellToSend extends LightningElement {
 
     // MSG-15: Email N belongs to the Waiting tab only, as it did in its list head.
     get showSendAll() {
-        return this.hasDrafts && this.isDrafts && !this.askingAll;
+        // D276: offered only where Kvell can send by email (MSG-800).
+        return this.hasDrafts && this.isDrafts && !this.askingAll && canSendBy('email');
     }
 
     get askingAll() {
@@ -816,9 +825,14 @@ export default class KvellToSend extends LightningElement {
         const center = this.source?.center ?? {};
         const emailSetUp = (center.channels ?? []).includes('email');
         const hasEmail = Boolean(teacher?.email?.trim());
+        // MSG-800, MSG-801: Email where Kvell can't send by it is offered greyed, in the shared words; the message goes by Copy.
+        const emailHere = canSendBy('email');
+        const shown = shownChannel(m);
+        const way = this.pendingChannel ?? shown;
         const open = m.status === 'draft' || m.status === 'failed';
         const text = this.text?.ed.draft.body ?? m.body;
         const name = this.nameOf(m);
+        const wayHint = !emailHere ? wayNote(m) || notAvailableLine(['email']) : !emailSetUp ? "Email isn't set up yet." : !hasEmail ? `${name} has no email address.` : '';
         const held = heldReason(this.text);
         const aria = fieldAria(this.text?.errors, 'body');
         return {
@@ -850,24 +864,24 @@ export default class KvellToSend extends LightningElement {
             chooseHintId: open && m.changedSinceEdit ? 'choose-text-hint' : null,
             // MSG-30: with another draft after this one, Send (or Mark as sent) can open it next.
             hasNext: m.status === 'draft' && Boolean(this.nextAfter(m.id)),
-            nextLabel: m.channel === 'email' ? 'Send and open next' : 'Mark as sent and open next',
+            nextLabel: shown === 'email' ? 'Send and open next' : 'Mark as sent and open next',
             kvellText: m.kvellText,
             kvellTextOpen: String(this.kvellTextOpen),
             kvellTextClass: `kv-box text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
             kvellTextToggle: this.kvellTextOpen ? 'Show less' : 'Show Kvell\'s text',
             channels: [
                 // hasEmail says the teacher has an email address (the cast).
-                { key: 'email', label: hasEmail ? `Email to ${/** @type {string} */ (/** @type {Teacher} */ (teacher).email).trim()}` : 'Email', checked: (this.pendingChannel ?? m.channel) === 'email', disabled: !emailSetUp || !hasEmail },
-                { key: 'copy', label: 'Copy it and send it yourself', checked: (this.pendingChannel ?? m.channel) !== 'email', disabled: false }
+                { key: 'email', label: !emailHere ? wayLabel('email') : hasEmail ? `Email to ${/** @type {string} */ (/** @type {Teacher} */ (teacher).email).trim()}` : 'Email', checked: way === 'email', disabled: !emailHere || !emailSetUp || !hasEmail },
+                { key: 'copy', label: 'Copy it and send it yourself', checked: way !== 'email', disabled: false }
             ],
-            channelHint: !emailSetUp ? "Email isn't set up yet." : !hasEmail ? `${name} has no email address.` : '',
-            channelHintId: emailSetUp && hasEmail ? null : 'channel-hint',
-            showAddEmail: emailSetUp && !hasEmail,
+            channelHint: wayHint,
+            channelHintId: wayHint ? 'channel-hint' : null,
+            showAddEmail: emailHere && emailSetUp && !hasEmail,
             addEmailLabel: `Add an email address for ${name}`,
             // Said once: the ways above already say why there's no email.
-            problem: !emailSetUp || !hasEmail ? '' : route.problem,
-            isEmail: m.channel === 'email',
-            isCopy: m.channel !== 'email',
+            problem: wayHint ? '' : route.problem,
+            isEmail: shown === 'email',
+            isCopy: shown !== 'email',
             sendLabel: m.status === 'failed' ? 'Try again' : 'Send',
             sendName: `${m.status === 'failed' ? 'Try again: the' : 'Send the'} ${word('message', words)} to ${name}`,
             // Send stays usable while only this message's own text or channel save waits: the box left
@@ -974,7 +988,7 @@ export default class KvellToSend extends LightningElement {
     /** MSG-30: send this one, then open the next draft once it has gone. */
     sendAndNext() {
         // Offered only in the chosen message's panel (the cast).
-        if (/** @type {Message} */ (this.chosen).channel === 'email') this.sendChosen(true);
+        if (shownChannel(/** @type {Message} */ (this.chosen)) === 'email') this.sendChosen(true);
         else this.markChosen(true);
     }
 
@@ -1092,9 +1106,17 @@ export default class KvellToSend extends LightningElement {
      * @param {Id[]} ids
      * @param {string} said
      * @param {Id | null} [next]
+     * @param {boolean} [asCopy] already saved as Copy (MSG-801)
      */
-    send(ids, said, next = null) {
+    send(ids, said, next = null, asCopy = false) {
         if (waiting(this.actions)) return;
+        // MSG-801: one shown as Copy because its own way isn't available here is saved as Copy first, then
+        // marked sent, so the record says how it went and the part never tries the way it can't send by.
+        const kept = asCopy ? null : this.messages.find((m) => ids.includes(m.id) && shownChannel(m) !== m.channel);
+        if (kept) {
+            this.track({ type: 'saveRecord', kind: 'message', record: { id: kept.id, channel: 'copy' } }, { what: 'asCopy', ids, next }, said);
+            return;
+        }
         this.track({ type: 'sendMessages', ids }, { what: 'send', ids, next }, said);
     }
 

@@ -1,0 +1,17 @@
+/**
+ * Kvell's words for the preview and the trial site built from it (SHOW-800), given to the shared screens
+ * as `c/kvellPart` (core/preview/rollup.config.mjs, cloudflare/trial/rollup.config.mjs). Same keys as
+ * Salesforce's (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js, which says what each is).
+ */
+export const PART = Object.freeze({
+    // D276: the preview and the trial imitate Kvell where it does the most (Salesforce, the Full part): Email and
+    // Copy, a message by Email marked sent in the page (MSG-12), nothing sent.
+    channels: Object.freeze(['email', 'copy']),
+    // D228: the preview says nothing of what it is, and sends nothing (MSG-12 marks a message sent in the page).
+    emailHow: '',
+    // Never shown here: only Salesforce answers that someone opens a location another way.
+    otherAccess: 'Through other settings',
+    // Never shown here: the preview makes its own form links (FORM-30).
+    /** @param {string} center */
+    formNotOnline: (center) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`
+});

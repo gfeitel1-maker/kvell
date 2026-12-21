@@ -19,8 +19,10 @@ test('the checker finds every screen module by the name the screens import it by
         .sort();
     const paths = config.compilerOptions.paths;
     const named = Object.keys(paths).filter((k) => k.startsWith('c/'));
-    expect(named.sort()).toEqual(modules.map((n) => `c/${n}`));
+    // c/kvellPart, the words true of one part alone (SHOW-800), is Salesforce's own component; the checker reads that one.
+    expect(named.sort()).toEqual([...modules, 'kvellPart'].sort().map((n) => `c/${n}`));
     for (const n of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}.js`]]);
+    expect(paths['c/kvellPart']).toEqual(['./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js']);
     expect(paths['kvell/types']).toEqual(['./core/types/kvell.d.ts']);
 });
 

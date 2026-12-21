@@ -4,6 +4,6 @@
 import { screens } from '../core/build/screens.mjs';
 
 export default [
-    screens('cloudflare/app.js', 'cloudflare/public/app.js', { apex: 'cloudflare/apex.js' }),
-    screens('cloudflare/form.js', 'cloudflare/public/form.js', { apex: 'cloudflare/formSend.js' })
+    screens('cloudflare/app.js', 'cloudflare/public/app.js', { apex: 'cloudflare/apex.js', part: 'cloudflare/part.js' }),
+    screens('cloudflare/form.js', 'cloudflare/public/form.js', { apex: 'cloudflare/formSend.js', part: 'cloudflare/part.js' })
 ];

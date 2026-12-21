@@ -195,7 +195,7 @@ export function answerSpecial(st, value, data) {
  */
 export function confirmSpecial(about, value, data) {
     if (!value?.ok || holds(data, { ...about, record: specialDayRecord(about.draft) })) return value;
-    return { ...value, ok: false, error: "Salesforce didn't confirm it" };
+    return { ...value, ok: false, error: "Kvell couldn't confirm it" };
 }
 
 /**

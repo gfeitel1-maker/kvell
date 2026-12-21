@@ -631,7 +631,7 @@ describe('MSG-12 MSG-14 sending one, and what came of it', () => {
         await click(el, '[data-action="send"]');
         el.saved = { token: sent()[1].token, ok: false, error: '' };
         await flush();
-        expect(text($('.status'))).toBe('Nothing was sent: Salesforce said no.');
+        expect(text($('.status'))).toBe('Nothing was sent: it was refused.');
         await click(el, '[data-action="send"]');
         el.saved = { token: sent()[2].token, ok: true };
         await flush();
