@@ -2,6 +2,8 @@ const { jestConfig } = require('@salesforce/sfdx-lwc-jest/config');
 
 module.exports = {
     ...jestConfig,
+    // Style files are read without their container queries, which jsdom can't parse (scripts/jestCss.js, SHOW-783).
+    transform: { '^.+\\.(js|ts|html)$': require.resolve('@lwc/jest-transformer'), '^.+\\.css$': '<rootDir>/scripts/jestCss.js' },
     // The shared style file is a style-only component; Salesforce resolves it, Jest needs a pointer.
     moduleNameMapper: {
         ...(jestConfig.moduleNameMapper ?? {}),
