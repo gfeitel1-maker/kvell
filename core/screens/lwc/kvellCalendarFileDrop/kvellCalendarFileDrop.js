@@ -171,7 +171,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (!settled) return;
         this.saves = saves;
         if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
-        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Salesforce didn't confirm it");
+        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Kvell couldn't confirm it");
     }
 
     /** The saves sent and not yet answered: the file's days being added. */

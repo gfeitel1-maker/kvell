@@ -331,7 +331,7 @@ describe('a teacher\'s details', () => {
         expect($(el, '[id^="channel-hint"]').textContent).toBe('');
         expect(changes(saved)[0].record).toMatchObject({ id: 't-ana', preferredChannel: 'copy' });
         await choose(el, 't-dov');
-        expect([options().at(-1), shown()]).toEqual([['vonage', 'Vonage (not set up)'], 'vonage']);
+        expect([options().at(-1), shown()]).toEqual([['vonage', 'Vonage (not available now)'], 'vonage']); // MSG-800
         await type(el, '[data-field="preferredChannel"]', '');
         expect(changes(saved)[1].record).toMatchObject({ id: 't-dov', preferredChannel: null });
         const none = render(smallCenter());

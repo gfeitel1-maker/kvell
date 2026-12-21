@@ -58,7 +58,9 @@ As well as [the rules for every skill](skills/README.md#rules-for-every-section)
 3. The coverage rules carry no part's code. The screens call Salesforce by its own names
    (`@salesforce/apex/…`) and read its records in four known places (`kvellSalesforceApp`,
    `kvellTimeOffPage`, `kvellRecords`, `kvellFile`); every other part answers those same names itself
-   (`core/build/screens.mjs`, `core/door/host.js`), so the screens stay one copy for all.
+   (`core/build/screens.mjs`, `core/door/host.js`), so the screens stay one copy for all. What is true of one part
+   alone (how Email goes, which ways to send it has) comes to the screens as `c/kvellPart`, each part's own file
+   with the same keys (SHOW-800); a shared screen never names a part.
 4. Name the center's own account or org in every command. Never use a tool's default. Skills in
    `salesforce/skills/` say `kvell`, the builders' own org: use the center's alias in its place.
 5. What isn't known is written "not known yet", never guessed.

@@ -3,15 +3,15 @@
 import { LightningElement, api } from 'lwc';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { word } from 'c/kvellWords';
+import { PART } from 'c/kvellPart';
 
 /**
  * FORM-29 (D100): where the form's page isn't online yet, said in place of a link, in the center's own word (SETUP-191).
  * @param {import('c/kvellWords').CenterWords} [words]
  */
 export function noSite(words) {
-    const center = word('center', words);
-    return `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step: `
-        + `a Salesforce Site, whose terms your ${center} accepts. Whoever looks after your Kvell does it by the deploy-to-org skill, step 7, "Turn on the teacher's time-off form".`;
+    // Whose step it is, and how, is the part's own fact (SHOW-800).
+    return PART.formNotOnline(word('center', words));
 }
 /** FORM-29 (D245): the question before a new link, in plain words. */
 export const NEW_LINK_QUESTION = 'Make a new link? The old link stops working at once, and teachers who have it will need the new one.';

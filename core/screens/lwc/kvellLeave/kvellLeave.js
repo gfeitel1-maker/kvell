@@ -74,6 +74,7 @@ import {
 } from './leaveAbsences';
 import { activeOn } from 'c/kvellRules';
 import { startDay } from 'c/kvellRoundUp';
+import { EMAIL_IN } from 'c/kvellMessages';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
@@ -992,7 +993,8 @@ export default class KvellLeave extends LightningElement {
     }
 
     get kvellEmail() {
-        return this._data?.center?.kvellEmail?.trim() ?? '';
+        // MSG-803 (D276): where no email comes in, there is no address to forward to.
+        return EMAIL_IN ? this._data?.center?.kvellEmail?.trim() ?? '' : '';
     }
 
     /** LEAVE-61: under the main buttons, unless Add request (which shows it itself) is open. */
