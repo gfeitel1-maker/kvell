@@ -31,6 +31,8 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         .map(|r| Room {
             id: r.get("id"),
             active: !matches!(r.get("active"), Value::Bool(false)),
+            nap_start: Time::read(r.get_ref("napStart")),
+            nap_end: Time::read(r.get_ref("napEnd")),
             rec: r,
         })
         .collect();
@@ -58,35 +60,12 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     };
     let all_blocks: Vec<UsualBlock> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
         .into_iter()
-        .map(|rec| UsualBlock {
-            rec,
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: false,
-        })
+        .map(|rec| UsualBlock::new(Block::read(&rec), false, false))
         .chain(meeting_blocks(data)?)
         .collect();
-    let absences = on_date("absences")?;
+    let absences = on_date("absences")?.iter().map(Absence::read).collect();
     // R29: a cover names a room or a special program; inside the rules both are its place.
-    let covers = on_date("covers")?
-        .into_iter()
-        .map(|c| {
-            let program = c.get("programId").truthy();
-            Cover {
-                id: c.get("id"),
-                teacher_id: c.get("teacherId"),
-                place_id: if program {
-                    cover_place_id(&c)
-                } else {
-                    c.get("roomId")
-                },
-                program,
-                two_places: program && c.get("roomId").truthy(),
-                rec: c,
-            }
-        })
-        .collect();
+    let covers = on_date("covers")?.iter().map(Cover::read).collect();
     let overrides = on_date("overrides")?;
     let day_changes = on_date("dayChanges")?;
     let mut ctx = Ctx {
@@ -126,11 +105,9 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     };
     // R37: availability places nobody, so the blocks that place someone are kept apart.
     for (i, b) in ctx.all_blocks.iter().enumerate() {
-        if !is_availability(&b.rec) {
+        if b.kind != BlockKind::Available {
             ctx.usual_blocks.push(i);
-            ctx.blocks_by_teacher
-                .entry(&b.rec.get("teacherId"), Vec::new)
-                .push(i);
+            ctx.blocks_by_teacher.entry(&b.teacher, Vec::new).push(i);
         }
     }
     check_usual_blocks(&mut ctx)?;
@@ -316,11 +293,15 @@ pub(crate) fn count_value(c: Option<Option<f64>>) -> Value {
 /// on-shift blocks for one teacher on one day count once and are flagged.
 fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
     let mut today: KeyMap<Value> = KeyMap::new();
+    let cycle = crate::records::cycle_weeks(&ctx.center);
     for i in 0..ctx.all_blocks.len() {
-        let b = ctx.all_blocks[i].rec.clone();
-        let record_kind = ctx.all_blocks[i].record_kind();
-        if let Some(refused) = usual_block_refusal(&b)? {
-            let rule = if refused == "badRepeat" || !repeat_of(&b).is("weekly") {
+        let b = &ctx.all_blocks[i];
+        let record_kind = b.record_kind();
+        let id = b.id.clone();
+        let weekly = matches!(b.repeat, Repeat::Weekly);
+        let weeks_refused = b.weeks_refusal(cycle);
+        if let Some(refused) = b.refusal()? {
+            let rule = if refused == "badRepeat" || !weekly {
                 "R36"
             } else {
                 "R1"
@@ -329,47 +310,48 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
                 ("rule", s(rule)),
                 ("kind", s(refused)),
                 ("recordKind", s(record_kind)),
-                ("recordId", b.get("id")),
+                ("recordId", id),
             ]);
             ctx.all_blocks[i].never_applies = true;
-        } else if let Some(refused) =
-            crate::records::weeks_refusal(&b, crate::records::cycle_weeks(&ctx.center))
-        {
+        } else if let Some(refused) = weeks_refused {
             // R45: a week the cycle doesn't have.
             ctx.problem(vec![
                 ("rule", s("R45")),
                 ("kind", s(refused)),
                 ("recordKind", s(record_kind)),
-                ("recordId", b.get("id")),
+                ("recordId", id),
             ]);
             ctx.all_blocks[i].never_applies = true;
         }
-        if b.get("kind").is("room")
-            || is_availability(&b)
+        let b = &ctx.all_blocks[i];
+        if matches!(b.kind, BlockKind::Room | BlockKind::Available)
             || !ctx.block_applies(i)
-            || !ctx.teacher_active(&b.get("teacherId"))
+            || !ctx.teacher_active(&b.teacher)
         {
             continue;
         }
+        // R10's key is the fields' text, so a kind of 1 and one of "1" are alike, and a missing kind
+        // ("undefined") is not a null one ("null").
         let key = Value::from(format!(
             "{}|{}|{}|{}",
-            b.get("teacherId").to_text(),
-            b.get("kind").to_text(),
-            b.get("start").to_text(),
-            b.get("end").to_text()
+            b.teacher.to_text(),
+            b.kind_raw.to_text(),
+            b.start.raw.to_text(),
+            b.end.raw.to_text()
         ));
         if let Some(first) = today.get(&key).cloned() {
-            ctx.problem(vec![
+            let problem = vec![
                 ("rule", s("R10")),
                 ("kind", s("duplicate")),
-                ("teacherId", b.get("teacherId")),
+                ("teacherId", b.teacher.clone()),
                 ("recordKind", s(record_kind)),
-                ("recordIds", list(vec![first, b.get("id")])),
-                ("start", b.get("start")),
-                ("end", b.get("end")),
-            ]);
+                ("recordIds", list(vec![first, b.id.clone()])),
+                ("start", b.start.raw.clone()),
+                ("end", b.end.raw.clone()),
+            ];
+            ctx.problem(problem);
         } else {
-            today.set(key, b.get("id"));
+            today.set(key, b.id.clone());
         }
     }
     Ok(())
@@ -436,7 +418,10 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             continue;
         }
         let named: Vec<usize> = if usual {
-            let (from, to) = (rec.get("usualStart"), rec.get("usualEnd"));
+            let (from, to) = (
+                Time::read(rec.get_ref("usualStart")),
+                Time::read(rec.get_ref("usualEnd")),
+            );
             ctx.blocks_by_teacher
                 .get(&teacher_id)
                 .map(|bs| {
@@ -445,10 +430,9 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
                         .filter(|&b| {
                             let block = &ctx.all_blocks[b];
                             !block.day_change
-                                && block.rec.get("kind").same(&kind)
-                                && to_minutes(&block.rec.get("start")).ok()
-                                    == to_minutes(&from).ok()
-                                && to_minutes(&block.rec.get("end")).ok() == to_minutes(&to).ok()
+                                && block.kind_raw.same(&kind)
+                                && block.start.ok() == from.ok()
+                                && block.end.ok() == to.ok()
                                 && ctx.block_applies(b)
                         })
                         .collect()
@@ -465,19 +449,18 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             ctx.all_blocks[b].off = true;
         }
         if timed {
-            ctx.all_blocks.push(UsualBlock {
-                rec: record(vec![
-                    ("id", id.clone()),
-                    ("teacherId", teacher_id.clone()),
-                    ("kind", kind.clone()),
-                    ("start", rec.get("start")),
-                    ("end", rec.get("end")),
-                ]),
-                never_applies: false,
-                meeting: false,
-                day_change: true,
-                off: false,
-            });
+            ctx.all_blocks.push(UsualBlock::new(
+                Block::for_the_day(
+                    id.clone(),
+                    teacher_id.clone(),
+                    kind.clone(),
+                    Value::Undefined,
+                    rec.get_ref("start"),
+                    rec.get_ref("end"),
+                ),
+                true,
+                false,
+            ));
             let i = ctx.all_blocks.len() - 1;
             ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
         }
@@ -512,23 +495,14 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
         .iter()
         .map(|&b| &ctx.all_blocks[b])
         .filter(|b| {
-            let kind = b.rec.get("kind");
             !b.day_change
                 && !b.meeting
                 && !b.never_applies
-                && (kind.is("room")
-                    || kind.is("onShift")
-                    || kind.is("break")
-                    || kind.is("planning"))
-                && repeats_onto(&b.rec, &ctx.date, ctx.weekday)
-                && crate::records::in_week(&b.rec, ctx.week)
+                && b.kind.working()
+                && b.repeats_onto(&ctx.date, ctx.weekday)
+                && b.in_week(ctx.week)
         })
-        .filter_map(|b| {
-            Some((
-                to_minutes(&b.rec.get("start")).ok()?,
-                to_minutes(&b.rec.get("end")).ok()?,
-            ))
-        })
+        .filter_map(|b| Some((b.start.ok()?, b.end.ok()?)))
         .collect();
     Some((
         spans.iter().map(|x| x.0).min()?,
@@ -540,15 +514,9 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
 /// day (availability, meetings and one-day changes aren't one).
 pub fn has_usual_week(ctx: &Ctx, teacher_id: &Value) -> bool {
     ctx.blocks_by_teacher.get(teacher_id).is_some_and(|bs| {
-        bs.iter().map(|&b| &ctx.all_blocks[b]).any(|b| {
-            let kind = b.rec.get("kind");
-            !b.day_change
-                && !b.meeting
-                && (kind.is("room")
-                    || kind.is("onShift")
-                    || kind.is("break")
-                    || kind.is("planning"))
-        })
+        bs.iter()
+            .map(|&b| &ctx.all_blocks[b])
+            .any(|b| !b.day_change && !b.meeting && b.kind.working())
     })
 }
 
@@ -615,23 +583,25 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
             ("recordId", id.clone()),
         ]);
     };
-    if let Some(refused) = check_times(&rec.get("usualStart"), &rec.get("usualEnd"))
-        .or_else(|| check_times(&rec.get("start"), &rec.get("end")))
+    let time = |key: &str| Time::read(rec.get_ref(key));
+    let (usual_start, usual_end) = (time("usualStart"), time("usualEnd"));
+    let (start, end) = (time("start"), time("end"));
+    if let Some(refused) =
+        check_time_pair(&usual_start, &usual_end).or_else(|| check_time_pair(&start, &end))
     {
         flag(ctx, "R11", refused);
         return false;
     }
-    let minutes = |v: Value| to_minutes(&v).unwrap_or(0);
-    let (usual_start, usual_end) = (minutes(rec.get("usualStart")), minutes(rec.get("usualEnd")));
-    let (start, end) = (minutes(rec.get("start")), minutes(rec.get("end")));
-    let working = |k: &Value| k.is("room") || k.is("onShift") || k.is("break") || k.is("planning");
+    let minutes = |t: Time| t.ok().unwrap_or(0);
+    let (usual_start, usual_end) = (minutes(usual_start), minutes(usual_end));
+    let (start, end) = (minutes(start), minutes(end));
     let theirs: Vec<usize> = ctx
         .blocks_by_teacher
         .get(&teacher_id)
         .map(|bs| {
             bs.iter()
                 .copied()
-                .filter(|&b| ctx.block_applies(b) && working(&ctx.all_blocks[b].rec.get("kind")))
+                .filter(|&b| ctx.block_applies(b) && ctx.all_blocks[b].kind.working())
                 .collect()
         })
         .unwrap_or_default();
@@ -641,20 +611,20 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
     }
     let shift = start - usual_start;
     // The room or on-shift stretch that ends last runs on to a later end, even when a break ends the day.
-    let room_like = |k: &Value| k.is("room") || k.is("onShift");
+    let room_like = |k: BlockKind| matches!(k, BlockKind::Room | BlockKind::OnShift);
     let last_end = theirs
         .iter()
-        .map(|&b| &ctx.all_blocks[b].rec)
-        .filter(|r| room_like(&r.get("kind")))
-        .filter_map(|r| to_minutes(&r.get("end")).ok())
+        .map(|&b| &ctx.all_blocks[b])
+        .filter(|b| room_like(b.kind))
+        .filter_map(|b| b.end.ok())
         .max();
     for &b in &theirs {
-        let r = ctx.all_blocks[b].rec.clone();
-        let (Ok(from), Ok(to)) = (to_minutes(&r.get("start")), to_minutes(&r.get("end"))) else {
+        let block = &ctx.all_blocks[b];
+        let (Some(from), Some(to)) = (block.start.ok(), block.end.ok()) else {
             continue;
         };
-        let kind = r.get("kind");
-        let runs_on = room_like(&kind) && Some(to) == last_end;
+        let (kind, room) = (block.kind_raw.clone(), block.room.clone());
+        let runs_on = room_like(block.kind) && Some(to) == last_end;
         let (from, to) = (
             (from + shift).max(start),
             if runs_on { end } else { (to + shift).min(end) },
@@ -663,20 +633,18 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
         if from >= to {
             continue;
         }
-        ctx.all_blocks.push(UsualBlock {
-            rec: record(vec![
-                ("id", id.clone()),
-                ("teacherId", teacher_id.clone()),
-                ("kind", kind),
-                ("roomId", r.get("roomId")),
-                ("start", s(&to_time(from))),
-                ("end", s(&to_time(to))),
-            ]),
-            never_applies: false,
-            meeting: false,
-            day_change: true,
-            off: false,
-        });
+        ctx.all_blocks.push(UsualBlock::new(
+            Block::for_the_day(
+                id.clone(),
+                teacher_id.clone(),
+                kind,
+                room,
+                &s(&to_time(from)),
+                &s(&to_time(to)),
+            ),
+            true,
+            false,
+        ));
         let i = ctx.all_blocks.len() - 1;
         ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
     }
@@ -690,25 +658,7 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
 fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
     Ok(sort_records(&data.get("meetings").or_else(list(vec![])))?
         .into_iter()
-        .map(|m| UsualBlock {
-            rec: record(vec![
-                ("id", m.get("id")),
-                ("teacherId", m.get("teacherId")),
-                ("kind", s("meeting")),
-                ("weekday", m.get("weekday")),
-                ("repeats", m.get("repeats")),
-                ("dates", m.get("dates")),
-                ("weeks", m.get("weeks")),
-                ("start", m.get("start")),
-                ("end", m.get("end")),
-                ("effectiveFrom", m.get("effectiveFrom")),
-                ("effectiveUntil", m.get("effectiveUntil")),
-            ]),
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: true,
-        })
+        .map(|m| UsualBlock::new(Block::meeting(&m), false, true))
         .collect())
 }
 
@@ -716,21 +666,21 @@ fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
 fn check_teacher_links(ctx: &mut Ctx) {
     let mut found = Vec::new();
     for b in &ctx.all_blocks {
-        found.push((b.record_kind(), b.rec.clone()));
+        found.push((b.record_kind(), b.teacher.clone(), b.id.clone()));
     }
     for a in &ctx.absences {
-        found.push(("absence", a.clone()));
+        found.push(("absence", a.teacher_id.clone(), a.id.clone()));
     }
     for c in &ctx.covers {
-        found.push(("cover", c.rec.clone()));
+        found.push(("cover", c.teacher_id.clone(), c.id.clone()));
     }
-    for (kind, r) in found {
-        if !ctx.teachers_by_id.has(&r.get("teacherId")) {
+    for (kind, teacher, id) in found {
+        if !ctx.teachers_by_id.has(&teacher) {
             ctx.problem(vec![
                 ("rule", s("R12")),
                 ("kind", s("unknownTeacher")),
                 ("recordKind", s(kind)),
-                ("recordId", r.get("id")),
+                ("recordId", id),
             ]);
         }
     }

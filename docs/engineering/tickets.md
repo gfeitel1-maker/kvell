@@ -543,6 +543,44 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   format: a history entry's values, time and location; the history after a location is removed; a Send
   by email and its `results`; `whoOpens` adding or removing a person.
 
+### T14. The audit's step 1, the rest: Assign cover's groups as an enum
+
+- **Issue:** the rest of step 1 of `rust-audit.md` section 2.3 (T7 did `Segment.place`). Assign cover's
+  six groups were text inside the rules: each fact's status was turned into a group's name, the names
+  were gathered as values, the one chosen was written into the answer, and grouping the options read
+  that name back and looked it up in the list of names (`COVER_GROUPS`) to find its place.
+- **Why it matters:** a fixed set of states held as text can be misspelt without any check noticing,
+  and the round trip is work on every option.
+- **Decision:** the groups are now an enum (`CoverGroup`), written as their names only where an answer
+  says them (`group`, `key`). One reading, `group_of`, serves both questions: `coverGroupOf` and
+  grouping the options (`groupCoverOptions`, `groupStandInOptions`). Kept exactly as before: the order
+  for a partial fit is still the caller's list (the usual one when none is sent); each item names a
+  group only when it is exactly that name as text, so anything else (another case, spaces, a number, a
+  list holding a name) names none, a name sent twice counts where it first comes, and the order is read
+  only when the facts have more than one group, after every fact has been checked. When it names none
+  of their groups, `coverGroupOf` still answers with `group` missing, and grouping the options still
+  throws the TypeError "no such group" at that option, after the options before it and before the ones
+  after it. Groups still come out in Assign cover's order, whatever order is sent.
+- **Files:** `core/engine/rules/src/cover.rs`, `core/engine/rules/tests/cover_groups.rs` (new),
+  `rust-audit.md` (step 1 marked done), the rebuilt `kvellRules.resource` and `kvellDoor.wasm` (the
+  record keeper uses the rules).
+- **Tests added:** `tests/cover_groups.rs` (11), written and passed against the code before the change,
+  then unchanged after it: the usual order when none is sent; the first name in the caller's order the
+  facts have; a name sent twice; names that aren't groups and values that aren't names passed over;
+  no name the facts have leaving `group` missing; an order that isn't a list refused only when it is
+  read; facts checked before the order; "no such group" from `groupCoverOptions`, and which error
+  comes first when several options can't be grouped; groups in Assign cover's order whatever is sent;
+  the stand-in list keeping its own order.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass. The random
+  comparison finds no difference on its 3,000 centers (1,455,502 questions, `coverGroupOf` 25,384 and
+  `groupCoverOptions` 8,867 of them). The case files pass (807). The WebAssembly's own tests pass (7);
+  the record keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** none measurable: the benchmark's large center is within the Mac's noise of
+  T12's (a day planned, 31 days, 289 ms; a pay period's hours 217 ms; one run). The WebAssembly is 351
+  bytes smaller (444,659).
+- **Remaining risks:** none known in the answers. Problem kinds and rules stay text, as step 1 said
+  (they are answers); the typed steps 2 to 6 are still to do.
+
 ### T15. The record keepers match Salesforce where T10 and T13 found them apart
 
 - **Issue:** `door-contract.md` listed five differences between the keepers that no statement called
@@ -593,3 +631,162 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **Remaining risks:** Undo of adding a teacher or a room, found here, is closed by D288 (above). Salesforce's other validation rules and required fields, and the field limits
   memoryDoor doesn't keep (D177), are still Salesforce's (and Cloudflare's) alone. The Apex runs of the new
   cases are in the Salesforce dry run.
+
+### T16. The audit's step 2: a time is read once (`Time`)
+
+- **Issue:** step 2 of `rust-audit.md` section 2.3. A record's start and end were read from text again
+  at every place that used them: a usual block's times were parsed for each block it was compared with
+  (`shrink_hours`, once per on-shift block for every block of a teacher), and a room's nap window every
+  time a spare slot was judged.
+- **Why it matters:** the same reading repeated is slow, and a hand-written copy of the reading is where
+  the next difference between two places would creep in.
+- **Decision:** `Time::read` (in `dates.rs`) calls `to_minutes` once and keeps the value as it came, for
+  the words "Not a time: …" (`Time::get`). It is Blank (nothing given, not truthy), Ok(minutes) or Bad
+  (given but not a time, such as "0"), not an `Option`. A list of one time is a time and a number never
+  is, because `to_minutes` does the reading, not a match on text. `check_time_pair` is `check_times` on
+  two `Time`s; `check_times` stays for the questions and the places not yet moved. Usual blocks (all four
+  ways they are made) and rooms now hold their times, read when the day is prepared; `absence_counted`,
+  `valid_record`, `clip`, `usual_range`, `shrink_hours`, `available_blocks`, `apply_new_hours` (and the
+  named-block match of `apply_day_changes`), `fine_slots` (which now keeps each slot's held end instead of
+  reading it again), `judge_room`'s nap window, `nap_window` and `span` read them. Kept exactly as before:
+  every answer, every error, and the order errors come in (reading never throws; each place throws, or
+  flags, where it did).
+- **Files:** `core/engine/rules/src/dates.rs`, `plan/mod.rs`, `plan/prepare.rs`, `plan/times.rs`,
+  `plan/judge.rs`, `plan/locate.rs`, `cover.rs`, `requests.rs`, `rust-audit.md` (step 2 marked done),
+  the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `dates.rs` (a time read once answers as `to_minutes`, `check_times` and the error words
+  do, over twenty odd values: "0" is Bad, nothing is Blank, a one-item list is a time, a number is not);
+  `plan/times.rs` and `requests.rs` keep the old `clip`, `slot_range` and `span` under `#[cfg(test)]`
+  and assert old equals new over every pair of those values (principle 7). The other consumers need a
+  planned day, so the case files and the random centers are their differential test.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (71 tests). The
+  random comparison finds no difference on its 3,000 centers (1,455,502 questions); the case files pass
+  (807); the record keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T14's (a day planned,
+  31 days, 284 ms; a pay period's hours 222 ms; one run). The WebAssembly is 426 bytes smaller (444,233
+  against 444,659).
+- **Remaining risks:** no answer changed that anything measures; the blocks still read their kind, room and
+  dates from the record (step 3), and absences and covers still read their times where used (step 4).
+
+### T17. The audit's step 3: a usual block is read once (`Block`)
+
+- **Issue:** step 3 of `rust-audit.md` section 2.3. Each place in the day's planning that asked about a
+  usual block read its fields from the record again: its kind and room in every 5-minute slot that placed
+  the teacher, its repeat, weekday, effective dates, chosen dates and weeks every time anyone asked whether
+  it applied (the chosen dates and the weeks split from their text again each time). Meetings and the
+  blocks a one-day change or new hours make were built as made-up records only to be read back the same
+  way. The single-block questions (`blockAppliesOn`, `blocksMeet`, `repeatOf`, `datesOf`, `repeatLanding`,
+  `everyFewWeeks`) had their own copy of that reading.
+- **Why it matters:** the same reading repeated is slow, and two copies of a reading are where the next
+  difference between the plan and the questions would creep in.
+- **Decision:** `records::Block::read` reads a block once, with the readers that read it before
+  (`Time::read`, `whole_number`, `split_dates`, `weeks_of`), and works out once why it can never apply
+  (the TypeError of a missing block kept, to be raised where it was). The kind is an enum (`BlockKind`:
+  room, break, planning, on shift, available, anything else), read as exact text as before; the repeat is
+  one too (`Repeat`: weekly, chosen dates, or one Kvell doesn't use, kept as it came). The plan's
+  `UsualBlock` is now a `Block` and what the day does to it; meetings are read as blocks of kind "meeting"
+  with no room (`Block::meeting`), and the blocks made for one day are built directly
+  (`Block::for_the_day`). The single-block questions are `Block::read` and the typed function, so the plan
+  and the questions share one reader. Kept exactly as before, each pinned by a test written and passed
+  against the code before the change (`tests/block_traps.rs`):
+  1. Chosen dates match only their exact text: a list holding a date is a date (no refusal) but matches
+     no day, and a date asked as such a list matches none.
+  2. The weekday is `whole_number`'s answer compared as one: "4" and " 4 " are Thursday; "4.0", true and
+     a list are no weekday (badWeekday, weekly blocks only); a block on chosen dates doesn't read it.
+  3. Effective dates compare as JavaScript compares them, as text, once read as dates: a list holding one
+     date is that date.
+  4. A kind the rules don't know places the teacher on shift ("Room", 3, null, none), and R10's duplicate
+     key is built from the kind's text (missing "undefined" and null "null" differ; 1 and "1" are alike); a
+     meeting's kind is "meeting" whatever its record says.
+  5. Blocks are taken in the order of "id text, NUL, the record written out" (`sort_records`, unchanged:
+     the key is already worked out once per record, before any block is read), so 1 and "1" are ordered by
+     their records' text and an id holding a NUL by the whole key.
+  6. Blocks made for one day hold only an id, teacher, kind, room and times, and are flagged against the
+     change (`dayChange`); new hours move a break changed the same day with the rest.
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/records.rs` (`Block`, `BlockKind`, `Repeat`), `plan/mod.rs`,
+  `plan/prepare.rs`, `plan/locate.rs`, `plan/times.rs` (`valid_times`), `lib.rs` (a doc line),
+  `tests/block_traps.rs` (new), `rust-audit.md` (step 3 marked done), the rebuilt `kvellRules.resource` and
+  `kvellDoor.wasm`.
+- **Tests added:** `tests/block_traps.rs` (7: one per trap above, and the single-block questions' answers
+  and errors, among them which block `blocksMeet` refuses first). `records.rs` keeps the readings before
+  this step under `#[cfg(test)]` and asserts old equals new (principle 7) over 15,758 blocks made from
+  every pairing of odd repeats, weekdays, effective dates, chosen dates and weeks, seven dates and three
+  cycles (`applies_in`, `repeats_onto`, `in_week`, `weeks_refusal`, the refusal, `repeatOf`, `datesOf`,
+  `everyFewWeeks`, `repeatLanding`, `isAvailability`), `blocksMeet` both ways round over a sample of
+  pairs, and a block made for the day against the record the rules used to make for it. A deliberate slip
+  (chosen dates matched by text) fails them.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (81 tests). The
+  random comparison finds no difference on its 3,000 centers (1,455,502 questions); seeds 4, 5 and 6, which
+  have no recording, were recorded from T16's WebAssembly into a copy of the recording (not kept) and
+  compared with this one: no difference on their 3,000 centers. The case files pass (807); the record
+  keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T16's (a day planned,
+  31 days, 278 ms; a pay period's hours 198 ms; one run). The plan's field lookups by name fall from 196 to
+  136 in the code, and the ones left for a block are made once per block instead of once per question about
+  it. The WebAssembly is 558 bytes larger (444,791 against 444,233).
+- **Remaining risks:** no answer changed that anything measures. Absences and covers still read their
+  fields where used (step 4); teachers, rooms, special days and the center are step 5.
+
+### T18. The audit's step 4: an absence and a cover's times are read once (`Absence`)
+
+- **Issue:** step 4 of `rust-audit.md` section 2.3. The plan kept absences as records and read their
+  teacher, id, start and end from the record each time anyone asked: when counting how an absence applies
+  (R3, R11, R39), when taking absences out of a teacher's stretches, when placing the teacher in a slot,
+  when checking teachers' links, and in Assign cover's stand-in list, which built a made-up record holding
+  every absence only to ask `absent_all_day` of each teacher, record by record. A cover's start and end
+  were read from its record for the times check, the opening-hours check and its slots, each time again.
+- **Why it matters:** the same reading repeated is slow, and a second copy of "away all day" (one in the
+  question, one in the plan) is where the two would drift apart.
+- **Decision:** `records::Absence::read` reads an absence once (id, teacher, and the two times as `Time`s
+  from T16); `Absence::whole_day` is the one place that says "neither time given". The plan's `Ctx` holds
+  `Absence`s, `absence_counted` takes one, and so do `without_absences`, the plan's absence loop, the
+  teacher-links check and the stand-in list. A `Cover` (plan) holds its times read once (`Cover::read`);
+  the plan's cover loop uses them for the times check, `valid_times` and the slots. The stand-in list no
+  longer builds a made-up record: it asks `Absence::whole_day` of the absences the plan already holds. The
+  `absentAllDay` question reads each record's teacher (a missing record throws where it did), then
+  `Absence::read`. `pieces_of` takes the absent teacher's absences out of the records with
+  `Absence::is_of_on`, which reads the teacher first, as `field` did. Kept exactly as before, each pinned
+  by a test written and passed against the code before the change (`tests/absence_traps.rs`):
+  1. Whole day means neither time is truthy, not neither is readable: a start or end of "0" or an empty
+     list is timed and can't be used (R11 notATime), so the teacher is not away and not listed as away all
+     day; missing, null, "", 0 and false are no time.
+  2. A list holding one time is a time; a number, true, a time with a space or off the 5-minute marks is
+     not (notATime, notOnFiveMinutes); a start or end alone counts as its shift as before (R39).
+  3. A cover is for a program when its program id is truthy ("0" and a list are; 0, "" and null are not),
+     a room only otherwise, and one naming both is flagged twoPlaces; its place is the program id or the
+     room id as given (a list room is no room); `coverPlaceId` agrees.
+  4. A cover's times are checked, then placed and clipped as before (out of order, equal, outside hours,
+     off the marks, a list, a number, missing).
+  5. `standsInFor` is read only by `standInCovers` (truthy, and the same value as the teacher: "0" matches
+     "0", not 0; a list matches nothing; ordered by the text of start, then id); the plan ignores it.
+  6. A missing record (null) among absences, covers, overrides, day changes, meetings or blocks throws the
+     TypeError `field` threw, and a data set wrong in two lists answers with the first in the order blocks,
+     meetings, absences, covers, overrides, day changes. `absentAllDay`, `standInOptions` and
+     `standInPieces` throw at the same record.
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/records.rs` (`Absence`, `absent_all_day`), `plan/mod.rs` (`Cover`,
+  `Ctx.absences`), `plan/prepare.rs`, `plan/times.rs` (`absence_counted`, `without_absences`, the unused
+  `valid_record` removed), `plan/locate.rs`, `cover.rs` (`stand_in_options_from` loses its date, which
+  the plan's absences are already of), `tests/absence_traps.rs` and `tests/absence_traps/` (new),
+  `rust-audit.md` (step 4 marked done), the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `tests/absence_traps.rs` (9, recorded from the code before this step: 386 lines
+  of answers over every odd start and end, pairs of them, several absences and covers at once, odd
+  program, room and teacher ids, and the error order for a null entry). Under `#[cfg(test)]` the readings
+  before this step are kept and asserted equal (principle 7): `absence_counted` and `without_absences`
+  over 588 absences (every pairing of 14 odd start and end values for a teacher with two shifts, a
+  substitute with covers and one with nothing; all four ways an absence counts are met), `absent_all_day`
+  over odd absences and odd lists, that a time is given exactly when its value is truthy, and a cover's
+  place, program flag, two-places flag and times against what `prepare` built from the record. A
+  deliberate slip (whole day taken as "neither time readable") fails them.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (the 9 trap tests,
+  the 4 old-against-new tests, and the rest, 29 in the library). The random comparison finds no difference
+  on its 3,000 centers (1,455,502 questions). The case files pass (807); the record keeper's twin run finds
+  no difference in 450 runs (21,288 calls); lint is clean.
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T17's (a day planned,
+  31 days, 288 ms against 278; a pay period's hours 205 ms against 198; one run each). The WebAssembly is
+  1,827 bytes larger (446,618 against 444,791): the typed readers and the check that no one is away all day
+  ride in beside the code they replace, and the old readings live only in the tests.
+- **Remaining risks:** `stand_in_covers`, `requests.rs`'s room-out check and the problem-subject lookups
+  still read their records' fields, as they are questions over the data as sent and not the day's
+  prepared records (step 7 for requests). Teachers, rooms, special days and the center are step 5.

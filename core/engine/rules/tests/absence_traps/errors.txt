@@ -1,0 +1,45 @@
+absences null: TypeError: a record that is missing
+absences text: TypeError: not a list
+absences number: TypeError: not a list
+covers null: TypeError: a record that is missing
+covers text: TypeError: not a list
+covers number: TypeError: not a list
+overrides null: TypeError: a record that is missing
+overrides text: TypeError: not a list
+overrides number: TypeError: not a list
+dayChanges null: TypeError: a record that is missing
+dayChanges text: TypeError: not a list
+dayChanges number: TypeError: not a list
+meetings null: TypeError: a record that is missing
+meetings text: TypeError: not a list
+meetings number: TypeError: not a list
+usualBlocks null: TypeError: a record that is missing
+usualBlocks text: TypeError: not a list
+usualBlocks number: TypeError: not a list
+absences=[null] covers="x": TypeError: a record that is missing
+absences="x" covers=[null]: TypeError: not a list
+covers=[null] absences="x": TypeError: not a list
+covers="x" absences=[null]: TypeError: a record that is missing
+absences=[null] overrides="x": TypeError: a record that is missing
+absences="x" overrides=[null]: TypeError: not a list
+covers=[null] overrides="x": TypeError: a record that is missing
+covers="x" overrides=[null]: TypeError: not a list
+absences=[null] dayChanges="x": TypeError: a record that is missing
+absences="x" dayChanges=[null]: TypeError: not a list
+usualBlocks=[null] absences="x": TypeError: a record that is missing
+usualBlocks="x" absences=[null]: TypeError: not a list
+meetings=[null] absences="x": TypeError: a record that is missing
+meetings="x" absences=[null]: TypeError: not a list
+null after a good one: TypeError: a record that is missing
+absentAllDay absences null: TypeError: a record that is missing
+absentAllDay absences number: TypeError: not a list
+absentAllDay covers null: false
+absentAllDay covers number: false
+standInOptions absences null: TypeError: a record that is missing
+standInOptions absences number: TypeError: not a list
+standInOptions covers null: TypeError: a record that is missing
+standInOptions covers number: TypeError: not a list
+standInPieces absences null: TypeError: a record that is missing
+standInPieces absences number: TypeError: not a list
+standInPieces covers null: TypeError: a record that is missing
+standInPieces covers number: TypeError: not a list

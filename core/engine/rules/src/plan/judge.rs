@@ -31,10 +31,11 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
             ("roomId", id.clone()),
         ]);
     }
-    let (nap_start, nap_end) = (room.get("napStart"), room.get("napEnd"));
+    let (nap_start, nap_end) = (ctx.rooms[i].nap_start.clone(), ctx.rooms[i].nap_end.clone());
+    let nap_refused = check_time_pair(&nap_start, &nap_end);
     // R11: a nap window that can't be used is ignored, and shown.
-    if (nap_start.truthy() || nap_end.truthy())
-        && let Some(refused) = check_times(&nap_start, &nap_end)
+    if (nap_start.given() || nap_end.given())
+        && let Some(refused) = nap_refused
     {
         ctx.problem(vec![
             ("rule", s("R11")),
@@ -43,12 +44,11 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
             ("recordId", id.clone()),
         ]);
     }
-    let nap =
-        if nap_start.truthy() && nap_end.truthy() && check_times(&nap_start, &nap_end).is_none() {
-            Some((to_minutes(&nap_start)?, to_minutes(&nap_end)?))
-        } else {
-            None
-        };
+    let nap = if nap_start.given() && nap_end.given() && nap_refused.is_none() {
+        Some((nap_start.get()?, nap_end.get()?))
+    } else {
+        None
+    };
     let hours = ctx.hours_for(&id);
     let children = if hours.closed {
         Value::Number(0.0)
@@ -270,6 +270,8 @@ pub(crate) fn not_needed_covers(
 /// two overlap, the one lasting longer, then the first by id.
 pub(crate) fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec<Option<Value>>> {
     let mut fine: Vec<Option<Value>> = vec![None; SLOTS];
+    // The end of the override each slot holds, in minutes, read once with it.
+    let mut held: Vec<i32> = vec![0; SLOTS];
     if hours.closed {
         return Ok(fine);
     }
@@ -279,17 +281,15 @@ pub(crate) fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec
         .map(|v| &v[..])
         .unwrap_or(&[])
     {
-        let (from, to) = slot_range(&o.get("start"), &o.get("end"))?;
+        let (opens, closes) = (Time::read(o.get_ref("start")), Time::read(o.get_ref("end")));
+        let (from, to) = slot_range_of(&opens, &closes)?;
         let start = (from as f64).max(f64::from(hours.open) / 5.0);
         let end = (to as f64).min(f64::from(hours.close) / 5.0);
-        let end_minutes = to_minutes(&o.get("end"))?;
-        for slot in &mut fine[slot_steps(start, end)] {
-            let longer = match slot {
-                None => true,
-                Some(f) => end_minutes > to_minutes(&f.get("end"))?,
-            };
-            if longer {
-                *slot = Some(o.clone());
+        let end_minutes = closes.get()?;
+        for i in slot_steps(start, end) {
+            if fine[i].is_none() || end_minutes > held[i] {
+                fine[i] = Some(o.clone());
+                held[i] = end_minutes;
             }
         }
     }
