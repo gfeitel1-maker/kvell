@@ -9,8 +9,9 @@
  * lines ("From:", "Date:") as they came, and the Time off screen reads the teacher, days and times
  * from that text when it is shown, marked unchecked, as it does for pasted text (LEAVE-50).
  *
- * Each location has its own secret address (D242, ACCESS-50): one of the service's addresses, each with a
- * local part Salesforce generates, typed in that location's Setup (Kvell_Email__c). The address the mail
+ * Each location has its own secret address (D242, ACCESS-50): one of the service's addresses, a short part
+ * the center chooses before the @ and a long random part Salesforce generates after it, typed in that
+ * location's Setup (Kvell_Email__c). The address the mail
  * was delivered to (its envelope's To) names the one location it may act on, and a request belongs there
  * (D126) only when the admin forwarding it can open that location, whatever the user this runs as can
  * (LEAVE-76). Mail to an address no location has, or that two locations share, is dropped unanswered,
