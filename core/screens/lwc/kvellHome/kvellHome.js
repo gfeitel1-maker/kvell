@@ -139,7 +139,7 @@ export default class KvellHome extends LightningElement {
         this.change({ today: value });
     }
 
-    /** The center's clock ("09:30"), so a room short only earlier today isn't in the rooms short (SHOW-631). */
+    /** The center's clock ("09:30"), so a gap that is over isn't counted or listed, on a day or in the week's count (SHOW-631, D289). */
     @api
     get now() {
         return this.input.now;
@@ -166,7 +166,7 @@ export default class KvellHome extends LightningElement {
         const begin = startDay(data, today);
         const week = this.weekFrom ?? mondayOf(this.picked ?? begin);
         const wanted = this.picked ?? (week === mondayOf(begin) ? begin : null);
-        this.week = weekPlace({ data, today, week, chosen: wanted });
+        this.week = weekPlace({ data, today, week, chosen: wanted, now });
         // A week closed throughout has no day chosen: its Monday stands for it, closed, so nothing shows.
         const day = this.week.chosen ?? week;
         this.shown = this.week.chosen;
@@ -804,7 +804,7 @@ export default class KvellHome extends LightningElement {
  * @returns {Start}
  */
 function emptyStart() {
-    return { open: false, short: [], title: '', calm: '', noRooms: false };
+    return { open: false, short: [], title: '', calm: '', over: false, overText: '', noRooms: false };
 }
 
 /**

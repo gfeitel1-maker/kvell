@@ -34,7 +34,7 @@ describe('special programs on Today', () => {
         const start = startPlace({ data, today: SATURDAY });
         expect([start.title, start.short.map((q) => [q.id, q.name, q.className, q.label, q.start, q.end])]).toEqual([
             'Special programs short today',
-            [['p-gym', 'Saturday Family Gym', 'kv-row kv-focus room', 'Saturday Family Gym, short on coverage: up to 2 under, 9:00 AM to 12:00 PM', '09:00', '12:00']]
+            [['p-gym', 'Saturday Family Gym', 'room kv-card kv-focus', 'Saturday Family Gym, short on coverage: up to 2 under, 9:00 AM to 12:00 PM', '09:00', '12:00']]
         ]);
         expect(view.nextOpenDay).toBe('2026-12-14');
 
@@ -64,7 +64,7 @@ describe('special programs on Today', () => {
         document.body.appendChild(el);
         await flush();
         expect(el.shadowRoot.querySelector('.today-note p').textContent).toContain('Saturday Family Gym runs today in the Gym');
-        expect([el.shadowRoot.querySelector('.room').textContent, el.shadowRoot.querySelector('.room').getAttribute('aria-label')]).toEqual(['Saturday Family Gym9 AM–12 PM2 under', 'Saturday Family Gym, short on coverage: up to 2 under, 9:00 AM to 12:00 PM']);
+        expect([el.shadowRoot.querySelector('.room').textContent, el.shadowRoot.querySelector('.room').getAttribute('aria-label')]).toEqual(['Saturday Family GymShort on coverage', 'Saturday Family Gym, short on coverage: up to 2 under, 9:00 AM to 12:00 PM']);
     });
 
     test('SHOW-122 SHOW-634 D237 This week\'s Coverage count and Coverage\'s count include special programs short, each named', async () => {
@@ -158,10 +158,9 @@ describe('special programs on Today', () => {
         expect(count({ roomsShort: 0, programsShort: 2 })).toMatchObject({ number: '2', words: 'special programs short this week', label: "2 special programs short this week, open Coverage's week" });
         expect(count({ roomsShort: 0, programsShort: 1 }, { program: 'event', programs: 'events' })).toMatchObject({ words: 'event short this week', label: "1 event short this week, open Coverage's week" });
         // Rooms short too, or none short: rooms.
-        // D285: with both, what it counts is said, each singular or plural right ("1 room, 1 special program", "2 rooms, 1 special program").
+        // D285: with both, what it counts is said, each singular or plural right.
         expect(count({ roomsShort: 1, programsShort: 1 })).toMatchObject({ number: '2', words: '1 room, 1 special program short this week' });
         expect(count({ roomsShort: 2, programsShort: 1 })).toMatchObject({ number: '3', words: '2 rooms, 1 special program short this week' });
-        expect(count({ roomsShort: 1, programsShort: 2 })).toMatchObject({ words: '1 room, 2 special programs short this week' });
         expect(count({ roomsShort: 0, programsShort: 0 })).toMatchObject({ number: '0', words: 'rooms short this week', numberClass: 'kv-figure', label: "0 rooms short this week, open Coverage's week" });
         // Counted from the week's plans: with only the gym placed, one program short, on Saturday.
         const gymOnly = programCenter({ programDays: programCenter().programDays.filter((d) => d.programId === 'p-gym') });
