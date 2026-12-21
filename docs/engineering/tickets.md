@@ -690,6 +690,14 @@ first. Each gets its own ticket below when it starts (T12 on).
   over odd absences and odd lists, that a time is given exactly when its value is truthy, and a cover's
   place, program flag, two-places flag and times against what `prepare` built from the record. A
   deliberate slip (whole day taken as "neither time readable") fails them.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (the 9 trap tests,
+  the 4 old-against-new tests, and the rest, 29 in the library). The random comparison finds no difference
+  on its 3,000 centers (1,455,502 questions). The case files pass (807); the record keeper's twin run finds
+  no difference in 450 runs (21,288 calls); lint is clean.
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T17's (a day planned,
+  31 days, 288 ms against 278; a pay period's hours 205 ms against 198; one run each). The WebAssembly is
+  1,827 bytes larger (446,618 against 444,791): the typed readers and the check that no one is away all day
+  ride in beside the code they replace, and the old readings live only in the tests.
 - **Remaining risks:** `stand_in_covers`, `requests.rs`'s room-out check and the problem-subject lookups
   still read their records' fields, as they are questions over the data as sent and not the day's
   prepared records (step 7 for requests). Teachers, rooms, special days and the center are step 5.
