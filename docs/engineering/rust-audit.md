@@ -13,7 +13,9 @@ public plan skipped for hours (T8b), `Segment.place` an enum (T7, step 1 below),
 of Q13 (T7), and step 0 (T12: one analysis in `standInOptions`, `places_by_id` once per `Work`, times
 and dates read without copying their text, name texts worked out once per sort, `Value::get_ref` where
 those touch, which covers Q10 and the start of Q11), and the rest of step 1 (T14: Assign cover's
-groups an enum, the caller's order and "no such group" kept). The rest stands as recommended work.
+groups an enum, the caller's order and "no such group" kept), and step 2 (T16: `Time` read once
+by `to_minutes`, `check_time_pair`, usual blocks and rooms holding their times). The rest stands as
+recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
 `prepare.rs` (lines 453-1437 here), `times.rs` (1438-1763), `locate.rs` (1764-2345) and `judge.rs`

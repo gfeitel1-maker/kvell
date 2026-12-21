@@ -74,6 +74,72 @@ pub fn check_times(start: &Value, end: &Value) -> Option<&'static str> {
     }
 }
 
+/// What a field holds once read: nothing given (not truthy), a usable value, or something given that isn't one.
+/// Not an `Option`: a start of "0" is given (truthy) but not a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field<T> {
+    Blank,
+    Ok(T),
+    Bad,
+}
+
+/// A time read once (audit step 2). The minutes come from `to_minutes` and nothing else, so a list of one
+/// time is a time and a number never is; the value as sent stays beside them for the words ("Not a time: …")
+/// and for keys.
+#[derive(Clone, Debug)]
+pub struct Time {
+    pub minutes: Field<i32>,
+    pub raw: Value,
+}
+
+impl Time {
+    pub fn read(raw: &Value) -> Time {
+        let minutes = match to_minutes(raw) {
+            Ok(m) => Field::Ok(m),
+            Err(_) if raw.truthy() => Field::Bad,
+            Err(_) => Field::Blank,
+        };
+        Time {
+            minutes,
+            raw: raw.clone(),
+        }
+    }
+
+    /// The minutes when it is a time.
+    pub fn ok(&self) -> Option<i32> {
+        match self.minutes {
+            Field::Ok(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Whether anything was given (the value is truthy).
+    pub fn given(&self) -> bool {
+        self.minutes != Field::Blank
+    }
+
+    /// The minutes, or the error `to_minutes` throws for the value as it came.
+    pub fn get(&self) -> Result<i32, Thrown> {
+        self.ok()
+            .ok_or_else(|| Thrown::error(format!("Not a time: {}", self.raw.to_text())))
+    }
+}
+
+/// `check_times` on two times already read.
+pub fn check_time_pair(start: &Time, end: &Time) -> Option<&'static str> {
+    let (Some(s), Some(e)) = (start.ok(), end.ok()) else {
+        return Some("notATime");
+    };
+    if s % SLOT_MINUTES != 0 || e % SLOT_MINUTES != 0 {
+        return Some("notOnFiveMinutes");
+    }
+    if e > s {
+        None
+    } else {
+        Some("endNotAfterStart")
+    }
+}
+
 fn leap(y: i64) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
 }
@@ -207,6 +273,52 @@ mod tests {
         assert!(to_minutes(&Value::Number(730.0)).is_err());
         assert_eq!(day_number("1970-01-02"), Some(1));
         assert_eq!(day_number("1970-02-30"), None);
+    }
+
+    #[test]
+    fn step_2_a_time_read_once_answers_as_the_value_does() {
+        let one = |v: &str| crate::value::list(vec![v.into()]);
+        let values: Vec<Value> = vec![
+            Value::Undefined,
+            Value::Null,
+            "".into(),
+            "0".into(),
+            "07:30".into(),
+            "07:33".into(),
+            "24:00".into(),
+            "00:00".into(),
+            "24:05".into(),
+            "7:30".into(),
+            " 07:30".into(),
+            one("07:30"),
+            one("09:00"),
+            crate::value::list(vec![]),
+            crate::value::list(vec!["07:30".into(), "08:00".into()]),
+            Value::Number(0.0),
+            Value::Number(730.0),
+            Value::Number(f64::NAN),
+            Value::Bool(true),
+            Value::Bool(false),
+        ];
+        for a in &values {
+            let t = Time::read(a);
+            assert_eq!(t.ok(), to_minutes(a).ok());
+            assert_eq!(t.given(), a.truthy());
+            assert_eq!(
+                t.get().map_err(|e| e.message),
+                to_minutes(a).map_err(|e| e.message)
+            );
+            for b in &values {
+                assert_eq!(
+                    check_time_pair(&t, &Time::read(b)),
+                    check_times(a, b),
+                    "{a:?} {b:?}"
+                );
+            }
+        }
+        // "0" is given but not a time; nothing given is blank.
+        assert_eq!(Time::read(&"0".into()).minutes, Field::Bad);
+        assert_eq!(Time::read(&Value::Undefined).minutes, Field::Blank);
     }
 
     #[test]

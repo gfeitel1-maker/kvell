@@ -16,10 +16,11 @@ pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
         .map(|v| &v[..])
         .unwrap_or(&[])
     {
-        let rec = &ctx.all_blocks[b].rec;
+        let block = &ctx.all_blocks[b];
+        let rec = &block.rec;
         if !rec.get("kind").is("room")
             || !ctx.block_applies(b)
-            || check_times(&rec.get("start"), &rec.get("end")).is_some()
+            || check_time_pair(&block.start, &block.end).is_some()
         {
             continue;
         }
@@ -27,7 +28,7 @@ pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
         if !ctx.room_active(&room_id) {
             continue;
         }
-        let Some((from, to)) = clip(rec, ctx.hours_for(&room_id)) else {
+        let Some((from, to)) = clip(&block.start, &block.end, ctx.hours_for(&room_id)) else {
             continue;
         };
         *minutes.entry(&room_id, || 0.0) += (to - from) * f64::from(SLOT_MINUTES);
@@ -54,10 +55,11 @@ pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> A
     // R46: a person's rooms in hours switched for the day come after the usual ones they replace.
     let switched = (0..ctx.all_blocks.len()).filter(|&b| ctx.all_blocks[b].day_change);
     for b in ctx.usual_blocks.iter().copied().chain(switched) {
-        let rec = &ctx.all_blocks[b].rec;
+        let block = &ctx.all_blocks[b];
+        let rec = &block.rec;
         if !(rec.get("kind").is("room")
             && ctx.block_applies(b)
-            && check_times(&rec.get("start"), &rec.get("end")).is_none())
+            && check_time_pair(&block.start, &block.end).is_none())
         {
             continue;
         }

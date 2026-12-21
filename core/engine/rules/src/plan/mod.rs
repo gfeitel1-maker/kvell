@@ -7,7 +7,8 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use crate::dates::{
-    SLOT_MINUTES, SLOTS, check_times, is_date, to_minutes, to_time, weekday_of, whole_number,
+    SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, is_date, to_minutes, to_time,
+    weekday_of, whole_number,
 };
 use crate::early_childhood::{is_lead, is_usable_ratio, ratio_need};
 use crate::json::stringify;
@@ -51,10 +52,16 @@ pub struct Room {
     pub rec: Value,
     pub id: Value,
     pub active: bool,
+    /// The nap window's two times, read once (R41).
+    pub nap_start: Time,
+    pub nap_end: Time,
 }
 
 pub(crate) struct UsualBlock {
     rec: Value,
+    /// The record's `start` and `end`, read once.
+    start: Time,
+    end: Time,
     never_applies: bool,
     /// R43: a break or planning time a one-day change lays over the day planned (its record the change's).
     day_change: bool,
@@ -65,6 +72,18 @@ pub(crate) struct UsualBlock {
 }
 
 impl UsualBlock {
+    fn new(rec: Value, day_change: bool, meeting: bool) -> UsualBlock {
+        UsualBlock {
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+            rec,
+            never_applies: false,
+            day_change,
+            off: false,
+            meeting,
+        }
+    }
+
     /// The kind of record a problem with it names.
     fn record_kind(&self) -> &'static str {
         if self.meeting {

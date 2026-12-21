@@ -542,3 +542,40 @@ first. Each gets its own ticket below when it starts (T12 on).
   bytes smaller (444,659).
 - **Remaining risks:** none known in the answers. Problem kinds and rules stay text, as step 1 said
   (they are answers); the typed steps 2 to 6 are still to do.
+
+### T16. The audit's step 2: a time is read once (`Time`)
+
+- **Issue:** step 2 of `rust-audit.md` section 2.3. A record's start and end were read from text again
+  at every place that used them: a usual block's times were parsed for each block it was compared with
+  (`shrink_hours`, once per on-shift block for every block of a teacher), and a room's nap window every
+  time a spare slot was judged.
+- **Why it matters:** the same reading repeated is slow, and a hand-written copy of the reading is where
+  the next difference between two places would creep in.
+- **Decision:** `Time::read` (in `dates.rs`) calls `to_minutes` once and keeps the value as it came, for
+  the words "Not a time: …" (`Time::get`). It is Blank (nothing given, not truthy), Ok(minutes) or Bad
+  (given but not a time, such as "0"), not an `Option`. A list of one time is a time and a number never
+  is, because `to_minutes` does the reading, not a match on text. `check_time_pair` is `check_times` on
+  two `Time`s; `check_times` stays for the questions and the places not yet moved. Usual blocks (all four
+  ways they are made) and rooms now hold their times, read when the day is prepared; `absence_counted`,
+  `valid_record`, `clip`, `usual_range`, `shrink_hours`, `available_blocks`, `apply_new_hours` (and the
+  named-block match of `apply_day_changes`), `fine_slots` (which now keeps each slot's held end instead of
+  reading it again), `judge_room`'s nap window, `nap_window` and `span` read them. Kept exactly as before:
+  every answer, every error, and the order errors come in (reading never throws; each place throws, or
+  flags, where it did).
+- **Files:** `core/engine/rules/src/dates.rs`, `plan/mod.rs`, `plan/prepare.rs`, `plan/times.rs`,
+  `plan/judge.rs`, `plan/locate.rs`, `cover.rs`, `requests.rs`, `rust-audit.md` (step 2 marked done),
+  the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `dates.rs` (a time read once answers as `to_minutes`, `check_times` and the error words
+  do, over twenty odd values: "0" is Bad, nothing is Blank, a one-item list is a time, a number is not);
+  `plan/times.rs` and `requests.rs` keep the old `clip`, `slot_range` and `span` under `#[cfg(test)]`
+  and assert old equals new over every pair of those values (principle 7). The other consumers need a
+  planned day, so the case files and the random centers are their differential test.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (71 tests). The
+  random comparison finds no difference on its 3,000 centers (1,455,502 questions); the case files pass
+  (807); the record keeper's twin run finds no difference in 450 runs (21,288 calls).
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T14's (a day planned,
+  31 days, 284 ms; a pay period's hours 222 ms; one run). The WebAssembly is 426 bytes smaller (444,233
+  against 444,659).
+- **Remaining risks:** no answer changed that anything measures; the blocks still read their kind, room and
+  dates from the record (step 3), and absences and covers still read their times where used (step 4).
+

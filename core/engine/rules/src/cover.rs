@@ -2,7 +2,7 @@
 //! about where each is and what choosing them would do, grouped as Assign cover shows them. Nobody is
 //! ranked, recommended or picked (D23).
 
-use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
+use crate::dates::{SLOT_MINUTES, SLOTS, check_time_pair, check_times, to_minutes, to_time};
 use crate::early_childhood::is_lead;
 use crate::order::{TextOrder, name_text};
 use crate::plan::{
@@ -870,12 +870,12 @@ fn could_go_in_group(role: &Value) -> &'static str {
 /// R41: a room's nap window, in minutes, when its record gives one that can be used (as the plan reads it, R11).
 fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
     let ctx = &work.ctx;
-    let room = &ctx.rooms[*ctx.rooms_by_id.get(place_id)?].rec;
-    let (a, b) = (room.get_ref("napStart"), room.get_ref("napEnd"));
-    if !(a.truthy() && b.truthy()) || check_times(a, b).is_some() {
+    let room = &ctx.rooms[*ctx.rooms_by_id.get(place_id)?];
+    let (a, b) = (&room.nap_start, &room.nap_end);
+    if !(a.given() && b.given()) || check_time_pair(a, b).is_some() {
         return None;
     }
-    Some((to_minutes(a).ok()?, to_minutes(b).ok()?))
+    Some((a.ok()?, b.ok()?))
 }
 
 /// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any

@@ -31,6 +31,8 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         .map(|r| Room {
             id: r.get("id"),
             active: !matches!(r.get("active"), Value::Bool(false)),
+            nap_start: Time::read(r.get_ref("napStart")),
+            nap_end: Time::read(r.get_ref("napEnd")),
             rec: r,
         })
         .collect();
@@ -58,13 +60,7 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     };
     let all_blocks: Vec<UsualBlock> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
         .into_iter()
-        .map(|rec| UsualBlock {
-            rec,
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: false,
-        })
+        .map(|rec| UsualBlock::new(rec, false, false))
         .chain(meeting_blocks(data)?)
         .collect();
     let absences = on_date("absences")?;
@@ -436,7 +432,10 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             continue;
         }
         let named: Vec<usize> = if usual {
-            let (from, to) = (rec.get("usualStart"), rec.get("usualEnd"));
+            let (from, to) = (
+                Time::read(rec.get_ref("usualStart")),
+                Time::read(rec.get_ref("usualEnd")),
+            );
             ctx.blocks_by_teacher
                 .get(&teacher_id)
                 .map(|bs| {
@@ -446,9 +445,8 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
                             let block = &ctx.all_blocks[b];
                             !block.day_change
                                 && block.rec.get("kind").same(&kind)
-                                && to_minutes(&block.rec.get("start")).ok()
-                                    == to_minutes(&from).ok()
-                                && to_minutes(&block.rec.get("end")).ok() == to_minutes(&to).ok()
+                                && block.start.ok() == from.ok()
+                                && block.end.ok() == to.ok()
                                 && ctx.block_applies(b)
                         })
                         .collect()
@@ -465,19 +463,17 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             ctx.all_blocks[b].off = true;
         }
         if timed {
-            ctx.all_blocks.push(UsualBlock {
-                rec: record(vec![
+            ctx.all_blocks.push(UsualBlock::new(
+                record(vec![
                     ("id", id.clone()),
                     ("teacherId", teacher_id.clone()),
                     ("kind", kind.clone()),
                     ("start", rec.get("start")),
                     ("end", rec.get("end")),
                 ]),
-                never_applies: false,
-                meeting: false,
-                day_change: true,
-                off: false,
-            });
+                true,
+                false,
+            ));
             let i = ctx.all_blocks.len() - 1;
             ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
         }
@@ -523,12 +519,7 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
                 && repeats_onto(&b.rec, &ctx.date, ctx.weekday)
                 && crate::records::in_week(&b.rec, ctx.week)
         })
-        .filter_map(|b| {
-            Some((
-                to_minutes(&b.rec.get("start")).ok()?,
-                to_minutes(&b.rec.get("end")).ok()?,
-            ))
-        })
+        .filter_map(|b| Some((b.start.ok()?, b.end.ok()?)))
         .collect();
     Some((
         spans.iter().map(|x| x.0).min()?,
@@ -615,15 +606,18 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
             ("recordId", id.clone()),
         ]);
     };
-    if let Some(refused) = check_times(&rec.get("usualStart"), &rec.get("usualEnd"))
-        .or_else(|| check_times(&rec.get("start"), &rec.get("end")))
+    let time = |key: &str| Time::read(rec.get_ref(key));
+    let (usual_start, usual_end) = (time("usualStart"), time("usualEnd"));
+    let (start, end) = (time("start"), time("end"));
+    if let Some(refused) =
+        check_time_pair(&usual_start, &usual_end).or_else(|| check_time_pair(&start, &end))
     {
         flag(ctx, "R11", refused);
         return false;
     }
-    let minutes = |v: Value| to_minutes(&v).unwrap_or(0);
-    let (usual_start, usual_end) = (minutes(rec.get("usualStart")), minutes(rec.get("usualEnd")));
-    let (start, end) = (minutes(rec.get("start")), minutes(rec.get("end")));
+    let minutes = |t: Time| t.ok().unwrap_or(0);
+    let (usual_start, usual_end) = (minutes(usual_start), minutes(usual_end));
+    let (start, end) = (minutes(start), minutes(end));
     let working = |k: &Value| k.is("room") || k.is("onShift") || k.is("break") || k.is("planning");
     let theirs: Vec<usize> = ctx
         .blocks_by_teacher
@@ -644,13 +638,14 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
     let room_like = |k: &Value| k.is("room") || k.is("onShift");
     let last_end = theirs
         .iter()
-        .map(|&b| &ctx.all_blocks[b].rec)
-        .filter(|r| room_like(&r.get("kind")))
-        .filter_map(|r| to_minutes(&r.get("end")).ok())
+        .map(|&b| &ctx.all_blocks[b])
+        .filter(|b| room_like(&b.rec.get("kind")))
+        .filter_map(|b| b.end.ok())
         .max();
     for &b in &theirs {
         let r = ctx.all_blocks[b].rec.clone();
-        let (Ok(from), Ok(to)) = (to_minutes(&r.get("start")), to_minutes(&r.get("end"))) else {
+        let (Some(from), Some(to)) = (ctx.all_blocks[b].start.ok(), ctx.all_blocks[b].end.ok())
+        else {
             continue;
         };
         let kind = r.get("kind");
@@ -663,8 +658,8 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
         if from >= to {
             continue;
         }
-        ctx.all_blocks.push(UsualBlock {
-            rec: record(vec![
+        ctx.all_blocks.push(UsualBlock::new(
+            record(vec![
                 ("id", id.clone()),
                 ("teacherId", teacher_id.clone()),
                 ("kind", kind),
@@ -672,11 +667,9 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
                 ("start", s(&to_time(from))),
                 ("end", s(&to_time(to))),
             ]),
-            never_applies: false,
-            meeting: false,
-            day_change: true,
-            off: false,
-        });
+            true,
+            false,
+        ));
         let i = ctx.all_blocks.len() - 1;
         ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
     }
@@ -690,24 +683,24 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
 fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
     Ok(sort_records(&data.get("meetings").or_else(list(vec![])))?
         .into_iter()
-        .map(|m| UsualBlock {
-            rec: record(vec![
-                ("id", m.get("id")),
-                ("teacherId", m.get("teacherId")),
-                ("kind", s("meeting")),
-                ("weekday", m.get("weekday")),
-                ("repeats", m.get("repeats")),
-                ("dates", m.get("dates")),
-                ("weeks", m.get("weeks")),
-                ("start", m.get("start")),
-                ("end", m.get("end")),
-                ("effectiveFrom", m.get("effectiveFrom")),
-                ("effectiveUntil", m.get("effectiveUntil")),
-            ]),
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: true,
+        .map(|m| {
+            UsualBlock::new(
+                record(vec![
+                    ("id", m.get("id")),
+                    ("teacherId", m.get("teacherId")),
+                    ("kind", s("meeting")),
+                    ("weekday", m.get("weekday")),
+                    ("repeats", m.get("repeats")),
+                    ("dates", m.get("dates")),
+                    ("weeks", m.get("weeks")),
+                    ("start", m.get("start")),
+                    ("end", m.get("end")),
+                    ("effectiveFrom", m.get("effectiveFrom")),
+                    ("effectiveUntil", m.get("effectiveUntil")),
+                ]),
+                false,
+                true,
+            )
         })
         .collect())
 }
