@@ -430,3 +430,22 @@ ticket and pull request:
 
 Waiting for a decision, not started: the three differences between record keepers in
 `door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
+
+## Resumed 2026-12-21
+
+A new coordinating session checked main `cc883c54` against the list above. Nothing in it has started:
+since the pause, `core/engine/rules` changed only in `cases/README.md`. The decisions made on 2026-12-20
+are now part of the list:
+
+6. The three differences between record keepers in `door-contract.md`: each now matches Salesforce.
+   The Windows program and the cloud refuse removing a teacher or a room, give a support code with plain
+   words for what went wrong, and refuse what Salesforce refuses (a cover ending before it starts, a
+   ratio of 0, a time off the 5-minute marks).
+7. In place of the import column: one ID number per teacher, made by Kvell when the teacher is added and
+   never reused, or typed by the admin (kept unique). It tells people with the same name apart and is
+   what the hours download carries, replacing T3's optional typed number. The spec and protocol change
+   first.
+
+The order: the rules engine (items 1 to 4 above) one pull request at a time, since each touches
+`core/engine/rules`; the record keepers (item 5, then 6 and 7) beside it. Each gets its own ticket below
+when it starts (T12 on).
