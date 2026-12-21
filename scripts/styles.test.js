@@ -153,7 +153,7 @@ describe('SHOW-1 one visual system', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
         // outer space is the frame's, D239).
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view',
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view', 'plan-name',
             // Small quiet lines that are the shared kv-label and keep their name only for tests to find (D277).
             'room-earlier', 'person-sub', 'card-fact']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
@@ -1016,5 +1016,50 @@ describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar an
         expect(outer.test('display: grid; gap: var(--kv-space-4);')).toBe(false);
         expect(outer.test('display: block; padding: 0;')).toBe(false);
         expect(rulesFor('.home { padding: 1px; }\n@media (x) { .home, .other { margin: 0; } }', 'home')).toHaveLength(2);
+    });
+});
+
+describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in the screen (D277, D285, D286)', () => {
+    const read = (...parts) => fs.readFileSync(path.join(lwc, ...parts), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const shared = read('kvellStyles', 'kvellStyles.css');
+    const home = read('kvellHome', 'kvellHome.css');
+    const homeHtml = fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.html'), 'utf8');
+
+    test('SHOW-782 a count\'s big number, today\'s name, the problem words and a choices\' label are shared classes, defined once in the shared file', () => {
+        for (const name of ['kv-figure', 'kv-figure_problem', 'kv-today-name', 'kv-problem-words', 'kv-choice-label']) {
+            expect([name, shared.split(new RegExp(`\\.${name} \\{`)).length - 1]).toEqual([name, 1]);
+            // No other style file draws it again.
+            for (const file of cssFiles.filter((f) => f !== SHARED)) {
+                expect([name, path.basename(file), new RegExp(`\\.${name}(?![\\w-])`).test(fs.readFileSync(file, 'utf8'))]).toEqual([name, path.basename(file), false]);
+            }
+        }
+        // The big number's size is a token on the type scale, not a multiple written in a screen.
+        expect(shared).toMatch(/--kv-text-display: calc\(1\.5 \* var\(--kv-text-lg\)\);/);
+        expect(shared).toMatch(/\.kv-figure \{[^}]*font-size: var\(--kv-text-display\);[^}]*color: var\(--kv-ink\);/);
+    });
+
+    test('SHOW-782 Coverage\'s week and This week mark today with the same class, no pill on a week of days', () => {
+        const calendar = fs.readFileSync(path.join(lwc, 'kvellCalendar', 'kvellCalendar.js'), 'utf8');
+        const round = fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8');
+        expect(calendar).toMatch(/kv-today-name/);
+        expect(round).toMatch(/kv-today-name/);
+        expect(homeHtml).not.toMatch(/kv-today"/);
+        expect(home).not.toMatch(/kv-today|today-name|name_today/);
+    });
+
+    test('SHOW-782 This week\'s counts, days, rooms and plan label take their look from shared pieces only', () => {
+        // The counts: no number size, weight or colour of its own, no hover lift of its own.
+        expect(home).not.toMatch(/\.num\b|calc\(2 \* var\(--kv-text-lg\)\)|\.tile_count:hover/);
+        // The rooms are the shared row, not a card of their own; Today's plan label is the shared choices' label.
+        expect(homeHtml).toMatch(/class=\{s\.className\}/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8')).toMatch(/className: 'kv-row kv-focus room'/);
+        expect(homeHtml).toMatch(/class="kv-choice-label plan-name"/);
+        expect(home).not.toMatch(/\.plan-name|\.room-name|\.room-short|\.room-earlier/);
+    });
+
+    test('SHOW-782 one spacing rhythm from the house tokens: space-5 between the bands, space-4 inside the counts, space-3 between the days and their rooms', () => {
+        expect(home).toMatch(/\.home \{[^}]*gap: var\(--kv-space-5\);/);
+        expect(home).toMatch(/\.tiles \{[^}]*gap: var\(--kv-space-4\);/);
+        expect(home).toMatch(/\.week \{[^}]*gap: var\(--kv-space-3\);/);
     });
 });

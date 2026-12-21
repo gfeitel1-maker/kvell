@@ -7,7 +7,7 @@ import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
 import { NO_NAME, daySummary, placesUnder, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
-import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
+import { weekLabel, longDate, shortDate, clockSpan, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
 import { isNew, oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 
 /**
@@ -369,7 +369,7 @@ export function startPlace({ data, today, from = today, now = null }) {
     // SHOW-631 (D236, D268): the rooms short at any time on the day, by name, in the board's order (R35), the special
     // programs short after them, so the row always agrees with the day's own count; on today, one short only earlier
     // (all its gaps ended before now) says "Earlier today".
-    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText, earlier: boolean }} ShortPlace */
+    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText, when: string, under: string, more: string, needClass: string, earlier: boolean }} ShortPlace */
     /** @type {ShortPlace[]} */
     const rooms = [];
     /** @type {ShortPlace[]} */
@@ -390,10 +390,16 @@ export function startPlace({ data, today, from = today, now = null }) {
         (program ? programs : rooms).push({
             id: planned.roomId,
             name,
-            className: 'room kv-card kv-focus',
+            className: 'kv-row kv-focus room',
             label: `${name}, short on coverage${earlier ? ' earlier today' : ''}: ${underLine(said, planned, words)}`,
             start: said[0].start,
             end: said[0].end,
+            // D286: when it is short and by how much ("7:30 AM–12 PM", "1 under"), "+1 more" when short more than once.
+            when: clockSpan(said[0].start, said[0].end),
+            under: `${said[0].short} ${word('under', words)}`,
+            more: said.length > 1 ? `+${said.length - 1} more` : '',
+            // One short only earlier today is quieter (D268).
+            needClass: earlier ? 'kv-muted' : 'kv-problem-words',
             earlier
         });
     }
@@ -421,14 +427,17 @@ export function weekCounts({ data, week, view }) {
     const short = week.roomsShort + week.programsShort;
     const place = week.programsShort && !week.roomsShort ? 'program' : 'room';
     const out = week.out.length;
-    const toSend = view.drafts + view.failed;
     const failed = view.failed ? `, ${view.failed} failed` : '';
     const waiting = view.requestsWaiting;
+    // D285: with both, what it counts is said ("4 rooms, 1 special program short this week"), each singular or plural right.
+    const mixed = week.roomsShort > 0 && week.programsShort > 0;
+    const coverageWords = mixed ? `${count(week.roomsShort, 'room', words)}, ${count(week.programsShort, 'program', words)}` : short === 1 ? word(place, words) : plural(place, words);
     return {
-        coverage: { number: String(short), words: `${short === 1 ? word(place, words) : plural(place, words)} short this week`, go: 'Coverage', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
-        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week` },
-        messages: { number: String(toSend), words: `${word(toSend === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), label: `${count(view.drafts, 'message', words)} to send${failed}` },
-        requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), label: `${count(waiting, 'request', words)} to approve` }
+        coverage: { number: String(short), words: `${coverageWords} short this week`, go: 'Coverage', numberClass: `kv-figure${short > 0 ? ' kv-figure_problem' : ''}`, also: '', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
+        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), numberClass: 'kv-figure', also: '', label: `${out} ${word('absent', words)} this week` },
+        // D285: the messages waiting, and what failed said beside it ("2 to send · 1 failed", the failed part only when there are some).
+        messages: { number: String(view.drafts), words: `${word(view.drafts === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), numberClass: 'kv-figure', also: view.failed ? `${view.failed} failed` : '', label: `${count(view.drafts, 'message', words)} to send${failed}` },
+        requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), numberClass: 'kv-figure', also: '', label: `${count(waiting, 'request', words)} to approve` }
     };
 }
 
@@ -482,10 +491,14 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
         // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
         const counts = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
         const short = counts ? counts.roomsUnder : null;
-        const facts = held.status === 'unworkable' ? [UNWORKABLE_SHORT] : !held.plan ? ['Loading…'] : closed ? [Word('closedDay', words)] : [
-            ...roomFacts(/** @type {Counts} */ (counts), words, true),
-            `${rows.length} ${word('absent', words)}`
+        // D286: a day says how many rooms are short ("3 rooms short", in blue and bold) or "Fully staffed" (quiet),
+        // and who is absent only when someone is ("1 absent"); a day closed, loading or not workable says that, plain.
+        /** @type {{ text: string, tone: 'problem' | 'quiet' | '', short?: string }[]} */
+        const facts = held.status === 'unworkable' ? [{ text: UNWORKABLE_SHORT, tone: '' }] : !held.plan ? [{ text: 'Loading…', tone: '' }] : closed ? [{ text: Word('closedDay', words), tone: '' }] : [
+            ...weekDayFacts(/** @type {Counts} */ (counts), words),
+            ...(rows.length ? [{ text: `${rows.length} ${word('absent', words)}`, tone: /** @type {'quiet'} */ ('quiet') }] : [])
         ];
+
         const isChosen = date === chosen;
         return {
             date,
@@ -496,12 +509,14 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             chosen: isChosen,
             current: String(isChosen),
             today: date === today,
+            // D285: today's name in Coverage's today blue (the shared kv-today-name), never a pill.
+            nameClass: `day-name${date === today ? ' kv-today-name' : ''}`,
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
-            // D252 (SHOW-641): its numbers in a row in words ("10 under · 0 absent"), with no mark.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text })),
-            line: facts.join(' · '),
-            label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
+            // D286 (SHOW-641): its words in a row ("3 rooms short · 1 absent"), with no mark; the shared problem or quiet look by its tone.
+            facts: facts.map((f, i) => ({ key: `f${i}`, text: f.text, short: f.short ?? '', className: `${f.tone === 'problem' ? 'kv-problem-words' : f.tone === 'quiet' ? 'kv-muted' : ''}${f.short ? ' fact-twice' : ''}`.trim() })),
+            line: facts.map((f) => f.text).join(' · '),
+            label: `${when}${date === today ? ', today' : ''}: ${facts.map((f) => f.text).join(', ')}`
         };
     });
     const out = [...people.values()]
@@ -751,6 +766,23 @@ function roomFacts(counts, words, short = false) {
     else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`);
     if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
     return facts.length ? facts : ['Fully staffed'];
+}
+
+/**
+ * D286: a week's day, its rooms in words: "3 rooms short" (the problem look) or, with none, "Fully staffed" (quiet); rooms
+ * and special programs counted apart as Coverage's Week counts them ("2 rooms and 1 special program short"); "Needs ? in
+ * 2 rooms" and "1 with no lead" are said plain.
+ * @param {Counts} counts
+ * @param {CenterWords} words
+ * @returns {{ text: string, tone: 'problem' | 'quiet' | '' }[]}
+ */
+function weekDayFacts(counts, words) {
+    /** @type {{ text: string, tone: 'problem' | 'quiet' | '', short?: string }[]} */
+    const facts = [];
+    if (counts.roomsUnder) facts.push({ text: `${placesSaid(counts.roomsUnder - counts.programsUnder, counts.programsUnder, words)} short`, tone: 'problem', short: `${counts.roomsUnder} short` });
+    else if (counts.roomsUnknown) facts.push({ text: `Needs ? in ${placesSaid(counts.roomsUnknown - counts.programsUnknown, counts.programsUnknown, words)}`, tone: '' });
+    if (counts.roomsNoLead) facts.push({ text: `${counts.roomsNoLead} with no ${word('lead', words)}`, tone: '' });
+    return facts.length ? facts : [{ text: 'Fully staffed', tone: 'quiet' }];
 }
 
 /**

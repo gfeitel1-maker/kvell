@@ -87,7 +87,7 @@ describe('calendar', () => {
         const days = all(el, '.week .day');
         expect(days.map((d) => d.querySelector('.day-name').textContent)).toEqual(['Mon 7', 'Tue 8', 'Wed 9', 'Thu 10', 'Fri 11', 'Sat 12', 'Sun 13']);
         // D222: today's date in Coverage's today blue, with no pill.
-        expect([days[0].querySelector('.day-name').className, days[1].querySelector('.day-name').className]).toEqual(['day-name day-name_today', 'day-name']);
+        expect([days[0].querySelector('.day-name').className, days[1].querySelector('.day-name').className]).toEqual(['day-name kv-today-name', 'day-name']);
         expect(days[0].querySelector('.kv-today')).toBeNull();
         // D251: each day the house's quiet card, no stripe, no mark; a short day's line in words; a closed day thin on the well.
         expect([days[0].className, days[5].className]).toEqual(['day kv-card kv-focus day_short', 'day kv-card kv-focus day_closed kv-mark-closed']);
@@ -137,7 +137,10 @@ describe('calendar', () => {
         expect(body('.day')).toMatch(/flex-direction: column;/);
         expect(body('.day-out')).toMatch(/margin-top: auto;/);
         expect(body('.day.kv-mark-closed')).toMatch(/background: var\(--kv-well\);/);
-        expect(body('.day-name_today')).toMatch(/color: var\(--kv-blue\);/);
+        // D285: today's name is the shared kv-today-name (also This week's), never a copy here.
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.kv-today-name \{\s*color: var\(--kv-blue\);/);
+        expect(css).not.toMatch(/today-name|name_today/);
         // No stripes, marks or panel left in the week's styles.
         expect(css).not.toMatch(/fact-mark|day_heavy|cell_heavy|week-layout|kv-panel|repeating-linear-gradient/);
         // The words themselves are never cut or shrunk: they wrap between words when they must.
