@@ -884,7 +884,7 @@
         },
         {
             "name": "HIST-8 D288 Undo of adding a teacher is refused: they are made inactive instead",
-            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Active__c": true } }] } }],
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] } }],
             "change": { "undo": "$last" },
             "answer": { "ok": false, "kind": "refused", "message": "Adding a teacher can't be undone. Make them inactive instead." },
             "counts": { "teachers": 4 },
@@ -900,7 +900,7 @@
         },
         {
             "name": "HIST-8 D288 Undo of one change adding a teacher and a room is refused in one sentence",
-            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Active__c": true } }, { "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }, { "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
             "change": { "undo": "$last" },
             "answer": { "ok": false, "kind": "refused", "message": "Adding teachers or rooms can't be undone. Make them inactive instead." },
             "counts": { "teachers": 4, "rooms": 3 },
