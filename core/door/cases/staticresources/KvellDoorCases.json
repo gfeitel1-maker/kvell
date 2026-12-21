@@ -1,8 +1,8 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
-        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
+        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday", "Only_People_Chosen__c": false }],
         "ageGroups": [{ "Id": "g1", "Name": "Toddlers", "Children_Per_Teacher__c": 4 }, { "Id": "g2", "Name": "Twos", "Children_Per_Teacher__c": 6 }],
         "rooms": [{ "Id": "r1", "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8 }, { "Id": "r2", "Name": "Twos 2", "Active__c": true, "Child_Count__c": 12 }],
         "roomAgeGroups": [{ "Id": "l1", "Room__c": "r1", "Age_Group__c": "g1" }],
@@ -670,6 +670,172 @@
             "change": { "label": "Removed a special day and a special program", "steps": [{ "op": "delete", "o": "Kvell_Special_Day__c", "id": "s1", "name": "Field trip" }, { "op": "delete", "o": "Kvell_Program__c", "id": "p1", "name": "Saturday Family Gym" }] },
             "answer": { "ok": false, "kind": "refused", "message": "Saturday Family Gym still has covers. Remove them first, or make it inactive." },
             "counts": { "specialDays": 1, "specialDayRooms": 1, "programs": 3 }
+        },
+        {
+            "name": "HIST-8 Undo of a change that isn't the latest takes back only that one, kept in the history as its Undo",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2", "fields": { "Child_Count__c": 14 } }] } },
+                { "by": "u1", "change": { "label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1", "fields": { "Child_Count__c": 7 } }] } }
+            ],
+            "change": { "undo": "$1" },
+            "answer": { "ok": true, "said": "Undone: changed Twos 2." },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 7 }, "r2": { "Child_Count__c": 12 } } },
+            "history": [
+                { "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "by": "Dana", "undoes": null, "records": [{ "op": "update", "name": "Twos 2" }] },
+                { "label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed", "by": "Dana", "undoes": null, "records": [{ "op": "update", "name": "Toddlers 1" }] },
+                { "label": "Undid: changed Twos 2", "area": "Rooms", "action": "Undone", "by": "Dana", "undoes": "$1", "records": [{ "op": "update", "name": "Twos 2" }] }
+            ]
+        },
+        {
+            "name": "HIST-8 a change undone once, though not the latest, can't be undone again",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2", "fields": { "Child_Count__c": 14 } }] } },
+                { "by": "u1", "change": { "label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1", "fields": { "Child_Count__c": 7 } }] } },
+                { "by": "u1", "change": { "undo": "$1" } }
+            ],
+            "change": { "undo": "$1" },
+            "answer": { "ok": false, "kind": "refused", "message": "That change was already undone." },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 7 }, "r2": { "Child_Count__c": 12 } } },
+            "history": [{ "label": "Changed Twos 2" }, { "label": "Changed Toddlers 1" }, { "label": "Undid: changed Twos 2", "undoes": "$1" }]
+        },
+        {
+            "name": "HIST-8 an Undo can't be undone",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Changed Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2", "fields": { "Child_Count__c": 14 } }] } },
+                { "by": "u1", "change": { "label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1", "fields": { "Child_Count__c": 7 } }] } },
+                { "by": "u1", "change": { "undo": "$1" } }
+            ],
+            "change": { "undo": "$3" },
+            "answer": { "ok": false, "kind": "refused", "message": "An undo can't be undone." },
+            "fields": { "rooms": { "r1": { "Child_Count__c": 7 }, "r2": { "Child_Count__c": 12 } } },
+            "history": [{ "label": "Changed Twos 2" }, { "label": "Changed Toddlers 1" }, { "label": "Undid: changed Twos 2", "undoes": "$1" }]
+        },
+        {
+            "name": "MSG-12 HIST-8 a Send marks the message sent, is kept as one history entry, and can't be undone",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Status__c": "Draft", "Channel__c": "Copy" } }] } },
+                { "by": "u1", "change": { "send": ["$made.m0"], "label": "Sent 1 message" } }
+            ],
+            "change": { "undo": "$2" },
+            "answer": { "ok": false, "kind": "refused", "message": "Sent messages can't be taken back." },
+            "fields": { "messages": { "$only": { "Status__c": "Sent", "Result__c": "Copied and sent by the admin." } } },
+            "history": [
+                { "label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "by": "Dana" },
+                { "label": "Sent 1 message", "area": "Messages", "action": "Sent", "by": "Dana", "undoes": null }
+            ]
+        },
+        {
+            "name": "MSG-12 a Send of a message another admin sent meanwhile sends nothing and says so",
+            "earlier": [
+                { "by": "u1", "change": { "label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": { "Teacher__c": "t1", "Date__c": "2026-12-08", "Status__c": "Draft", "Channel__c": "Copy" } }] } },
+                { "by": "u2", "change": { "send": ["$made.m0"], "label": "Sent 1 message" } }
+            ],
+            "change": { "send": ["$made.m0"], "label": "Sent 1 message" },
+            "answer": { "ok": false, "kind": "refused", "message": "Nothing was sent: that message was already sent or set aside. Please reload the page." },
+            "fields": { "messages": { "$only": { "Status__c": "Sent", "Result__c": "Copied and sent by the admin." } } },
+            "history": [{ "label": "Wrote a message to Ana Example", "by": "Dana" }, { "label": "Sent 1 message", "action": "Sent", "by": "Jordan" }]
+        },
+        {
+            "name": "ACCESS-43 only a Kvell overseer changes who can open a location",
+            "change": { "label": "Only the people chosen", "area": "Setup", "action": "Changed", "steps": [{ "op": "whoOpens", "o": "Kvell_Center__c", "id": "c1", "name": "Birch Test Center", "everyone": false }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Only a Kvell overseer can change who can open this location. Nothing was saved." },
+            "fields": { "centers": { "c1": { "Only_People_Chosen__c": false } } },
+            "history": []
+        },
+        {
+            "name": "ACCESS-43 HIST-8 an overseer keeps a location to the people chosen, in the history, and Undo leaves it to Setup",
+            "overseers": ["u1"],
+            "earlier": [{ "by": "u1", "change": { "label": "Only the people chosen", "area": "Setup", "action": "Changed", "steps": [{ "op": "whoOpens", "o": "Kvell_Center__c", "id": "c1", "name": "Birch Test Center", "everyone": false }] } }],
+            "change": { "undo": "$1" },
+            "answer": { "ok": false, "kind": "refused", "message": "That can't be undone here. You can change it in Setup." },
+            "fields": { "centers": { "c1": { "Only_People_Chosen__c": true } } },
+            "history": [{ "label": "Only the people chosen", "area": "Setup", "by": "Dana", "records": [{ "op": "whoOpens", "name": "Birch Test Center" }] }]
+        },
+        {
+            "name": "ACCESS-48 the only location is never removed",
+            "change": { "label": "Removed Birch Test Center", "area": "Setup", "action": "Removed", "steps": [{ "op": "removeLocation", "id": "c1", "name": "Birch Test Center" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "You can't remove your only location." },
+            "counts": { "centers": 1 }
+        },
+        {
+            "name": "ACCESS-48 a location is removed on its own, never with another step",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Cedar Test Center", "area": "Setup", "action": "Added", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
+            "change": { "label": "Removed Cedar Test Center", "area": "Setup", "action": "Removed", "location": "$made.cedar", "steps": [{ "op": "removeLocation", "id": "$made.cedar", "name": "Cedar Test Center" }, { "op": "update", "o": "Kvell_Center__c", "id": "$made.cedar", "name": "Cedar Test Center", "fields": { "Open_Weekdays__c": "Monday" } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "A location is removed on its own. Nothing was saved." },
+            "counts": { "centers": 2 }
+        },
+        {
+            "name": "ACCESS-48 an empty location is removed",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Cedar Test Center", "area": "Setup", "action": "Added", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
+            "change": { "label": "Removed Cedar Test Center", "area": "Setup", "action": "Removed", "location": "$made.cedar", "steps": [{ "op": "removeLocation", "id": "$made.cedar", "name": "Cedar Test Center" }] },
+            "answer": { "ok": true },
+            "counts": { "centers": 1 }
+        },
+        {
+            "name": "FILE-5 a Kvell file's records are brought into the location opening it made, each a record of its own",
+            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
+            "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "$made.cedar", "steps": [{ "op": "fill", "o": "Kvell_Room__c", "records": [
+                { "ref": "x1", "name": "Pre-K 8", "fields": { "Id": "dup", "Name": "Pre-K 8", "Active__c": true, "Child_Count__c": 10 } },
+                { "ref": "x2", "name": "Pre-K 9", "fields": { "Id": "dup", "Name": "Pre-K 9", "Active__c": true, "Child_Count__c": 12 } }
+            ] }] },
+            "answer": { "ok": true },
+            "counts": { "rooms": 4, "centers": 2 },
+            "history": [
+                { "label": "Opened a Kvell file", "by": "Dana", "records": [{ "op": "create", "name": "Cedar Test Center" }] },
+                { "label": "Opened a Kvell file", "by": "Dana", "records": [{ "op": "create", "name": "Pre-K 8" }, { "op": "create", "name": "Pre-K 9" }] }
+            ]
+        },
+        {
+            "name": "FILE-5 a Kvell file is never brought into a location it didn't make",
+            "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "fill", "o": "Kvell_Room__c", "records": [{ "ref": "x1", "name": "Pre-K 8", "fields": { "Name": "Pre-K 8", "Active__c": true, "Child_Count__c": 10 } }] }] },
+            "answer": { "ok": false, "kind": "refused", "message": "This location has been changed since, so the file can't be added to it. Nothing was saved." },
+            "counts": { "rooms": 2 },
+            "history": []
+        },
+        {
+            "name": "HIST-3 TEACH-4 the admin's own save in the second the records were read never refuses their next change",
+            "earlier": [{ "by": "u1", "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Active__c": false } }] } }],
+            "seen": "same",
+            "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Active__c": true } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "Active__c": true } } }
+        },
+        {
+            "name": "HIST-3 another admin's save in the second the records were read counts as after it",
+            "earlier": [{ "by": "u2", "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Mobile__c": "555-0100" } }] } }],
+            "seen": "same",
+            "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Active__c": false } }] },
+            "answer": { "ok": false, "kind": "changed", "message": "Jordan changed Ana Example at 9:00 AM since you opened it. Nothing was saved." },
+            "fields": { "teachers": { "t1": { "Active__c": true } } },
+            "keepers": {
+                "memoryDoor": { "why": "Its clock moves one second with each change, so a read in the second of a save always follows it.", "answer": { "ok": true }, "fields": { "teachers": { "t1": { "Active__c": false } } } },
+                "rust": { "why": "Its clock moves one second with each change, so a read in the second of a save always follows it.", "answer": { "ok": true }, "fields": { "teachers": { "t1": { "Active__c": false } } } }
+            }
+        },
+        {
+            "name": "DATA-47 D177 a name one character over its length is refused, but not by the in-memory door",
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB" } }] },
+            "answer": { "ok": false, "kind": "refused" },
+            "fields": { "teachers": { "t1": { "Name": "Ana Example" } } },
+            "keepers": {
+                "memoryDoor": { "why": "DATA-47, D177: the Windows program's door keeps no field limits.", "answer": { "ok": true }, "fields": { "teachers": { "t1": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB" } } } }
+            }
+        },
+        {
+            "name": "HIST-22 with no records at all, a change before the center is made is refused",
+            "empty": true,
+            "change": { "label": "Added a room", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Room__c", "name": "Toddlers 1", "fields": { "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8 } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Please set up your center first, in Setup. Nothing was saved." },
+            "counts": { "centers": 0, "rooms": 0 },
+            "history": []
+        },
+        {
+            "name": "HIST-22 ACCESS-47 with no records at all, the center is made first, naming no location",
+            "empty": true,
+            "change": { "label": "Set up Birch Test Center", "area": "Setup", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "c0", "name": "Birch Test Center", "fields": { "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] },
+            "answer": { "ok": true },
+            "counts": { "centers": 1, "rooms": 0 },
+            "history": [{ "label": "Set up Birch Test Center", "area": "Setup", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Birch Test Center" }] }]
         }
     ],
     "fieldCases": [
