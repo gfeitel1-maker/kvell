@@ -17,9 +17,11 @@ groups an enum, the caller's order and "no such group" kept), and step 2 (T16: `
 by `to_minutes`, `check_time_pair`, usual blocks and rooms holding their times), and step 3 (T17: a
 usual block, meeting place or block made for the day read once into `records::Block`, which the plan and the
 single-block questions share), and step 4 (T18: an absence read once into `records::Absence`, a cover's two
-times read once, whole-day meaning neither time truthy), and the first half of step 5 (T19: a teacher, a room
-and an age group read once into `plan::Teacher`, `plan::Room` and `early_childhood::AgeGroup`; programs, program
-days, special days and the center, the second half, are still to do). The rest stands as recommended work.
+times read once, whole-day meaning neither time truthy), and step 5 (T19: a teacher, a room
+and an age group read once into `plan::Teacher`, `plan::Room` and `early_childhood::AgeGroup`; T20: a special
+program, a program day, a special day and the center read once into `plan::Program`, `plan::ProgramDay`,
+`records::SpecialDay` and `plan::Center`, with `records::Recurrence` the one place that says when a repeating day
+falls). The rest stands as recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
 `prepare.rs` (lines 453-1437 here), `times.rs` (1438-1763), `locate.rs` (1764-2345) and `judge.rs`

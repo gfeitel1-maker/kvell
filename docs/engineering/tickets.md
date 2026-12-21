@@ -859,3 +859,116 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   only the work differs. Programs, program days, special days and the center are T20; `problem_subjects`,
   `requests.rs`'s room-out check and the stand-in covers still read their records' fields, as they are
   questions over the data as sent.
+
+### T20. The audit's step 5, second half: programs, program days, special days and the center are read once
+
+- **Issue:** step 5 of `rust-audit.md` section 2.3, the part T19 left: special programs, their days, special
+  days and the center. The planner kept them as records and read their fields where used: the center's
+  opening and closing (twice in `prepare`, and again for every room's own hours), its open weekdays, lead
+  switch and cycle; each special day's date, repeat-until, skipped dates, closed, hours, rooms and
+  no-new-time-off in `apply_special_days`, `special_times_refused`, `special_span` and `narrow_all` (once for
+  the center and once for every room); each program's active, start, end, staff, age group and child count
+  in `prepare_program_days`, `judge_program` and `public_place`; each program day's date, repeat-until,
+  skipped dates, program and times in two passes of `prepare_program_days`. The "when does a repeating day
+  fall" test and the "repeat-until can't be used" problem were each written twice (special day and program
+  day).
+- **Why it matters:** the same reading repeated is slow, and a second copy of "this day falls on this date" or
+  "this repeat-until can't be used" is where the two kinds of day would drift apart.
+- **Decision:** `records::Recurrence::read` reads a repeating day's date, repeat-until and skipped dates
+  once; `occurs` (R23) and `until_refusal` (the R23 and R31 problem) are the one place for both kinds of
+  day, and the `programDayOccurs` and `specialDaysOn` questions go through it. `records::SpecialDay::read` reads
+  a special day once (id, when, closed, no-new-time-off, the two hours as `Time`s from T16, the rooms held as a
+  `Result` so a TypeError "not a list" is raised where it was first read, and a missing record, which is
+  refused where it is asked whether it applies). `plan::Program` and `plan::ProgramDay` read a program and a
+  program day once, with the readers as before (`read_count`, `Time::read`); the program's record stays
+  beside them for `program_where`. `plan::Center::read` reads the center once and without raising anything:
+  its opening and closing as `Time`s (defaulted as `prepare` defaulted them, and a second pair for what a
+  room's missing hours fall back on, which has a different default rule), the lead switch, open weekdays,
+  cycle length, and the special days as a `Result`. `prepare` raises the center's times first (after the
+  date) with `Time::get`, exactly where `to_minutes` threw, and `apply_special_days` raises the list's error
+  where `items` threw. The center is shared as an `Rc` so `apply_special_days` can read it while changing the
+  day. `RunningProgram.program` is a `Program`; `judge_program` and `public_place` read it. Kept exactly as
+  before, each pinned by a test written and passed against the code before the change
+  (`tests/program_center_traps.rs`):
+  1. The order errors come in: the date, the center's opening, its closing, then lists that aren't lists or
+     hold a null entry (teachers, rooms, age groups, usual blocks, meetings, absences, covers, overrides, day
+     changes), then the special days (not a list; then a missing record or skipped dates that aren't a list,
+     entry by entry in list order, before any is sorted; then a list of rooms that isn't a list, day by day in
+     the order of ids), then programs, program days (not a list or a null entry; then a bad `skippedDates`
+     entry by entry), then a room's age group list when the room is judged. Every pair of 33 ways to be wrong
+     (hours that aren't times, lists that aren't lists, null entries, repeats that can't be used, duplicate
+     programs, unknown programs) answers with the first.
+  2. A special day or program day with hours that aren't times is a problem and not an error; the "Not a
+     time" error `narrow_all` and the program-day times can raise is not reachable (a day is narrowed only
+     after its hours passed the check), and stays written as `Time::get`.
+  3. The center's opening or closing of "", 0, "0", false, true, a list, a number or text that isn't a time
+     throws "Not a time" with the value as it came; only missing and null are midnight and the day's end, and
+     only the center's own times are defaulted so (a room's missing hours fall back on the center's when it is
+     truthy, else on midnight and the day's end).
+  4. A special day with one hour given is read against midnight, or the day's end, only when the other is
+     missing or null ("" or 0 for the other is "not a time"); both given are checked as a pair; neither is
+     "nothingToChange"; a closed day, and one that takes no new time off and changes no hours, are not
+     checked at all; an hour outside the usual span "widens"; a day that leaves none "ends not after its start".
+  5. Special days narrow the center's hours and each named room's own, in the order of their ids (numbers
+     beside text by `by_key`), a day naming rooms narrows only those, an empty list of rooms is the whole
+     center, a room that isn't there or isn't active is flagged, and one that emptied the center's day is said
+     once.
+  6. A program is active unless its `active` is the boolean `false`; its times fill in what its day leaves out
+     (whichever of the day's two times is truthy); a program id that is also a room's id shares its hours;
+     two programs with one id keep the first and flag the second; programs run in the order of start, name
+     (as people read names), id; a program that is not a record (0, "", true, a list) is a program with
+     nothing set.
+  7. The day's staff or age group of a program: exactly one of `staffNeeded` and `ageGroupId` must be
+     given (`unclearNeed` otherwise); a staff count that isn't a whole number from zero is `badStaffCount`; a
+     group that isn't there is `missingAgeGroup`, an unusable ratio `invalidRatio`, an unreadable child count
+     `badCount`.
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/records.rs` (`Recurrence`, `SpecialDay`), `plan/mod.rs` (`Center`,
+  `Program`, `ProgramDay`, `Ctx.center` and `RunningProgram.program` typed), `plan/prepare.rs`
+  (`prepare`, `prepare_program_days`, `own_hours`, `apply_special_days`, `special_span`,
+  `special_times_refused`), `plan/judge.rs` (`judge_program`, `public_place`), `plan/before_step_5b.rs` (new,
+  test only: the old readings), `tests/program_center_traps.rs` and `tests/program_center_traps/` (new),
+  `rust-audit.md` (step 5 marked done), the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `tests/program_center_traps.rs` (9, recorded from the code before this step: 4,189
+  lines, 1.4 MB of answers, over every odd value of the center's opening, closing, lead switch, open
+  weekdays, cycle, week marks, special-day list and the center itself as a number, text, list, false or
+  nothing; every odd value of each special day field and every pair of two hours, with rooms; every odd
+  value of each program and program day field, every pair of a program day's two hours with and without the
+  program's, repeating days and skipped dates; odd entries and combinations among special days and among
+  programs and days; and every pair of 33 wrong sources (503 pairs), 10 triples, asked through `planDay`, `coverOptions`
+  for a room and for a program, `couldGoIn`, `standInOptions`, `dayHours`, `usualDay` and `usualHoursOf`).
+  Under `#[cfg(test)]` the readings before this step are kept (`plan/before_step_5b.rs`, and `records.rs`'s
+  `step_5b`) and asserted equal (principle 7): `prepare` run both ways, switched by a test-only flag, over
+  more than 1,500 special-day data sets and more than 1,500 program data sets (the problems, hours, rooms'
+  hours, programs running and their order, or the error), `special_times_refused` over 3,600 hours and room
+  lists, the center's own readings and every room's own hours over 12 odd rooms against about 230 odd centers,
+  `judge_program` against the old code over 15 program shapes, 3 age group lists and 4 staffing levels, and
+  `special_day_occurs`, `Recurrence` and `SpecialDay` over 3,000 records and 9 dates. Four deliberate slips
+  fail them, three of them in the trap tests too: the other hour of a special day not defaulted when
+  missing (4 of the 9 trap tests and 2 old-against-new tests), a skipped-dates list without its default (all 9
+  and 5 old-against-new tests), a program's `active` read as truthy (all 9 and 2), and a room's fall-back
+  taken from the center's defaulted opening (only the old-against-new test: it can't be reached from
+  `prepare`, which throws on such a center first, so only a direct comparison sees it).
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (40 tests in the
+  library, the 9 trap tests of this step and the 13 and 9 before it, the rest unchanged). The random
+  comparison finds no difference on its 3,000 centers (1,455,502 questions). The case files pass (807); the
+  record keeper's twin run finds no difference in 450 runs (21,280 calls); lint is clean.
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T19's (a day planned, 31
+  days, 267 ms against 267; a pay period's hours 180 ms against 181; one run each). The WebAssembly is 2,987
+  bytes larger (452,687 against 449,700): the typed readers ride in beside the code they replace, and the old
+  readings live only in the tests.
+- **Seams for step 6 (not done here):** `Center::read` is already the date-independent reading step 6 asks
+  for: it takes nothing but the center's record, raises nothing, and its parts (opening, closing, weekdays,
+  cycle, special days) are what a day needs of it, shared by `Rc`. What still ties it to one day is
+  `week_of_cycle` (read from `center.rec` for the date) and `apply_special_days`, which reads each special
+  day's repeat and skipped dates against the date; both are the start of `Day::prepare`. The programs and
+  program days are the same: `Program::read` is date-independent, `ProgramDay` and its `Recurrence` are
+  read once, and only `occurs(date)` is the day's. `program_where` still reads the data's rooms for the room's
+  name and so keeps `Program.rec`; a `Room` that held its name would let it go.
+- **Remaining risks:** `Center::read` and `ProgramDay::read` read every special day and every program day
+  (before only today's or the running ones were read for their hours): they can't throw, so only the work
+  differs, and the benchmark shows no change. A day's hours that aren't times can't reach `narrow_all`'s
+  `Time::get`; it is kept to throw where it did. Overrides, `requests.rs`'s special-day and `noNewTimeOff`
+  checks, `why_closed`, `problem_subjects` and `special_day_dates` still read their records' fields, as
+  they are questions over the data as sent (and overrides, whose times are read in `check_overrides` and
+  `fine_slots`, are not on step 5's list).

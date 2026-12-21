@@ -579,19 +579,103 @@ pub fn special_day_occurs(d: &Value, date: &Value) -> Answer<bool> {
     if d.is_nullish() {
         return Err(Thrown::type_error("a special day that is missing"));
     }
-    let skipped = d.get("skippedDates");
-    if includes(&skipped.or_else(list(vec![])), date)? {
-        return Ok(false);
+    Recurrence::read(d).occurs(date)
+}
+
+/// When a special day or a special program's day falls (audit step 5, R23, R27), read once: its own date,
+/// the date it repeats until and the dates skipped. The one place that says whether it applies on a date,
+/// and whether its repeat-until can be used, for both kinds of day.
+#[derive(Clone, Debug)]
+pub struct Recurrence {
+    pub date: Value,
+    pub until: Value,
+    /// The dates skipped, a missing or null list being none.
+    skipped: Value,
+}
+
+impl Recurrence {
+    pub fn read(d: &Value) -> Recurrence {
+        Recurrence {
+            date: d.get("date"),
+            until: d.get("repeatUntil"),
+            skipped: d.get("skippedDates").or_else(list(vec![])),
+        }
     }
-    let own = d.get("date");
-    if own.same(date) {
-        return Ok(true);
+
+    /// Whether it applies on a date. A TypeError where the dates skipped are neither a list nor a text.
+    pub fn occurs(&self, date: &Value) -> Answer<bool> {
+        if includes(&self.skipped, date)? {
+            return Ok(false);
+        }
+        if self.date.same(date) {
+            return Ok(true);
+        }
+        if !is_date(&self.date) || !is_date(&self.until) || !is_date(date) {
+            return Ok(false);
+        }
+        Ok(date.gt(&self.date)
+            && date.le(&self.until)
+            && weekday_of(date)? == weekday_of(&self.date)?)
     }
-    let until = d.get("repeatUntil");
-    if !is_date(&own) || !is_date(&until) || !is_date(date) {
-        return Ok(false);
+
+    /// R23, R31: shown on the day's own date, a repeat-until that isn't a date or is before it; it repeats nothing.
+    pub fn until_refusal(&self, date: &Value) -> Option<&'static str> {
+        if !(self.date.same(date) && self.until.truthy()) {
+            None
+        } else if !is_date(&self.until) {
+            Some("notADate")
+        } else if self.until.lt(&self.date) {
+            Some("untilBeforeFrom")
+        } else {
+            None
+        }
     }
-    Ok(date.gt(&own) && date.le(&until) && weekday_of(date)? == weekday_of(&own)?)
+}
+
+/// A special day read once (audit step 5, R2a, R11, R23, R24, R47): what the planner reads of it, each as the
+/// rules read it before. A record that is missing (null or not there) is kept as a special day with nothing
+/// set, and refused where it is asked whether it applies, as before; a list of rooms that isn't a list is
+/// held as the result, to be raised where it was first read.
+#[derive(Clone, Debug)]
+pub struct SpecialDay {
+    missing: bool,
+    pub id: Value,
+    pub when: Recurrence,
+    pub closed: bool,
+    /// R47: takes no new time off, so it may change no hours.
+    pub no_new_time_off: bool,
+    pub open: Time,
+    pub close: Time,
+    /// The rooms it is for: none means the whole center. A TypeError when they aren't a list.
+    pub room_ids: Result<Vec<Value>, Thrown>,
+}
+
+impl SpecialDay {
+    pub fn read(d: &Value) -> SpecialDay {
+        SpecialDay {
+            missing: d.is_nullish(),
+            id: d.get("id"),
+            when: Recurrence::read(d),
+            closed: d.get("closed").truthy(),
+            no_new_time_off: d.get("noNewTimeOff").truthy(),
+            open: Time::read(d.get_ref("openTime")),
+            close: Time::read(d.get_ref("closeTime")),
+            room_ids: items(&d.get("roomIds").or_else(list(vec![]))).map(<[Value]>::to_vec),
+        }
+    }
+
+    /// R23: whether it applies on a date; a TypeError for a record that is missing.
+    pub fn occurs(&self, date: &Value) -> Answer<bool> {
+        if self.missing {
+            return Err(Thrown::type_error("a special day that is missing"));
+        }
+        self.when.occurs(date)
+    }
+
+    /// The rooms it names, once they are known to be a list.
+    pub fn rooms(&self) -> Answer<&[Value]> {
+        self.room_ids.as_deref().map_err(Clone::clone)
+    }
 }
 
 /// Whether a list holds a value, or a text holds a value's text.
@@ -1329,5 +1413,198 @@ mod step_4 {
             absent_all_day(&none, &date, &"t1".into()).unwrap(),
             old_absent_all_day(&none, &date, &"t1".into()).unwrap()
         );
+    }
+}
+
+/// Principle 7: the special days and program days as they were read before step 5's second half (T20),
+/// kept to show the typed readings answer the same.
+#[cfg(test)]
+mod step_5b {
+    use super::*;
+    use crate::json::{decode, parse};
+
+    /// R23 as it was written: from the record, each time asked.
+    fn old_special_day_occurs(d: &Value, date: &Value) -> Answer<bool> {
+        if d.is_nullish() {
+            return Err(Thrown::type_error("a special day that is missing"));
+        }
+        let skipped = d.get("skippedDates");
+        if includes(&skipped.or_else(list(vec![])), date)? {
+            return Ok(false);
+        }
+        let own = d.get("date");
+        if own.same(date) {
+            return Ok(true);
+        }
+        let until = d.get("repeatUntil");
+        if !is_date(&own) || !is_date(&until) || !is_date(date) {
+            return Ok(false);
+        }
+        Ok(date.gt(&own) && date.le(&until) && weekday_of(date)? == weekday_of(&own)?)
+    }
+
+    /// R23, R31: the repeat-until problem, as the two places that raised it each wrote it.
+    fn old_until_refusal(d: &Value, date: &Value) -> Option<&'static str> {
+        if d.get("date").same(date) && d.get("repeatUntil").truthy() {
+            let until = d.get("repeatUntil");
+            if !is_date(&until) {
+                return Some("notADate");
+            } else if until.lt(&d.get("date")) {
+                return Some("untilBeforeFrom");
+            }
+        }
+        None
+    }
+
+    fn val(json: &str) -> Value {
+        decode(&parse(json).unwrap())
+    }
+
+    #[test]
+    fn a_day_that_repeats_is_read_once_as_before() {
+        let dates = [
+            "",
+            "null",
+            "\"\"",
+            "0",
+            "\"2026-01-05\"",
+            "\"2025-12-29\"",
+            "\"2026-01-12\"",
+            "\"2026-02-02\"",
+            "\"2026-01-01\"",
+            "\"2025-12-22\"",
+            "\"soon\"",
+            "\"2026-1-5\"",
+            "[\"2026-01-05\"]",
+            "5",
+            "true",
+            "[]",
+        ];
+        let skipped = [
+            "",
+            "null",
+            "\"\"",
+            "[]",
+            "[\"2026-01-05\"]",
+            "[\"2026-01-12\"]",
+            "\"2026-01-05\"",
+            "\"x\"",
+            "5",
+            "true",
+            "{}",
+            "[null]",
+            "0",
+        ];
+        let asked = [
+            Value::from("2026-01-05"),
+            Value::from("2026-01-12"),
+            Value::from("2026-01-06"),
+            Value::from("2025-12-29"),
+            Value::from("soon"),
+            Value::Undefined,
+            Value::Null,
+            Value::Number(5.0),
+            list(vec![Value::from("2026-01-12")]),
+        ];
+        let mut records = vec![
+            Value::Undefined,
+            Value::Null,
+            Value::Bool(false),
+            Value::Bool(true),
+            Value::Number(0.0),
+            Value::from(""),
+            Value::from("x"),
+            list(vec![]),
+            val("{}"),
+        ];
+        for own in dates {
+            for until in dates {
+                for skip in skipped {
+                    let mut fields = Vec::new();
+                    for (k, v) in [
+                        ("date", own),
+                        ("repeatUntil", until),
+                        ("skippedDates", skip),
+                    ] {
+                        if !v.is_empty() {
+                            fields.push(format!("\"{k}\": {v}"));
+                        }
+                    }
+                    records.push(val(&format!("{{ {} }}", fields.join(", "))));
+                }
+            }
+        }
+        let mut occurred = 0;
+        for d in &records {
+            let read = Recurrence::read(d);
+            let special = SpecialDay::read(d);
+            for date in &asked {
+                let old = old_special_day_occurs(d, date);
+                assert_eq!(special_day_occurs(d, date), old, "{d:?} {date:?}");
+                assert_eq!(special.occurs(date), old, "{d:?} {date:?}");
+                if !d.is_nullish() {
+                    assert_eq!(read.occurs(date), old, "{d:?} {date:?}");
+                }
+                assert_eq!(
+                    read.until_refusal(date),
+                    old_until_refusal(d, date),
+                    "{d:?}"
+                );
+                occurred += usize::from(old == Ok(true));
+            }
+        }
+        assert!(occurred > 1000, "{occurred}");
+    }
+
+    #[test]
+    fn a_special_day_read_once_holds_what_was_read_from_it_each_time() {
+        let values = [
+            "",
+            "null",
+            "\"\"",
+            "0",
+            "\"0\"",
+            "false",
+            "true",
+            "1",
+            "\"x\"",
+            "[]",
+            "[\"r1\"]",
+            "{}",
+            "\"09:00\"",
+            "\"08:03\"",
+            "[\"09:00\"]",
+            "5",
+        ];
+        for field in [
+            "id",
+            "closed",
+            "noNewTimeOff",
+            "roomIds",
+            "openTime",
+            "closeTime",
+            "skippedDates",
+        ] {
+            for v in values {
+                let rec = if v.is_empty() {
+                    val("{}")
+                } else {
+                    val(&format!("{{ \"{field}\": {v} }}"))
+                };
+                let d = SpecialDay::read(&rec);
+                assert!(d.id.same(&rec.get("id")));
+                assert_eq!(d.closed, rec.get("closed").truthy());
+                assert_eq!(d.no_new_time_off, rec.get("noNewTimeOff").truthy());
+                assert_eq!(d.open.given(), rec.get("openTime").truthy());
+                assert_eq!(d.close.given(), rec.get("closeTime").truthy());
+                assert_eq!(d.open.ok(), to_minutes_ok(&rec.get("openTime")));
+                let old = items(&rec.get("roomIds").or_else(list(vec![]))).map(<[Value]>::to_vec);
+                assert_eq!(format!("{:?}", d.room_ids), format!("{old:?}"), "{rec:?}");
+            }
+        }
+    }
+
+    fn to_minutes_ok(v: &Value) -> Option<i32> {
+        crate::dates::to_minutes(v).ok()
     }
 }

@@ -125,9 +125,9 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
 pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
     let entry = ctx.running[e].clone();
     let p = entry.program.clone();
-    let staff = read_count(&p.get("staffNeeded"));
-    let has_group = p.get("ageGroupId").truthy();
-    let pid = p.get("id");
+    let staff = p.staff_needed;
+    let has_group = p.has_group();
+    let pid = p.id.clone();
     let mut children = Value::Null;
     let mut need: Option<f64> = None;
     let mut need_unknown = Value::Null;
@@ -149,8 +149,8 @@ pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlac
             Some(n) => need = Some(n),
         }
     } else {
-        let group = ctx.age_groups.get(&p.get("ageGroupId")).cloned();
-        let count = read_count(&p.get("childCount"));
+        let group = ctx.age_groups.get(&p.age_group_id).cloned();
+        let count = p.child_count;
         children = match count {
             Some(None) => Value::Null,
             Some(Some(n)) => Value::Number(n),
@@ -162,7 +162,7 @@ pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlac
             _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
             _ => {
                 need = ratio_need(
-                    ctx.age_groups.get(&p.get("ageGroupId")),
+                    ctx.age_groups.get(&p.age_group_id),
                     children.as_number().unwrap_or(0.0),
                     false,
                 )
@@ -354,12 +354,12 @@ pub(crate) fn public_place(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
             out.set("place", entry.place.clone());
             out.set(
                 "staffNeeded",
-                match read_count(&entry.program.get("staffNeeded")) {
+                match entry.program.staff_needed {
                     Some(Some(n)) => num(n),
                     _ => Value::Null,
                 },
             );
-            let group = entry.program.get("ageGroupId");
+            let group = entry.program.age_group_id.clone();
             out.set(
                 "ageGroupId",
                 if group.truthy() { group } else { Value::Null },
