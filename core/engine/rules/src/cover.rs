@@ -4,13 +4,13 @@
 
 use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::early_childhood::is_lead;
-use crate::order::{TextOrder, compare_names};
+use crate::order::{TextOrder, name_text};
 use crate::plan::{
     Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
     shifts_are_covers, slot_range, stretches, without_absences,
 };
 use crate::records::{absent_all_day, field, items};
-use crate::sort::{by_key, sort_by};
+use crate::sort::{by_key, sort_by, sort_by_keys};
 use crate::value::{KeyMap, KeySet, Value, compare_text, list, record, text};
 use crate::{Answer, Thrown};
 
@@ -54,14 +54,11 @@ fn in_name_order(work: &Work, order: &dyn TextOrder, keep: impl Fn(usize) -> boo
         .filter(|&t| work.ctx.teachers[t].active && keep(t))
         .collect();
     let teachers = &work.ctx.teachers;
-    sort_by(&mut chosen, |&a, &b| {
-        compare_names(
-            order,
-            &teachers[a].rec.get("name"),
-            &teachers[b].rec.get("name"),
-        )
-        .then_with(|| by_key(&teachers[a].id, &teachers[b].id))
-    });
+    sort_by_keys(
+        &mut chosen,
+        |&t| (name_text(teachers[t].rec.get_ref("name")), &teachers[t].id),
+        |a, b| order.names(&a.0, &b.0).then_with(|| by_key(a.1, b.1)),
+    );
     chosen
 }
 
@@ -301,7 +298,7 @@ fn pieces_of(
     let absences = data.get("absences").or_else(list(vec![]));
     let mut kept = Vec::new();
     for a in items(&absences)? {
-        if !(field(a, "teacherId")?.same(teacher_id) && a.get("date").same(date)) {
+        if !(field(a, "teacherId")?.same(teacher_id) && a.get_ref("date").same(date)) {
             kept.push(a.clone());
         }
     }
@@ -449,18 +446,25 @@ pub fn stand_in_options(
     order: &dyn TextOrder,
 ) -> Answer<Value> {
     let (pieces, shifts) = pieces_of(data, date, teacher_id, order)?;
-    let options = if pieces.is_empty() {
-        Vec::new()
+    // The day as it stands, worked out once for the whole day's options and each shift's (T12); not at
+    // all when there is nothing to stand in for, as before.
+    let work = if pieces.is_empty() {
+        None
     } else {
-        stand_in_options_from(data, date, teacher_id, &pieces, order)?
+        Some(analyse(data, date, order)?)
+    };
+    let options = match &work {
+        Some(work) => stand_in_options_from(work, date, teacher_id, &pieces, order)?,
+        None => Vec::new(),
     };
     let parts = parts_of(&pieces, &shifts);
     let mut answer = vec![
         ("pieces", list(pieces.iter().map(Piece::value).collect())),
         ("options", list(options.clone())),
     ];
-    // A day of one shift (or a substitute's, by their covers) answers as R38 always has.
-    if parts.len() > 1 {
+    // A day of one shift (or a substitute's, by their covers) answers as R38 always has. Shifts hold
+    // pieces, so a day of two or more was worked out above.
+    if let (Some(work), true) = (&work, parts.len() > 1) {
         let mut by_shift = true;
         for o in &options {
             if items(&o.get("misses"))?.is_empty() {
@@ -490,7 +494,7 @@ pub fn stand_in_options(
                 (
                     "options",
                     list(stand_in_options_from(
-                        data,
+                        work,
                         date,
                         teacher_id,
                         &part.pieces,
@@ -506,13 +510,12 @@ pub fn stand_in_options(
 }
 
 fn stand_in_options_from(
-    data: &Value,
+    work: &Work,
     date: &Value,
     teacher_id: &Value,
     pieces: &[Piece],
     order: &dyn TextOrder,
 ) -> Answer<Vec<Value>> {
-    let work = analyse(data, date, order)?;
     let ctx = &work.ctx;
     let ctx_absences = record(vec![("absences", list(ctx.absences.clone()))]);
     let mut keep = Vec::new();
@@ -522,14 +525,14 @@ fn stand_in_options_from(
         );
     }
     let mut out = Vec::new();
-    for t in in_name_order(&work, order, |t| keep[t]) {
+    for t in in_name_order(work, order, |t| keep[t]) {
         let teacher = &ctx.teachers[t];
-        let (takes, misses) = stand_in_parts(&work, &teacher.id, pieces);
+        let (takes, misses) = stand_in_parts(work, &teacher.id, pieces);
         let mut facts = Vec::new();
         for p in pieces {
             let place = p.place_id();
             for f in facts_in_window(
-                &work,
+                work,
                 &teacher.id,
                 &place,
                 &Value::from(to_time(p.start)),
@@ -541,7 +544,7 @@ fn stand_in_options_from(
         let mut effects = Vec::new();
         for p in &takes {
             effects.extend(effects_of(
-                &work,
+                work,
                 t,
                 &p.place_id(),
                 &Value::from(to_time(p.start)),
@@ -552,7 +555,7 @@ fn stand_in_options_from(
         let mut out_times: Vec<Value> = ctx
             .absences
             .iter()
-            .filter(|a| a.get("teacherId").same(&teacher.id))
+            .filter(|a| a.get_ref("teacherId").same(&teacher.id))
             .filter_map(|a| match absence_counted(ctx, a) {
                 Counted::Times(from, to) | Counted::OneTime { from, to, .. } => Some(record(vec![
                     ("start", Value::from(to_time(from))),
@@ -562,7 +565,7 @@ fn stand_in_options_from(
             })
             .collect();
         sort_by(&mut out_times, |a, b| {
-            by_key(&a.get("start"), &b.get("start"))
+            by_key(a.get_ref("start"), b.get_ref("start"))
         });
         out.push(record(vec![
             ("teacherId", teacher.id.clone()),
@@ -570,7 +573,7 @@ fn stand_in_options_from(
             ("role", teacher.rec.get("role")),
             ("facts", list(facts)),
             ("effects", list(effects)),
-            ("available", available_times(&work, &teacher.id)),
+            ("available", available_times(work, &teacher.id)),
             ("out", list(out_times)),
             (
                 "takes",
@@ -667,6 +670,15 @@ fn stand_in_parts(
     (takes, misses)
 }
 
+/// An option's name as its group is sorted by (R35): its text trimmed, or blank when it isn't text.
+fn option_name(option: &Value) -> &str {
+    option
+        .get_ref("name")
+        .as_str()
+        .map(crate::value::trim)
+        .unwrap_or("")
+}
+
 /// R14, D98, SHOW-100, SHOW-101: Assign cover's groups, in their order.
 const COVER_GROUPS: [&str; 6] = ["free", "away", "elsewhere", "off", "here", "absent"];
 /// Where a partial fit goes: the first of these that any part of their stretch has.
@@ -741,17 +753,20 @@ pub fn group_cover_options(
             .ok_or_else(|| Thrown::type_error("no such group"))?;
         groups[at].push(option.with("partial", g.get("partial")));
     }
-    let name = |o: &Value| s(o.get("name").as_str().map(crate::value::trim).unwrap_or(""));
     let mut out = Vec::new();
     for (key, mut members) in COVER_GROUPS.iter().zip(groups) {
         if members.is_empty() {
             continue;
         }
-        sort_by(&mut members, |a, b| {
-            compare_names(text_order, &name(a), &name(b)).then_with(|| {
-                text_order.text(&a.get("teacherId").to_text(), &b.get("teacherId").to_text())
-            })
-        });
+        sort_by_keys(
+            &mut members,
+            |o| (option_name(o).to_owned(), o.get_ref("teacherId").to_text()),
+            |a, b| {
+                text_order
+                    .names(&a.0, &b.0)
+                    .then_with(|| text_order.text(&a.1, &b.1))
+            },
+        );
         out.push(record(vec![("key", s(key)), ("options", list(members))]));
     }
     Ok(list(out))
@@ -797,11 +812,11 @@ fn could_go_in_group(role: &Value) -> &'static str {
 fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
     let ctx = &work.ctx;
     let room = &ctx.rooms[*ctx.rooms_by_id.get(place_id)?].rec;
-    let (a, b) = (room.get("napStart"), room.get("napEnd"));
-    if !(a.truthy() && b.truthy()) || check_times(&a, &b).is_some() {
+    let (a, b) = (room.get_ref("napStart"), room.get_ref("napEnd"));
+    if !(a.truthy() && b.truthy()) || check_times(a, b).is_some() {
         return None;
     }
-    Some((to_minutes(&a).ok()?, to_minutes(&b).ok()?))
+    Some((to_minutes(a).ok()?, to_minutes(b).ok()?))
 }
 
 /// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any
@@ -998,29 +1013,35 @@ pub fn group_could_go_in(options: &Value, text_order: &dyn TextOrder) -> Answer<
         if option.is_nullish() {
             return Err(Thrown::type_error("an option that is missing"));
         }
-        if option.get("can").same(&Value::Bool(true)) {
+        if option.get_ref("can").same(&Value::Bool(true)) {
             let at = GROUPS
                 .iter()
-                .position(|g| option.get("group").is(g))
+                .position(|g| option.get_ref("group").is(g))
                 .unwrap_or(1);
             groups[at].push(option.clone());
         }
     }
-    let name = |o: &Value| s(o.get("name").as_str().map(crate::value::trim).unwrap_or(""));
-    let whole = |o: &Value| o.get("whole").same(&Value::Bool(true));
+    let whole = |o: &Value| o.get_ref("whole").same(&Value::Bool(true));
     let mut out = Vec::new();
     for (key, mut members) in GROUPS.iter().zip(groups) {
         if members.is_empty() {
             continue;
         }
-        sort_by(&mut members, |a, b| {
-            whole(b)
-                .cmp(&whole(a))
-                .then_with(|| compare_names(text_order, &name(a), &name(b)))
-                .then_with(|| {
-                    text_order.text(&a.get("teacherId").to_text(), &b.get("teacherId").to_text())
-                })
-        });
+        sort_by_keys(
+            &mut members,
+            |o| {
+                (
+                    whole(o),
+                    option_name(o).to_owned(),
+                    o.get_ref("teacherId").to_text(),
+                )
+            },
+            |a, b| {
+                b.0.cmp(&a.0)
+                    .then_with(|| text_order.names(&a.1, &b.1))
+                    .then_with(|| text_order.text(&a.2, &b.2))
+            },
+        );
         out.push(record(vec![("key", s(key)), ("options", list(members))]));
     }
     Ok(list(out))

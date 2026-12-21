@@ -15,10 +15,23 @@ fn digits(b: &[u8]) -> Option<i64> {
     }
 }
 
+/// The text a time or date is read from: missing or null reads as blank, anything else as its text
+/// (a list of one time is that time). Text is lent as it is, not copied (Q11); `owned` holds the rest.
+fn text_of<'a>(value: &'a Value, owned: &'a mut String) -> &'a str {
+    match value {
+        Value::String(s) => s,
+        Value::Undefined | Value::Null => "",
+        other => {
+            *owned = other.to_text();
+            owned
+        }
+    }
+}
+
 /// "HH:MM" to minutes after midnight. Refuses anything else; "24:00" is allowed as an end.
 pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
-    let s = time.or_else(Value::from("")).to_text();
-    let b = s.as_bytes();
+    let mut owned = String::new();
+    let b = text_of(time, &mut owned).as_bytes();
     let read = || -> Option<i32> {
         if b.len() != 5 || b[2] != b':' {
             return None;
@@ -97,21 +110,22 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// A date's text and its year, month and day, as the rules read one ("2026-02-30" is not a date).
-/// A year written 0000 to 0099 is checked as 1900 to 1999, as the rules always have.
-fn read_date(date: &Value) -> Result<(String, i64, i64, i64, i64), Thrown> {
-    let s = date.or_else(Value::from("")).to_text();
-    let b = s.as_bytes();
-    let parts = (b.len() == 10 && b[4] == b'-' && b[7] == b'-')
-        .then(|| (digits(&b[..4]), digits(&b[5..7]), digits(&b[8..])));
-    let Some((Some(y), Some(m), Some(d))) = parts else {
-        return Err(not_a_date(date));
-    };
-    let checked = if y <= 99 { y + 1900 } else { y };
-    if !(1..=12).contains(&m) || d < 1 || d > month_days(checked, m) {
-        return Err(not_a_date(date));
+/// A date's year, month and day, as the rules read one ("2026-02-30" is not a date), and the year
+/// it is checked as: a year written 0000 to 0099 is checked as 1900 to 1999, as the rules always have.
+fn read_date(date: &Value) -> Result<(i64, i64, i64, i64), Thrown> {
+    let mut owned = String::new();
+    date_parts(text_of(date, &mut owned)).ok_or_else(|| not_a_date(date))
+}
+
+/// `read_date` of a date's text; None when it isn't a date.
+fn date_parts(text: &str) -> Option<(i64, i64, i64, i64)> {
+    let b = text.as_bytes();
+    if !(b.len() == 10 && b[4] == b'-' && b[7] == b'-') {
+        return None;
     }
-    Ok((s, y, m, d, checked))
+    let (y, m, d) = (digits(&b[..4])?, digits(&b[5..7])?, digits(&b[8..])?);
+    let checked = if y <= 99 { y + 1900 } else { y };
+    ((1..=12).contains(&m) && d >= 1 && d <= month_days(checked, m)).then_some((y, m, d, checked))
 }
 
 /// The words a person sees, naming the value as it came ("Not a date: null").
@@ -121,14 +135,14 @@ fn not_a_date(date: &Value) -> Thrown {
 
 /// ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date.
 pub fn weekday_of(date: &Value) -> Result<i32, Thrown> {
-    let (_, _, m, d, checked) = read_date(date)?;
+    let (_, m, d, checked) = read_date(date)?;
     // 1970-01-01 was a Thursday.
     Ok((days_from_civil(checked, m, d) + 3).rem_euclid(7) as i32 + 1)
 }
 
 /// R45: a date's day number (days since 1970-01-01), for counting whole weeks; None when it isn't a date.
 pub fn day_number(date: &str) -> Option<i64> {
-    let (_, y, m, d, _) = read_date(&Value::from(date)).ok()?;
+    let (y, m, d, _) = date_parts(date)?;
     Some(days_from_civil(y, m, d))
 }
 
@@ -139,7 +153,7 @@ pub fn is_date(value: &Value) -> bool {
 
 /// The date n days after (or before) a date.
 pub fn add_days(date: &Value, n: i64) -> Result<String, Thrown> {
-    let (_, y, m, d, _) = read_date(date)?;
+    let (y, m, d, _) = read_date(date)?;
     let (y, m, d) = civil_from_days(days_from_civil(y, m, d) + n);
     let year = if (0..=9999).contains(&y) {
         format!("{y:04}")
@@ -186,6 +200,13 @@ mod tests {
         assert_eq!(add_days(&"2024-03-01".into(), -1).unwrap(), "2024-02-29");
         assert!(!is_date(&"0000-02-29".into()));
         assert_eq!(whole_number(&" 4 ".into()).as_number(), Some(4.0));
+        // Read through their text, not only when they are text (T12 lends text without copying it).
+        let one = |v: &str| crate::value::list(vec![v.into()]);
+        assert_eq!(to_minutes(&one("07:30")).unwrap(), 450);
+        assert!(is_date(&one("2026-12-14")));
+        assert!(to_minutes(&Value::Number(730.0)).is_err());
+        assert_eq!(day_number("1970-01-02"), Some(1));
+        assert_eq!(day_number("1970-02-30"), None);
     }
 
     #[test]
