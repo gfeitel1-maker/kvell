@@ -5,23 +5,23 @@
         <div class="tiles" data-panel="tiles">
             <button class="kv-card tile tile_count kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
                 <span class={counts.coverage.numberClass} aria-hidden="true">{counts.coverage.number}</span>
-                <span class="what" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}> · <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
+                <span class="what" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}>&nbsp;· <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.coverage.go}</span>
             </button>
             <!-- D252, D256: Time off is a count like the others, one button opening its pop-up of who is out this week. -->
             <button class="kv-card tile tile_count kv-focus" data-count="timeOff" data-sheet="out" aria-label={counts.timeOff.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.timeOff.numberClass} aria-hidden="true">{counts.timeOff.number}</span>
-                <span class="what" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}> · <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
+                <span class="what" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}>&nbsp;· <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.timeOff.go}</span>
             </button>
             <button class="kv-card tile tile_count kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.messages.numberClass} aria-hidden="true">{counts.messages.number}</span>
-                <span class="what" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}> · <span class="kv-problem-words">{counts.messages.also}</span></template></span>
+                <span class="what" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}>&nbsp;· <span class="kv-problem-words">{counts.messages.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.messages.go}</span>
             </button>
             <button class="kv-card tile tile_count kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.requests.numberClass} aria-hidden="true">{counts.requests.number}</span>
-                <span class="what" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}> · <span class="kv-problem-words">{counts.requests.also}</span></template></span>
+                <span class="what" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}>&nbsp;· <span class="kv-problem-words">{counts.requests.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.requests.go}</span>
             </button>
         </div>
@@ -43,7 +43,7 @@
                         <button lwc:else class={d.className} aria-current={d.current} aria-label={d.label} title={d.label} tabindex={d.tabIndex} data-date={d.date} onclick={chooseDay}>
                             <span class="day-head" aria-hidden="true"><span class={d.nameClass}>{d.name}</span></span>
                             <!-- D286: its words in a row, no mark: "3 rooms short" (blue, bold) or "Fully staffed" (quiet), "1 absent" only when someone is. -->
-                            <span class="day-fact" aria-hidden="true"><template for:each={d.facts} for:item="f"><span key={f.key} class={f.className}>{f.text}</span></template></span>
+                            <span class="day-fact" aria-hidden="true"><template for:each={d.facts} for:item="f"><span key={f.key} class={f.className}><span class="fact-full">{f.text}</span><span lwc:if={f.short} class="fact-short">{f.short}</span></span></template></span>
                         </button>
                     </div>
                 </template>

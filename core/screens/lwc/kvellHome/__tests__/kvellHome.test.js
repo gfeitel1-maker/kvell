@@ -285,7 +285,7 @@ describe('This week, the short start place (D207, D214)', () => {
         expect([said('coverage'), said('timeOff'), said('messages'), said('requests')]).toEqual([
             ['BUTTON', '2', 'rooms short this week', 'Coverage', 'go kv-link kv-link_forward kv-screen-only', "2 rooms short this week, open Coverage's week", null],
             ['BUTTON', '2', 'absent this week', 'Time off', 'go kv-link kv-link_forward kv-screen-only', '2 absent this week', 'dialog'],
-            ['BUTTON', '1', 'message to send · 1 failed', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
+            ['BUTTON', '1', 'message to send\u00a0· 1 failed', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
             ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward kv-screen-only', '1 request to approve', 'dialog']
         ]);
         expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile tile_count kv-focus', '']));
@@ -448,12 +448,12 @@ describe('This week, the short start place (D207, D214)', () => {
         // The small center's usual schedule is for Mondays only, so Tuesday to Friday each have both rooms short.
         // D286: each day's words in a row, no mark: "n rooms short" (the shared problem look) or "Fully staffed" (quiet), and
         // who is absent only when someone is; today's name in Coverage's today blue (the shared kv-today-name), no pill.
-        expect(days(el).map((d) => [d.dataset.date, d.className, d.getAttribute('aria-current'), d.getAttribute('aria-label'), [...d.querySelectorAll('.day-fact > span')].map((f) => [f.textContent, f.className]), d.querySelector('.day-look, [class*="kv-mark-"]')])).toEqual([
-            ['2026-12-07', 'day kv-target kv-focus kv-selected', 'true', 'Mon, Dec 7, today: 1 room short, 1 absent', [['1 room short', 'kv-problem-words'], ['1 absent', 'kv-muted']], null],
-            ['2026-12-08', 'day kv-target kv-focus', 'false', 'Tue, Dec 8: 2 rooms short', [['2 rooms short', 'kv-problem-words']], null],
-            ['2026-12-09', 'day kv-target kv-focus', 'false', 'Wed, Dec 9: 2 rooms short', [['2 rooms short', 'kv-problem-words']], null],
-            ['2026-12-10', 'day kv-target kv-focus', 'false', 'Thu, Dec 10: 2 rooms short', [['2 rooms short', 'kv-problem-words']], null],
-            ['2026-12-11', 'day kv-target kv-focus', 'false', 'Fri, Dec 11: 2 rooms short', [['2 rooms short', 'kv-problem-words']], null]
+        expect(days(el).map((d) => [d.dataset.date, d.className, d.getAttribute('aria-current'), d.getAttribute('aria-label'), [...d.querySelectorAll('.day-fact > span')].map((f) => [f.querySelector('.fact-full').textContent, f.className.replace(' fact-twice', ''), f.querySelector('.fact-short')?.textContent ?? null]), d.querySelector('.day-look, [class*="kv-mark-"]')])).toEqual([
+            ['2026-12-07', 'day kv-target kv-focus kv-selected', 'true', 'Mon, Dec 7, today: 1 room short, 1 absent', [['1 room short', 'kv-problem-words', '1 short'], ['1 absent', 'kv-muted', null]], null],
+            ['2026-12-08', 'day kv-target kv-focus', 'false', 'Tue, Dec 8: 2 rooms short', [['2 rooms short', 'kv-problem-words', '2 short']], null],
+            ['2026-12-09', 'day kv-target kv-focus', 'false', 'Wed, Dec 9: 2 rooms short', [['2 rooms short', 'kv-problem-words', '2 short']], null],
+            ['2026-12-10', 'day kv-target kv-focus', 'false', 'Thu, Dec 10: 2 rooms short', [['2 rooms short', 'kv-problem-words', '2 short']], null],
+            ['2026-12-11', 'day kv-target kv-focus', 'false', 'Fri, Dec 11: 2 rooms short', [['2 rooms short', 'kv-problem-words', '2 short']], null]
         ]);
         expect(days(el).map((d) => d.querySelector('.day-name').className)).toEqual(['day-name kv-today-name', 'day-name', 'day-name', 'day-name', 'day-name']);
         expect(el.shadowRoot.querySelector('.kv-today')).toBeNull();
@@ -477,8 +477,8 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(days(closed).map((d) => [d.tagName, d.className, d.textContent])).toEqual([
             ['BUTTON', 'day kv-target kv-focus kv-selected', 'Mon, Dec 7Fully staffed'],
             ['DIV', 'day kv-mark-closed', 'Tue, Dec 8Closed day'],
-            ['BUTTON', 'day kv-target kv-focus', 'Wed, Dec 92 rooms short'],
-            ['BUTTON', 'day kv-target kv-focus', 'Thu, Dec 102 rooms short'],
+            ['BUTTON', 'day kv-target kv-focus', 'Wed, Dec 92 rooms short2 short'],
+            ['BUTTON', 'day kv-target kv-focus', 'Thu, Dec 102 rooms short2 short'],
             ['BUTTON', 'day kv-target kv-focus', 'Fri, Dec 11Loading…']
         ]);
         // A center open six days shows six; a phone stacks them (SHOW-637).
@@ -570,8 +570,12 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\.kv-row-what \{[^}]*min-width: 0;/);
         expect(sheet).not.toMatch(/max-width: 1180px/);
         // D286: on a phone the days stay one compact strip across the card, the rooms right under it (never stacked one a row).
-        expect(sheet).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*\.days \{\s*gap: var\(--kv-space-1\);/);
-        expect(sheet).not.toMatch(/grid-auto-flow: row/);
+        expect(sheet).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*\.days \{\s*grid-auto-flow: row;/);
+        expect(sheet).toMatch(/\.days \{\s*grid-auto-flow: row;\s*grid-template-columns: repeat\(auto-fit, minmax\(/);
+        // The strip says "3 short" on a phone (the full words stay for a screen reader), and the week's card stays whole on paper.
+        expect(sheet).toMatch(/\.fact-short \{\s*display: none;/);
+        expect(sheet).toMatch(/\.fact-twice > \.fact-full \{\s*display: none;/);
+        expect(sheet).toMatch(/@media print \{[\s\S]*\.week \{\s*break-inside: avoid;/);
         // The plan's hidden legend is held inside its group, so a phone never scrolls sideways (SHOW-71).
         expect(sheet).toMatch(/\.plan-which \{\s*position: relative;/);
     });

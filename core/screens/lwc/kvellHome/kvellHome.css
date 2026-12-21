@@ -93,6 +93,11 @@
     white-space: nowrap;
 }
 
+/* SHOW-641 (phone strip): a day's rooms short also carry a short form ("3 short"), shown only on a phone; the full words stay for a screen reader. */
+.fact-short {
+    display: none;
+}
+
 .day-fact > span:not(:last-child)::after {
     content: ' ·';
 }
@@ -364,7 +369,10 @@
     }
 
     /* SHOW-637, D286: the days stay one compact strip across the card, their names and words wrapping, the rooms right under it. */
+    /* Five days fit across at 320px; a center open six or seven wraps to a second row whole, never cutting a word. */
     .days {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(auto-fit, minmax(calc(2 * var(--kv-space-5)), 1fr));
         gap: var(--kv-space-1);
         padding-inline: var(--kv-space-3);
     }
@@ -385,6 +393,14 @@
         font-size: var(--kv-text-xs);
         white-space: normal;
         overflow-wrap: break-word;
+    }
+
+    .fact-twice > .fact-full {
+        display: none;
+    }
+
+    .fact-twice > .fact-short {
+        display: inline;
     }
 
     .day-fact > span:not(:last-child)::after {
@@ -411,6 +427,11 @@
     .start-foot,
     .scrim {
         display: none;
+    }
+
+    /* The week's card, days and rows, stays whole on a page. */
+    .week {
+        break-inside: avoid;
     }
 
     .home_printing > :not(.print-plan) {

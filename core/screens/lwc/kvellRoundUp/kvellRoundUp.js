@@ -493,7 +493,7 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
         const short = counts ? counts.roomsUnder : null;
         // D286: a day says how many rooms are short ("3 rooms short", in blue and bold) or "Fully staffed" (quiet),
         // and who is absent only when someone is ("1 absent"); a day closed, loading or not workable says that, plain.
-        /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
+        /** @type {{ text: string, tone: 'problem' | 'quiet' | '', short?: string }[]} */
         const facts = held.status === 'unworkable' ? [{ text: UNWORKABLE_SHORT, tone: '' }] : !held.plan ? [{ text: 'Loading…', tone: '' }] : closed ? [{ text: Word('closedDay', words), tone: '' }] : [
             ...weekDayFacts(/** @type {Counts} */ (counts), words),
             ...(rows.length ? [{ text: `${rows.length} ${word('absent', words)}`, tone: /** @type {'quiet'} */ ('quiet') }] : [])
@@ -514,7 +514,7 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
             // D286 (SHOW-641): its words in a row ("3 rooms short · 1 absent"), with no mark; the shared problem or quiet look by its tone.
-            facts: facts.map((f, i) => ({ key: `f${i}`, text: f.text, className: f.tone === 'problem' ? 'kv-problem-words' : f.tone === 'quiet' ? 'kv-muted' : '' })),
+            facts: facts.map((f, i) => ({ key: `f${i}`, text: f.text, short: f.short ?? '', className: `${f.tone === 'problem' ? 'kv-problem-words' : f.tone === 'quiet' ? 'kv-muted' : ''}${f.short ? ' fact-twice' : ''}`.trim() })),
             line: facts.map((f) => f.text).join(' · '),
             label: `${when}${date === today ? ', today' : ''}: ${facts.map((f) => f.text).join(', ')}`
         };
@@ -777,9 +777,9 @@ function roomFacts(counts, words, short = false) {
  * @returns {{ text: string, tone: 'problem' | 'quiet' | '' }[]}
  */
 function weekDayFacts(counts, words) {
-    /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
+    /** @type {{ text: string, tone: 'problem' | 'quiet' | '', short?: string }[]} */
     const facts = [];
-    if (counts.roomsUnder) facts.push({ text: `${placesSaid(counts.roomsUnder - counts.programsUnder, counts.programsUnder, words)} short`, tone: 'problem' });
+    if (counts.roomsUnder) facts.push({ text: `${placesSaid(counts.roomsUnder - counts.programsUnder, counts.programsUnder, words)} short`, tone: 'problem', short: `${counts.roomsUnder} short` });
     else if (counts.roomsUnknown) facts.push({ text: `Needs ? in ${placesSaid(counts.roomsUnknown - counts.programsUnknown, counts.programsUnknown, words)}`, tone: '' });
     if (counts.roomsNoLead) facts.push({ text: `${counts.roomsNoLead} with no ${word('lead', words)}`, tone: '' });
     return facts.length ? facts : [{ text: 'Fully staffed', tone: 'quiet' }];
