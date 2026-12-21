@@ -507,7 +507,7 @@ describe('ACT-18 SHOW-135 removing a cover from a teacher\'s week: asked first, 
         el.data = { ...data, covers: [], words: { covering: 'subbing in', cover: 'sub' } };
         el.saved = { token: again.token, ok: true, error: null };
         await flush();
-        expect($(el, '.status').textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K on Tue, Dec 8, 10:00 AM to 11:00 AM.');
+        expect($(el, '.status').textContent).toBe(''); // done: said by the frame's saved line (SHOW-790)
         expect(block(el)).toBeNull();
     });
 
@@ -534,7 +534,7 @@ describe('ACT-18 SHOW-135 removing a cover from a teacher\'s week: asked first, 
         expect($(el, '.status').textContent).toBe('Taking Cara Float out of Ana Example\'s place.');
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect($(el, '.status').textContent).toBe('Took Cara Float out of Ana Example\'s place on Tue, Dec 8.');
+        expect($(el, '.status').textContent).toBe(''); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('another teacher clears the question and any removal waited for; a cover no longer held asks nothing', async () => {

@@ -51,7 +51,7 @@ function keptWords(n) {
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ key: string, pointerId: number, x: number, y: number, height: number, moved: boolean, ghost: HTMLElement | null, over: string | null, edge: number, frame: number, card: HTMLElement }} Drag
  * @typedef {{ key: string, to: Id | null | undefined, from: DateText | '', days: number[], keyboard: boolean, error: string }} Ask the move's question; `days` the day marks filled
- * @typedef {{ token: string, key: string, to: Id | null, done: string, kept: number }} Pending
+ * @typedef {{ token: string, key: string, to: Id | null, kept: number }} Pending
  */
 export default class KvellUsualRooms extends LightningElement {
     /** @type {DateText | undefined} */
@@ -125,8 +125,9 @@ export default class KvellUsualRooms extends LightningElement {
             return;
         }
         this.pending = null;
-        // Refused: said once, by the frame (SHOW-134, D200); the card goes back where it was.
-        this.status = value.ok ? [p.done, keptWords(p.kept)].filter(Boolean).join(' ') : '';
+        // Done or refused: said once, by the frame (SHOW-134, D200, SHOW-790); the board adds only the changes
+        // already made that the move left in place. Refused, the card goes back where it was.
+        this.status = value.ok ? keptWords(p.kept) : '';
     }
 
     disconnectedCallback() {
@@ -647,7 +648,7 @@ export default class KvellUsualRooms extends LightningElement {
             return;
         }
         const token = `placing-${++tokens}`;
-        this.pending = { token, key: card.key, to: a.to, done: plan.done, kept: plan.kept };
+        this.pending = { token, key: card.key, to: a.to, kept: plan.kept };
         this.ask = null;
         this.status = plan.said;
         this.focusNext = '.board';

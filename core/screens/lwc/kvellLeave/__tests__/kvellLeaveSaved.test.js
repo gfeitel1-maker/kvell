@@ -58,7 +58,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         // The records arrive with the absence, then the answer.
         await host.answer();
         expect(madeFor(host, 't-ben')).toMatchObject({ start: null, end: null });
-        expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
+        expect(text($(el, '.note span'))).toBe('1 room is under on Mon, Dec 7.');
         expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', '', false]);
         expect(sent()).toHaveLength(1); // the Save pressed meanwhile changed nothing, so nothing more goes
         const link = $(el, '[data-action="openday"]');
@@ -75,7 +75,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         both.data = data({ words, absences: [{ id: 'x1', teacherId: 't-dov', date: MONDAY }, { id: 'x2', teacherId: 't-ana', date: MONDAY }] });
         both.saved = { token: sent()[0].token, ok: true };
         await flush();
-        expect(text($(both, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day. 2 classrooms are short on Mon, Dec 7.');
+        expect(text($(both, '.note span'))).toBe('2 classrooms are short on Mon, Dec 7.');
 
         const fine = render();
         const fineSent = saves(fine);
@@ -83,7 +83,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         fine.data = data({ absences: [{ id: 'c1', teacherId: 't-cara', date: MONDAY }] });
         fine.saved = { token: fineSent()[0].token, ok: true };
         await flush();
-        expect(text($(fine, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. Every room is covered on Mon, Dec 7.');
+        expect(text($(fine, '.note span'))).toBe('Every room is covered on Mon, Dec 7.');
 
         const closedData = data();
         closedData.center = { ...closedData.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Snow day', closed: true, roomIds: [] }] };
@@ -93,7 +93,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         closed.data = { ...closedData, absences: [{ id: 'c1', teacherId: 't-cara', date: MONDAY }] };
         closed.saved = { token: closedSent()[0].token, ok: true };
         await flush();
-        expect(text($(closed, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. The center is closed on Mon, Dec 7.');
+        expect(text($(closed, '.note span'))).toBe('The center is closed on Mon, Dec 7.');
     });
 
     test('LEAVE-60 SHOW-134 a refusal keeps the form as typed, says it wasn\'t saved (Salesforce\'s words are the frame\'s), and Record absence tries again', async () => {
@@ -165,7 +165,7 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
         expect(sent()[1]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { id: made.id, teacherId: 't-ben', date: MONDAY, reason: 'Sick' } });
         // Its answer is still said where the admin is.
         await host.answer();
-        expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Mon, Dec 7/);
+        expect(text($(el, '.note span'))).toMatch(/ on Mon, Dec 7\.$/);
         expect(sent()).toHaveLength(2);
         expect(host.data().absences.filter((a) => a.teacherId === 't-ben')).toEqual([expect.objectContaining({ id: made.id, reason: 'Sick' })]);
     });
@@ -405,7 +405,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         el.data = data({ absences: [{ id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null }] });
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
-        expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
+        expect(text($(el, '.note span'))).toBe('1 room is under on Mon, Dec 7.');
 
         const no = render();
         const noSent = saves(no);

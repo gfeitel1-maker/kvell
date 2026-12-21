@@ -595,7 +595,8 @@ describe('asked for a room or age group', () => {
         await addNew(el);
         await answer(el, handler, 0);
         expect($(el, 'form')).toBeNull();
-        expect($(el, '.kv-status').textContent).toBe('Saved Garden.');
+        // Saved: the frame's saved line says so (SHOW-134), so the panel's line doesn't.
+        expect($(el, '.kv-status').textContent).toBe('');
         $(el, '[data-action="add-room"]').click();
         await flush();
         await type(el, 'name', 'Shed');
@@ -603,7 +604,7 @@ describe('asked for a room or age group', () => {
         await addNew(el);
         await type(el, 'childCount', '3');
         await answer(el, handler, 1);
-        expect($(el, '.kv-status').textContent).toBe("Saved Shed. Your later changes weren't saved.");
+        expect($(el, '.kv-status').textContent).toBe("Your later changes weren't saved.");
     });
 
     test('ROOMS-3 with no rooms or no age groups yet, Add a room starts at 1 and points to adding an age group', async () => {
@@ -1600,7 +1601,7 @@ describe('D114 age groups: Room Ratio and Nap Ratio, and removing one', () => {
         };
         el.data = after;
         await answer(el, handler, 0);
-        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
+        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, '']); // removed: said by the frame's saved line (SHOW-134)
         expect(barFocusedOn(el, 'add-age-group')).toBe(true);
         expect(rows(el, 'ageGroups').map((r) => r.dataset.id)).toEqual(['tod', 'inf']);
         // The room it was the only age group of now sits under "No age group" (ROOMS-1).
@@ -1703,7 +1704,7 @@ describe('ROOMS-48 review: a room never keeps an age group that is gone', () => 
         $(el, '[data-confirm-remove]').click();
         await flush();
         await answer(el, handler, 0, true);
-        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
+        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, '']); // removed: said by the frame's saved line (SHOW-134)
         expect(barFocusedOn(el, 'add-age-group')).toBe(true);
     });
 });

@@ -105,7 +105,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         expect(host.sent).toHaveLength(1);
         expect($(el, '.status').textContent).toBe('Saving…');
         await host.answer();
-        expect($(el, '.status').textContent).toBe('Cara Float is now covering Pre-K on Tue, Dec 8, 10:00 AM to 11:00 AM.');
+        expect($(el, '.status').textContent).toBe(''); // done: said by the frame's saved line (SHOW-790)
         expect($(el, '.kv-ask')).toBeNull();
         expect($(el, 'button.seg_cover')).not.toBeNull();
         expect(texts(el, '[data-message-id] .kv-tag')).toEqual(['Waiting']);

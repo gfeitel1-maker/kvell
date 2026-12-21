@@ -274,7 +274,8 @@ describe('Today\'s room pop-up on a phone', () => {
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(q(el, '[data-note="cover"]').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.');
+        // The cover saved is the frame's saved line's to say (D200, SHOW-291); This week says only the message waiting.
+        expect(q(el, '[data-note="cover"]').textContent).toBe('A message to Cara Float is ready to send.');
         q(el, '.home-ways .kv-link').click();
         await flush();
         expect([q(el, '.title').textContent, q(el, '[data-note="cover"]').textContent]).toEqual(['To send', '']);
@@ -313,7 +314,7 @@ describe('Today\'s room pop-up on a phone', () => {
         await openSheet(wide);
         const popup = q(wide, 'c-kvell-room-popup');
         expect([q(wide, 'c-kvell-heading').heading, popup?.sheet, popup.shadowRoot.querySelector('[role="dialog"]').getAttribute('aria-modal'), q(wide, '.main').inert]).toEqual(['This week', false, 'true', true]);
-        // Placing someone saves the cover, closes the pop-up and This week says it, with the way to To send.
+        // Placing someone saves the cover and closes the pop-up; the saved line says it (D200), This week the message waiting, with the way to To send.
         const saves = jest.fn();
         wide.addEventListener('save', saves);
         placeIn(popup, 't-cara');
@@ -325,7 +326,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect([q(wide, 'c-kvell-room-popup'), q(wide, 'c-kvell-heading').heading, q(wide, '[data-note="cover"]').textContent, q(wide, '.home-ways .kv-link')?.textContent]).toEqual([
             null,
             'This week',
-            'Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.',
+            'A message to Cara Float is ready to send.',
             'Open in To send'
         ]);
         // Toddlers is no longer short: focus went to the rooms row's title.
@@ -377,7 +378,7 @@ describe('Today\'s room pop-up on a phone', () => {
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(q(el, '[data-note="cover"]').textContent).toContain('Cara Float is now covering Toddlers');
+        expect(q(el, '[data-note="cover"]').textContent).toBe('A message to Cara Float is ready to send.');
         q(el, 'c-kvell-home').shadowRoot.querySelector(`button.day[data-date="${TUESDAY}"]`).click();
         await flush();
         expect([q(el, '[data-note="cover"]')?.textContent ?? '', !!q(el, '.home-ways')]).toEqual(['', false]);

@@ -19,8 +19,8 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  *   room, roomId?, date, start, end }, or for a stand-in taken out (ACT-77) { home, removing, takeOut,
  *   teacher, absent, date } (home: sent from the room's pop-up over This week, answered there);
  * - status: what has been said about the covers chosen, sentence after sentence;
- * - board: what the grid shows of it (D200): a change saved there is said in the frame's saved line
- *   (SHOW-291), so only what that line doesn't say: a refusal, a message waiting;
+ * - board: what the grid, or This week under its room's pop-up, shows of it (D200): a change saved is
+ *   said in the frame's saved line (SHOW-291), so only what that line doesn't say: a refusal, a message waiting;
  * - next: after a cover saved, { roomId, message } (the room covered; whether a message to its
  *   teacher waits in To send), for the ways on (U12);
  * - also: after a cover saved on the grid, { teacherId, teacher, roomId, date, sent }, to offer the
@@ -222,8 +222,9 @@ export function answer(session, saved, { data, date, where }) {
         // An "Also cover" that didn't save is offered again.
         if (also) also = { ...also, sent: also.sent.filter((t) => t.start !== pending.start || t.end !== pending.end) };
     }
-    // On the grid a change saved is said in the frame's saved line, so the grid doesn't say it again (D200).
-    const board = where === 'grid' && saved.ok ? waits : said;
+    // A change saved is said in the frame's saved line, so neither the grid nor This week says it again
+    // (D200); the pop-up, open over the line, still does (status).
+    const board = saved.ok ? waits : said;
     const join = (/** @type {string} */ before, /** @type {string} */ more) => [before, more].filter(Boolean).join(' ');
     return { ...result, status: join(result.status, said), board: join(result.board, board), next, also };
 }

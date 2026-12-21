@@ -229,7 +229,7 @@ describe('MSG-46 MSG-47 ready-made messages: made by a press, then saved as the 
         await host.settle();
         expect(templates(host)).toEqual([]);
         expect($(el, '[data-editor-title]')).toBeNull();
-        expect(text(el, '.kv-status')).toBe('Removed Staff meeting.');
+        expect(text(el, '.kv-status')).toBe(''); // removed: said by the frame's saved line (SHOW-134)
         expect(host.door.history.map((h) => h.label)).toEqual(['Removed the ready-made message Staff meeting']);
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();

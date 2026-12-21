@@ -303,7 +303,7 @@ describe('saving a move', () => {
         expect(status(el)).toBe('Moving Toddlers to Monday, 8:30 AM to 12:30 PM, from today on.');
         el.saved = { token, ok: true };
         await flush();
-        expect(status(el)).toBe('Moved Toddlers to Monday, 8:30 AM to 12:30 PM, from today on.');
+        expect(status(el)).toBe(''); // done: said by the frame's saved line (SHOW-790)
         await drag(el, 'm3', { dy: -60 * PX });
         el.saved = { token: changes(saves)[1].token, ok: false, error: 'Insufficient access.' };
         await flush();

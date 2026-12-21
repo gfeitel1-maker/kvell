@@ -6,7 +6,7 @@
  * Every name here is invented.
  */
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
-import { render, $, text, click, choose, setField, option, panel } from './leaveKit';
+import { render, $, text, click, choose, setField, option, panel, center as leaveCenter } from './leaveKit';
 
 const note = (el) => ($(el, '.note span') ? text($(el, '.note span')) : '');
 
@@ -123,18 +123,22 @@ describe('SHOW-134 Time off\'s note while its editors save', () => {
         await click(el, '[data-action="record"]');
         expect(note(el)).toBe('');
     });
-    test('LEAVE-60 SHOW-134 an absence answered yes while a request\'s save still waits: "Saving…", then its "Saved: …" words and link once nothing waits', async () => {
-        const el = render();
+    test('LEAVE-60 SHOW-134 an absence answered yes while a request\'s save still waits: "Saving…", then what it does to that day, and the link, once nothing waits', async () => {
+        const data = leaveCenter();
+        const el = render(data);
         const sent = saves(el);
         await requestLeftSaving(el);
         await recordFor(el, 't-dov');
         expect(sent()).toHaveLength(2);
+        el.data = { ...data, absences: [...data.absences, { id: 'a-dov', teacherId: 't-dov', date: '2026-12-07', start: null, end: null, reason: null }] };
+        await flush();
         el.saved = { token: sent()[1].token, ok: true };
         await flush();
         expect([note(el), Boolean($(el, '[data-action="openday"]'))]).toEqual(['Saving…', false]);
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
-        expect(note(el)).toMatch(/^Saved: Dov Test, Mon, Dec 7/);
+        // What was saved is the frame's saved line's to say (SHOW-134).
+        expect(note(el)).toMatch(/ on Mon, Dec 7\.$/);
         expect(Boolean($(el, '[data-action="openday"]'))).toBe(true);
     });
 

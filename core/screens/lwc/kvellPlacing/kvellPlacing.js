@@ -31,7 +31,7 @@ import { isHeld } from 'c/coverageHeld';
  * @typedef {{ card: Card, to: Id | null, from: DateText | '' | null | undefined, weekdays?: readonly number[] }} Move
  * @typedef {{ ok: false, why: string, field: 'from' | 'weekdays' | 'to' } | { ok: true, change: null, said: string }
  *   | { ok: true, change: { type: 'saveRecords', changes: object[], how: 'usualRoom', teacherId: Id, roomId: Id | null, startDate: DateText, firstDay: DateText | null, weekdays: number[], days: string },
- *     said: string, done: string, kept: number, firstDay: DateText | null }} Planned
+ *     said: string, kept: number, firstDay: DateText | null }} Planned
  */
 
 /** The column of people in no room: kept apart from every room's id. */
@@ -474,12 +474,10 @@ export function planPlacing(data, today, { card, to, from, weekdays }) {
     const firstDay = firstDayOf(data, from, days);
     const where = room ? nameOf(room) : 'Not placed';
     const said = `Moving ${card.name} to ${where} from ${shortDate(from, today)}.`;
-    const done = `Moved ${card.name} to ${where} from ${shortDate(from, today)}.`;
     return {
         ok: true,
         change: { type: 'saveRecords', changes, how: 'usualRoom', teacherId: card.teacherId, roomId: to, startDate: from, firstDay, weekdays: days, days: [some ? daysWords(days) : '', card.cycle].filter(Boolean).join(', ') },
         said,
-        done,
         kept: keptChanges(data, card.teacherId, from, days),
         firstDay
     };

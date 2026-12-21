@@ -38,12 +38,17 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
         [save('request', { teacherId: 't2', text: 'Out' }), 'Added a request from Blair Cedarline', 'Requests', 'Added'],
         [save('request', { id: 'q1', status: 'setAside' }), "Set aside Blair Cedarline's request", 'Requests', 'Changed'],
         [save('request', { id: 'q1', checked: true }), "Changed Blair Cedarline's request", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', status: 'new' }), "Moved Blair Cedarline's request back to new", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', replacesId: 'q0' }), "Linked Blair Cedarline's request to the earlier one", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', replacesId: null, separate: true }), "Kept Blair Cedarline's request as a separate one", 'Requests', 'Changed'],
         [save('message', { teacherId: 't1', date: MONDAY, status: 'draft' }), 'Drafted a message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Added'],
         [save('message', { id: 'm1', status: 'discarded' }), "Didn't send the message to Avery Elmstead on Mon, Dec 7", 'Messages', 'Changed'],
         [save('message', { id: 'm1', body: 'New words' }), 'Changed the message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Changed'],
         [save('dailyCount', { id: 'd1', count: 4 }), 'Changed the dailyCount', 'Rooms', 'Changed'],
         [{ type: 'sendMessages', ids: ['m1'] }, 'Sent 1 message', 'Messages', 'Sent'],
         [{ type: 'sendMessages', ids: ['m1', 'm2'] }, 'Sent 2 messages', 'Messages', 'Sent'],
+        [{ type: 'saveRecords', fromFile: true, how: 'calendarAdded', count: 14, changes: [save('specialDay', { label: 'Snow day', date: '2026-12-09', closed: true })] }, 'Added 14 days to the calendar', 'Setup', 'Added'],
+        [{ type: 'saveRecords', fromFile: true, how: 'calendarApplied', count: 1, changes: [remove('specialDay', 's1')] }, 'Applied 1 change to the calendar', 'Setup', 'Changed'],
         [{ type: 'saveRecords', changes: [] }, 'A change', 'Setup', 'Changed']
     ])('%#: %s', (change, label, area, action) => {
         const said = describeChange(change, DATA);

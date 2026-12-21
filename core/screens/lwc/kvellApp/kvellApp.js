@@ -946,9 +946,9 @@ export default class KvellApp extends LightningElement {
         return this.phone && this.isHome && this.hasPanel;
     }
 
-    /** What This week's room pop-up said, on This week, at every width (SHOW-70, D236). */
+    /** What This week's room pop-up said, on This week, at every width, but what the saved line says (SHOW-70, D236, D200). */
     get homeCoverStatus() {
-        return this.isHome ? this.cover.status : '';
+        return this.isHome ? this.cover.board : '';
     }
 
     get showHomeToSend() {

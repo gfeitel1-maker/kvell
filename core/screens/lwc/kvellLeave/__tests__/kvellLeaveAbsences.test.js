@@ -4,7 +4,7 @@ import KvellApp from 'c/kvellApp';
 import { MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
 import { shownText, markedWrong } from 'kvell-test/fieldDriver';
-import { render, $, $$, text, panel, click, choose, setField, answer, deepAll, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, showAbsenceList, showAbsences, held, center, REASON } from './leaveKit';
+import { render, $, $$, text, panel, click, choose, setField, answer, deepAll, problems, teacherBox, inTeacher, chosenTeacher, options, option, offered, pickTeacher, showAbsenceList, showAbsences, held, center, REASON, barFocusedOn } from './leaveKit';
 
 // Time off's absences: the list, recording, changing and removing one, and how Time off is opened for one (LEAVE-15 to 17, 22, 23, SHOW-92, SETUP-77).
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -249,7 +249,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect([text(panel(el, 'record').querySelector('h2')), text(panel(el, 'record').querySelector('.kv-panel-kind')), $(el, '[data-action="save-absence"]')]).toEqual(['Ben Sample', 'Change absence · Wed, Dec 9', null]);
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' }, token: expect.stringMatching(/^absence-\d+$/) });
         await answer(el, sent()[1]);
-        expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM\. /);
+        // What was saved is the frame's saved line's (SHOW-134); the note says what it does to that day.
+        expect(text($(el, '.note span'))).toMatch(/ on Wed, Dec 9\.$/);
         expect([Boolean(panel(el, 'record')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual([true, '', false]);
     });
 
@@ -277,7 +278,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(sent()).toHaveLength(1);
         expect($(el, '[data-panel="record"] .errors')).toBeNull();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Saved: Ana Example, Tue, Dec 8, 11:00 AM to 12:00 PM.');
+        // Saved, but not in the records here: the frame's saved line says it saved, and the note adds nothing (SHOW-134).
+        expect($(el, '.note')).toBeNull();
     });
 
     test('with no reasons set up it says where they are kept, and saves with none', async () => {
@@ -291,12 +293,14 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await pickTeacher(panel(el, 'record'), 't-dov');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
+        el.data = { ...data, absences: [{ id: 'a-new', teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null }] };
+        await flush();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day.');
+        expect(text($(el, '.note span'))).toMatch(/ on Mon, Dec 7\.$/);
         // SHOW-134: a refused Undo leaves the line; one that goes through takes it away.
         el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
         await flush();
-        expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test/);
+        expect(text($(el, '.note span'))).toMatch(/ on Mon, Dec 7\.$/);
         el.saved = { token: 'undo-2', ok: true, said: 'Undone: added an absence.' };
         await flush();
         expect($(el, '.note span')).toBeNull();
@@ -465,8 +469,9 @@ describe('LEAVE-17 removing an absence asks first', () => {
         await answer(el, { ...sent()[0], token: 'other' }, false, 'No.');
         expect($(el, '.note')).toBeNull();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Absence removed.');
-        expect($(el, '[data-action="openday"]')).toBeNull();
+        // Removed: the frame's saved line says so, with Undo (SHOW-134); the note doesn't say it again, and
+        // focus stays on Record absence, where it went when the row's editor closed.
+        expect([$(el, '.note'), barFocusedOn(el, 'record')]).toEqual([null, true]);
         // Recording a new one offers no Remove.
         await click(el, '[data-action="record"]');
         expect(form().querySelector('[data-action="ask-remove"]')).toBeNull();
@@ -686,7 +691,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, which has Sa
         await setField(form, '[data-field="end"]', '12:00');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '12:00', reason: 'Sick' }, token: expect.any(String) }]);
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toMatch(/^Changed: Ana Example, Tue, Dec 8, 9:00 AM to 12:00 PM\. /);
+        expect(text($(el, '.note span'))).toMatch(/ on Tue, Dec 8\.$/);
         // The editor stays on it, where the admin is working.
         expect([Boolean(panel(el, 'record')), $(el, 'tr[data-id="a-2"]').className]).toEqual([true, 'kv-selected']);
         await click(el, '[data-action="record"]');

@@ -11,7 +11,7 @@ import {
     FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
-import { start, isWaiting, notSaved, heldReason, lineWords } from 'c/kvellAutosave';
+import { start, isWaiting, notSaved, heldReason, lineWords, SAVED } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, leave, open as openEditor, putAway, close, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
@@ -232,14 +232,14 @@ export default class KvellMessageWording extends LightningElement {
                 this.session = discard(this.session);
                 this.focusNext = '[data-action="add-own"]';
             }
-            this.status = `Removed ${settled.name}.`;
+            this.status = SAVED; // removed: the frame's saved line says so (SHOW-134)
         } else {
             if (this.chosen?.kind === settled.kind) {
                 this.chosen = { kind: settled.kind, id: null };
                 this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(settled.kind)), { keepDraft: true });
                 this.focusNext = '[data-field="body"]';
             }
-            this.status = "Kvell's wording is back.";
+            this.status = SAVED; // put back: the frame's saved line says so (SHOW-134)
         }
         return true;
     }

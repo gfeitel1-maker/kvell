@@ -278,9 +278,17 @@ function partLabel(part, data) {
             if (!r.usualStart) return `Added ${r.kind === 'planning' ? away : aWord('break', words)} for ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
             return `Changed ${teacher}'s ${away}${onDay(r.date)} only${atTimes(r.start, r.end).replace(/^,/, ', now')}`;
         }
-        case 'request':
+        case 'request': {
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
-            return `${r.status === 'setAside' ? 'Set aside' : r.status === 'notApproved' ? 'Not approved:' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+            // SHOW-790: a decision on a request is said here, once, as the screen no longer says it: Move back
+            // to new, Link to the earlier request and Keep both are each named (a correction sends no status).
+            const sent = part.record ?? {};
+            const request = `${teacher}'s ${word('request', words)}`;
+            if (sent.status === 'new') return `Moved ${request} back to new`;
+            if (sent.replacesId) return `Linked ${request} to the earlier one`;
+            if (sent.separate === true) return `Kept ${request} as a separate one`;
+            return `${r.status === 'setAside' ? 'Set aside' : r.status === 'notApproved' ? 'Not approved:' : 'Changed'} ${request}`;
+        }
         case 'messageTemplate': {
             // HIST-20: "Added a ready-made message, Staff meeting"; a Kvell kind's wording changed, or put back.
             if (r.kind === 'own') {
@@ -376,6 +384,12 @@ export function describeChange(change, data) {
         const who = n === 1 ? '1 person' : `${n} people`;
         if (change.how === 'meetingRemoved') return { label: `Removed "${name}"`, area: 'Setup', action: 'Removed' };
         return { label: `${change.how === 'meetingAdded' ? 'Added' : 'Changed'} "${name}", for ${who}`, area: 'Setup', action: change.how === 'meetingAdded' ? 'Added' : 'Changed' };
+    }
+    if (change.how === 'calendarAdded' || change.how === 'calendarApplied') {
+        // SETUP-48, SETUP-153 (SHOW-790): a calendar file's days, said once, here: "Added 14 days to the calendar".
+        const n = Number(change.count) || 0;
+        const label = change.how === 'calendarAdded' ? `Added ${n} ${n === 1 ? 'day' : 'days'} to the calendar` : `Applied ${n} ${n === 1 ? 'change' : 'changes'} to the calendar`;
+        return { label, area: 'Setup', action: change.how === 'calendarAdded' ? 'Added' : 'Changed' };
     }
     if (change.how === 'usualRoom') {
         // ROOMS-708 (D210, D212): a move on the usual-rooms board: "Moved Ana Example to Pre-K from Mon, Jan 4",
