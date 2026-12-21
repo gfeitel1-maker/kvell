@@ -1034,7 +1034,9 @@ export default class KvellToSend extends LightningElement {
         const id = event.currentTarget.dataset.id;
         // A row is drawn only for a message in the records (the cast).
         const m = /** @type {Message} */ (this.messages.find((x) => x.id === id));
-        if ((!this.route(m).canEmail && m.channel === 'email') || m.changedSinceEdit) {
+        // MSG-801: one shown as Copy because its own way isn't available here (or it has none) is never sent
+        // again by Try again, which would mark it sent though nobody copied it: it opens as Copy, saying why.
+        if ((!this.route(m).canEmail && m.channel === 'email') || shownChannel(m) !== m.channel || m.changedSinceEdit) {
             // It would fail the same way: open it, where it can be copied instead, as choosing it does, so
             // its own text is in the box and the one open before is left as on choosing another (MSG-14).
             this.openMessage(id);

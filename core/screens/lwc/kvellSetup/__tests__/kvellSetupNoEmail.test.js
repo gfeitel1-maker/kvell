@@ -35,6 +35,17 @@ test('MSG-800 Email is listed greyed, not available now, with the other ways; on
     expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['copy', 'Copy', true]]);
 });
 
+test('MSG-803 where no email comes in, Kvell\'s email address is shown greyed, not available now, kept as it is; no teachers-email tick', async () => {
+    const el = render({ kvellEmail: 'kvell@requests.example.invalid' });
+    el.openSection('center');
+    await flush();
+    const field = $(el, '[data-field="kvellEmail"]');
+    expect([field.closest('.kv-field').querySelector('label').textContent, field.disabled, field.value, $(el, '[id^="kvellEmail-hint"]').textContent])
+        .toEqual(["Kvell's email address (not available now)", true, 'kvell@requests.example.invalid', "Forwarding time-off emails to Kvell isn't available now."]);
+    expect(field.getAttribute('aria-describedby')).toContain('kvellEmail-hint');
+    expect($(el, '[data-field="teachersEmail"]')).toBeNull();
+});
+
 test('MSG-801 a usual way kept by Email from before is shown as it is, marked not available now, and nothing is saved by itself', async () => {
     const el = render({ channels: ['email', 'copy'], defaultChannel: 'email' });
     const saved = jest.fn();

@@ -6,6 +6,8 @@
 export const PART = Object.freeze({
     // D276: Copy only; no email from one computer (DESK-5).
     channels: Object.freeze(['copy']),
+    // D276: no email comes in to one computer.
+    emailIn: false,
     // Nothing to say of how Email goes: it isn't available here, which the ways to send say (D276).
     emailHow: '',
     // Never shown here: only Salesforce answers that someone opens a location another way.

@@ -704,6 +704,24 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         expect($('[data-panel="message"]')).toBeNull();
     });
 
+    test('MSG-801 Try again on a failed message kept by a way not available here, or by none, opens it as Copy saying why, and never marks it sent', async () => {
+        const data = standard();
+        data.messages.push(msg('m8', 't-ben', { status: 'failed', channel: 'vonage', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));
+        data.messages.push(msg('m9', 't-cara', { status: 'failed', channel: null, sentAt: '2026-12-05T11:00:00.000Z', result: '' }));
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        await click(el, '.history-row .retry[data-id="m8"]');
+        expect(sent()).toEqual([]);
+        expect(text($('[data-panel-title]'))).toBe('Ben Sample');
+        expect(text($('.status'))).toBe("It was set to go by Vonage, which isn't available now, so it goes by Copy.");
+        expect($$(el, 'input[name="channel"]').map((i) => [i.value, i.checked])).toEqual([['email', false], ['copy', true]]);
+        await click(el, '[data-section="history"]');
+        await click(el, '.history-row .retry[data-id="m9"]');
+        expect(sent()).toEqual([]);
+        expect(text($('.status'))).toBe('It had no way to send set, so it goes by Copy.');
+    });
+
     test('Retry that opens a message instead opens its own text, as choosing it does, with nothing open before', async () => {
         const data = standard();
         data.messages.push(msg('m8', 't-ben', { status: 'failed', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));

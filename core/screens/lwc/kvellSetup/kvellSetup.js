@@ -8,7 +8,7 @@
 import { LightningElement, api } from 'lwc';
 import { openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
-import { ALL_CHANNELS, BUILT_CHANNELS, channelName, notAvailableLine, wayLabel } from 'c/kvellMessages';
+import { ALL_CHANNELS, BUILT_CHANNELS, channelName, EMAIL_IN, markedNotAvailable, notAvailableLine, notAvailableNow, wayLabel } from 'c/kvellMessages';
 import { PART } from 'c/kvellPart';
 import { timeProblem } from 'c/kvellCalendarRules';
 import { isDate, checkTimes } from 'c/kvellDateTime';
@@ -960,7 +960,7 @@ export default class KvellSetup extends LightningElement {
 
     /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */
     get offerTeachersEmail() {
-        return Boolean(this.kvellEmailHint) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
+        return (EMAIL_IN && Boolean(this.source?.center?.kvellEmail?.trim())) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
     }
 
     /**
@@ -1773,7 +1773,18 @@ export default class KvellSetup extends LightningElement {
      * and help that says only what it is for, once there is one (how to make it is in salesforce/skills/deploy-to-org, not here).
      */
     get kvellEmailHint() {
+        // MSG-803 (D276): where no email comes in, the field is shown greyed, saying so in the shared words.
+        if (!EMAIL_IN) return notAvailableNow('Forwarding time-off emails to Kvell');
         return this.source?.center?.kvellEmail?.trim() ? 'Admins can forward time-off emails here.' : '';
+    }
+
+    /** MSG-803: the field's name, marked where no email comes in. */
+    get kvellEmailLabel() {
+        return EMAIL_IN ? "Kvell's email address" : markedNotAvailable("Kvell's email address");
+    }
+
+    get kvellEmailOff() {
+        return !EMAIL_IN;
     }
 
     /** @param {CustomEvent} event New school year's `navigate` */

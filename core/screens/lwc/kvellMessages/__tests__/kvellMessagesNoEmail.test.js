@@ -17,7 +17,7 @@ test('MSG-800 the ways available are the part\'s own; every other is said in one
 test('MSG-801 a message kept by a way not available here is shown as Copy, and said so', () => {
     expect([shownChannel({ channel: 'email' }), shownChannel({ channel: 'copy' }), shownChannel({})]).toEqual(['copy', 'copy', 'copy']);
     expect(wayNote({ channel: 'email' })).toBe("It was set to go by Email, which isn't available now, so it goes by Copy.");
-    expect([wayNote({ channel: 'copy' }), wayNote({})]).toEqual(['', '']);
+    expect([wayNote({ channel: 'copy' }), wayNote({})]).toEqual(['', 'It had no way to send set, so it goes by Copy.']);
 });
 
 test('MSG-802 a new message is never set to a way that can\'t send here: Copy, whatever the teacher or the center chose before', () => {

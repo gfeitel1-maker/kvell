@@ -7,6 +7,8 @@ export const PART = Object.freeze({
     // D276: the preview and the trial imitate Kvell where it does the most (Salesforce, the Full part): Email and
     // Copy, a message by Email marked sent in the page (MSG-12), nothing sent.
     channels: Object.freeze(['email', 'copy']),
+    // As Salesforce: its examples hold requests forwarded by email.
+    emailIn: true,
     // D228: the preview says nothing of what it is, and sends nothing (MSG-12 marks a message sent in the page).
     emailHow: '',
     // Never shown here: only Salesforce answers that someone opens a location another way.

@@ -54,6 +54,27 @@ export const CHANNEL_NAMES = Object.freeze({ email: 'Email', copy: 'Copy', outlo
 export const BUILT_CHANNELS = Object.freeze(ALL_CHANNELS.filter((c) => PART.channels.includes(c)));
 /** How a way not available here is said, everywhere (D276). */
 export const NOT_AVAILABLE = 'not available now';
+/** Whether Kvell takes email in here: forwarded and emailed time-off requests, at its own address (D276, MSG-803). */
+export const EMAIL_IN = PART.emailIn === true;
+
+/**
+ * MSG-800, MSG-803: a thing Kvell can't do here, said in one sentence: "Forwarding time-off emails to Kvell isn't available now."
+ * @param {string} what
+ * @param {boolean} [many] said of several
+ * @returns {string}
+ */
+export function notAvailableNow(what, many = false) {
+    return `${what} ${many ? "aren't" : "isn't"} available now.`;
+}
+
+/**
+ * MSG-800, MSG-803: a thing's name, marked when Kvell can't do it here: "Kvell's email address (not available now)".
+ * @param {string} name
+ * @returns {string}
+ */
+export function markedNotAvailable(name) {
+    return `${name} (${NOT_AVAILABLE})`;
+}
 
 /**
  * Whether Kvell can send by this channel here (D276).
@@ -79,7 +100,7 @@ export function channelName(channel) {
  * @returns {string}
  */
 export function wayLabel(channel) {
-    return canSendBy(channel) || !Object.hasOwn(CHANNEL_NAMES, channel) ? channelName(channel) : `${channelName(channel)} (${NOT_AVAILABLE})`;
+    return canSendBy(channel) || !Object.hasOwn(CHANNEL_NAMES, channel) ? channelName(channel) : markedNotAvailable(channelName(channel));
 }
 
 /**
@@ -91,7 +112,7 @@ export function notAvailableLine(channels = ALL_CHANNELS.filter((c) => !canSendB
     const names = channels.map(channelName);
     if (!names.length) return '';
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-    return `${list} ${names.length > 1 ? "aren't" : "isn't"} available now.`;
+    return notAvailableNow(list, names.length > 1);
 }
 
 /**
@@ -106,12 +127,13 @@ export function shownChannel(msg) {
 }
 
 /**
- * MSG-801: what says a message is shown as Copy because its own way isn't available here; '' otherwise.
+ * MSG-801: what says a message is shown as Copy because its own way isn't available here, or it has none; '' otherwise.
  * @param {{ channel?: string | null }} msg
  * @returns {string}
  */
 export function wayNote(msg) {
-    return msg.channel && shownChannel(msg) !== msg.channel ? `It was set to go by ${channelName(msg.channel)}, which isn't available now, so it goes by Copy.` : '';
+    if (!msg.channel) return 'It had no way to send set, so it goes by Copy.';
+    return shownChannel(msg) !== msg.channel ? `It was set to go by ${channelName(msg.channel)}, which isn't available now, so it goes by Copy.` : '';
 }
 
 /** How many days ahead a usual-schedule change is told, from today (MSG-3). */

@@ -6,6 +6,8 @@
 export const PART = Object.freeze({
     // D276: Copy only until email is built here (CLOUD-5).
     channels: Object.freeze(['copy']),
+    // D276: forwarded requests don't come in here yet.
+    emailIn: false,
     // Nothing to say of how Email goes: it isn't available here, which the ways to send say (D276).
     emailHow: '',
     // Never shown here: only Salesforce answers that someone opens a location another way.

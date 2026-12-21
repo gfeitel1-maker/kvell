@@ -15,8 +15,11 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 const LWC = path.join('core', 'screens', 'lwc');
-/** A part named, or one part's own way of working. */
-const NAMES_A_PART = /salesforce|cloudflare|windows|deploy-to-org|this computer|\bapex\b|\bthe org\b|\borg's\b/i;
+/**
+ * A part named, or one part's own way of working: everything SHOW-800 lists (Salesforce, Cloudflare, Windows,
+ * one computer, a part's skill), with the platforms a part runs on or may (Microsoft 365) and Salesforce's own words.
+ */
+const NAMES_A_PART = /salesforce|cloudflare|windows|one computer|this computer|microsoft 365|office 365|\bm365\b|\bskills?\b|deploy-to-org|\bapex\b|\bthe org\b|\borg's\b/i;
 /** Text that names a part but is never shown: each with why. */
 const NOT_SHOWN = {
     // The value Salesforce keeps for the Email channel, read from and written to the records.
@@ -177,24 +180,25 @@ test('SHOW-800 the guard catches a part named in a script or a template', () => 
         .toEqual([[3, 'sent through '], [3, 'Cloudflare'], [3, ''], [3, ''], [3, '.']]);
     expect(said("/** Salesforce\n */ const a = x / 2 / y, r = /it's \\/[/]/g.test(\"Windows\");")).toEqual([[2, 'Windows']]);
     expect(partNamed('core/screens/lwc/kvellSetup/kvellSetup.js')).toEqual([]);
+    for (const words of ['Kvell on one computer', 'Sign in with Microsoft 365', 'Use the deploy-to-org skill', 'Kvell on Cloudflare', 'Windows only']) expect([words, NAMES_A_PART.test(words)]).toEqual([words, true]);
 });
 
 test('SHOW-800 every part gives c/kvellPart the same words, and every build hands the screens its own', () => {
     const parts = Object.fromEntries(Object.entries(PARTS).map(([name, file]) => [name, require(path.join(root, file)).PART]));
     for (const [name, part] of Object.entries(parts)) {
-        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'formNotOnline', 'otherAccess']]);
+        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'otherAccess']]);
         // D276: Copy is everywhere; a way no part has built is in none.
         expect([name, part.channels.includes('copy'), part.channels.every((c) => ['email', 'copy'].includes(c))]).toEqual([name, true, true]);
         expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op')]).toEqual([name, 'string', 'string', 'string']);
         expect(part.formNotOnline('co-op')).toContain("your co-op's own step");
     }
     // What each part says of Email (Setup's ways to send).
-    expect(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, [part.channels, part.emailHow]]))).toEqual({
-        salesforce: [['email', 'copy'], 'Email is sent through Salesforce, which has a daily limit.'],
-        windows: [['copy'], ''],
-        cloudflare: [['copy'], ''],
+    expect(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, [part.channels, part.emailIn, part.emailHow]]))).toEqual({
+        salesforce: [['email', 'copy'], true, 'Email is sent through Salesforce, which has a daily limit.'],
+        windows: [['copy'], false, ''],
+        cloudflare: [['copy'], false, ''],
         // D276: the preview and the trial imitate Salesforce's ways, saying nothing of how (D228).
-        preview: [['email', 'copy'], '']
+        preview: [['email', 'copy'], true, '']
     });
     // Only Salesforce's words name Salesforce.
     for (const name of ['windows', 'cloudflare', 'preview']) expect(`${name}: ${Object.values(parts[name]).map((w) => (typeof w === 'function' ? w('center') : w)).join(' ')}`).not.toMatch(/salesforce|deploy-to-org/i);

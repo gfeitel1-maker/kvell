@@ -59,7 +59,7 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 Email isn't built yet: no email goes out. The screens offer Email greyed, "not available now", and every
 message goes by Copy (`cloudflare/part.js`, MSG-800 to MSG-802); one kept by Email from before is shown as
 Copy, and one sent by Email anyway is marked failed, saying to copy it (CLOUD-5). Forwarded requests don't
-come in.
+come in: Setup shows Kvell's email address greyed, "not available now", and Time off shows no address (MSG-803).
 
 The teacher's time-off form is built (CLOUD-550, FORM): `/form/<a location's key>` is a page holding
 only the form, and `/form/<a location's key>/send` its one call; both answer without a sign-in once the
