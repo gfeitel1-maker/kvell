@@ -1241,6 +1241,28 @@ describe('SHOW-31 the now line on today', () => {
     });
 });
 
+describe('SHOW-783 This week and the clock (D289)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('an idle This week drops a gap from its count when the gap ends, with no other action', async () => {
+        // 10:55 in the center: Ben's 9:00 to 11:00 gap is still to come.
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 15, 55) });
+        const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+        data.center = { ...data.center, timeZone: 'America/New_York' };
+        const el = await render(data);
+        await flush();
+        const home = () => el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
+        const monday = () => home().querySelector('button.day').textContent;
+        const listed = () => home().querySelectorAll('.room').length;
+        expect([monday(), listed() > 0]).toEqual(['Mon, Dec 71 under1 absent', true]);
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        await flush();
+        // 11:05: Toddlers' gap is over: Monday no longer counts it, and the rooms say nothing is left.
+        expect([monday(), home().querySelector('[data-note="over"]').textContent]).toEqual(['Mon, Dec 7Fully staffed1 absent', 'Nothing left to cover today.']);
+        document.body.removeChild(el);
+    });
+});
+
 describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
     const under = () => smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }, { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '15:00', end: '16:00' }] });
     const choose = async (el, teacherId) => {

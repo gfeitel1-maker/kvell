@@ -153,9 +153,9 @@ describe('SHOW-1 one visual system', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
         // outer space is the frame's, D239).
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view', 'plan-name',
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view',
             // Small quiet lines that are the shared kv-label and keep their name only for tests to find (D277).
-            'room-earlier', 'person-sub', 'card-fact']);
+            'person-sub', 'card-fact']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
@@ -1019,7 +1019,7 @@ describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar an
     });
 });
 
-describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in the screen (D277, D285, D286)', () => {
+describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in the screen (D277, D285, D290)', () => {
     const read = (...parts) => fs.readFileSync(path.join(lwc, ...parts), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const shared = read('kvellStyles', 'kvellStyles.css');
     const home = read('kvellHome', 'kvellHome.css');
@@ -1047,19 +1047,44 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         expect(home).not.toMatch(/kv-today|today-name|name_today/);
     });
 
-    test('SHOW-782 This week\'s counts, days, rooms and plan label take their look from shared pieces only', () => {
+    test('SHOW-782 This week\'s counts, days and plan label take their look from shared pieces only', () => {
         // The counts: no number size, weight or colour of its own, no hover lift of its own.
         expect(home).not.toMatch(/\.num\b|calc\(2 \* var\(--kv-text-lg\)\)|\.tile_count:hover/);
-        // The rooms are the shared row, not a card of their own; Today's plan label is the shared choices' label.
-        expect(homeHtml).toMatch(/class=\{s\.className\}/);
-        expect(fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8')).toMatch(/className: 'kv-row kv-focus room'/);
-        expect(homeHtml).toMatch(/class="kv-choice-label plan-name"/);
-        expect(home).not.toMatch(/\.plan-name|\.room-name|\.room-short|\.room-earlier/);
+        // A day's "3 under" is the shared problem words, its quiet words the shared muted; Today's plan label is the shared choices' label.
+        expect(fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8')).toMatch(/'kv-problem-words'/);
+        expect(homeHtml).toMatch(/class="kv-choice-label"/);
+        expect(home).not.toMatch(/\.plan-name|\.room-earlier|\.day-fact[^{]*kv-blue/);
     });
 
     test('SHOW-782 one spacing rhythm from the house tokens: space-5 between the bands, space-4 inside the counts, space-3 between the days and their rooms', () => {
         expect(home).toMatch(/\.home \{[^}]*gap: var\(--kv-space-5\);/);
         expect(home).toMatch(/\.tiles \{[^}]*gap: var\(--kv-space-4\);/);
-        expect(home).toMatch(/\.week \{[^}]*gap: var\(--kv-space-3\);/);
+        expect(home).toMatch(/\.week-and-rooms \{[^}]*gap: var\(--kv-space-3\);/);
+        // The rooms are as wide as a column and a space-5 at least, so they never line up under the days by accident.
+        expect(home).toMatch(/\.rooms \{[^}]*minmax\(calc\(var\(--kv-column\) \+ var\(--kv-space-5\)\), 1fr\)/);
+    });
+});
+
+describe('SHOW-784 a day of This week never cuts off its words, at any width (SHOW-641, D277)', () => {
+    const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rulesFor = (css, pattern) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => pattern.test(m[1])).map((m) => m[2]);
+
+    test('SHOW-784 no style of a day, its name or its words clips, hides overflow, ellipsizes or forbids wrapping, in This week\'s days or Coverage\'s', () => {
+        for (const file of ['kvellHome', 'kvellCalendar']) {
+            const css = strip(fs.readFileSync(path.join(lwc, file, `${file}.css`), 'utf8'));
+            for (const body of rulesFor(css, /(^|[\s,>])\.(day|day-head|day-name|day-fact|day-slot|days)\b/)) {
+                // Coverage's Week lines each fact on a line of its own and names its own rules (calendar); This week's never forbid wrapping.
+                expect([file, body, /overflow(-x)?:\s*(hidden|clip)|text-overflow/.test(body) || (file === 'kvellHome' && /white-space:\s*nowrap/.test(body))]).toEqual([file, body, false]);
+            }
+        }
+    });
+
+    test('SHOW-784 the days are never narrower than a few words and wrap whole onto a second row, and a long word breaks rather than overflows', () => {
+        const home = strip(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.css'), 'utf8'));
+        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).toMatch(/grid-template-columns: repeat\(auto-fit, minmax\(calc\(6 \* var\(--kv-space-3\)\), 1fr\)\);/);
+        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).not.toMatch(/grid-auto-flow: column|grid-auto-columns/);
+        for (const name of ['\\.day-name', '\\.day-fact']) expect([name, rulesFor(home, new RegExp(`^\\s*${name}\\s*$`)).join(' ')]).toEqual([name, expect.stringMatching(/overflow-wrap: (break-word|anywhere);/)]);
+        // Every rule the days and their name and facts use sits in this one file, none in a screen's own copy.
+        expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
     });
 });
