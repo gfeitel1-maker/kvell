@@ -13,43 +13,39 @@
     min-width: 0;
 }
 
+/* D285: the week's days and the rooms short under them, a space-3 apart (the notice for a day without a plan too). */
+.week-and-rooms {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+}
+
 /* SHOW-641: the week: which day is shown, then a day for each the center opens (its dates are in the top bar). */
-/*
- * D286: the days and the chosen day's short rooms are one card: the days across the top, the rooms under them as plain
- * rows (the shared kv-row) the card's full width, so a row's shade reaches the card's edges (clipped to its corners).
- */
 .week {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3) 0 0;
-    overflow: hidden;
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
 }
 
 .week-note {
     margin: 0;
-    padding: 0 var(--kv-space-4);
     font-size: var(--kv-text-sm);
 }
 
 /*
- * The days side by side, as many as the center opens, each as wide as the others, never narrower than a column that
- * holds a word (--kv-space-5 twice): a center open six or seven days, or a narrow window, wraps to a second row whole.
+ * The days side by side, as many as the center opens, each as wide as the others and never narrower than 6 * space-3
+ * (a short name and its words): a week of seven or a narrow card wraps whole days onto a second row, and a word is
+ * never cut off (SHOW-783).
  */
 .days {
-    padding: 0 var(--kv-space-4);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(calc(2 * var(--kv-space-5)), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(calc(6 * var(--kv-space-3)), 1fr));
     gap: var(--kv-space-2);
 }
 
-/*
- * SHOW-637, SHOW-641: each day is its own container, so how it says its rooms depends on the room it actually has
- * (below), never on the window's width: a tablet's strip is as cramped as a phone's. Its words are never cut off.
- */
 .day-slot {
     display: grid;
     min-width: 0;
-    container-type: inline-size;
 }
 
 /* A day: a white tile like a day on Coverage's week; the chosen one in the shared chosen shade (kv-selected). */
@@ -88,61 +84,17 @@
     overflow-wrap: break-word;
 }
 
-/* D286: its words in a row, each kept whole ("3 rooms short", "1 absent"), wrapping only between them, a dot after all but the last. */
+/* D285: "3 under" and "0 absent" side by side while they fit, then one under the other, the dot kept (a no-break space) with the words before it, never starting a line. */
 .day-fact {
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--kv-space-1);
     font-size: var(--kv-text-sm);
-}
-
-.day-fact > span {
     overflow-wrap: break-word;
 }
 
-/* SHOW-641: a day's rooms short also carry a short form ("3 short"), shown only in a cramped day (below); the full words stay for a screen reader. */
-.fact-short {
-    display: none;
-}
-
-/*
- * A day with less than 8rem across (a phone, a tablet's strip of five, a week of seven) is the compact one: centered,
- * a step smaller, "3 short" for "3 rooms short", and wrapping between whole words when even that is too wide. The
- * width is written out because a container query can't read a token: 8rem holds "10 rooms short" in a step
- * above it, with its padding.
- */
-@container (max-width: 8rem) {
-    .day {
-        padding: var(--kv-space-2) var(--kv-space-1);
-        text-align: center;
-    }
-
-    .day-head,
-    .day-fact {
-        justify-content: center;
-    }
-
-    .day-name,
-    .day-fact,
-    .day-fact > span {
-        font-size: var(--kv-text-xs);
-    }
-
-    .fact-twice > .fact-full {
-        display: none;
-    }
-
-    .fact-twice > .fact-short {
-        display: inline;
-    }
-
-    .day-fact > span:not(:last-child)::after {
-        content: none;
-    }
-}
-
 .day-fact > span:not(:last-child)::after {
-    content: ' ·';
+    content: '\00a0·';
 }
 
 /* ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. */
@@ -192,23 +144,22 @@
     font-size: var(--kv-text-sm);
 }
 
-/*
- * SHOW-631 (D236, D286): in the week's card under the days, a faint line, then the chosen day's short rooms, one row each:
- * its name over when it is short, and how short at the right. The row is the shared kv-row (shaded when pointed at,
- * its focus drawn inside), a thumb's height on a phone.
- */
+/* SHOW-631 (D236): right under the days, the rooms short on the chosen day: a title, then the cards across the card, wrapping. */
 .school {
-    border-top: 1px solid var(--kv-line-faint);
-}
-
-.school-calm {
-    margin: 0;
+    display: grid;
+    gap: var(--kv-space-2);
     padding: var(--kv-space-3) var(--kv-space-4);
-    font-size: var(--kv-text-sm);
 }
 
+.school p {
+    margin: 0;
+}
+
+/* D252, D285: every room short one card of one size, as many across as fit (a column and a space-5 wide at least, so they never line up under the days by accident), the last row starting at the left. */
 .rooms {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--kv-column) + var(--kv-space-5)), 1fr));
+    gap: var(--kv-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -219,21 +170,24 @@
     min-width: 0;
 }
 
-.rooms > li:first-child > .room {
-    border-top: 0;
-}
-
+/*
+ * D252: a room short is a plain house card (kv-card, lifting when pointed at as every card that opens something
+ * does, D189), no stripe: its name, then "Short on coverage" in words, so short never rests on colour.
+ */
 .room {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    min-height: calc(var(--kv-control) + var(--kv-space-4));
+    padding: var(--kv-space-2) var(--kv-space-3);
+    border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
 }
 
-.room-need {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 0 var(--kv-space-2);
-    text-align: right;
+.room-name {
+    font-weight: var(--kv-weight-strong);
+    overflow-wrap: anywhere;
 }
 
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
@@ -404,17 +358,16 @@
 /* A phone (SHOW-637): the same pictures stacked, closer together; the days a row each; the rooms short wrapping, a thumb's height. */
 @media (max-width: 599.98px) {
     .home {
-        gap: var(--kv-space-4);
+        gap: var(--kv-space-3);
     }
 
     .tiles {
         gap: var(--kv-space-3);
     }
 
-    /* SHOW-637, D286: the days stay one compact strip across the card, close together. */
+    /* SHOW-637: the week's days one under another, each a row as wide as the card. */
     .days {
-        gap: var(--kv-space-1);
-        padding-inline: var(--kv-space-3);
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .room {
@@ -434,14 +387,14 @@
  * Print, it alone prints (SETUP-9, SETUP-76).
  */
 @media print {
+    .week,
+    .school {
+        break-inside: avoid;
+    }
+
     .start-foot,
     .scrim {
         display: none;
-    }
-
-    /* The week's card, days and rows, stays whole on a page. */
-    .week {
-        break-inside: avoid;
     }
 
     .home_printing > :not(.print-plan) {

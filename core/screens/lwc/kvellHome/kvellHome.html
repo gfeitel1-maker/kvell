@@ -28,6 +28,8 @@
 
         <!-- SHOW-641: the school week, a day for each day the center opens, one chosen; its dates, the arrows to
              the weeks around it and Today are in the frame's top bar (D218, SHOW-741). -->
+        <!-- D285: the days and the rooms short under them are one pair, a space-3 apart. -->
+        <div class="week-and-rooms" data-panel="pair">
         <section class="kv-card kv-surface week" data-panel="week" aria-label={weekName}>
             <!-- SHOW-640, SHOW-642: which day is shown when today is closed, or a week closed throughout. -->
             <p lwc:if={weekNote} class="week-note" role="status" data-note="week">{weekNote}</p>
@@ -42,31 +44,34 @@
                         </div>
                         <button lwc:else class={d.className} aria-current={d.current} aria-label={d.label} title={d.label} tabindex={d.tabIndex} data-date={d.date} onclick={chooseDay}>
                             <span class="day-head" aria-hidden="true"><span class={d.nameClass}>{d.name}</span></span>
-                            <!-- D286: its words in a row, no mark: "3 rooms short" (blue, bold) or "Fully staffed" (quiet), "1 absent" only when someone is. -->
-                            <span class="day-fact" aria-hidden="true"><template for:each={d.facts} for:item="f"><span key={f.key} class={f.className}><span class="fact-full">{f.text}</span><span lwc:if={f.short} class="fact-short">{f.short}</span></span></template></span>
+                            <!-- D252, D285: its numbers in a row, in words, no mark: "3 under" (bold blue) or "Fully staffed" (quiet), "0 absent"; a day gone says "Over" (D289). -->
+                            <span class="day-fact" aria-hidden="true"><template for:each={d.facts} for:item="f"><span key={f.key} class={f.className}>{f.text}</span></template></span>
                         </button>
                     </div>
                 </template>
-            </div>
-            <!-- SHOW-631 (D286): in the same card, under the days, the chosen day's short rooms as plain rows. -->
-            <div lwc:if={start.open} class="school" data-panel="rooms">
-                <h2 id="rooms-title" class="sr" tabindex="-1" data-rooms-title>{start.title}</h2>
-                <p lwc:if={start.noRooms} class="kv-label school-calm">{noRoomsText}</p>
-                <ul lwc:elseif={hasShort} class="rooms" role="list" aria-labelledby="rooms-title">
-                    <template for:each={start.short} for:item="s">
-                        <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} aria-haspopup="dialog" onclick={openRoom}>
-                            <span class="kv-row-what" aria-hidden="true"><b>{s.name}</b><span>{s.when}</span></span>
-                            <span class="room-need" aria-hidden="true"><span class={s.needClass}>{s.under}</span><span lwc:if={s.more} class="kv-muted">{s.more}</span><span lwc:if={s.earlier} class="kv-label" data-note="earlier">Earlier today</span></span>
-                        </button></li>
-                    </template>
-                </ul>
-                <p lwc:else class="kv-label school-calm" data-note="calm">{start.calm}</p>
             </div>
         </section>
 
         <!-- ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. -->
         <div lwc:if={dayNote} class="kv-card kv-surface kv-notice today-note">
             <p role="status">{dayNote}</p>
+        </div>
+
+        <!-- SHOW-631 (D236, D252, D289): directly under the days, every room still short on the chosen day (as its day
+             card counts) as plain cards of one size, each its name and "Short on coverage", the special programs short
+             after them; a gap whose time is over is put away, and a day gone or all over says so; choosing one opens its
+             pop-up over the page (SHOW-70). With none short, one calm line. -->
+        <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-labelledby="rooms-title">
+            <h2 id="rooms-title" class="kv-title kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
+            <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
+            <ul lwc:elseif={hasShort} class="rooms" role="list">
+                <template for:each={start.short} for:item="s">
+                    <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="kv-label" aria-hidden="true">Short on coverage</span></button></li>
+                </template>
+            </ul>
+            <p lwc:elseif={start.over} class="kv-label" data-note="over">{start.overText}</p>
+            <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
+        </section>
         </div>
 
         <!-- SHOW-644: the chosen day's plan, quiet, at the foot. -->
