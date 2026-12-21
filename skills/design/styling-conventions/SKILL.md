@@ -103,7 +103,7 @@ Line heights: body is the browser default. Titles, quiet lines under a link and 
 | `--kv-message-height` | 12rem | The message box (`kv-textarea_message`, SHOW-184); a plain `kv-textarea` is half of it. |
 | `--kv-day-height` | 72px | A day in Coverage's month; a day in its week is two of them. |
 | `--kv-day-cell` | 2rem | A day's number in a month of days (the Calendar's year, the date picker) and the picker's month arrows. |
-| `--kv-control` | 28px | One small control's height: a chip, a row's mark on This week, a day in the year, the date field's calendar button. |
+| `--kv-control`, `--kv-day-mark` | 28px, 2.5rem | One small control's height: a chip, a row's mark on This week, a day in the year, the date field's calendar button. Every day mark's one width (SHOW-764): "Wed" whole in a wide font, so "Fri" is as wide; a board card's small marks share the card's width instead. |
 | `--kv-target`, `--kv-target-touch` | 24px, 44px | The smallest thing to press (WCAG 2.2, 2.5.8: `kv-link`, `kv-button_text`, a grid stretch's area); on a phone, everything pressable (SHOW-71). |
 | `--kv-gutter` | 64px | The time down the left of a time grid (`kvellGrid`'s `GUTTER_PX` is the same 64). |
 - **1180px** is the main break. At 1180px and wider the panel sits beside the list. Write the narrow side as `@media (max-width: 1179.98px)`, the same as the shared `kv-panel`.
@@ -245,7 +245,7 @@ The hatch only ever means under. Every mark also carries words: a visible count 
 | `kv-check` | the `<label>` around a checkbox or radio and its words | inline-flex, 8px gap, sm. The input itself gets `kv-focus`. |
 | `kv-error` | a `<span>` under the control, given an `id` | the error. Point `aria-describedby` at it and set `aria-invalid` on the control. Empty, it takes no room. |
 | `kv-fieldset` | a `<fieldset>` of checkboxes or radios | no frame, a grid with an 8px gap; its `<legend>` (no class) is a bold sm label inside the group; a `<p>` hint in it has no margins. Add `kv-box` after it for a framed group (Time off's "What it asks for"). |
-| `kv-pair` | a `<div>` around two fields | side by side, equal columns, 12px gap, tops in line |
+| `kv-pair` | a `<div>` around two fields | side by side, each as wide as its field (at most `--kv-field`), `--kv-gap-fields` (12px, the one gap between fields side by side, Setup's grid of fields too) apart, tops in line; narrower, the two share the room (SHOW-765) |
 | `kv-actions` | the action row | flex, wrap, 8px gap, centred: the main button first (Try again, after a refusal), then Cancel, then "Not saved yet" |
 
 ```html

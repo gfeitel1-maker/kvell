@@ -350,3 +350,102 @@ describe('SHOW-740 the top bar keeps one row when everything fits on one, and ne
         expect([r.fit, r.oneRow, r.search >= 224]).toEqual(['line', true, true]);
     }, 60000);
 });
+
+/**
+ * One size, from one token (SHOW-764): a row of day marks laid out in Chrome in the fonts Kvell meets (Arial and
+ * system-ui for the Mac's and Windows' own, Tahoma and Verdana for the wide ones, as on GitHub's Linux machine), on a
+ * computer and in a phone's 375px. Every mark is the token's width, each day's name whole inside it, the gaps the
+ * house's smallest. A board card's small marks share the card's width instead (kvellUsualRooms).
+ */
+describe('SHOW-764 every day mark is one size, from one token, whatever its day\'s name', () => {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const markup = `<div class="day-marks">${DAYS.map((d, i) => `<button type="button" class="day-mark" aria-pressed="${i < 5}">${d}</button>`).join('')}</div>`
+        + `<div class="card-days" style="width:180px">${['M', 'T', 'W', 'T', 'F'].map((d, i) => `<span class="day-mark day-mark_small${i % 2 ? '' : ' day-mark_filled'}">${d}</span>`).join('')}</div>`;
+    const probe = `(root) => {
+        const token = document.createElement('div');
+        token.style.width = 'var(--kv-day-mark)';
+        root.appendChild(token);
+        const marks = [...root.querySelectorAll('.day-marks > .day-mark')];
+        const rects = marks.map((m) => m.getBoundingClientRect());
+        const small = [...root.querySelectorAll('.card-days > .day-mark')].map((m) => m.getBoundingClientRect().width);
+        return {
+            token: token.getBoundingClientRect().width,
+            widths: rects.map((r) => Math.round(r.width * 100) / 100),
+            whole: marks.filter((m) => m.scrollWidth > m.clientWidth).map((m) => m.textContent),
+            gaps: rects.slice(1).map((r, i) => Math.round((r.left - rects[i].right) * 100) / 100),
+            oneRow: rects.every((r) => Math.abs(r.top - rects[0].top) < 1),
+            right: Math.round(rects[rects.length - 1].right),
+            height: Math.round(rects[0].height),
+            small: small.map((w) => Math.round(w * 100) / 100),
+            cardWidth: Math.round(root.querySelector('.card-days').scrollWidth)
+        };
+    }`;
+    const FONTS = ['Arial', 'system-ui', 'Tahoma', 'Verdana'];
+
+    test.each(FONTS)('SHOW-764 on a computer in %s, every mark is the token\'s width with its name whole, the gaps 4px', (font) => {
+        needChrome();
+        const r = layOut({ markup, component: 'kvellUsualRooms', width: 1024, probe, font });
+        expect(r.token).toBeGreaterThan(0);
+        expect(r.widths).toEqual(DAYS.map(() => r.token));
+        expect(r.whole).toEqual([]);
+        expect(r.gaps).toEqual(DAYS.slice(1).map(() => 4));
+        expect(r.oneRow).toBe(true);
+        // A board card's small marks share its width equally and never widen it.
+        expect(Math.max(...r.small) - Math.min(...r.small)).toBeLessThan(0.5);
+        expect(r.cardWidth).toBe(180);
+    }, 60000);
+
+    test.each(FONTS)('SHOW-764 SHOW-71 on a 375px phone in %s, the same width, a thumb\'s height, and a week on one row', (font) => {
+        needChrome();
+        // The frame's margins (16px each side) and a card's padding (16px each side) leave 311px for the row.
+        const r = layOut({ markup: `<div style="padding:32px">${markup}</div>`, component: 'kvellUsualRooms', width: 600, frame: 375, probe, font });
+        expect(r.widths).toEqual(DAYS.map(() => r.token));
+        expect(r.whole).toEqual([]);
+        expect([r.oneRow, r.height >= 44, r.right <= 375 - 32]).toEqual([true, true, true]);
+    }, 60000);
+});
+
+/**
+ * One gap between fields side by side (SHOW-765): the house pair laid out in Chrome as Setup's opening and closing
+ * times are, at a wide form's width and in a narrow side panel. The second field starts the token's gap after the
+ * first, the first no wider than its own label, box and hint need (never half the form across, the hole Greg saw);
+ * narrower, the two share the room.
+ */
+describe('SHOW-765 two fields side by side are one gap apart, from one token', () => {
+    const field = (label, hint = '') => `<div class="kv-field"><label>${label}</label><input class="kv-input time" value="7:30 AM">${hint ? `<span class="kv-label">${hint}</span>` : ''}</div>`;
+    const probe = `(root) => {
+        const token = document.createElement('div');
+        token.style.width = 'var(--kv-gap-fields)';
+        root.appendChild(token);
+        const pair = root.querySelector('.kv-pair');
+        const fields = [...pair.children];
+        const [a, b] = fields.map((c) => c.getBoundingClientRect());
+        const [ia, ib] = [...pair.querySelectorAll('input')].map((i) => i.getBoundingClientRect());
+        // What a field's own words and box need on one line.
+        const own = (f) => Math.max(...[...f.children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return c.tagName === 'INPUT' ? c.getBoundingClientRect().width : r.getBoundingClientRect().width; }));
+        return { token: token.getBoundingClientRect().width, gap: Math.round((b.left - a.right) * 100) / 100,
+            first: Math.round(a.width), firstNeeds: Math.round(Math.min(own(fields[0]), 224)), boxes: [Math.round(ia.width), Math.round(ib.width)],
+            topsInLine: Math.abs(ia.top - ib.top) < 1, inside: Math.round(b.right) <= Math.round(pair.getBoundingClientRect().right) };
+    }`;
+    const PAIRS = {
+        'Opens at and Closes at': `<div class="kv-pair">${field('Opens at (required)')}${field('Closes at (required)')}</div>`,
+        'a time with a hint under it': `<div class="kv-pair">${field('From', 'If more than one')}${field('Until')}</div>`
+    };
+
+    test.each(Object.keys(PAIRS).flatMap((p) => ['Arial', 'Verdana'].map((f) => [p, f])))('SHOW-765 in a wide form, %s in %s: the fields the gap apart, each no wider than its words and box', (pair, font) => {
+        needChrome();
+        const r = layOut({ markup: PAIRS[pair], component: 'kvellTimeField', width: 1440, box: 1100, probe, font });
+        expect(r.token).toBe(12);
+        expect(r.gap).toBe(12);
+        expect(Math.abs(r.first - r.firstNeeds)).toBeLessThanOrEqual(1);
+        expect(r.boxes).toEqual([144, 144]);
+        expect(r.topsInLine).toBe(true);
+    }, 60000);
+
+    test.each(['Arial', 'Verdana'])('SHOW-765 in a 240px panel in %s, the two share the room, the gap kept, nothing past its edge', (font) => {
+        needChrome();
+        const r = layOut({ markup: PAIRS['Opens at and Closes at'], component: 'kvellTimeField', width: 1024, box: 240, probe, font });
+        expect([r.gap, r.inside, r.topsInLine]).toEqual([12, true, true]);
+        expect(Math.abs(r.boxes[0] - r.boxes[1])).toBeLessThanOrEqual(1);
+    }, 60000);
+});

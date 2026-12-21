@@ -816,11 +816,33 @@ describe('ROOMS-740 TEACH-660 the shared fold heading (D224)', () => {
     });
 });
 
+describe('SHOW-764 SHOW-765 one size for a day mark, one gap between fields side by side, each from one token', () => {
+    const shared = fs.readFileSync(SHARED, 'utf8');
+    const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+    const rule = (sel) => new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(shared)?.[1] ?? '';
+    test('SHOW-764 every day mark takes its width from --kv-day-mark, with no padding to make it as wide as its words', () => {
+        expect(shared).toMatch(/\n {4}--kv-day-mark: [^;]+;/);
+        expect(rule('.day-mark')).toMatch(/\bwidth: var\(--kv-day-mark\);/);
+        expect(rule('.day-mark')).not.toMatch(/min-width|padding: 0 var/);
+        // Only the board's small marks set a width of their own: sharing the card's (kvellUsualRooms).
+        const local = sourceFiles.filter((f) => !f.endsWith('kvellStyles.css') && /\.day-mark[\w-]* \{[^}]*\bwidth:/.test(fs.readFileSync(f, 'utf8')));
+        expect(local.map((f) => path.basename(f))).toEqual(['kvellUsualRooms.css']);
+    });
+    test('SHOW-765 the pair and Setup\'s grid of fields put --kv-gap-fields between fields side by side, and Setup\'s times are a pair', () => {
+        expect(shared).toMatch(/\n {4}--kv-gap-fields: var\(--kv-space-\d\);/);
+        expect(rule('.kv-pair')).toMatch(/grid-template-columns: repeat\(2, fit-content\(var\(--kv-field\)\)\);[\s\S]*justify-content: start;[\s\S]*gap: var\(--kv-gap-fields\);/);
+        expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.css'), 'utf8')).toMatch(/\.fields \{[^}]*gap: var\(--kv-space-4\) var\(--kv-gap-fields\);/);
+        for (const c of ['kvellSetup', 'kvellFirstSetup']) {
+            expect([c, /<div class="kv-pair[^"]*">\s*(<!--[^>]*-->\s*)?<c-kvell-time-field[^>]*data-field="openTime"[^>]*><\/c-kvell-time-field>\s*<c-kvell-time-field[^>]*data-field="closeTime"/.test(html(c))]).toEqual([c, true]);
+        }
+    });
+});
+
 describe('SHOW-71 a day mark is a thumb\'s size on a phone', () => {
     test('SHOW-71 SHOW-762 ROOMS-717 a day mark that is a button is at least 44px tall below 600px, and only there', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
-        // Wider than a phone, the board's and Setup's size.
-        expect(shared).toMatch(/\n\.day-mark \{[^}]*min-width: var\(--kv-control\);[^}]*min-height: var\(--kv-control\);/);
+        // Wider than a phone, the board's and Setup's size: one width from one token (SHOW-764), never as wide as its words.
+        expect(shared).toMatch(/\n\.day-mark \{[^}]*width: var\(--kv-day-mark\);[^}]*min-height: var\(--kv-control\);/);
         const phone = /@media \(max-width: 599\.98px\) \{\s*button\.day-mark \{([^}]*)\}\s*\}/.exec(shared);
         expect(phone).not.toBeNull();
         expect(phone[1]).toMatch(/min-height: var\(--kv-target-touch\);/);
