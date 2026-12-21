@@ -8,14 +8,28 @@ use crate::sort::{sort_as_text, sort_values};
 use crate::value::{KeySet, Value, compare_text, list, record, text, trim};
 use crate::{Answer, Thrown};
 
+/// R5 (D153): what whether a teacher is active is read from, once: whether they are on the list at all (a
+/// record that is something, and not marked `active: false`; a missing "active" means active), and the day
+/// they stop being active when `inactiveFrom` is a date. The date asked decides the rest (`still_active`).
+pub(crate) fn activity(teacher: &Value) -> (bool, Option<Value>) {
+    let on_list = teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false));
+    let from = teacher.get("inactiveFrom");
+    (on_list, is_date(&from).then_some(from))
+}
+
+/// R5 (D153): a teacher read by `activity` is active on a date unless inactive from a day on or before it.
+pub(crate) fn still_active(on_list: bool, inactive_from: &Option<Value>, date: &Value) -> bool {
+    on_list
+        && !inactive_from
+            .as_ref()
+            .is_some_and(|from| date.is_string() && from.le(date))
+}
+
 /// R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
 /// before it. A missing "active" means active.
 pub fn active_on(teacher: &Value, date: &Value) -> bool {
-    if !teacher.truthy() || matches!(teacher.get("active"), Value::Bool(false)) {
-        return false;
-    }
-    let from = teacher.get("inactiveFrom");
-    !(is_date(&from) && date.is_string() && from.le(date))
+    let (on_list, inactive_from) = activity(teacher);
+    still_active(on_list, &inactive_from, date)
 }
 
 /// R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`; the same

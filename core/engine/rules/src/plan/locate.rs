@@ -566,7 +566,7 @@ pub(crate) fn tally_places(ctx: &Ctx, whereabouts: &[Vec<Whereabouts>]) -> KeyMa
         );
     }
     for (t, slots) in whereabouts.iter().enumerate() {
-        let lead = is_lead(&ctx.teachers[t].rec);
+        let lead = ctx.teachers[t].lead;
         for (i, place) in slots.iter().enumerate() {
             if place.kind != WhereKind::Room {
                 continue;
