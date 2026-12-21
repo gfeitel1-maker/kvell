@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter } from '../core/door/memoryDoor';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, NOT_REMOVED } from '../core/door/memoryDoor';
 import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
@@ -423,5 +423,86 @@ describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto 
     test('R45 a block in certain weeks, against its center\'s cycle, on every day', () => {
         const differ = cycled.filter(([block, date, center]) => blockAppliesOn(block, date, center) !== rulesBlockAppliesOn(block, date, center));
         expect(differ).toEqual([]);
+    });
+});
+
+describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation rules refuse of times and ratios, in their words', () => {
+    const OBJECTS = path.join(__dirname, '../salesforce/force-app/main/default/objects');
+    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1.
+    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One)$/;
+    const salesforce = fs.readdirSync(OBJECTS).flatMap((o) => {
+        const folder = path.join(OBJECTS, o, 'validationRules');
+        if (!fs.existsSync(folder)) return [];
+        return fs.readdirSync(folder).map((f) => [f.replace('.validationRule-meta.xml', ''), fs.readFileSync(path.join(folder, f), 'utf8')])
+            .filter(([rule]) => HELD.test(rule))
+            .map(([rule, xml]) => ({
+                o,
+                rule,
+                message: /<errorMessage>([^<]*)<\/errorMessage>/.exec(xml)[1].replace(/&apos;/g, "'"),
+                fields: [...new Set(/<errorConditionFormula>([^<]*)</.exec(xml)[1].match(/\b[A-Z][A-Za-z_]*__c\b/g))].sort()
+            }));
+    });
+    const held = Object.entries(SALESFORCE_REFUSES).flatMap(([o, rules]) => rules.map((r) => ({
+        o,
+        rule: r.rule,
+        message: r.message,
+        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? [])])].sort()
+    })));
+    const byName = (a, b) => (a.o + a.rule < b.o + b.rule ? -1 : 1);
+
+    test('DATA-62 every such rule of Salesforce\'s objects, and no other, with its own words and fields, in the order of its name', () => {
+        expect(salesforce.length).toBeGreaterThan(20);
+        expect([...held].sort(byName)).toEqual([...salesforce].sort(byName));
+        for (const rules of Object.values(SALESFORCE_REFUSES)) expect(rules.map((r) => r.rule)).toEqual(rules.map((r) => r.rule).sort());
+    });
+
+    test('DATA-62 a record is held to them as it would be saved: a time, an order, a ratio; blanks and what isn\'t a time pass', () => {
+        const cover = (start, end) => salesforceRefuses('Kvell_Cover__c', { Start_Time__c: start, End_Time__c: end });
+        expect([cover('09:00:00.000Z', '10:00:00.000Z'), cover('10:00', '09:00'), cover('09:00', '09:00'), cover('09:00', '09:58'), cover('9am', '09:58:00.000Z')])
+            .toEqual([null, 'End Time must be after Start Time.', 'End Time must be after Start Time.', 'Times must be on 5-minute marks.', 'Times must be on 5-minute marks.']);
+        expect(salesforceRefuses('Kvell_Absence__c', { Start_Time__c: null, End_Time__c: null })).toBeNull();
+        expect(salesforceRefuses('Kvell_Room__c', { Open_Time__c: '07:00', Close_Time__c: '18:00', Nap_Start__c: '13:00', Nap_End__c: '12:30' })).toBe('Nap End must be after Nap Start.');
+        expect(salesforceRefuses('Kvell_Day_Change__c', { Usual_Start_Time__c: '10:00', Usual_End_Time__c: '09:00' })).toBe('End Time must be after Start Time.');
+        const ratio = (n, nap) => salesforceRefuses('Kvell_Age_Group__c', { Children_Per_Teacher__c: n, Nap_Children_Per_Teacher__c: nap });
+        expect([ratio(4, null), ratio(0, null), ratio('0', null), ratio(4, 0), ratio(0.5, ''), ratio('', '')]).toEqual([null, ...Array(4).fill('A ratio must be at least 1 child per teacher.'), null]);
+
+        // An update is held to them over what the record held: a special program's start moved after its end.
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const moved = door.apply({ seen: door.now(), label: 'Changed Story Hour', steps: [{ op: 'update', o: 'Kvell_Program__c', id: 'p2', name: 'Story Hour', fields: { Start_Time__c: '11:30:00.000Z' } }] });
+        expect(moved).toEqual({ ok: false, kind: 'refused', message: 'End Time must be after Start Time.' });
+        expect([door.records.programs.find((p) => p.Id === 'p2').Start_Time__c, door.history.length]).toEqual(['10:00:00.000Z', 0]);
+    });
+});
+
+describe('ACCESS-3 D232 the in-memory door never removes a teacher or a room, as Salesforce refuses it', () => {
+    test('ACCESS-3 removing either, alone or after another step, is refused whole, naming no Salesforce (D288); making one inactive is the way', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const both = door.apply({ seen: door.now(), label: 'Tidied up', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Active__c: false } }, { op: 'delete', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2' }] });
+        expect(both).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect(door.records.rooms.map((r) => [r.Id, r.Active__c])).toEqual([['r1', true], ['r2', true]]);
+        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect([door.records.teachers.length, door.history.length]).toEqual([3, 0]);
+        // Made inactive instead, as the screens do.
+        expect(door.apply({ seen: door.now(), label: 'Made Lee Example inactive', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example', fields: { Active__c: false } }] }).ok).toBe(true);
+    });
+
+    test('ACCESS-3 D288 the words of a removal name no Salesforce', () => {
+        expect(NOT_REMOVED).toBe("Teachers and rooms can't be removed. Make them inactive instead.");
+        expect(NOT_REMOVED).not.toMatch(/Salesforce/);
+    });
+
+    test('HIST-8 D288 Undo of a change that added a teacher, a room, or both is refused in plain words, with nothing undone', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const T = { op: 'create', o: 'Kvell_Teacher__c', name: 'Pat Test', fields: { Name: 'Pat Test', Active__c: true } };
+        const R = { op: 'create', o: 'Kvell_Room__c', name: 'Threes 1', fields: { Name: 'Threes 1', Active__c: true, Child_Count__c: 8 } };
+        const added = (label, steps) => door.apply({ seen: door.now(), label, area: 'Setup', action: 'Added', steps });
+        const refusal = (message) => ({ ok: false, kind: 'refused', message });
+        let made = added('Added Pat Test', [T]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a teacher can't be undone. Make them inactive instead."));
+        made = added('Added Threes 1', [R]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a room can't be undone. Make it inactive instead."));
+        made = added('Added both', [{ ...T, name: 'Quinn Test', fields: { Name: 'Quinn Test' } }, { ...R, name: 'Fours 1', fields: { Name: 'Fours 1', Child_Count__c: 8 } }]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding teachers or rooms can't be undone. Make them inactive instead."));
+        expect([door.records.teachers.length, door.records.rooms.length, door.history.length]).toEqual([5, 4, 3]);
     });
 });

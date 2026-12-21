@@ -28,6 +28,7 @@ mod send;
 mod stand_in_undo;
 pub mod time;
 mod undo;
+mod validation;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
@@ -284,7 +285,8 @@ impl<H: Host> Door<H> {
         }
     }
 
-    /// The history from entry `from` on (it only grows), or none when there are fewer entries than that.
+    /// The history from entry `from` on (it only grows, but for a location's entries going with it,
+    /// ACCESS-48), or none when there are fewer entries than that.
     pub fn history_from(&self, from: usize) -> Option<Value> {
         self.history.from(from)
     }

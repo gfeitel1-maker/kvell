@@ -123,6 +123,9 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         await addCenter(kvell);
         added = (await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor')).body.value;
         await addTeacher(kvell, kvell.door().now(), 'Frankie Hazelwick');
+        // Undo can't take back an add of a teacher (HIST-8, D288), so it is a rename that is undone below.
+        const frankie = kvell.door().records.teachers.find((t) => t.Name === 'Frankie Hazelwick');
+        added = (await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed Frankie', area: 'Teachers', action: 'Changed', seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: frankie.Id, name: 'Frankie Hazelwick', fields: { Name: 'Frankie Hazelwick II' } }] } })).body.value;
         before = structuredClone({ records: kvell.door().records, history: kvell.door().history });
     } finally {
         await kvell.stop();
@@ -136,6 +139,7 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         const third = (await addTeacher(kvell, kvell.door().now(), 'Gale Inkwillow')).body.value;
         const ids = kvell.door().records.teachers.map((t) => t.Id);
         assert.equal(new Set(ids).size, 3);
+        assert.equal(added.ok, true);
         assert.notEqual(third.entryId, added.entryId);
         // A change made from what was read before an edit is still refused after the restart (HIST-3).
         const ellis = kvell.door().records.teachers.find((t) => t.Name === 'Ellis Gorsemoor');
@@ -143,13 +147,13 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         assert.equal(stale.body.value.kind, 'changed');
         // Undo of a change made before closing still works, and is kept.
         const undo = await call(kvell, 'KvellController.applyChange', { change: { undo: added.entryId } });
-        assert.equal(undo.body.value.ok, true);
+        assert.equal(undo.body.value.ok, true, JSON.stringify(undo.body));
     } finally {
         await kvell.stop();
     }
     kvell = await start(where);
     try {
-        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name).sort(), ['Frankie Hazelwick', 'Gale Inkwillow']);
+        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name).sort(), ['Ellis Gorsemoor', 'Frankie Hazelwick', 'Gale Inkwillow']);
     } finally {
         await kvell.stop();
     }
@@ -206,4 +210,91 @@ test("DESK-4 the file is kept in the person's own folder for programs' data", ()
     assert.equal(dataFolder({ LOCALAPPDATA: 'C:\\Users\\dana\\AppData\\Local' }, 'win32', 'C:\\Users\\dana'), path.join('C:\\Users\\dana\\AppData\\Local', 'Kvell'));
     assert.equal(dataFolder({}, 'darwin', '/Users/dana'), '/Users/dana/Library/Application Support/Kvell');
     assert.equal(dataFolder({ KVELL_DATA: '/somewhere' }, 'win32', 'x'), '/somewhere');
+});
+
+test('HIST-10 D233 a problem on this computer is said with its support code, and kept in the file under it, in fixed words', async () => {
+    const where = folder();
+    const kvell = await start(where);
+    let said;
+    try {
+        await addCenter(kvell);
+        const door = kvell.door();
+        const apply = door.apply;
+        door.apply = () => {
+            throw new TypeError("Ellis Gorsemoor's note");
+        };
+        said = (await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed', seen: door.now(), steps: [] } })).body;
+        door.apply = apply;
+    } finally {
+        await kvell.stop();
+    }
+    assert.equal(said.ok, true);
+    assert.deepEqual([said.value.ok, said.value.kind], [false, 'problem']);
+    const code = /^Something went wrong, and nothing was saved\. Please try again\. For support: ([34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3})\.$/.exec(said.value.message)?.[1];
+    assert.ok(code, said.value.message);
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(where, 'kvell.db'));
+    try {
+        const rows = db.prepare('SELECT code, by, doing, detail FROM support').all().map((r) => ({ ...r }));
+        assert.equal(rows.length, 1);
+        assert.deepEqual([rows[0].code, rows[0].by, rows[0].doing], [code, ME.id, 'KvellController.applyChange']);
+        assert.match(rows[0].detail, /^TypeError at server\.test\.mjs:\d+:\d+$/);
+    } finally {
+        db.close();
+    }
+});
+
+test('HIST-10 a problem kept for support more than 30 days ago goes when another is kept', async () => {
+    const where = folder();
+    const store = openStore(path.join(where, 'kvell.db'));
+    try {
+        store.note({ code: 'OLD-111', at: '2026-10-01T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+        store.note({ code: 'MID-222', at: '2026-11-15T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+        store.note({ code: 'NEW-333', at: '2026-12-10T10:00:00.000Z', by: 'u1', doing: 'KvellController.applyChange', detail: 'Error' });
+    } finally {
+        store.close();
+    }
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(where, 'kvell.db'));
+    try {
+        assert.deepEqual(db.prepare('SELECT code FROM support ORDER BY at').all().map((r) => r.code), ['MID-222', 'NEW-333']);
+    } finally {
+        db.close();
+    }
+});
+
+test('ACCESS-48 DESK-3 a removed location\'s history goes from the file with it, and the history goes on after it', async () => {
+    const where = folder();
+    let kvell = await start(where);
+    let before;
+    try {
+        await addCenter(kvell);
+        const birch = kvell.door().records.centers[0].Id;
+        const added = await call(kvell, 'KvellController.applyChange', { change: { label: 'Added Cedar Example', area: 'Setup', action: 'Added', location: birch, seen: kvell.door().now(), steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'cedar', fields: { Name: 'Cedar Example', Time_Zone__c: 'America/New_York' } }] } });
+        const cedar = added.body.value.ids.cedar;
+        const changed = await call(kvell, 'KvellController.applyChange', { change: { label: 'Changed Cedar Example', area: 'Setup', action: 'Changed', location: cedar, seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Center__c', id: cedar, fields: { Name: 'Cedar Example 2' } }] } });
+        assert.equal(changed.body.value.ok, true);
+        assert.equal(kvell.door().history.filter((e) => e.location === cedar).length, 2);
+        const removed = await call(kvell, 'KvellController.applyChange', { change: { label: 'Removed Cedar Example 2', area: 'Setup', action: 'Removed', location: cedar, seen: kvell.door().now(), steps: [{ op: 'removeLocation', id: cedar, name: 'Cedar Example 2' }] } });
+        assert.equal(removed.body.value.ok, true, JSON.stringify(removed.body));
+        assert.deepEqual(kvell.door().history.map((e) => e.location), [birch]);
+        assert.equal((await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor')).body.value.ok, true);
+        before = structuredClone(kvell.door().history);
+    } finally {
+        await kvell.stop();
+    }
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().history, before);
+        assert.equal(before.length, 2);
+        assert.equal((await addTeacher(kvell, kvell.door().now(), 'Frankie Hazelwick')).body.value.ok, true);
+    } finally {
+        await kvell.stop();
+    }
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().history.map((e) => e.label), ['Added Birch Example', 'Added Ellis Gorsemoor', 'Added Frankie Hazelwick']);
+    } finally {
+        await kvell.stop();
+    }
 });

@@ -211,16 +211,17 @@ before touching the part.
 `docs/protocol/history.md`): all or nothing, recorded in history in the same save (R16, D41), undone one
 step at a time (R15), and never written over a change another admin made unseen (the `seen` check, D93).
 The door answers `{ ok: true, entryId, ids, said?, touched? }` or
-`{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` and its support code on Salesforce only).
+`{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` with its support code everywhere: on Salesforce from the door, on one computer and on Cloudflare from
+`core/door/host.js`, HIST-10, D233).
 
 **The door's contract** is written down in one place: `docs/engineering/door-contract.md` (who keeps
 records where, the change and answer shapes, every step kind, what the shared table can't express
-yet, the differences between keepers meant to be there, and five found that no protocol statement
-calls intended, still open). Where it and a protocol statement differ, the statement wins. Read it before
+yet, the differences between keepers meant to be there, those T15 closed, and one found since that
+awaits a decision). Where it and a protocol statement differ, the statement wins. Read it before
 touching any keeper or adding a new place to keep records.
 
 **The door's shared cases.** `core/door/cases/staticresources/KvellDoorCases.json` is one table of cases
-every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 98 cases; count kept
+every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 107 cases; count kept
 equal, checked by `salesforce/doorCases.test.js`), `scripts/memoryDoor.test.js` in Jest, and
 `core/engine/door/tests/cases.rs` in Rust (its pending list is empty and held at 0), plus
 `core/door/rustDoor.test.mjs` through the WebAssembly build. The **twin run**
@@ -467,8 +468,9 @@ DATA statements, for example DATA-51, DATA-52):
   planning time taken by a duty is not counted as lost (T4).
 - Invariant centers hold no special programs; prefixed ids keep their order, so id-sort dependence
   isn't caught; misshapen records are left to the random comparison (T5).
-- The door: five differences between keepers that no protocol statement calls intended need a decision,
-  and a few behaviours still can't be written as shared cases (T10, T13; both listed in `door-contract.md`).
+- The door: T15 closed the differences between keepers T10 and T13 found; one found since (Undo of adding a
+  teacher or a room) awaits a decision, and a few behaviours still can't be written as shared cases (all
+  listed in `door-contract.md`).
 - The benchmark's guard catches a call growing slower than planning the same days, not planning a day
   itself growing slower (T6). A small note in the audit (Q12): the weeks field trims a few unusual space
   characters differently from the rest of the engine; unchanged, since changing it changes answers.

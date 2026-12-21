@@ -26,9 +26,15 @@
  *   the records needn't say which they belong to: there is only the one.
  * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
- *   ACCESS-47); only an empty location is removed (ACCESS-48);
- * Not modelled: field types and validation rules, any other sharing and field access, support codes, and the
- * loader's date limits other than absences, covers, marked-fine rooms and day changes in range.
+ *   ACCESS-47); only an empty location is removed (ACCESS-48), and its history goes with it;
+ * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
+ *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
+ *   docs/engineering/door-contract.md);
+ * - Salesforce's validation rules for times on 5-minute marks, an end after its start and a ratio of at
+ *   least 1, in their own words (SALESFORCE_REFUSES, DATA-62, D234).
+ * Not modelled: field types and Salesforce's other validation rules and required fields, any other sharing
+ * and field access, and the loader's date limits other than absences, covers, marked-fine rooms and day
+ * changes in range. Support codes are the host's (core/door/host.js, HIST-10).
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
  * save made earlier. Every name in any example is invented. Plain JavaScript with no import: whether a
@@ -167,6 +173,64 @@ class Answer extends Error {
     }
 }
 const refused = (message) => new Answer('refused', message);
+/** ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce. */
+export const NOT_REMOVED = "Teachers and rooms can't be removed. Make them inactive instead.";
+/** HIST-8 (D288): Undo of an add would remove a teacher or a room, so every keeper refuses it in these words. */
+const ADDED_TEACHER = "Adding a teacher can't be undone. Make them inactive instead.";
+const ADDED_ROOM = "Adding a room can't be undone. Make it inactive instead.";
+const ADDED_BOTH = "Adding teachers or rooms can't be undone. Make them inactive instead.";
+/** ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48 says). */
+const NEVER_REMOVED = new Set(['Kvell_Teacher__c', 'Kvell_Room__c']);
+const FIVE = 'Times must be on 5-minute marks.';
+const END_AFTER_START = 'End Time must be after Start Time.';
+const SE = ['Start_Time__c', 'End_Time__c'];
+/**
+ * DATA-62 (D234): Salesforce's validation rules every keeper holds, object by object, each rule in the order of
+ * its name (as Salesforce's objects name them; scripts/memoryDoor.test.js holds this to their files): `five`,
+ * times that must be on 5-minute marks; `after`, a start and an end the end must be after (both given); `atLeastOne`,
+ * numbers under 1 refused (given); each with the rule's own words. The Rust keeper holds the same (validation.rs).
+ */
+export const SALESFORCE_REFUSES = {
+    Kvell_Absence__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Age_Group__c: [{ rule: 'Ratio_At_Least_One', atLeastOne: ['Children_Per_Teacher__c', 'Nap_Children_Per_Teacher__c'], message: 'A ratio must be at least 1 child per teacher.' }],
+    Kvell_Center__c: [
+        { rule: 'Close_After_Open', after: ['Open_Time__c', 'Close_Time__c'], message: 'Close Time must be after Open Time.' },
+        { rule: 'Open_On_Five_Minutes', five: ['Open_Time__c', 'Close_Time__c'], message: FIVE }
+    ],
+    Kvell_Cover__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Day_Change__c: [
+        { rule: 'End_After_Start', after: SE, also: ['Usual_Start_Time__c', 'Usual_End_Time__c'], message: END_AFTER_START },
+        { rule: 'On_Five_Minutes', five: [...SE, 'Usual_Start_Time__c', 'Usual_End_Time__c'], message: FIVE }
+    ],
+    Kvell_Meeting__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Override__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Program__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Program_Day__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
+    Kvell_Room__c: [
+        { rule: 'Close_After_Open', after: ['Open_Time__c', 'Close_Time__c'], message: 'Closing must be after opening.' },
+        { rule: 'Hours_On_Five_Minutes', five: ['Open_Time__c', 'Close_Time__c'], message: FIVE },
+        { rule: 'Nap_End_After_Start', after: ['Nap_Start__c', 'Nap_End__c'], message: 'Nap End must be after Nap Start.' },
+        { rule: 'Nap_On_Five_Minutes', five: ['Nap_Start__c', 'Nap_End__c'], message: FIVE }
+    ],
+    Kvell_Special_Day__c: [
+        { rule: 'Close_After_Open', after: ['Open_Time__c', 'Close_Time__c'], message: 'Closing must be after opening.' },
+        { rule: 'On_Five_Minutes', five: ['Open_Time__c', 'Close_Time__c'], message: FIVE }
+    ],
+    Kvell_Usual_Block__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }]
+};
+/** A number Salesforce would hold: a JSON number, or text of one (a blank, a yes or no, or other text is none). */
+const numberIn = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : null);
+/** DATA-62: the words of the first rule of Salesforce's that `r`, a record of `o` as it would be saved, breaks; else null. */
+export function salesforceRefuses(o, r) {
+    const at = (field) => minutes(r[field]);
+    for (const rule of SALESFORCE_REFUSES[o] ?? []) {
+        const pairs = rule.after ? [rule.after, ...(rule.also ? [rule.also] : [])] : [];
+        if (pairs.some(([start, end]) => at(start) !== null && at(end) !== null && at(end) <= at(start))) return rule.message;
+        if ((rule.five ?? []).some((field) => at(field) !== null && at(field) % 5 !== 0)) return rule.message;
+        if ((rule.atLeastOne ?? []).some((field) => numberIn(r[field]) !== null && numberIn(r[field]) < 1)) return rule.message;
+    }
+    return null;
+}
 const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.'; // ACT-7, D170: as KvellAnswers.REMOVED_SINCE
 const changed = (message) => new Answer('changed', message);
 
@@ -418,9 +482,16 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
     }
 
+    /** DATA-62 (D234): a record as it would be saved, refused in the words of the first of Salesforce's rules it breaks. */
+    function meetsSalesforce(o, r) {
+        const breaks = salesforceRefuses(o, r);
+        if (breaks) throw refused(breaks);
+    }
+
     /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     function insert(o, fields) {
         notAtRemoved(fields);
+        meetsSalesforce(o, fields);
         const r = { ...fields, Id: `new-${++n}` };
         if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
         listOf(o).push(r);
@@ -439,6 +510,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         notAtRemoved(fields);
         const list = listOf(o);
         const at = list.findIndex((r) => r.Id === id);
+        meetsSalesforce(o, { ...list[at], ...fields });
         list[at] = { ...list[at], ...fields };
         stamp(list[at]);
         return list[at];
@@ -753,6 +825,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const inside = Object.keys(records).filter((list) => list !== 'centers').map((list) => [list, records[list].filter((r) => locationOf(list, r) !== step.id)]);
         for (const [list, left] of inside) records[list] = left;
         remove('Kvell_Center__c', step.id);
+        // ACCESS-48: its history goes with it, as on Salesforce. Last, so nothing after it can refuse the change.
+        for (let i = history.length - 1; i >= 0; i--) if (history[i].location === step.id) history.splice(i, 1);
         return { ok: true, ids: {}, more: false };
     }
 
@@ -763,6 +837,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const label = step.name || o;
         const current = held(o, step.id, label);
         if (modified(current) > seen) throw changed(changedText(current, label));
+        if (NEVER_REMOVED.has(o)) throw refused(NOT_REMOVED); // ACCESS-3 (D232, D288): made inactive instead
         const out = [];
         if (o === 'Kvell_Program__c') {
             // ACT-68: never a program a cover staffs; its days go with it.
@@ -886,6 +961,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
+        const added = (o) => done.records.some((r) => r.o === o && r.op === 'create');
+        if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(ADDED_BOTH); // HIST-8 (D288)
+        if (added('Kvell_Teacher__c')) throw refused(ADDED_TEACHER);
+        if (added('Kvell_Room__c')) throw refused(ADDED_ROOM);
         if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);
