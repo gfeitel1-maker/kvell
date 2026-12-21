@@ -428,17 +428,17 @@ export function describeChange(change, data) {
         if (change.how === 'move' || change.how === 'copy') {
             // SHOW-790: where it landed, said here alone: "to Tuesday, 9:00 AM to 12:00 PM".
             const copied = change.how === 'copy';
-            const landed = parts.find((p) => p.type === 'saveRecord' && p.record?.weekday !== undefined);
+            const landed = parts.find((p) => p.type === 'saveRecord' && p.record?.['weekday'] !== undefined);
             const at = landed ? heldRecord(landed, data) : null;
-            const day = at ? WEEKDAYS[Number(at.weekday)] ?? '' : '';
+            const day = at ? WEEKDAYS[Number(at['weekday'])] ?? '' : '';
             const to = day ? ` to ${day}${atTimes(at?.start, at?.end)}` : '';
             return { label: `${copied ? 'Copied' : 'Moved'} a block in ${whose}${to}`, area, action: copied ? 'Added' : 'Changed' };
         }
         // TEACH-9 (SHOW-790): one block taken off: removed outright, or ended the day before it stops applying.
         const [only] = parts;
-        const ends = only.type === 'saveRecord' && isDay(only.record?.effectiveUntil) && Object.keys(only.record ?? {}).every((k) => k === 'id' || k === 'effectiveUntil');
+        const ends = only.type === 'saveRecord' && isDay(only.record?.['effectiveUntil']) && Object.keys(only.record ?? {}).every((k) => k === 'id' || k === 'effectiveUntil');
         if (parts.length === 1 && (only.type === 'removeRecord' || ends)) {
-            const from = ends ? ` from ${longDate(addDays(/** @type {DateText} */ (only.record?.effectiveUntil), 1))} on` : '';
+            const from = ends ? ` from ${longDate(addDays(/** @type {DateText} */ (only.record?.['effectiveUntil']), 1))} on` : '';
             return { label: `Removed a block from ${whose}${from}`, area, action: 'Removed' };
         }
         return { label: `Changed ${whose}`, area, action: 'Changed' };
