@@ -761,7 +761,7 @@ describe('a teacher\'s details', () => {
         el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil Renamed', role: 'assistant', active: true }] };
         await answer(el, saved);
         expect(panel(el, 'details')).toBeNull();
-        expect($(el, '.status').textContent).toBe('Added Gil New.');
+        expect($(el, '.status').textContent).toBe(''); // added: said by the frame's saved line (SHOW-134)
         expect(el.barFocused).toBe('add');
     });
 
@@ -1255,7 +1255,7 @@ describe('the usual schedule', () => {
         expect($(el, '.status').textContent).toBe("The block wasn't removed: Locked.");
         el.saved = { token: changes(saved)[0].token, ok: true };
         await flush();
-        expect($(el, '.status').textContent).toBe('Removed it from today on.');
+        expect($(el, '.status').textContent).toBe(''); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('TEACH-11 "Copy Monday to the other weekdays" asks first, then replaces the other weekdays from today on by the same rule', async () => {
@@ -1304,7 +1304,7 @@ describe('the usual schedule', () => {
         $(el, '[data-action="copy-yes"]').click();
         await flush();
         await answer(el, saved);
-        expect($(el, '.status').textContent).toBe('Copied Monday to the other weekdays from today on.');
+        expect($(el, '.status').textContent).toBe(''); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('TEACH-11 copying needs blocks on the first open weekday, said in words, and another day to copy to; it follows the center\'s first open day', async () => {

@@ -145,7 +145,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         $(el, '[data-action="save-block"]').click();
         el.saved = { token: changes(saves)[1].token, ok: true };
         await flush();
-        expect([status(el), $(el, '[data-form]')]).toEqual(['Moved Toddlers to Thursday, 9:00 AM to 1:00 PM, from today on.', null]);
+        expect([status(el), $(el, '[data-form]')]).toEqual(['', null]); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('TEACH-44 Copy… opens the same form; refusals are tied to their field (TEACH-41); unchanged it says so; Escape returns to Copy…', async () => {
@@ -269,7 +269,7 @@ describe('dragging a block to another day on the usual schedule', () => {
         el.saved = { token: 'another', ok: true };
         el.saved = { token: changes(saves)[0].token, ok: true };
         await flush();
-        expect(status(el)).toBe('Moved Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on.');
+        expect(status(el)).toBe(''); // done: said by the frame's saved line (SHOW-790)
         await drag(el, 'm3', 40);
         el.saved = { token: changes(saves)[1].token, ok: false, error: 'Locked.' };
         await flush();

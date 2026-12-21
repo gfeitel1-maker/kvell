@@ -158,13 +158,10 @@ function listen() {
         app.data = center.data();
         if (change.type === 'whoOpens') app.access = door.whoCanOpen(center.location());
         app.undoable = saver.undoable();
-        // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens; a refusal
-        // with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
+        // A refusal with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
+        // Saved, refused or undone, it is said once, in the frame's saved line (SHOW-134, SHOW-790), never
+        // again in the strip above it, as Salesforce has no strip.
         const refusal = result.message || 'Something went wrong. Please try again.';
-        const said = change.type === 'undo'
-            ? (result.ok ? result.said : `Not undone: ${refusal}`)
-            : (result.ok ? 'Saved.' : `Not saved: ${refusal}`);
-        status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
         // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
         // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
         if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${refusal}`, result.draftProblem].filter(Boolean).join(' '), refused: !result.ok };

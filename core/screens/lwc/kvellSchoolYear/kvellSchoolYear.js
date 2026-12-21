@@ -24,8 +24,8 @@ import {
     programSaved, programCovers, removeProgramAsk, programCoversNote, programPlacedRows, lostWords, programsEmpty
 } from './programs';
 import {
-    PLACING_RELATED, placingKey, newPlacing, placedDraft, programsByDate, placedWords, placedDates, coversTakenOff, coversCount, withCovers, coversGone,
-    chosenProgramRows, placingOptions, placingTitle, usualTime, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, placedWhen, coversDropped
+    PLACING_RELATED, placingKey, newPlacing, placedDraft, programsByDate, placedWords, placedDates, coversTakenOff, coversCount, coversList, withCovers, coversGone,
+    chosenProgramRows, placingOptions, placingTitle, usualTime, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, coversDropped
 } from './placing';
 /** @import { Records, Id, DateText, TimeText, SpecialDay, Program, ProgramDay } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
@@ -229,7 +229,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     /**
-     * The screen's own words for a save done ("Saved Snow.", "Removed Snow."): they wait as "Saved." does (SHOW-134).
+     * The screen's own words for a save done that the saved line doesn't say (covers taken off with it, ACT-75): they wait as "Saved." does (SHOW-134).
      * @param {string} words
      */
     sayDone(words) {
@@ -382,10 +382,8 @@ export default class KvellSchoolYear extends LightningElement {
             if (out.settled) {
                 // answerSpecial gives back the special day's editor it was given.
                 this.special = followSpecial(/** @type {SpecialEditor} */ (out.st), records);
-                // answerSpecial gives back the special day's editor it was given.
-                const label = /** @type {SpecialEditor} */ (out.st).ed.draft.label?.trim() || 'The special day';
-                if (out.settled.ok && out.st.status === SAVED) this.sayDone(`Saved ${label}.`);
-                else this.status = out.st.status;
+                // Saved, it is the frame's saved line's to say (SHOW-134); else the editor's own words.
+                this.status = /** @type {SpecialEditor} */ (out.st).status;
                 if (out.settled.again) this.finishSpecialNow(false);
                 return;
             }
@@ -1190,7 +1188,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.sendChange({ type: 'removeRecord', kind: 'specialDay', id }, {
             matches: (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id),
             done: () => {
-                this.sayDone(`Removed ${label}.`);
+                this.status = SAVED; // the frame's saved line says it was removed (SHOW-134)
             },
             failed: (why) => {
                 this.status = failedWords(`${label} wasn't removed`, why);
@@ -1216,7 +1214,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.sendChange({ type: 'saveRecord', kind: 'specialDay', record: { id, skippedDates } }, {
             matches: (data) => (data.center?.specialDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
             done: () => {
-                this.sayDone(`Removed ${label} on ${shortDate(date)}.`);
+                this.status = SAVED; // the frame's saved line says it was removed (SHOW-134)
             },
             failed: (why) => {
                 this.status = failedWords(`${label} wasn't removed from ${shortDate(date)}`, why);
@@ -1567,8 +1565,8 @@ export default class KvellSchoolYear extends LightningElement {
                             this.programEd = { .../** @type {ProgramEditor} */ (this.programEd), ed: { draft, baseline: { .../** @type {ProgramEditor} */ (this.programEd).ed.baseline, id: made.id } } };
                         }
                     }
-                    // Set by check before anything is sent, so before any answer.
-                    if (settled.ok) this.sayDone(`Saved ${/** @type {SentProgram} */ (sent).name}.`);
+                    // Saved: the frame's saved line says so (SHOW-134).
+                    if (settled.ok) this.status = SAVED;
                     // Set by check before anything is sent, so before any answer.
                     else this.status = this.programEd?.status ?? `${/** @type {SentProgram} */ (sent).name} wasn't saved.`;
                 }
@@ -1648,7 +1646,7 @@ export default class KvellSchoolYear extends LightningElement {
                     this.programEd = null;
                     this.programId = null;
                 }
-                this.sayDone(`Removed ${name}.`);
+                this.status = SAVED; // the frame's saved line says it was removed (SHOW-134)
                 this.focusAfter = '[data-action="add-program"]';
             },
             failed: (why) => {
@@ -2007,8 +2005,6 @@ export default class KvellSchoolYear extends LightningElement {
                 settle: (settled, data) => {
                     // Set by check before anything is sent, so before any answer.
                     const name = nameOf(this.programs.find((p) => p.id === /** @type {PlacedSent} */ (sent).draft.programId));
-                    // Set by check before anything is sent, so before any answer.
-                    const when = placedWhen(/** @type {PlacedSent} */ (sent).draft);
                     // A new placing, once made (or made in part), is the one changed from then on: never placed twice.
                     // Set by check before anything is sent, so before any answer.
                     const made = !/** @type {PlacedSent} */ (sent).draft.id && (placed(data) ?? madeBy(data.programDays, before, (x) => x.programId === /** @type {PlacedSent} */ (sent).draft.programId && x.date === /** @type {PlacedSent} */ (sent).draft.date));
@@ -2023,7 +2019,10 @@ export default class KvellSchoolYear extends LightningElement {
                         return;
                     }
                     // Set by check before anything is sent, so before any answer.
-                    this.sayDone(/** @type {PlacedSent} */ (sent).draft.id ? `Saved ${name} on ${when}${coversWent}.` : `Placed ${name} on ${when}.`);
+                    // Saved or placed: the frame's saved line says so (SHOW-134); the covers it took off
+                    // with it (ACT-75) are said here, the saved line only counting them.
+                    if (/** @type {PlacedSent} */ (sent).draft.id && coversWent) this.sayDone(coversWent);
+                    else this.status = SAVED;
                 }
             }),
             name: nameOf(this.placingProgram),
@@ -2038,7 +2037,7 @@ export default class KvellSchoolYear extends LightningElement {
             // A change goes only once check has passed, which sets it; the checker can't see check (called inside
             // finish) set it, so it takes it for still null until it is read back as what it was declared.
             const taken = coversDropped(this.source, held, d, /** @type {PlacedSent} */ (/** @type {PlacedSent | null} */ (sent)).record);
-            coversWent = taken.length ? `, and removed ${coversCount(taken, this.words)} on dates it no longer runs` : '';
+            coversWent = taken.length ? `${coversCount(taken, this.words)} taken off on dates it no longer runs: ${coversList(taken)}.` : '';
         }
         this.placingEd = out.st;
         if (out.change) {
@@ -2076,17 +2075,17 @@ export default class KvellSchoolYear extends LightningElement {
         // Its button is on a placed day listed in the day's panel, so it is found.
         const day = /** @type {ProgramDay} */ (this.programDays.find((x) => x.id === id));
         const name = nameOf(this.programs.find((p) => p.id === day?.programId));
-        const date = this.chosen;
         // ACT-75: the covers on the dates taken off go in the same all-or-nothing save, so Undo brings them all back.
         const covers = coversTakenOff(this.source, day, placedDates(day));
         const change = withCovers({ type: 'removeRecord', kind: 'programDay', id }, covers);
-        const said = covers.length ? `, with its ${coversCount(covers, this.words)}` : '';
+        const said = covers.length ? `${coversCount(covers, this.words)} taken off with it: ${coversList(covers)}.` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
         this.sendChange(change, {
             matches: (data) => !(data.programDays ?? []).some((x) => x.id === id) && coversGone(data, covers),
             done: () => {
-                this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${said}.` : `Removed ${name} from ${shortDate(date)}${said}.`;
+                // Removed: the frame's saved line says so (SHOW-134); with covers taken off too (ACT-75) it is said here, the saved line only counting them.
+                this.status = said || SAVED;
             },
             failed: (why) => {
                 this.status = failedWords(`${name} wasn't removed`, why);
@@ -2107,13 +2106,15 @@ export default class KvellSchoolYear extends LightningElement {
         // ACT-75: that day's covers go with it, in the same all-or-nothing save.
         const covers = coversTakenOff(this.source, day, [date]);
         const change = withCovers({ type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } }, covers);
-        const said = covers.length ? ` with its ${coversCount(covers, this.words)}` : '';
+        const said = covers.length ? `${coversCount(covers, this.words)} taken off with it: ${coversList(covers)}.` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
         this.sendChange(change, {
             matches: (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && coversGone(data, covers),
             done: () => {
-                this.sayDone(`Removed ${name} from ${shortDate(date)}${said}.`);
+                // Removed: the frame's saved line says so (SHOW-134); with covers taken off too (ACT-75) it is said here.
+                if (said) this.sayDone(said);
+                else this.status = SAVED;
             },
             failed: (why) => {
                 this.status = failedWords(`${name} wasn't removed from ${shortDate(date)}`, why);

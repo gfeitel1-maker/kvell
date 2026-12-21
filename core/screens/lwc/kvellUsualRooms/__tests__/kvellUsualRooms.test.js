@@ -354,7 +354,7 @@ describe('ROOMS-704 ROOMS-705 ROOMS-706 letting go asks the day it starts; Move 
         await host.settle();
         expect(host.sent).toHaveLength(1);
         expect(host.sent[0]).toMatchObject({ type: 'saveRecords', how: 'usualRoom', teacherId: 't-ben', roomId: 'r-pre', startDate: '2026-12-14', token: expect.stringMatching(/^placing-/) });
-        expect($(el, '.board-status').textContent).toBe('Moved Ben Sample to Pre-K from Mon, Dec 14. 1 change already made on Coverage for those days stays as it is.');
+        expect($(el, '.board-status').textContent).toBe('1 change already made on Coverage for those days stays as it is.');
         const data = host.data();
         // The old room keeps the days before; the cover stays.
         expect(data.usualBlocks.find((b) => b.id === 'ben-1').effectiveUntil).toBe('2026-12-13');

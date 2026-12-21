@@ -436,7 +436,8 @@ export function acceptChange(data, request) {
     const plan = acceptPlan(data, request, draftOf(request, data.center?.absenceReasons));
     const [refused] = plan.errors;
     if (refused) throw new Refusal(refused.field === 'teacherId' ? refused.text.replace(/\.$/, " on Kvell's Time off screen.") : refused.text);
-    return { change: { type: 'saveRecords', changes: plan.changes }, done: plan.done, date: plan.date ?? plan.record.startDate };
+    // The connector has no saved line (SHOW-790 is the screens'), so its answer says the accept too.
+    return { change: { type: 'saveRecords', changes: plan.changes }, done: `Accepted ${name}'s ${w('request')}. ${plan.done}`, date: plan.date ?? plan.record.startDate };
 }
 
 async function acceptRequest(session, args, ctx) {

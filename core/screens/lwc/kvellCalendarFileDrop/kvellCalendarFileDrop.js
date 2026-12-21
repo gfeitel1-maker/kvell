@@ -5,7 +5,7 @@ import { readCalendarFile, fileKind } from 'c/kvellCalendarFile';
 import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 import { nameList } from 'c/kvellCalendarRules';
-import { handOff } from 'c/kvellAutosave';
+import { handOff, SAVED } from 'c/kvellAutosave';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker';
 import { word } from 'c/kvellWords';
@@ -632,13 +632,14 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
         const changes = [...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })), ...calendarEvents];
         // D115: a calendar file's days are known to everyone, so adding them drafts no messages.
-        const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes }, {
+        // What was done is said by the frame's saved line, from `how` and `count` (SHOW-790).
+        const out = send(this.saves, { type: 'saveRecords', fromFile: true, how: 'calendarAdded', count: n, changes }, {
             newDays: records,
             matches: holds,
             done: () => {
                 this.file = null;
                 this.edits = {};
-                this.say(`Added ${plural(n, 'day', 'days')} to the calendar.`);
+                this.say(SAVED);
                 this.dispatchEvent(new CustomEvent('focusyear'));
             },
             /** @param {string} why */
@@ -673,14 +674,15 @@ export default class KvellCalendarFileDrop extends LightningElement {
             ...records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })),
             ...calendarEvents
         ];
-        const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes }, {
+        // What was done is said by the frame's saved line, from `how` and `count` (SHOW-790).
+        const out = send(this.saves, { type: 'saveRecords', fromFile: true, how: 'calendarApplied', count: n, changes }, {
             newDays: records,
             matches: holds,
             done: () => {
                 this.file = null;
                 this.edits = {};
                 this.ticks = {};
-                this.say(`Applied ${plural(n, 'change', 'changes')} to the calendar.`);
+                this.say(SAVED);
                 this.dispatchEvent(new CustomEvent('focusyear'));
             },
             /** @param {string} why */

@@ -238,7 +238,6 @@ describe('ROOMS-704 ROOMS-705 a move: from the day picked, by the usual schedule
             { type: 'saveRecord', kind: 'usualBlock', record: { id: 'ben-1', effectiveUntil: '2026-12-13' } }
         ]);
         expect(plan.said).toBe('Moving Ben Sample to Pre-K from Mon, Dec 14.');
-        expect(plan.done).toBe('Moved Ben Sample to Pre-K from Mon, Dec 14.');
         expect(plan.kept).toBe(0);
     });
 
@@ -261,7 +260,7 @@ describe('ROOMS-704 ROOMS-705 a move: from the day picked, by the usual schedule
         const plan = planPlacing(data, MONDAY, { card: ana, to: null, from: MONDAY });
         expect(plan.change.changes[0].record).toEqual({ teacherId: 't-ana', kind: 'onShift', roomId: null, weekday: 1, start: '07:00', end: '18:00', effectiveFrom: MONDAY });
         expect(plan.change.changes.some((c) => String(c.record?.id).startsWith('ana-br'))).toBe(false);
-        expect(plan.done).toBe('Moved Ana Example to Not placed from Mon, Dec 7.');
+        expect(plan.said).toBe('Moving Ana Example to Not placed from Mon, Dec 7.');
     });
 
     test('a card with no days is given the center\'s hours on the days the center opens', () => {

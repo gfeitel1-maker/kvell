@@ -219,11 +219,12 @@ export default class KvellRooms extends LightningElement {
             const made = madeBy(list, settled.known, (r) => nameOf(r) === settled.name);
             if (!made && settled.ok) {
                 // Saved, but not found by the name sent: the editor closes rather than invite a second add.
-                const note = sameValues(st.ed.draft, settled.draft) ? '' : ' Your later changes weren\'t saved.';
+                // That it saved is the frame's saved line's to say (SHOW-134); only later changes lost are said here.
+                const note = sameValues(st.ed.draft, settled.draft) ? SAVED : 'Your later changes weren\'t saved.';
                 // Asked only with the open editor's answer, so one is chosen (the cast).
                 letGo(keyOf(/** @type {Chosen} */ (this.chosen)));
                 this.close();
-                this.status = `Saved ${settled.name}.${note}`;
+                this.status = note;
                 return;
             }
             if (made) this.becomeMade(settled, made);
@@ -255,7 +256,7 @@ export default class KvellRooms extends LightningElement {
             this.session = discard(this.session);
             this.focusNext = 'bar:add-age-group';
         }
-        this.status = `Removed ${settled.name}.`;
+        this.status = SAVED; // removed: the frame's saved line says so (SHOW-134)
         return true;
     }
 

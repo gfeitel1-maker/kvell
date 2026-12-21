@@ -30,7 +30,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(el.saved).toEqual({ token: 'other', ok: true, error: null });
         expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
+        expect(text($(el, '.note span'))).toBe('Time off: Wed, Dec 9.');
         // Accepted: shown so at once, so Accept isn't offered again even before the records reload.
         expect($(el, '[data-action="accept"]')).toBeNull();
         const opened = jest.fn();
@@ -104,7 +104,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await click(el, '[data-action="accept"]');
         expect(sent().filter((c) => c.type === 'saveRecords')).toHaveLength(1);
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
+        expect(text($(el, '.note span'))).toBe('Time off: Wed, Dec 9.');
     });
 
     test('a refused Accept keeps the admin\'s corrections, even after its reload; a yes shows the request as accepted', async () => {
@@ -200,7 +200,7 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         expect(sent()[0].changes).toEqual([{ type: 'saveRecord', kind: 'request', record: expect.objectContaining({ id: 'rq-1', status: 'accepted' }) }]);
         expect(note(el)).toBe('Saving…');
         await answer(el, sent()[0]);
-        expect(note(el)).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
+        expect(note(el)).toBe('Nothing new to record for Ana Example; 1 day already recorded.');
         expect($(el, '[data-action="openday"]')).toBeNull();
     });
 
@@ -316,7 +316,7 @@ describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one s
         await click(el, '[data-action="link"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', replacesId: 'rq-e' }, token: expect.stringMatching(/^leave-\d+$/) }]);
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Linked to the earlier request.');
+        expect($(el, '.note')).toBeNull(); // done: said by the frame's saved line (SHOW-790)
         el.data = changeCenter({ replacesId: 'rq-e' });
         await flush();
         expect(relatedText(el)).toBe("This changes Ana Example's request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted).");
@@ -327,7 +327,7 @@ describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one s
         expect(text($(el, '.note span'))).toBe('Not saved: Record locked.');
         await click(el, '[data-action="unlink"]');
         await answer(el, sent()[2]);
-        expect(text($(el, '.note span'))).toBe("Kept as a separate request.");
+        expect($(el, '.note')).toBeNull(); // done: said by the frame's saved line (SHOW-790)
         el.data = changeCenter({ separate: true });
         await flush();
         expect(related(el)).toBeNull();
@@ -343,12 +343,13 @@ describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one s
         await click(el, '[data-action="separate"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', separate: true }, token: expect.stringMatching(/^leave-\d+$/) }]);
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Kept as a separate request.');
+        expect($(el, '.note')).toBeNull(); // done: said by the frame's saved line (SHOW-790)
         await click(el, '[data-action="duplicate"]');
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', status: 'setAside' }, token: expect.stringMatching(/^leave-\d+$/) });
         expect(sent().some((c) => c.type === 'removeRecord')).toBe(false);
         await answer(el, sent()[1]);
-        expect(text($(el, '.note span'))).toBe('Set aside as a duplicate.');
+        // Set aside: said once, by the frame's saved line (SHOW-134).
+        expect($(el, '.note')).toBeNull();
     });
 
     test('SHOW-134 Set aside as a duplicate never asks: the reason changed has saved itself first', async () => {
@@ -457,7 +458,7 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         ] }]);
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe(
-            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.'
+            'Time off: Wed, Dec 16 to Fri, Dec 18; 1 day already recorded; removed 2 days from the earlier request.'
         );
     });
 

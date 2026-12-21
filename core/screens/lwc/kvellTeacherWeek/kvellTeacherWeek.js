@@ -109,7 +109,7 @@ const SNAP_MINUTES = 5;
  * @typedef {{ id: Id, question: string, closeLabel: string, segKey: string, date: DateText, label: string, button: string,
  *   takeOut?: Cover, pending: RemovePending & Partial<TakeOutPending> | TakeOutPending & Partial<RemovePending> }} Removing
  *   the cover whose Remove (or Take out) is being asked about (kvellAskFirst)
- * @typedef {{ what: 'move', done: string, failed: string }
+ * @typedef {{ what: 'move', failed: string }
  *   | { what: 'cover', teacher: string, place: string, date: DateText, start: TimeText, end: TimeText, form: Assigning }
  *   | { what: 'takeOut' } & TakeOutPending | { what: 'remove' } & RemovePending} About what each change is sent with, to say its answer
  * @typedef {HTMLElement & { open(id: Id): void, teacherId: Id | null | undefined }} TeacherCard kvellTeacherCard, by its @api
@@ -225,16 +225,22 @@ export default class KvellTeacherWeek extends LightningElement {
         this.saves = saves;
         if (settled.what === 'move') {
             // Settled only by an answer to its token, so there is one (the casts, here and below).
-            this.status = /** @type {Answer} */ (value).ok ? settled.done : failedWords(settled.failed, /** @type {Answer} */ (value).error);
+            // Done, the frame's saved line says what was done (SHOW-134, SHOW-790); only a refusal is said here.
+            this.status = /** @type {Answer} */ (value).ok ? '' : failedWords(settled.failed, /** @type {Answer} */ (value).error);
             return;
         }
         if (settled.what === 'cover') {
-            const { teacher, place, date, start, end } = settled;
+            const { teacher, place, date } = settled;
             const words = this.input.data?.words;
             if (/** @type {Answer} */ (value).ok) {
-                this.status = `${teacher} is now ${word('covering', words)} ${place} on ${longDate(date)}, ${spoken(start, end)}.`;
+                this.status = ''; // saved: the frame's saved line says so (SHOW-134)
                 if (this.assigning === settled.form) this.closeAssign();
             } else this.status = notSavedWords(`${Word('cover', words)} for ${teacher} in ${place} on ${longDate(date)}`, /** @type {Answer} */ (value).error);
+            return;
+        }
+        // Done, the frame's saved line says so (SHOW-134); only a refusal is said here.
+        if (/** @type {Answer} */ (value).ok) {
+            this.status = '';
             return;
         }
         if (settled.what === 'takeOut') {
@@ -584,7 +590,7 @@ export default class KvellTeacherWeek extends LightningElement {
         }
         this.status = moved.said;
         // A plan with a change to send says what it did and how it failed (the casts).
-        this.send({ ...moved.change, how: copy ? 'copy' : 'move' }, { what: 'move', done: /** @type {string} */ (moved.done), failed: /** @type {string} */ (moved.failed) });
+        this.send({ ...moved.change, how: copy ? 'copy' : 'move' }, { what: 'move', failed: /** @type {string} */ (moved.failed) });
     }
 
     // ---------- a block's Move… and Copy… (TEACH-43), the route without dragging ----------
@@ -846,7 +852,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const away = word(kind === 'planning' ? 'planning' : 'break', this.input.data?.words);
         this.focusNext = `.day-head[data-date="${date}"]`;
         this.status = `Putting ${this.view.name}'s ${away} back to usual.`;
-        this.send({ type: 'removeRecord', kind: 'dayChange', id }, { what: 'move', done: `${this.view.name}'s ${away} on ${longDate(date)} is back to usual.`, failed: `${away} on ${longDate(date)}` });
+        this.send({ type: 'removeRecord', kind: 'dayChange', id }, { what: 'move', failed: `${away} on ${longDate(date)}` });
     }
 
     /**
@@ -876,9 +882,8 @@ export default class KvellTeacherWeek extends LightningElement {
             ...(edit.id ? { id: edit.id } : {}),
             teacherId: this.input.teacherId, date: edit.date, kind: edit.kind, usualStart: edit.usualStart, usualEnd: edit.usualEnd, start, end
         };
-        const done = start && end ? `${this.view.name}'s ${away} on ${day} is now ${spoken(start, end)}, for that day only.` : `${this.view.name} skips their ${away} on ${day}.`;
         this.status = start ? `Changing ${this.view.name}'s ${away}.` : `Skipping ${this.view.name}'s ${away}.`;
-        this.send({ type: 'saveRecord', kind: 'dayChange', record }, { what: 'move', done, failed: `${away} on ${day}` });
+        this.send({ type: 'saveRecord', kind: 'dayChange', record }, { what: 'move', failed: `${away} on ${day}` });
     }
 
     /** Close, Cancel or Escape in the one-day menu: nothing is sent, and focus goes back to the block. */

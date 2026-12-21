@@ -28,9 +28,9 @@ import { takeOut } from 'c/kvellMeetings';
  * - refused: { ok: false, why, errors }: `errors` by form field (weekday, kind, roomId, times, repeats), `why`
  *   the first of them in a sentence (for a drag or the status line); nothing may be sent;
  * - nothing to do: { ok: true, change: null, said: 'Nothing changed.' };
- * - to send: { ok: true, change, said, done, failed, lands }: `change` for the door (without a token:
+ * - to send: { ok: true, change, said, failed, lands }: `change` for the door (without a token:
  *   the screen adds its own) and `said` while it is sent; for save, move and copy, which a screen
- *   settles by its token's answer, also `done` and `failed` (with no closing full stop: Salesforce's
+ *   settles by its token's answer, also `failed` (with no closing full stop: Salesforce's
  *   words follow it) and `lands`, the block's fields as they will stand. Remove and copyFirstDay
  *   answer only `change` and `said`.
  * copyFirstDay also always answers `source` and `targets`, the weekdays it copies from and to.
@@ -57,8 +57,8 @@ import { takeOut } from 'c/kvellMeetings';
  * @typedef {{ id?: Id, teacherId?: Id, kind?: string, roomId?: Id | null, weekday?: number | string | null, start?: TimeText, end?: TimeText,
  *   effectiveFrom?: DateText, effectiveUntil?: DateText | null, repeats?: string, dates?: DateText[], weeks?: number[] }} Fields a block's fields, as saved or as they will stand
  * @typedef {{ ok: false, why: string, errors: Errors }} Refused
- * @typedef {{ ok: true, change: Change | null, said: string, done?: string, failed?: string, lands?: Fields }} Planned
- *   what to send (`change` null: nothing), with `done`, `failed` and `lands` for save, move and copy
+ * @typedef {{ ok: true, change: Change | null, said: string, failed?: string, lands?: Fields }} Planned
+ *   what to send (`change` null: nothing), with `failed` and `lands` for save, move and copy (what was done is the frame's saved line's to say, SHOW-790)
  * @typedef {(Refused | Planned) & { source?: number, targets?: number[] }} Plan planChange's answer; copyFirstDay's also names its weekdays
  * @typedef {{ type: 'saveRecords', changes: Change[], how: 'notReturning', startDate: DateText, teacherIds: Id[] }} NotReturningChange
  * @typedef {{ ok: true, change: NotReturningChange, said: string, inactiveNow: boolean, changed: Id[], unchanged: Id[], covers: { teacherId: Id, count: number }[], coversTo: DateText }
@@ -281,17 +281,17 @@ function planSave(data, today, teacherId, b, when = 'from today on') {
     if (!original) {
         // Not on chosen dates, so the weekday is a number (just above; the cast).
         const said = onDates ? 'Adding it on the dates chosen.' : `Adding to ${DAY_NAMES[/** @type {number} */ (fields.weekday)]}.`;
-        return sending(save({ teacherId, ...fields, effectiveFrom: today }), said, said, "The new block wasn't added", fields);
+        return sending(save({ teacherId, ...fields, effectiveFrom: today }), said, "The new block wasn't added", fields);
     }
     if (sameBlock(original, fields)) return NOTHING;
     const failed = "Your change to the block wasn't saved";
     // A block that repeated other than weekly, or in certain weeks, has what it no longer needs cleared.
     const cleared = { ...(repeatOf(original) === 'weekly' ? {} : WEEKLY), ...(weeksOf(original).length && !fields.weeks ? { weeks: [] } : {}) };
-    if (!startedBefore(original, today)) return sending(save({ id: original.id, ...cleared, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
+    if (!startedBefore(original, today)) return sending(save({ id: original.id, ...cleared, ...fields }), 'Changing it.', failed, fields);
     // One save: the new block first, so if it is refused the old one still stands.
     const created = save(withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil));
     const said = `Changing it ${when}.`;
-    return sending({ type: 'saveRecords', changes: [created, retireOf(original, today)] }, said, said, failed, fields);
+    return sending({ type: 'saveRecords', changes: [created, retireOf(original, today)] }, said, failed, fields);
 }
 
 /**
@@ -331,7 +331,7 @@ function planMove(data, today, b, to, copy, onToday = 'from today on') {
     const when = from === null ? '' : from === today ? `, ${onToday}` : `, from ${monthDay(from)}`;
     const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
     const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields, ...repeatFields(b) };
-    return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
+    return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
 }
 
 /**
@@ -431,13 +431,12 @@ function planCopyWeek(data, today, teacherId, week, when = 'from today on') {
 /**
  * @param {Change} change
  * @param {string} said
- * @param {string} done
  * @param {string} failed
  * @param {Fields} lands
  * @returns {Planned}
  */
-function sending(change, said, done, failed, lands) {
-    return { ok: true, change, said, done, failed, lands };
+function sending(change, said, failed, lands) {
+    return { ok: true, change, said, failed, lands };
 }
 
 /**

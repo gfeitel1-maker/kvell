@@ -150,7 +150,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string,
  *   folds: { week: boolean, schedule: boolean, contact: boolean, role: boolean }, byDay: boolean }} State
  *   `folds`: which of the card's sections the admin has open (TEACH-660); `byDay`: their week shown day by day, not as one row (TEACH-661)
- * @typedef {{ key?: number, blockId?: Id, done?: string, failed?: string, closedFailed?: string, lands?: Fields }} Action
+ * @typedef {{ key?: number, blockId?: Id, failed?: string, closedFailed?: string, lands?: Fields }} Action
  *   what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction)
  * @typedef {Answered & { kind: 'teacher' | 'block', isNew: boolean, key: string, name: string, known: Set<Id> | null,
  *   draft: TeacherValues & BlockForm, teacherId?: Id, lands?: Fields, again?: boolean }} SaveAnswered a teacher's or block form's save
@@ -471,9 +471,10 @@ export default class KvellTeacherCard extends LightningElement {
         if (!made) {
             if (settled.ok) {
                 // Saved, but not found by the name sent: the form closes rather than invite a second add.
+                // That it was added is the frame's saved line's to say (SHOW-134).
                 this.focusNext = this.backTo(null, true);
                 letGo(teacherKey(null));
-                this.update({ teacher: null, block: null, status: `Added ${settled.name}.` });
+                this.update({ teacher: null, block: null, status: SAVED });
             }
             return;
         }
@@ -523,8 +524,8 @@ export default class KvellTeacherCard extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Action) | null }} */ (settle(this.actions, value));
         if (!settled) return;
         this.actions = saves;
-        // Every action is sent with what it says once done and if refused (sendAction's callers) (the casts).
-        const words = settled.ok ? /** @type {string} */ (settled.done) : failedWords(/** @type {string} */ (settled.failed), value.error);
+        // Done, the frame's saved line says what was done (SHOW-134, SHOW-790); refused, Salesforce's words (the cast).
+        const words = settled.ok ? SAVED : failedWords(/** @type {string} */ (settled.failed), value.error);
         if (settled.key) {
             // That form was closed or replaced meanwhile: a refusal is still said, naming whose block (TEACH-44).
             if (this.state.block?.ed.draft.key !== settled.key) {
@@ -1294,7 +1295,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.update({ copyingWeek: false, status: plan.ok ? 'Every week is already the same.' : plan.why });
             return;
         }
-        this.sendAction(plan.change, { done: plan.said.replace('Copying', 'Copied'), failed: "The copy wasn't made" });
+        this.sendAction(plan.change, { failed: "The copy wasn't made" });
         this.update({ copyingWeek: false, status: plan.said });
     }
 
@@ -1468,7 +1469,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.closeBlock(plan.said, this.blockOpener());
             return;
         }
-        this.sendAction(plan.change, { key: form.key, blockId: form.id, done: plan.done, failed: plan.failed, closedFailed: this.closedFailed(form), lands: plan.lands });
+        this.sendAction(plan.change, { key: form.key, blockId: form.id, failed: plan.failed, closedFailed: this.closedFailed(form), lands: plan.lands });
         // Its form is open (the cast).
         this.update({ block: { .../** @type {BlockEditor} */ (this.state.block), errors: {} }, status: plan.said });
     }
@@ -1585,7 +1586,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.update({ drop: null, block: null, status: [note, SCHEDULE_SAVING].filter(Boolean).join(' ') });
             return;
         }
-        this.sendAction(plan.change, { blockId: b.id, done: plan.done, failed: plan.failed, lands: plan.lands });
+        this.sendAction(plan.change, { blockId: b.id, failed: plan.failed, lands: plan.lands });
         this.update({ drop: null, block: null, status: [plan.said, note].filter(Boolean).join(' ') });
     }
 
@@ -1679,7 +1680,7 @@ export default class KvellTeacherCard extends LightningElement {
         // Asked only on a screen drawn, which has today; a removal is never refused and always sends (planRemove)
         // (the casts).
         const plan = /** @type {{ change: object, said: string }} */ (planChange(this.state.data, /** @type {DateText} */ (this.state.today), { action: 'remove', blockId: b.id }, /** @type {DateText} */ (this.state.realToday)));
-        this.sendAction(plan.change, { blockId: b.id, done: plan.said.replace('Removing', 'Removed'), failed: "The block wasn't removed" });
+        this.sendAction(plan.change, { blockId: b.id, failed: "The block wasn't removed" });
         // The Remove button goes with the block: land on its day's add button instead.
         this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
         this.update({ block: null, status: [plan.said, note].filter(Boolean).join(' ') });
@@ -1727,7 +1728,7 @@ export default class KvellTeacherCard extends LightningElement {
             return;
         }
         // A copy planned always sends (planCopyFirstDay) (the cast).
-        this.sendAction(/** @type {object} */ (plan.change), { done: plan.said.replace('Copying', 'Copied'), failed: "The copy wasn't made" });
+        this.sendAction(/** @type {object} */ (plan.change), { failed: "The copy wasn't made" });
         this.update({ copying: false, status: plan.said });
     }
 
