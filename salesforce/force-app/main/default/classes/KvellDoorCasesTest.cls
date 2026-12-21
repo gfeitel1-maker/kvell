@@ -171,7 +171,8 @@ private class KvellDoorCasesTest {
             return made.get(s.substringAfter('$made.'));
         }
         if (ids.containsKey(s)) return ids.get(s);
-        String kind = key == 'id' && o != null ? o : KIND_OF_KEY.get(key);
+        // 'id' exactly: Apex's == ignores case, and a record's own "Id" field is the file's, never translated.
+        String kind = 'id'.equals(key) && o != null ? o : KIND_OF_KEY.get(key);
         if (kind == null) return s;
         // An id the table never made: an Id of that kind that no record has.
         nobody++;
