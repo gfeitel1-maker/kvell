@@ -153,7 +153,7 @@ describe('SHOW-1 one visual system', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
         // outer space is the frame's, D239).
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view', 'plan-name',
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view',
             // Small quiet lines that are the shared kv-label and keep their name only for tests to find (D277).
             'person-sub', 'card-fact']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
@@ -1052,7 +1052,7 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         expect(home).not.toMatch(/\.num\b|calc\(2 \* var\(--kv-text-lg\)\)|\.tile_count:hover/);
         // A day's "3 under" is the shared problem words, its quiet words the shared muted; Today's plan label is the shared choices' label.
         expect(fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8')).toMatch(/'kv-problem-words'/);
-        expect(homeHtml).toMatch(/class="kv-choice-label plan-name"/);
+        expect(homeHtml).toMatch(/class="kv-choice-label"/);
         expect(home).not.toMatch(/\.plan-name|\.room-earlier|\.day-fact[^{]*kv-blue/);
     });
 

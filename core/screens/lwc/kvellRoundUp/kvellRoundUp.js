@@ -505,7 +505,7 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
         // the shared problem look), "Fully staffed" (quiet) and "0 absent", each a word group that wraps whole.
         /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
         const facts = held.status === 'unworkable' ? [{ text: UNWORKABLE_SHORT, tone: '' }] : !held.plan ? [{ text: 'Loading…', tone: '' }] : closed ? [{ text: Word('closedDay', words), tone: '' }] : [
-            ...(gone ? [{ text: 'Over', tone: /** @type {'quiet'} */ ('quiet') }] : roomFacts(/** @type {Counts} */ (counts), words, true).map((text) => ({ text, tone: /** @type {'problem' | 'quiet' | ''} */ (/ under$/.test(text) ? 'problem' : text === 'Fully staffed' ? 'quiet' : '') }))),
+            ...(gone ? [{ text: 'Over', tone: /** @type {'quiet'} */ ('quiet') }] : roomFactsTone(/** @type {Counts} */ (counts), words, true)),
             { text: `${rows.length} ${word('absent', words)}`, tone: '' }
         ];
         const isChosen = date === chosen;
@@ -781,16 +781,29 @@ function canStillFix(planned, date, today, nowAt) {
  * @returns {string[]}
  */
 function roomFacts(counts, words, short = false) {
+    return roomFactsTone(counts, words, short).map((f) => f.text);
+}
+
+/**
+ * The same facts with the look each takes, carried as data (never read back from the words, which a center may
+ * rename): the rooms under are the problem look, "Fully staffed" the quiet one, the rest plain (D285).
+ * @param {Counts} counts
+ * @param {CenterWords} words
+ * @param {boolean} [short]
+ * @returns {{ text: string, tone: 'problem' | 'quiet' | '' }[]}
+ */
+function roomFactsTone(counts, words, short = false) {
     /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     // SHOW-131: rooms and special programs counted apart ("1 room and 1 special program under").
     /** @type {(count: number, programs?: number) => string} */
     const n = (count, programs = 0) => placesSaid(count - programs, programs, words);
+    /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
     const facts = [];
-    if (counts.roomsUnder) facts.push(`${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`);
-    else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`);
-    if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
-    return facts.length ? facts : ['Fully staffed'];
+    if (counts.roomsUnder) facts.push({ text: `${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`, tone: 'problem' });
+    else if (counts.roomsUnknown) facts.push({ text: `Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`, tone: '' });
+    if (counts.roomsNoLead) facts.push({ text: `${counts.roomsNoLead} with no ${w('lead')}`, tone: '' });
+    return facts.length ? facts : [{ text: 'Fully staffed', tone: 'quiet' }];
 }
 
 /**

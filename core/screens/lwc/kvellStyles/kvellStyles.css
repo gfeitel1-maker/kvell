@@ -461,7 +461,7 @@ h3[tabindex='-1']:focus-visible {
     color: var(--kv-blue-deep);
 }
 
-/* D285: a few words saying what is wrong ("3 rooms short", "1 failed"): deep blue and bold, never colour alone, the count says it. */
+/* D285: a few words saying what is wrong ("3 under", "1 failed"): deep blue and bold, never colour alone, the count says it. */
 .kv-problem-words {
     color: var(--kv-blue-deep);
     font-weight: var(--kv-weight-strong);
