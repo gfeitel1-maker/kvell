@@ -3,7 +3,6 @@
 //! ranked, recommended or picked (D23).
 
 use crate::dates::{SLOT_MINUTES, SLOTS, check_time_pair, check_times, to_minutes, to_time};
-use crate::early_childhood::is_lead;
 use crate::order::{TextOrder, name_text};
 use crate::plan::{
     Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
@@ -56,7 +55,7 @@ fn in_name_order(work: &Work, order: &dyn TextOrder, keep: impl Fn(usize) -> boo
     let teachers = &work.ctx.teachers;
     sort_by_keys(
         &mut chosen,
-        |&t| (name_text(teachers[t].rec.get_ref("name")), &teachers[t].id),
+        |&t| (name_text(&teachers[t].name), &teachers[t].id),
         |a, b| order.names(&a.0, &b.0).then_with(|| by_key(a.1, b.1)),
     );
     chosen
@@ -85,7 +84,7 @@ pub fn cover_options(
         let teacher = &work.ctx.teachers[t];
         out.push(record(vec![
             ("teacherId", teacher.id.clone()),
-            ("name", teacher.rec.get("name")),
+            ("name", teacher.name.clone()),
             (
                 "facts",
                 list(facts_in_window(&work, &teacher.id, place_id, start, end)?),
@@ -185,7 +184,7 @@ fn effects_of(
         return Ok(Vec::new());
     }
     let by_place = work.places_by_id();
-    let lead = is_lead(&teacher.rec);
+    let lead = teacher.lead;
     let mut worse: KeyMap<Vec<f64>> = KeyMap::new();
     let mut lost: KeyMap<Vec<bool>> = KeyMap::new();
     let (from, to) = slot_range(start, end)?;
@@ -573,8 +572,8 @@ fn stand_in_options_from(
         });
         out.push(record(vec![
             ("teacherId", teacher.id.clone()),
-            ("name", teacher.rec.get("name")),
-            ("role", teacher.rec.get("role")),
+            ("name", teacher.name.clone()),
+            ("role", teacher.role.clone()),
             ("facts", list(facts)),
             ("effects", list(effects)),
             ("available", available_times(work, &teacher.id)),
@@ -919,7 +918,7 @@ pub fn could_go_in(
         let mut shorts: Vec<(Value, f64)> = Vec::new(); // (place, most short)
         let mut only_lead: Option<Value> = None;
         let mut unknown: Option<Value> = None;
-        let lead = is_lead(&teacher.rec);
+        let lead = teacher.lead;
         for i in from..to {
             let place = &work.whereabouts[t][i];
             let slot = match place.kind {
@@ -1051,10 +1050,10 @@ pub fn could_go_in(
             "notScheduled"
         };
         fact.insert(0, ("kind", s(kind)));
-        let role = teacher.rec.get("role");
+        let role = teacher.role.clone();
         out.push(record(vec![
             ("teacherId", teacher.id.clone()),
-            ("name", teacher.rec.get("name")),
+            ("name", teacher.name.clone()),
             ("role", role.clone()),
             ("group", s(could_go_in_group(&role))),
             ("can", Value::Bool(can)),

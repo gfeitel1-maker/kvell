@@ -1,0 +1,96 @@
+open= close= center={ "openTime": "07:00", "closeTime": "18:00" }: plan #02445aa432374cb1 problems [] rooms #287c634ecbb435fb
+open= close= center={ "openTime": "07:00" }: plan #3c9a3f98e01202d2 problems [] rooms #4c50b826d03d128b
+open= close= center={ "closeTime": "18:00" }: plan #9dc4e8777d4bef72 problems [] rooms #0a9208138c0a7319
+open= close= center={}: plan #69bfe41d2489824b problems [] rooms #61faf98bc1fda85f
+open= close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #bfe3947b0ec1a73d problems [] rooms #0572e6ee9ee79f3f
+open= close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #3190a0e468cce6a1 problems [] rooms #b2e37375321111ac
+open="08:00" close= center={ "openTime": "07:00", "closeTime": "18:00" }: plan #cf0932092093214e problems [] rooms #e4f5f5120d31c5d0
+open="08:00" close= center={ "openTime": "07:00" }: plan #637a7463361e0993 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close= center={ "closeTime": "18:00" }: plan #903c194fae089d23 problems [] rooms #e4f5f5120d31c5d0
+open="08:00" close= center={}: plan #23f8c1c372d749f4 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #bfe3947b0ec1a73d problems [] rooms #0572e6ee9ee79f3f
+open="08:00" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #8b6a198fb0cb5256 problems [] rooms #01e19f86c450a723
+open= close="16:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #2289e7a02f6db897 problems [] rooms #091379b66b0e1d0d
+open= close="16:00" center={ "openTime": "07:00" }: plan #7354421a817fae08 problems [] rooms #091379b66b0e1d0d
+open= close="16:00" center={ "closeTime": "18:00" }: plan #37a4403ef72e0404 problems [] rooms #8c68ad66d8592983
+open= close="16:00" center={}: plan #ce0709daf1216301 problems [] rooms #8c68ad66d8592983
+open= close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #c36b2c21d85757bb problems [] rooms #f142d784b9e9c789
+open= close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #3190a0e468cce6a1 problems [] rooms #b2e37375321111ac
+open="08:00" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #5d14f1a66045a910 problems [] rooms #f631c4891c7affae
+open="08:00" close="16:00" center={ "openTime": "07:00" }: plan #d19556b138803d13 problems [] rooms #f631c4891c7affae
+open="08:00" close="16:00" center={ "closeTime": "18:00" }: plan #8a45c98a708d4ed1 problems [] rooms #f631c4891c7affae
+open="08:00" close="16:00" center={}: plan #2996f385cbb4587a problems [] rooms #f631c4891c7affae
+open="08:00" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #c36b2c21d85757bb problems [] rooms #f142d784b9e9c789
+open="08:00" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #8b6a198fb0cb5256 problems [] rooms #01e19f86c450a723
+open="16:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #28a9c4650b21bec6 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open="16:00" close="08:00" center={ "openTime": "07:00" }: plan #9430306ca0d150d5 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open="16:00" close="08:00" center={ "closeTime": "18:00" }: plan #b55a462bb8c01ef5 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open="16:00" close="08:00" center={}: plan #894d60f776305f94 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open="16:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #458a45977d7e31fa problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open="16:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #0f9fdf4185b26b96 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open="08:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #28a9c4650b21bec6 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open="08:00" close="08:00" center={ "openTime": "07:00" }: plan #9430306ca0d150d5 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open="08:00" close="08:00" center={ "closeTime": "18:00" }: plan #b55a462bb8c01ef5 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open="08:00" close="08:00" center={}: plan #894d60f776305f94 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open="08:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #458a45977d7e31fa problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open="08:00" close="08:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #0f9fdf4185b26b96 problems [{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open="06:00" close="19:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #5ae17380f2981f8d problems [] rooms #720048e13763df47
+open="06:00" close="19:00" center={ "openTime": "07:00" }: plan #addf6d549979e3c5 problems [] rooms #720048e13763df47
+open="06:00" close="19:00" center={ "closeTime": "18:00" }: plan #ba7f5927a6841913 problems [] rooms #720048e13763df47
+open="06:00" close="19:00" center={}: plan #65db616b795b43c7 problems [] rooms #720048e13763df47
+open="06:00" close="19:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #2e00cb0b0cdfb709 problems [] rooms #9702a99fa7937708
+open="06:00" close="19:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #369d0f107f0792f5 problems [] rooms #f63fb4e07e05ce93
+open="x" close= center={ "openTime": "07:00", "closeTime": "18:00" }: plan #439f358fac2d6c7f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open="x" close= center={ "openTime": "07:00" }: plan #ea1912b12250da10 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open="x" close= center={ "closeTime": "18:00" }: plan #f96f18339b95c4f0 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open="x" close= center={}: plan #19c13fdc51000839 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open="x" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #9bcc303b7651a61b problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open="x" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #caf7e62d345dcd2f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open= close="x" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #439f358fac2d6c7f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open= close="x" center={ "openTime": "07:00" }: plan #ea1912b12250da10 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open= close="x" center={ "closeTime": "18:00" }: plan #f96f18339b95c4f0 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open= close="x" center={}: plan #19c13fdc51000839 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open= close="x" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #9bcc303b7651a61b problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open= close="x" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #caf7e62d345dcd2f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open="0" close= center={ "openTime": "07:00", "closeTime": "18:00" }: plan #439f358fac2d6c7f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open="0" close= center={ "openTime": "07:00" }: plan #ea1912b12250da10 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open="0" close= center={ "closeTime": "18:00" }: plan #f96f18339b95c4f0 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open="0" close= center={}: plan #19c13fdc51000839 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open="0" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #9bcc303b7651a61b problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open="0" close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #caf7e62d345dcd2f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open=0 close="16:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #2289e7a02f6db897 problems [] rooms #091379b66b0e1d0d
+open=0 close="16:00" center={ "openTime": "07:00" }: plan #7354421a817fae08 problems [] rooms #091379b66b0e1d0d
+open=0 close="16:00" center={ "closeTime": "18:00" }: plan #37a4403ef72e0404 problems [] rooms #8c68ad66d8592983
+open=0 close="16:00" center={}: plan #ce0709daf1216301 problems [] rooms #8c68ad66d8592983
+open=0 close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #c36b2c21d85757bb problems [] rooms #f142d784b9e9c789
+open=0 close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #3190a0e468cce6a1 problems [] rooms #b2e37375321111ac
+open=["08:00"] close=["16:00"] center={ "openTime": "07:00", "closeTime": "18:00" }: plan #5d14f1a66045a910 problems [] rooms #f631c4891c7affae
+open=["08:00"] close=["16:00"] center={ "openTime": "07:00" }: plan #d19556b138803d13 problems [] rooms #f631c4891c7affae
+open=["08:00"] close=["16:00"] center={ "closeTime": "18:00" }: plan #8a45c98a708d4ed1 problems [] rooms #f631c4891c7affae
+open=["08:00"] close=["16:00"] center={}: plan #2996f385cbb4587a problems [] rooms #f631c4891c7affae
+open=["08:00"] close=["16:00"] center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #c36b2c21d85757bb problems [] rooms #f142d784b9e9c789
+open=["08:00"] close=["16:00"] center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #8b6a198fb0cb5256 problems [] rooms #01e19f86c450a723
+open="08:03" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #0cbed34f142390b3 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open="08:03" close="16:00" center={ "openTime": "07:00" }: plan #228907d317486c80 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open="08:03" close="16:00" center={ "closeTime": "18:00" }: plan #b6db790a77269aa0 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open="08:03" close="16:00" center={}: plan #5ade3a8198ab5bf5 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open="08:03" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #979175415185c697 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open="08:03" close="16:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #8f5ca82e9b359083 problems [{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open="08:00" close="24:00" center={ "openTime": "07:00", "closeTime": "18:00" }: plan #637a7463361e0993 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close="24:00" center={ "openTime": "07:00" }: plan #637a7463361e0993 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close="24:00" center={ "closeTime": "18:00" }: plan #23f8c1c372d749f4 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close="24:00" center={}: plan #23f8c1c372d749f4 problems [] rooms #92f4301a8be5a5fe
+open="08:00" close="24:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #a8a3961df7a4beee problems [] rooms #d75766d2b6a6e4c7
+open="08:00" close="24:00" center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #8b6a198fb0cb5256 problems [] rooms #01e19f86c450a723
+open=5 close= center={ "openTime": "07:00", "closeTime": "18:00" }: plan #439f358fac2d6c7f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #287c634ecbb435fb
+open=5 close= center={ "openTime": "07:00" }: plan #ea1912b12250da10 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #4c50b826d03d128b
+open=5 close= center={ "closeTime": "18:00" }: plan #f96f18339b95c4f0 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0a9208138c0a7319
+open=5 close= center={}: plan #19c13fdc51000839 problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #61faf98bc1fda85f
+open=5 close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #9bcc303b7651a61b problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #0572e6ee9ee79f3f
+open=5 close= center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #caf7e62d345dcd2f problems [{"rule":"R24","kind":"notATime","recordKind":"room","recordId":"r1"}] rooms #b2e37375321111ac
+open=null close=null center={ "openTime": "07:00", "closeTime": "18:00" }: plan #02445aa432374cb1 problems [] rooms #287c634ecbb435fb
+open=null close=null center={ "openTime": "07:00" }: plan #3c9a3f98e01202d2 problems [] rooms #4c50b826d03d128b
+open=null close=null center={ "closeTime": "18:00" }: plan #9dc4e8777d4bef72 problems [] rooms #0a9208138c0a7319
+open=null close=null center={}: plan #69bfe41d2489824b problems [] rooms #61faf98bc1fda85f
+open=null close=null center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "openTime": "09:00", "roomIds": ["r1"] }] }: plan #bfe3947b0ec1a73d problems [] rooms #0572e6ee9ee79f3f
+open=null close=null center={ "openTime": "07:00", "closeTime": "18:00", "specialDays": [{ "id": "s1", "date": "2026-01-05", "closeTime": "15:00" }] }: plan #3190a0e468cce6a1 problems [] rooms #b2e37375321111ac

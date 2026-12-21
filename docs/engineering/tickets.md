@@ -790,3 +790,72 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **Remaining risks:** `stand_in_covers`, `requests.rs`'s room-out check and the problem-subject lookups
   still read their records' fields, as they are questions over the data as sent and not the day's
   prepared records (step 7 for requests). Teachers, rooms, special days and the center are step 5.
+
+### T19. The audit's step 5, first half: teachers, rooms and age groups are read once
+
+- **Issue:** step 5 of `rust-audit.md` section 2.3, the part about teachers, rooms and age groups (programs,
+  program days, special days and the center are T20). The planner kept teachers, rooms and age groups as
+  records and read their fields where used: a teacher's name and role in each of the three name sorts and
+  in the facts about each person, whether they lead in four places, their activity from `active` and
+  `inactiveFrom`; a room's child count, its list of age groups and its own hours in `judge_room` and
+  `room_usual_hours`; an age group's two ratios in `judge_room`, `judge_program` and `ratio_need`, in
+  every one of the day's 288 slots.
+- **Why it matters:** the same reading repeated is slow, and a second copy of "this teacher leads" or "this
+  age group's ratio can be used" is where the places that read them would drift apart.
+- **Decision:** `plan::Teacher::read` reads a teacher once (id, name, role, whether they lead, whether they are
+  on the list, the `inactiveFrom` date when it is one), with the same readers as before (`is_lead`, `is_date`;
+  `records::activity` is now the one place that says what a teacher's activity is read from, and the
+  `activeOn` question reads through it too). Whether they are active depends on the date, so
+  `Teacher::active_on(date)` compares the stored `inactiveFrom` per date; `active` is that for the day
+  planned. `plan::Room::read` reads a room once: `active`, the nap window's times (T16), the child count
+  (`read_count`), its own hours (`own_hours`, from the center's) and its `ageGroupIds` held as a `Result`
+  (a TypeError "not a list" kept, to be raised where it was). `early_childhood::AgeGroup::read` holds an age
+  group's two ratios and whether each can be used; `ratio_need` takes age groups. The cover lists and
+  the plan read `teacher.name`, `teacher.role` and `teacher.lead` instead of the record. The `rec` of the
+  record is no longer kept on any of the three, as nothing reads it (the audit's principle 2 is kept for what is
+  read). Kept exactly as before, each pinned by a test written and passed against the code before the change
+  (`tests/teacher_room_traps.rs`):
+  1. `judge_room`'s TypeError for `ageGroupIds` that is not a list is thrown only for an active room, on a
+     day that is not programs-only (a closed day with no program still throws), in the order rooms are
+     judged (by id), and after every error `prepare` can throw; an inactive room's is never thrown.
+  2. A teacher is active unless the record is falsy or `active` is exactly false; `inactiveFrom` is a date
+     only when it reads as one (a list holding one date is a date, "2026-1-5" is not), and then compares as
+     text with the date asked, which must itself be text.
+  3. Names sort as the order puts them (a missing or null name as blank, a number or list by its text), ties
+     by id; the facts still write the name and role as the record gave them.
+  4. A child count of missing, null, blank or not-a-number is "not given"; one that is not a whole number
+     of zero or more can't be judged (badCount) and the need shows "?".
+  5. An age group counts only if its ratio is a finite number of one or more; one that is 0, "", false or
+     null is a missing age group, not an invalid ratio; a nap ratio is used only while napping and only if it
+     can be used; a program's age group is judged the same way.
+  6. A record among the lists that is 0, "", false, true, a list or a record with no id is kept as the lists
+     keep it, ids alike by `KeyMap` (1 and "1" differ, missing ids collapse); two sources wrong at once
+     answer with the first in order (every pair of 21 sources).
+  Every answer, error and the order errors come in are unchanged.
+- **Files:** `core/engine/rules/src/plan/mod.rs` (`Teacher`, `Room`), `plan/prepare.rs`, `plan/judge.rs`,
+  `plan/locate.rs`, `cover.rs`, `early_childhood.rs` (`AgeGroup`, `ratio_need`), `records.rs` (`activity`,
+  `still_active`), `tests/teacher_room_traps.rs` and `tests/teacher_room_traps/` (new), `rust-audit.md`
+  (a note in "Done since"), the rebuilt `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `tests/teacher_room_traps.rs` (13, recorded from the code before this step: 546 KB of
+  answers over every odd value of a teacher's name, role, active and inactiveFrom, a room's child count,
+  active, hours, nap window and age group list, an age group's two ratios, odd records among the lists, a
+  special program's age group, and every pair of 21 wrong sources, asked through `planDay`, `coverOptions`,
+  `couldGoIn`, `standInOptions`, `dayHours`, `usualDay` and `usualHoursOf`). Under `#[cfg(test)]` the readings
+  before this step are kept and asserted equal (principle 7): `active_on` over 210 odd records and 12 dates,
+  each field a teacher or room holds, `ratio_need` over every pairing of odd ratios, and `judge_room`
+  against the old code over 20 age group lists, 11 child counts, 4 nap windows and open and closed days (the
+  same problems, errors and answers). Deliberate slips (the date ignored in `inactiveFrom`, a missing age
+  group read as an invalid ratio, `ageGroupIds` without its default) fail them.
+- **Regression results:** `cargo fmt`, `clippy` (native and WebAssembly) and `test` pass (33 tests in the
+  library, the 13 trap tests, the rest unchanged). The random comparison finds no difference on its 3,000
+  centers (1,455,502 questions). The case files pass (807); the record keeper's twin run finds no difference
+  in 450 runs (21,280 calls); lint is clean.
+- **Performance effect:** the benchmark's large center is within the Mac's noise of T18's, a little lower (a
+  day planned, 31 days, 267 ms against 288; a pay period's hours 181 ms against 205; one run each). The
+  WebAssembly is 3,082 bytes larger (449,700 against 446,618): the typed readers ride in beside the code they
+  replace, and the old readings live only in the tests.
+- **Remaining risks:** no answer changed that anything measures. `Room::read` works out its own hours and
+  child count for every room, active or not (before, only for active ones, when judged); they can't throw, so
+  only the work differs. Programs, program days, special days and the center are T20; `problem_subjects`,
+  `requests.rs`'s room-out check and the stand-in covers still read their records' fields, as they are
+  questions over the data as sent.

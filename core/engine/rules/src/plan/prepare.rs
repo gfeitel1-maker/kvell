@@ -20,25 +20,15 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
     // R5 (D153): one inactive from a day is inactive from that day on.
     let teachers: Vec<Teacher> = uniques(&mut early, &data.get("teachers"), "teacher")?
         .into_iter()
-        .map(|t| Teacher {
-            id: t.get("id"),
-            active: active_on(&t, date),
-            rec: t,
-        })
+        .map(|t| Teacher::read(&t, date))
         .collect();
     let rooms: Vec<Room> = uniques(&mut early, &data.get("rooms"), "room")?
         .into_iter()
-        .map(|r| Room {
-            id: r.get("id"),
-            active: !matches!(r.get("active"), Value::Bool(false)),
-            nap_start: Time::read(r.get_ref("napStart")),
-            nap_end: Time::read(r.get_ref("napEnd")),
-            rec: r,
-        })
+        .map(|r| Room::read(&r, &center))
         .collect();
     let mut age_groups = KeyMap::new();
     for g in uniques(&mut early, &data.get("ageGroups"), "ageGroup")? {
-        age_groups.set(g.get("id"), g);
+        age_groups.set(g.get("id"), AgeGroup::read(&g));
     }
     let mut rooms_by_id = KeyMap::new();
     for (i, r) in rooms.iter().enumerate() {
@@ -687,7 +677,7 @@ fn check_teacher_links(ctx: &mut Ctx) {
 }
 
 /// R24: a room's own usual hours: None when it has neither time; Err(kind) when they can't be used.
-fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
+pub(crate) fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
     let (o, c) = (room.get("openTime"), room.get("closeTime"));
     if !o.truthy() && !c.truthy() {
         return None;
@@ -719,7 +709,7 @@ fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
         if !ctx.rooms[i].active {
             continue;
         }
-        let own = own_hours(&ctx.center, &ctx.rooms[i].rec);
+        let own = ctx.rooms[i].own_hours;
         let id = ctx.rooms[i].id.clone();
         if let Some(Err(refused)) = own {
             ctx.problem(vec![

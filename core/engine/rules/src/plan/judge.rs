@@ -3,28 +3,25 @@
 use super::*;
 
 pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
-    let room = ctx.rooms[i].rec.clone();
     let id = ctx.rooms[i].id.clone();
-    let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
-    let age_group_ids = items(&ids_value)?.to_vec();
-    let groups: Vec<Option<Value>> = age_group_ids
+    // R12: a list that isn't one is refused here, when the room is judged, and not before.
+    let age_group_ids = ctx.rooms[i].age_group_ids.clone()?;
+    let groups: Vec<Option<AgeGroup>> = age_group_ids
         .iter()
         .map(|g| ctx.age_groups.get(g).cloned())
         .collect();
-    if groups.iter().any(|g| {
-        g.as_ref()
-            .is_some_and(|g| g.truthy() && !is_usable_ratio(&g.get("childrenPerTeacher")))
-    }) {
+    if groups
+        .iter()
+        .any(|g| g.as_ref().is_some_and(|g| g.truthy && !g.usable))
+    {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("invalidRatio")),
             ("roomId", id.clone()),
         ]);
     }
-    if groups
-        .iter()
-        .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-    {
+    let missing_group = groups.iter().any(|g| g.as_ref().is_none_or(|g| !g.truthy));
+    if missing_group {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("missingAgeGroup")),
@@ -53,7 +50,7 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
     let children = if hours.closed {
         Value::Number(0.0)
     } else {
-        let limit = read_count(&room.get("childCount"));
+        let limit = ctx.rooms[i].child_count;
         if limit == Some(None) {
             ctx.problem(vec![
                 ("rule", s("R12")),
@@ -75,7 +72,7 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
         let rule = if is_open {
             let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
             ratio_need(
-                age_group_ids.iter().filter_map(|id| ctx.age_groups.get(id)),
+                groups.iter().flatten(),
                 children.as_number().unwrap_or(0.0),
                 napping,
             )
@@ -105,10 +102,7 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
             "badCount"
         } else if age_group_ids.is_empty() {
             "noAgeGroup"
-        } else if groups
-            .iter()
-            .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-        {
+        } else if missing_group {
             "missingAgeGroup"
         } else {
             "invalidRatio"
@@ -164,9 +158,7 @@ pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlac
         };
         match group {
             None => unknown(ctx, "missingAgeGroup", "missingAgeGroup"),
-            Some(g) if !is_usable_ratio(&g.get("childrenPerTeacher")) => {
-                unknown(ctx, "invalidRatio", "invalidRatio")
-            }
+            Some(g) if !g.usable => unknown(ctx, "invalidRatio", "invalidRatio"),
             _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
             _ => {
                 need = ratio_need(
@@ -214,7 +206,7 @@ pub(crate) fn not_needed_covers(
         gone.set(r.id.clone(), (vec![0; SLOTS], vec![0; SLOTS]));
     }
     for (t, slots) in whereabouts.iter().enumerate() {
-        let lead = is_lead(&ctx.teachers[t].rec);
+        let lead = ctx.teachers[t].lead;
         let mut marks: KeyMap<Vec<bool>> = KeyMap::new();
         for (i, place) in slots.iter().enumerate() {
             if !place.cover_id.truthy() {
