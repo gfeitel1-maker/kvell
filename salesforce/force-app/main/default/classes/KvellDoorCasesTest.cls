@@ -84,7 +84,9 @@ private class KvellDoorCasesTest {
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert u;
             List<String> sets = overseer ? new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' } : new List<String>{ 'Kvell_Admin' };
-            for (PermissionSet kvell : [SELECT Id FROM PermissionSet WHERE Name IN :sets]) {
+            List<PermissionSet> found = [SELECT Id FROM PermissionSet WHERE Name IN :sets];
+            System.assertEquals(sets.size(), found.size(), 'missing permission set');
+            for (PermissionSet kvell : found) {
                 insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
             }
         }

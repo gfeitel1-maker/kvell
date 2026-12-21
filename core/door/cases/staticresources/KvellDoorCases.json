@@ -2,7 +2,7 @@
     "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds. '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
-        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday" }],
+        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday", "Only_People_Chosen__c": false }],
         "ageGroups": [{ "Id": "g1", "Name": "Toddlers", "Children_Per_Teacher__c": 4 }, { "Id": "g2", "Name": "Twos", "Children_Per_Teacher__c": 6 }],
         "rooms": [{ "Id": "r1", "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8 }, { "Id": "r2", "Name": "Twos 2", "Active__c": true, "Child_Count__c": 12 }],
         "roomAgeGroups": [{ "Id": "l1", "Room__c": "r1", "Age_Group__c": "g1" }],
@@ -732,12 +732,14 @@
             ],
             "change": { "send": ["$made.m0"], "label": "Sent 1 message" },
             "answer": { "ok": false, "kind": "refused", "message": "Nothing was sent: that message was already sent or set aside. Please reload the page." },
+            "fields": { "messages": { "$only": { "Status__c": "Sent", "Result__c": "Copied and sent by the admin." } } },
             "history": [{ "label": "Wrote a message to Ana Example", "by": "Dana" }, { "label": "Sent 1 message", "action": "Sent", "by": "Jordan" }]
         },
         {
             "name": "ACCESS-43 only a Kvell overseer changes who can open a location",
             "change": { "label": "Only the people chosen", "area": "Setup", "action": "Changed", "steps": [{ "op": "whoOpens", "o": "Kvell_Center__c", "id": "c1", "name": "Birch Test Center", "everyone": false }] },
             "answer": { "ok": false, "kind": "refused", "message": "Only a Kvell overseer can change who can open this location. Nothing was saved." },
+            "fields": { "centers": { "c1": { "Only_People_Chosen__c": false } } },
             "history": []
         },
         {
@@ -811,7 +813,7 @@
             }
         },
         {
-            "name": "DATA-47 D177 a name one character over its length is refused, but by the in-memory door, which holds no field limits",
+            "name": "DATA-47 D177 a name one character over its length is refused, but not by the in-memory door",
             "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB" } }] },
             "answer": { "ok": false, "kind": "refused" },
             "fields": { "teachers": { "t1": { "Name": "Ana Example" } } },

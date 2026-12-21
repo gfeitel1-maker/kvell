@@ -425,11 +425,11 @@ ticket and pull request:
    analysis T8b left); the usual day itself is still worked out apart, as T8b explains.
 4. Step 7 (optional), Q12 (one case first, as section 4 says), and the batch question of section 3.4
    (optional).
-5. The shared door cases' format extended to what T10 lists as not yet sayable, and the twin run taught
-   the employee number (T3).
+5. The twin run taught the employee number (T3). (The shared door cases' format was extended by T13.)
 
-Waiting for a decision, not started: the three differences between record keepers in
-`door-contract.md`, and an employee number column in the spreadsheet import (new function, T3).
+Waiting for a decision, not started: the open differences between record keepers in `door-contract.md`
+(five now, after T13; T15 takes them), and an employee number column in the spreadsheet import (new
+function, T3).
 
 ### T13. The door cases' format says what T10 left unsayable; seventeen shared cases added
 
