@@ -95,6 +95,33 @@ fn remove_gone(records: &mut Object, gone: &Value) -> Vec<Value> {
     removed
 }
 
+/// The case's `set`: fields of the table's records changed before the case, list by list and id by id
+/// (a null takes the field away).
+fn set_fields(records: &mut Object, set: &Value) {
+    for (name, by_id) in set.as_object().map(|o| o.entries().collect::<Vec<_>>()).unwrap_or_default() {
+        let rows: Vec<Value> = records
+            .get(name)
+            .and_then(Value::as_array)
+            .unwrap_or(&[])
+            .iter()
+            .map(|r| {
+                let mut r = r.as_object().unwrap().clone();
+                if let Some(fields) = by_id.get(&r.get("Id").unwrap().to_text()).as_object() {
+                    for (field, value) in fields.entries() {
+                        if value.is_null() {
+                            r.remove(field);
+                        } else {
+                            r.set(field, value.clone());
+                        }
+                    }
+                }
+                obj(r)
+            })
+            .collect();
+        records.set(name, list(rows));
+    }
+}
+
 /// '$made.<ref>' in a change: the record an earlier change made for that ref.
 fn resolve(v: &Value, refs: &Object) -> Value {
     match v {
@@ -188,6 +215,7 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
     } else {
         table.get("records").as_object().unwrap().clone()
     };
+    set_fields(&mut records, &c.get("set"));
     let removed = remove_gone(&mut records, &c.get("gone"));
     let mut options = Object::of(vec![
         ("me", text("u1")),
@@ -247,6 +275,12 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
         &made,
         None,
     )?;
+    // What the change itself made is named by its ref too.
+    if let Some(ids) = answer.get("ids").as_object() {
+        for (k, x) in ids.entries() {
+            refs.set(k, x.clone());
+        }
+    }
     let want = wanted(c);
     let mut wrong = Vec::new();
     if !matches(&answer, &want.get("answer")) {
@@ -272,7 +306,12 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
     {
         let rows = all.get(name);
         let rows = rows.as_array().unwrap_or(&[]);
-        for (id, fields) in by_id.as_object().unwrap().entries() {
+        for (named, fields) in by_id.as_object().unwrap().entries() {
+            // A record an earlier change or this one made (`$made.<ref>`) is named by its ref.
+            let id = &*named.strip_prefix("$made.").map_or_else(
+                || named.to_string(),
+                |r| refs.get(r).map_or_else(|| named.to_string(), Value::to_text),
+            );
             let fine = if id == "$only" {
                 rows.len() == 1 && matches(&rows[0], fields)
             } else {

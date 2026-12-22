@@ -78,10 +78,11 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 107 cases and 36 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 127 cases and 38 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
-records must then hold, by list and id. Since T13 a case may also say:
+records must then hold, by list and id (an id may be `$made.<ref>`), and `set`: fields of the base
+records changed before the case, list by list and id by id (a null takes the field away; T23). Since T13 a case may also say:
 
 - an Undo among the `earlier` changes (`{ by, change: { undo: '$<n>' } }`), so Undo of a change that
   isn't the latest, Undo twice and Undo of an Undo are cases;

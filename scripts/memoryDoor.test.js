@@ -40,6 +40,16 @@ const wanted = (c) => ({ ...c, ...(c.keepers?.memoryDoor ?? {}) });
 
 function play(c) {
     const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
+    // `set`: fields of the table's records changed before the case (null takes the field away): list, then id.
+    for (const [list, byId] of Object.entries(c.set ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const r = records[list].find((x) => x.Id === id);
+            for (const [field, value] of Object.entries(fields)) {
+                if (value === null) delete r[field];
+                else r[field] = value;
+            }
+        }
+    }
     const removed = removeGone(records, c.gone ?? []);
     const door = memoryDoor(records, { me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
     const startSeen = door.now();
@@ -67,17 +77,20 @@ function play(c) {
     // 'same': the second the last earlier change was saved in.
     const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
     const history = (want) => want.map((e) => ('undoes' in e && e.undoes !== null ? { ...e, undoes: entry(e.undoes) } : e));
-    return { door, answer: send(resolve(c.change), seen, 'u1'), history };
+    const answer = send(resolve(c.change), seen, 'u1');
+    Object.assign(refs, answer.ids ?? {}); // what this change made too, for the fields it is checked by
+    return { door, answer, history, refs };
 }
 
-describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
+describe('DATA-64 DATA-65 DATA-66 FILE-21 ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
-        const { door, answer, history } = play(c);
+        const { door, answer, history, refs } = play(c);
         const want = wanted(c);
         expect(answer).toMatchObject(want.answer);
         for (const [list, count] of Object.entries(want.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
         for (const [list, byId] of Object.entries(want.fields ?? {})) {
-            for (const [id, fields] of Object.entries(byId)) {
+            for (const [named, fields] of Object.entries(byId)) {
+                const id = named.startsWith('$made.') ? refs[named.slice(6)] : named; // a record an earlier change or this one made
                 if (id === '$only') expect(door.records[list]).toEqual([expect.objectContaining(fields)]);
                 else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
             }
