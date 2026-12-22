@@ -267,22 +267,6 @@ button.day-mark_filled:hover {
     padding: var(--kv-space-4);
 }
 
-/* The copy that follows the pointer while a card is dragged. */
-.ghost-layer {
-    display: contents;
-}
-
-.card_ghost {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: var(--kv-layer-drag);
-    box-sizing: border-box;
-    pointer-events: none;
-    box-shadow: var(--kv-shadow-overlay);
-    cursor: grabbing;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .card {
         transition: none;

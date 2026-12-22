@@ -565,7 +565,29 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const bad = valuesOf('opacity').map(([f, v]) => `${f} opacity: ${v}`)
             .filter((d) => !/opacity: (0|1|var\(--kv-[a-z-]+\))$/.test(d) && d !== 'kvellUsualRooms.css opacity: 0.4');
         expect(bad).toEqual([]);
-        expect(valuesOf('opacity').filter(([, v]) => v === 'var(--kv-faded)').map(([f]) => f).sort()).toEqual(['kvellTeacherCard.css', 'kvellTeacherWeek.css']);
+        // --kv-faded is used once, by the shared kv-dragging (the drag and drop kit, below): no screen writes it again.
+        expect(valuesOf('opacity').filter(([, v]) => v === 'var(--kv-faded)').map(([f]) => f).sort()).toEqual(['kvellStyles.css']);
+    });
+
+    // ---- Drag and drop kit (D277, A6): one ghost, one faded source, one layer for the copy ----
+    test('SHOW-781 D277 drag and drop kit: the copy that follows the pointer, the faded source and the layer are shared (kv-drag-ghost, kv-dragging, kv-drag-layer); no screen builds its own', () => {
+        const sharedCss = strip(fs.readFileSync(SHARED, 'utf8'));
+        const rule = (name) => [...sharedCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => new RegExp(`^\\s*\\.${name}\\s*$`).test(m[1])).map((m) => m[2]).join(' ');
+        expect(rule('kv-drag-ghost')).toMatch(/position: fixed;[^}]*z-index: var\(--kv-layer-drag\);[^}]*pointer-events: none;[^}]*box-shadow: var\(--kv-shadow-overlay\) !important;/);
+        // The copy keeps the floating shadow whatever the card it was cloned from shows (a found or picked card has its own shadow, loaded later).
+        expect(rule('kv-drag-ghost')).toMatch(/cursor: grabbing !important;/);
+        expect(rule('kv-dragging')).toMatch(/opacity: var\(--kv-faded\);/);
+        expect(rule('kv-drag-layer')).toMatch(/display: contents;/);
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            // A screen draws no floating copy of its own: nothing fixed on the drag layer, and no ghost-named rule.
+            expect([path.basename(file), /--kv-layer-drag/.test(css), /\.(card_)?ghost-layer|\.card_ghost/.test(css)]).toEqual([path.basename(file), false, false]);
+        }
+        // The four screens that drag put the shared classes on what they build.
+        for (const [dir, classes] of [['kvellRoomPopup', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellUsualRooms', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellTeacherWeek', ['kv-dragging']], ['kvellTeacherCard', ['kv-dragging']]]) {
+            const code = ['js', 'html'].map((ext) => path.join(lwc, dir, `${dir}.${ext}`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            for (const c of classes) expect([dir, c, code.includes(c)]).toEqual([dir, c, true]);
+        }
     });
 
     test('SHOW-781 D277 a small quiet line is the shared kv-label: no screen rule is only the muted colour at the smallest size', () => {

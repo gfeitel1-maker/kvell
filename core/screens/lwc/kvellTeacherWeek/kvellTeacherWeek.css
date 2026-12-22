@@ -105,7 +105,6 @@
 }
 
 .seg.seg_dragging {
-    opacity: var(--kv-faded);
     cursor: grabbing;
 }
 

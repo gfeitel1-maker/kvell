@@ -1085,9 +1085,9 @@ export default class KvellRoomPopup extends LightningElement {
         if (!drag.moved) {
             drag.moved = true;
             const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
-            ghost.classList.add('card_ghost');
+            ghost.classList.add('kv-drag-ghost');
             ghost.setAttribute('aria-hidden', 'true');
-            /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
+            /** @type {HTMLElement} */ (this.root.querySelector('.kv-drag-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
         // The copy rides above the pointer, so the gap under it and the lines saying what placing does stay in view.
