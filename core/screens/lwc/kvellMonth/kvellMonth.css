@@ -1,75 +1,8 @@
 @import 'c/kvellStyles';
 
-/* D194: the month under Coverage's date, on the overlay plane, as the date field's calendar looks. */
+/* D194: the month under Coverage's date, on the overlay plane, as the date field's calendar looks (the days are kvellMonthDays). */
 .calendar {
     box-sizing: border-box;
     width: var(--kv-field-wide);
     padding: var(--kv-space-3);
-}
-
-.month-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--kv-space-2);
-    margin-bottom: var(--kv-space-2);
-}
-
-.month {
-    margin: 0;
-    font-size: var(--kv-text-md);
-    font-weight: var(--kv-weight-strong);
-}
-
-/* The month arrows: the shared link's own arrow (kv-link_back, kv-link_forward), on a 32px target. */
-.step {
-    justify-content: center;
-    width: var(--kv-day-cell);
-    height: var(--kv-day-cell);
-    font-size: var(--kv-text-lg);
-}
-
-.days {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-    font-variant-numeric: tabular-nums;
-}
-
-.days th {
-    padding: 0 0 var(--kv-space-1);
-    font-size: var(--kv-text-xs);
-    font-weight: var(--kv-weight-strong);
-    color: var(--kv-muted);
-    text-align: center;
-}
-
-.days td {
-    padding: 1px;
-    text-align: center;
-}
-
-/* A day: a plain number; today a bold blue number; the day shown shaded with a full outline (D73). */
-.day {
-    width: var(--kv-day-cell);
-    height: var(--kv-day-cell);
-    padding: 0;
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    background: none;
-    font: inherit;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion);
-}
-
-.day:hover:where(:not(.kv-selected)) {
-    background: var(--kv-grey);
-}
-
-/* The chosen day is the shared kv-selected fill and outline; only its weight is the calendar's own. */
-.day.kv-selected {
-    background-color: var(--kv-blue-50);
-    font-weight: var(--kv-weight-strong);
 }

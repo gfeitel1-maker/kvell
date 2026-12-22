@@ -1067,7 +1067,8 @@ describe('Kvell app shell, home', () => {
         expect([date().getAttribute('aria-expanded'), month()]).toEqual(['false', null]);
         date().click();
         await flush();
-        const days = month().shadowRoot;
+        // The days are the shared month of days (kvellMonthDays, A5), inside the month's dialog.
+        const days = month().shadowRoot.querySelector('c-kvell-month-days').shadowRoot;
         const today = days.querySelector('.kv-today-number');
         const chosen = days.querySelector('[aria-pressed="true"]');
         expect([date().getAttribute('aria-expanded'), days.querySelector('.month').textContent, today.dataset.value, today.getAttribute('aria-current'), today.getAttribute('aria-label'), chosen.dataset.value, days.activeElement === chosen])

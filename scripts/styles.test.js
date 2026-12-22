@@ -1246,3 +1246,34 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
         expect(found).toEqual([]);
     });
 });
+
+// Piece: the month of days (A5, D277). Added as a block of its own.
+describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no screen builds its own copy', () => {
+    const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const ONE = 'kvellMonthDays';
+    const others = sourceFiles.filter((f) => !f.includes(`${path.sep}${ONE}${path.sep}`) && !f.includes(`${path.sep}__tests__${path.sep}`));
+
+    test('only kvellMonthDays styles the month head, its arrows, the weekday table and a day of a month picker', () => {
+        const own = strip(fs.readFileSync(path.join(lwc, ONE, `${ONE}.css`), 'utf8'));
+        for (const sel of ['\\.month-head', '\\.month', '\\.step', '\\.days', '\\.days th', '\\.days td', '\\.day', '\\.day\\.kv-selected']) {
+            expect([sel, new RegExp(`(^|[\\s}])${sel}\\s*\\{`).test(own)]).toEqual([sel, true]);
+        }
+        for (const file of others.filter((f) => f.endsWith('.css') && !f.endsWith('kvellStyles.css'))) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            expect([path.basename(file), /\.month-head\b|\.days\s+t[hd]\b/.test(css)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('no template or script builds a month of days again: the weekday table, the month arrows, or the chosen-day class string', () => {
+        for (const file of others.filter((f) => /\.(html|js)$/.test(f))) {
+            const text = fs.readFileSync(file, 'utf8');
+            expect([path.basename(file), /<table class="days"|class="month-head"|day kv-focus\$\{chosen/.test(text)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('Coverage\'s date (kvellMonth) and the date field both hold the one component', () => {
+        for (const file of ['kvellMonth', 'kvellDateField']) {
+            expect([file, /<c-kvell-month-days\b/.test(fs.readFileSync(path.join(lwc, file, `${file}.html`), 'utf8'))]).toEqual([file, true]);
+        }
+    });
+});

@@ -25,7 +25,11 @@ async function type(el, text, how = 'change') {
     else box.dispatchEvent(new CustomEvent('change'));
     await flush();
 }
-const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+// The calendar's days are the shared month (kvellMonthDays, A5): its own shadow root.
+const month = (el) => $(el, 'c-kvell-month-days');
+const $d = (el, sel) => month(el).shadowRoot.querySelector(sel);
+const focused = (el) => month(el).shadowRoot.activeElement;
 
 afterEach(() => {
     clearPage();
@@ -173,7 +177,7 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(input(el).value).toBe('soon');
         input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
         await flush();
-        expect($(el, '.month').textContent).toBe('December 2026');
+        expect($d(el, '.month').textContent).toBe('December 2026');
     });
 
     test('the calendar opens on the date, marks today and the chosen day, and a click picks a day', async () => {
@@ -186,13 +190,13 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(dialog).not.toBeNull();
         expect(input(el).getAttribute('aria-expanded')).toBe('true');
         expect(dialog.getAttribute('style')).toMatch(/top: \d+px; left: \d+px;/);
-        expect($(el, '.month').textContent).toBe('December 2026');
-        expect([...el.shadowRoot.querySelectorAll('th')].map((t) => t.textContent).join('')).toBe('MTWTFSS');
-        const chosen = $(el, '.day.kv-selected');
+        expect($d(el, '.month').textContent).toBe('December 2026');
+        expect([...month(el).shadowRoot.querySelectorAll('th')].map((t) => t.textContent).join('')).toBe('MTWTFSS');
+        const chosen = $d(el, '.day.kv-selected');
         expect(chosen.dataset.value).toBe('2026-12-08');
         expect(chosen.getAttribute('aria-pressed')).toBe('true');
         expect(chosen.getAttribute('tabindex')).toBe('0');
-        const today = $(el, '.day.kv-today-number');
+        const today = $d(el, '.day.kv-today-number');
         expect(today.getAttribute('aria-current')).toBe('date');
         expect(today.getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today');
         // A click inside keeps focus where it was.
@@ -202,7 +206,7 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         // Clicking the box again while open leaves it open.
         input(el).click();
         await flush();
-        $(el, '.day[data-value="2026-12-24"]').click();
+        $d(el, '.day[data-value="2026-12-24"]').click();
         await flush();
         expect(seen).toEqual(['2026-12-24']);
         expect(input(el).value).toBe('Thu, Dec 24');
@@ -214,19 +218,19 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         const el = make({ value: '' });
         key(input(el), 'ArrowDown');
         await flush();
-        let active = el.shadowRoot.activeElement;
+        let active = focused(el);
         expect(active.dataset.value).toBe(TODAY);
         const moves = [['ArrowRight', '2026-12-08'], ['ArrowDown', '2026-12-15'], ['ArrowLeft', '2026-12-14'], ['ArrowUp', '2026-12-07'],
             ['End', '2026-12-13'], ['Home', '2026-12-07'], ['PageDown', '2027-01-07'], ['PageUp', '2026-12-07']];
         for (const [k, to] of moves) {
-            key(el.shadowRoot.activeElement, k);
+            key(focused(el), k);
             await flush();
-            active = el.shadowRoot.activeElement;
+            active = focused(el);
             expect([k, active.dataset.value]).toEqual([k, to]);
         }
         key(active, 'x');
         await flush();
-        key(el.shadowRoot.activeElement, 'Escape');
+        key(focused(el), 'Escape');
         await flush();
         expect($(el, '[role="dialog"]')).toBeNull();
         expect(el.shadowRoot.activeElement).toBe(input(el));
@@ -236,15 +240,15 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         const el = make({ value: '2026-12-08', min: '2026-12-03', max: '2027-01-10' });
         $(el, 'button.open').click();
         await flush();
-        expect($(el, '.day[data-value="2026-12-02"]').disabled).toBe(true);
-        expect($(el, '.day[data-value="2026-12-03"]').disabled).toBe(false);
-        $(el, '.step[data-by="1"]').click();
+        expect($d(el, '.day[data-value="2026-12-02"]').disabled).toBe(true);
+        expect($d(el, '.day[data-value="2026-12-03"]').disabled).toBe(false);
+        $d(el, '.step[data-by="1"]').click();
         await flush();
-        expect($(el, '.month').textContent).toBe('January 2027');
-        expect($(el, '.day[data-value="2027-01-11"]').disabled).toBe(true);
-        $(el, '.step[data-by="-1"]').click();
+        expect($d(el, '.month').textContent).toBe('January 2027');
+        expect($d(el, '.day[data-value="2027-01-11"]').disabled).toBe(true);
+        $d(el, '.step[data-by="-1"]').click();
         await flush();
-        expect($(el, '.month').textContent).toBe('December 2026');
+        expect($d(el, '.month').textContent).toBe('December 2026');
         // The button again closes it, back to the box.
         $(el, 'button.open').click();
         await flush();
@@ -265,11 +269,11 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect($(el, '[role="dialog"]')).toBeNull();
         key(input(el), 'Escape');
         await open();
-        key($(el, '.step'), 'Escape');
+        key($d(el, '.step'), 'Escape');
         await flush();
         expect($(el, '[role="dialog"]')).toBeNull();
         await open();
-        key($(el, '.step'), 'a');
+        key($d(el, '.step'), 'a');
         input(el).value = 'Dec 1';
         input(el).dispatchEvent(new CustomEvent('input'));
         await flush();
@@ -283,7 +287,7 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         await flush();
         expect($(el, '[role="dialog"]')).toBeNull();
         await open();
-        $(el, '.date').dispatchEvent(new FocusEvent('focusout', { relatedTarget: $(el, '.day') }));
+        $(el, '.date').dispatchEvent(new FocusEvent('focusout', { relatedTarget: month(el) }));
         await flush();
         expect($(el, '[role="dialog"]')).not.toBeNull();
         $(el, '.date').dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
