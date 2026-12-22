@@ -1014,6 +1014,47 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T24. Erase this person (D282, D291)
+
+- **Issue:** a center must be able to take a person's details out of Kvell (a teacher who left and asks, or a legal
+  request) while the center's own past weeks, ratios and hours still add up. Greg decided (D282, D291) that only
+  an overseer, only of someone already inactive with nothing planned from today on, may erase, after typing the
+  person's name, once and for all.
+- **Decision:** "Erase this person" is the last section of the teacher's card (TEACH-668, TEACH-669). It sends one
+  change, `{ erase, name, seen, location }` (HIST-25), all or nothing in every keeper. The person becomes "Former
+  teacher" (name, email, mobile, ID number and preferred channel gone, marked erased, DATA-67), their absences'
+  reasons, the requests they wrote and the messages to them lose their text (HIST-26), and every stored label and
+  value of the history loses the details, the entries keeping their dates and makers (HIST-27); one new line,
+  "Erased a person's details", has no name (HIST-25). Their full name in other text is replaced by whole-name
+  matches only, and not at all when another teacher of the center has the same full name or the name is one
+  word, which the warning says before the overseer goes on and the answer says after (HIST-30, TEACH-669). The
+  erasure is never undone, nor is any earlier change that would bring the details back (HIST-28); an erased
+  person can't be edited, made active, messaged, scheduled or numbered again (HIST-29). The center's last ID number
+  is left alone: a number Kvell made is never made again, one the center typed may be used again (DATA-67). A
+  Kvell file carries who was erased and opens for any admin (FILE-22). The connector refuses erasing (API-501).
+- **How each keeper erases:** `memoryDoor.js` (Windows, the preview and the tests), `core/engine/door/src/erase.rs`
+  (Cloudflare) and `KvellErase.cls` (Salesforce) answer the shared cases alike. Windows rewrites the kept rows in
+  place, turns `secure_delete` on, vacuums and empties its journal (DESK-8); Cloudflare rewrites them in the same
+  transaction and turns `secure_delete` on where the database allows (CLOUD-583); Salesforce writes past the overseer's
+  permissions only in `KvellErase`, whose way in checks the overseer first (ACCESS-53), reads history in chunks and
+  refuses plainly, erasing nothing, when one transaction cannot hold it (HIST-31).
+- **What Kvell can't reach, and says:** Kvell files, spreadsheets and pages already downloaded or printed (which bring
+  the person back when opened), messages already sent, and the copies the host keeps (Salesforce's backups,
+  Cloudflare's about 30 days, copies of the file and backups of the computer on Windows).
+- **Sizes on Salesforce (arithmetic from the limits, not measured in an org):** reads at most 10,000 history entries, rewrites
+  at most 2,000, 2,000 rows of each other kind, scans 10,000 of the kinds that can't be searched, writes at most
+  9,000 rows, in at most 100 queries, 50,000 rows, 6 MB of memory and 10 seconds of processor time; over any of them it
+  refuses with nothing erased.
+- **Known gaps:** the absence reason also appears in history values (D25): only the erased person's are removed; the
+  general question of reasons in history is open. The teacher's week screen still shows its own edit actions for an
+  erased person; the door refuses them (HIST-29). Salesforce Apex is unrun until its dry run and tests run in the org.
+- **Files:** `docs/protocol/{access,history,records,file,desktop,cloud,teachers,api}.md`, `core/door/memoryDoor.js`,
+  `core/engine/door/src/{erase,change,history,lib,undo,send,file,numbers,place,access}.rs`, `core/door/{kept,rustDoor}.js`,
+  `core/door/fields.json`, `KvellDoorCases.json`, `salesforce/…/classes/KvellErase.cls` (new) and `KvellDoor`, `KvellApi`,
+  `KvellController`, `KvellFile`, `KvellIdNumbers`, `Erased__c`, `Kvell_Admin`, `windows/store.mjs`, `cloudflare/place.js`,
+  `kvellFile`, `kvellRecords`, `kvellErasePerson` (new), `kvellTeacherCard`, `kvellSave`, `kvellPart` (all four),
+  `core/door/compare/twin.mjs`.
+
 ### T23. Every teacher has an ID number (D235, D280)
 
 - **Issue:** T3 told two teachers of one name apart by an optional employee number and a warning. Greg decided

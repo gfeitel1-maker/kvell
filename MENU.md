@@ -39,6 +39,7 @@ how it would.
 | Several admins, each signed in | Built | Not built yet | Built |
 | Locations kept to the people chosen | Built | Not built yet | Built |
 | Saving and opening a Kvell file | Built | Built | Built |
+| Erase this person (an overseer takes a former teacher's details out, T24) | Built | Built (the file is compacted) | Built (Cloudflare keeps its own copies for about 30 days) |
 | Messages to teachers by email | Built | Not built yet: copied and sent another way | Not built yet: copied and sent another way |
 | Time-off requests forwarded by email | Built | Not built yet | Not built yet |
 | Teachers email time-off requests to Kvell's address (off by default) | Built | Not built yet | Not built yet |

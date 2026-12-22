@@ -85,7 +85,7 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         expect(ask.getAttribute('aria-label')).toBe('Erase this person');
         expect($(el, '[data-part="goes"]').textContent).toBe("Erasing takes away Erin Leftwood's name, email, mobile and ID number, the reasons for their time out, what they wrote in requests and the messages to them, and their name in the history, messages and notes.");
         expect($(el, '[data-part="stays"]').textContent).toBe('Their schedule, covers and time out dates stay, so past weeks and ratios still add up, shown as "Former teacher".');
-        expect($(el, '[data-part="unreached"]').textContent).toBe("Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or the copies its host keeps for a while (backups kept by whoever runs Kvell).");
+        expect($(el, '[data-part="unreached"]').textContent).toBe("Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or Salesforce's own backups of your org, which it keeps for a while.");
         expect($(el, '[data-part="undone"]').textContent).toBe("This can't be undone.");
         expect($(el, '[data-part="hours"]').textContent).toBe('Keep whatever your center must keep for payroll first.');
         expect($(el, '[data-part="name-left"]')).toBeNull();

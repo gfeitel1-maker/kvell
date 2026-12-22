@@ -78,7 +78,7 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 134 cases and 38 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 156 cases and 38 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
 records must then hold, by list and id (an id may be `$made.<ref>`), and `set`: fields of the base
@@ -164,6 +164,30 @@ Each matches Salesforce now, with shared cases where the format can say it:
   location's history goes with it, and nothing of another's"); `core/door/kept.js` drops the kept entries
   in the same write.
 - HIST-3's same-second rule: kept as a difference, now said in HIST-3 (above, under Time).
+
+## Erasing a person's details (T24, D282, D291)
+
+One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }`, every keeper answers alike
+(cases "HIST-25 ..." to "HIST-30 ..." and the two "DATA-67" number cases, which also use `absent`: text no record, history
+entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an overseer).
+The refusal words (all ending "Nothing was erased."), the replacement of the name in other text (`takeOut`: whole
+words only, never when another teacher of the center has the same full name) and the "Former teacher" name are the
+same in `memoryDoor.js`, `core/engine/door/src/erase.rs` and `KvellErase.cls`. A Kvell file may carry `Erased__c`
+(FILE-22); a plain change never sets it (DATA-67); the connector (`KvellApi`) refuses erasing (API-501).
+
+- Differences meant to be there: Salesforce refuses an erasure whose history, other text or rows would not fit
+  one transaction's limits ("This person has too much history for Kvell to erase in one go. Nothing was erased.",
+  HIST-31); the others have no such limit. `KvellErase.cls` is the one class that writes past the overseer's own
+  permissions, and its only way in that checks the overseer is `erase`; its other (`keepErased`) only marks and
+  empties teachers a Kvell file has just made.
+- Storage: `core/door/kept.js` rewrites the entries the keeper reports as rewritten (`rewrittenEntries()` and
+  `keptRewritten()` on memoryDoor and rustDoor), then asks the place to compact (`sql.compact`): the Windows file is
+  vacuumed and its journal emptied, with `secure_delete` on (DESK-8); Cloudflare turns `secure_delete` on where its
+  database allows and cannot compact (CLOUD-583).
+- Not alike on purpose: where the Rust keeper checks a file's fields (DATA-47), it skips the details of an erased
+  person, which it throws away; Rust tests a letter or number by Rust's own `is_alphanumeric`, JavaScript's by Unicode's
+  letter and number classes, which differ for some combining marks and symbols (the twin run and the cases never reach
+  them).
 
 ## Differences found that no statement mentions (open)
 

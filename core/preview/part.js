@@ -13,6 +13,8 @@ export const PART = Object.freeze({
     emailHow: '',
     // Never shown here: only Salesforce answers that someone opens a location another way.
     otherAccess: 'Through other settings',
+    // TEACH-669: the preview keeps nothing, so there is no copy of it.
+    hostCopies: 'copies of this page kept on this computer',
     // Never shown here: the preview makes its own form links (FORM-30).
     /** @param {string} center */
     formNotOnline: (center) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`

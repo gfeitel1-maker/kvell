@@ -3,13 +3,12 @@
 import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
 import { escapeKeeps } from 'c/kvellAskFirst';
+import { PART } from 'c/kvellPart';
 
 let tokens = 0; // each erasure's own token, so only the answer to it settles it
 
 /** DATA-67: what an erased person is called everywhere (the door names them so). */
 export const FORMER = 'Former teacher';
-/** TEACH-669: what Kvell can't reach, the copies its host keeps; part-neutral, since the screens name no part (SHOW-800). */
-const HOST_COPIES = 'the copies its host keeps for a while (backups kept by whoever runs Kvell)';
 
 /**
  * HIST-25: a person's name as the door compares it: spaces squeezed, letter case ignored (memoryDoor's sameName).
@@ -159,7 +158,7 @@ export default class KvellErasePerson extends LightningElement {
     }
 
     get unreached() {
-        return `Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or ${HOST_COPIES}.`;
+        return `Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or ${PART.hostCopies}.`;
     }
 
     /** TEACH-669: the hours for payroll first, where the center works them out (Time off's Hours, LEAVE-500). */
