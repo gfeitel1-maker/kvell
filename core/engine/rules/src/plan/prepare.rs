@@ -104,10 +104,6 @@ fn prepare_program_days(
     records: &CenterRecords,
     order: &dyn TextOrder,
 ) -> Answer<()> {
-    #[cfg(test)]
-    if super::before_step_5b::old_readings() {
-        return super::before_step_5b::prepare_program_days(ctx, &records.data, order);
-    }
     let programs = records.programs.as_ref().map_err(Clone::clone)?;
     for p in &programs.problems {
         ctx.problems.push(p.clone());
@@ -698,13 +694,6 @@ fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
 
 /// R2a: special days close the whole day, or open late or close early, for the center or chosen rooms; R24: they narrow each room's own hours.
 fn apply_special_days(ctx: &mut Ctx, center: &Center) -> Answer<()> {
-    #[cfg(test)]
-    if super::before_step_5b::old_readings() {
-        return super::before_step_5b::apply_special_days(
-            ctx,
-            &center.rec.get("specialDays").or_else(list(vec![])),
-        );
-    }
     let all = center.special_days.as_ref().map_err(Clone::clone)?;
     // R23: a repeat-until that can't be used is shown on the special day's own date; it repeats nothing.
     for d in all {
@@ -918,4 +907,186 @@ pub(crate) fn program_span(ctx: &Ctx) -> Value {
         ctx.running.iter().map(|e| e.open).min().unwrap_or(0),
         ctx.running.iter().map(|e| e.close).max().unwrap_or(0),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json::{decode, parse};
+    use crate::order::PlainOrder;
+
+    fn val(json: &str) -> Value {
+        decode(&parse(json).unwrap())
+    }
+
+    /// R24: a room's own hours; what it leaves out falls back on the center's when that is set (truthy), else
+    /// on midnight or the day's end. The fall-back doesn't take the center's opening as `prepare` defaults it
+    /// (a missing or null one only), so a center whose opening is "" or 0 still gives its rooms midnight.
+    #[test]
+    fn a_rooms_own_hours_fall_back_on_what_the_center_sets() {
+        let hours = |center: &str, room: &str| {
+            let center = Center::read(&val(center));
+            own_hours(&center, &val(room))
+        };
+        assert_eq!(hours("{}", r#"{ "id": "r" }"#), None);
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "", "closeTime": null }"#),
+            None
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "09:00" }"#),
+            Some(Ok((540, 1440)))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "closeTime": "12:00" }"#),
+            Some(Ok((0, 720)))
+        );
+        let seven = r#"{ "openTime": "07:00", "closeTime": "18:00" }"#;
+        assert_eq!(
+            hours(seven, r#"{ "openTime": "09:00" }"#),
+            Some(Ok((540, 1080)))
+        );
+        assert_eq!(
+            hours(seven, r#"{ "closeTime": "12:00" }"#),
+            Some(Ok((420, 720)))
+        );
+        assert_eq!(
+            hours(seven, r#"{ "openTime": "08:00", "closeTime": "16:00" }"#),
+            Some(Ok((480, 960)))
+        );
+        for set in [r#""""#, "0", "false"] {
+            let center = format!(r#"{{ "openTime": {set}, "closeTime": {set} }}"#);
+            assert_eq!(
+                hours(&center, r#"{ "closeTime": "12:00" }"#),
+                Some(Ok((0, 720))),
+                "{set}"
+            );
+            assert_eq!(
+                hours(&center, r#"{ "openTime": "09:00" }"#),
+                Some(Ok((540, 1440))),
+                "{set}"
+            );
+        }
+        // A center time that is set but no time gives the room's missing hour no time.
+        assert_eq!(
+            hours(r#"{ "openTime": "0" }"#, r#"{ "closeTime": "12:00" }"#),
+            Some(Err("notATime"))
+        );
+        // The room's own times are checked as a pair.
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "x", "closeTime": "12:00" }"#),
+            Some(Err("notATime"))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "09:03" }"#),
+            Some(Err("notOnFiveMinutes"))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "12:00", "closeTime": "09:00" }"#),
+            Some(Err("endNotAfterStart"))
+        );
+    }
+
+    /// R11, R25, R47: why a special day's hours can't be used, if they can't: nothing to change, a time that
+    /// isn't one (the other, when missing or null, being midnight or the day's end), hours outside the usual
+    /// span (the center's, or the rooms named), a day that ends not after its start.
+    #[test]
+    fn a_special_days_hours_are_refused_for_their_reason() {
+        let data = val(
+            r#"{ "center": { "openTime": "07:00", "closeTime": "18:00" },
+                 "rooms": [{ "id": "r1", "openTime": "08:00", "closeTime": "16:00", "childCount": 0 },
+                           { "id": "r2", "active": false, "childCount": 0 }] }"#,
+        );
+        let ctx = prepare(&data, &"2026-01-05".into(), &PlainOrder).unwrap();
+        let refused = |fields: &str| {
+            let comma = if fields.is_empty() { "" } else { ", " };
+            let day = SpecialDay::read(&val(&format!(r#"{{ "id": "s"{comma}{fields} }}"#)));
+            special_times_refused(&day, &ctx).unwrap()
+        };
+        assert_eq!(refused(""), Some("nothingToChange"));
+        assert_eq!(
+            refused(r#""openTime": null, "closeTime": """#),
+            Some("nothingToChange")
+        );
+        // The usual span is the center's 07:00 to 18:00: the edges are allowed, past them widens.
+        assert_eq!(refused(r#""openTime": "07:00""#), None);
+        assert_eq!(refused(r#""openTime": "06:55""#), Some("widensHours"));
+        assert_eq!(refused(r#""closeTime": "18:00""#), None);
+        assert_eq!(refused(r#""closeTime": "18:05""#), Some("widensHours"));
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "17:00""#),
+            None
+        );
+        assert_eq!(
+            refused(r#""openTime": "06:00", "closeTime": "17:00""#),
+            Some("widensHours")
+        );
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "19:00""#),
+            Some("widensHours")
+        );
+        // Starting or ending where the day does (or after) leaves no day.
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "09:00""#),
+            Some("endNotAfterStart")
+        );
+        assert_eq!(
+            refused(r#""openTime": "10:00", "closeTime": "09:00""#),
+            Some("endNotAfterStart")
+        );
+        assert_eq!(refused(r#""openTime": "18:00""#), Some("endNotAfterStart"));
+        assert_eq!(refused(r#""closeTime": "07:00""#), Some("endNotAfterStart"));
+        // Times that are none, alone or as the other of a pair.
+        assert_eq!(refused(r#""openTime": "09:03""#), Some("notOnFiveMinutes"));
+        assert_eq!(refused(r#""openTime": "x""#), Some("notATime"));
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "x""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": 0, "closeTime": "12:00""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": "", "closeTime": "12:00""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": "12:00", "closeTime": """#),
+            Some("notATime")
+        );
+        assert_eq!(refused(r#""openTime": null, "closeTime": "12:00""#), None);
+        assert_eq!(refused(r#""openTime": "12:00", "closeTime": null"#), None);
+        assert_eq!(
+            refused(r#""openTime": "12:00", "closeTime": "09:03""#),
+            Some("notOnFiveMinutes")
+        );
+        // A day for a room is judged against that room's own usual hours (08:00 to 16:00); one for a room
+        // that isn't active, or none named, against the center's.
+        assert_eq!(refused(r#""roomIds": ["r1"], "openTime": "08:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r1"], "openTime": "07:55""#),
+            Some("widensHours")
+        );
+        assert_eq!(refused(r#""roomIds": ["r1"], "closeTime": "16:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r1"], "closeTime": "16:05""#),
+            Some("widensHours")
+        );
+        assert_eq!(refused(r#""roomIds": ["r2"], "openTime": "07:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r2"], "openTime": "06:55""#),
+            Some("widensHours")
+        );
+        assert_eq!(
+            refused(r#""roomIds": [], "closeTime": "18:05""#),
+            Some("widensHours")
+        );
+        // The rooms are a list, or the question is a TypeError.
+        let day = SpecialDay::read(&val(r#"{ "id": "s", "roomIds": 5, "openTime": "09:00" }"#));
+        assert_eq!(
+            special_times_refused(&day, &ctx).map_err(|e| e.name),
+            Err("TypeError")
+        );
+    }
 }
