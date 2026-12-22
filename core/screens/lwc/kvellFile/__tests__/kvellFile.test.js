@@ -171,7 +171,7 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a name of 81 characters', (f) => (f.records.teachers[0].name = 'N'.repeat(81))],
         ['a note of 256 characters', (f) => (f.records.overrides[0].note = 'N'.repeat(256))],
         ['a mobile number of 41 characters', (f) => (f.records.teachers[0].mobile = '5'.repeat(41))],
-        ['an employee number of 41 characters (DATA-57)', (f) => (f.records.teachers[0].employeeNumber = '7'.repeat(41))],
+        ['an ID number of 41 characters (DATA-63)', (f) => (f.records.teachers[0].employeeNumber = '7'.repeat(41))],
         ['children per teacher of 4 digits', (f) => (f.records.ageGroups[0].childrenPerTeacher = 1000)],
         ['a part of a number', (f) => (f.records.programs[0].staffNeeded = 1.5)],
         ['a message channel a message can\'t have', (f) => (f.records.messages[0].channel = 'outlook')],
@@ -497,6 +497,49 @@ describe('SETUP-500 hours for payroll in a Kvell file', () => {
         const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
         clean(answer.report);
         expect(door.records.centers[0]).toMatchObject({ Hours_For_Payroll__c: true, Pay_Period__c: 'Every two weeks', Pay_Period_From__c: '2026-11-30', Breaks_In_Totals__c: true });
+    });
+});
+
+describe('FILE-21 DATA-63 D235 D280 the ID numbers in a Kvell file', () => {
+    /** A center whose first teacher holds a typed number and whose last number made is 12. */
+    function numbered() {
+        const data = everything();
+        data.teachers = data.teachers.map((t, i) => (i === 0 ? { ...t, employeeNumber: 'P-7' } : i === 1 ? { ...t, employeeNumber: '12' } : t));
+        data.center = { ...data.center, lastIdNumber: 12 };
+        return data;
+    }
+
+    test('FILE-21 every teacher\'s ID number and the center\'s last go in the file and open as they were', async () => {
+        const { file } = await saved(numbered());
+        expect(file.records.center.lastIdNumber).toBe(12);
+        expect(file.records.teachers.slice(0, 2).map((t) => t.employeeNumber)).toEqual(['P-7', '12']);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.records.centers[0].Last_Id_Number__c).toBeGreaterThanOrEqual(12);
+        expect(door.records.teachers.slice(0, 2).map((t) => t.Employee_Number__c)).toEqual(['P-7', '12']);
+    });
+
+    test('FILE-21 a file saved before ID numbers opens, its teachers numbered by the keeper and not reported as different', async () => {
+        const { file } = await saved(numbered());
+        delete file.records.center.lastIdNumber;
+        for (const t of file.records.teachers) delete t.employeeNumber;
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const numbers = door.records.teachers.map((t) => t.Employee_Number__c);
+        expect(numbers.every((n) => /^\d+$/.test(n))).toBe(true);
+        expect(new Set(numbers).size).toBe(numbers.length);
+    });
+
+    test('FILE-21 DATA-65 a teacher whose number another teacher here holds is given a new one, and the open says so by name', async () => {
+        const { file } = await saved(numbered());
+        const door = doorOf(numbered());
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'Moved Example', from: door.records.centers[0].Id });
+        const first = file.records.teachers[0];
+        const now = door.records.teachers.find((t) => t.Center__c !== door.records.centers[0].Id && t.Name === first.name);
+        expect(now.Employee_Number__c).not.toBe('P-7');
+        expect(answer.report.problems).toContain(`${first.name}'s ID number P-7 is already held here, so ${first.name} has ID number ${now.Employee_Number__c}.`);
     });
 });
 

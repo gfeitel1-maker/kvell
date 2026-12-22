@@ -120,6 +120,8 @@ export function toCenterData(raw = {}) {
             payPeriod: /** @type {PayPeriod} */ (own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly'),
             payPeriodFrom: center.Pay_Period_From__c ?? null,
             breaksInTotals: Boolean(center.Breaks_In_Totals__c),
+            // DATA-63 (D235, D280): the last ID number Kvell made at this location; none until it makes one.
+            lastIdNumber: center.Last_Id_Number__c ?? null,
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -180,7 +182,7 @@ export function toCenterData(raw = {}) {
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
             mobile: t.Mobile__c,
-            // D230: the center's own employee or payroll number, for the hours export.
+            // D235, D280: the teacher's ID number (the field keeps D230's name).
             employeeNumber: t.Employee_Number__c,
             preferredChannel: channelKey(t.Preferred_Channel__c) ?? null
         })),
@@ -492,6 +494,7 @@ const FIELDS = {
         payPeriod: ['Pay_Period__c', (v) => own(PAY_PERIOD_NAMES, v) ?? v],
         payPeriodFrom: ['Pay_Period_From__c'],
         breaksInTotals: ['Breaks_In_Totals__c', (v) => Boolean(v)],
+        lastIdNumber: ['Last_Id_Number__c', (v) => v ?? null],
         cycleWeeks: ['Cycle_Weeks__c'],
         noticeHours: ['Notice_Needed__c', (v) => v ?? null], formWords: ['Form_Words__c', (v) => v || null], noteRoomOut: ['Note_Room_Out__c', (v) => Boolean(v)],
         centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],

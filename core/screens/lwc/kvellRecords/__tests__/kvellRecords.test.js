@@ -69,6 +69,7 @@ describe('Salesforce records to rules input', () => {
             payPeriod: 'weekly',
             payPeriodFrom: null,
             breaksInTotals: false,
+            lastIdNumber: null,
             cycleWeeks: 1,
             noticeHours: null,
             formWords: null,
@@ -393,11 +394,17 @@ describe('DATA-44 a teacher\'s Inactive From', () => {
     });
 });
 
-describe('DATA-57 a teacher\'s employee number', () => {
-    test('DATA-57 read as employeeNumber and written back as Employee_Number__c, cleared with null (D230)', () => {
+describe('DATA-63 a teacher\'s ID number', () => {
+    test('DATA-63 read as employeeNumber and written back as Employee_Number__c, cleared with null (D235, D280)', () => {
         const data = toCenterData({ teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, Employee_Number__c: '1042' }, { Id: 't2', Name: 'Ben Sample', Active__c: true }] });
         expect(data.teachers.map((t) => t.employeeNumber)).toEqual(['1042', undefined]);
         expect(toRecordFields('teacher', { id: 't1', employeeNumber: '1042' }).fields).toEqual({ Id: 't1', Employee_Number__c: '1042' });
         expect(toRecordFields('teacher', { id: 't1', employeeNumber: null }).fields).toEqual({ Id: 't1', Employee_Number__c: null });
+    });
+
+    test('DATA-63 a location\'s last ID number is read as lastIdNumber (none when blank) and written back as Last_Id_Number__c', () => {
+        const read = (c) => toCenterData({ centers: [{ Id: 'c1', Name: 'Birch Test Center', Time_Zone__c: 'America/New_York', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', ...c }] }).center.lastIdNumber;
+        expect([read({ Last_Id_Number__c: 12 }), read({})]).toEqual([12, null]);
+        expect(toRecordFields('center', { lastIdNumber: 12 }).fields).toMatchObject({ Last_Id_Number__c: 12 });
     });
 });

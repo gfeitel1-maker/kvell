@@ -144,7 +144,7 @@ export const FIELD_LIMITS = (() => {
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
             noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO, formOff: YES_NO,
-            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO
+            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO, lastIdNumber: whole(18)
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -830,6 +830,14 @@ const same = (key, a, b) => (isBlank(a) && isBlank(b)) || a === b || (key === 's
 const differs = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].some((k) => !KEPT_IN_FILE.has(k) && !same(k, a[k] === false ? null : a[k], b[k] === false ? null : b[k]));
 
 /**
+ * A teacher without its ID number (the door makes one for a teacher whose file has none, and a new one where the file's is held here; FILE-21), any other record as it is.
+ * @param {ListDef} def
+ * @param {Fields} record
+ * @returns {Fields}
+ */
+const sansNumber = (def, record) => (def.list === 'teachers' ? without(record, ['employeeNumber']) : record);
+
+/**
  * What the file says against what is there: { counts: { rooms: 30, … }, problems: ['…'] }, no problems when everything arrived.
  * @param {KvellFile} file
  * @param {Lists} lists
@@ -841,7 +849,8 @@ export function compared(file, lists, ids, name) {
     const data = held(lists);
     const problems = [];
     const center = word('center', /** @type {Fields} */ (file.records.words ?? {}));
-    if (differs({ ...file.records.center, name }, data.center)) problems.push(`The ${center}'s details aren't the same.`);
+    // FILE-21: the center's last ID number is the keeper's own bookkeeping (opening makes it grow), never a difference.
+    if (differs(without({ ...file.records.center, name }, ['lastIdNumber']), without(data.center, ['lastIdNumber']))) problems.push(`The ${center}'s details aren't the same.`);
     // A file's words are blank or words, each as text, as readFile checks (the cast).
     if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push(`The ${center}'s words aren't the same.`);
     /** @type {Record<string, number>} */
@@ -854,8 +863,17 @@ export function compared(file, lists, ids, name) {
             there.delete(ids[r.ref]);
             if (!found) problems.push(`${calledIn(def, r, file)} didn't arrive.`);
             // A reference is a ref, as readFile checks; a day's rooms are looked up as text, as indexing reads anything (the casts).
-            else if (differs(translated(def, r, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref), without(found, ['id']))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
-            else counts[def.list]++;
+            else if (differs(sansNumber(def, translated(def, r, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref)), sansNumber(def, without(found, ['id'])))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
+            else {
+                counts[def.list]++;
+                // FILE-21: a number the file held that is not the one the teacher has now (another teacher here held it) is said by name; one the file lacked is not a difference.
+                const wasNumber = def.list === 'teachers' ? String(r['employeeNumber'] ?? '').trim() : '';
+                const nowNumber = String(found['employeeNumber'] ?? '').trim();
+                if (wasNumber && wasNumber !== nowNumber) {
+                    const who = String(r.name ?? '').trim();
+                    problems.push(`${who}'s ID number ${wasNumber} is already held here, so ${who} has ID number ${nowNumber}.`);
+                }
+            }
         }
         if (there.size) problems.push(`${there.size} more ${there.size === 1 ? 'record is' : 'records are'} there than in the file (${def.list}).`);
     }
