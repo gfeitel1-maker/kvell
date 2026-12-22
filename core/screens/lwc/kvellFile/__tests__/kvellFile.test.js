@@ -553,6 +553,61 @@ describe('FILE-21 DATA-63 D235 D280 the ID numbers in a Kvell file', () => {
     });
 });
 
+describe('FILE-22 DATA-67 an erased person in a Kvell file', () => {
+    /** A center with two inactive teachers, each erased, and one still here. */
+    async function withErased() {
+        const data = everything();
+        data.teachers.push(
+            { id: 't-x', name: 'Xia Fernwood', role: 'assistant', active: false, email: 'xia.fernwood@example.invalid', mobile: '555-0191', employeeNumber: '7001' },
+            { id: 't-y', name: 'Yan Larkspur', role: 'assistant', active: false, email: 'yan.larkspur@example.invalid', mobile: '555-0192', employeeNumber: '7002' }
+        );
+        const door = doorOf(data);
+        const location = door.records.centers[0].Id;
+        for (const name of ['Xia Fernwood', 'Yan Larkspur']) {
+            const t = door.records.teachers.find((x) => x.Name === name);
+            const answer = door.apply({ erase: t.Id, name, location, seen: door.now() });
+            expect(answer.ok).toBe(true);
+        }
+        return { door, location, file: await saveFile(adapterOf(door), location, AT) };
+    }
+
+    test('FILE-22 an erased person goes in the file as "Former teacher", marked erased, with nothing else of them; two stay two', async () => {
+        const { file } = await withErased();
+        const former = file.records.teachers.filter((t) => t.erased);
+        expect(former.map((t) => t.name)).toEqual(['Former teacher', 'Former teacher']);
+        expect(former.map((t) => t.ref).length).toBe(2);
+        expect(new Set(former.map((t) => t.ref)).size).toBe(2);
+        const text = JSON.stringify(file).toLowerCase();
+        for (const s of ['xia', 'fernwood', 'yan', 'larkspur', '555-0191', '555-0192', '7001', '7002']) expect(text).not.toContain(s);
+        expect(file.records.teachers.filter((t) => !t.erased).every((t) => t.erased === false)).toBe(true);
+    });
+
+    test('FILE-22 DATA-67 a file holding erased people opens for any admin, who need not be an overseer: they come in erased, with no number', async () => {
+        const { file } = await withErased();
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' }, overseers: [] });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const gone = door.records.teachers.filter((t) => t.Erased__c);
+        expect(gone.map((t) => t.Name)).toEqual(['Former teacher', 'Former teacher']);
+        expect(gone.every((t) => !t.Employee_Number__c && t.Active__c === false && !t.Email__c && !t.Mobile__c)).toBe(true);
+        expect(door.records.teachers.filter((t) => !t.Erased__c).every((t) => t.Erased__c === undefined || t.Erased__c === false)).toBe(true);
+        expect(door.records.teachers.filter((t) => !t.Erased__c).every((t) => t.Employee_Number__c)).toBe(true);
+    });
+
+    test('FILE-22 a file saved before an erasure holds the person as they were, and opening it brings them back', async () => {
+        const data = everything();
+        data.teachers.push({ id: 't-x', name: 'Xia Fernwood', role: 'assistant', active: false, email: 'xia.fernwood@example.invalid', employeeNumber: '7001' });
+        const { door, location, file: older } = await saved(data);
+        const t = door.records.teachers.find((x) => x.Name === 'Xia Fernwood');
+        expect(door.apply({ erase: t.Id, name: 'Xia Fernwood', location, seen: door.now() }).ok).toBe(true);
+        const other = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        await openFile(adapterOf(other), readFile(JSON.stringify(older)), { name: 'Back Example' });
+        const back = other.records.teachers.find((x) => x.Name === 'Xia Fernwood');
+        expect(back.Email__c).toBe('xia.fernwood@example.invalid');
+        expect(back.Erased__c).toBeFalsy();
+    });
+});
+
 describe('opening a Kvell file', () => {
     test('FILE-5 FILE-6 a file opens in an empty Kvell with everything it holds, and the check says so', async () => {
         const { file } = await saved();

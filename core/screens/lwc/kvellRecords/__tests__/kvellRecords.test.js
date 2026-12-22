@@ -84,7 +84,7 @@ describe('Salesforce records to rules input', () => {
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
-        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, inactiveFrom: null, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
+        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, inactiveFrom: null, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null, erased: false });
         expect(data.teachers[1].qualifiedLead).toBe(false);
         expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', reason: 'Sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });

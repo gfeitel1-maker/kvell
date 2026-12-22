@@ -184,7 +184,9 @@ export function toCenterData(raw = {}) {
             mobile: t.Mobile__c,
             // D235, D280: the teacher's ID number (the field keeps D230's name).
             employeeNumber: t.Employee_Number__c,
-            preferredChannel: channelKey(t.Preferred_Channel__c) ?? null
+            preferredChannel: channelKey(t.Preferred_Channel__c) ?? null,
+            // DATA-67: their details were erased (they are "Former teacher", with no details).
+            erased: Boolean(t.Erased__c)
         })),
         usualBlocks: list('usualBlocks').map((b) => ({
             id: b.Id,
@@ -509,7 +511,9 @@ const FIELDS = {
     },
     teacher: {
         name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
-        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], employeeNumber: ['Employee_Number__c'], preferredChannel: ['Preferred_Channel__c', channelName]
+        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], employeeNumber: ['Employee_Number__c'], preferredChannel: ['Preferred_Channel__c', channelName],
+        // FILE-22: only a file's records carry this; the keeper refuses it in any other change (DATA-67).
+        erased: ['Erased__c']
     },
     usualBlock: {
         teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => own(KIND_NAMES, k) ?? k], roomId: ['Room__c'],
