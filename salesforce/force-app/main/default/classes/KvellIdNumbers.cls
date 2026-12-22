@@ -59,6 +59,7 @@ public with sharing class KvellIdNumbers {
     private static Decimal last = 0; // the center's last
     private static Id seriesId;
     private static Map<String, List<Holder>> taken = new Map<String, List<Holder>>(); // lower-cased number -> who holds it
+    private static List<Kvell_Teacher__c> unnumbered = new List<Kvell_Teacher__c>(); // teachers with no number when the lock was had, oldest first
     private static Map<Id, Stamp> stamps = new Map<Id, Stamp>(); // teachers numbered by this change -> how they were saved before
 
     /** A change begins: nothing read for an earlier one (or one rolled back) is kept. */
@@ -68,6 +69,7 @@ public with sharing class KvellIdNumbers {
         last = 0;
         seriesId = null;
         taken = new Map<String, List<Holder>>();
+        unnumbered = new List<Kvell_Teacher__c>();
         stamps = new Map<Id, Stamp>();
     }
 
@@ -172,17 +174,21 @@ public with sharing class KvellIdNumbers {
     /**
      * DATA-66: every teacher of the center with no number, oldest first, given the next number as DATA-64
      * makes it, before anything else in the change is saved; how many. The last is saved at the end of
-     * the change (flush). Asks first without locking, so a change that numbers nobody locks nothing; then locks and
-     * asks again, so teachers another change just numbered are left. Teachers past the limit wait for the next change.
+     * the change (flush). Asks first without locking, so a change that numbers nobody locks nothing and costs one query; then goes by
+     * what was read with the lock held (`load`), so teachers another change just numbered are left. A change that has
+     * the lock already asks nothing more. Teachers past the limit wait for the next change.
      */
     public static Integer numberLegacy() {
-        if (new Everywhere().waiting().isEmpty()) return 0;
+        if (!loaded && !new Everywhere().anyWaiting()) return 0;
         load();
-        List<Kvell_Teacher__c> waiting = new Everywhere().waiting();
         List<Kvell_Teacher__c> numbered = new List<Kvell_Teacher__c>();
-        for (Kvell_Teacher__c t : waiting) {
-            String idNumber = make(null);
-            if (idNumber == null) break;
+        List<Kvell_Teacher__c> later = new List<Kvell_Teacher__c>();
+        for (Kvell_Teacher__c t : unnumbered) {
+            String idNumber = numbered.size() < mostNumbered ? make(null) : null;
+            if (idNumber == null) {
+                later.add(t);
+                continue;
+            }
             Stamp was = new Stamp();
             was.savedAt = t.LastModifiedDate;
             was.savedBy = t.LastModifiedById;
@@ -191,6 +197,7 @@ public with sharing class KvellIdNumbers {
             hold(t.Id, t.Name == null ? '(no name)' : t.Name.trim(), idNumber);
             numbered.add(new Kvell_Teacher__c(Id = t.Id, Employee_Number__c = idNumber));
         }
+        unnumbered = later;
         new Everywhere().save(numbered);
         return numbered.size();
     }
@@ -226,8 +233,10 @@ public with sharing class KvellIdNumbers {
             seriesId = rows[0].Id;
             last = lastOf(rows[0].Last__c);
             for (Kvell_Teacher__c t : [
-                SELECT Id, Name, Employee_Number__c FROM Kvell_Teacher__c WHERE Employee_Number__c != null WITH SYSTEM_MODE ORDER BY CreatedDate, Id
+                SELECT Id, Name, Employee_Number__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Teacher__c WITH SYSTEM_MODE ORDER BY CreatedDate, Id
             ]) {
+                if (t.Employee_Number__c == null) unnumbered.add(t);
                 String idNumber = tidy(t.Employee_Number__c);
                 if (idNumber != null) hold(t.Id, String.isBlank(t.Name) ? '(no name)' : t.Name.trim(), idNumber);
             }
@@ -248,11 +257,8 @@ public with sharing class KvellIdNumbers {
             return rows.isEmpty() ? 0 : lastOf(rows[0].Last__c);
         }
 
-        List<Kvell_Teacher__c> waiting() {
-            return [
-                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Teacher__c WHERE Employee_Number__c = null
-                WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :mostNumbered
-            ];
+        Boolean anyWaiting() {
+            return ![SELECT Id FROM Kvell_Teacher__c WHERE Employee_Number__c = null WITH SYSTEM_MODE LIMIT 1].isEmpty();
         }
 
         Integer left() {

@@ -1049,6 +1049,10 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   `core/door/memoryDoor.js`, `core/engine/door/src/numbers.rs` (new) and `change.rs`, `file.rs`, `undo.rs`,
   `salesforce/…/classes/KvellIdNumbers.cls` (new) and `KvellDoor.cls`, the ID number field and `Kvell_Id_Series__c` (new object), `Kvell_Admin`,
   `kvellFile`, `kvellTeacherCard`, `kvellHours`, `kvellPayrollHours`, `core/door/compare/twin.mjs`.
+- **The first Salesforce dry run** (9bb0b40d): everything compiled, and 7 of 413 Apex tests ran past the 100 queries
+  Salesforce allows in one go. Those tests make many changes in one go, where a real save is one change; looking for
+  teachers with no number cost each change up to four queries. It now costs one when every teacher has a number, and
+  three (ask, lock, read) when one hasn't, held by a test; the long tests got their own count of queries.
 - **Remaining risks:** the Salesforce code is unrun until its dry run and tests run in the org.
 
 ### T22. The audit's step 7: a request's room-out check reads the prepared day; the old readings go

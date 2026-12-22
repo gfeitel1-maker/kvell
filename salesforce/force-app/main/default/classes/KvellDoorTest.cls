@@ -549,9 +549,14 @@ private class KvellDoorTest {
         User dana = admin('Dana');
         Kvell_Teacher__c ana = teacher('Ana Example');
         Kvell_Room__c toddlers = room('Toddlers 1');
-        for (String bad : new List<String>{ '9am', '9:00', '24:00', '25:00', '09:75', '09:60', '09:30:15.000Z' }) {
+        KvellIdNumbers.numberWaiting(); // as in a center at work: a refused change numbers nobody, so each would look again
+        List<String> notTimes = new List<String>{ '9am', '9:00', '24:00', '25:00', '09:75', '09:60', '09:30:15.000Z' };
+        for (String bad : notTimes) {
             Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
                 coverRefusal(dana, ana.Id, toddlers.Id, '2026-12-07', bad, '10:30'), 'as a start: ' + bad);
+        }
+        Test.startTest(); // its own count of queries
+        for (String bad : notTimes) {
             Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
                 coverRefusal(dana, ana.Id, toddlers.Id, '2026-12-07', '08:00', bad), 'as an end: ' + bad);
         }
@@ -1394,6 +1399,20 @@ private class KvellDoorTest {
         Assert.areEqual(1, KvellIdNumbers.numberWaiting(), 'one is still waiting: run it again');
         Assert.areEqual(0, KvellIdNumbers.numberWaiting());
         Assert.areEqual(5L, lastMade());
+    }
+
+    // DATA-66: what looking for teachers with no number costs a change, of the 100 queries Salesforce allows it
+    @IsTest
+    static void numberingCostsAChangeOneQueryWhenEveryTeacherHasOneAndFewWhenOneHasNot() {
+        teacher('Ana Example');
+        KvellIdNumbers.reset();
+        Integer before = Limits.getQueries();
+        Assert.isTrue(KvellIdNumbers.numberLegacy() > 0);
+        Assert.isTrue(Limits.getQueries() - before <= 3, 'asked, locked, read: ' + (Limits.getQueries() - before));
+        KvellIdNumbers.reset();
+        before = Limits.getQueries();
+        Assert.areEqual(0, KvellIdNumbers.numberLegacy());
+        Assert.areEqual(1, Limits.getQueries() - before);
     }
 
     // DATA-64, M1: numbering teachers who had none is not a change an admin's read could see
