@@ -7,7 +7,7 @@ use crate::dates::{
     Time, add_days, check_time_pair, day_number, is_date, to_minutes, whole_between, whole_number,
 };
 use crate::order::TextOrder;
-use crate::plan::usual_room_blocks;
+use crate::plan::{CenterRecords, usual_room_blocks};
 use crate::records::{items, special_days_on, why_closed};
 use crate::value::{KeySet, Value, list, number, record};
 
@@ -127,8 +127,9 @@ pub fn request_checks(
         let asked = span(&request.get("start"), &request.get("end")).unwrap_or((0, 1440));
         let mut rooms = KeySet::new();
         let absences = data.get("absences").or_else(list(vec![]));
+        let records = CenterRecords::read(data)?;
         for d in &open {
-            let blocks = usual_room_blocks(data, d, order)?;
+            let blocks = usual_room_blocks(&records, d, order)?;
             let blocks = items(&blocks)?;
             // The other teachers' absences that day, as spans.
             let away = |who: &Value| -> Vec<(i32, i32)> {

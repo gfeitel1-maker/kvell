@@ -6,7 +6,7 @@ use super::*;
 /// The room a teacher's usual plan puts them in for longest today (R2a: each room's hours left).
 pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
     let teacher = &ctx.teachers[t];
-    if ctx.closed || !teacher.active {
+    if ctx.closed || !ctx.active[t] {
         return Ok(Value::Null);
     }
     let mut minutes: KeyMap<f64> = KeyMap::new();
@@ -45,8 +45,12 @@ pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
 }
 
 /// The usual room blocks that apply on a date, as { teacherId, roomId, start, end }.
-pub fn usual_room_blocks(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
-    let ctx = prepare(data, date, order)?;
+pub fn usual_room_blocks(
+    records: &CenterRecords,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let ctx = prepare_day(records, date, order)?;
     if ctx.closed {
         return Ok(list(vec![]));
     }
@@ -85,8 +89,8 @@ pub fn usual_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
         return Ok(Value::Null);
     }
     let mut scheduled = Vec::new();
-    for t in &ctx.teachers {
-        if !t.active {
+    for (t, active) in ctx.teachers.iter().zip(&ctx.active) {
+        if !active {
             continue;
         }
         let blocks = applying_blocks(&ctx, &t.id);
@@ -108,7 +112,7 @@ pub fn usual_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
 pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>> {
     let mut slots = vec![Whereabouts::of(WhereKind::None); SLOTS];
     let teacher_id = ctx.teachers[t].id.clone();
-    let active = ctx.teachers[t].active;
+    let active = ctx.active[t];
     let mut covers: Vec<usize> = (0..ctx.covers.len())
         .filter(|&c| ctx.covers[c].teacher_id.same(&teacher_id))
         .collect();
