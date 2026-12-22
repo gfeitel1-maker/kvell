@@ -122,12 +122,6 @@
     text-align: left;
 }
 
-/* A count is a card that opens its screen, lifting when pointed at (D189). */
-.tile_count {
-    cursor: pointer;
-    transition: box-shadow var(--kv-motion);
-}
-
 /* The big number is the shared kv-figure (plain ink; deep blue only on Coverage's when rooms are short, D285). */
 
 .what {

@@ -64,17 +64,11 @@
     transition: background-color var(--kv-motion);
 }
 
-.day:hover {
+.day:hover:where(:not(.kv-selected)) {
     background: var(--kv-grey);
 }
 
-.day.is-today {
-    font-weight: var(--kv-weight-strong);
-    color: var(--kv-blue);
-}
-
-.day.chosen {
-    background: var(--kv-blue-50);
-    box-shadow: var(--kv-ring-chosen);
+/* The chosen day is the shared kv-selected fill and outline; only its weight is the calendar's own. */
+.day.kv-selected {
     font-weight: var(--kv-weight-strong);
 }

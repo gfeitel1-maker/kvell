@@ -709,8 +709,8 @@ export default class KvellSchoolYear extends LightningElement {
                     label,
                     tabIndex: d === stop ? '0' : '-1',
                     className: open
-                        ? `day kv-focus${centerOpen ? '' : ' day_off'}${mark ? ` day_${mark}` : ''}${placed.length ? ' day_program' : ''}${isToday ? ' day_today' : ''}${d === this.chosen ? ' kv-selected' : ''}`
-                        : `day day_off${isToday ? ' day_today' : ''}`,
+                        ? `day kv-focus${centerOpen ? '' : ' day_off'}${mark ? ` day_${mark}` : ''}${placed.length ? ' day_program' : ''}${isToday ? ' kv-today-number' : ''}${d === this.chosen ? ' kv-selected' : ''}`
+                        : `day day_off${isToday ? ' kv-today-number' : ''}`,
                     current: d === this.chosen ? 'date' : null
                 });
                 // SETUP-89: a program's days in the month, one line for each day placed (a repeat's days on one line).

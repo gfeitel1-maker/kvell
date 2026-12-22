@@ -174,22 +174,7 @@
 }
 
 .dots {
-    display: inline-flex;
-    gap: var(--kv-space-1);
-    align-items: center;
     margin-left: var(--kv-space-2);
-}
-
-.dot {
-    flex: none;
-    width: var(--kv-space-2);
-    height: var(--kv-space-2);
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
-}
-
-.dot_there {
-    background: var(--kv-blue-deep);
 }
 
 .gap {

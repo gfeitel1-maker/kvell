@@ -154,6 +154,8 @@
     --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
     --kv-icon-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.3 2.6 11.7 4l-4 4 4 4-1.4 1.4L4.9 8z'/%3E%3C/svg%3E");
     --kv-icon-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.7 2.6 4.3 4l4 4-4 4 1.4 1.4L11.1 8z'/%3E%3C/svg%3E");
+    /* The stroke of a line icon drawn in CSS (D277); the two icons that keep 1.7 and 1.9 wait for Greg (see styles.test.js). */
+    --kv-icon-stroke: 1.5;
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -627,6 +629,15 @@ h3[tabindex='-1']:focus-visible {
     min-height: var(--kv-message-height);
     line-height: var(--kv-leading);
 }
+/* Small shared pieces (D277). A message's text as the teacher reads it: the body font, its own line breaks kept. */
+.kv-message-text {
+    margin: 0;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 /* Checkboxes and radios in Kvell's blue, never the browser's own (D15, D20; the skill's Forms). */
 input[type='checkbox'],
 input[type='radio'] {
@@ -800,6 +811,33 @@ input[type='radio'] {
     font-weight: var(--kv-weight-strong);
 }
 
+/*
+ * Small shared pieces (D277). Staffing dots (D62, D184): one small ring for each person a stretch needs,
+ * filled (kv-dot_there) when someone is there, so the same mark means the same everywhere.
+ */
+.kv-dots {
+    display: inline-flex;
+    gap: var(--kv-space-1);
+    align-items: center;
+}
+.kv-dot {
+    flex: none;
+    width: var(--kv-space-2);
+    height: var(--kv-space-2);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+.kv-dot_there {
+    background: var(--kv-blue-deep);
+}
+/*
+ * Today among a month's numbers (D102): the number in bold blue, never a pill or a fill. The element
+ * name in front keeps it above a day's own colour; a disabled or chosen day's own rule still wins.
+ */
+:is(button, td, div, span).kv-today-number {
+    font-weight: var(--kv-weight-strong);
+    color: var(--kv-blue);
+}
 /*
  * Filter chips narrow a list (the skill's Tabs vs filter chips): an outline chip with ink words,
  * never blue like a button; the chosen one is blue-50 with a full blue outline and the drawn tick
@@ -1570,6 +1608,16 @@ button.day-mark[aria-pressed='true']:hover {
     border-radius: var(--kv-radius-small);
     background: var(--kv-white);
     box-shadow: var(--kv-shadow-overlay);
+}
+/*
+ * Small shared pieces (D277). A popover that opens right under what opened it, from its left edge: a
+ * screen adds only its width and height (and `right: 0` when it should span the field).
+ */
+.kv-popover_below {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    z-index: var(--kv-layer-popover);
 }
 /* Times and dates stay on one line. */
 .kv-nowrap {

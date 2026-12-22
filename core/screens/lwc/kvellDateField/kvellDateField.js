@@ -185,7 +185,7 @@ export default class KvellDateField extends LightningElement {
                         current: isToday ? 'date' : null,
                         disabled: off,
                         label: `${fullDate(value)}${isToday ? ', today' : ''}`,
-                        className: `day kv-focus${chosen ? ' chosen' : ''}${isToday ? ' is-today' : ''}`
+                        className: `day kv-focus${chosen ? ' kv-selected' : ''}${isToday ? ' kv-today-number' : ''}`
                     };
                 })
             });

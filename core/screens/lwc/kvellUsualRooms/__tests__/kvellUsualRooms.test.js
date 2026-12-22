@@ -122,7 +122,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         await flush();
         expect(el.day).toBeNull();
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
-        expect([...column(el, 'r-tod').querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot dot_there']);
+        expect([...column(el, 'r-tod').querySelectorAll('.kv-dot')].map((d) => d.className)).toEqual(['kv-dot kv-dot_there', 'kv-dot kv-dot_there']);
         await pickDay(el, 3);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
         await pickDay(el, 0);

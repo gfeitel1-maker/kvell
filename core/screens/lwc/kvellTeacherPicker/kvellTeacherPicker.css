@@ -15,11 +15,7 @@
 
 /* The list of matches floats over the form on the overlay plane (kv-popover), under its field. */
 .options {
-    position: absolute;
-    top: calc(100% + var(--kv-space-1));
-    left: 0;
     right: 0;
-    z-index: var(--kv-layer-popover);
     max-height: var(--kv-list-height);
     overflow: auto;
     margin: 0;

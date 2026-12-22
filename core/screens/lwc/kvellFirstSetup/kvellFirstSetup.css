@@ -413,7 +413,7 @@
     width: var(--kv-target-touch);
     height: var(--kv-target-touch);
     color: var(--kv-blue);
-    stroke-width: 1.5;
+    stroke-width: var(--kv-icon-stroke);
 }
 .box-quiet {
     display: flex;

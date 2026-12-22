@@ -41,11 +41,7 @@
 }
 
 .popup {
-    position: absolute;
-    top: calc(100% + var(--kv-space-1));
-    left: 0;
     right: 0;
-    z-index: var(--kv-layer-popover);
     max-height: min(var(--kv-popover-height), 60vh);
     overflow: auto;
     overscroll-behavior: contain;

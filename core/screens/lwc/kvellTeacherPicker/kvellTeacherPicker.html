@@ -24,7 +24,7 @@
                 onblur={leave}
                 onkeydown={key}
             />
-            <ul id={listId} class="options kv-popover" role="listbox" tabindex="-1" aria-label={listLabel} hidden={listClosed}>
+            <ul id={listId} class="options kv-popover kv-popover_below" role="listbox" tabindex="-1" aria-label={listLabel} hidden={listClosed}>
                 <template for:each={shownOptions} for:item="t">
                     <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} onmousedown={holdFocus} onclick={pick}>{t.name}</li>
                 </template>

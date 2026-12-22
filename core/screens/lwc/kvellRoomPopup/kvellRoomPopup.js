@@ -95,7 +95,7 @@ export function shortTimes(start, end) {
 function dotsOf(have, need, key) {
     if (!Number.isInteger(need) || !Number.isInteger(have)) return [];
     const n = Math.max(/** @type {number} */ (need), /** @type {number} */ (have));
-    return Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}`, className: `dot${i < /** @type {number} */ (have) ? ' dot_there' : ''}` }));
+    return Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}`, className: `kv-dot${i < /** @type {number} */ (have) ? ' kv-dot_there' : ''}` }));
 }
 
 /**

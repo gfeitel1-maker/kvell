@@ -1068,7 +1068,7 @@ describe('Kvell app shell, home', () => {
         date().click();
         await flush();
         const days = month().shadowRoot;
-        const today = days.querySelector('.is-today');
+        const today = days.querySelector('.kv-today-number');
         const chosen = days.querySelector('[aria-pressed="true"]');
         expect([date().getAttribute('aria-expanded'), days.querySelector('.month').textContent, today.dataset.value, today.getAttribute('aria-current'), today.getAttribute('aria-label'), chosen.dataset.value, days.activeElement === chosen])
             .toEqual(['true', 'December 2026', MONDAY, 'date', 'Mon, Dec 7, 2026, today', TUESDAY, true]);

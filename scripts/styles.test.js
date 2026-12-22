@@ -328,10 +328,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([sel, /background: var\(--kv-white\);/.test(b), /border: 1px solid var\(--kv-blue\);/.test(b), /color: var\(--kv-blue\);/.test(b)]).toEqual([sel, true, true, true]);
         }
         // Among a month's numbers today is a bold blue number, the same in the date picker as on the Calendar's year (never underlined).
-        for (const [c, sel] of [['kvellDateField', '.day.is-today'], ['kvellSchoolYear', '.day_today']]) {
-            const b = ruleBody(fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8'), sel);
-            expect([c, /color: var\(--kv-blue\);/.test(b), /font-weight: var\(--kv-weight-strong\);/.test(b), /underline/.test(b)]).toEqual([c, true, true, false]);
-        }
+        // It is the one shared kv-today-number (D277), which the date picker, Coverage's month and the Calendar's year all use.
+        const todayNumber = ruleBody(shared, ':is(button, td, div, span).kv-today-number');
+        expect([/color: var\(--kv-blue\);/.test(todayNumber), /font-weight: var\(--kv-weight-strong\);/.test(todayNumber), /underline/.test(todayNumber)]).toEqual([true, true, false]);
         // The button's padding is on the spacing scale too (it was 8px by 14px).
         expect(ruleBody(shared, '.kv-button')).toMatch(/padding: var\(--kv-space-2\) var\(--kv-space-3\);/);
     });
@@ -587,8 +586,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(shared).toMatch(/--kv-ring-chosen: inset 0 0 0 2px var\(--kv-blue\);/);
         // A rule that fills with the chosen shade AND draws the ring is a copy of kv-selected. These stay, each because it sits on a
         // base rule with its own fill that kv-selected would lose to (so the swap would be seen); no new one may be added.
-        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellDateField.css .day.chosen', 'kvellMonth.css .day.chosen',
-            'kvellRoomPopup.css .gap_over', 'kvellSchoolYear.css button.day.kv-selected', 'kvellTeacherWeek.css .seg.seg_preview', 'kvellUsualRooms.css .column_over'];
+        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellRoomPopup.css .gap_over', 'kvellSchoolYear.css button.day.kv-selected', 'kvellTeacherWeek.css .seg.seg_preview', 'kvellUsualRooms.css .column_over'];
         const copies = cssFiles.filter((f) => f !== SHARED).flatMap((file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
             .filter(([, , body]) => /background(-color)?: var\(--kv-blue-50\)/.test(body) && /var\(--kv-ring-chosen\)/.test(body))
             .map(([, sel]) => `${path.basename(file)} ${sel.trim()}`));
@@ -1086,5 +1084,133 @@ describe('SHOW-784 a day of This week never cuts off its words, at any width (SH
         for (const name of ['\\.day-name', '\\.day-fact']) expect([name, rulesFor(home, new RegExp(`^\\s*${name}\\s*$`)).join(' ')]).toEqual([name, expect.stringMatching(/overflow-wrap: (break-word|anywhere);/)]);
         // Every rule the days and their name and facts use sits in this one file, none in a screen's own copy.
         expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
+    });
+});
+
+// D277, the small shared pieces (token cleanup 2): staffing dots, today among a month's numbers, a popover under its field,
+// a message's text, and the guards that stop a screen from building any of them, or the look they replaced, again.
+describe('SHOW-781 D277 small shared pieces and the guards that keep screens from copying a look', () => {
+    const shared = fs.readFileSync(SHARED, 'utf8');
+    const screens = cssFiles.filter((f) => f !== SHARED);
+    const screenDirs = fs.readdirSync(lwc).filter((d) => d !== 'kvellStyles');
+    // Every rule of a screen's CSS: [file, selector (an @import line taken off), body].
+    const rulesOf = (file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .map((m) => [path.basename(file), m[1].replace(/@import[^;]*;/g, '').trim().replace(/\s+/g, ' '), m[2]]);
+    const definedOnce = (name) => shared.split(new RegExp(`\\.${name} \\{`)).length - 1;
+    const sourcesOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|js|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(lwc, dir, f), 'utf8')]);
+
+    test('SHOW-781 staffing dots, today among a month\'s numbers, a popover under its field and a message\'s text are each defined once, in the shared file, and no screen draws them again', () => {
+        for (const name of ['kv-dots', 'kv-dot', 'kv-dot_there', 'kv-message-text', 'kv-popover_below']) expect([name, definedOnce(name)]).toEqual([name, 1]);
+        expect(shared.split(':is(button, td, div, span).kv-today-number {').length - 1).toBe(1);
+        // The names screens used before (and the by-hand today class) stay gone: a rule or a class in a screen's own files.
+        const OLD = /\.(?:dots?|dot_there|is-today|day_today|preview-text|text-block)(?![\w-])/;
+        for (const dir of screenDirs) {
+            for (const [file, text] of sourcesOf(dir).filter(([f]) => f.endsWith('.css'))) {
+                // Usual rooms and the room pop-up keep `.dots` only to place the shared kv-dots (a margin), never to draw it.
+                const bad = rulesOf(path.join(lwc, dir, file)).filter(([, sel, body]) => OLD.test(sel) && !(/^\.dots$/.test(sel) && /^\s*margin-left: var\(--kv-space-2\);\s*$/.test(body))).map(([, sel]) => sel);
+                expect([file, bad]).toEqual([file, []]);
+                expect(text).not.toMatch(/\.day\.chosen/);
+            }
+            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js)$/.test(f))) {
+                expect([file, /class="[^"]*(?<![\w-])dots?(?![\w-])[^"]*"|className[^\n]*['"`]dot['"`]|(?<![\w-])dot_there|\bis-today\b|day_today|preview-text|text-block(?!_short)/.test(text.replace(/kv-dots dots\b/g, 'kv-dots'))]).toEqual([file, false]);
+            }
+        }
+        // The pieces keep their look: a ring of 8px, filled when there; a bold blue number; the body font with its line breaks kept.
+        expect(shared).toMatch(/\.kv-dot \{[^}]*width: var\(--kv-space-2\);[^}]*border-radius: 50%;[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
+        expect(shared).toMatch(/\.kv-dot_there \{\s*background: var\(--kv-blue-deep\);/);
+        expect(shared).toMatch(/\.kv-message-text \{[^}]*font: inherit;[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/);
+    });
+
+    test('SHOW-781 a popover that opens under its field takes kv-popover_below for its place; a screen never writes position, top and the layer again', () => {
+        const below = shared.match(/\.kv-popover_below \{([^}]*)\}/)[1];
+        expect([/position: absolute;/, /top: calc\(100% \+ var\(--kv-space-1\)\);/, /left: 0;/, /z-index: var\(--kv-layer-popover\);/].map((r) => r.test(below))).toEqual([true, true, true, true]);
+        // A rule with the popover's place written out by hand (absolute, one space below the parent, on the popover layer) is a copy.
+        const copies = screens.flatMap((file) => rulesOf(file)
+            .filter(([, , body]) => /position: absolute;/.test(body) && /top: calc\(100% \+ var\(--kv-space-1\)\)/.test(body) && /z-index: var\(--kv-layer-popover\)/.test(body))
+            .map(([f, sel]) => `${f} ${sel}`));
+        expect(copies).toEqual([]);
+        // The four that are popovers use it (the screens' templates and what they build).
+        for (const [dir, cls] of [['kvellApp', 'location-list'], ['kvellHeading', 'location-list'], ['kvellTeacherPicker', 'options'], ['kvellSearch', 'popup']]) {
+            const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
+            expect([dir, new RegExp(`class="${cls}[^"]*kv-popover_below`).test(html)]).toEqual([dir, true]);
+        }
+    });
+
+    test('SHOW-781 the chosen shade (blue-50) is the chosen look: a screen rule that uses it without kv-selected is one of the named leftovers, never a new copy', () => {
+        // Each is a mark that is not "chosen" (a nap, a missing row, a pending card, a special day) or a drag's drop target and preview,
+        // which the drag kit and the shade review (B1) will name; a new rule using the chosen shade is a decision, so it is added here by hand.
+        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellDailyView.css .nap', 'kvellFirstSetup.css .pic-door',
+            'kvellFirstSetup.css .room-row_missing, .place-row_missing', 'kvellFirstSetup.css .drop_over', 'kvellRoomPopup.css .gap_over', 'kvellRoomPopup.css .nap', 'kvellRoomPopup.css .card_picked',
+            'kvellSchoolYear.css .day_rooms, .day_early, .day_late', 'kvellTeacherWeek.css .seg.seg_preview', 'kvellUsualRooms.css .column_over', 'kvellUsualRooms.css .card_pending', 'kvellUsualRooms.css .card_found'];
+        const uses = screens.flatMap((file) => rulesOf(file).filter(([, , body]) => /var\(--kv-blue-50\)/.test(body)).map(([f, sel]) => `${f} ${sel}`));
+        // A rule on kv-selected itself only changes how the chosen one is placed on its own base; it is the shared look.
+        expect(uses.filter((u) => !/\.kv-selected/.test(u) && !LEFT.includes(u))).toEqual([]);
+    });
+
+    test('SHOW-781 a size built as a large multiple of one spacing token is a named size, not a hidden one (the dialogs\' widths and four others stay until named)', () => {
+        const LEFT = ['kvellHome.css .days grid-template-columns', 'kvellRoomPopup.css .gap min-width', 'kvellRoomPopup.css .people min-height'];
+        const big = screens.flatMap((file) => rulesOf(file).flatMap(([f, sel, body]) => [...body.matchAll(/(width|height|min-width|max-width|min-height|max-height|grid-template-columns|grid-template-rows|flex-basis)\s*:\s*([^;]*)/g)]
+            // 5 times a spacing token or more (a small step is fine), either way round.
+            .filter((m) => /(?<![\w.])(?:[5-9]|\d{2,})(?:\.\d+)? \* var\(--kv-space-\d\)|var\(--kv-space-\d\) \* (?:[5-9]|\d{2,})\b/.test(m[2]))
+            .map((m) => `${f} ${sel} ${m[1]}`)));
+        // The dialogs' `.popup` widths belong to the dialog piece (one shared dialog with named widths).
+        expect(big.filter((b) => !LEFT.includes(b) && !/ \.popup(?:_list)? max-width$/.test(b))).toEqual([]);
+    });
+
+    test('SHOW-781 a new colour is never made with color-mix in a screen: only the shared file mixes them (First setup\'s two stay until named)', () => {
+        const LEFT = ['kvellFirstSetup.css .opening-box', 'kvellFirstSetup.css .drop'];
+        const mixes = [...screens, path.join(__dirname, '..', 'core/build/page.css')].flatMap((file) => rulesOf(file).filter(([, , body]) => /color-mix\(/.test(body)).map(([f, sel]) => `${f} ${sel}`));
+        expect(mixes.filter((m) => !LEFT.includes(m))).toEqual([]);
+    });
+
+    test('SHOW-781 no screen lifts a card on hover by its own class, whether the card is built in the template or in code', () => {
+        for (const dir of screenDirs) {
+            const sources = sourcesOf(dir);
+            const own = sources.find(([f]) => f === `${dir}.css`);
+            if (!own) continue;
+            // Every class on an element that is a kv-card, in a template or a class string in code.
+            const cardClasses = new Set(sources.filter(([f]) => !f.endsWith('.css')).flatMap(([, text]) => [...text.matchAll(/["'`]([^"'`{}]*\bkv-card\b[^"'`{}]*)["'`]/g)].flatMap((m) => m[1].split(/\s+/))));
+            cardClasses.delete('kv-card');
+            const lifts = rulesOf(path.join(lwc, dir, own[0])).filter(([, sel, body]) => /:hover/.test(sel) && /--kv-shadow-lift|translateY/.test(body))
+                .filter(([, sel]) => [...sel.matchAll(/\.([\w-]+)/g)].some((m) => cardClasses.has(m[1])));
+            expect([dir, lifts.map(([, sel]) => sel)]).toEqual([dir, []]);
+        }
+    });
+
+    test('SHOW-781 the catalogue names every token the shared file declares, and no screen builds an is-* class', () => {
+        const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'design', 'styling-conventions', 'SKILL.md'), 'utf8');
+        const declared = [...shared.matchAll(/^\s*(--kv-[a-z0-9-]+):/gm)].map((m) => m[1]);
+        expect([...new Set(declared)].filter((t) => !skill.includes(`\`${t}\``) && !skill.includes(`\`${t},`) && !new RegExp(`\`[^\`]*${t}[^\`]*\``).test(skill))).toEqual([]);
+        // The skill's rule: a state is a separate class or an ARIA state, never an is-* name (a stylesheet selector, a template class, a class built in code).
+        const isClasses = screenDirs.flatMap((dir) => sourcesOf(dir).filter(([f]) => !/test/.test(f))
+            .filter(([, text]) => /\.is-[a-z]|class="[^"]*\bis-[a-z]|className[^\n]*\bis-[a-z]|['"`] is-[a-z]/.test(text)).map(([f]) => f));
+        expect(isClasses).toEqual([]);
+    });
+
+    test('SHOW-781 a line icon drawn in CSS has the one stroke --kv-icon-stroke (the two icons that keep 1.7 and 1.9 stay until Greg decides)', () => {
+        expect(shared).toMatch(/--kv-icon-stroke: 1\.5;/);
+        const own = screens.flatMap((file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/stroke-width\s*:\s*([^;}]*)/g)].map((m) => `${path.basename(file)} ${m[1].trim()}`));
+        expect(own.filter((o) => o !== 'kvellFirstSetup.css 1.9' && !/ var\(--kv-icon-stroke\)$/.test(o))).toEqual([]);
+        // The ones drawn in a template are the menu's and the location mark's 1.7, and no other number.
+        const inline = screenDirs.flatMap((dir) => sourcesOf(dir).filter(([f]) => f.endsWith('.html')).flatMap(([f, text]) => [...text.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => `${f} ${m[1]}`)));
+        expect([...new Set(inline)].sort()).toEqual(['kvellApp.html 1.7', 'kvellHeading.html 1.7']);
+    });
+
+    test('SHOW-781 a rule body of five or more declarations is not copied across three screens\' files: the next copy of a look goes into the shared file (the dialog\'s are named)', () => {
+        // The dialog's sheet and head: one piece built four times, which the shared dialog replaces. (Smaller repeats, like a flex row or a scrim,
+        // are left to review: at four or fewer declarations the same body is often just the same layout.)
+        const DIALOG = /^(?:\.popup|\.popup_sheet|\.popup-head)$/;
+        const groups = new Map();
+        for (const file of screens) {
+            for (const [f, sel, body] of rulesOf(file)) {
+                const decls = body.split(';').map((d) => d.trim()).filter(Boolean);
+                if (decls.length < 5) continue;
+                const key = decls.sort().join(';');
+                groups.set(key, [...(groups.get(key) ?? []), [f, sel]]);
+            }
+        }
+        const copied = [...groups.values()].filter((rules) => new Set(rules.map(([f]) => f)).size >= 3).filter((rules) => !rules.every(([, sel]) => DIALOG.test(sel)))
+            .map((rules) => rules.map(([f, sel]) => `${f} ${sel}`));
+        expect(copied).toEqual([]);
     });
 });

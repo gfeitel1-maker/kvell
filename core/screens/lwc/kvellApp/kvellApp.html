@@ -23,7 +23,7 @@
                         <span class="location-name">{locationName}</span>
                         <svg class="location-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                     </button>
-                    <ul lwc:if={locationsOpen} class="location-list kv-popover">
+                    <ul lwc:if={locationsOpen} class="location-list kv-popover kv-popover_below">
                         <template for:each={locationChoices} for:item="l">
                             <li key={l.id}><button class={l.className} data-id={l.id} aria-current={l.current} onclick={chooseLocation}>{l.name}</button></li>
                         </template>

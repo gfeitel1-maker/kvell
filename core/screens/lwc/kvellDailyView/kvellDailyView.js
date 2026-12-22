@@ -835,7 +835,7 @@ function staffing(seg, columnPx) {
     if (!problem) return { label: '', dots: [] };
     const shown = Math.max(have, need);
     if (shown * DOT_PX + DOTS_PAD_PX > columnPx) return { label: `${have} of ${need}`, dots: [] };
-    return { label: '', dots: Array.from({ length: shown }, (_, i) => ({ key: `dot-${i}`, className: i < have ? 'dot dot_there' : 'dot' })) };
+    return { label: '', dots: Array.from({ length: shown }, (_, i) => ({ key: `dot-${i}`, className: i < have ? 'kv-dot kv-dot_there' : 'kv-dot' })) };
 }
 
 /**

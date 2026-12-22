@@ -69,7 +69,7 @@
     height: var(--kv-space-4);
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    stroke-width: var(--kv-icon-stroke);
     stroke-linecap: round;
     stroke-linejoin: round;
 }

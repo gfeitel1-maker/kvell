@@ -118,16 +118,6 @@
     justify-self: start;
 }
 
-/* A message's text as the teacher reads it, in an inner box (kv-box): the body font, its own line breaks kept. */
-.text-block {
-    margin: 0;
-    font: inherit;
-    font-size: var(--kv-text-sm);
-    line-height: var(--kv-leading);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
 /* U2: the list's own tag leads the note, at its own width. */
 .since-tag {
     justify-self: start;

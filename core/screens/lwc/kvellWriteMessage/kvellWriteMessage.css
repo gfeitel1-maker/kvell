@@ -51,15 +51,6 @@
     font-weight: var(--kv-weight-strong);
 }
 
-.preview-text {
-    margin: 0;
-    font: inherit;
-    font-size: var(--kv-text-sm);
-    line-height: var(--kv-leading);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
 /* Its buttons and their note under the form, in the card's own flow (not To send's sticky foot). */
 .write-foot {
     display: grid;

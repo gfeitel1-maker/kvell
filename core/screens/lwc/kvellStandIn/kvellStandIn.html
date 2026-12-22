@@ -57,7 +57,7 @@
                                             </ul>
                                             <ul lwc:if={row.hasEffects} class="facts effects">
                                                 <template for:each={row.effects} for:item="effect">
-                                                    <li key={effect.key} class="effect">{effect.text}<span class="when">{effect.when}</span></li>
+                                                    <li key={effect.key} class="effect kv-tag kv-tag_problem"><span>{effect.text}<span class="when">{effect.when}</span></span></li>
                                                 </template>
                                             </ul>
                                         </div>

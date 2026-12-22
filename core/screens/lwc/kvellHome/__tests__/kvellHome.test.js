@@ -326,7 +326,7 @@ describe('This week, the short start place (D207, D214)', () => {
             ['BUTTON', '1', 'message to send\u00a0· 1 failed', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
             ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward kv-screen-only', '1 request to approve', 'dialog']
         ]);
-        expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile tile_count kv-focus', '']));
+        expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile kv-focus', '']));
         // D256: Time off is a number like the others, its initials squares gone.
         expect(tile(el, 'timeOff').querySelectorAll('*')).toHaveLength(3);
         // Messages and Requests are the numbers beside To send and Time off (SHOW-112).
