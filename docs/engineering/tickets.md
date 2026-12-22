@@ -1013,3 +1013,104 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   meetings can't be read are refused there where records without them would not be; `dayHours` plans the day as
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
+
+### T22. The audit's step 7: a request's room-out check reads the prepared day; the old readings go
+
+- **Issue:** step 7 of `rust-audit.md` section 2.3, and the cleanup after steps 1 to 6. `requests.rs`' room-out
+  check (R47, `noteRoomOut`) asked `usualRoomBlocks` for the day's room blocks as answer records, then read
+  each record's teacher, room, start and end back out of it and read their times again, and re-read every
+  absence's teacher, date and times from the raw list, though `prepare` had read both already. And T16 to T20
+  had each kept, under `#[cfg(test)]`, a copy of the readings they replaced to assert old equals new.
+- **Why it matters:** a second reading of the same record is where the check and the plan would drift apart;
+  and the old copies were code to keep up with, and to read around, for nothing the recorded traps don't now
+  hold.
+- **Decision:** `plan::room_blocks_of(&Ctx)` is the one place that says which usual room blocks apply on a
+  prepared day (who, which room, the block's own `Time`s; none on a closed day; R46's switched hours after the
+  usual ones). `usualRoomBlocks` writes its answer from it, unchanged, and `requestChecks` takes the day with
+  `prepare_day` and reads the blocks and `ctx.absences` (the `Absence`s of T18: `whole_day` is neither time
+  truthy) instead. The records' `Value`s stay beside the typed fields wherever they are compared (`same`), the
+  request's own times stay as sent. Kept exactly as before, each pinned by a test written and passed against
+  the code before the change (`tests/request_traps.rs`):
+  1. The other teachers' absences are read as the plan reads them: a whole-day one is neither time truthy
+     ("0" is a time given and not usable, so it counts for nothing); only an absence of that date and that
+     teacher counts, compared as `same` compares them (2 and "2", null, 0, "0", lists and a missing id); entries that
+     aren't records, a null entry or a list that isn't a list are what `prepare` refuses, before the check is
+     reached, with the same error and the same order.
+  2. The request's own times: both blank is the whole day, one missing, "0", unreadable, off the five
+     minutes or a list read as `Time::read` reads them (a pair that can't be read is the whole day).
+  3. Ids in usual blocks, in the request and in absences as odd as ids go (1 beside "1", null, 0, "0", "",
+     false, lists, missing), alone and in pairs: which blocks share a room, and which absence belongs to whom.
+  4. Hours switched for the day, a break moved, a room inactive or closed, a special day closing the center
+     or one room, teachers inactive, covers, overrides and cycle weeks reach the check as they reach the plan,
+     over one day, a weekend, several days and a range past the 60 allowed.
+  5. A meeting with a bad repeat, weekday, chosen dates, weeks, effective dates, times, teacher or id (the
+     test T17's review asked for) answers `planDay`, `dayHours` and `requestChecks` as it did.
+  Every answer, error and the order errors come in are unchanged.
+- **Deleted, and what holds it now** (the recorded files are untouched):
+  - `plan/before_step_5b.rs` (1,000 lines: the old special-day, program-day, hours-refusal, center and
+    `judge_program` readings, the `old_readings` switch and its two uses in `prepare.rs`, and the five tests
+    comparing them): held by `tests/program_center_traps.rs` and `tests/center_day_traps.rs`. Two things no
+    recorded test held got direct tests: a room's missing hour falls back on the center's when it is set and
+    never on its defaulted opening (`prepare::tests::a_rooms_own_hours_fall_back_on_what_the_center_sets`; a
+    center opening of "" or 0 throws in `prepare`, so only a direct call reaches it), and the edges of a
+    special day's hours (`a_special_days_hours_are_refused_for_their_reason`: an hour equal to the span's edge
+    isn't "widens"; "" or 0 beside a given hour is "not a time", null is midnight).
+  - `records.rs` `step_3` (the old block readings and the comparison over 15,758 blocks, `blocksMeet` both ways,
+    the block made for the day): held by `tests/block_traps.rs`, the meetings in `request_traps.rs` and the case
+    files. Four gaps got direct tests: `blocks_meet`'s latest start and weeks, `applies_in` for a date that
+    isn't one, a block made for the day (weekly, no weekday, so refused as one), and `repeat-until`
+    (`a_repeating_day_falls_where_it_says_and_refuses_an_until_that_cant_be_used`, which also takes `step_5b`'s
+    day comparison: its own date, until included, skipped dates, a missing record).
+  - `records.rs` `step_4` (`old_absent_all_day`): held by `tests/absence_traps.rs`; its direct "given means
+    truthy" test is kept as `records::tests`. `step_5b`'s special-day field comparison: held by
+    `program_center_traps.rs`.
+  - `plan/times.rs` `step_2` (`old_clip`, slot range) and `step_4` (`old_absence_counted`,
+    `old_without_absences`): held by `absence_traps.rs`, `program_center_traps.rs` and the case files, except
+    three things given direct tests with plain values: the slot range's rounding (`a_range_of_times_is_a_range_of_slots`),
+    which shift an absence time falls in, covers included, edge by edge
+    (`an_absence_counts_by_the_shift_its_time_falls_in`), and what an absence takes out of a teacher's
+    stretches, unusable times counting for nothing (`a_teachers_absences_are_taken_out_of_their_stretches`).
+  - `plan/mod.rs` `step_4` (the cover) and `step_5a` (old teacher, room and room judging): held by the three
+    trap files; a cover naming a program and a room (`two_places`) got a direct test.
+  - `early_childhood.rs` `old_ratio_need` and its comparison: replaced by direct tests of the age group and of
+    `ratio_need` (rounding up, the nap ratio only while napping and usable, the most any group needs, no
+    children, a count that isn't a number, no usable group, 1e20).
+  - `requests.rs` `step_2`'s `span` test: held by `request_traps.rs`.
+  - Kept: `dates.rs`' `step_2_a_time_read_once...` (it compares `Time` with `to_minutes` and `check_times`, which
+    are live code, not test-only copies) and `plan`'s `sort_records_tests` (T8b's).
+  After the deletions, 80 slips, one at a time, over the readers the comparisons covered (blocks, repeats,
+  weeks, absences, covers, teachers, rooms, special days, programs, the center, age groups) were made in the
+  code: all but the ones below fail a recorded test or a case file. The ones that survived and were not
+  equivalent (a block made for the day's weekday, `repeat-until` equal to its date, the slot range's rounding, a cover held at its start,
+  an absence that is unusable or leaves a stretch empty, `two_places`, a room's fall-back, the span's edge,
+  `blocks_meet`'s latest start, a date that isn't one) are the direct tests above, and each fails them. Not
+  reachable by any question, so left: matching a chosen date by `same_zero` or `same` (they differ only for a
+  number that isn't one), an undefined special day (only Rust can make one), a room's missing `childCount`
+  read as 0 (the same answer), `narrow_all`'s `Time::get` and `judge_room`'s `truthy` of an age group (no
+  record reaches them), `blocks_meet`'s weekday test (the dates below it refuse it anyway); not covered by
+  any old comparison either: `repeatLanding`'s padding of a week of 100 or more.
+- **Files:** `core/engine/rules/src/plan/locate.rs` (`room_blocks_of`, `RoomBlock`, `usual_room_blocks`),
+  `requests.rs`, and for the deletions `plan/before_step_5b.rs` (deleted), `plan/prepare.rs`, `plan/mod.rs`,
+  `plan/times.rs`, `records.rs`, `early_childhood.rs` (each with its direct tests added);
+  `tests/request_traps.rs` and `tests/request_traps/` (new), `rust-audit.md`, the rebuilt `kvellRules.resource`
+  and `kvellDoor.wasm`.
+- **Tests added:** `tests/request_traps.rs` (5, recorded from the code before the change and committed first:
+  20,147 lines, 1.6 MB of answers: the request's times over 15 values each, in pairs, one day and a week; every
+  pair of times in an absence, every pair of odd ids and dates, odd entries and lists; ids in blocks; 39 kinds
+  of day over three teachers, eleven ranges and six time spans; meetings over every odd repeat, weekday,
+  chosen dates, weeks, effective dates, times, teacher and id). Direct tests: 12 added (the library has 33
+  tests, 40 before: 20 old ones gone, 13 in with the kept "given means truthy" test). Three deliberate slips in the new code fail the traps
+  (any teacher's absence counts, any room counts, a break counts as a room block), and `requests.rs`' span
+  unchecked, touching spans overlapping and whole day read as "readable" fail them too.
+- **Regression results:** formatter, checker (native and WebAssembly) and every Rust test pass (127 in all, 33
+  in the library). The random comparison finds no difference on 3,000 centers (925 `requestChecks` among
+  them on seed 1); the case files pass (807); the record keeper's twin run finds no difference in 450 runs
+  (21,280 calls); lint is clean.
+- **Performance effect:** none asked of it. The benchmark's large center: a day planned over 31 days 257 ms
+  against T21's 263, hours 156 against 161 (one run each, within the Mac's noise). The WebAssembly is 715 bytes
+  smaller (459,256 against 459,971).
+- **Remaining risks:** `requestChecks` still reads the request, the center's notice and special days, and
+  `special_days_on` twice per open date (once through `why_closed`): they are question arguments and the
+  center as sent, not the day's records (audit 3.2). The check now prepares each open date once through
+  `prepare_day`, as `usualRoomBlocks` did, so a data set `prepare` refuses is refused at the same date with the
+  same error. The slips that survive above are ones no question can reach, not ones the recorded files miss.

@@ -23,7 +23,10 @@ program, a program day, a special day and the center read once into `plan::Progr
 `records::SpecialDay` and `plan::Center`, with `records::Recurrence` the one place that says when a repeating day
 falls), and step 6 (T21: what doesn't depend on the date read once into `plan::CenterRecords`, each day made
 from it by `prepare_day`, and shared by the questions that plan several days or one day twice: the
-`dayHours`, `requestChecks`, `standInOptions` and `nextOpenDay` rows of 3.2). The rest stands as
+`dayHours`, `requestChecks`, `standInOptions` and `nextOpenDay` rows of 3.2), and step 7 (T22:
+`requestChecks`' room-out check reads the prepared day's typed room blocks and absences, through
+`plan::room_blocks_of`, which `usualRoomBlocks` shares; and the test-only copies of the old readings kept since
+T16 are deleted, what each pinned now held by the recorded traps or a direct test). The rest stands as
 recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
