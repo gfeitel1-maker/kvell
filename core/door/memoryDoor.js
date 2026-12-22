@@ -959,6 +959,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             const own = Object.fromEntries(Object.entries(fields ?? {}).filter(([field]) => field !== 'Id' && field !== 'Center__c'));
             if (o === 'Kvell_Teacher__c') own[NUMBER] = numbers[i];
             if (o === 'Kvell_Teacher__c' && !erasedGiven[i]) delete own[ERASED];
+            // FILE-22: whatever a file says of an erased person, they come in with no details.
+            if (erasedGiven[i]) Object.assign(own, Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), { Name: FORMER, Active__c: false, [ERASED]: true });
             const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };

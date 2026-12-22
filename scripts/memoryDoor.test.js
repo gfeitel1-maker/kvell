@@ -313,7 +313,7 @@ describe('FILE-5 FILE-22 DATA-67 ACCESS-43 HIST-1 the in-memory door makes and u
         expect(filled.message).toBeUndefined();
         expect(filled).toMatchObject({ ok: true });
         const made = door.records.teachers.filter((t) => t.Center__c === cedar);
-        expect(made.map((t) => [t.Name, t.Erased__c, t.Employee_Number__c])).toEqual([['Former teacher', true, null], ['Former teacher', true, null], ['Ben Test', true, null]]);
+        expect(made.map((t) => [t.Name, t.Erased__c, t.Employee_Number__c])).toEqual([['Former teacher', true, null], ['Former teacher', true, null], ['Former teacher', true, null]]);
         expect(new Set(made.map((t) => t.Id)).size).toBe(3);
         expect(door.apply({ seen: door.now(), label: 'Added a teacher', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Pat Test', Role__c: 'Lead', Erased__c: true } }] })).toMatchObject({ ok: false, kind: 'refused' });
     });
