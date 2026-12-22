@@ -52,7 +52,7 @@ jobs:
       - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
       - run: node --no-warnings --test skills/tools/browser.test.mjs
       - run: node --no-warnings --test skills/change/type-a-screen/same-code.test.mjs
-      # The erasure's seeded check on memoryDoor (core/door/compare/eraseFuzz.mjs; KVELL_FUZZ_RUST=1 adds the keeper in Rust).
+      # The erasure's seeded check (core/door/compare/eraseFuzz.mjs) on memoryDoor and the keeper in Rust as built, a few fixed seeds (KVELL_FUZZ_RUST=0 leaves Rust out).
       - run: node --no-warnings --test core/door/eraseFuzz.test.mjs
       - run: npm run -s build:all
 

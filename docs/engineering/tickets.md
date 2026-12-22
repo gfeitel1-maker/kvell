@@ -1061,8 +1061,11 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   (Apex has no way, Rust no table without a dependency). Windows: a clean-up another program blocks is said in the
   answer and retried at the next save and open. Unsent messages to the person are discarded.
 - **Known gaps:** the absence reason also appears in history values (D25): only the erased person's are removed; the
-  general question of reasons in history is open. The teacher's week screen still shows its own edit actions for an
-  erased person; the door refuses them (HIST-29). Salesforce Apex is unrun until its dry run and tests run in the org.
+  general question of reasons in history is open. An erased person's week offers nothing to act on (TEACH-670), and
+  the door refuses any change for them anyway (HIST-29). What an erasure knowingly leaves (a name in a room's, program's
+  or age group's name, now or before, an address or mobile another teacher shares, a mobile written another way, a
+  request from a sender not theirs that named them) is said in its answer (HIST-34), never cleaned later. Salesforce
+  Apex is unrun until its dry run and tests run in the org.
 - **Files:** `docs/protocol/{access,history,records,file,desktop,cloud,teachers,api}.md`, `core/door/memoryDoor.js`,
   `core/engine/door/src/{erase,change,history,lib,undo,send,file,numbers,place,access}.rs`, `core/door/{kept,rustDoor}.js`,
   `core/door/fields.json`, `KvellDoorCases.json`, `salesforce/…/classes/KvellErase.cls` (new) and `KvellDoor`, `KvellApi`,
