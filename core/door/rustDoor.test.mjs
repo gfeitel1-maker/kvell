@@ -67,7 +67,9 @@ function play(c) {
         }
     }
     const removed = removeGone(records, c.gone ?? []);
-    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    const idLast = c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last);
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
     const startSeen = door.now();
     const made = [];
     const refs = {};
@@ -99,6 +101,7 @@ function play(c) {
     const wrong = [];
     if (!matches(answer, want.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
     const all = door.records;
+    if ('last' in want && door.state().idLast !== want.last) wrong.push(`the center's last is ${door.state().idLast}`);
     for (const [list, count] of Object.entries(want.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
     for (const [list, byId] of Object.entries(want.fields ?? {})) {
         for (const [named, fields] of Object.entries(byId)) {

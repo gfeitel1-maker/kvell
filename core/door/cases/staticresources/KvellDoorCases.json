@@ -1,8 +1,8 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds, 'fields' the values the records must then hold, by list and id (an id may be '$made.<ref>', a record the change or an earlier one made for that ref), and 'set' fields of the table's records changed before the case, list by list and id by id (a null takes the field away). '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. Every name is invented.",
+    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds, 'fields' the values the records must then hold, by list and id (an id may be '$made.<ref>', a record the change or an earlier one made for that ref), and 'set' fields of the table's records changed before the case, list by list and id by id (a null takes the field away). '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. The center's last ID number (DATA-63, D235, D280) is kept outside the location records: a case starts with the table's 'last' ('alsoLast' with 'also'), or its own 'startLast', and 'last' says what it must be after the case. A step opening a Kvell file may carry 'idLast', the file's last number. Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
-        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday", "Only_People_Chosen__c": false, "Last_Id_Number__c": 3 }],
+        "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday", "Only_People_Chosen__c": false }],
         "ageGroups": [{ "Id": "g1", "Name": "Toddlers", "Children_Per_Teacher__c": 4 }, { "Id": "g2", "Name": "Twos", "Children_Per_Teacher__c": 6 }],
         "rooms": [{ "Id": "r1", "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8 }, { "Id": "r2", "Name": "Twos 2", "Active__c": true, "Child_Count__c": 12 }],
         "roomAgeGroups": [{ "Id": "l1", "Room__c": "r1", "Age_Group__c": "g1" }],
@@ -19,7 +19,7 @@
         "overrides": []
     },
     "also": {
-        "centers": [{ "Id": "c2", "Name": "Maple Test Center", "Time_Zone__c": "America/Los_Angeles", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday", "Last_Id_Number__c": 4 }],
+        "centers": [{ "Id": "c2", "Name": "Maple Test Center", "Time_Zone__c": "America/Los_Angeles", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" }],
         "ageGroups": [{ "Id": "xg", "Name": "Toddlers", "Children_Per_Teacher__c": 4, "Center__c": "c2" }],
         "rooms": [{ "Id": "xr", "Name": "Toddlers 1", "Active__c": true, "Child_Count__c": 8, "Center__c": "c2" }],
         "teachers": [{ "Id": "xt", "Name": "Ana Example", "Role__c": "Lead", "Active__c": true, "Employee_Number__c": "4", "Center__c": "c2" }],
@@ -29,6 +29,8 @@
         "programDays": [{ "Id": "xd", "Program__c": "xp", "Date__c": "2026-12-10", "Center__c": "c2" }],
         "specialDays": [{ "Id": "xs", "Name": "Field trip", "Date__c": "2026-12-09", "Closed__c": true, "Center__c": "c2" }]
     },
+    "last": 3,
+    "alsoLast": 4,
     "cases": [
         {
             "name": "ACT-76 R38 a stand-in's covers save in one change, each naming the teacher whose place they take",
@@ -910,7 +912,7 @@
             "name": "DATA-64 a teacher added with no ID number gets the next whole number after the center's last, kept as the location's last",
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "4" } }, "centers": { "c1": { "Last_Id_Number__c": 4 } } },
+            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "4" } } }, "last": 4,
             "counts": { "teachers": 4 }
         },
         {
@@ -918,20 +920,20 @@
             "also": true,
             "change": { "location": "c1", "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "5" } }, "centers": { "c1": { "Last_Id_Number__c": 5 }, "c2": { "Last_Id_Number__c": 4 } } }
+            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "5" } } }, "last": 5
         },
         {
             "name": "DATA-64 DATA-65 a number another teacher typed is skipped, and a typed number is kept without the spaces at either end",
             "earlier": [{ "by": "u2", "change": { "label": "Added Quinn Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "quinn", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "  4 " } }] } }],
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.quinn": { "Employee_Number__c": "4" }, "$made.pat": { "Employee_Number__c": "5" } }, "centers": { "c1": { "Last_Id_Number__c": 5 } } }
+            "fields": { "teachers": { "$made.quinn": { "Employee_Number__c": "4" }, "$made.pat": { "Employee_Number__c": "5" } } }, "last": 5
         },
         {
             "name": "DATA-64 teachers added in one change are numbered one after another, skipping a number an earlier step of it typed",
             "change": { "label": "Added three teachers", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }, { "op": "create", "o": "Kvell_Teacher__c", "ref": "quinn", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "5" } }, { "op": "create", "o": "Kvell_Teacher__c", "ref": "rae", "name": "Rae Test", "fields": { "Name": "Rae Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "4" }, "$made.quinn": { "Employee_Number__c": "5" }, "$made.rae": { "Employee_Number__c": "6" } }, "centers": { "c1": { "Last_Id_Number__c": 6 } } },
+            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "4" }, "$made.quinn": { "Employee_Number__c": "5" }, "$made.rae": { "Employee_Number__c": "6" } } }, "last": 6,
             "counts": { "teachers": 6 }
         },
         {
@@ -939,13 +941,13 @@
             "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] } }, { "by": "u1", "change": { "label": "Changed Pat Test", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "$made.pat", "name": "Pat Test", "fields": { "Employee_Number__c": "P-4" } }] } }],
             "change": { "label": "Added Quinn Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "quinn", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "P-4" }, "$made.quinn": { "Employee_Number__c": "5" } }, "centers": { "c1": { "Last_Id_Number__c": 5 } } }
+            "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "P-4" }, "$made.quinn": { "Employee_Number__c": "5" } } }, "last": 5
         },
         {
             "name": "DATA-64 HIST-2 a change refused after it made a number leaves the center's last and every teacher as they were",
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }, { "op": "create", "o": "Kvell_Cover__c", "name": "A cover", "fields": { "Teacher__c": "t1", "Room__c": "r1", "Date__c": "2026-12-14" } }] },
             "answer": { "ok": false, "kind": "refused" },
-            "fields": { "centers": { "c1": { "Last_Id_Number__c": 3 } } },
+            "fields": { }, "last": 3,
             "counts": { "teachers": 3, "covers": 2 }
         },
         {
@@ -953,7 +955,7 @@
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "2" } }] },
             "answer": { "ok": false, "kind": "refused", "message": "Cara Float already has ID number 2." },
             "counts": { "teachers": 3 },
-            "fields": { "centers": { "c1": { "Last_Id_Number__c": 3 } } }
+            "fields": { }, "last": 3
         },
         {
             "name": "DATA-65 a number changed to one another teacher holds is refused, and the teacher keeps theirs",
@@ -1003,17 +1005,17 @@
         },
         {
             "name": "DATA-66 teachers with no ID number are numbered, oldest first, each after the center's last and skipping numbers held, before the change is made",
-            "set": { "teachers": { "t1": { "Employee_Number__c": null }, "t3": { "Employee_Number__c": null } }, "centers": { "c1": { "Last_Id_Number__c": null } } },
+            "set": { "teachers": { "t1": { "Employee_Number__c": null }, "t3": { "Employee_Number__c": null } } }, "startLast": 0,
             "change": { "label": "Changed Cara Float", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Cara Float", "fields": { "Mobile__c": "555-0100" } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "t1": { "Employee_Number__c": "1" }, "t2": { "Employee_Number__c": "2", "Mobile__c": "555-0100" }, "t3": { "Employee_Number__c": "3" } }, "centers": { "c1": { "Last_Id_Number__c": 3 } } }
+            "fields": { "teachers": { "t1": { "Employee_Number__c": "1" }, "t2": { "Employee_Number__c": "2", "Mobile__c": "555-0100" }, "t3": { "Employee_Number__c": "3" } } }, "last": 3
         },
         {
             "name": "DATA-66 DATA-64 a teacher with no number is numbered before a teacher added in the same change",
             "set": { "teachers": { "t1": { "Employee_Number__c": null } } },
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "t1": { "Employee_Number__c": "4" }, "$made.pat": { "Employee_Number__c": "5" } }, "centers": { "c1": { "Last_Id_Number__c": 5 } } }
+            "fields": { "teachers": { "t1": { "Employee_Number__c": "4" }, "$made.pat": { "Employee_Number__c": "5" } } }, "last": 5
         },
         {
             "name": "DATA-66 two teachers holding the same typed number each keep it, and either can be saved as they are",
@@ -1031,17 +1033,66 @@
         },
         {
             "name": "FILE-21 a teacher a Kvell file brings keeps the number the file holds, one with none gets the next after the center's last, and the new location's last is the file's",
-            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday", "Last_Id_Number__c": 9 } }] } }],
+            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "idLast": 9, "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
             "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "$made.cedar", "steps": [{ "op": "fill", "o": "Kvell_Teacher__c", "records": [{ "ref": "x1", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "P-1" } }, { "ref": "x2", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true } }] }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.x1": { "Employee_Number__c": "P-1" }, "$made.x2": { "Employee_Number__c": "10" } }, "centers": { "$made.cedar": { "Last_Id_Number__c": 10 }, "c1": { "Last_Id_Number__c": 3 } } }
+            "fields": { "teachers": { "$made.x1": { "Employee_Number__c": "P-1" }, "$made.x2": { "Employee_Number__c": "10" } } }, "last": 10
         },
         {
             "name": "FILE-21 DATA-65 a teacher in a Kvell file whose number another teacher here holds is given a new one, as is the second of two in the file holding one number",
-            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday", "Last_Id_Number__c": 2 } }] } }],
+            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "idLast": 2, "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" } }] } }],
             "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "$made.cedar", "steps": [{ "op": "fill", "o": "Kvell_Teacher__c", "records": [{ "ref": "x1", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "1" } }, { "ref": "x2", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "X-9" } }, { "ref": "x3", "name": "Rae Test", "fields": { "Name": "Rae Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "x-9" } }] }] },
             "answer": { "ok": true },
-            "fields": { "teachers": { "$made.x1": { "Employee_Number__c": "4" }, "$made.x2": { "Employee_Number__c": "X-9" }, "$made.x3": { "Employee_Number__c": "5" } }, "centers": { "$made.cedar": { "Last_Id_Number__c": 5 } } }
+            "fields": { "teachers": { "$made.x1": { "Employee_Number__c": "4" }, "$made.x2": { "Employee_Number__c": "X-9" }, "$made.x3": { "Employee_Number__c": "5" } } }, "last": 5
+        },
+        {
+            "name": "DATA-64 HIST-8 a teacher added after a Setup change leaves that change undoable: nothing is stamped on the location",
+            "earlier": [{ "by": "u1", "change": { "label": "Changed Birch Test Center", "area": "Setup", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Center__c", "id": "c1", "name": "Birch Test Center", "fields": { "Drafts_Off__c": true}}]}}, { "by": "u2", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true}}]}}],
+            "change": { "undo": "$first" },
+            "answer": { "ok": true},
+            "last": 4
+        },
+        {
+            "name": "DATA-64 a number made at a location that is removed since is never made again",
+            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" }, "idLast": 9}]}}, { "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "$made.cedar", "steps": [{ "op": "fill", "o": "Kvell_Teacher__c", "records": [{ "ref": "x1", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true}}]}]}}, { "by": "u1", "change": { "label": "Removed Cedar Test Center", "area": "Setup", "action": "Removed", "location": "$made.cedar", "steps": [{ "op": "removeLocation", "id": "$made.cedar", "name": "Cedar Test Center" }]}}],
+            "change": { "label": "Added Quinn Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "quinn", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true}}]},
+            "answer": { "ok": true},
+            "fields": { "teachers": { "$made.quinn": { "Employee_Number__c": "11" }}},
+            "last": 11
+        },
+        {
+            "name": "FILE-21 DATA-66 opening a file never displaces a number typed in it: those typed are held first, then the others are numbered in the file's order",
+            "earlier": [{ "by": "u1", "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" }}]}}],
+            "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "$made.cedar", "steps": [{ "op": "fill", "o": "Kvell_Teacher__c", "records": [{ "ref": "x1", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true}}, { "ref": "x2", "name": "Quinn Test", "fields": { "Name": "Quinn Test", "Role__c": "Assistant", "Active__c": true, "Employee_Number__c": "4" }}, { "ref": "x3", "name": "Rae Test", "fields": { "Name": "Rae Test", "Role__c": "Assistant", "Active__c": true}}]}]},
+            "answer": { "ok": true},
+            "fields": { "teachers": { "$made.x1": { "Employee_Number__c": "5" }, "$made.x2": { "Employee_Number__c": "4" }, "$made.x3": { "Employee_Number__c": "6" }}},
+            "last": 6
+        },
+        {
+            "name": "DATA-64 a Kvell file whose last number is more than 15 digits is refused",
+            "change": { "label": "Opened a Kvell file", "area": "Setup", "action": "Added", "group": "file:f1", "location": "c1", "steps": [{ "op": "create", "o": "Kvell_Center__c", "ref": "cedar", "name": "Cedar Test Center", "fields": { "Name": "Cedar Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday" }, "idLast": 1000000000000000}]},
+            "answer": { "ok": false, "kind": "refused" },
+            "counts": { "centers": 1}
+        },
+        {
+            "name": "DATA-64 a center whose last number has no room for another makes none: the teacher is refused, with the words to type one",
+            "startLast": 999999999999999,
+            "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true}}]},
+            "answer": { "ok": false, "kind": "refused", "message": "Kvell can't make another ID number. Type one instead. Nothing was saved." },
+            "counts": { "teachers": 3},
+            "last": 999999999999999
+        },
+        {
+            "name": "DATA-65 an ID number is trimmed of every kind of space at either end, a no-break space too",
+            "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Employee_Number__c": "\u00a0 A-1 \u2003" }}]},
+            "answer": { "ok": true},
+            "fields": { "teachers": { "t1": { "Employee_Number__c": "A-1" }}}
+        },
+        {
+            "name": "DATA-65 an ID number of 40 characters with spaces about it is kept as the 40",
+            "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Employee_Number__c": "  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA " }}]},
+            "answer": { "ok": true},
+            "fields": { "teachers": { "t1": { "Employee_Number__c": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }}}
         }
     ],
     "fieldCases": [

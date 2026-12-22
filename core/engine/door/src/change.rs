@@ -1,6 +1,7 @@
 //! A change through the door, as KvellDoor.apply answers it and memoryDoor runs it: its steps all or
 //! nothing (HIST-2), never over a record saved since it was read (HIST-3), kept in the history (HIST-1).
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use kvell_rules::Value;
@@ -120,8 +121,10 @@ impl<H: Host> Door<H> {
     ) -> Result<Value, String> {
         let kept = self.kept.mark();
         let entries = self.history.len();
+        let last = self.id_last; // the center's last ID number, put back too
         let out = work(self);
         if out.is_err() {
+            self.id_last = last;
             self.kept.back(kept);
             self.history.truncate(entries);
         } else {
@@ -206,7 +209,7 @@ impl<H: Host> Door<H> {
         }
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
-        self.keep_last()?; // DATA-64: the last ID number made, kept on the location
+        self.keep_last(); // DATA-64: the last ID number made, kept as the center's last
         self.field_refused()?; // DATA-47, once nothing else refuses the change
         let entry_id = self.log(
             label,
@@ -405,6 +408,7 @@ impl<H: Host> Door<H> {
         if o == "Kvell_Center__c" {
             fields.set("Only_People_Chosen__c", Value::Bool(centers > 0));
             fields.set("OwnerId", self.actor.clone());
+            self.file_last(&step.get("idLast"))?; // FILE-21: the file's last number
         }
         if self.owns_field(list) {
             fields.set("Center__c", self.here.clone());
@@ -421,7 +425,7 @@ impl<H: Host> Door<H> {
                 self.not_held(&given, &Value::Undefined)?;
             }
             let kept = if given.is_empty() {
-                self.next_number()
+                self.next_number(&HashSet::new())?
             } else {
                 given
             };

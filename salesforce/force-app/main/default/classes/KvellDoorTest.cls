@@ -1297,7 +1297,14 @@ private class KvellDoorTest {
         Assert.areEqual('3', numberOf('Pat Test'));
         Assert.areEqual('4', numberOf('Quinn Test'));
         Assert.areEqual('5', numberOf('Rae Test'));
-        Assert.areEqual(5, [SELECT Last_Id_Number__c FROM Kvell_Center__c].Last_Id_Number__c.intValue());
+        Assert.areEqual(5L, lastMade());
+    }
+
+    /** The center's last ID number as the series' one record keeps it (0 when none). */
+    private static Long lastMade() {
+        List<Kvell_Id_Series__c> series = [SELECT Last__c FROM Kvell_Id_Series__c];
+        Assert.isTrue(series.size() <= 1, 'one series record for the whole org');
+        return series.isEmpty() || series[0].Last__c == null ? 0L : series[0].Last__c.longValue();
     }
 
     // DATA-64
@@ -1365,13 +1372,161 @@ private class KvellDoorTest {
             new Kvell_Teacher__c(Center__c = other, Name = 'Bea Example', Role__c = 'Lead', Active__c = true),
             new Kvell_Teacher__c(Center__c = hidden, Name = 'Cy Example', Role__c = 'Lead', Active__c = true, Employee_Number__c = '2')
         };
-        Assert.areEqual(3, KvellIdNumbers.numberWaiting());
+        Assert.areEqual(0, KvellIdNumbers.numberWaiting(), 'none are left waiting');
         Assert.areEqual('1', numberOf('Ana Example'));
         Assert.areEqual('3', numberOf('Avery Example')); // 2 is held at the private location
         Assert.areEqual('4', numberOf('Bea Example'));
         Assert.areEqual('2', numberOf('Cy Example'));
-        Assert.areEqual(4, [SELECT Last_Id_Number__c FROM Kvell_Center__c WHERE Id = :other].Last_Id_Number__c.intValue());
+        Assert.areEqual(4L, lastMade());
         Assert.areEqual(0, KvellIdNumbers.numberWaiting());
+    }
+
+    // DATA-66: the deploy step finishes everyone, or says how many are left
+    @IsTest
+    static void numberingTheTeachersAlreadyThereSaysHowManyAreStillWaitingWhenThereWereTooManyForOneRun() {
+        KvellIdNumbers.setMostNumbered(1);
+        Assert.areEqual(0, KvellIdNumbers.numberWaiting(), 'two passes of one teacher each number both');
+        insert new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Bea Example', Role__c = 'Lead', Active__c = true),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Cy Example', Role__c = 'Lead', Active__c = true),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Di Example', Role__c = 'Lead', Active__c = true)
+        };
+        Assert.areEqual(1, KvellIdNumbers.numberWaiting(), 'one is still waiting: run it again');
+        Assert.areEqual(0, KvellIdNumbers.numberWaiting());
+        Assert.areEqual(5L, lastMade());
+    }
+
+    // DATA-64, M1: numbering teachers who had none is not a change an admin's read could see
+    @IsTest
+    static void editingATeacherWhoHadNoNumberIsNotRefusedAsChangedSinceTheAdminReadThem() {
+        User dana = admin('Dana');
+        Id ana = teacher('Ana Example').Id;
+        String seen = seenNow();
+        nextSecond();
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(new Map<String, Object>{
+                'label' => 'Changed Ana Example', 'area' => 'Teachers', 'action' => 'Changed', 'seen' => seen,
+                'steps' => new List<Object>{ new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Teacher__c', 'id' => ana, 'name' => 'Ana Example', 'fields' => new Map<String, Object>{ 'Mobile__c' => '555-0100' }
+                } }
+            });
+        }
+        Assert.areEqual(true, result.get('ok'), String.valueOf(result));
+        Assert.areEqual('1', numberOf('Ana Example'));
+        Assert.areEqual('555-0100', [SELECT Mobile__c FROM Kvell_Teacher__c WHERE Id = :ana].Mobile__c);
+    }
+
+    // DATA-64: someone else's save after the admin read them is still refused for a teacher this change numbered
+    @IsTest
+    static void aTeacherSomeoneElseSavedAfterTheAdminReadThemIsStillRefusedEvenWhenThisChangeNumberedThem() {
+        User dana = admin('Dana');
+        Id ana = teacher('Ana Example').Id;
+        String seen = seenNow();
+        nextSecond();
+        update new Kvell_Teacher__c(Id = ana, Mobile__c = '555-0199');
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(new Map<String, Object>{
+                'label' => 'Changed Ana Example', 'area' => 'Teachers', 'action' => 'Changed', 'seen' => seen,
+                'steps' => new List<Object>{ new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Teacher__c', 'id' => ana, 'name' => 'Ana Example', 'fields' => new Map<String, Object>{ 'Mobile__c' => '555-0100' }
+                } }
+            });
+        }
+        Assert.areEqual('changed', result.get('kind'), String.valueOf(result));
+        Assert.areEqual('555-0199', [SELECT Mobile__c FROM Kvell_Teacher__c WHERE Id = :ana].Mobile__c);
+        Assert.isNull(numberOf('Ana Example'), 'nothing was saved, so nobody was numbered');
+    }
+
+    // DATA-65, M2: an Undo never puts an empty ID number back
+    @IsTest
+    static void anUndoThatWouldPutAnEmptyIdNumberBackIsRefused() {
+        User dana = admin('Dana');
+        Id ana = teacher('Ana Example').Id;
+        Map<String, Object> first;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            first = send(numberChange('Changed Ana Example', new List<Object>{ setNumber(ana, 'Ana Example', 'A-1') }));
+            Assert.areEqual(true, first.get('ok'), String.valueOf(first));
+            Kvell_Change__c entry = [SELECT Records__c FROM Kvell_Change__c WHERE Id = :(Id) first.get('entryId')];
+            List<Object> records = (List<Object>) JSON.deserializeUntyped(entry.Records__c);
+            ((Map<String, Object>) ((Map<String, Object>) records[0]).get('before')).put('Employee_Number__c', '');
+            entry.Records__c = JSON.serialize(records);
+            update entry;
+            undone = send(new Map<String, Object>{ 'undo' => first.get('entryId'), 'label' => 'Undo' });
+        }
+        Assert.areEqual(false, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual('Every teacher needs an ID number.', undone.get('message'));
+        Assert.areEqual('A-1', numberOf('Ana Example'));
+    }
+
+    // DATA-64, S1, S2: the last is kept apart from every location: nothing on a location is saved, and removing a location keeps it
+    @IsTest
+    static void theLastNumberIsKeptInOneRecordApartFromTheLocationsAndSavingItNeverChangesALocation() {
+        User dana = admin('Dana');
+        Datetime centerSaved = [SELECT LastModifiedDate FROM Kvell_Center__c].LastModifiedDate;
+        nextSecond();
+        System.runAs(dana) {
+            Assert.areEqual(true, send(numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) })).get('ok'));
+        }
+        Assert.areEqual(3L, lastMade());
+        Assert.areEqual(centerSaved, [SELECT LastModifiedDate FROM Kvell_Center__c].LastModifiedDate, 'a location was not saved');
+    }
+
+    // DATA-64: the first time ever, the one record is made; a second change finds and keeps it
+    @IsTest
+    static void theSeriesRecordIsMadeTheFirstTimeAndOnlyOnce() {
+        User dana = admin('Dana');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Id_Series__c]);
+        System.runAs(dana) {
+            Assert.areEqual(true, send(numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) })).get('ok'));
+            Assert.areEqual(true, send(numberChange('Added Quinn Test', new List<Object>{ teacherStep('Quinn Test', null) })).get('ok'));
+        }
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Id_Series__c]);
+        Assert.areEqual(4L, lastMade());
+    }
+
+    // DATA-64: a record that already exists with another change's first save (the loser of two first adds) is read, not made twice
+    @IsTest
+    static void aSeriesRecordAnotherChangeJustMadeIsReadAndNotMadeAgain() {
+        User dana = admin('Dana');
+        insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = 40);
+        System.runAs(dana) {
+            Assert.areEqual(true, send(numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) })).get('ok'));
+        }
+        Assert.areEqual('43', numberOf('Pat Test')); // Ana 41 and Avery 42 first
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Id_Series__c]);
+        Assert.areEqual(43L, lastMade());
+    }
+
+    // DATA-64: when Salesforce can't lock the record, the admin is told in plain words and nothing is saved
+    @IsTest
+    static void whenTheSeriesRecordIsHeldByAnotherChangeTheAdminIsToldAndNothingIsSaved() {
+        User dana = admin('Dana');
+        Map<String, Object> result;
+        KvellIdNumbers.busyInTest = true;
+        System.runAs(dana) {
+            result = send(numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) }));
+        }
+        Assert.areEqual(false, result.get('ok'), String.valueOf(result));
+        Assert.areEqual('Someone is adding or numbering teachers right now, so nothing was saved. Please try again in a moment.', result.get('message'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Name = 'Pat Test']);
+    }
+
+    // DATA-64, S4: past 15 digits no more are made
+    @IsTest
+    static void whenThereIsNoRoomForAnotherNumberTheAdminIsToldToTypeOne() {
+        User dana = admin('Dana');
+        insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = 999999999999999L);
+        update new List<Kvell_Teacher__c>{ new Kvell_Teacher__c(Id = teacher('Ana Example').Id, Employee_Number__c = 'x1'), new Kvell_Teacher__c(Id = teacher('Avery Example').Id, Employee_Number__c = 'x2') };
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) }));
+        }
+        Assert.areEqual(false, result.get('ok'), String.valueOf(result));
+        Assert.areEqual('Kvell can\'t make another ID number. Type one instead. Nothing was saved.', result.get('message'));
+        Assert.areEqual(999999999999999L, lastMade());
     }
 
     // DATA-66 DATA-65

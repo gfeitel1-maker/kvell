@@ -20,8 +20,7 @@
         "Open_Time__c": "07:00:00.000Z",
         "Close_Time__c": "18:00:00.000Z",
         "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-        "Only_People_Chosen__c": false,
-        "Last_Id_Number__c": 3
+        "Only_People_Chosen__c": false
       }
     ],
     "ageGroups": [
@@ -423,8 +422,7 @@
               "Open_Time__c": "07:00:00.000Z",
               "Close_Time__c": "18:00:00.000Z",
               "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-              "Only_People_Chosen__c": false,
-              "Last_Id_Number__c": 4
+              "Only_People_Chosen__c": false
             }
           ],
           "ageGroups": [
@@ -699,8 +697,7 @@
           "Open_Time__c": "07:00:00.000Z",
           "Close_Time__c": "18:00:00.000Z",
           "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-          "Only_People_Chosen__c": false,
-          "Last_Id_Number__c": 4
+          "Only_People_Chosen__c": false
         },
         {
           "Name": "Maple",
@@ -1164,13 +1161,6 @@
           }
         ],
         [
-          "c1",
-          {
-            "at": 1796652001000,
-            "by": "u1"
-          }
-        ],
-        [
           "r2",
           {
             "at": 1796652002000,
@@ -1230,7 +1220,8 @@
           "s1",
           "c1"
         ]
-      ]
+      ],
+      "idLast": 4
     }
   },
   "again": {
@@ -1296,8 +1287,7 @@
             "Open_Time__c": "07:00:00.000Z",
             "Close_Time__c": "18:00:00.000Z",
             "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-            "Only_People_Chosen__c": false,
-            "Last_Id_Number__c": 4
+            "Only_People_Chosen__c": false
           },
           {
             "Name": "Maple",
@@ -1788,13 +1778,6 @@
             }
           ],
           [
-            "c1",
-            {
-              "at": 1796652001000,
-              "by": "u1"
-            }
-          ],
-          [
             "r2",
             {
               "at": 1796652002000,
@@ -1861,7 +1844,8 @@
             "s1",
             "c1"
           ]
-        ]
+        ],
+        "idLast": 4
       }
     }
   }

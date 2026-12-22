@@ -40,7 +40,7 @@
 function stateIn(saved) {
     const maps = ['touched', 'chosen', 'removed'];
     if (!maps.every((m) => Array.isArray(saved?.[m]))) return null;
-    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice() };
+    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice(), idLast: saved.idLast };
 }
 
 const PART = 256 * 1024; // characters of history given to the keeper at once when it opens
@@ -270,7 +270,7 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         const got = call('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
-            const { time, n, touched, chosen, removed } = got.patch;
+            const { time, n, idLast, touched, chosen, removed } = got.patch;
             const replay = (items, edits, keysOnly) => {
                 for (const e of edits) {
                     const item = keysOnly ? e[e[0] === 3 ? 2 : 1] : e[0] === 3 ? [e[2], e[3]] : [e[1], e[2]];
@@ -284,10 +284,10 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
             replay(stateHeld.touched, touched, false);
             replay(stateHeld.chosen, chosen, true);
             replay(stateHeld.removed, removed, false);
-            Object.assign(stateHeld, { time, n });
+            Object.assign(stateHeld, { time, n, idLast });
         }
-        const { time, n, touched, chosen, removed } = stateHeld;
-        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed] };
+        const { time, n, touched, chosen, removed, idLast } = stateHeld;
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast };
     }
 
     return {

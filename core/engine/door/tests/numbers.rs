@@ -66,14 +66,48 @@ fn teachers_with_no_number_are_numbered_oldest_first_as_the_door_opens_and_once(
     );
     let d = door(&records, r#"["u1"]"#);
     assert_eq!(numbers(&d), ["2", "1", "3", "x"]);
-    assert_eq!(
+    // The last is kept with the state, never on a location record (DATA-64).
+    assert_eq!(d.state().get("idLast").to_number(), 3.0);
+    assert!(
         d.records()
             .get("centers")
             .get_ref("0")
             .get("Last_Id_Number__c")
-            .to_number(),
-        3.0
+            .is_undefined()
     );
+    // And is kept: a door opened again from that state makes no number twice.
+    let options = Object::of(vec![
+        ("me", text("u1")),
+        ("overseers", parse(r#"["u1"]"#).unwrap()),
+        ("saved", d.state()),
+    ]);
+    let again = Door::new(&d.records(), &obj(options), TestHost).unwrap();
+    assert_eq!(again.state().get("idLast").to_number(), 3.0);
+}
+
+// DATA-65
+#[test]
+fn an_id_number_too_long_is_refused_in_the_words_people_read_and_spaces_do_not_count() {
+    let mut d = door(
+        r#"{"centers":[{"Id":"c1","Name":"Birch","Time_Zone__c":"UTC"}],"teachers":[{"Id":"a","Name":"Ana Example","Center__c":"c1","Employee_Number__c":"1"}]}"#,
+        r#"["u1"]"#,
+    );
+    let over = format!(
+        r#"{{"label":"Changed","steps":[{{"op":"update","o":"Kvell_Teacher__c","id":"a","name":"x","fields":{{"Employee_Number__c":"{}"}}}}]}}"#,
+        "A".repeat(41)
+    );
+    let said = change(&mut d, &over).get("message").to_text();
+    assert!(
+        said.ends_with("doesn't work for ID Number. Nothing was saved."),
+        "{said}"
+    );
+    // 40 characters with spaces about them is 40 characters.
+    let spaced = format!(
+        r#"{{"label":"Changed","steps":[{{"op":"update","o":"Kvell_Teacher__c","id":"a","name":"x","fields":{{"Employee_Number__c":" {} "}}}}]}}"#,
+        "A".repeat(40)
+    );
+    assert!(change(&mut d, &spaced).get("ok").truthy());
+    assert_eq!(numbers(&d), ["A".repeat(40)]);
 }
 
 // DATA-64

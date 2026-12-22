@@ -15,6 +15,8 @@
  * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own;
  * - `set` changes fields of the table's records before they are made (a null leaves the field unset), and an id in
  *   the `fields` a case expects may be `$made.<ref>`, a record the last change or an earlier one made;
+ * - `startLast` is the center's last ID number before the case (else the table's `last`, or `alsoLast` with `also`, or none when `empty`) and `last` what it is after,
+ *   both in the series' record; a step's `idLast` is a Kvell file's last;
  * - `overseers` hold the Kvell Overseer permission set; `empty` makes no record at all;
  * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
  * - `seen: 'same'` is the second the last earlier change saved its first record in;
@@ -285,6 +287,11 @@ private class KvellDoorCasesTest {
         }
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
         if (c.get('empty') != true) makeRecords(c.get('also') == true, c.get('set'));
+        // The center's last ID number (DATA-64): `startLast`, else the table's `last` (`alsoLast` with a second location); none is kept for an empty case.
+        Object startLast = c.get('startLast') != null ? c.get('startLast') : c.get('empty') == true ? 0 : c.get('also') == true ? table().get('alsoLast') : table().get('last');
+        if (startLast != null && Decimal.valueOf(String.valueOf(startLast)) > 0) {
+            insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = Decimal.valueOf(String.valueOf(startLast)));
+        }
         removeGone(c.get('gone'), c.get('also') == true);
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // What this keeper must answer: the case's own, or what it names for Salesforce on purpose.
@@ -346,6 +353,11 @@ private class KvellDoorCasesTest {
                 }
             }
         }
+        if (expected.get('last') != null) {
+            // The last number made, kept in the series' record apart from every location.
+            List<Kvell_Id_Series__c> series = [SELECT Last__c FROM Kvell_Id_Series__c];
+            Assert.areEqual(Decimal.valueOf(String.valueOf(expected.get('last'))), series.isEmpty() || series[0].Last__c == null ? 0 : series[0].Last__c, name + ': the last ID number made');
+        }
         List<Object> history = (List<Object>) expected.get('history');
         if (history != null) {
             // The whole history, oldest first, each entry holding what the case gives of it.
@@ -388,7 +400,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(127, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(134, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1089,6 +1101,48 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case127() {
         play(126);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case128() {
+        play(127);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case129() {
+        play(128);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case130() {
+        play(129);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case131() {
+        play(130);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case132() {
+        play(131);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case133() {
+        play(132);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case134() {
+        play(133);
     }
 
     // DATA-47

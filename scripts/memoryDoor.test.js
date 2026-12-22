@@ -51,7 +51,9 @@ function play(c) {
         }
     }
     const removed = removeGone(records, c.gone ?? []);
-    const door = memoryDoor(records, { me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    const idLast = c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last);
+    const door = memoryDoor(records, { me: 'u1', users: table.users, overseers: c.overseers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
     const startSeen = door.now();
     const made = [];
     const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
@@ -95,6 +97,7 @@ describe('DATA-64 DATA-65 DATA-66 FILE-21 ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-
                 else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
             }
         }
+        if ('last' in want) expect(door.state().idLast).toBe(want.last);
         if (want.history) expect(door.history).toMatchObject(history(want.history));
         if (c.madeAt) {
             expect(door.history.at(-1).location).toBe(c.madeAt);
@@ -530,11 +533,12 @@ describe('DATA-65 DATA-66 the in-memory door, ID numbers beyond the table', () =
         expect(set(door, 'a', '2')).toMatchObject({ ok: false, message: 'Another teacher already has ID number 2.' });
     });
 
-    test('DATA-66 teachers with no number are numbered, oldest first, as the keeper opens, and the last is kept on the first location', () => {
+    test('DATA-66 teachers with no number are numbered, oldest first, as the keeper opens, and the last is kept with the state', () => {
         const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', undefined, 'c1'), teacher('b', 'Lee Example', '1', 'c2'), teacher('c', 'Cara Float', '', 'c2'), teacher('d', 'Pat Test', 'x', 'c1')] }, { me: 'u1', overseers: ['u1'] });
         expect(door.records.teachers.map((t) => t.Employee_Number__c)).toEqual(['2', '1', '3', 'x']);
-        expect(door.records.centers[0].Last_Id_Number__c).toBe(3);
-        // Opened again from what was kept, nothing more is numbered.
+        expect(door.state().idLast).toBe(3);
+        // Opened again from what was kept (its state too), nothing more is numbered and the last is the same.
+        expect(memoryDoor(clone(door.records), { me: 'u1', overseers: ['u1'], saved: door.state() }).state().idLast).toBe(3);
         const again = memoryDoor(clone(door.records), { me: 'u1', overseers: ['u1'] });
         expect(again.records.teachers).toEqual(door.records.teachers);
     });

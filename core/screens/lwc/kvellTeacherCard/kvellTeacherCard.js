@@ -307,7 +307,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeFrom(teacher, this.teachers(), (t) => nameOf(t) === /** @type {{ name: string }} */ (teacher.making).name);
             if (made) {
                 letGo(teacherKey(null));
-                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made, this.state.today) };
+                const ed = { draft: adopting(teacher.ed.draft, made, this.state.today), baseline: draftOf(made, this.state.today) };
                 this.update({ chosenId: made.id, teacher: { ...teacher, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
                 this.finishTeacher(true);
             }
@@ -411,7 +411,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
             if (!made) return;
             letGo(settled.key);
-            keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
+            keep(teacherKey(made.id), { draft: adopting(later.draft, made, this.state.today), baseline: draftOf(made, this.state.today) });
             this.take(moved(this.state.session, settled.key, teacherKey(made.id)));
             return;
         }
@@ -487,8 +487,8 @@ export default class KvellTeacherCard extends LightningElement {
         }
         // Typing since the add was sent stays, now aimed at the teacher who arrived; a new one
         // refused yet made (in part) is changed from now on, so it is never added twice.
-        const draft = { ...st.ed.draft, id: made.id };
-        const baseline = settled.ok ? { ...settled.draft, id: made.id } : draftOf(made, this.state.today);
+        const draft = adopting(st.ed.draft, made, this.state.today);
+        const baseline = settled.ok ? adopting(settled.draft, made, this.state.today) : draftOf(made, this.state.today);
         const next = follow({ ...st, ed: { draft, baseline } }, draftOf(made, this.state.today), nameOf(made));
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
@@ -781,7 +781,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (made) {
             this.focusNext = '[data-editor-title]';
             // Found from what was kept (the cast).
-            this.update({ chosenId: made.id, teacher: resume({ draft: { .../** @type {Kept} */ (held).draft, id: made.id }, baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
+            this.update({ chosenId: made.id, teacher: resume({ draft: adopting(/** @type {Kept} */ (held).draft, made, this.state.today), baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
             this.finishTeacher(true);
             return;
         }
@@ -1757,6 +1757,19 @@ export default class KvellTeacherCard extends LightningElement {
 }
 
 // ---------- what the template shows ----------
+
+/**
+ * A draft typed while the teacher it made was arriving, now that teacher's: the ID number the door gave them is theirs when the
+ * draft's was left empty (a new teacher's number is made by the door, DATA-64), so nothing typed is refused for it (TEACH-667).
+ * @param {Readonly<Record<string, unknown>>} draft
+ * @param {Teacher} made
+ * @param {DateText | undefined} today
+ * @returns {TeacherValues}
+ */
+function adopting(draft, made, today) {
+    const typed = String(draft['employeeNumber'] ?? '');
+    return /** @type {TeacherValues} */ ({ ...draft, id: made.id, employeeNumber: typed.trim() ? typed : draftOf(made, today).employeeNumber });
+}
 
 /**
  * A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59).

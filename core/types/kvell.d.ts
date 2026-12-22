@@ -80,7 +80,7 @@ export interface Center {
     payPeriodFrom?: DateText | null;
     /** D199: breaks added to the worked totals. */
     breaksInTotals?: boolean;
-    /** DATA-63 (D235, D280): the last ID number Kvell made at this location (Last_Id_Number__c); the center's last is the highest of its locations'. Kept by the door; carried by the Kvell file. */
+    /** DATA-63 (D235, D280): the center's last ID number Kvell made (at most 15 digits), one for the whole center, kept by the door apart from every location (read from the file's `idLast` list); carried by the Kvell file. */
     lastIdNumber?: number | null;
     /** R45 (D197): how many weeks the usual schedules repeat over, 1 to 8; missing or 1 is every week. */
     cycleWeeks?: number | null;

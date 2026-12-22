@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use kvell_door::Door;
 use kvell_rules::Value;
 use kvell_rules::json::encode;
-use kvell_rules::value::{Object, list, record, text};
+use kvell_rules::value::{Object, list, number, record, text};
 use support::{TestHost, matches, obj, read};
 
 /// How many cases may be pending. A pull request that takes cases off PENDING lowers it to match, so
@@ -226,9 +226,21 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
         ("users", table.get("users")),
         ("overseers", c.get("overseers").or_else(list(vec![]))),
     ]);
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    let id_last = if !c.get("startLast").is_undefined() {
+        c.get("startLast")
+    } else if c.get("empty").truthy() {
+        number(0.0)
+    } else if c.get("also").truthy() {
+        table.get("alsoLast")
+    } else {
+        table.get("last")
+    };
+    let mut saved = vec![("idLast", id_last)];
     if !removed.is_empty() {
-        options.set("saved", record(vec![("removed", list(removed))]));
+        saved.push(("removed", list(removed)));
     }
+    options.set("saved", record(saved));
     let mut door = Door::new(&obj(records), &obj(options), TestHost)?;
     let start_seen = door.now()?;
     let mut made = Vec::new();
@@ -301,6 +313,14 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
         if have as f64 != count.to_number() {
             wrong.push(format!("{name}: {have} records, not {}", count.to_text()));
         }
+    }
+    if !want.get("last").is_undefined()
+        && door.state().get("idLast").to_number() != want.get("last").to_number()
+    {
+        wrong.push(format!(
+            "the center's last is {}",
+            encode(&door.state().get("idLast"))
+        ));
     }
     for (name, by_id) in want
         .get("fields")

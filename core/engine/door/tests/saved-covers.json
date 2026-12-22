@@ -20,8 +20,7 @@
         "Open_Time__c": "07:00:00.000Z",
         "Close_Time__c": "18:00:00.000Z",
         "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-        "Only_People_Chosen__c": false,
-        "Last_Id_Number__c": 3
+        "Only_People_Chosen__c": false
       }
     ],
     "ageGroups": [
@@ -872,8 +871,7 @@
               "Open_Time__c": "07:00:00.000Z",
               "Close_Time__c": "18:00:00.000Z",
               "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-              "Only_People_Chosen__c": false,
-              "Last_Id_Number__c": 3
+              "Only_People_Chosen__c": false
             }
           ],
           "ageGroups": [
@@ -1052,8 +1050,7 @@
           "Open_Time__c": "07:00:00.000Z",
           "Close_Time__c": "18:00:00.000Z",
           "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
-          "Only_People_Chosen__c": false,
-          "Last_Id_Number__c": 3
+          "Only_People_Chosen__c": false
         }
       ],
       "ageGroups": [
@@ -1835,7 +1832,8 @@
           "new-8",
           "c1"
         ]
-      ]
+      ],
+      "idLast": 0
     }
   }
 }

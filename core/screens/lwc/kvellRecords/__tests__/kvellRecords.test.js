@@ -402,9 +402,10 @@ describe('DATA-63 a teacher\'s ID number', () => {
         expect(toRecordFields('teacher', { id: 't1', employeeNumber: null }).fields).toEqual({ Id: 't1', Employee_Number__c: null });
     });
 
-    test('DATA-63 a location\'s last ID number is read as lastIdNumber (none when blank) and written back as Last_Id_Number__c', () => {
-        const read = (c) => toCenterData({ centers: [{ Id: 'c1', Name: 'Birch Test Center', Time_Zone__c: 'America/New_York', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', ...c }] }).center.lastIdNumber;
-        expect([read({ Last_Id_Number__c: 12 }), read({})]).toEqual([12, null]);
-        expect(toRecordFields('center', { lastIdNumber: 12 }).fields).toMatchObject({ Last_Id_Number__c: 12 });
+    test('DATA-63 the center\'s last ID number is read from the series\' own list as lastIdNumber (none when blank), and no location field holds it', () => {
+        const centers = [{ Id: 'c1', Name: 'Birch Test Center', Time_Zone__c: 'America/New_York', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z' }];
+        const read = (idLast) => toCenterData({ centers, ...(idLast ? { idLast } : {}) }).center.lastIdNumber;
+        expect([read([{ Last__c: 12 }]), read(undefined), read([{ Last__c: null }])]).toEqual([12, null, null]);
+        expect(toRecordFields('center', { lastIdNumber: 12 }).fields).not.toHaveProperty('Last_Id_Number__c');
     });
 });

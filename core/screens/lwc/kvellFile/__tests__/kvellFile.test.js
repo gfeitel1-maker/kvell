@@ -9,7 +9,8 @@ import { programCenter } from 'kvell-test/testCenters';
 
 const ID = 'a'.repeat(32);
 const AT = { id: ID, savedAt: '2026-12-11T15:00:00.000Z' };
-const doorOf = (data) => memoryDoor(recordsOf(data), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+// The center's last ID number is kept with the door's state, never on a location (DATA-63).
+const doorOf = (data) => memoryDoor(recordsOf(data), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, saved: { idLast: data.center?.lastIdNumber ?? 0 } });
 const adapterOf = (door) => ({ ...door.file, apply: async (change) => door.apply(change) });
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
@@ -364,6 +365,13 @@ describe('FILE-4 reading a Kvell file', () => {
             for (const [field, limit] of Object.entries(limits)) {
                 // A message's sent time is written on its own (Sent_At__c, a date and time: no length or choice).
                 if (limit.kind === 'none' || field === 'sentAt') continue;
+                // The center's last ID number is the series' own field, not one of a location's (DATA-63).
+                if (list === 'center' && field === 'lastIdNumber') {
+                    const series = fs.readFileSync(path.join(objects, 'Kvell_Id_Series__c', 'fields', 'Last__c.field-meta.xml'), 'utf8');
+                    expect([limit.digits, series.match(/<precision>(\d+)</)?.[1], series.match(/<scale>(\d+)</)?.[1]]).toEqual([15, '15', '0']);
+                    checked.push('center.lastIdNumber');
+                    continue;
+                }
                 const { apiName, fields } = toRecordFields(KIND[list], { [field]: null });
                 const [name] = Object.keys(fields);
                 checked.push(`${apiName}.${name}`);
@@ -517,7 +525,8 @@ describe('FILE-21 DATA-63 D235 D280 the ID numbers in a Kvell file', () => {
         const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
         const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
         clean(answer.report);
-        expect(door.records.centers[0].Last_Id_Number__c).toBeGreaterThanOrEqual(12);
+        expect(door.state().idLast).toBeGreaterThanOrEqual(12); // kept with the center's data, never on the location
+        expect(door.records.centers[0]).not.toHaveProperty('Last_Id_Number__c');
         expect(door.records.teachers.slice(0, 2).map((t) => t.Employee_Number__c)).toEqual(['P-7', '12']);
     });
 

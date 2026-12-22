@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last__c</fullName>
+    <description>The last ID number Kvell made for a teacher at any location of the center (D235, D280): a whole number of at most 15 digits, so a number Kvell made is never made again, even once the teacher&apos;s is changed or the location is removed. Kept by Kvell&apos;s door; blank or 0 until it makes one.</description>
+    <inlineHelpText>The last ID number Kvell made. Kvell keeps it; don&apos;t change it.</inlineHelpText>
+    <label>Last</label>
+    <precision>15</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+</CustomField>

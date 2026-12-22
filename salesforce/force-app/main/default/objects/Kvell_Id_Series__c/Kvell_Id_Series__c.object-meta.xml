@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The center's one series of teachers' ID numbers (D235, D280, DATA-63, DATA-64): a single record, key &quot;center&quot;, holding the last ID number Kvell made for any teacher at any location. Kept by Kvell&apos;s door alone, apart from the locations so that keeping it never changes a location and never goes with one that is removed. Kvell Admin may only read it.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>false</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Kvell ID Series</label>
+    <nameField>
+        <label>Series Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Kvell ID Series</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -636,7 +636,7 @@ describe('a teacher\'s details', () => {
         el.data = { ...data, teachers: [...data.teachers] }; // a reload before the new one is in
         await flush();
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         await flush();
         // The records alone don't settle it: only the answer to the add's own token does.
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
@@ -649,7 +649,7 @@ describe('a teacher\'s details', () => {
 
     test('TEACH-6 a new teacher sent, then another chosen before the answer: the chosen teacher and their draft stay', async () => {
         const data = center();
-        const withGil = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        const withGil = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         // (Add teacher pressed again takes the waiting add back instead: SHOW-134, tested below.)
         for (const moveOn of [(el) => choose(el, 't-ben')]) {
             const el = render(data);
@@ -684,7 +684,7 @@ describe('a teacher\'s details', () => {
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
         expect(rowOf(el, 't-hana').getAttribute('aria-pressed')).toBe('false');
         expect($(el, '[data-field="name"]').value).toBe(' Gil New ');
-        el.data = { ...data, teachers: [hana, ...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [hana, ...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         await answer(el, saved);
         expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('true');
         // Finished after sending: it waits, then changes the teacher who arrived rather than adding another.
@@ -697,7 +697,7 @@ describe('a teacher\'s details', () => {
         await flush();
         await type(again, '[data-field="mobile"]', '555-0111');
         expect(sent).toHaveBeenCalledTimes(1);
-        again.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        again.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         await answer(again, sent);
         expect([rowOf(again, 't-gil').getAttribute('aria-pressed'), $(again, '[data-field="mobile"]').value]).toEqual(['true', '555-0111']);
         expect(changes(sent)[1]).toMatchObject({ record: { id: 't-gil', mobile: '555-0111' } });
@@ -719,7 +719,7 @@ describe('a teacher\'s details', () => {
         el.saved = null;
         await flush();
         expect([$(el, '.status').textContent, el.saved]).toEqual(['Saving…', null]);
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         await answer(el, saved);
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('Gil New');
         await type(el, '[data-field="mobile"]', '555-0112');
@@ -758,7 +758,7 @@ describe('a teacher\'s details', () => {
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
         await flush();
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil Renamed', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil Renamed', role: 'assistant', active: true, employeeNumber: '4' }] };
         await answer(el, saved);
         expect(panel(el, 'details')).toBeNull();
         expect($(el, '.status').textContent).toBe(''); // added: said by the frame's saved line (SHOW-134)
@@ -2091,7 +2091,7 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
         await type(el, '[data-field="mobile"]', '555-0111');
         $(el, '[data-action="close"]').click();
         await flush();
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         el.saved = { token: changes(saved)[0].token, ok: true };
         await flush();
         expect($(el, '.status').textContent).toBe("Your last change to Gil New isn't saved yet. Open it again to finish.");
@@ -2258,7 +2258,7 @@ describe('SHOW-134 re-review: a new teacher or block is never made twice; saves 
     };
     const withZed = () => {
         const data = smallCenter();
-        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true }] };
+        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true, employeeNumber: '4' }] };
     };
     const addWednesdayBreak = async (el) => {
         await choose(el, 't-ana');
@@ -2493,7 +2493,7 @@ describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is
     };
     const withZed = () => {
         const data = smallCenter();
-        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true }] };
+        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true, employeeNumber: '4' }] };
     };
     const withBreak = () => {
         const data = smallCenter();
@@ -2750,7 +2750,7 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="create"]').click();
         await flush();
-        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true, employeeNumber: '4' }] };
         el.saved = { token: tokenOf(saved, 0), ok: false, error: 'Timed out.' };
         await flush();
         expect([$(el, '[data-panel="details"] h2').textContent, $(el, '[data-action="create"]'), status(el)]).toEqual(['Gil New', null, '']);

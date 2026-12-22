@@ -231,12 +231,19 @@ export function salesforceRefuses(o, r) {
     }
     return null;
 }
-/** DATA-63 to DATA-66 (D235, D280): a teacher's ID number is `Employee_Number__c`; each location keeps the last one Kvell made. */
+/** DATA-63 to DATA-66 (D235, D280): a teacher's ID number is `Employee_Number__c`; the center's last one Kvell made is kept with the door's state (`idLast`), apart from the location records. */
 const NUMBER = 'Employee_Number__c';
-const LAST = 'Last_Id_Number__c';
 export const NEEDS_A_NUMBER = 'Every teacher needs an ID number.';
+/** DATA-64: the last number is at most 15 digits (the Salesforce field's room); one more is never made. */
+export const LAST_MAX = 999999999999999;
+const NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
+/** The last number as kept: a whole number from 0 to LAST_MAX, else 0 (anything else a place hands back is not one). */
+const lastOf = (v) => (typeof v === 'number' || (typeof v === 'string' && /^\d{1,15}$/.test(v)) ? (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= LAST_MAX ? Number(v) : 0) : 0);
+/** The spaces trimmed from either end of an ID number, the same in every keeper (not JavaScript's whole trim set: no U+FEFF). */
+const SPACE = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const OUTER = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
 /** An ID number as text, spaces at either end left out: a number given as a JSON number reads as its digits. */
-const numberText = (v) => (v === null || v === undefined ? '' : String(v).trim());
+const numberText = (v) => (v === null || v === undefined ? '' : String(v).replace(OUTER, ''));
 /** DATA-65: ID numbers are the same when they are the same text ignoring letter case ("007" is not "7"). */
 const sameNumber = (a, b) => numberText(a).toLowerCase() === numberText(b).toLowerCase();
 const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.'; // ACT-7, D170: as KvellAnswers.REMOVED_SINCE
@@ -290,19 +297,21 @@ export function runsOn(d, day) {
  */
 export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
+    // The center's last ID number (DATA-64): kept apart from the location records, with the state.
+    let idLast = lastOf(saved?.idLast);
     // DATA-66: teachers with no ID number are numbered as the keeper opens what it kept, oldest first (the order
-    // kept), each the next number after the center's last, the last kept on the first location.
+    // kept), each the next number after the center's last.
     {
-        let last = Math.max(0, ...records.centers.map((c) => numberIn(c[LAST]) ?? 0));
+        let last = idLast;
         const waiting = records.teachers.filter((t) => !numberText(t[NUMBER]));
         if (waiting.length) {
             const taken = new Set(records.teachers.map((t) => numberText(t[NUMBER]).toLowerCase()));
             for (const t of waiting) {
-                do last += 1; while (taken.has(String(last)));
+                do last += 1; while (taken.has(String(last)) && last < LAST_MAX);
                 taken.add(String(last));
                 records.teachers[records.teachers.indexOf(t)] = { ...t, [NUMBER]: String(last) };
             }
-            if (records.centers.length && last > (numberIn(records.centers[0][LAST]) ?? 0)) records.centers[0] = { ...records.centers[0], [LAST]: last };
+            idLast = Math.min(last, LAST_MAX);
         }
     }
     // Whole seconds, as Salesforce keeps its times, whatever `start` is given: a read's `seen` is taken in
@@ -328,14 +337,15 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const listOf = (o) => records[LISTS[o]];
     const find = (o, id) => listOf(o).find((r) => r.Id === id);
     // ---------- ID numbers (DATA-64, DATA-65) ----------
-    let madeLast = 0; // the highest number this change made, kept as its location's last when the change ends
-    const lastMade = () => Math.max(madeLast, ...records.centers.map((c) => numberIn(c[LAST]) ?? 0));
+    let madeLast = 0; // the highest number this change made, kept as the center's last when the change ends
+    const lastMade = () => Math.max(madeLast, idLast);
     /** The teacher (other than `except`) of the center, at any location, active or not, holding `number`. */
     const holderOf = (number, except) => records.teachers.find((t) => t.Id !== except && numberText(t[NUMBER]) !== '' && sameNumber(t[NUMBER], number));
     /** DATA-64: the next plain whole number after the last made, skipping any a teacher holds. */
-    function nextNumber() {
+    function nextNumber(reserved = new Set()) {
         let n = lastMade() + 1;
-        while (holderOf(String(n), null)) n += 1;
+        while (n <= LAST_MAX && (holderOf(String(n), null) || reserved.has(String(n)))) n += 1;
+        if (n > LAST_MAX) throw refused(NO_MORE);
         madeLast = n;
         return String(n);
     }
@@ -354,11 +364,16 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!sameNumber(v, current)) notHeld(v, id);
         return v;
     }
-    /** DATA-64: the center's last, kept on the location the change is at once its steps are done. */
+    /** DATA-64: the center's last, kept with the state once the change's steps are done: no record is written or stamped. */
     function keepLast() {
-        const c = find('Kvell_Center__c', here);
-        if (madeLast > (numberIn(c?.[LAST]) ?? 0)) write('Kvell_Center__c', here, { [LAST]: madeLast });
+        idLast = Math.max(idLast, madeLast);
         madeLast = 0;
+    }
+    /** DATA-64: a file's last number (a step's `idLast`) raises the center's last; one that isn't a whole number of at most 15 digits refuses the change. */
+    function fileLast(v) {
+        if (v === undefined) return;
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > LAST_MAX) throw refused('That change couldn\'t be made. Nothing was saved.');
+        madeLast = Math.max(madeLast, v);
     }
     // R45: a teacher's center, in the rules' words, for the weeks of its cycle.
     const centerOf = (teacherId) => ruleCenter(find('Kvell_Center__c', find('Kvell_Teacher__c', teacherId)?.Center__c) ?? find('Kvell_Center__c', here));
@@ -803,7 +818,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             fields[field] = resolve(value, made);
         }
         // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
-        if (o === 'Kvell_Center__c') Object.assign(fields, { Only_People_Chosen__c: records.centers.length > 0, OwnerId: actor });
+        if (o === 'Kvell_Center__c') {
+            Object.assign(fields, { Only_People_Chosen__c: records.centers.length > 0, OwnerId: actor });
+            fileLast(step.idLast);
+        }
         if (ownsField(o)) fields.Center__c = here;
         if (o === 'Kvell_Teacher__c') {
             // DATA-64, DATA-65: none given is the next number; one given is checked and kept without its outer spaces.
@@ -845,11 +863,23 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const o = objectOf(step);
         const given = Array.isArray(step.records) ? step.records : [];
         if (o === 'Kvell_Center__c' || !given.length || given.length > 200) throw refused('That change couldn\'t be made. Nothing was saved.');
-        return given.map(({ ref, name, fields }) => {
+        // FILE-21: a teacher's number the file holds is kept unless a teacher (or an earlier row of the file) holds it. Those
+        // kept are held first, then the rest (none given, or held) are given the next numbers, in the file's order.
+        let numbers = [];
+        if (o === 'Kvell_Teacher__c') {
+            const kept = new Set();
+            numbers = given.map(({ fields }) => {
+                const typed = numberText(fields?.[NUMBER]);
+                if (!typed || holderOf(typed, null) || kept.has(typed.toLowerCase())) return null;
+                kept.add(typed.toLowerCase());
+                return typed;
+            });
+            numbers = numbers.map((number) => number ?? nextNumber(kept));
+        }
+        return given.map(({ ref, name, fields }, i) => {
             // As KvellDoor.fill: never the record's Id or location from the file; Salesforce gives the Id.
             const own = Object.fromEntries(Object.entries(fields ?? {}).filter(([field]) => field !== 'Id' && field !== 'Center__c'));
-            // FILE-21: a teacher's number the file holds is kept unless a teacher already holds it; with none, or held, one is made.
-            if (o === 'Kvell_Teacher__c') own[NUMBER] = numberText(own[NUMBER]) && !holderOf(numberText(own[NUMBER]), null) ? numberText(own[NUMBER]) : nextNumber();
+            if (o === 'Kvell_Teacher__c') own[NUMBER] = numbers[i];
             const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
@@ -1087,10 +1117,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const people = new Set(chosen); // who is chosen to open each location (ACCESS-43), put back too
         const gone = new Map(removed); // what was removed (HIST-21), put back too
         const entries = history.length;
+        const last = idLast; // the center's last ID number, put back too
         for (const [k, v] of Object.entries(copies)) records[k] = v;
         try {
             return work();
         } catch (e) {
+            idLast = last;
             for (const [k, v] of Object.entries(lists)) records[k] = v;
             touchedAt.clear();
             for (const [k, v] of stamps) touchedAt.set(k, v);
@@ -1111,7 +1143,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         now,
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
         state() {
-            return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed] };
+            return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed], idLast };
         },
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
@@ -1142,6 +1174,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         file: {
             part: async (location, list, after, { by = me } = {}) => as(by, () => {
                 if (!open().some((c) => c.Id === location)) throw new Error(GONE());
+                if (list === 'idLast') return { records: [{ Last__c: idLast }], more: false }; // FILE-21: the center's last, kept apart from the locations
                 if (list !== 'changes') return { records: clone(records[list].filter((r) => records.centers.length < 2 || locationOf(list, r) === location)), more: false };
                 const entries = history.filter((e) => e.location === location);
                 return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
