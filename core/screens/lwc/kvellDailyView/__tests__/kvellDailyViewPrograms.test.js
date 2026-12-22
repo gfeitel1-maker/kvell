@@ -51,7 +51,7 @@ describe('SHOW-113 a special program is its own column after the rooms', () => {
     test('SHOW-113 SHOW-201 its stretches show their staffing as a room\'s do, with the rest on hover; its name is a link to the Calendar', () => {
         const el = render(MONDAY);
         const under = segs(el, 'p-club').find((s) => s.dataset.start === '15:30');
-        expect([...under.querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot', 'dot']);
+        expect([...under.querySelectorAll('.kv-dot')].map((d) => d.className)).toEqual(['kv-dot', 'kv-dot']);
         expect(under.title).toBe('After-School Club, 3:30 PM to 6:00 PM: 0 teachers, needs 2, 2 under.');
         const name = heads(el).at(-1).querySelector('.room-name');
         expect(name.getAttribute('aria-label')).toBe('After-School Club, Pre-K: open the Calendar');
@@ -93,7 +93,7 @@ describe('SHOW-115 a short program stretch works as a room\'s', () => {
         const cover = { id: 'c1', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' };
         const el = render(SATURDAY, { covers: [cover] });
         const seg = segs(el, 'p-gym').find((s) => s.dataset.start === '09:00');
-        expect([...seg.querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot']);
+        expect([...seg.querySelectorAll('.kv-dot')].map((d) => d.className)).toEqual(['kv-dot kv-dot_there', 'kv-dot']);
         expect(seg.getAttribute('aria-label')).toMatch(/Open the room\.$/);
         const covered = render(SATURDAY, { covers: [cover, { ...cover, id: 'c2', teacherId: 't-ben' }] });
         const full = segs(covered, 'p-gym').find((s) => s.dataset.start === '09:00');

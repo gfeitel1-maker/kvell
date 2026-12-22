@@ -418,7 +418,7 @@ export default class KvellTeacherWeek extends LightningElement {
             preview: drag?.to?.date === c.date ? this.previewOf(/** @type {Drag & { to: To }} */ (drag)) : null,
             segments: c.segments.map((s) => {
                 if (s.key === chosen) return { ...s, className: `${s.className} kv-selected` };
-                if (s.key === drag?.segKey) return { ...s, className: `${s.className} seg_dragging` };
+                if (s.key === drag?.segKey) return { ...s, className: `${s.className} seg_dragging kv-dragging` };
                 return s;
             })
         }));

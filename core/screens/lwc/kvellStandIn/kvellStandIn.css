@@ -122,15 +122,9 @@
     margin-top: 2px;
 }
 
-/* What choosing them would do: the problem tag of Assign cover (D59, D62). */
+/* What choosing them would do: the shared problem tag (kv-tag kv-tag_problem, D59, D62); only its place is here. */
 .effect {
-    display: inline-block;
     margin-top: var(--kv-space-1);
-    padding: var(--kv-space-1) var(--kv-space-2);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-blue-50);
-    color: var(--kv-blue-deep);
-    font-weight: var(--kv-weight-strong);
 }
 
 .when {

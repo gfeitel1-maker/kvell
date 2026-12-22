@@ -95,7 +95,7 @@ export function shortTimes(start, end) {
 function dotsOf(have, need, key) {
     if (!Number.isInteger(need) || !Number.isInteger(have)) return [];
     const n = Math.max(/** @type {number} */ (need), /** @type {number} */ (have));
-    return Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}`, className: `dot${i < /** @type {number} */ (have) ? ' dot_there' : ''}` }));
+    return Array.from({ length: n }, (_, i) => ({ key: `${key}-${i}`, className: `kv-dot${i < /** @type {number} */ (have) ? ' kv-dot_there' : ''}` }));
 }
 
 /**
@@ -303,7 +303,7 @@ export default class KvellRoomPopup extends LightningElement {
     }
 
     get dialogClass() {
-        return `popup kv-card kv-surface${this.sheet ? ' popup_sheet' : ''}`;
+        return `kv-dialog kv-dialog_wide kv-card kv-surface${this.sheet ? ' kv-dialog_sheet' : ''}`;
     }
 
     get closeLabel() {
@@ -1087,9 +1087,9 @@ export default class KvellRoomPopup extends LightningElement {
         if (!drag.moved) {
             drag.moved = true;
             const ghost = /** @type {HTMLElement} */ (event.currentTarget.cloneNode(true));
-            ghost.classList.add('card_ghost');
+            ghost.classList.add('kv-drag-ghost');
             ghost.setAttribute('aria-hidden', 'true');
-            /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
+            /** @type {HTMLElement} */ (this.root.querySelector('.kv-drag-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
         // The copy rides above the pointer, so the gap under it and the lines saying what placing does stay in view.

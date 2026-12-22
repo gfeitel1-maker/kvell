@@ -15,7 +15,7 @@ const texts = (nodes) => nodes.map((n) => n.textContent.trim());
 const segs = (el, roomId) => [...column(el, roomId).querySelectorAll('.seg')];
 const label = (seg) => seg.querySelector('.seg-label')?.textContent ?? '';
 // D184: a problem stretch's staffing as dots, filled ("there") and hollow ("missing").
-const dots = (seg) => [...seg.querySelectorAll('.seg-dots .dot')].map((d) => (d.className.includes('dot_there') ? 'there' : 'missing'));
+const dots = (seg) => [...seg.querySelectorAll('.seg-dots .kv-dot')].map((d) => (d.className.includes('kv-dot_there') ? 'there' : 'missing'));
 const marks = (seg) => seg.className.split(' ').filter((c) => c.startsWith('kv-mark-'));
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');

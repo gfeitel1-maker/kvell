@@ -1067,8 +1067,9 @@ describe('Kvell app shell, home', () => {
         expect([date().getAttribute('aria-expanded'), month()]).toEqual(['false', null]);
         date().click();
         await flush();
-        const days = month().shadowRoot;
-        const today = days.querySelector('.is-today');
+        // The days are the shared month of days (kvellMonthDays, A5), inside the month's dialog.
+        const days = month().shadowRoot.querySelector('c-kvell-month-days').shadowRoot;
+        const today = days.querySelector('.kv-today-number');
         const chosen = days.querySelector('[aria-pressed="true"]');
         expect([date().getAttribute('aria-expanded'), days.querySelector('.month').textContent, today.dataset.value, today.getAttribute('aria-current'), today.getAttribute('aria-label'), chosen.dataset.value, days.activeElement === chosen])
             .toEqual(['true', 'December 2026', MONDAY, 'date', 'Mon, Dec 7, 2026, today', TUESDAY, true]);
@@ -1345,7 +1346,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         const el = await renderDay(under());
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
-        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.popup-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
+        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.kv-dialog-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
         el.shadowRoot.querySelector('c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-gone', start: '09:00', end: '10:00' } }));

@@ -19,7 +19,7 @@ function render(input, extra = {}, date = MONDAY) {
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const texts = (nodes) => nodes.map((n) => n.textContent.trim());
 const segs = (el, roomId) => [...el.shadowRoot.querySelectorAll(`.column[data-room-id="${roomId}"] .seg`)];
-const dots = (seg) => [...seg.querySelectorAll('.seg-dots .dot')].map((d) => (d.className.includes('dot_there') ? 'there' : 'missing'));
+const dots = (seg) => [...seg.querySelectorAll('.seg-dots .kv-dot')].map((d) => (d.className.includes('kv-dot_there') ? 'there' : 'missing'));
 const absent = (teacherId, start, end) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end });
 
 afterEach(() => {
@@ -108,8 +108,9 @@ describe('SHOW-201 staffing shows only where it is a problem, as dots', () => {
         // Seen only: the stretch's name says the count in words (SHOW-30).
         expect([under.querySelector('.seg-dots').getAttribute('aria-hidden'), under.getAttribute('aria-label')])
             .toEqual(['true', 'Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Open the room.']);
-        expect(own).toMatch(/\.dot \{[^}]*border-radius: 50%;\s*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
-        expect(own).toMatch(/\.dot_there \{\s*background: var\(--kv-blue-deep\);/);
+        expect(shared).toMatch(/\.kv-dot \{[^}]*border-radius: 50%;\s*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
+        expect(shared).toMatch(/\.kv-dot_there \{\s*background: var\(--kv-blue-deep\);/);
+        expect(own).not.toMatch(/\.dot\b/);
         // Calm stretches show nothing.
         expect(segs(el, 'r-pre').map((s) => s.querySelector('.seg-label'))).toEqual([null]);
     });

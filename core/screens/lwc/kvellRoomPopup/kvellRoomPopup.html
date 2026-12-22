@@ -1,13 +1,13 @@
 <template>
-    <div class="scrim" onclick={close}></div>
+    <div class="kv-scrim" onclick={close}></div>
     <section class={dialogClass} role="dialog" aria-modal="true" aria-labelledby="popup-title">
         <!-- The room and where the gap stands, with Close (D180). -->
-        <header class="popup-head">
+        <header class="kv-dialog-head">
             <div>
-                <h2 id="popup-title" class="popup-title">{heading}</h2>
-                <p class="popup-sub">
+                <h2 id="popup-title" class="kv-panel-title">{heading}</h2>
+                <p class="kv-dialog-sub">
                     <span>{subline}</span>
-                    <span lwc:if={subDots.length} class="dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
+                    <span lwc:if={subDots.length} class="kv-dots dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
                     <span lwc:if={subCount} class="sr">, {subCount}</span>
                 </p>
             </div>
@@ -192,6 +192,6 @@
             </ul>
         </div>
         <!-- The copy of a card being dragged is put here. -->
-        <div class="ghost-layer" lwc:dom="manual"></div>
+        <div class="kv-drag-layer" lwc:dom="manual"></div>
     </section>
 </template>

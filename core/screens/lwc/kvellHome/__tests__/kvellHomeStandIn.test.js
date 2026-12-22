@@ -54,7 +54,7 @@ describe('SHOW-161 a stand-in on Today', () => {
         expect(el.shadowRoot.querySelector('.out-day').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
         el.shadowRoot.querySelector('.out-name[data-teacher-id="t-ben"]').click();
         await flush();
-        expect(pop(el).querySelector('.popup-sub').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
+        expect(pop(el).querySelector('.kv-dialog-sub').textContent).toBe('Mon, Dec 7: 7:00 AM to 6:00 PM; Cara Float in their place');
         expect(standIn(el)).not.toBeNull();
     });
 
@@ -62,10 +62,10 @@ describe('SHOW-161 a stand-in on Today', () => {
         const fs = require('fs');
         const path = require('path');
         const css = (c) => fs.readFileSync(path.join(__dirname, '..', '..', c, `${c}.css`), 'utf8');
-        expect(css('kvellHome')).toMatch(/\.popup-body > c-kvell-stand-in-day \{\s*justify-self: stretch;/);
+        expect(css('kvellHome')).toMatch(/\.sheet-body > c-kvell-stand-in-day \{\s*justify-self: stretch;/);
         // Below a header the host keeps fixed over the page, as Salesforce's (SHOW-133).
-        expect(css('kvellHome')).toMatch(/\.popup \{\s*position: fixed;\s*inset: var\(--kv-host-top, 0px\) 0 0;[\s\S]*?max-height: calc\(100vh - var\(--kv-host-top, 0px\) - 2 \* var\(--kv-space-5\)\);/);
-        expect(css('kvellHome')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.popup \{\s*width: auto;\s*max-width: none;/);
+        expect(css('kvellStyles')).toMatch(/\.kv-dialog \{\s*position: fixed;\s*inset: var\(--kv-host-top, 0px\) 0 0;[\s\S]*?max-height: calc\(100vh - var\(--kv-host-top, 0px\) - 2 \* var\(--kv-space-5\)\);/);
+        expect(css('kvellStyles')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.kv-dialog \{\s*width: auto;\s*max-width: none;/);
         expect(css('kvellStandIn')).toMatch(/\.stand-in > \[data-action='ask-take-out'\],\s*\.stand-in > \.kv-actions \{\s*justify-self: start;/);
     });
 

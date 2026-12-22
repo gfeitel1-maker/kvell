@@ -155,24 +155,6 @@ button.column-head:hover {
     overflow-wrap: anywhere;
 }
 
-.dots {
-    display: inline-flex;
-    gap: var(--kv-space-1);
-    align-items: center;
-}
-
-.dot {
-    flex: none;
-    width: var(--kv-space-2);
-    height: var(--kv-space-2);
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
-}
-
-.dot_there {
-    background: var(--kv-blue-deep);
-}
-
 .would {
     margin: 0;
     padding: 0 var(--kv-space-2);
@@ -283,22 +265,6 @@ button.day-mark_filled:hover {
 
 .board-empty {
     padding: var(--kv-space-4);
-}
-
-/* The copy that follows the pointer while a card is dragged. */
-.ghost-layer {
-    display: contents;
-}
-
-.card_ghost {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: var(--kv-layer-drag);
-    box-sizing: border-box;
-    pointer-events: none;
-    box-shadow: var(--kv-shadow-overlay);
-    cursor: grabbing;
 }
 
 @media (prefers-reduced-motion: reduce) {

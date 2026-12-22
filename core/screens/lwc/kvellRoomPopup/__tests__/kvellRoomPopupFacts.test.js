@@ -49,7 +49,7 @@ describe('SHOW-15 SHOW-203 closing the room\'s pop-up', () => {
         q(el, 'input.search').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
         expect(closed).toHaveBeenCalledTimes(2);
-        q(el, '.scrim').click();
+        q(el, '.kv-scrim').click();
         expect(closed).toHaveBeenCalledTimes(3);
     });
 });
@@ -143,10 +143,10 @@ describe('SHOW-88 on a phone, the pop-up fills the screen', () => {
     test('SHOW-88 as a sheet it has no size of its own to cap it, and still closes with Close', async () => {
         const el = render(center(), pre, { sheet: true });
         await flush();
-        expect(q(el, '[role="dialog"]').className).toBe('popup kv-card kv-surface popup_sheet');
+        expect(q(el, '[role="dialog"]').className).toBe('kv-dialog kv-dialog_wide kv-card kv-surface kv-dialog_sheet');
         expect(all(el, 'button').some((b) => b.textContent === 'Close')).toBe(true);
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomPopup.css'), 'utf8');
-        expect(css).toMatch(/\.popup_sheet \{[^}]*max-width: none;\s*max-height: none;/);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(css).toMatch(/\.kv-dialog_sheet \{[^}]*max-width: none;\s*max-height: none;/);
     });
 });
 
@@ -156,7 +156,7 @@ describe('ACT-71 SHOW-115 the room\'s pop-up for a special program', () => {
     test('ACT-71 headed by the program, offers no "It\'s fine: fewer children", and someone already there is said to be in the program, never "this room"', async () => {
         const el = render(programCenter(), gym, {}, SATURDAY);
         await flush();
-        expect([q(el, '.popup-title').textContent, q(el, '.popup-sub').textContent]).toEqual(['Saturday Family Gym', '9:00 AM to 12:00 PM, 0 of 2 teachers']);
+        expect([q(el, '.kv-panel-title').textContent, q(el, '.kv-dialog-sub').textContent]).toEqual(['Saturday Family Gym', '9:00 AM to 12:00 PM, 0 of 2 teachers']);
         expect(q(el, '[data-action="mark-fine"]')).toBeNull();
         clearPage();
         const covered = render(programCenter({ covers: [{ id: 'c1', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' }] }), gym, {}, SATURDAY);

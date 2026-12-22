@@ -35,7 +35,7 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         const undone = listen(el, 'undo');
         undo.click();
         expect(undone).toHaveBeenCalledTimes(1);
-        expect([render({ heading: 'Teachers' }).shadowRoot.querySelector('.day'), $(el, '[data-lines]'), $(el, '.location')]).toEqual([null, null, null]);
+        expect([render({ heading: 'Teachers' }).shadowRoot.querySelector('.day'), $(el, '[data-lines]'), $(el, '.kv-location')]).toEqual([null, null, null]);
         // Nothing to say: the line takes no room.
         expect(render({ heading: 'Teachers' }).shadowRoot.querySelector('.line').className).toBe('line line_empty');
     });
@@ -86,17 +86,17 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
         expect([button.getAttribute('aria-label'), button.getAttribute('aria-expanded')]).toEqual(['Site: North', 'false']);
         button.click();
         await flush();
-        expect($$(el, '.location-choice').map((b) => [b.textContent, b.getAttribute('aria-current')])).toEqual([['North', 'true'], ['South', null], ['All sites', null]]);
+        expect($$(el, '.kv-location-choice').map((b) => [b.textContent, b.getAttribute('aria-current')])).toEqual([['North', 'true'], ['South', null], ['All sites', null]]);
         const picked = listen(el, 'location');
-        $(el, '.location-choice[data-id="l2"]').click();
+        $(el, '.kv-location-choice[data-id="l2"]').click();
         await flush();
-        expect([picked.mock.calls[0][0].detail, $(el, '.location-list')]).toEqual([{ id: 'l2' }, null]);
+        expect([picked.mock.calls[0][0].detail, $(el, '.kv-location-list')]).toEqual([{ id: 'l2' }, null]);
         // The one shown chosen again closes the list, focus back on the button.
         button.click();
         await flush();
-        $(el, '.location-choice[data-id="l1"]').click();
+        $(el, '.kv-location-choice[data-id="l1"]').click();
         await flush();
-        expect([$(el, '.location-list'), el.shadowRoot.activeElement]).toEqual([null, button]);
+        expect([$(el, '.kv-location-list'), el.shadowRoot.activeElement]).toEqual([null, button]);
         // All locations.
         const overview = listen(el, 'overview');
         button.click();
@@ -116,34 +116,34 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
             await flush();
         };
         await open();
-        expect([$(el, '[data-action="all-locations"]').getAttribute('aria-current'), $(el, '.location-choice[data-id="l1"]').getAttribute('aria-current')]).toEqual(['true', null]);
-        $(el, '.location').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect([$(el, '[data-action="all-locations"]').getAttribute('aria-current'), $(el, '.kv-location-choice[data-id="l1"]').getAttribute('aria-current')]).toEqual(['true', null]);
+        $(el, '.kv-location').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
-        expect([$(el, '.location-list'), el.shadowRoot.activeElement]).toEqual([null, button]);
-        $(el, '.location').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // closed: nothing
+        expect([$(el, '.kv-location-list'), el.shadowRoot.activeElement]).toEqual([null, button]);
+        $(el, '.kv-location').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // closed: nothing
         await open();
         window.dispatchEvent(new Event('pointerdown'));
         await flush();
-        expect($(el, '.location-list')).toBeNull();
+        expect($(el, '.kv-location-list')).toBeNull();
         await open();
-        $(el, '.location').dispatchEvent(new Event('pointerdown'));
+        $(el, '.kv-location').dispatchEvent(new Event('pointerdown'));
         window.dispatchEvent(new Event('pointerdown'));
         await flush();
-        expect($(el, '.location-list')).not.toBeNull();
+        expect($(el, '.kv-location-list')).not.toBeNull();
         const outside = document.createElement('button');
         document.body.appendChild(outside);
-        $(el, '.location').dispatchEvent(new FocusEvent('focusout', { relatedTarget: outside }));
+        $(el, '.kv-location').dispatchEvent(new FocusEvent('focusout', { relatedTarget: outside }));
         await flush();
-        expect($(el, '.location-list')).toBeNull();
+        expect($(el, '.kv-location-list')).toBeNull();
         await open();
-        $(el, '.location').dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+        $(el, '.kv-location').dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
         await flush();
-        expect($(el, '.location-list')).not.toBeNull();
+        expect($(el, '.kv-location-list')).not.toBeNull();
         // All locations again while shown: the list closes, focus back on the button.
         $(el, '[data-action="all-locations"]').click();
         await flush();
         expect(el.shadowRoot.activeElement).toBe(button);
-        expect(render({ locations: LOCATIONS, location: 'gone' }).shadowRoot.querySelector('.location-name').textContent).toBe('Location');
+        expect(render({ locations: LOCATIONS, location: 'gone' }).shadowRoot.querySelector('.kv-location-name').textContent).toBe('Location');
     });
 });
 

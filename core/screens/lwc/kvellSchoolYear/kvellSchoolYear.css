@@ -152,15 +152,7 @@ button.day:hover {
     margin-left: 0;
 }
 
-/*
- * Today: a bold blue number, said in words on hover and to screen readers. Never a filled tile, so
- * today never looks chosen before anyone chooses it (D102); any special day's mark stays under it.
- */
-.day_today {
-    color: var(--kv-blue);
-    font-weight: var(--kv-weight-strong);
-}
-
+/* Today is a bold blue number from the shared file: never a filled tile, so it never looks chosen (D102); a special day's mark stays under it. */
 /* The day chosen: shaded with a full outline (D73), over any mark. */
 button.day.kv-selected {
     background: var(--kv-blue-50);

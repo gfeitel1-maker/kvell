@@ -383,7 +383,7 @@ export function moveLine(data, counts) {
  */
 export function dotsOf(c, key) {
     if (!c || c.need === null) return [];
-    return Array.from({ length: c.need }, (_, i) => ({ key: `${key}-${i}`, className: `dot${i < c.have ? ' dot_there' : ''}` }));
+    return Array.from({ length: c.need }, (_, i) => ({ key: `${key}-${i}`, className: `kv-dot${i < c.have ? ' kv-dot_there' : ''}` }));
 }
 
 // ---------- a move (ROOMS-704 to ROOMS-708) ----------

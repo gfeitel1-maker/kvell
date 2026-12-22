@@ -3,23 +3,23 @@
         <!-- D237, SHOW-634: the four counts for the week shown, or what is new, each one button named with its count. Coverage opens
              its Week; Time off, Messages and Requests open their lists in a pop-up over the page (D256, SHOW-643). -->
         <div class="tiles" data-panel="tiles">
-            <button class="kv-card tile tile_count kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
+            <button class="kv-card tile kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
                 <span class={counts.coverage.numberClass} aria-hidden="true">{counts.coverage.number}</span>
                 <span class="what" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}>&nbsp;· <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.coverage.go}</span>
             </button>
             <!-- D252, D256: Time off is a count like the others, one button opening its pop-up of who is out this week. -->
-            <button class="kv-card tile tile_count kv-focus" data-count="timeOff" data-sheet="out" aria-label={counts.timeOff.label} aria-haspopup="dialog" onclick={openSheet}>
+            <button class="kv-card tile kv-focus" data-count="timeOff" data-sheet="out" aria-label={counts.timeOff.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.timeOff.numberClass} aria-hidden="true">{counts.timeOff.number}</span>
                 <span class="what" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}>&nbsp;· <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.timeOff.go}</span>
             </button>
-            <button class="kv-card tile tile_count kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
+            <button class="kv-card tile kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.messages.numberClass} aria-hidden="true">{counts.messages.number}</span>
                 <span class="what" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}>&nbsp;· <span class="kv-problem-words">{counts.messages.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.messages.go}</span>
             </button>
-            <button class="kv-card tile tile_count kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
+            <button class="kv-card tile kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.requests.numberClass} aria-hidden="true">{counts.requests.number}</span>
                 <span class="what" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}>&nbsp;· <span class="kv-problem-words">{counts.requests.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.requests.go}</span>
@@ -114,16 +114,16 @@
 
         <!-- SHOW-633: a person out this week, chosen: their pop-up over the page, the room pop-up's pattern (D187). -->
         <template lwc:if={person}>
-            <div class="scrim" onclick={closePerson}></div>
-            <section class="kv-card kv-surface popup" role="dialog" aria-modal="true" aria-labelledby="person-title" data-panel="person">
-                <header class="popup-head">
+            <div class="kv-scrim" onclick={closePerson}></div>
+            <section class="kv-card kv-surface kv-dialog" role="dialog" aria-modal="true" aria-labelledby="person-title" data-panel="person">
+                <header class="kv-dialog-head">
                     <div>
-                        <h2 id="person-title" class="popup-title" tabindex="-1" data-person-title>{person.name}</h2>
-                        <template for:each={person.lines} for:item="line"><p key={line.key} class="popup-sub">{line.text}</p></template>
+                        <h2 id="person-title" class="kv-panel-title" tabindex="-1" data-person-title>{person.name}</h2>
+                        <template for:each={person.lines} for:item="line"><p key={line.key} class="kv-dialog-sub">{line.text}</p></template>
                     </div>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={person.closeLabel} onclick={closePerson}>Close</button>
                 </header>
-                <div class="popup-body">
+                <div class="kv-dialog-body sheet-body">
                     <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="teacher" onclick={openWeek}>Open their week</button>
                     <!-- SHOW-161 (D163): someone out the whole day: who is in their place, or could be. -->
                     <c-kvell-stand-in-day lwc:if={person.standIn} data={data} date={person.standIn.date} teacher-id={person.standIn.teacherId} saved={saved} onsave={passSave}></c-kvell-stand-in-day>
@@ -132,11 +132,11 @@
         </template>
         <!-- D237, D256, SHOW-643: Messages', Requests' or Time off's list in a pop-up over the page, the person's pattern: To send's own list, Time off's New list, or who is out this week. -->
         <template lwc:if={sheet}>
-            <div class="scrim" onclick={closeSheet}></div>
+            <div class="kv-scrim" onclick={closeSheet}></div>
             <section class={sheetClass} role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="sheet" data-sheet={sheet}>
-                <header class="popup-head">
-                    <h2 id="sheet-title" class="popup-title kv-focus" tabindex="-1" data-sheet-title>{sheetView.title}</h2>
-                    <div class="kv-actions popup-head-actions">
+                <header class="kv-dialog-head">
+                    <h2 id="sheet-title" class="kv-panel-title kv-focus" tabindex="-1" data-sheet-title>{sheetView.title}</h2>
+                    <div class="kv-actions sheet-head-actions">
                         <template for:each={sheetActions} for:item="a">
                             <button key={a.key} class="kv-button kv-button_small kv-focus" data-key={a.key} disabled={a.disabled} onclick={pressSheetAction}>{a.label}</button>
                         </template>

@@ -5,70 +5,7 @@
  * transform (so a card dragged inside it follows the pointer exactly), the whole screen on a phone.
  * People and gaps are Kvell's square-cornered cards and marks, never pills.
  */
-.scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--kv-layer-scrim);
-    background: var(--kv-scrim);
-}
-
-.popup {
-    position: fixed;
-    inset: 0;
-    z-index: var(--kv-layer-dialog);
-    /* Held at the top, so its height growing (the cards, a form) never moves the room's day. */
-    margin: var(--kv-space-5) auto auto;
-    width: calc(100vw - 2 * var(--kv-space-5));
-    max-width: calc(42 * var(--kv-space-5));
-    height: fit-content;
-    max-height: calc(100vh - 2 * var(--kv-space-5));
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: var(--kv-shadow-overlay);
-}
-
-.popup_sheet {
-    max-width: none;
-    max-height: none;
-    width: auto;
-    height: auto;
-    margin: 0;
-    border-radius: 0;
-}
-
-/* A phone or a narrow window (D192): the same pop-up, filling the screen. */
-@media (max-width: 900px) {
-    .popup {
-        width: auto;
-        max-width: none;
-        height: auto;
-        max-height: none;
-        margin: 0;
-        border-radius: 0;
-    }
-}
-
-.popup-head {
-    display: flex;
-    gap: var(--kv-space-3);
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: var(--kv-space-3) var(--kv-space-4);
-    border-bottom: 1px solid var(--kv-line-faint);
-}
-
-.popup-title {
-    margin: 0;
-    font-size: var(--kv-text-lg);
-    line-height: var(--kv-leading-tight);
-}
-
-.popup-sub {
-    margin: var(--kv-space-1) 0 0;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
+/* The pop-up itself, its scrim, head and sub are the shared dialog (kv-dialog, D284). */
 
 /* The room's day across, its names frozen at the left while it scrolls sideways. */
 .clock {
@@ -174,22 +111,7 @@
 }
 
 .dots {
-    display: inline-flex;
-    gap: var(--kv-space-1);
-    align-items: center;
     margin-left: var(--kv-space-2);
-}
-
-.dot {
-    flex: none;
-    width: var(--kv-space-2);
-    height: var(--kv-space-2);
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
-}
-
-.dot_there {
-    background: var(--kv-blue-deep);
 }
 
 .gap {
@@ -370,21 +292,6 @@
 .card-name {
     font-weight: var(--kv-weight-strong);
     font-size: var(--kv-text-sm);
-}
-
-/* The copy that follows the pointer while a card is dragged. */
-.ghost-layer {
-    display: contents;
-}
-
-.card_ghost {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: var(--kv-layer-drag);
-    pointer-events: none;
-    box-shadow: var(--kv-shadow-overlay);
-    cursor: grabbing;
 }
 
 @media (prefers-reduced-motion: reduce) {

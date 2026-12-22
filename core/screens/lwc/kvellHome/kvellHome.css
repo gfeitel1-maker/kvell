@@ -120,11 +120,7 @@
     font: inherit;
     color: inherit;
     text-align: left;
-}
-
-/* A count is a card that opens its screen, lifting when pointed at (D189). */
-.tile_count {
-    cursor: pointer;
+    /* Pointed at, a tile's shadow fades while its 1px rise snaps (as before the shared card; D189). */
     transition: box-shadow var(--kv-motion);
 }
 
@@ -234,71 +230,21 @@
     width: 100%;
 }
 
-/* SHOW-633: a person's pop-up over Today, the room pop-up's own look (D187). */
-.scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--kv-layer-scrim);
-    background: var(--kv-scrim);
-}
-
-/* Below a header the host keeps fixed over the page (Salesforce's, SHOW-133), so its name and Close show. */
-.popup {
-    position: fixed;
-    inset: var(--kv-host-top, 0px) 0 0;
-    z-index: var(--kv-layer-dialog);
-    margin: var(--kv-space-5) auto auto;
-    width: calc(100vw - 2 * var(--kv-space-5));
-    max-width: calc(32 * var(--kv-space-5));
-    height: fit-content;
-    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-5));
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-shadow: var(--kv-shadow-overlay);
-}
-
-.popup-head {
-    display: flex;
-    gap: var(--kv-space-3);
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: var(--kv-space-3) var(--kv-space-4);
-    border-bottom: 1px solid var(--kv-line-faint);
-}
-
-.popup-title {
-    margin: 0;
-    font-size: var(--kv-text-lg);
-    line-height: var(--kv-leading-tight);
-}
-
-.popup-sub {
-    margin: var(--kv-space-1) 0 0;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
-
-.popup-body {
-    display: grid;
+/* SHOW-633: a person's and the lists' pop-ups over This week are the shared dialog (kv-dialog, D284). What is its own here: */
+.sheet-body {
     justify-items: start;
-    gap: var(--kv-space-3);
     overflow: auto;
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
 }
 
-.popup-body > c-kvell-stand-in-day {
+.sheet-body > c-kvell-stand-in-day {
     justify-self: stretch;
 }
 
-/* D237: Messages' and Requests' lists: wider, for a list with what is chosen beside it; the list fills the body,
+/* D237: Messages' and Requests' lists: a wider dialog (kv-dialog_wide), for a list with what is chosen beside it; the list fills the body,
    down to the pop-up's foot on a phone, one space around it, as the frame gives that screen (D239), so a phone's
    width holds the same tabs. */
-.popup_list {
-    max-width: calc(48 * var(--kv-space-5));
-}
-
-.popup-list {
+.sheet-list {
     flex: 1 1 auto;
     justify-items: stretch;
     padding: var(--kv-space-4);
@@ -333,25 +279,16 @@
     margin: 0;
 }
 
-.popup-head-actions {
+.sheet-head-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
 }
 
-/* 900px and narrower: two tiles across, and the pop-up fills the screen (D192). */
+/* 900px and narrower: two tiles across (the pop-up fills the screen, kv-dialog, D192). */
 @media (max-width: 900px) {
     .tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .popup {
-        width: auto;
-        max-width: none;
-        height: auto;
-        max-height: none;
-        margin: 0;
-        border-radius: 0;
     }
 }
 
@@ -393,7 +330,7 @@
     }
 
     .start-foot,
-    .scrim {
+    .kv-scrim {
         display: none;
     }
 

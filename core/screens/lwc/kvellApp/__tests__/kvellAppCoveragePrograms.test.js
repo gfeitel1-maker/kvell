@@ -32,7 +32,7 @@ describe('ACT-72 ACT-73 staffing a special program from Coverage', () => {
         await flush();
         const panel = el.shadowRoot.querySelector('c-kvell-room-popup');
         expect(panel.request).toMatchObject({ roomId: 'p-gym', start: '09:00', end: '12:00' });
-        expect(panel.shadowRoot.querySelector('.popup-title').textContent).toBe('Saturday Family Gym');
+        expect(panel.shadowRoot.querySelector('.kv-panel-title').textContent).toBe('Saturday Family Gym');
         const sent = [];
         el.addEventListener('save', (e) => sent.push(e.detail.change));
         placeIn(panel, 't-ana');

@@ -236,12 +236,12 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         const el = render();
         const sent = saves(el);
         await choose(el, 'm4');
-        expect(text($('[data-note="changed-since-edit"] .text-block'))).toBe('Kvell words');
+        expect(text($('[data-note="changed-since-edit"] .kv-message-text'))).toBe('Kvell words');
         // U9: Kvell's text shows its first lines until asked for in full; Send stays in the panel's footer.
         const kvell = () => [$('[data-field="kvell-text"]').className, $('[data-action="show-kvell"]').getAttribute('aria-expanded'), text($('[data-action="show-kvell"]'))];
-        expect(kvell()).toEqual(['kv-box text-block text-block_short', 'false', "Show Kvell's text"]);
+        expect(kvell()).toEqual(['kv-box kv-message-text text-block_short', 'false', "Show Kvell's text"]);
         await click(el, '[data-action="show-kvell"]');
-        expect(kvell()).toEqual(['kv-box text-block', 'true', 'Show less']);
+        expect(kvell()).toEqual(['kv-box kv-message-text', 'true', 'Show less']);
         expect($('[data-panel="footer"] [data-action="send"]')).not.toBeNull();
         await choose(el, 'm4');
         expect(kvell()[1]).toBe('false');
