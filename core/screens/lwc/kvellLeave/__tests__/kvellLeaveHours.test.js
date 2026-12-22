@@ -83,7 +83,7 @@ describe('LEAVE-500 hours for payroll on Time off', () => {
         const el = render(center({ breaksInTotals: true }), FRIDAY);
         await click(el, '[data-tab="hours"]');
         expect(allInHours(el, '[data-table="totals"] thead th').map(text)[2]).toBe('Worked, breaks added');
-        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)[1]).toBe('32 h');
+        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)[2]).toBe('32 h');
     });
 
     test('LEAVE-500 dates not held are asked for, once, and the hours wait for them', async () => {
