@@ -54,6 +54,10 @@ impl<H: Host> Door<H> {
                 _ if door.centers().len() == 1 => door.centers()[0].get("Id"),
                 _ => Value::Null,
             };
+            // HIST-29: never a message for a person whose details were erased.
+            if let Some(why) = door.sends_to_erased(&ids) {
+                return Ok(answer_no("refused", &why));
+            }
             let mut results = Vec::new();
             for id in &ids {
                 let Some(m) = door.find("messages", id) else {

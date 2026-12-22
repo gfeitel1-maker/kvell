@@ -155,7 +155,10 @@ impl<H: Host> Door<H> {
             .get("teachers")
             .iter()
             .enumerate()
-            .filter(|(_, t)| number_text(&t.get(NUMBER)).is_empty())
+            // DATA-67: never an erased person.
+            .filter(|(_, t)| {
+                number_text(&t.get(NUMBER)).is_empty() && !t.get(crate::erase::ERASED).truthy()
+            })
             .map(|(i, _)| i)
             .collect();
         if waiting.is_empty() {

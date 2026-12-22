@@ -101,6 +101,9 @@ function play(c) {
     const wrong = [];
     if (!matches(answer, want.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
     const all = door.records;
+    // HIST-27: after an erasure, nothing the keeper holds, in any record or history entry, still says what was erased.
+    const kept = JSON.stringify([all, door.history]).toLowerCase();
+    for (const text of want.absent ?? []) if (kept.includes(text.toLowerCase())) wrong.push(`${text} is still kept`);
     if ('last' in want && door.state().idLast !== want.last) wrong.push(`the center's last is ${door.state().idLast}`);
     for (const [list, count] of Object.entries(want.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
     for (const [list, byId] of Object.entries(want.fields ?? {})) {
@@ -169,6 +172,28 @@ test('what the keeper in Rust keeps reads as memoryDoor keeps it: records, histo
     assert.deepEqual(clone(rust.history), clone(mem.history));
     assert.deepEqual(rust.state(), clone(mem.state()));
     assert.equal(rust.now(), mem.now());
+});
+
+test('HIST-27 the entries an erasure rewrote are said whole, as memoryDoor says them, until the place says they are kept; a refused erasure rewrites none', () => {
+    const c = table.cases.find((x) => x.name.startsWith('HIST-25 HIST-26 HIST-27'));
+    const records = clone(table.records);
+    for (const [list, byId] of Object.entries(c.set)) for (const [id, fields] of Object.entries(byId)) Object.assign(records[list].find((x) => x.Id === id), fields);
+    const both = [memoryDoor(clone(records), { me: 'u1', users: table.users }), rustDoor(clone(records), { wasm, me: 'u1', users: table.users })];
+    const seen = both.map((door) => {
+        const refs = {};
+        const resolve = (x) => JSON.parse(JSON.stringify(x), (k, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+        for (const e of c.earlier) Object.assign(refs, door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by }).ids ?? {});
+        const refusedErase = door.apply({ seen: door.now(), ...c.change, name: 'Someone Else' });
+        const none = door.rewrittenEntries();
+        const answer = door.apply({ seen: door.now(), ...c.change });
+        const rewritten = door.rewrittenEntries();
+        door.keptRewritten();
+        return { refusedErase, none, answer, rewritten, after: door.rewrittenEntries(), load: door.load(null, null, 'c1').canErase };
+    });
+    assert.equal(seen[0].rewritten.length, c.earlier.length);
+    assert.deepEqual(seen[0].none, []);
+    assert.deepEqual(seen[0].after, []);
+    assert.deepEqual(clone(seen[1]), clone(seen[0]));
 });
 
 test('CLOUD-3 an admin added to `users` and `overseers` while the door is open is known from the next call, as memoryDoor knows them', () => {

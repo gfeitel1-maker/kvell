@@ -8,6 +8,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, number, record, text};
 
 use crate::change::{COULDNT, NOTHING, entry, obj, or};
+use crate::erase::{ERASED, PERSON_FIELDS, as_erased};
 use crate::{Door, Host, Step, refused};
 
 /// The most records one fill brings in.
@@ -52,7 +53,9 @@ impl<H: Host> Door<H> {
         // FILE-21: a teacher's number the file holds is kept unless a teacher (or an earlier row of the file)
         // holds it. Those kept are held first, then the rest (none given, or held) are given the next
         // numbers, in the file's order.
-        let mut numbers: Vec<String> = Vec::new();
+        let mut numbers: Vec<Option<String>> = Vec::new();
+        // FILE-22: the file's erased people (DATA-67: each stays with no number).
+        let mut erased: Vec<bool> = Vec::new();
         if o == "Kvell_Teacher__c" {
             let mut kept: HashSet<String> = HashSet::new();
             let mut typed: Vec<Option<String>> = Vec::new();
@@ -62,8 +65,11 @@ impl<H: Host> Door<H> {
                         "Kvell's door was given a record that isn't one.".into(),
                     ));
                 }
+                let gone = matches!(g.get("fields").get(ERASED), Value::Bool(true));
+                erased.push(gone);
                 let t = crate::numbers::number_text(&g.get("fields").get(crate::numbers::NUMBER));
-                if t.is_empty()
+                if gone
+                    || t.is_empty()
                     || self.not_held(&t, &Value::Undefined).is_err()
                     || kept.contains(&t.to_lowercase())
                 {
@@ -73,10 +79,11 @@ impl<H: Host> Door<H> {
                     typed.push(Some(t));
                 }
             }
-            for t in typed {
+            for (t, gone) in typed.into_iter().zip(&erased) {
                 numbers.push(match t {
-                    Some(t) => t,
-                    None => self.next_number(&kept)?,
+                    _ if *gone => None,
+                    Some(t) => Some(t),
+                    None => Some(self.next_number(&kept)?),
                 });
             }
         }
@@ -88,16 +95,34 @@ impl<H: Host> Door<H> {
                 ));
             }
             // As KvellDoor.fill: never the record's Id or location from the file; Salesforce gives the Id.
+            let gone = erased.get(i).copied().unwrap_or(false);
             let mut fields = Object::new();
             if let Some(f) = g.get("fields").as_object() {
                 for (k, v) in f.entries() {
                     if k != "Id" && k != "Center__c" {
-                        fields.set(k, self.checked(o, k, v));
+                        // What a file says of an erased person's details, or of whether a teacher is
+                        // erased, is never kept as it says, so never judged.
+                        let never_kept = (gone && PERSON_FIELDS.contains(&k))
+                            || (o == "Kvell_Teacher__c" && k == ERASED);
+                        let v = if never_kept {
+                            v.clone()
+                        } else {
+                            self.checked(o, k, v)
+                        };
+                        fields.set(k, v);
                     }
                 }
             }
             if o == "Kvell_Teacher__c" {
-                fields.set(crate::numbers::NUMBER, text(&numbers[i]));
+                let number = numbers[i].as_deref().map_or(Value::Null, text);
+                fields.set(crate::numbers::NUMBER, number);
+                if !gone {
+                    fields.remove(ERASED);
+                }
+            }
+            // FILE-22: whatever a file says of an erased person, they come in with no details.
+            if gone {
+                as_erased(&mut fields);
             }
             if self.owns_field(l) {
                 fields.set("Center__c", here.clone());

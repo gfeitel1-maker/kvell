@@ -163,14 +163,15 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     // so the first read after opening carries only what changed, never all of them at once.
     // Unless a teacher has no ID number: the keeper numbers those as it opens (DATA-66), which isn't a change
     // it can tell apart from what it was given, so the first read is of all of them.
-    const unnumbered = Array.isArray(records?.teachers) && records.teachers.some((t) => String(t?.Employee_Number__c ?? '').trim() === '');
+    // An erased teacher stays with none (DATA-67), so isn't numbered.
+    const unnumbered = Array.isArray(records?.teachers) && records.teachers.some((t) => !t?.Erased__c && String(t?.Employee_Number__c ?? '').trim() === '');
     let recordsHeld = !whole && !unnumbered && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
     // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
     // was in its own form, and otherwise answers the first read whole, which replaces this.
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     function ask(name, args = {}) {
@@ -308,6 +309,11 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         historyFind: (query) => call('history.find', query),
         /** The entries from `from` on, read from the keeper without holding the rest (kept.js asks this). */
         historySince: (from) => call('history', { from }) ?? [],
+        /** HIST-27: the history entries an erasure rewrote and the keeper hasn't kept yet, whole; `keptRewritten()` says they are. */
+        rewrittenEntries: () => call('history.rewritten'),
+        keptRewritten() {
+            call('history.keptRewritten');
+        },
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now: () => call('now'),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */

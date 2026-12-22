@@ -62,6 +62,7 @@ impl<H: Host> Door<H> {
         if self.history.iter().any(|e| e.get("undoes").same(&id)) {
             return refused("That change was already undone.");
         }
+        self.undoes_no_erasure(&done)?; // HIST-28
         let records = done.get("records");
         let records = records.as_array().unwrap_or(&[]);
         if records
