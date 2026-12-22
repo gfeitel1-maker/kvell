@@ -478,7 +478,8 @@ export function problemSubjects(problem, data) {
 export function coverFor(data, date, placeId, start, end) {
     return kept(data, 'coverFor', [date, placeId, start, end], () => {
         try {
-            return frozen(/** @type {CoverAnswer} */ ({ refused: null, options: askAbout('coverOptions', data, date, placeId, start, end) }));
+            const options = /** @type {CoverOption[]} */ (askAbout('coverOptions', data, date, placeId, start, end));
+            return frozen(/** @type {CoverAnswer} */ ({ refused: null, options: options.filter(notErased(data)) }));
         } catch (e) {
             const refusal = /** @type {{ name?: string, kind?: string } | null} */ (e);
             if (refusal?.name === 'CoverRefused') return frozen(/** @type {CoverAnswer} */ ({ refused: refusal.kind ?? null, options: [] }));
@@ -501,7 +502,7 @@ export function coverFor(data, date, placeId, start, end) {
  * @returns {Frozen<CouldGoIn[]>}
  */
 export function couldGoIn(data, date, placeId, start, end) {
-    return kept(data, 'couldGoIn', [date, placeId, start, end], () => frozen(/** @type {CouldGoIn[]} */ (askAbout('couldGoIn', data, date, placeId, start, end))));
+    return kept(data, 'couldGoIn', [date, placeId, start, end], () => frozen(/** @type {CouldGoIn[]} */ (askAbout('couldGoIn', data, date, placeId, start, end)).filter(notErased(data))));
 }
 
 /**
@@ -542,7 +543,8 @@ export function standInFor(data, date, teacherId) {
         // standInOptions answers the pieces with the options: one question, whichever is read first.
         /** @type {{ pieces: unknown, options: unknown, shifts: unknown, byShift: unknown } | null} */
         let both = null;
-        const withPieces = () => (both ??= askAbout('standInOptions', data, date, teacherId));
+        // TEACH-670: nobody is put in for, or as, a person whose details were erased.
+        const withPieces = () => (both ??= withoutErased(data, teacherId, askAbout('standInOptions', data, date, teacherId)));
         Object.defineProperties(answer, {
             pieces: later(() => withPieces().pieces),
             blockIds: later(() => askAbout('standInBlockIds', data, date, teacherId)),
@@ -643,6 +645,47 @@ export const groupStandInOptions = (options) => ask('groupStandInOptions', optio
 // a missing teacher is not active.
 /** @type {(teacher: Teacher | null | undefined, date: DateText | null | undefined) => boolean} */
 export const activeOn = (teacher, date) => ask('activeOn', teacher, date);
+
+/**
+ * TEACH-670 (HIST-29): whether a person can be chosen for something on `date`: active then (activeOn) and not erased.
+ * Every list of people to choose from (Record absence, a request's teacher, a meeting's people, a message's
+ * recipients, who could cover or stand in) asks this, never activeOn alone: an erased person is still active on the
+ * days before they left, and the door refuses anything for them. Counting who was there (ratios, past weeks) still
+ * asks activeOn, so they keep counting (TEACH-671).
+ * @param {Teacher | null | undefined} teacher
+ * @param {DateText | null | undefined} date
+ * @returns {boolean}
+ */
+export const choosable = (teacher, date) => Boolean(teacher) && !teacher?.erased && activeOn(teacher, date);
+
+/**
+ * TEACH-670: a filter that keeps the options (anything with a `teacherId`) of people not erased in `data`.
+ * @param {Records} data
+ * @returns {(option: { teacherId?: Id | null }) => boolean}
+ */
+function notErased(data) {
+    const erased = new Set((data?.teachers ?? []).filter((t) => t?.erased).map((t) => t.id));
+    return (option) => !erased.has(/** @type {Id} */ (option?.teacherId));
+}
+
+/**
+ * TEACH-670: the rules' stand-in answer with nobody erased offered, and nobody offered at all in the place of
+ * someone erased (their day can't be changed, HIST-29).
+ * @param {Records} data
+ * @param {Id} teacherId the absent person
+ * @param {any} answer any: standInOptions' answer, of the shape the rules give it
+ * @returns {any} any: the same answer, with the same shape
+ */
+function withoutErased(data, teacherId, answer) {
+    if (!answer || typeof answer !== 'object') return answer;
+    const absentErased = (data?.teachers ?? []).some((t) => t?.id === teacherId && t?.erased);
+    const keep = absentErased ? () => false : notErased(data);
+    /** @type {(list: unknown) => unknown} */
+    const only = (list) => (Array.isArray(list) ? list.filter(keep) : list);
+    // any: a shift is whatever shape the rules answered; only its `options` list is touched.
+    const shifts = Array.isArray(answer.shifts) ? answer.shifts.map((/** @type {any} */ s) => (s && typeof s === 'object' ? { ...s, options: only(s.options) } : s)) : answer.shifts;
+    return { ...answer, options: only(answer.options), shifts };
+}
 // R45 (D197): with the center, a block in certain weeks applies only in those weeks of its cycle.
 /** @type {(block: UsualBlock, date: DateText, center?: Center | null) => boolean} */
 export const blockAppliesOn = (block, date, center) => ask('blockAppliesOn', block, date, center);

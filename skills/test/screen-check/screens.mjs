@@ -113,7 +113,24 @@ export const SCREENS = [
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();` },
     // TEACH-669: the warning before erasing a person's details, the name not typed yet, so its button is unavailable.
-    { name: 'teachers-erase', center: 'messy', sizes: ['1440', '375'], wide: `${eraseWarning} blurAll();` },
+    // HIST-34: the one general line of what may remain is said, in the answer's words.
+    { name: 'teachers-erase', center: 'messy', sizes: ['1440', '375'], wide: `${eraseWarning}
+        const may = sr('c-kvell-erase-person').querySelector('[data-part=may-remain]');
+        if (!may || may.textContent.trim() !== 'Kvell removes the details it can find; names and numbers written another way, or shared with other people, may remain, and Kvell tells you what it knows it left.') throw new Error('TEACH-669: what may remain is not said');
+        blurAll();` },
+    // TEACH-669, HIST-34: a room renamed first to hold the person's name ("<their name> Room"): the warning names it, and
+    // the screen it is renamed in, as the answer will.
+    { name: 'teachers-erase-place', center: 'messy', sizes: ['1440'], wide: `nav('Teachers'); await settle();
+        const gone = sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row'); if (!gone) throw new Error('no one inactive'); gone.click(); await settle();
+        const who = sr('c-kvell-teacher-card').querySelector('[data-editor-title]').textContent.trim();
+        nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
+        const name = sr('c-kvell-rooms').querySelector('input[data-field=name]'); name.value = who + ' Room';
+        name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); await settle(); await settle();
+        ${eraseWarning}
+        const said = sr('c-kvell-erase-person').querySelector('[data-part=places]');
+        const want = 'Their name is in the room ' + who + ' Room, so it will stay there until you rename it in Rooms.';
+        if (!said || said.textContent.trim() !== want) throw new Error('TEACH-669: the room holding their name is not said as ' + JSON.stringify(want) + ': ' + (said && said.textContent));
+        blurAll();` },
     // TEACH-670: their name typed and the erasure sent: the card reads "Former teacher", one line under it saying so (which
     // took the focus), with nothing that edits them and no "Erase this person".
     { name: 'teachers-erased', center: 'messy', sizes: ['1440'], wide: `${eraseWarning}

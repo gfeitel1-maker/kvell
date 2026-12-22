@@ -1,5 +1,5 @@
 // "Erase this person" (D282, D291). Every name here is invented.
-import KvellErasePerson, { inTheWay, nameLeft, sameName, isInactive, erasedLine } from 'c/kvellErasePerson';
+import KvellErasePerson, { inTheWay, nameLeft, sameName, namesEqual, placesLine, placesHolding, MAY_REMAIN, isInactive, erasedLine } from 'c/kvellErasePerson';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
@@ -97,9 +97,13 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         expect($(el, '[data-part="unreached"]').textContent).toBe(
             "Kvell can't reach files and spreadsheets already downloaded, printed pages, or messages already sent. Opening an older Kvell file brings the person back. Kvell also can't reach Salesforce's own backups of your org, or anything Kvell deleted that is still in Salesforce's recycle bin, which keeps it for about 15 days."
         );
+        expect($(el, '[data-part="may-remain"]').textContent).toBe(
+            'Kvell removes the details it can find; names and numbers written another way, or shared with other people, may remain, and Kvell tells you what it knows it left.'
+        );
         expect($(el, '[data-part="undone"]').textContent).toBe("This can't be undone.");
         expect($(el, '[data-part="hours"]').textContent).toBe('Keep whatever your center must keep for payroll first.');
         expect($(el, '[data-part="name-left"]')).toBeNull();
+        expect($(el, '[data-part="places"]')).toBeNull();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="erase-name"]'));
         expect($(el, '[data-action="erase"]')).toBeNull();
         const payroll = render({ data: center({ center: { ...smallCenter().center, payrollHours: true } }) });
@@ -131,6 +135,58 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         });
         expect(nameLeft(all, ERIN)).toBe("Another teacher, a room, a program and an age group here have the same name, so it will be left in other people's messages and notes.");
         expect(nameLeft(center({ rooms: [{ id: 'r', name: 'Erin Leftwood Room' }] }), ERIN)).toBe('');
+    });
+
+    test('TEACH-669 HIST-30 "the same name" is the door\'s: whole name, letter case and spaces ignored, straight and curly apostrophes alike', () => {
+        expect(namesEqual("Erin O'Leftwood", ' erin   o\u2019LEFTWOOD ')).toBe(true);
+        expect(namesEqual("Erin O\u2018Leftwood", "Erin O'Leftwood")).toBe(true);
+        expect(namesEqual('Erin Leftwood', 'Erin\nLeftwood')).toBe(true);
+        for (const other of ['Erin Leftwoods', 'Merin Leftwood', 'Mary-Erin Leftwood', 'Erin Leftwood-Lee', "O'Erin Leftwood", 'Erin Leftwood Room', 'Erin', '']) {
+            expect(namesEqual('Erin Leftwood', other)).toBe(false);
+        }
+        // The warning's own test: another teacher whose name differs only by the kind of apostrophe has the same name.
+        const kim = { id: 't-kim', name: "Kim O'Day", active: false };
+        const data = center({ teachers: [...smallCenter().teachers, kim, { id: 't-kim2', name: 'kim o\u2019day' }] });
+        expect(nameLeft(data, kim)).toBe("Another teacher here has the same name, so it will be left in other people's messages and notes.");
+        expect(nameLeft(center({ rooms: [{ id: 'r', name: 'Kim O\u2019Day' }] }), kim)).toBe("A room here has the same name, so it will be left in other people's messages and notes.");
+    });
+
+    test('TEACH-669 HIST-34 a room, program or age group whose name holds theirs is named before going on, as the answer names it', async () => {
+        const base = smallCenter();
+        const data = center({
+            rooms: [...base.rooms, { id: 'r-erin', name: 'Erin Leftwood Room' }, { id: 'r-mary', name: 'Mary-Erin Leftwood Room' }],
+            programs: [{ id: 'p-story', name: 'Story Hour with erin  leftwood' }]
+        });
+        const el = render({ data });
+        await open(el);
+        expect($(el, '[data-part="places"]').textContent).toBe(
+            'Their name is in the room Erin Leftwood Room and the special program Story Hour with erin  leftwood, so it will stay there until you rename them in Rooms and Calendar.'
+        );
+        expect($(el, '[data-part="places"]').className).toBe('kv-warning');
+        expect($(el, '[data-part="name-left"]')).toBeNull();
+        // One place: "it"; an age group is renamed in Rooms; the center's own words.
+        expect(placesLine(center({ rooms: [{ id: 'r', name: "Erin Leftwood\u2019s Room" }] }), ERIN)).toBe(
+            "Their name is in the room Erin Leftwood\u2019s Room, so it will stay there until you rename it in Rooms."
+        );
+        const words = { room: 'class', rooms: 'classes', program: 'event', ageGroup: 'level' };
+        expect(placesLine(center({ words, rooms: [], ageGroups: [{ id: 'g', name: 'Erin Leftwood Level' }], programs: [{ id: 'p', name: 'Erin Leftwood Gym' }] }), ERIN)).toBe(
+            'Their name is in the event Erin Leftwood Gym and the level Erin Leftwood Level, so it will stay there until you rename them in Classes and Calendar.'
+        );
+        // Three named, in order (rooms, programs, age groups), then how many more.
+        const many = center({
+            rooms: [{ id: 'a', name: 'Erin Leftwood A' }, { id: 'b', name: 'Erin Leftwood B' }],
+            programs: [{ id: 'p', name: 'Erin Leftwood P' }],
+            ageGroups: [{ id: 'g', name: 'Erin Leftwood G' }, { id: 'h', name: 'Erin Leftwood H' }]
+        });
+        expect(placesHolding(many, ERIN).map((p) => p.name)).toEqual(['Erin Leftwood A', 'Erin Leftwood B', 'Erin Leftwood P', 'Erin Leftwood G', 'Erin Leftwood H']);
+        expect(placesLine(many, ERIN)).toBe(
+            'Their name is in the room Erin Leftwood A, the room Erin Leftwood B, the special program Erin Leftwood P and 2 more, so it will stay there until you rename them in Rooms and Calendar.'
+        );
+        // A name the door won't look for (one word, or the same as another's) is said apart, never as held.
+        expect(placesLine(center({ rooms: [{ id: 'r', name: 'Erin Room' }] }), { ...ERIN, name: 'Erin' })).toBe('');
+        expect(placesLine(center({ rooms: [{ id: 'r', name: 'Erin Leftwood' }, { id: 's', name: 'Erin Leftwood Room' }] }), ERIN)).toBe('');
+        expect(placesLine(center(), ERIN)).toBe('');
+        expect(MAY_REMAIN).toBe('Kvell removes the details it can find; names and numbers written another way, or shared with other people, may remain, and Kvell tells you what it knows it left.');
     });
 
     test('TEACH-669 HIST-30 a name of one word is warned of in its own sentence', async () => {

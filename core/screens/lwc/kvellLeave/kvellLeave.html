@@ -74,10 +74,11 @@
                         </thead>
                         <tbody role="rowgroup">
                             <template for:each={absenceRows} for:item="row">
-                                <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name. -->
+                                <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name.
+                                     TEACH-670: an erased person's row is read only, with nothing to choose. -->
                                 <tr key={row.id} class={row.className} data-id={row.id} role="row" onclick={changeAbsence}>
                                     <td class="kv-nowrap" role="cell">{row.date}</td>
-                                    <td class="name" role="cell"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
+                                    <td class="name" role="cell"><span lwc:if={row.locked} data-locked>{row.teacher}</span><button lwc:else class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
                                     <td class={row.timesClass} role="cell">{row.times}<p lwc:if={row.check} class="guess" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
                                     <td class="name" role="cell">{row.reason}</td>
                                 </tr>

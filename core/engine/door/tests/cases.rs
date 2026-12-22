@@ -413,7 +413,7 @@ impl True for Value {
     }
 }
 
-// ACCESS-52 HIST-25 HIST-26 HIST-27 HIST-28 HIST-29 HIST-30 DATA-67
+// ACCESS-52 HIST-25 HIST-26 HIST-27 HIST-28 HIST-29 HIST-30 HIST-34 DATA-67
 // CLOUD-7 ACT-7 ACT-76 ACT-79 HIST-2 HIST-3 HIST-5 HIST-8 HIST-19 HIST-21 HIST-22 ROOMS-47
 #[test]
 fn the_keeper_in_rust_answers_the_door_cases_as_memory_door_does_save_those_pending() {

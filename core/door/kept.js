@@ -103,6 +103,7 @@ export function keptIn(sql) {
     /** What the door holds now that isn't kept yet, written all at once or not at all. */
     function write(door) {
         let rewrittenNow = false;
+        let markedNow = false;
         const now = new Map();
         let added = [];
         let dropped = 0;
@@ -135,7 +136,14 @@ export function keptIn(sql) {
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
             remember('state', door.state());
+            // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
+            // and the clean-up is cleaned at the next open.
+            if (sql.compact && !compactPending && (added.some((e) => e.group === 'erase') || rewrittenNow)) {
+                remember('compactPending', true);
+                markedNow = true;
+            }
         });
+        if (markedNow) compactPending = true;
         const erased = added.some((e) => e.group === 'erase') || rewrittenNow;
         door.keptRewritten?.();
         written = now;

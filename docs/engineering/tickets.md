@@ -1042,14 +1042,21 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   the person back when opened), messages already sent, and the copies the host keeps (Salesforce's backups,
   Cloudflare's about 30 days, copies of the file and backups of the computer on Windows).
 - **Sizes on Salesforce (arithmetic from the limits, not measured in an org):** reads the location's history twice
-  (first to learn teachers' earlier names, addresses and mobiles and whose removed records were the person's, then to
-  rewrite), 200 entries at a time, so at most 20,000 entries (40,000 of the 50,000 rows); 1,000 rows stay spare for the
-  door, and every other read gets what is left (at most 9,000 rows, its LIMIT set to that). Rewrites at most 2,000
-  entries, changes at most 2,000 records of any other kind, follows at most 5,000 records through the history, writes
-  at most 9,000 rows in all. Holds one chunk of 200 entries at a time (about 0.8 MB at 2 KB an entry) of the 6 MB heap;
-  20,000 entries are estimated at 3 to 6 of the 10 seconds of processor time (not measured), and it stops at 70% of the
-  heap or the time. About 33 queries of its own whatever the history's size (planned-work subqueries counted), about
-  40 with the door's, of 100. Over any of them it refuses with nothing erased.
+  (first to learn teachers' earlier names, addresses and mobiles, the places' earlier names and whose removed records
+  were the person's, then to rewrite) in batches by keyset paging (by when each entry was saved, past those of that
+  second already read): 15 entries first, then as many as fit in half the heap at twice what an entry of the batch
+  before took (at most 1,000), each entry let go once read and the heap checked after every one. Each read spends its
+  entries' rows once (at most 20,000 entries, 40,000 of the 50,000 rows); 1,000 rows stay spare for the door, and every
+  other read gets what is left (at most 9,000 rows, its LIMIT set to that). Queries: about 31 of its own besides the
+  history's batches (planned-work subqueries counted), so about 33 for a small history and about 40 with the door's; the
+  first read may spend half of what is left but 30, the second the rest but 5, which at about 4 KB of heap an entry
+  holds about 9,000 entries in practice, under the cap of 20,000. Rewrites at most 2,000 entries (saved 200 or about a
+  million characters at a time), changes at most 2,000 records of any other kind, follows at most 5,000 records through
+  the history (every request, and the person's absences and messages), writes at most 9,000 rows in all, and stops at
+  70% of the heap or the processor time. Over any of them it refuses with nothing erased; a batch sized from a batch of
+  small entries could still overfill the heap as it loads, when Salesforce itself stops the save (nothing erased, in its
+  words). `KvellEraseTest.aLargeHistoryIsReadInBatchesWithinTheLimits` logs what one erasure of 150 entries of about
+  100 KB took, for the dry run to tell.
 - **Review fixes (seven faults of the first design, which searched for the person's strings anywhere):** an erasure now
   touches only (A) the person's own records by id and field name, with ownership of a record that still exists decided by
   whom it names now, and (B) named free-text fields per record type, whole words only, never another teacher's own

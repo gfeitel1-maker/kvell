@@ -19,7 +19,7 @@
  * @typedef {{ key: string, name: string, repeats: string, weekday: number | null, dates: DateText[], weeks: number[], start: TimeText, end: TimeText, records: Meeting[] }} Group
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, cycleWeeks } from 'c/kvellRules';
+import { activeOn, choosable, cycleWeeks } from 'c/kvellRules';
 import { spoken } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { word, Word, aWord, Plural, plural, count } from 'c/kvellWords';
@@ -336,7 +336,7 @@ export default class KvellMeetings extends LightningElement {
         if (!form) return [];
         const on = form.when === 'day' && isDate(form.date) ? form.date : this.today;
         return (this.data?.teachers ?? [])
-            .filter((t) => activeOn(t, on) || form.people.includes(t.id))
+            .filter((t) => choosable(t, on) || form.people.includes(t.id))
             .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME, checked: form.people.includes(t.id) }))
             .sort((a, b) => a.name.localeCompare(b.name));
     }

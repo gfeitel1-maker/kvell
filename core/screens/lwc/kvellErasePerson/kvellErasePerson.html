@@ -12,9 +12,11 @@
             <p data-part="goes">{goes}</p>
             <p data-part="stays">{stays}</p>
             <p data-part="unreached">{unreached}</p>
+            <p data-part="may-remain">{mayRemain}</p>
             <p data-part="undone"><strong>This can't be undone.</strong></p>
             <p data-part="hours">{hoursFirst}</p>
             <p lwc:if={notice} class="kv-warning" data-part="name-left">{notice}</p>
+            <p lwc:if={places} class="kv-warning" data-part="places">{places}</p>
             <label class="kv-field erase-name">
                 <span>{typeLabel}</span>
                 <input class="kv-input" data-field="erase-name" autocomplete="off" value={typed} oninput={type} onkeydown={nameKey} />

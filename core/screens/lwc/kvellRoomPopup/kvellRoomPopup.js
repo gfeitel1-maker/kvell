@@ -57,7 +57,7 @@ import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
  * @typedef {{ label: string, rows: { key: string, start: TimeText, end: TimeText, label: string }[], allLabel: string | null }} Also
  * @typedef {{ key: string, label: string, bars: GapBar[] }} GapRow
  * @typedef {{ teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string }} Card
- * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string }} PopupCover
+ * @typedef {{ id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string, locked?: boolean }} PopupCover
  * @typedef {{ teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], view: { left: number, right: number, top: number, bottom: number } | null, ghost: HTMLElement | null }} Drag
  * @typedef {{ kind: string, start: TimeText, end: TimeText, usualStart: TimeText | null, usualEnd: TimeText | null, dayChangeId: Id | null }} Away
  *   a break or planning time placing would take (ACT-83): its times that day, its usual times, and the one-day change it comes from
@@ -545,12 +545,14 @@ export default class KvellRoomPopup extends LightningElement {
             const name = c.name?.trim() || NO_NAME;
             const times = spoken(c.start, c.end);
             const confirming = this.confirming === c.id;
+            // TEACH-670: a cover of an erased person's, or in their place, is read only.
+            const removable = !c.locked;
             // ACT-77 (D163): a stand-in's cover is taken out with the rest of their day in that teacher's place.
             if (c.standIn) {
                 const label = `Take ${name} out of ${c.standIn}'s place`;
-                return { id: c.id, name, times, place: `In ${c.standIn}'s place`, confirming, removeLabel: label, question: `${label}?`, button: 'Take out' };
+                return { id: c.id, name, times, place: `In ${c.standIn}'s place`, confirming, removable, removeLabel: label, question: `${label}?`, button: 'Take out' };
             }
-            return { id: c.id, name, times, place: '', confirming, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: `Remove this ${word('cover', this.words)}?`, button: 'Remove' };
+            return { id: c.id, name, times, place: '', confirming, removable, removeLabel: `Remove ${name}'s ${word('cover', this.words)}, ${times}`, question: `Remove this ${word('cover', this.words)}?`, button: 'Remove' };
         });
     }
 

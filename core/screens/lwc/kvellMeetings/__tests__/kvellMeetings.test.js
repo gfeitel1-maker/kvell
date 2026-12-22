@@ -324,3 +324,20 @@ describe('SETUP-184 a weekly meeting in certain weeks (R44, R45)', () => {
         expect($(every, '[data-meeting-weeks]')).toBeNull();
     });
 });
+
+describe('TEACH-670 a meeting\'s people', () => {
+    test('TEACH-670 a person whose details were erased is never offered as one of a meeting\'s people', async () => {
+        const el = createElement('c-kvell-meetings', { is: KvellMeetings });
+        const data = smallCenter({ meetings: [] });
+        // Erased, and (as only a day they still worked would make them) active on the day asked: still never offered.
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: 'Former teacher', erased: true } : t));
+        el.data = data;
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        $(el, '[data-action="meeting-add"]').click();
+        await flush();
+        expect(Boolean(person(el, 't-ana'))).toBe(true);
+        expect(Boolean(person(el, 't-ben'))).toBe(false);
+    });
+});

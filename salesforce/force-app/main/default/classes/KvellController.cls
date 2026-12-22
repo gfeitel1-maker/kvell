@@ -290,6 +290,9 @@ public with sharing class KvellController {
     private static Boolean rowsBusyInTest = false; // lets a test meet another send holding the messages (Apex runs one transaction at a time)
 
     @TestVisible
+    private static Boolean teachersBusyInTest = false; // lets a test meet a teacher an erasure is holding
+
+    @TestVisible
     private static Boolean dailyLimitReachedInTest = false; // lets a test meet the daily email limit without sending 5,000 emails
 
     private static final String DAILY_LIMIT =
@@ -341,9 +344,19 @@ public with sharing class KvellController {
             }
             teacherIds.add(m.Teacher__c);
         }
-        Map<Id, Kvell_Teacher__c> teachers = new Map<Id, Kvell_Teacher__c>([
-            SELECT Id, Email__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE ORDER BY Id
-        ]);
+        // HIST-29: the teachers are held too (a locking read takes no ORDER BY), so a send can't land beside an erasure:
+        // one under way finishes first and the send then reads them erased; one still holding them past Salesforce's wait
+        // is said in Kvell's words, nothing sent.
+        Map<Id, Kvell_Teacher__c> teachers;
+        try {
+            if (Test.isRunningTest() && teachersBusyInTest) throw new QueryException('UNABLE_TO_LOCK_ROW: unable to obtain exclusive access to this record');
+            teachers = new Map<Id, Kvell_Teacher__c>([
+                SELECT Id, Email__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE FOR UPDATE
+            ]);
+        } catch (QueryException e) {
+            if (!KvellDoor.isBusy(e)) throw e;
+            throw refusal(KvellDoor.busyText('Nothing was sent.'));
+        }
         // DATA-67: nothing goes to a person whose details were erased.
         for (Kvell_Teacher__c t : teachers.values()) {
             if (t.Erased__c) {

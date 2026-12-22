@@ -1,5 +1,5 @@
 /**
- * Erasing a person's details (docs/protocol/history.md HIST-25 to HIST-33, access.md ACCESS-52 and ACCESS-53,
+ * Erasing a person's details (docs/protocol/history.md HIST-25 to HIST-34, access.md ACCESS-52 and ACCESS-53,
  * records.md DATA-67, file.md FILE-22; D282, D291), answering as the in-memory door (core/door/memoryDoor.js, its
  * erase, lookFor and takeOut) does, held to the same shared cases (KvellDoorCasesTest).
  *
@@ -16,8 +16,10 @@
  * matched by hand, code point by code point (Apex has no lookbehind): whole words, case folded simply, any spaces between
  * words, apostrophes alike, never NFC. A history entry's Records__c is parsed (JSON.deserializeUntyped), its values changed
  * in place by field name for that record's kind, and serialized again; a quick look on the stored text only decides
- * whether to parse, and can only ever look too widely (HIST-33): it tests pieces of what is looked for that no escape,
- * line break or case folding can hide (letters a to z but k and s, and digits), never the matching itself.
+ * whether to parse, and can only ever look too widely (HIST-33): it needs every piece of one thing looked for (each run
+ * of letters a to z and digits in it, so a piece of every word of a name), which no escape but a backslash-u one, no line break and no
+ * case folding but the long s's and the Kelvin sign's can hide (any of those three makes it parse), never the matching
+ * itself. What an erasure knowingly leaves is said in its answer (HIST-34, erasedSaid).
  *
  * The writes are the only ones made past the overseer's own permissions, by one inner class (Eraser), to these fields
  * and no others (ACCESS-53): a teacher's Name, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c
@@ -25,28 +27,38 @@
  * Label__c, Records__c and From_File__c (its date and maker never); a support line's Where__c and Detail__c. The center's
  * last ID number is left alone (DATA-67).
  *
- * Sizes on Salesforce (HIST-31). Arithmetic from the governor limits, NOT measured in an org:
- * - Rows (50,000 a transaction): the location's history is read twice, oldest first, 200 entries at a time (first for
- *   the teachers' earlier names, addresses and mobiles and whose removed records were the person's, then to rewrite),
- *   so at most MOST_ENTRIES = 20,000 entries (40,000 rows). 1,000 rows are kept spare for the door's own reads and its
- *   log; every other read (teachers, rooms, programs, age groups, the person's and others' records that may name them,
- *   the support log) gets what is left, at most 9,000 rows, its LIMIT set to that, and over it the erasure is refused.
- * - Heap (6 MB): only one chunk of 200 entries is held at a time (about 0.8 MB at a typical 2 KB an entry), with what
- *   the first read learned (teachers' details, at most MOST_FOLLOWED = 5,000 followed records, about 0.75 MB), the
- *   changed records outside the history (at most 2,000 of a kind) and at most 200 rewritten entries before they are
- *   saved. After every chunk, past 70% of the heap the erasure stops in Kvell's words.
- * - CPU (10 s): the quick look is native string work (about 0.05 to 0.1 ms an entry a read); only entries it can't
- *   rule out are parsed (about 0.3 to 1 ms each) and matched by hand; 20,000 entries are estimated at 3 to 6 s. After
- *   every chunk, past 70% of the CPU time it stops in Kvell's words.
- * - Queries (100): KvellErase makes the same number whatever the size of the history (a SOQL for loop counts once):
- *   where the person is (1), the person locked (1), what is planned, twice (1 and 6 subqueries, which count too: 14),
- *   the two history reads (2), other teachers, rooms, programs and age groups (4), absences, requests and messages (3):
- *   25; when anything is looked for in other text, message wording, notes, special days, meetings, daily counts,
- *   calendar events, the center and the support log as well (8): 33. With the door's own (where the change is, who may
- *   open it, the overseer, the log; under 10) about 40 for the erase change of any shared case, well under 100. Counted
- *   from the code, not from a run.
+ * Sizes on Salesforce (HIST-31). Arithmetic from the governor limits, NOT measured in an org (KvellEraseTest's
+ * aLargeHistoryIsReadInBatchesWithinTheLimits logs what one erasure of 153 entries took):
+ * - History read in batches (keyset paging: by CreatedDate, past the entries of that second already read; no OFFSET),
+ *   twice, oldest first (first for the teachers' earlier names, addresses and mobiles, the places' earlier names and
+ *   whose removed records were the person's, then to rewrite). The first batch is FIRST_BATCH = 15 entries (15 of the
+ *   largest, 131,072 characters, are 2 MB of text); each after it as many as fit in half the heap, what is held counted,
+ *   at twice what an entry of the batch before took (at most MOST_BATCH = 1,000), each entry let go once read. The heap
+ *   is checked after every entry. A batch is sized from the one before it, so a run of unusually large entries right
+ *   after small ones could still overfill the heap as it loads: Salesforce then stops the transaction itself, nothing
+ *   erased, in its own words.
+ * - Queries (100): where the person is (1), the person locked (1), what is planned, twice (1 and 6 subqueries, which
+ *   count too: 14), other teachers, rooms, programs and age groups (4), absences, requests and messages (3): 23; when
+ *   anything is looked for in other text, message wording, notes, special days, meetings, daily counts, calendar
+ *   events, the center and the support log as well (8): 31; plus the history's batches, P1 for the first read and P2
+ *   for the second (each one batch for under 15 entries, so about 33 then, about 40 with the door's own). The first
+ *   read may spend half of what is left but QUERIES_KEPT = 30, the second what is left but QUERIES_AFTER = 5; over it
+ *   the erasure is refused. At about 4 KB of heap an entry a batch holds about 375 entries and the first read about 24
+ *   batches, so about 9,000 entries is what one erasure can read in practice, under the cap of MOST_ENTRIES = 20,000.
+ * - Rows (50,000 a transaction): each read of the history costs its entries once, so at most 20,000 entries (40,000
+ *   rows). 1,000 rows are kept spare for the door's own reads and its log; every other read (teachers, rooms, programs,
+ *   age groups, the person's and others' records that may name them, the support log) gets what is left, its LIMIT set
+ *   to that, and over it the erasure is refused.
+ * - Heap (6 MB): besides a batch, what the first read learned (teachers' details, at most MOST_FOLLOWED = 5,000 followed
+ *   records: every request in the history, and the person's absences and messages), the changed records outside the
+ *   history (at most 2,000 of a kind) and rewritten entries before they are saved (200 or about a million characters).
+ *   Past 70% of the heap the erasure stops in Kvell's words.
+ * - CPU (10 s): the quick look is native string work (lower case, contains, and the digits of an entry while no mobile
+ *   written another way has been found); only entries it can't rule out are parsed and matched by hand. Past 70% of the
+ *   CPU time it stops in Kvell's words.
  * - Writes: at most MOST_REWRITTEN = 2,000 entries rewritten, MOST_OTHERS = 2,000 records of any other kind changed,
- *   MOST_WRITTEN = 9,000 rows in all (Salesforce allows 10,000), in at most about 25 saves.
+ *   MOST_WRITTEN = 9,000 rows in all (Salesforce allows 10,000), in saves of 200 entries or a million characters,
+ *   refused when fewer than SAVES_KEPT = 20 of Salesforce's 150 saves would be left.
  * Over any of these, or when heap, CPU or rows would run out, it refuses (TOO_MUCH) and KvellDoor rolls back everything,
  * so nothing is erased.
  */
@@ -87,8 +99,23 @@ public with sharing class KvellErase {
     private static final Integer ROWS_SPARE = 1000;
     /** Tenths of the heap and of the CPU time an erasure may use before it stops in Kvell's words. */
     private static final Integer SHARE_TENTHS = 7;
-    /** Rewritten history entries saved together. */
+    /** Rewritten history entries saved together, at most; fewer when they hold more than PENDING_CHARS of text. */
     private static final Integer AT_ONCE = 200;
+    private static final Integer PENDING_CHARS = 1000000;
+    /** The history's first batch, read before anything tells how large its entries are: 15 of the largest (2 MB of text) fit. */
+    private static final Integer FIRST_BATCH = 15;
+    /** The history's batches, at most, however small its entries. */
+    private static final Integer MOST_BATCH = 1000;
+    /** Least heap reckoned for one history entry when sizing a batch. */
+    private static final Integer LEAST_ROW = 2048;
+    /** Tenths of the heap a batch of history may fill, what is already held counted. */
+    private static final Integer BATCH_TENTHS = 5;
+    /** Queries kept, while the history is first read, for everything after it (other reads, the second check, the second read's start, the door's log). */
+    private static final Integer QUERIES_KEPT = 30;
+    /** Queries kept, while the history is read the second time, for the door's own after it. */
+    private static final Integer QUERIES_AFTER = 5;
+    /** Saves kept for the records outside the history, the person and the door's log, while rewritten entries are saved. */
+    private static final Integer SAVES_KEPT = 20;
 
     // ---------- what is taken out (as memoryDoor's PERSON_FIELDS, OWNED_TEXT, NAMED_IN) ----------
 
@@ -119,6 +146,30 @@ public with sharing class KvellErase {
     /** HIST-27: on Salesforce the support log is cleaned the same way, of its place and its detail (never in the history). */
     private static final List<String> SUPPORT_FIELDS = new List<String>{ 'Where__c', 'Detail__c' };
     private static final List<String> NO_FIELDS = new List<String>();
+    private static final Set<String> NO_KEYS = new Set<String>();
+    /** The same, in small letters: a history entry's values are matched to them ignoring letter case. */
+    private static final Set<String> PERSON_KEYS = loweredSet(PERSON_FIELDS);
+    private static final Map<String, Set<String>> OWNED_KEYS = loweredAll(OWNED_TEXT);
+    private static final Map<String, Set<String>> NAMED_KEYS = loweredAll(NAMED_IN);
+
+    // ---------- what an erasure knowingly leaves (HIST-34, as memoryDoor's PLACES, KEPT, erasedSaid) ----------
+
+    /** The records whose name may hold a person's (rooms, programs, age groups), in the order the answer names them. */
+    private static final List<String> PLACE_OBJECTS = new List<String>{ 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Age_Group__c' };
+    /** How many places the answer names before counting the rest. */
+    private static final Integer NAMED_PLACES = 3;
+    /** What is knowingly left, in this order, and the answer's words for each (one sentence says them). */
+    private static final List<String> KEPT_ORDER = new List<String>{ 'earlierName', 'earlierPlace', 'shared', 'unknownSender', 'otherForm' };
+    private static final Map<String, String> KEPT_WORDS = new Map<String, String>{
+        'earlierName' => 'a name they had before',
+        'earlierPlace' => 'their name in what a room, program or age group was called before',
+        'shared' => 'an email address or mobile another teacher also has',
+        'unknownSender' => 'requests from senders Kvell can\'t link to them',
+        'otherForm' => 'their mobile written another way'
+    };
+    /** The two characters that fold to a letter a to z without being one: the long s (to s) and the Kelvin sign (to k). */
+    private static final String LONG_S = '\u017F';
+    private static final String KELVIN = '\u212A';
 
     // ---------- the characters (as memoryDoor's SPACE, APOSTROPHES, wordy, addressy) ----------
 
@@ -179,11 +230,18 @@ public with sharing class KvellErase {
             throw new KvellDoor.RefusalException('That belongs to another ' + KvellAnswers.word('location', 'location') + '. ' + NOTHING);
         }
         // Locked first (no ORDER BY with FOR UPDATE): a change for them waits until this one is done, then sees them erased.
-        List<Kvell_Teacher__c> found = [
-            SELECT Id, Name, Email__c, Mobile__c, Employee_Number__c, Active__c, Inactive_From__c, Erased__c,
-                LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-            FROM Kvell_Teacher__c WHERE Id = :personId WITH USER_MODE FOR UPDATE
-        ];
+        // One still held once Salesforce stops waiting is said in Kvell's words (as KvellDoor.erasedLocked).
+        List<Kvell_Teacher__c> found;
+        try {
+            found = [
+                SELECT Id, Name, Email__c, Mobile__c, Employee_Number__c, Active__c, Inactive_From__c, Erased__c,
+                    LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Teacher__c WHERE Id = :personId WITH USER_MODE FOR UPDATE
+            ];
+        } catch (QueryException e) {
+            if (!KvellDoor.isBusy(e)) throw e;
+            throw new KvellDoor.RefusalException(KvellDoor.busyText(NOTHING));
+        }
         if (found.isEmpty()) throw new KvellDoor.RefusalException('That person isn\'t here any more. ' + NOTHING);
         Kvell_Teacher__c t = found[0];
         if (t.Erased__c) throw new KvellDoor.RefusalException('This person\'s details were already erased. ' + NOTHING);
@@ -207,9 +265,64 @@ public with sharing class KvellErase {
         Id entryId = KvellDoor.log(location, LABEL, 'Teachers', 'Removed', GROUP_ID, new List<Map<String, Object>>{
             new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => personId, 'op' => 'erase', 'name' => FORMER, 'before' => null, 'after' => null }
         }, null);
-        String left = eraser.left();
-        String said = left == '' ? LABEL + '.' : LABEL + '. Their name was left in messages, notes and history lines: ' + left + '.';
+        String said = erasedSaid(eraser.left(), eraser.stillIn, eraser.kept);
         return new Map<String, Object>{ 'entryId' => entryId, 'ids' => new Map<String, Object>(), 'said' => said };
+    }
+
+    /** A room, program or age group here (HIST-34): its kind ('room', 'program', 'ageGroup') and its name now. */
+    private class Place {
+        public String kind;
+        public String name;
+
+        public Place(String kind, String name) {
+            this.kind = kind;
+            this.name = name;
+        }
+    }
+
+    /** "a", "a and b", "a, b and c". */
+    private static String listed(List<String> items) {
+        if (items.size() < 2) return String.join(items, '');
+        List<String> head = new List<String>();
+        for (Integer i = 0; i < items.size() - 1; i++) head.add(items[i]);
+        return String.join(head, ', ') + ' and ' + items[items.size() - 1];
+    }
+
+    /**
+     * HIST-30, HIST-34: an erasure's answer (memoryDoor's erasedSaid): "Erased a person's details.", then why their name was
+     * left (`left`), the rooms, programs and age groups whose name still holds it (`stillIn`, three named in the center's
+     * words, then "and N more") with the screen each is renamed in, and one sentence of what else was knowingly left
+     * (`kept`, in KEPT_ORDER).
+     */
+    private static String erasedSaid(String left, List<Place> stillIn, Set<String> kept) {
+        List<String> said = new List<String>{ LABEL + '.' };
+        if (left != '') said.add('Their name was left in messages, notes and history lines: ' + left + '.');
+        if (!stillIn.isEmpty()) {
+            Map<String, String> kindWord = new Map<String, String>{
+                'room' => KvellAnswers.word('room', 'room'),
+                'program' => KvellAnswers.word('program', 'special program'),
+                'ageGroup' => KvellAnswers.word('ageGroup', 'age group')
+            };
+            List<String> named = new List<String>();
+            Boolean inRooms = false;
+            Boolean inCalendar = false;
+            for (Integer i = 0; i < stillIn.size(); i++) {
+                Place p = stillIn[i];
+                if (p.kind == 'program') inCalendar = true;
+                else inRooms = true;
+                if (i < NAMED_PLACES) named.add('the ' + kindWord.get(p.kind) + ' ' + p.name);
+            }
+            if (stillIn.size() > NAMED_PLACES) named.add(String.valueOf(stillIn.size() - NAMED_PLACES) + ' more');
+            String rooms = KvellAnswers.word('rooms', 'rooms');
+            List<String> screens = new List<String>();
+            if (inRooms) screens.add(rooms.left(1).toUpperCase('en_US') + rooms.substring(1));
+            if (inCalendar) screens.add('Calendar');
+            said.add('Their name is still in ' + listed(named) + '. Rename ' + (stillIn.size() == 1 ? 'it' : 'them') + ' in ' + listed(screens) + '.');
+        }
+        List<String> phrases = new List<String>();
+        for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(KEPT_WORDS.get(key));
+        if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
+        return String.join(said, ' ');
     }
 
     /**
@@ -584,11 +697,11 @@ public with sharing class KvellErase {
     }
 
     /**
-     * A piece of what is looked for that every match of it holds, whatever the letter case, the spaces or apostrophes
-     * between, or how stored JSON escapes it: its longest run of digits and of letters a to z but k and s (no other
-     * character folds to one of those), ignoring case; null when there is none (HIST-33).
+     * A piece of what is looked for that a SOQL LIKE can test (HIST-33): its longest run of digits and of letters a to z
+     * but k and s (Salesforce's own letter-case rules may fold another character to those two), ignoring case; null when
+     * there is none.
      */
-    private static String pieceOf(String needle) {
+    private static String likePieceOf(String needle) {
         String best = '';
         List<Integer> run = new List<Integer>();
         for (Integer i = 0; i < needle.length(); i++) {
@@ -601,6 +714,49 @@ public with sharing class KvellErase {
             }
         }
         return best.length() == 0 ? null : best;
+    }
+
+    /**
+     * HIST-33: the pieces every match of `needle` holds, whatever the letter case, the spaces or apostrophes between its
+     * words, or how stored JSON escapes it (no escape but a backslash-u one touches a letter or digit): each run of letters a to z
+     * and digits 0 to 9, in small letters, so every word of a name gives its own (the whole word when it is no more than
+     * those). A character of text that matches one of those letters without being it is the long s or the Kelvin sign,
+     * which mayHold takes as a match anywhere.
+     */
+    @TestVisible
+    private static List<String> piecesOf(String needle) {
+        List<String> pieces = new List<String>();
+        List<Integer> run = new List<Integer>();
+        for (Integer i = 0; i <= needle.length(); i++) {
+            Integer c = i < needle.length() ? asciiLower(needle.charAt(i)) : -1;
+            if ((c >= 48 && c <= 57) || (c >= 97 && c <= 122)) {
+                run.add(c);
+                continue;
+            }
+            if (!run.isEmpty()) {
+                String piece = String.fromCharArray(run);
+                if (!pieces.contains(piece)) pieces.add(piece);
+            }
+            run = new List<Integer>();
+        }
+        return pieces;
+    }
+
+    /** HIST-34: the digits 0 to 9 of `text`, all else left out (memoryDoor's digitsOf). */
+    private static String digitsOf(String text) {
+        return text == null ? '' : text.replaceAll('[^0-9]', '');
+    }
+
+    /**
+     * HIST-34: whether `text` still holds one of the mobiles looked for written another way: its digits 0 to 9 hold the
+     * mobile's (`mobileDigits`, those of 7 or more; memoryDoor's writtenAnotherWay).
+     */
+    @TestVisible
+    private static Boolean writtenAnotherWay(String text, List<String> mobileDigits) {
+        if (String.isEmpty(text) || mobileDigits.isEmpty()) return false;
+        String digits = digitsOf(text);
+        for (String d : mobileDigits) if (digits.contains(d)) return true;
+        return false;
     }
 
     /** One of the person's names looked for, with the longer names that hold it (its shields). */
@@ -616,46 +772,70 @@ public with sharing class KvellErase {
         public Set<String> addressesLower = new Set<String>();
         public List<String> mobiles = new List<String>();
         public String left = '';
-        /** The quick look's pieces (pieceOf), one for each thing looked for; `anywhere` when one has none. */
-        public List<String> pieces = new List<String>();
+        /** The quick look (piecesOf): for each thing looked for, the pieces all of which a match holds; `anywhere` when one has none. */
+        public List<List<String>> needles = new List<List<String>>();
         public Boolean anywhere = false;
+        /** A SOQL LIKE pattern for each thing looked for ('%' when one has no piece). */
+        public List<String> likes = new List<String>();
+        /** HIST-34: the digits of each mobile looked for that has 7 or more of 0 to 9. */
+        public List<String> mobileDigits = new List<String>();
 
         public Boolean searching() {
             return !names.isEmpty() || !addresses.isEmpty() || !mobiles.isEmpty();
         }
 
         public void piece(String needle) {
-            String p = pieceOf(needle);
-            if (p == null) anywhere = true;
-            else pieces.add(p);
+            List<String> pieces = piecesOf(needle);
+            if (pieces.isEmpty()) anywhere = true;
+            else needles.add(pieces);
+            String p = likePieceOf(needle);
+            likes.add(p == null ? '%' : '%' + p + '%');
         }
+
+        /** A mobile's pieces; its LIKE pattern, when it has 7 digits or more, is those digits in order with anything between, so it finds it written another way too. */
+        public void mobile(String m) {
+            List<String> pieces = piecesOf(m);
+            if (pieces.isEmpty()) anywhere = true;
+            else needles.add(pieces);
+            String d = digitsOf(m);
+            if (d.length() >= 7) {
+                mobileDigits.add(d);
+                String pattern = '%';
+                for (Integer i = 0; i < d.length(); i++) pattern += d.substring(i, i + 1) + '%';
+                likes.add(pattern);
+            } else {
+                String p = likePieceOf(m);
+                likes.add(p == null ? '%' : '%' + p + '%');
+            }
+        }
+    }
+
+    /** HIST-30: a name is looked for only with two words or more and when it is no other's (memoryDoor's nameUsable). */
+    private static Boolean usable(List<List<Integer>> words, List<String> theirs) {
+        if (words.size() < 2) return false;
+        for (String o : theirs) if (namesEqual(words, o)) return false;
+        return true;
+    }
+
+    /** HIST-30: a longer name that holds `words` whole (memoryDoor's holds). */
+    private static Boolean holds(String longer, List<List<Integer>> words) {
+        return !namesEqual(words, longer) && !wholeNameAt(numberText(longer), words).isEmpty();
     }
 
     /**
      * HIST-30, HIST-32: the look for a person's names (now first, then earlier, as held), against `theirs` (other teachers'
-     * names now and before, and the location's rooms, programs and age groups), their addresses and mobiles, already left
-     * without those another teacher has or had. A name is used only with two words or more and no other's; its shields
-     * are the longer names of `theirs` that hold it (memoryDoor's lookFor, nameUsable and holds).
+     * names now and before, and the location's rooms, programs and age groups now and before), their addresses and
+     * mobiles, already left without those another teacher has or had. A name is used only with two words or more and no
+     * other's; its shields are the longer names of `theirs` that hold it (memoryDoor's lookFor, nameUsable and holds).
      */
     private static Look lookFor(List<String> names, List<String> theirs, List<String> addresses, List<String> mobiles) {
         Look look = new Look();
         for (String name : names) {
             List<List<Integer>> words = wordsOf(name);
-            if (words.size() < 2) continue;
-            Boolean usable = true;
-            for (String o : theirs) {
-                if (namesEqual(words, o)) {
-                    usable = false;
-                    break;
-                }
-            }
-            if (!usable) continue;
+            if (!usable(words, theirs)) continue;
             NameLook n = new NameLook();
             n.words = words;
-            for (String s : theirs) {
-                String whole = numberText(s);
-                if (!namesEqual(words, s) && !wholeNameAt(whole, words).isEmpty()) n.shields.add(wordsOf(s));
-            }
+            for (String s : theirs) if (holds(s, words)) n.shields.add(wordsOf(s));
             look.names.add(n);
             look.piece(numberText(name));
         }
@@ -666,16 +846,30 @@ public with sharing class KvellErase {
         }
         for (String m : mobiles) {
             look.mobiles.add(m);
-            look.piece(m);
+            look.mobile(m);
         }
         return look;
     }
 
-    /** Whether a quick look can't rule out that `text` holds something `look` looks for (HIST-33: too widely, never too narrowly). */
+    /**
+     * Whether a quick look can't rule out that `text` holds something `look` looks for (HIST-33: too widely, never too
+     * narrowly): every piece of one thing looked for is in it, letter case ignored, or it holds a long s or a Kelvin sign.
+     */
     private static Boolean mayHold(String text, Look look) {
         if (text == null || !look.searching()) return false;
         if (look.anywhere) return true;
-        for (String p : look.pieces) if (text.containsIgnoreCase(p)) return true;
+        if (text.contains(LONG_S) || text.contains(KELVIN)) return true;
+        String lowered = lower(text);
+        for (List<String> pieces : look.needles) {
+            Boolean all = true;
+            for (String p : pieces) {
+                if (!lowered.contains(p)) {
+                    all = false;
+                    break;
+                }
+            }
+            if (all) return true;
+        }
         return false;
     }
 
@@ -752,11 +946,11 @@ public with sharing class KvellErase {
      */
     @TestVisible
     private static String takeOut(String text, List<String> names, List<String> theirs, List<String> addresses, List<String> mobiles) {
-        List<String> usable = new List<String>();
-        for (String m : mobiles) if (mobileUsable(m)) usable.add(numberText(m));
+        List<String> looked = new List<String>();
+        for (String m : mobiles) if (mobileUsable(m)) looked.add(numberText(m));
         List<String> trimmedAddresses = new List<String>();
         for (String a : addresses) if (numberText(a).length() > 0) trimmedAddresses.add(numberText(a));
-        return taken(text, lookFor(names, theirs, trimmedAddresses, usable));
+        return taken(text, lookFor(names, theirs, trimmedAddresses, looked));
     }
 
     /** Whether a history value changed while it was gone through. */
@@ -771,12 +965,42 @@ public with sharing class KvellErase {
         public List<String> mobiles = new List<String>();
     }
 
-    /** HIST-26, HIST-27: what the history last gave a record of the person's kinds (memoryDoor's lastHeld). */
+    /**
+     * HIST-26, HIST-27: what the history last gave a record of the person's kinds (memoryDoor's lastHeld): the last
+     * Teacher__c any of its values gave it, before then after, entry by entry (null when none ever named one: linked to
+     * nobody), and a request's last sender's whole address (From__c, found the same way).
+     */
     private class Followed {
         public String o;
         public String teacher;
-        public Boolean nobody;
-        public String sender;
+        public String sender = '';
+    }
+
+    /** The key `values` holds `field` under, letter case ignored (a field once sent as reason__c), or null when none. */
+    private static String keyOf(Map<String, Object> values, String field) {
+        if (values == null) return null;
+        if (values.containsKey(field)) return field;
+        for (String k : values.keySet()) if (k != null && k.equalsIgnoreCase(field)) return k;
+        return null;
+    }
+
+    /** The value `values` holds of `field`, letter case ignored; null when none. */
+    private static Object fieldOf(Map<String, Object> values, String field) {
+        String k = keyOf(values, field);
+        return k == null ? null : values.get(k);
+    }
+
+    /** Field names in small letters, to be matched ignoring letter case. */
+    private static Set<String> loweredSet(List<String> fields) {
+        Set<String> out = new Set<String>();
+        for (String f : fields) out.add(lower(f));
+        return out;
+    }
+
+    private static Map<String, Set<String>> loweredAll(Map<String, List<String>> fields) {
+        Map<String, Set<String>> out = new Map<String, Set<String>>();
+        for (String o : fields.keySet()) out.put(o, loweredSet(fields.get(o)));
+        return out;
     }
 
     /** A record's id as text, 18 characters when it is an Id of 15; null for anything but text. */
@@ -818,8 +1042,13 @@ public with sharing class KvellErase {
         return false;
     }
 
+    /** The most heap an erasure was seen to hold (tests log it). */
+    @TestVisible
+    private static Integer mostHeap = 0;
+
     /** Stops in Kvell's own words well before Salesforce would stop the save (HIST-31). */
     private static void guard() {
+        mostHeap = Math.max(mostHeap, Limits.getHeapSize());
         if (Limits.getHeapSize() * 10 > Limits.getLimitHeapSize() * SHARE_TENTHS || Limits.getCpuTime() * 10 > Limits.getLimitCpuTime() * SHARE_TENTHS) {
             throw new KvellDoor.RefusalException(TOO_MUCH);
         }
@@ -843,10 +1072,14 @@ public with sharing class KvellErase {
         private Integer entries = 0;
         /** Teacher id -> what their record held in the history. */
         private Map<String, Held> held = new Map<String, Held>();
-        /** Record id -> what the history last gave it, for records that were or may be the person's. */
+        /** Record id -> what the history last gave it: every request, and absences and messages from when they were the person's. */
         private Map<String, Followed> followed = new Map<String, Followed>();
+        /** HIST-30: every name a room, program or age group had in the history (any Name before or after), trimmed, none blank, each once. */
+        private List<String> placesBefore = new List<String>();
         /** Records of the person's kinds that still exist, among those read. */
         private Set<String> live = new Set<String>();
+        /** HIST-34: requests that still exist and name no teacher (linked to nobody). */
+        private Set<String> liveNobody = new Set<String>();
         /** The person's own records (HIST-26), live or removed, by id (18 and 15 characters). */
         private Set<String> owned = new Set<String>();
         private List<Kvell_Teacher__c> others = new List<Kvell_Teacher__c>();
@@ -857,6 +1090,7 @@ public with sharing class KvellErase {
         private Map<String, List<SObject>> changes = new Map<String, List<SObject>>();
         private Map<String, Integer> lengths = new Map<String, Integer>();
         private List<Kvell_Change__c> pending = new List<Kvell_Change__c>();
+        private Integer pendingChars = 0;
         private Integer rewritten = 0;
         // The quick look's LIKE patterns for text Salesforce can search; every one is used, a spare repeating the first.
         private String l0;
@@ -865,6 +1099,20 @@ public with sharing class KvellErase {
         private String l3;
         private String l4;
         private String l5;
+        /** HIST-34: the rooms, programs and age groups whose name now holds a name looked for, in the answer's order. */
+        public List<Place> stillIn = new List<Place>();
+        /** HIST-34: what else the erasure knowingly leaves (KEPT_ORDER's keys). */
+        public Set<String> kept = new Set<String>();
+        // HIST-31: the history is read in batches, oldest first, each starting where the last ended: at the second the
+        // last entry read was saved in, past the entries of that second already read (no OFFSET, no comparing ids).
+        private Datetime pageAt;
+        private Set<Id> pageDone = new Set<Id>();
+        private Boolean pageEnd = false;
+        private Integer pageSize = FIRST_BATCH;
+        /** Heap reckoned for one entry of the next batch, from the last; 0 before the first. */
+        private Integer pageRow = 0;
+        /** Queries this read of the history may still make. */
+        private Integer pageQueries = 0;
 
         public Eraser() {}
 
@@ -890,6 +1138,69 @@ public with sharing class KvellErase {
             guard();
         }
 
+        // ---------- reading the history (HIST-31) ----------
+
+        /** A read of the history from its start, with `queries` to spend. */
+        private void startPages(Integer queries) {
+            pageAt = null;
+            pageDone = new Set<Id>();
+            pageEnd = false;
+            pageSize = FIRST_BATCH;
+            pageRow = 0;
+            pageQueries = queries;
+        }
+
+        /**
+         * The next batch of the location's history, oldest first, at most `cap` entries; empty at its end. The first
+         * batch is FIRST_BATCH entries; each after it as many as fit in half the heap, with what is held counted, at
+         * twice what an entry of the batch before took. Refused (TOO_MUCH) when the heap or the queries left can't hold one.
+         */
+        private List<Kvell_Change__c> nextPage(Integer cap) {
+            if (pageEnd) return new List<Kvell_Change__c>();
+            if (pageRow > 0) {
+                Integer heapRoom = Limits.getLimitHeapSize() / 10 * BATCH_TENTHS - Limits.getHeapSize();
+                if (heapRoom < pageRow) throw new KvellDoor.RefusalException(TOO_MUCH);
+                pageSize = Math.min(MOST_BATCH, heapRoom / pageRow);
+            }
+            if (pageQueries <= 0) throw new KvellDoor.RefusalException(TOO_MUCH);
+            pageQueries--;
+            Integer most = Math.max(1, Math.min(pageSize, cap));
+            Datetime at = pageAt;
+            Set<Id> readAt = pageDone;
+            Integer heapBefore = Limits.getHeapSize();
+            List<Kvell_Change__c> page;
+            if (at == null) {
+                page = [
+                    SELECT Id, CreatedDate, Label__c, From_File__c, Records__c FROM Kvell_Change__c
+                    WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :most
+                ];
+            } else {
+                page = [
+                    SELECT Id, CreatedDate, Label__c, From_File__c, Records__c FROM Kvell_Change__c
+                    WHERE Center__c = :here AND CreatedDate >= :at AND Id NOT IN :readAt WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :most
+                ];
+            }
+            if (page.size() < most) pageEnd = true;
+            if (page.isEmpty()) return page;
+            mostHeap = Math.max(mostHeap, Limits.getHeapSize());
+            Integer bytes = Limits.getHeapSize() - heapBefore;
+            Integer chars = 0;
+            for (Kvell_Change__c e : page) {
+                chars += textLength(e.Records__c) + textLength(e.Label__c) + textLength(e.From_File__c);
+                if (pageAt == null || e.CreatedDate != pageAt) {
+                    pageAt = e.CreatedDate;
+                    pageDone = new Set<Id>();
+                }
+                pageDone.add(e.Id);
+            }
+            pageRow = Math.max(LEAST_ROW, Math.max(bytes, chars) / page.size() * 2);
+            return page;
+        }
+
+        private Integer textLength(String text) {
+            return text == null ? 0 : text.length();
+        }
+
         // ---------- finding what changes ----------
 
         public void plan() {
@@ -904,23 +1215,24 @@ public with sharing class KvellErase {
                 read += chunk.size();
             }
             readWithin(read, most);
+            // HIST-34: rooms, programs and age groups each in their order (as the screens read them, by id).
             most = room() + 1;
             read = 0;
-            for (List<Kvell_Room__c> chunk : [SELECT Id, Name FROM Kvell_Room__c WHERE Center__c = :here WITH SYSTEM_MODE LIMIT :most]) {
+            for (List<Kvell_Room__c> chunk : [SELECT Id, Name FROM Kvell_Room__c WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY Id LIMIT :most]) {
                 rooms.addAll(chunk);
                 read += chunk.size();
             }
             readWithin(read, most);
             most = room() + 1;
             read = 0;
-            for (List<Kvell_Program__c> chunk : [SELECT Id, Name, Place__c FROM Kvell_Program__c WHERE Center__c = :here WITH SYSTEM_MODE LIMIT :most]) {
+            for (List<Kvell_Program__c> chunk : [SELECT Id, Name, Place__c FROM Kvell_Program__c WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY Id LIMIT :most]) {
                 programs.addAll(chunk);
                 read += chunk.size();
             }
             readWithin(read, most);
             most = room() + 1;
             read = 0;
-            for (List<Kvell_Age_Group__c> chunk : [SELECT Id, Name FROM Kvell_Age_Group__c WHERE Center__c = :here WITH SYSTEM_MODE LIMIT :most]) {
+            for (List<Kvell_Age_Group__c> chunk : [SELECT Id, Name FROM Kvell_Age_Group__c WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY Id LIMIT :most]) {
                 ageGroups.addAll(chunk);
                 read += chunk.size();
             }
@@ -932,17 +1244,22 @@ public with sharing class KvellErase {
 
         /**
          * The first read of the location's history, oldest first: every teacher's earlier names, addresses and mobiles
-         * (heldBy), and what the history last gave each record of the person's kinds that was or may be theirs (lastHeld).
+         * (heldBy), every name a room, program or age group had (placeNamesBefore), and what the history last gave each
+         * request, and each absence and message that was the person's (lastHeld). It may spend half the queries left but
+         * QUERIES_KEPT, so the second read can spend as many.
          */
         private void learn() {
-            Integer most = MOST_ENTRIES + 1;
-            for (List<Kvell_Change__c> chunk : [
-                SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :most
-            ]) {
-                entries += chunk.size();
+            startPages(Math.max(1, (Limits.getLimitQueries() - Limits.getQueries() - QUERIES_KEPT) / 2));
+            while (true) {
+                List<Kvell_Change__c> page = nextPage(MOST_ENTRIES + 1 - entries);
+                if (page.isEmpty()) break;
+                entries += page.size();
                 if (entries > MOST_ENTRIES) throw new KvellDoor.RefusalException(TOO_MUCH);
-                for (Kvell_Change__c e : chunk) learnFrom(e.Records__c);
-                guard();
+                for (Integer i = 0; i < page.size(); i++) {
+                    learnFrom(page[i].Records__c);
+                    page[i] = null; // each entry let go once read
+                    guard();
+                }
             }
             // The second read must fit too.
             if (Limits.getQueryRows() + entries + ROWS_SPARE > Limits.getLimitQueryRows()) throw new KvellDoor.RefusalException(TOO_MUCH);
@@ -952,8 +1269,9 @@ public with sharing class KvellErase {
             if (String.isBlank(raw)) return;
             Boolean teachers = raw.contains('Kvell_Teacher__c');
             Boolean requests = raw.contains('Kvell_Request__c');
+            Boolean places = raw.contains('Kvell_Room__c') || raw.contains('Kvell_Program__c') || raw.contains('Kvell_Age_Group__c');
             Boolean doubt = raw.contains('\\u');
-            if (!teachers && !requests && !doubt) {
+            if (!teachers && !requests && !places && !doubt) {
                 // Absences and messages matter only when they name the person or a record already followed.
                 if (!(raw.contains('Kvell_Absence__c') || raw.contains('Kvell_Message__c'))) return;
                 if (!raw.contains(p15) && !namesOneOf(raw, followed.keySet())) return;
@@ -968,41 +1286,61 @@ public with sharing class KvellErase {
                 Map<String, Object> after = valuesOf(r.get('after'));
                 if ('Kvell_Teacher__c'.equals(o)) {
                     heldFrom(rid, before, after);
-                    continue;
+                } else if (PLACE_OBJECTS.contains(o)) {
+                    placeName(fieldOf(before, 'Name'));
+                    placeName(fieldOf(after, 'Name'));
+                } else if (OWNED_TEXT.containsKey(o)) {
+                    followFrom(o, rid, before, after);
                 }
-                if (!OWNED_TEXT.containsKey(o)) continue;
-                Map<String, Object> values = after != null && after.containsKey('Teacher__c') ? after
-                    : before != null && before.containsKey('Teacher__c') ? before : null;
+            }
+        }
+
+        /** HIST-30: a name a room, program or age group had (memoryDoor's placeNamesBefore). */
+        private void placeName(Object value) {
+            String name = heldText(value);
+            if (name != null && !placesBefore.contains(name)) placesBefore.add(name);
+        }
+
+        /**
+         * HIST-26, HIST-27 (memoryDoor's lastHeld): the last Teacher__c any of a record's values gives it, before then after,
+         * and a request's last sender. A request is followed whatever it names, since whether it ends linked to nobody is
+         * known only at the end; an absence or a message from when it was the person's.
+         */
+        private void followFrom(String o, String rid, Map<String, Object> before, Map<String, Object> after) {
+            Boolean request = 'Kvell_Request__c'.equals(o);
+            Followed f = followed.get(rid);
+            String teacher = f == null ? null : f.teacher;
+            String sender = f == null ? '' : f.sender;
+            for (Map<String, Object> values : new List<Map<String, Object>>{ before, after }) {
                 if (values == null) continue;
-                String teacher = idText(values.get('Teacher__c'));
-                Object teacherAfterAll = after != null && after.containsKey('Teacher__c') ? after.get('Teacher__c') : before != null ? before.get('Teacher__c') : null;
-                Object sender = after != null && after.containsKey('From__c') ? after.get('From__c') : before != null ? before.get('From__c') : null;
-                Boolean nobody = 'Kvell_Request__c'.equals(o) && blank(teacherAfterAll);
-                String address = nobody ? senderAddress(sender) : '';
-                // Followed from when it is theirs, or a request linked to nobody (theirs or not by its address, known at the end).
-                if (!followed.containsKey(rid) && !p18.equals(teacher) && address.length() == 0) continue;
-                Followed f = new Followed();
+                String teacherKey = keyOf(values, 'Teacher__c');
+                if (teacherKey != null) teacher = idText(values.get(teacherKey));
+                String fromKey = request ? keyOf(values, 'From__c') : null;
+                if (fromKey != null) sender = senderAddress(values.get(fromKey));
+            }
+            if (f == null) {
+                if (!request && !p18.equals(teacher)) return;
+                f = new Followed();
                 f.o = o;
-                f.teacher = teacher;
-                f.nobody = nobody;
-                f.sender = address;
                 followed.put(rid, f);
                 if (followed.size() > MOST_FOLLOWED) throw new KvellDoor.RefusalException(TOO_MUCH);
             }
+            f.teacher = teacher;
+            f.sender = sender;
         }
 
         /** heldBy: a teacher record's Name, Email__c and Mobile__c before and after, in the history's order. */
         private void heldFrom(String teacherId, Map<String, Object> before, Map<String, Object> after) {
             if (!held.containsKey(teacherId)) held.put(teacherId, new Held());
             Held h = held.get(teacherId);
-            addHeld(h.names, before, after, 'Name');
-            addHeld(h.emails, before, after, 'Email__c');
-            addHeld(h.mobiles, before, after, 'Mobile__c');
+            addHeld(h.names, fieldOf(before, 'Name'), fieldOf(after, 'Name'));
+            addHeld(h.emails, fieldOf(before, 'Email__c'), fieldOf(after, 'Email__c'));
+            addHeld(h.mobiles, fieldOf(before, 'Mobile__c'), fieldOf(after, 'Mobile__c'));
         }
 
-        private void addHeld(List<String> values, Map<String, Object> before, Map<String, Object> after, String field) {
-            String b = before == null ? null : heldText(before.get(field));
-            String a = after == null ? null : heldText(after.get(field));
+        private void addHeld(List<String> values, Object before, Object after) {
+            String b = heldText(before);
+            String a = heldText(after);
             if (b != null && !values.contains(b)) values.add(b);
             if (a != null && !values.contains(a)) values.add(a);
         }
@@ -1019,7 +1357,15 @@ public with sharing class KvellErase {
             return values;
         }
 
-        /** lookFor: the person's names, addresses and mobiles to look for, and why their name now isn't (`left`). */
+        private void addPlace(List<Place> places, String kind, String name) {
+            String trimmedName = numberText(name);
+            if (trimmedName.length() > 0) places.add(new Place(kind, trimmedName));
+        }
+
+        /**
+         * lookFor: the person's names, addresses and mobiles to look for, why their name now isn't (`left`), the places
+         * whose name now holds a name looked for (`stillIn`) and what is knowingly left that the look alone tells (`kept`).
+         */
         private void buildLook() {
             List<String> otherNow = new List<String>();
             List<String> otherBefore = new List<String>();
@@ -1032,25 +1378,59 @@ public with sharing class KvellErase {
                 for (String a : heldBy(o.Id, 'Email__c', o.Email__c)) otherAddresses.add(lower(a));
                 otherMobiles.addAll(heldBy(o.Id, 'Mobile__c', o.Mobile__c));
             }
-            List<String> places = new List<String>();
-            for (Kvell_Room__c r : rooms) if (numberText(r.Name).length() > 0) places.add(numberText(r.Name));
-            for (Kvell_Program__c p : programs) if (numberText(p.Name).length() > 0) places.add(numberText(p.Name));
-            for (Kvell_Age_Group__c g : ageGroups) if (numberText(g.Name).length() > 0) places.add(numberText(g.Name));
+            List<Place> placesNow = new List<Place>();
+            for (Kvell_Room__c r : rooms) addPlace(placesNow, 'room', r.Name);
+            for (Kvell_Program__c p : programs) addPlace(placesNow, 'program', p.Name);
+            for (Kvell_Age_Group__c g : ageGroups) addPlace(placesNow, 'ageGroup', g.Name);
+            List<String> placeNames = new List<String>();
+            for (Place p : placesNow) placeNames.add(p.name);
             List<String> theirs = new List<String>(otherNow);
             theirs.addAll(otherBefore);
-            theirs.addAll(places);
+            theirs.addAll(placeNames);
+            theirs.addAll(placesBefore);
+            List<String> ownNames = heldBy(person.Id, 'Name', person.Name);
+            List<String> allAddresses = heldBy(person.Id, 'Email__c', person.Email__c);
             List<String> addresses = new List<String>();
-            for (String a : heldBy(person.Id, 'Email__c', person.Email__c)) if (!otherAddresses.contains(lower(a))) addresses.add(a);
+            for (String a : allAddresses) if (!otherAddresses.contains(lower(a))) addresses.add(a);
+            List<String> allMobiles = new List<String>();
+            for (String m : heldBy(person.Id, 'Mobile__c', person.Mobile__c)) if (mobileUsable(m)) allMobiles.add(m);
             List<String> mobiles = new List<String>();
-            for (String m : heldBy(person.Id, 'Mobile__c', person.Mobile__c)) if (mobileUsable(m) && !otherMobiles.contains(m)) mobiles.add(m);
-            look = lookFor(heldBy(person.Id, 'Name', person.Name), theirs, addresses, mobiles);
-            look.left = leftBecause(numberText(person.Name), otherNow, otherBefore, places);
-            // LIKE patterns: a piece of each thing looked for (LIKE ignores letter case), '%' for any text when there are
-            // more than six or one has no piece, and when nothing is looked for, the person's own id, which no text holds.
+            for (String m : allMobiles) if (!otherMobiles.contains(m)) mobiles.add(m);
+            look = lookFor(ownNames, theirs, addresses, mobiles);
+            String current = numberText(person.Name);
+            look.left = leftBecause(current, otherNow, otherBefore, placeNames, placesBefore);
+            // HIST-34: an earlier name of theirs not looked for; an earlier place name, no place's now, holding a name looked
+            // for; an address or mobile left because another teacher here has or had it.
+            for (String n : ownNames) {
+                List<List<Integer>> words = wordsOf(n);
+                if (!namesEqual(words, current) && !usable(words, theirs)) {
+                    kept.add('earlierName');
+                    break;
+                }
+            }
+            for (String p : placesBefore) {
+                if (!holdsOne(p)) continue;
+                List<List<Integer>> words = wordsOf(p);
+                Boolean stillOne = false;
+                for (String x : placeNames) {
+                    if (namesEqual(words, x)) {
+                        stillOne = true;
+                        break;
+                    }
+                }
+                if (!stillOne) {
+                    kept.add('earlierPlace');
+                    break;
+                }
+            }
+            if (addresses.size() < allAddresses.size() || mobiles.size() < allMobiles.size()) kept.add('shared');
+            for (Place p : placesNow) if (holdsOne(p.name)) stillIn.add(p);
+            // LIKE patterns: one for each thing looked for (LIKE ignores letter case), '%' for any text when there are more
+            // than six or one has no piece, and when nothing is looked for, the person's own id, which no text holds.
             List<String> likes = new List<String>();
             if (!look.searching()) likes.add('%' + p18 + '%');
-            else if (look.anywhere || look.pieces.size() > 6) likes.add('%');
-            else for (String p : look.pieces) likes.add('%' + p + '%');
+            else if (look.anywhere || look.likes.size() > 6 || look.likes.contains('%')) likes.add('%');
+            else likes.addAll(look.likes);
             while (likes.size() < 6) likes.add(likes[0]);
             l0 = likes[0];
             l1 = likes[1];
@@ -1060,13 +1440,20 @@ public with sharing class KvellErase {
             l5 = likes[5];
         }
 
+        /** HIST-30: whether a place's name holds a name looked for (memoryDoor's holdsOne). */
+        private Boolean holdsOne(String placeName) {
+            for (NameLook n : look.names) if (holds(placeName, n.words)) return true;
+            return false;
+        }
+
         /** HIST-30: why a person's name isn't looked for, in the answer's words, or '' when it is (memoryDoor's nameLeftBecause). */
-        private String leftBecause(String name, List<String> otherNow, List<String> otherBefore, List<String> places) {
+        private String leftBecause(String name, List<String> otherNow, List<String> otherBefore, List<String> placesNow, List<String> placesHad) {
             List<List<Integer>> words = wordsOf(name);
             if (words.size() < 2) return 'Kvell can\'t tell a name of one word from other people\'s';
             for (String o : otherNow) if (namesEqual(words, o)) return 'another teacher here has the same name';
             for (String o : otherBefore) if (namesEqual(words, o)) return 'another teacher here had the same name';
-            for (String p : places) if (namesEqual(words, p)) return 'a room, program or age group here has the same name';
+            for (String p : placesNow) if (namesEqual(words, p)) return 'a room, program or age group here has the same name';
+            for (String p : placesHad) if (namesEqual(words, p)) return 'a room, program or age group here had the same name';
             return '';
         }
 
@@ -1193,6 +1580,7 @@ public with sharing class KvellErase {
             for (SObject r : chunk) {
                 Boolean mine = theirsNow(o, r);
                 if (OWNED_TEXT.containsKey(o)) live.add(String.valueOf(r.Id));
+                if (o == 'Kvell_Request__c' && r.get('Teacher__c') == null) liveNobody.add(String.valueOf(r.Id));
                 if (mine) own(String.valueOf(r.Id));
                 SObject c = cleaned(o, r, mine);
                 if (c == null) continue;
@@ -1215,6 +1603,13 @@ public with sharing class KvellErase {
             return o == 'Kvell_Request__c' && r.get('Teacher__c') == null && look.addressesLower.contains(senderAddress(r.get('From__c')));
         }
 
+        /** HIST-30, HIST-34: `text` as the erasure leaves it; a mobile of theirs it still holds written another way is noted. */
+        private String take(String text) {
+            String out = taken(text, look);
+            if (!kept.contains('otherForm') && writtenAnotherWay(out, look.mobileDigits)) kept.add('otherForm');
+            return out;
+        }
+
         /** The record's text as it is to be saved, holding only what changes; null when nothing does. */
         private SObject cleaned(String o, SObject r, Boolean mine) {
             SObject out = null;
@@ -1232,14 +1627,19 @@ public with sharing class KvellErase {
                     out.put('Status__c', 'Discarded');
                 }
             }
-            for (String f : o == 'Kvell_Support_Log__c' ? SUPPORT_FIELDS : NAMED_IN.get(o)) {
+            Boolean supportLog = o == 'Kvell_Support_Log__c';
+            Boolean took = false;
+            for (String f : supportLog ? SUPPORT_FIELDS : NAMED_IN.get(o)) {
                 if (wipe.contains(f)) continue;
                 String was = (String) r.get(f);
-                String now = taken(was, look);
+                String now = supportLog ? taken(was, look) : take(was); // the support log is no text an admin reads (HIST-34)
                 if (same(was, now)) continue;
+                took = true;
                 if (out == null) out = r.getSObjectType().newSObject(r.Id);
                 out.put(f, KvellText.shorten(now, lengthOf(r, f)));
             }
+            // HIST-34: a request linked to nobody that isn't theirs, whose text named them.
+            if (took && !mine && o == 'Kvell_Request__c' && r.get('Teacher__c') == null) kept.add('unknownSender');
             return out;
         }
 
@@ -1249,13 +1649,23 @@ public with sharing class KvellErase {
             return lengths.get(key);
         }
 
-        /** HIST-26, HIST-27: a removed record is the person's when the last teacher its history gave it was them, or it was then a request from their address. */
+        /**
+         * HIST-26, HIST-27: a removed record is the person's when the last teacher its history gave it was them, or it is a
+         * request then linked to nobody whose last sender's whole address is one of theirs.
+         */
         private void ownedRemoved() {
             for (String rid : followed.keySet()) {
                 if (live.contains(rid)) continue; // one that still exists is theirs by what it names now
                 Followed f = followed.get(rid);
-                if (p18.equals(f.teacher) || (f.o == 'Kvell_Request__c' && f.nobody && look.addressesLower.contains(f.sender))) own(rid);
+                if (p18.equals(f.teacher) || (f.o == 'Kvell_Request__c' && blank(f.teacher) && look.addressesLower.contains(f.sender))) own(rid);
             }
+        }
+
+        /** HIST-34: a request linked to nobody: now, or last in its history when it was removed (memoryDoor's linkedToNobody). */
+        private Boolean linkedToNobody(String rid) {
+            if (live.contains(rid)) return liveNobody.contains(rid);
+            Followed f = followed.get(rid);
+            return f == null || blank(f.teacher);
         }
 
         // ---------- writing it ----------
@@ -1276,45 +1686,53 @@ public with sharing class KvellErase {
             }
         }
 
-        /** HIST-27: the second read of the location's history, oldest first, each entry that changes rewritten and saved 200 at a time. */
+        /**
+         * HIST-27: the second read of the location's history, oldest first, in batches as the first (any entry added since
+         * included), each entry that changes rewritten and saved together, 200 at most or about a megabyte of text.
+         */
         private void rewriteHistory() {
             // As many as the first read found, and any added since, while rows are left (one more tells there are more).
             Integer cap = Math.max(0, Math.min(MOST_ENTRIES, Limits.getLimitQueryRows() - Limits.getQueryRows() - ROWS_SPARE));
-            Integer most = cap + 1;
             Integer read = 0;
-            for (List<Kvell_Change__c> chunk : [
-                SELECT Id, Label__c, From_File__c, Records__c FROM Kvell_Change__c WHERE Center__c = :here WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :most
-            ]) {
-                read += chunk.size();
+            startPages(Math.max(1, Limits.getLimitQueries() - Limits.getQueries() - QUERIES_AFTER));
+            while (true) {
+                List<Kvell_Change__c> page = nextPage(cap + 1 - read);
+                if (page.isEmpty()) break;
+                read += page.size();
                 if (read > cap) throw new KvellDoor.RefusalException(TOO_MUCH);
-                for (Kvell_Change__c e : chunk) {
-                    Kvell_Change__c r = rewrittenEntry(e);
-                    if (r == null) continue;
-                    pending.add(r);
-                    rewritten++;
-                    if (rewritten > MOST_REWRITTEN) throw new KvellDoor.RefusalException(TOO_MUCH);
-                    if (pending.size() >= AT_ONCE) flush();
+                for (Integer i = 0; i < page.size(); i++) {
+                    Kvell_Change__c r = rewrittenEntry(page[i]);
+                    page[i] = null; // each entry let go once gone through
+                    if (r != null) {
+                        pending.add(r);
+                        pendingChars += textLength(r.Records__c) + textLength(r.Label__c) + textLength(r.From_File__c);
+                        rewritten++;
+                        if (rewritten > MOST_REWRITTEN) throw new KvellDoor.RefusalException(TOO_MUCH);
+                        if (pending.size() >= AT_ONCE || pendingChars >= PENDING_CHARS) flush();
+                    }
+                    guard();
                 }
-                guard();
             }
             flush();
         }
 
         private void flush() {
             if (pending.isEmpty()) return;
+            if (Limits.getDmlStatements() + SAVES_KEPT > Limits.getLimitDmlStatements()) throw new KvellDoor.RefusalException(TOO_MUCH);
             update as system pending;
             pending = new List<Kvell_Change__c>();
+            pendingChars = 0;
         }
 
         /** An entry as it is to be saved, holding only what changes; null when nothing does. Never its date, maker, area, action or group. */
         private Kvell_Change__c rewrittenEntry(Kvell_Change__c e) {
             Kvell_Change__c out = null;
-            String label = taken(e.Label__c, look);
+            String label = take(e.Label__c);
             if (!same(label, e.Label__c)) {
                 out = new Kvell_Change__c(Id = e.Id);
                 out.Label__c = KvellText.shorten(label, 255);
             }
-            String fromFile = taken(e.From_File__c, look);
+            String fromFile = take(e.From_File__c);
             if (!same(fromFile, e.From_File__c)) {
                 if (out == null) out = new Kvell_Change__c(Id = e.Id);
                 out.From_File__c = KvellText.shorten(fromFile, 255);
@@ -1335,19 +1753,21 @@ public with sharing class KvellErase {
 
         /**
          * A quick look at an entry's stored records, to skip reading it as values: only too widely (HIST-33). It holds the
-         * person's id (their own record, or a record naming them), a piece of something looked for (mayHold, in the
-         * stored text: escapes never touch a piece), an escape (\u) that might hide one, or the id of a record of theirs.
+         * person's id (their own record, or a record naming them), every piece of something looked for (mayHold, in the
+         * stored text: no escape but \u touches a letter or digit), an escape (\u) that might hide one, while no mobile
+         * written another way has been found yet, the digits of one (HIST-34), or the id of a record of theirs.
          */
         private Boolean mayChange(String raw) {
             if (raw.contains(p15) || raw.contains('\\u') || mayHold(raw, look)) return true;
+            if (!kept.contains('otherForm') && writtenAnotherWay(raw, look.mobileDigits)) return true;
             if (owned.isEmpty() || !(raw.contains('Kvell_Absence__c') || raw.contains('Kvell_Request__c') || raw.contains('Kvell_Message__c'))) return false;
             return namesOneOf(raw, owned);
         }
 
         /**
          * One record of an entry, changed in place (memoryDoor's erase): the person's own record's fields and their own
-         * records' text by field name; then their name, address and mobile in the record's name and the listed fields of
-         * its kind, before and after. Nothing else.
+         * records' text by field name, letter case ignored; then their name, address and mobile in the record's name and
+         * the listed fields of its kind, before and after. Nothing else.
          */
         private void rewriteRecord(Object item, Flag f) {
             Map<String, Object> r = valuesOf(item);
@@ -1355,8 +1775,9 @@ public with sharing class KvellErase {
             String o = r.get('o') instanceof String ? (String) r.get('o') : null;
             String rid = idText(r.get('id'));
             Boolean isSelf = 'Kvell_Teacher__c'.equals(o) && p18.equals(rid);
-            List<String> wipe = isSelf ? PERSON_FIELDS : o != null && OWNED_TEXT.containsKey(o) && rid != null && owned.contains(rid) ? OWNED_TEXT.get(o) : NO_FIELDS;
-            List<String> texts = o != null && NAMED_IN.containsKey(o) ? NAMED_IN.get(o) : NO_FIELDS;
+            Boolean ownedHere = !isSelf && o != null && OWNED_TEXT.containsKey(o) && rid != null && owned.contains(rid);
+            Set<String> wipe = isSelf ? PERSON_KEYS : ownedHere ? OWNED_KEYS.get(o) : NO_KEYS;
+            Set<String> texts = o != null && NAMED_KEYS.containsKey(o) ? NAMED_KEYS.get(o) : NO_KEYS;
             Object name = r.get('name');
             if (isSelf) {
                 if (!FORMER.equals(name)) {
@@ -1364,33 +1785,38 @@ public with sharing class KvellErase {
                     f.changed = true;
                 }
             } else if (name instanceof String) {
-                String now = taken((String) name, look);
+                String now = take((String) name);
                 if (!now.equals(name)) {
                     r.put('name', now);
                     f.changed = true;
                 }
             }
-            rewriteValues(valuesOf(r.get('before')), wipe, texts, f);
-            rewriteValues(valuesOf(r.get('after')), wipe, texts, f);
+            Boolean tookBefore = rewriteValues(valuesOf(r.get('before')), wipe, texts, f);
+            Boolean tookAfter = rewriteValues(valuesOf(r.get('after')), wipe, texts, f);
+            // HIST-34: a request linked to nobody that isn't theirs, whose text named them.
+            if ((tookBefore || tookAfter) && !ownedHere && 'Kvell_Request__c'.equals(o) && linkedToNobody(rid)) kept.add('unknownSender');
         }
 
-        private void rewriteValues(Map<String, Object> values, List<String> wipe, List<String> texts, Flag f) {
-            if (values == null) return;
-            for (String k : wipe) {
-                if (values.containsKey(k) && values.get(k) != null) {
+        /** Values changed in place, fields matched ignoring letter case: `wipe` emptied, then `texts` taken out. Answers whether taking out changed any. */
+        private Boolean rewriteValues(Map<String, Object> values, Set<String> wipe, Set<String> texts, Flag f) {
+            if (values == null) return false;
+            Boolean took = false;
+            for (String k : new List<String>(values.keySet())) {
+                String key = lower(k);
+                if (wipe.contains(key) && values.get(k) != null) {
                     values.put(k, null);
                     f.changed = true;
                 }
-            }
-            for (String k : texts) {
                 Object was = values.get(k);
-                if (!(was instanceof String)) continue;
-                String now = taken((String) was, look);
+                if (!texts.contains(key) || !(was instanceof String)) continue;
+                String now = take((String) was);
                 if (!now.equals(was)) {
                     values.put(k, now);
                     f.changed = true;
+                    took = true;
                 }
             }
+            return took;
         }
 
         /** FILE-22: teachers a Kvell file holds as erased, kept so. */

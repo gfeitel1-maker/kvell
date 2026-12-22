@@ -100,6 +100,55 @@ private class KvellDoorCasesTest {
         return u;
     }
 
+    /**
+     * ACCESS-9: an admin like `firstName`'s, who also holds a permission set made for this test alone that may delete the
+     * records `deleted` names (objects), for an earlier change marked `asRemover`: Kvell Admin has no delete right for
+     * them, and is never widened. Made, as every user, outside the main transaction (MIXED_DML).
+     */
+    private static User remover(String firstName, Set<String> deleted) {
+        User u = admin(firstName, false);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet removes = new PermissionSet(Name = 'Kvell_Test_Remover_' + Math.abs(Crypto.getRandomInteger()), Label = 'Kvell test remover');
+            insert removes;
+            List<ObjectPermissions> rights = new List<ObjectPermissions>();
+            for (String o : deleted) {
+                rights.add(new ObjectPermissions(ParentId = removes.Id, SobjectType = o, PermissionsRead = true, PermissionsEdit = true, PermissionsDelete = true));
+            }
+            // A detail's rights need its master's read (a request's location) in the same set, once each.
+            Set<String> masters = new Set<String>();
+            for (String o : deleted) {
+                for (Schema.SObjectField f : Schema.getGlobalDescribe().get(o).getDescribe().fields.getMap().values()) {
+                    Schema.DescribeFieldResult d = f.getDescribe();
+                    if (d.getRelationshipOrder() == null) continue;
+                    for (Schema.SObjectType master : d.getReferenceTo()) {
+                        String m = String.valueOf(master);
+                        if (!deleted.contains(m)) masters.add(m);
+                    }
+                }
+            }
+            for (String m : masters) rights.add(new ObjectPermissions(ParentId = removes.Id, SobjectType = m, PermissionsRead = true));
+            insert rights;
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = removes.Id);
+        }
+        return u;
+    }
+
+    /** The objects the `earlier` changes marked `asRemover` delete. */
+    private static Set<String> removedBy(List<Object> earlier) {
+        Set<String> deleted = new Set<String>();
+        for (Object raw : earlier) {
+            Map<String, Object> e = (Map<String, Object>) raw;
+            if (e.get('asRemover') != true || !(e.get('change') instanceof Map<String, Object>)) continue;
+            Object steps = ((Map<String, Object>) e.get('change')).get('steps');
+            if (!(steps instanceof List<Object>)) continue;
+            for (Object step : (List<Object>) steps) {
+                Map<String, Object> st = (Map<String, Object>) step;
+                if (st.get('op') == 'delete') deleted.add((String) st.get('o'));
+            }
+        }
+        return deleted;
+    }
+
     /** The table's records, and the second location's when `also`, each list in one save. */
     private static void makeRecords(Boolean also, Object edits) {
         for (String name : LISTS) {
@@ -296,6 +345,10 @@ private class KvellDoorCasesTest {
             for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
         }
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
+        List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
+        // ACCESS-9: an earlier change that removes what Kvell Admin can't is sent by Dana's double, who also may.
+        Set<String> deleted = removedBy(earlier);
+        if (!deleted.isEmpty()) users.put('remover', remover('Dana', deleted));
         if (c.get('empty') != true) makeRecords(c.get('also') == true, c.get('set'));
         // The center's last ID number (DATA-64): `startLast`, else the table's `last` (`alsoLast` with a second location); none is kept for an empty case.
         Object startLast = c.get('startLast') != null ? c.get('startLast') : c.get('empty') == true ? 0 : c.get('also') == true ? table().get('alsoLast') : table().get('last');
@@ -303,7 +356,6 @@ private class KvellDoorCasesTest {
             insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = Decimal.valueOf(String.valueOf(startLast)));
         }
         removeGone(c.get('gone'), c.get('also') == true);
-        List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // What this keeper must answer: the case's own, or what it names for Salesforce on purpose.
         Map<String, Object> expected = new Map<String, Object>(c);
         Map<String, Object> keepers = (Map<String, Object>) c.get('keepers');
@@ -320,7 +372,8 @@ private class KvellDoorCasesTest {
             Map<String, Object> e = (Map<String, Object>) raw;
             Map<String, Object> change = (Map<String, Object>) translate(e.get('change'), null, null);
             if (change.get('undo') == null) changes++;
-            Map<String, Object> done = call(change, stamp(Datetime.now().addMinutes(1)), entries, users.get((String) e.get('by')));
+            User sender = e.get('asRemover') == true ? users.get('remover') : users.get((String) e.get('by'));
+            Map<String, Object> done = call(change, stamp(Datetime.now().addMinutes(1)), entries, sender);
             Assert.areEqual(true, done.get('ok'), name + ': an earlier change: ' + done);
             entries.add((String) done.get('entryId'));
             if (done.get('ids') instanceof Map<String, Object>) {
@@ -440,7 +493,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(172, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(181, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1411,6 +1464,60 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case172() {
         play(171);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case173() {
+        play(172);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case174() {
+        play(173);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case175() {
+        play(174);
+    }
+
+    // HIST-30 HIST-34
+    @IsTest
+    static void case176() {
+        play(175);
+    }
+
+    // HIST-28 HIST-30
+    @IsTest
+    static void case177() {
+        play(176);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case178() {
+        play(177);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case179() {
+        play(178);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case180() {
+        play(179);
+    }
+
+    // HIST-26 HIST-27 HIST-34
+    @IsTest
+    static void case181() {
+        play(180);
     }
 
     // DATA-47

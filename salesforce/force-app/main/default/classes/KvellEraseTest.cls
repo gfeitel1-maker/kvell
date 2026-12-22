@@ -458,6 +458,126 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-31 HIST-33 (a large history: what one erasure took is logged for the dry run)
+    @IsTest
+    static void aLargeHistoryIsReadInBatchesWithinTheLimits() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        // 150 entries of about 100 KB of text each that name no one (the quick look passes over them unread), in the same
+        // second, so the batches also start inside one second; then three that name her.
+        String big = JSON.serialize(new List<Object>{ new Map<String, Object>{
+            'o' => 'Kvell_Override__c', 'id' => 'a0X000000000001AAA', 'op' => 'create', 'name' => 'A note', 'before' => null,
+            'after' => new Map<String, Object>{ 'Note__c' => 'Room note at 9:00. '.repeat(5200) }
+        } });
+        for (Integer chunk = 0; chunk < 15; chunk++) {
+            List<Kvell_Change__c> rows = new List<Kvell_Change__c>();
+            for (Integer i = 0; i < 10; i++) {
+                rows.add(new Kvell_Change__c(Center__c = center, Label__c = 'Noted a room', Area__c = 'Rooms', Action__c = 'Added', Group__c = 'g-big', Records__c = big));
+            }
+            insert rows;
+        }
+        insert new List<Kvell_Change__c>{ entry(center, 'Changed Ana Example', t.Id), entry(center, 'Changed Ana Example again', t.Id), entry(center, 'Changed Ana Example once more', t.Id) };
+        big = null; // the test's own copy, let go before the erasure is measured
+        Test.startTest();
+        Map<String, Object> answer;
+        System.runAs(overseer) {
+            answer = erase(center, t.Id, 'Ana Example');
+        }
+        String used = 'queries ' + Limits.getQueries() + ' of ' + Limits.getLimitQueries() + ', rows read ' + Limits.getQueryRows()
+            + ', saves ' + Limits.getDmlStatements() + ', CPU ' + Limits.getCpuTime() + ' ms of ' + Limits.getLimitCpuTime()
+            + ', most heap ' + KvellErase.mostHeap + ' of ' + Limits.getLimitHeapSize() + ' bytes';
+        Test.stopTest();
+        System.debug(LoggingLevel.WARN, 'KvellErase, one erasure of 153 entries (150 of about 100 KB): ' + used);
+        Assert.areEqual(true, answer.get('ok'), used + ' ' + answer);
+        Assert.isTrue(KvellErase.mostHeap < Limits.getLimitHeapSize(), used);
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c LIKE 'Changed Former teacher%'], used);
+        Assert.areEqual(150, [SELECT COUNT() FROM Kvell_Change__c WHERE Label__c = 'Noted a room' AND Group__c = 'g-big'], used);
+        Assert.areEqual('Former teacher', [SELECT Name FROM Kvell_Teacher__c WHERE Id = :t.Id].Name);
+    }
+
+    // HIST-33
+    @IsTest
+    static void theQuickLookNeedsAPieceOfEveryWord() {
+        Assert.areEqual(new List<String>{ 'kim', 'ross' }, KvellErase.piecesOf('Kim Ross'));
+        Assert.areEqual(new List<String>{ 'o', 'neil', 'jo' }, KvellErase.piecesOf('O\u2019Neil Jo'));
+        Assert.areEqual(new List<String>{ 'kim', 'example', 'com' }, KvellErase.piecesOf('KIM@example.com'));
+        Assert.areEqual(new List<String>{ '555', '0142' }, KvellErase.piecesOf('555-0142'));
+        // Found however the text writes it: across a line, in other letter case, with a long s.
+        Assert.areEqual('Hi\nFormer teacher', takeOut('Hi\nKIM\nross', 'Kim Ross', null, null));
+        Assert.areEqual('Former teacher', takeOut('Kim Ro\u017F\u017F', 'Kim Ross', null, null));
+        Assert.areEqual('Kim Rossi and Kimi Ross stay', takeOut('Kim Rossi and Kimi Ross stay', 'Kim Ross', null, null));
+        // HIST-34: a mobile written another way is told by its digits alone.
+        Assert.isTrue(KvellErase.writtenAnotherWay('call 1 555 0142', new List<String>{ '5550142' }));
+        Assert.isFalse(KvellErase.writtenAnotherWay('call 555 0143 at 9', new List<String>{ '5550142' }));
+        Assert.isFalse(KvellErase.writtenAnotherWay(null, new List<String>{ '5550142' }));
+    }
+
+    // HIST-27 (a field sent in another letter case)
+    @IsTest
+    static void aFieldInAnyLetterCaseIsKeptUnderItsOwnNameAndErased() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        Kvell_Absence__c past = new Kvell_Absence__c(Teacher__c = t.Id, Date__c = Date.newInstance(2020, 1, 6));
+        insert past;
+        // An entry saved before the door kept Salesforce's own spelling.
+        Kvell_Change__c old = new Kvell_Change__c(
+            Center__c = center, Label__c = 'Changed an absence', Area__c = 'Absences', Action__c = 'Changed', Group__c = 'g-old',
+            Records__c = JSON.serialize(new List<Object>{ new Map<String, Object>{
+                'o' => 'Kvell_Absence__c', 'id' => past.Id, 'op' => 'update', 'name' => 'An absence',
+                'before' => new Map<String, Object>{ 'reason__c' => null }, 'after' => new Map<String, Object>{ 'reason__c' => 'Surgery' }
+            } })
+        );
+        insert old;
+        Map<String, Object> changed;
+        Map<String, Object> answer;
+        Test.startTest();
+        System.runAs(overseer) {
+            changed = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Changed an absence again', 'area' => 'Absences', 'action' => 'Changed', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Absence__c', 'id' => past.Id, 'name' => 'An absence',
+                    'fields' => new Map<String, Object>{ 'reason__c' => 'Flu' } } }
+            }));
+            answer = erase(center, t.Id, 'Ana Example');
+        }
+        Test.stopTest();
+        Assert.areEqual(true, changed.get('ok'), String.valueOf(changed));
+        Assert.areEqual(true, answer.get('ok'), String.valueOf(answer));
+        Map<String, Object> after = (Map<String, Object>) ((Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(
+            [SELECT Records__c FROM Kvell_Change__c WHERE Label__c = 'Changed an absence again'].Records__c
+        ))[0]).get('after');
+        Assert.isTrue(after.containsKey('Reason__c'), String.valueOf(after));
+        Assert.isFalse(after.containsKey('reason__c'), String.valueOf(after));
+        Assert.areEqual(null, after.get('Reason__c'));
+        String kept = [SELECT Records__c FROM Kvell_Change__c WHERE Id = :old.Id].Records__c;
+        Assert.isFalse(kept.contains('Surgery'), kept);
+        Assert.areEqual(null, [SELECT Reason__c FROM Kvell_Absence__c WHERE Id = :past.Id].Reason__c);
+    }
+
+    // HIST-29 (a teacher another change, such as an erasure, holds past Salesforce's wait)
+    @IsTest
+    static void aChangeMeetingATeacherHeldElsewhereIsAskedToTryAgain() {
+        User admin = person('Jordan', false);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c cara = new Kvell_Teacher__c(Center__c = center, Name = 'Cara Float', Role__c = 'Float', Active__c = true);
+        insert cara;
+        KvellDoor.teachersBusyInTest = true;
+        Map<String, Object> added;
+        Test.startTest();
+        System.runAs(admin) {
+            added = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Added an absence', 'area' => 'Absences', 'action' => 'Added', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Absence__c', 'ref' => 'a', 'name' => 'An absence',
+                    'fields' => new Map<String, Object>{ 'Teacher__c' => cara.Id, 'Date__c' => '2020-01-07' } } }
+            }));
+        }
+        Test.stopTest();
+        Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was saved.', added.get('message'), String.valueOf(added));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
     // HIST-25
     @IsTest
     static void namesAreComparedIgnoringCaseAndSpaces() {

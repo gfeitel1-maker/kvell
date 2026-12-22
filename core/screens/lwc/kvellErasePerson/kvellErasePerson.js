@@ -71,38 +71,182 @@ export function inTheWay(data, t, today) {
     return out;
 }
 
+// ---------- names as the door matches them (HIST-30) ----------
+/** HIST-30: the spaces every keeper trims and splits a name at (memoryDoor's SPACE). */
+const SPACE = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const OUTER = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
+/** HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019). */
+const APOSTROPHES = "'\u2018\u2019";
+/** @type {(v: unknown) => string} a name as text, spaces at either end left out */
+const nameText = (v) => (v === null || v === undefined ? '' : String(v).replace(OUTER, ''));
+/** @type {(s: string) => string} */
+const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** @type {(s: string, i: number) => string | undefined} the character (a whole code point) at `i` */
+const pointAt = (s, i) => (i >= 0 && i < s.length ? String.fromCodePoint(/** @type {number} */ (s.codePointAt(i))) : undefined);
+/**
+ * The character (a whole code point) ending just before `i` in `s`, or undefined at its start.
+ * @param {string} s
+ * @param {number} i
+ * @returns {string | undefined}
+ */
+function pointBefore(s, i) {
+    if (i <= 0) return undefined;
+    const low = s.charCodeAt(i - 1);
+    const high = i >= 2 ? s.charCodeAt(i - 2) : 0;
+    return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? s.slice(i - 2, i) : s[i - 1];
+}
+/** @type {(ch: string | undefined) => boolean} a letter, a digit or a mark joined to a letter: what makes a word longer */
+const wordy = (ch) => ch !== undefined && /[\p{L}\p{N}\p{M}]/u.test(ch);
+/** @type {(ch: string | undefined) => boolean} */
+const apostrophe = (ch) => ch !== undefined && APOSTROPHES.includes(ch);
+/** @type {(name: unknown) => string[]} HIST-30: the words of a name, split at any spaces */
+const nameWords = (name) => nameText(name).split(new RegExp(`${SPACE}+`)).filter(Boolean);
+
+/**
+ * HIST-30: whether a name found at text[start, end) stands whole: no letter, digit or hyphen touches either end, nor an
+ * apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other names); "'s" or a bare apostrophe
+ * after it is its possessive ("Kim Sample's", "Kim Sample'").
+ * @param {string} text
+ * @param {number} start
+ * @param {number} end
+ * @returns {boolean}
+ */
+function standsWhole(text, start, end) {
+    const before = pointBefore(text, start);
+    if (wordy(before) || before === '-') return false;
+    if (apostrophe(before) && wordy(pointBefore(text, start - 1))) return false;
+    const after = pointAt(text, end);
+    if (wordy(after) || after === '-') return false;
+    if (!apostrophe(after) || !wordy(pointAt(text, end + 1))) return true;
+    return /^[sS]$/.test(pointAt(text, end + 1) ?? '') && !wordy(pointAt(text, end + 2)) && pointAt(text, end + 2) !== '-';
+}
+
+/**
+ * HIST-30: where `name` stands whole in `text`, as [start, end) pairs, first to last, as the door finds it: its words
+ * with any spaces between them, letter case ignored, straight and curly apostrophes alike (memoryDoor's wholeNameAt).
+ * @param {unknown} text
+ * @param {unknown} name
+ * @returns {[number, number][]}
+ */
+export function wholeNameAt(text, name) {
+    /** @type {[number, number][]} */
+    const found = [];
+    const words = nameWords(name);
+    if (typeof text !== 'string' || !words.length) return found;
+    const pattern = new RegExp(words.map((w) => escaped(w).replace(/['\u2018\u2019]/g, "['\\u2018\\u2019]")).join(`${SPACE}+`), 'giu');
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+        if (standsWhole(text, m.index, m.index + m[0].length)) found.push([m.index, m.index + m[0].length]);
+        else pattern.lastIndex = m.index + (/** @type {number} */ (text.codePointAt(m.index)) > 0xffff ? 2 : 1);
+    }
+    return found;
+}
+
+/**
+ * HIST-30, TEACH-669: two names are the same name as the door compares them: the one is the other whole (letter case
+ * and spaces ignored, straight and curly apostrophes alike). The one test the warning uses for "the same name".
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
+export function namesEqual(a, b) {
+    const whole = nameText(b);
+    return wholeNameAt(whole, a).some(([start, end]) => start === 0 && end === whole.length);
+}
+
+/**
+ * HIST-30: a longer name that holds `name` whole ("Kim Sample Room" holds "Kim Sample"; "Mary-Kim Sample" doesn't).
+ * @param {unknown} longer
+ * @param {unknown} name
+ * @returns {boolean}
+ */
+export const holdsName = (longer, name) => !namesEqual(name, longer) && wholeNameAt(nameText(longer), name).length > 0;
+
+/** @type {(items: string[]) => string} "a", "a and b", "a, b and c" */
+const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
 /**
  * TEACH-669, HIST-30: said before the overseer can go on when the name will be left in other people's text, from the
  * records held now (the door looks at earlier names too, and its answer says what it found): the name is one word, or
- * another teacher, a room, a program or an age group of the location has the same name (as the door compares names).
- * Empty otherwise.
+ * another teacher, a room, a program or an age group of the location has the same name (namesEqual, as the door
+ * compares names). Empty otherwise.
  * @param {Records} data
  * @param {Teacher} t
  * @returns {string}
  */
 export function nameLeft(data, t) {
     const tail = "so it will be left in other people's messages and notes.";
-    if (String(t.name ?? '').trim().split(/\s+/).length < 2) return `This name is one word, ${tail}`;
+    if (nameWords(t.name).length < 2) return `This name is one word, ${tail}`;
     /** @type {(list: { name?: string | null }[] | undefined) => boolean} */
-    const has = (list) => (list ?? []).some((r) => sameName(r.name, t.name));
+    const has = (list) => (list ?? []).some((r) => namesEqual(r.name, t.name));
     const same = [
-        (data.teachers ?? []).some((o) => o.id !== t.id && sameName(o.name, t.name)) ? 'another teacher' : '',
+        (data.teachers ?? []).some((o) => o.id !== t.id && namesEqual(o.name, t.name)) ? 'another teacher' : '',
         has(data.rooms) ? 'a room' : '',
         has(data.programs) ? 'a program' : '',
         has(data.ageGroups) ? 'an age group' : ''
     ].filter(Boolean);
     if (!same.length) return '';
-    const who = same.length < 2 ? same[0] : `${same.slice(0, -1).join(', ')} and ${same.at(-1)}`;
+    const who = listed(same);
     return `${who[0].toUpperCase()}${who.slice(1)} here ${same.length < 2 ? 'has' : 'have'} the same name, ${tail}`;
 }
+
+/** HIST-34: how many places are named before counting the rest. */
+const NAMED_PLACES = 3;
+
+/**
+ * TEACH-669, HIST-34: the rooms, special programs and age groups of the location whose name holds the person's name
+ * now (a longer name the door leaves whole), rooms first, then programs, then age groups, each in their order; none
+ * when the door won't look for the name at all (nameLeft says why).
+ * @param {Records} data
+ * @param {Teacher} t
+ * @returns {{ kind: 'room' | 'program' | 'ageGroup', name: string }[]}
+ */
+export function placesHolding(data, t) {
+    if (nameLeft(data, t)) return [];
+    /** @type {['rooms' | 'programs' | 'ageGroups', 'room' | 'program' | 'ageGroup'][]} */
+    const lists = [
+        ['rooms', 'room'],
+        ['programs', 'program'],
+        ['ageGroups', 'ageGroup']
+    ];
+    return lists.flatMap(([list, kind]) =>
+        /** @type {{ name?: string | null }[]} */ (data[list] ?? []).map((r) => ({ kind, name: nameText(r.name) })).filter((p) => p.name && holdsName(p.name, t.name))
+    );
+}
+
+/**
+ * TEACH-669, HIST-34: the warning's line for the places whose name holds theirs, naming the places and the screens
+ * exactly as the answer's "Their name is still in …" does (the center's words, three at most then "N more"), said
+ * ahead: "Their name is in the room Ana Example Room, so it will stay there until you rename it in Rooms." Empty
+ * when there are none.
+ * @param {Records} data
+ * @param {Teacher} t
+ * @returns {string}
+ */
+export function placesLine(data, t) {
+    const places = placesHolding(data, t);
+    if (!places.length) return '';
+    const words = data.words;
+    const kindWord = { room: word('room', words), program: word('program', words), ageGroup: word('ageGroup', words) };
+    const named = places.slice(0, NAMED_PLACES).map((p) => `the ${kindWord[p.kind]} ${p.name}`);
+    if (places.length > NAMED_PLACES) named.push(`${places.length - NAMED_PLACES} more`);
+    const rooms = word('rooms', words);
+    const screens = [];
+    if (places.some((p) => p.kind !== 'program')) screens.push(rooms.charAt(0).toUpperCase() + rooms.slice(1));
+    if (places.some((p) => p.kind === 'program')) screens.push('Calendar');
+    return `Their name is in ${listed(named)}, so it will stay there until you rename ${places.length === 1 ? 'it' : 'them'} in ${listed(screens)}.`;
+}
+
+/** TEACH-669, HIST-34: the warning's one general line about what may remain. */
+export const MAY_REMAIN = 'Kvell removes the details it can find; names and numbers written another way, or shared with other people, may remain, and Kvell tells you what it knows it left.';
 
 /**
  * "Erase this person" (TEACH-668, TEACH-669, D282, D291): the last section of a teacher's card, which the card holds
  * only for an inactive person (isInactive) not erased, and only for someone who may erase (`canErase`, ACCESS-52).
  * With anything planned for them from today on it says what is in the way and offers nothing. Otherwise its button
  * opens the shared question box (kv-ask), the button hidden while it is open, with the warning: what goes, what
- * stays, what Kvell can't reach, "This can't be undone.", the hours for payroll first, a notice when their name will
- * be left in other people's text, and the person's name to type; the erasure is sent once, with a token, only when
+ * stays, what Kvell can't reach, what may remain (MAY_REMAIN), "This can't be undone.", the hours for payroll first, a notice
+ * when their name will be left in other people's text or is held in a room's, program's or age group's name
+ * (placesLine), and the person's name to type; the erasure is sent once, with a token, only when
  * the name typed matches (as the door compares it), "Erasing…" said until the answer to that token. A refusal is
  * said in the door's words, which take the focus; done, the card says it in one line under "Former teacher"
  * (TEACH-670), so this says nothing more. Keep and Escape send nothing and bring the button back, focused.
@@ -212,6 +356,16 @@ export default class KvellErasePerson extends LightningElement {
     get notice() {
         const t = this.teacher;
         return t && this.data ? nameLeft(this.data, t) : '';
+    }
+
+    /** TEACH-669, HIST-34: the rooms, programs and age groups whose name holds theirs, said before going on. */
+    get places() {
+        const t = this.teacher;
+        return t && this.data ? placesLine(this.data, t) : '';
+    }
+
+    get mayRemain() {
+        return MAY_REMAIN;
     }
 
     get typeLabel() {

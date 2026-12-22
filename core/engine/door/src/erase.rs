@@ -6,6 +6,8 @@
 //! and makers, and gains one line without a name. Never undone (HIST-28), and nothing is
 //! changed or sent for the person after (HIST-29, DATA-67).
 
+use std::cell::Cell;
+
 use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
@@ -365,9 +367,10 @@ fn sender_address(from: &Value) -> String {
     trimmed(&inside.unwrap_or(whole)).to_lowercase()
 }
 
-/// HIST-30, HIST-32: what an erasure looks for in other text (memoryDoor's `lookFor`): each of the
-/// person's full names used, with the longer names that hold it as its shields; their addresses and
-/// mobiles no other teacher here has or had; and why their name now isn't used ("" when it is).
+/// HIST-30, HIST-32, HIST-34: what an erasure looks for in other text (memoryDoor's `lookFor`): each of
+/// the person's full names used, with the longer names that hold it as its shields; their addresses and
+/// mobiles no other teacher here has or had; why their name now isn't used ("" when it is); the places
+/// whose name now holds a name used (`still_in`); and what is knowingly left (`kept`).
 #[derive(Default)]
 struct Look {
     names: Vec<(Words, Vec<Words>)>,
@@ -375,6 +378,155 @@ struct Look {
     address_chars: Vec<Vec<char>>,
     mobiles: Vec<Vec<char>>,
     left: &'static str,
+    still_in: Vec<Place>,
+    kept: Kept,
+}
+
+/// HIST-34: a room, program or age group here, by the word for one (PLACES) and its name.
+#[derive(Clone, Debug, PartialEq)]
+struct Place {
+    kind: &'static str,
+    name: String,
+}
+
+/// HIST-34: the records whose name may hold a person's (rooms, programs, age groups), in the order the
+/// answer names them: list, object, the word for one (memoryDoor's `PLACES`).
+const PLACES: [(&str, &str, &str); 3] = [
+    ("rooms", "Kvell_Room__c", "room"),
+    ("programs", "Kvell_Program__c", "program"),
+    ("ageGroups", "Kvell_Age_Group__c", "ageGroup"),
+];
+
+/// HIST-34: what an erasure knowingly leaves (memoryDoor's `kept`), each said by KEPT.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Kept {
+    earlier_name: bool,
+    earlier_place: bool,
+    shared: bool,
+    unknown_sender: bool,
+    other_form: bool,
+}
+
+/// HIST-34: what an erasure knowingly leaves, in the answer's words and this order (memoryDoor's `KEPT`).
+const KEPT: [&str; 5] = [
+    "a name they had before",
+    "their name in what a room, program or age group was called before",
+    "an email address or mobile another teacher also has",
+    "requests from senders Kvell can't link to them",
+    "their mobile written another way",
+];
+
+impl Kept {
+    /// Each of what is knowingly left, in KEPT's order.
+    fn each(&self) -> [bool; 5] {
+        [
+            self.earlier_name,
+            self.earlier_place,
+            self.shared,
+            self.unknown_sender,
+            self.other_form,
+        ]
+    }
+}
+
+/// HIST-34: how many places the answer names before counting the rest.
+const NAMED_PLACES: usize = 3;
+
+/// "a", "a and b", "a, b and c".
+fn listed(items: &[String]) -> String {
+    match items.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => items.concat(),
+    }
+}
+
+/// `s.charAt(0).toUpperCase() + s.slice(1)`: its first UTF-16 unit in capitals (a character outside
+/// the Basic Multilingual Plane, two units, is left as it is).
+fn capitalized(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) if c.len_utf16() == 1 => c.to_uppercase().chain(chars).collect(),
+        _ => s.to_string(),
+    }
+}
+
+/// HIST-30, HIST-34: an erasure's answer (memoryDoor's `erasedSaid`): "Erased a person's details.", then
+/// why their name was left (`left`), the rooms, programs and age groups whose name still holds it
+/// (`still_in`, three named in the center's words, then "and N more"), with the screen each is renamed
+/// in, and one sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is
+/// the center's word for a key.
+fn erased_said(
+    left: &str,
+    still_in: &[Place],
+    kept: &Kept,
+    word: &dyn Fn(&str, &str) -> String,
+) -> String {
+    let mut said = vec![format!("{ERASE_LABEL}.")];
+    if !left.is_empty() {
+        said.push(format!(
+            "Their name was left in messages, notes and history lines: {left}."
+        ));
+    }
+    if !still_in.is_empty() {
+        let kind_word = |kind: &str| match kind {
+            "room" => word("room", "room"),
+            "program" => word("program", "special program"),
+            _ => word("ageGroup", "age group"),
+        };
+        let mut named: Vec<String> = still_in
+            .iter()
+            .take(NAMED_PLACES)
+            .map(|p| format!("the {} {}", kind_word(p.kind), p.name))
+            .collect();
+        if still_in.len() > NAMED_PLACES {
+            named.push(format!("{} more", still_in.len() - NAMED_PLACES));
+        }
+        let mut screens = Vec::new();
+        if still_in.iter().any(|p| p.kind != "program") {
+            screens.push(capitalized(&word("rooms", "rooms")));
+        }
+        if still_in.iter().any(|p| p.kind == "program") {
+            screens.push("Calendar".to_string());
+        }
+        said.push(format!(
+            "Their name is still in {}. Rename {} in {}.",
+            listed(&named),
+            if still_in.len() == 1 { "it" } else { "them" },
+            listed(&screens)
+        ));
+    }
+    let phrases: Vec<String> = KEPT
+        .iter()
+        .zip(kept.each())
+        .filter(|&(_, on)| on)
+        .map(|(words, _)| (*words).to_string())
+        .collect();
+    if !phrases.is_empty() {
+        said.push(format!(
+            "Some of their details may still be in other text: {}.",
+            listed(&phrases)
+        ));
+    }
+    said.join(" ")
+}
+
+/// HIST-34: the digits 0 to 9 of `text`, all else left out.
+fn digits_of(text: impl IntoIterator<Item = char>) -> String {
+    text.into_iter().filter(char::is_ascii_digit).collect()
+}
+
+/// HIST-34: whether `text`, after the erasure, still holds one of `mobiles` (those looked for) written
+/// another way: its digits 0 to 9, all else left out, hold the mobile's digits (7 or more)
+/// (memoryDoor's `writtenAnotherWay`).
+fn written_another_way(text: &str, mobiles: &[Vec<char>]) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let all = digits_of(text.chars());
+    mobiles.iter().any(|m| {
+        let digits = digits_of(m.iter().copied());
+        digits.len() >= 7 && all.contains(&digits)
+    })
 }
 
 /// HIST-30, HIST-32: `text` with what `look` says is the person's written over, left to right, never
@@ -466,7 +618,8 @@ fn name_left_because(
     name: &str,
     other_now: &[String],
     other_before: &[String],
-    places: &[String],
+    places_now: &[String],
+    places_before: &[String],
 ) -> &'static str {
     let same = |list: &[String]| list.iter().any(|o| names_equal(name, o));
     if name_words(name).len() < 2 {
@@ -475,11 +628,83 @@ fn name_left_because(
         "another teacher here has the same name"
     } else if same(other_before) {
         "another teacher here had the same name"
-    } else if same(places) {
+    } else if same(places_now) {
         "a room, program or age group here has the same name"
+    } else if same(places_before) {
+        "a room, program or age group here had the same name"
     } else {
         ""
     }
+}
+
+/// HIST-30: every name a room, program or age group had in `entries` (that location's history): each
+/// Name before and after, as text, none blank, each once (memoryDoor's `placeNamesBefore`).
+fn place_names_before(entries: &[HereEntry]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for e in entries {
+        for r in &e.records {
+            let ro = r.get("o");
+            if !PLACES.iter().any(|(_, o, _)| ro.is(o)) {
+                continue;
+            }
+            for side in ["before", "after"] {
+                let v = r.get(side).get("Name");
+                if matches!(v, Value::String(_) | Value::Number(_)) {
+                    let t = number_text(&v);
+                    if !t.is_empty() && !out.contains(&t) {
+                        out.push(t);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// HIST-26, HIST-27: the teacher a removed record belonged to last, as its history says (the last
+/// Teacher__c any of its values gave it, before then after, entry by entry; null when none ever named
+/// one: linked to nobody), and whether it was then a request linked to nobody whose last sender
+/// (From__c, found the same way) is the person; `None` when the history never holds the record.
+fn last_held(
+    o: &str,
+    record_id: &Value,
+    entries: &[HereEntry],
+    addresses: &[String],
+) -> Option<(Value, bool)> {
+    let mut found = false;
+    let mut teacher = Value::Null;
+    let mut from = Value::Null;
+    let given = |v: &Value| {
+        if v.is_nullish() {
+            Value::Null
+        } else {
+            v.clone()
+        }
+    };
+    for e in entries {
+        for r in &e.records {
+            if !r.get("o").is(o) || !r.get("id").same(record_id) {
+                continue;
+            }
+            found = true;
+            for side in ["before", "after"] {
+                let values = r.get(side);
+                let Some(values) = values.as_object() else {
+                    continue;
+                };
+                if let Some(v) = values.get("Teacher__c") {
+                    teacher = given(v);
+                }
+                if let Some(v) = values.get("From__c") {
+                    from = given(v);
+                }
+            }
+        }
+    }
+    found.then(|| {
+        let theirs = o == "Kvell_Request__c" && sent_by_them(&teacher, &from, addresses);
+        (teacher, theirs)
+    })
 }
 
 /// HIST-26: a request linked to nobody is the person's when its sender's whole address is one of
@@ -490,30 +715,6 @@ fn sent_by_them(teacher: &Value, from: &Value, addresses: &[String]) -> bool {
     }
     let sender = sender_address(from);
     addresses.iter().any(|a| a.to_lowercase() == sender)
-}
-
-/// `{...before, ...after}[key]`: the field as the two together hold it, the later winning.
-fn spread_get(before: &Value, after: &Value, key: &str) -> Value {
-    for v in [after, before] {
-        if let Some(x) = v.as_object().and_then(|o| o.get(key)) {
-            return x.clone();
-        }
-    }
-    Value::Undefined
-}
-
-/// `'Teacher__c' in v`, for a `v` that is there: JavaScript throws for one that isn't a record or a list.
-fn says_teacher(v: &Value) -> Step<bool> {
-    if !v.truthy() {
-        return Ok(false);
-    }
-    match v {
-        Value::Object(o) => Ok(o.has("Teacher__c")),
-        Value::Array(_) => Ok(false),
-        _ => Err(Stop::Fault(
-            "Cannot use 'in' operator to search for 'Teacher__c'".into(),
-        )),
-    }
 }
 
 /// `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of
@@ -772,10 +973,11 @@ impl<H: Host> Door<H> {
         self.centers().len() < 2 || self.location_of(l, r).same(&self.here)
     }
 
-    /// HIST-30, HIST-32: what an erasure of `t` looks for in other text, from their record, this
-    /// location's history (`entries`), its other teachers (now and before, `others`) and its rooms',
-    /// programs' and age groups' names (`places`). As memoryDoor's `lookFor`.
-    fn look_for(t: &Value, others: &[Value], places: &[String], entries: &[HereEntry]) -> Look {
+    /// HIST-30, HIST-32, HIST-34: what an erasure of `t` looks for in other text, from their record,
+    /// this location's history (`entries`), its other teachers (now and before, `others`) and its rooms',
+    /// programs' and age groups' names (now, `places` in PLACES order; before, from `entries`), with the
+    /// places whose name now holds a name used and what is knowingly left. As memoryDoor's `lookFor`.
+    fn look_for(t: &Value, others: &[Value], places: &[Place], entries: &[HereEntry]) -> Look {
         let id = t.get("Id");
         let other_now: Vec<String> = others
             .iter()
@@ -786,24 +988,33 @@ impl<H: Host> Door<H> {
             .iter()
             .flat_map(|o| held_by(&o.get("Id"), "Name", &Value::Null, entries))
             .collect();
+        let places_now: Vec<String> = places.iter().map(|p| p.name.clone()).collect();
+        let places_before = place_names_before(entries);
         let theirs: Vec<String> = other_now
             .iter()
             .chain(&other_before)
-            .chain(places)
+            .chain(&places_now)
+            .chain(&places_before)
             .cloned()
             .collect();
-        let names = held_by(&id, "Name", &t.get("Name"), entries)
-            .into_iter()
+        let own = held_by(&id, "Name", &t.get("Name"), entries);
+        let used: Vec<String> = own
+            .iter()
             .filter(|n| name_usable(n, &theirs))
+            .cloned()
+            .collect();
+        let names = used
+            .iter()
             .map(|n| {
                 let shields = theirs
                     .iter()
-                    .filter(|s| holds(s, &n))
+                    .filter(|s| holds(s, n))
                     .map(|s| name_words(s))
                     .collect();
-                (name_words(&n), shields)
+                (name_words(n), shields)
             })
             .collect();
+        let holds_one = |place: &str| used.iter().any(|n| holds(place, n));
         let held = |field: &str| -> Vec<String> {
             others
                 .iter()
@@ -812,15 +1023,37 @@ impl<H: Host> Door<H> {
         };
         let other_addresses: Vec<String> =
             held("Email__c").iter().map(|a| a.to_lowercase()).collect();
-        let addresses: Vec<String> = held_by(&id, "Email__c", &t.get("Email__c"), entries)
-            .into_iter()
+        let all_addresses = held_by(&id, "Email__c", &t.get("Email__c"), entries);
+        let addresses: Vec<String> = all_addresses
+            .iter()
             .filter(|a| !other_addresses.contains(&a.to_lowercase()))
+            .cloned()
             .collect();
         let other_mobiles = held("Mobile__c");
-        let mobiles = held_by(&id, "Mobile__c", &t.get("Mobile__c"), entries)
+        let all_mobiles: Vec<String> = held_by(&id, "Mobile__c", &t.get("Mobile__c"), entries)
             .into_iter()
-            .filter(|m| mobile_usable(m) && !other_mobiles.contains(m))
+            .filter(|m| mobile_usable(m))
+            .collect();
+        let mobiles: Vec<Vec<char>> = all_mobiles
+            .iter()
+            .filter(|m| !other_mobiles.contains(m))
             .map(|m| m.chars().collect())
+            .collect();
+        let current = number_text(&t.get("Name"));
+        let kept = Kept {
+            earlier_name: own
+                .iter()
+                .any(|n| !names_equal(n, &current) && !name_usable(n, &theirs)),
+            earlier_place: places_before
+                .iter()
+                .any(|p| holds_one(p) && !places_now.iter().any(|x| names_equal(p, x))),
+            shared: addresses.len() < all_addresses.len() || mobiles.len() < all_mobiles.len(),
+            ..Kept::default()
+        };
+        let still_in = places
+            .iter()
+            .filter(|p| holds_one(&p.name))
+            .cloned()
             .collect();
         Look {
             names,
@@ -828,58 +1061,18 @@ impl<H: Host> Door<H> {
             addresses,
             mobiles,
             left: name_left_because(
-                &number_text(&t.get("Name")),
+                &current,
                 &other_now,
                 &other_before,
-                places,
+                &places_now,
+                &places_before,
             ),
+            still_in,
+            kept,
         }
     }
 
-    /// HIST-26, HIST-27: the teacher a removed record belonged to last, as its history says (the last
-    /// Teacher__c any of its values gave it), and whether it was then a request linked to nobody that
-    /// the person sent; `None` if it never said.
-    fn last_held(
-        o: &str,
-        record_id: &Value,
-        entries: &[HereEntry],
-        addresses: &[String],
-    ) -> Step<Option<(Value, bool)>> {
-        let mut last = None;
-        for e in entries {
-            for r in &e.records {
-                if !r.get("o").is(o) || !r.get("id").same(record_id) {
-                    continue;
-                }
-                let (before, after) = (r.get("before"), r.get("after"));
-                let values = if says_teacher(&after)? {
-                    Some(&after)
-                } else if says_teacher(&before)? {
-                    Some(&before)
-                } else {
-                    None
-                };
-                if let Some(values) = values {
-                    let teacher = values.get("Teacher__c");
-                    let teacher = if teacher.is_nullish() {
-                        Value::Null
-                    } else {
-                        teacher
-                    };
-                    let theirs = o == "Kvell_Request__c"
-                        && sent_by_them(
-                            &spread_get(&before, &after, "Teacher__c"),
-                            &spread_get(&before, &after, "From__c"),
-                            addresses,
-                        );
-                    last = Some((teacher, theirs));
-                }
-            }
-        }
-        Ok(last)
-    }
-
-    /// HIST-25 to HIST-31 (D282, D291): a person's details taken out, all or nothing. Everything is worked
+    /// HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Everything is worked
     /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
         self.arrive(&change.get("location"), NOTHING_ERASED)?;
@@ -957,22 +1150,35 @@ impl<H: Host> Door<H> {
             .filter(|o| !o.get("Id").same(&id) && self.at_here("teachers", o))
             .cloned()
             .collect();
-        let places: Vec<String> = ["rooms", "programs", "ageGroups"]
+        let places: Vec<Place> = PLACES
             .iter()
-            .flat_map(|l| {
+            .flat_map(|&(l, _, kind)| {
                 self.kept
                     .records
                     .get(l)
                     .iter()
                     .filter(|r| self.at_here(l, r))
-                    .map(|r| number_text(&r.get("Name")))
+                    .map(|r| Place {
+                        kind,
+                        name: number_text(&r.get("Name")),
+                    })
                     .collect::<Vec<_>>()
             })
-            .filter(|n| !n.is_empty())
+            .filter(|p| !p.name.is_empty())
             .collect();
         let look = Self::look_for(&t, &others, &places, &entries);
+        // HIST-34: what is knowingly left besides what `look_for` tells: a request from a sender not
+        // theirs that named them, their mobile written another way.
+        let other_form = Cell::new(false);
+        let unknown_sender = Cell::new(false);
         let take = |v: &Value| match v {
-            Value::String(s) => text(&take_out(s, &look)),
+            Value::String(s) => {
+                let out = take_out(s, &look);
+                if written_another_way(&out, &look.mobiles) {
+                    other_form.set(true);
+                }
+                text(&out)
+            }
             other => other.clone(),
         };
         let none = |_: &Value| Value::Null;
@@ -983,22 +1189,34 @@ impl<H: Host> Door<H> {
                     && sent_by_them(&r.get("Teacher__c"), &r.get("From__c"), &look.addresses))
         };
         let mut gone_theirs: Vec<(String, bool)> = Vec::new();
-        let mut owned_in_history = |o: &str, record_id: &Value| -> Step<bool> {
+        let mut owned_in_history = |o: &str, record_id: &Value| -> bool {
             if fields_of(&OWNED_TEXT, o).is_empty() {
-                return Ok(false);
+                return false;
             }
             let live = list_of(&text(o)).and_then(|l| self.find(l, record_id));
             if let Some(live) = live {
-                return Ok(is_theirs(o, &live));
+                return is_theirs(o, &live);
             }
             let key = format!("{o} {}", record_id.to_text());
             if let Some((_, theirs)) = gone_theirs.iter().find(|(k, _)| *k == key) {
-                return Ok(*theirs);
+                return *theirs;
             }
-            let theirs = Self::last_held(o, record_id, &entries, &look.addresses)?
+            let theirs = last_held(o, record_id, &entries, &look.addresses)
                 .is_some_and(|(teacher, theirs)| teacher.same(&id) || theirs);
             gone_theirs.push((key, theirs));
-            Ok(theirs)
+            theirs
+        };
+        // HIST-34: a request linked to nobody (now, or last in its history when removed), whose text an
+        // erasure changes but doesn't take whole.
+        let linked_to_nobody = |o: &Value, record_id: &Value| -> bool {
+            if !o.is("Kvell_Request__c") {
+                return false;
+            }
+            match self.find("requests", record_id) {
+                Some(live) => !live.get("Teacher__c").truthy(),
+                None => !last_held("Kvell_Request__c", record_id, &entries, &look.addresses)
+                    .is_some_and(|(teacher, _)| teacher.truthy()),
+            }
         };
 
         // The records cleaned, list by list in memoryDoor's order, each row in its place.
@@ -1027,6 +1245,9 @@ impl<H: Host> Door<H> {
                 if let Some(x) = rewrite(&next, texts, &take) {
                     next = x;
                     moved = true;
+                    if !mine && linked_to_nobody(&text(o), &r.get("Id")) {
+                        unknown_sender.set(true);
+                    }
                 }
                 if moved {
                     cleaned.push((l, i, next));
@@ -1052,9 +1273,10 @@ impl<H: Host> Door<H> {
                 let ro = r.get("o");
                 let me = ro.is("Kvell_Teacher__c") && r.get("id").same(&id);
                 let o = ro.to_text();
+                let owned = !me && owned_in_history(&o, &r.get("id"));
                 let wipe: &[&str] = if me {
                     &PERSON_FIELDS
-                } else if owned_in_history(&o, &r.get("id"))? {
+                } else if owned {
                     fields_of(&OWNED_TEXT, &o)
                 } else {
                     &[]
@@ -1062,7 +1284,15 @@ impl<H: Host> Door<H> {
                 let texts = fields_of(&NAMED_IN, &o);
                 let values = |v: &Value| {
                     let v = rewrite(v, wipe, &none).unwrap_or_else(|| v.clone());
-                    rewrite(&v, texts, &take).unwrap_or(v)
+                    match rewrite(&v, texts, &take) {
+                        Some(out) => {
+                            if !owned && linked_to_nobody(&ro, &r.get("id")) {
+                                unknown_sender.set(true);
+                            }
+                            out
+                        }
+                        None => v,
+                    }
                 };
                 let mut next = spread(r);
                 if me {
@@ -1127,14 +1357,12 @@ impl<H: Host> Door<H> {
             Value::Null,
             Value::Undefined,
         );
-        let said = if look.left.is_empty() {
-            format!("{ERASE_LABEL}.")
-        } else {
-            format!(
-                "{ERASE_LABEL}. Their name was left in messages, notes and history lines: {}.",
-                look.left
-            )
+        let kept = Kept {
+            unknown_sender: unknown_sender.get(),
+            other_form: other_form.get(),
+            ..look.kept
         };
+        let said = erased_said(look.left, &look.still_in, &kept, &|k, f| self.word(k, f));
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("entryId", text(&entry_id)),
@@ -1170,10 +1398,12 @@ fn spread(r: &Value) -> Object {
 #[cfg(test)]
 mod tests {
     use super::{
-        Look, mobile_usable, name_words, names_equal, same_name, sender_address, take_out,
-        whole_name_at,
+        HereEntry, Kept, Look, Place, capitalized, erased_said, last_held, listed, mobile_usable,
+        name_left_because, name_words, names_equal, place_names_before, same_name, sender_address,
+        take_out, whole_name_at, written_another_way,
     };
     use kvell_rules::Value;
+    use kvell_rules::json::parse;
     use kvell_rules::value::text;
 
     /// What an erasure of Kim Sample (kim@example.com, 555-0142) looks for, "Kim Sample Jones" another
@@ -1187,7 +1417,7 @@ mod tests {
             addresses: vec!["kim@example.com".into()],
             address_chars: vec!["kim@example.com".chars().collect()],
             mobiles: vec!["555-0142".chars().collect()],
-            left: "",
+            ..Look::default()
         }
     }
 
@@ -1296,5 +1526,189 @@ mod tests {
         assert!(same_name(&text("  ana   EXAMPLE "), &text("Ana Example")));
         assert!(!same_name(&text("Ana"), &text("Ana Example")));
         assert!(same_name(&Value::Null, &text("")));
+    }
+
+    /// A location's history of one entry holding `records` (as JSON).
+    fn history(records: &str) -> Vec<HereEntry> {
+        let records = parse(records).unwrap().as_array().unwrap().to_vec();
+        vec![HereEntry {
+            at: 0,
+            whole: Value::Null,
+            records,
+        }]
+    }
+
+    fn place(kind: &'static str, name: &str) -> Place {
+        Place {
+            kind,
+            name: name.into(),
+        }
+    }
+
+    /// The center's words: "classroom" for a room, Kvell's for the rest.
+    fn word(key: &str, fallback: &str) -> String {
+        match key {
+            "room" => "classroom".into(),
+            "rooms" => "classrooms".into(),
+            _ => fallback.into(),
+        }
+    }
+
+    // HIST-34
+    #[test]
+    fn items_are_listed_as_a_b_and_c() {
+        let items = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert_eq!(listed(&items(&[])), "");
+        assert_eq!(listed(&items(&["a"])), "a");
+        assert_eq!(listed(&items(&["a", "b"])), "a and b");
+        assert_eq!(listed(&items(&["a", "b", "c"])), "a, b and c");
+    }
+
+    // HIST-34
+    #[test]
+    fn a_word_is_capitalized_by_its_first_utf16_unit_only() {
+        assert_eq!(capitalized("classrooms"), "Classrooms");
+        assert_eq!(capitalized("ßaal"), "SSaal");
+        assert_eq!(capitalized("𐐨oom"), "𐐨oom");
+        assert_eq!(capitalized(""), "");
+    }
+
+    // HIST-34
+    #[test]
+    fn a_mobile_written_another_way_is_found_by_its_digits_0_to_9() {
+        let mobiles = vec!["555-0142".chars().collect::<Vec<char>>()];
+        assert!(written_another_way("Call 555 0142", &mobiles));
+        assert!(written_another_way("Call 15550142", &mobiles));
+        assert!(!written_another_way("Call (removed)", &mobiles));
+        assert!(!written_another_way("", &mobiles));
+        // Fewer than 7 digits 0 to 9 is never looked for; other digits aren't 0 to 9.
+        let short = vec!["555-01".chars().collect::<Vec<char>>()];
+        assert!(!written_another_way("555-01", &short));
+        let arabic = vec!["٥٥٥٠١٤٢٣".chars().collect::<Vec<char>>()];
+        assert!(!written_another_way("٥٥٥٠١٤٢٣", &arabic));
+    }
+
+    // HIST-34
+    #[test]
+    fn the_answer_says_what_was_left_in_order_three_places_named_then_how_many_more() {
+        let none = Kept::default();
+        assert_eq!(
+            erased_said("", &[], &none, &word),
+            "Erased a person's details."
+        );
+        let one = [place("program", "Story Hour with Ana Example")];
+        assert_eq!(
+            erased_said("", &one, &none, &word),
+            "Erased a person's details. Their name is still in the special program Story Hour with Ana Example. Rename it in Calendar."
+        );
+        let five = [
+            place("room", "Ana Example Room"),
+            place("room", "Ana Example Annex"),
+            place("program", "Ana Example Club"),
+            place("ageGroup", "Ana Example Tots"),
+            place("ageGroup", "Ana Example Twos"),
+        ];
+        let all = Kept {
+            earlier_name: true,
+            earlier_place: true,
+            shared: true,
+            unknown_sender: true,
+            other_form: true,
+        };
+        assert_eq!(
+            erased_said("another teacher here had the same name", &five, &all, &word),
+            "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name. \
+             Their name is still in the classroom Ana Example Room, the classroom Ana Example Annex, the special program Ana Example Club and 2 more. \
+             Rename them in Classrooms and Calendar. Some of their details may still be in other text: a name they had before, \
+             their name in what a room, program or age group was called before, an email address or mobile another teacher also has, \
+             requests from senders Kvell can't link to them and their mobile written another way."
+        );
+        let two = Kept {
+            shared: true,
+            other_form: true,
+            ..Kept::default()
+        };
+        assert_eq!(
+            erased_said("", &[place("ageGroup", "Ana Example Tots")], &two, &word),
+            "Erased a person's details. Their name is still in the age group Ana Example Tots. Rename it in Classrooms. \
+             Some of their details may still be in other text: an email address or mobile another teacher also has and their mobile written another way."
+        );
+    }
+
+    // HIST-30
+    #[test]
+    fn a_name_a_place_had_is_any_name_its_history_holds_before_or_after() {
+        let entries = history(
+            r#"[{"o":"Kvell_Room__c","id":"r1","before":{"Name":" Ana Example Room "},"after":{"Name":"Blue"}},
+                {"o":"Kvell_Program__c","id":"p1","before":"text","after":{"Name":7}},
+                {"o":"Kvell_Age_Group__c","id":"a1","after":{"Name":""}},
+                {"o":"Kvell_Room__c","id":"r2","after":{"Name":"Blue"}},
+                {"o":"Kvell_Teacher__c","id":"t1","after":{"Name":"Kim Sample"}}]"#,
+        );
+        assert_eq!(
+            place_names_before(&entries),
+            vec!["Ana Example Room", "Blue", "7"]
+        );
+    }
+
+    // HIST-30
+    #[test]
+    fn a_name_a_place_had_is_said_after_one_it_has() {
+        let s = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            name_left_because("Ana Example", &[], &[], &[], &s(&["ana  example"])),
+            "a room, program or age group here had the same name"
+        );
+        assert_eq!(
+            name_left_because(
+                "Ana Example",
+                &[],
+                &[],
+                &s(&["Ana Example"]),
+                &s(&["Ana Example"])
+            ),
+            "a room, program or age group here has the same name"
+        );
+        assert_eq!(
+            name_left_because("Ana Example", &[], &[], &[], &s(&["Ana Example Room"])),
+            ""
+        );
+    }
+
+    // HIST-26
+    #[test]
+    fn a_removed_request_is_last_held_by_its_values_before_then_after_and_by_nobody_when_none_named_one()
+     {
+        let theirs = vec!["ana@example.com".to_string()];
+        let id = text("q1");
+        let last_held = |o: &str, id: &Value, entries: &[HereEntry], theirs: &[String]| {
+            last_held(o, id, entries, theirs).map(|(teacher, mine)| (teacher.to_text(), mine))
+        };
+        let entries = history(
+            r#"[{"o":"Kvell_Request__c","id":"q1","after":{"From__c":"Ana <ANA@example.com>","Text__c":"Off"}}]"#,
+        );
+        assert_eq!(
+            last_held("Kvell_Request__c", &id, &entries, &theirs),
+            Some(("null".to_string(), true))
+        );
+        let entries = history(
+            r#"[{"o":"Kvell_Request__c","id":"q1","before":{"Teacher__c":"t2"},"after":{"Teacher__c":null,"From__c":"ana@example.com"}},
+                {"o":"Kvell_Request__c","id":"q1","before":[1],"after":"x"}]"#,
+        );
+        assert_eq!(
+            last_held("Kvell_Request__c", &id, &entries, &theirs),
+            Some(("null".to_string(), true))
+        );
+        let entries = history(
+            r#"[{"o":"Kvell_Request__c","id":"q1","before":{"Teacher__c":null},"after":{"Teacher__c":"t2","From__c":"ana@example.com"}}]"#,
+        );
+        assert_eq!(
+            last_held("Kvell_Request__c", &id, &entries, &theirs),
+            Some(("t2".to_string(), false))
+        );
+        assert_eq!(
+            last_held("Kvell_Request__c", &text("q9"), &entries, &theirs),
+            None
+        );
     }
 }

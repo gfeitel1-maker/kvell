@@ -96,7 +96,7 @@ describe('the rules have one doorway', () => {
     // a call into the rules built as WebAssembly: give a screen's whole question one large call.
     const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualHours', 'usualHoursOf', 'requestChecks', 'dayHours', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
     const SMALL = [
-        'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'groupCouldGoIn', 'activeOn', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
+        'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'groupCouldGoIn', 'activeOn', 'choosable', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
         'datesOf', 'everyFewWeeks', 'repeatLanding', 'specialDaysOn', 'specialDayDates', 'programDayOccurs', 'programDayDates', 'openWeekdays',
         'isOpenOn', 'whyClosed', 'isUsableRatio', 'compareNames', 'coverPlaceId', 'weekOfCycle', 'cycleWeeks'
     ];
@@ -105,7 +105,7 @@ describe('the rules have one doorway', () => {
     // through it), save the two answered on the doorway's side, from what the rules are given.
     const QUESTIONS = require('./coverCases/questions');
     const COMPOSED = { coverFor: ['coverRefusal', 'coverOptions'], standInFor: ['absentAllDay', 'standInCovers', 'standInPieces', 'standInBlockIds', 'standInOptions'] };
-    const ON_THIS_SIDE = ['compareNames', 'REPEATS'];
+    const ON_THIS_SIDE = ['compareNames', 'REPEATS', 'choosable'];
 
     test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');

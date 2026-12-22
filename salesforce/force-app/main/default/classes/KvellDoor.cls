@@ -276,13 +276,35 @@ public with sharing class KvellDoor {
      * ORDER BY). KvellErase locks the person's row before it checks anything, so a change for a teacher waits for an
      * erasure under way and then sees them erased, or is done first and the erasure then finds what it planned.
      */
-    private static Set<Id> erasedLocked(Set<Id> teacherIds) {
+    private static Set<Id> erasedLocked(Set<Id> teacherIds, String nothing) {
         Set<Id> gone = new Set<Id>();
         if (teacherIds.isEmpty()) return gone;
-        for (Kvell_Teacher__c t : [SELECT Id, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE FOR UPDATE]) {
+        List<Kvell_Teacher__c> held;
+        try {
+            if (Test.isRunningTest() && teachersBusyInTest) throw new QueryException('UNABLE_TO_LOCK_ROW: unable to obtain exclusive access to this record');
+            held = [SELECT Id, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE FOR UPDATE];
+        } catch (QueryException e) {
+            if (!isBusy(e)) throw e;
+            throw new RefusalException(busyText(nothing));
+        }
+        for (Kvell_Teacher__c t : held) {
             if (t.Erased__c) gone.add(t.Id);
         }
         return gone;
+    }
+
+    @TestVisible
+    private static Boolean teachersBusyInTest = false; // lets a test meet a teacher another change holds (Apex runs one transaction at a time)
+
+    /** Whether a locking read met rows someone else still holds once Salesforce stops waiting (as KvellIdNumbers, T23). */
+    public static Boolean isBusy(QueryException e) {
+        String message = e.getMessage();
+        return message != null && (message.contains('Record Currently Unavailable') || message.contains('UNABLE_TO_LOCK_ROW'));
+    }
+
+    /** A change that met a teacher someone else is changing at that moment, in Kvell's words, then what wasn't done (`nothing`). */
+    public static String busyText(String nothing) {
+        return 'Someone is changing that teacher right now. Please try again in a moment. ' + nothing;
     }
 
     /** The ids of a teacher's records (or a teacher) that `value` names where a record is named (NAMES_ONE, NAMES_MANY). */
@@ -337,7 +359,7 @@ public with sharing class KvellDoor {
         Set<Id> named = new Set<Id>();
         namedIn(steps, null, named);
         if (named.isEmpty()) return;
-        if (!erasedLocked(teachersOf(named)).isEmpty()) throw new RefusalException(NOT_FOR_ERASED);
+        if (!erasedLocked(teachersOf(named), 'Nothing was saved.').isEmpty()) throw new RefusalException(NOT_FOR_ERASED);
     }
 
     /** HIST-28: an Undo of a change that names a person erased anywhere in it, or a record of theirs; locked as forNobodyErased. */
@@ -350,7 +372,7 @@ public with sharing class KvellDoor {
             if (id != null) theirs.add(id);
         }
         teachers.addAll(teachersOf(theirs));
-        if (!erasedLocked(teachers).isEmpty()) throw new RefusalException(NOT_UNDONE_ERASED);
+        if (!erasedLocked(teachers, 'Nothing was undone.').isEmpty()) throw new RefusalException(NOT_UNDONE_ERASED);
     }
 
     /** Every teacher's id written as text anywhere in `value`. */
@@ -904,7 +926,7 @@ public with sharing class KvellDoor {
             notWhoOpens(o, f, 'Nothing was saved.');
             notErasedByHand(o, f, 'Nothing was saved.');
             record.put(field, typed(f, value));
-            after.put(field, plain(record.get(field)));
+            after.put(f.getName(), plain(record.get(field))); // Salesforce's own spelling, however it was sent (HIST-27)
         }
         if (KvellLocations.ownsField(o)) {
             record.put('Center__c', here);
@@ -1144,7 +1166,7 @@ public with sharing class KvellDoor {
                 notWhoOpens(o, f, 'Nothing was saved.');
                 notErasedByHand(o, f, 'Nothing was saved.');
                 record.put(field, typed(f, resolve(given.get(field), made)));
-                after.put(field, plain(record.get(field)));
+                after.put(f.getName(), plain(record.get(field))); // Salesforce's own spelling (HIST-27)
             }
             if (owns) {
                 record.put('Center__c', here);
@@ -1199,11 +1221,12 @@ public with sharing class KvellDoor {
             Map<String, Object> before = new Map<String, Object>();
             Map<String, Object> after = new Map<String, Object>();
             for (String field : namesOf[i]) {
-                before.put(field, plain(now.get(field)));
+                String stored = known.get(field).getName(); // Salesforce's own spelling, however it was sent (HIST-27)
+                before.put(stored, plain(now.get(field)));
                 Object value = resolve(given.get(field), made);
-                if (o == 'Kvell_Teacher__c' && field == 'Employee_Number__c') value = renumbered(ids[i], now, value, name(step, o));
+                if (o == 'Kvell_Teacher__c' && stored == 'Employee_Number__c') value = renumbered(ids[i], now, value, name(step, o));
                 record.put(field, typed(known.get(field), value));
-                after.put(field, plain(record.get(field)));
+                after.put(stored, plain(record.get(field)));
             }
             if (!namesOf[i].isEmpty()) changed.add(record);
             out.add(new List<Map<String, Object>>{ entry(o, ids[i], 'update', name(step, o), before, after) });
@@ -1407,11 +1430,13 @@ public with sharing class KvellDoor {
         Map<String, Object> before = new Map<String, Object>();
         Map<String, Object> after = new Map<String, Object>();
         for (String field : names) {
-            before.put(field, plain(current.get(field)));
+            Schema.DescribeFieldResult f = describe(fieldMap, o, field);
+            String stored = f.getName(); // Salesforce's own spelling, however it was sent (HIST-27)
+            before.put(stored, plain(current.get(field)));
             Object value = resolve(given.get(field), made);
-            if (o == 'Kvell_Teacher__c' && field == 'Employee_Number__c') value = renumbered(id, current, value, name(step, o));
-            record.put(field, typed(describe(fieldMap, o, field), value));
-            after.put(field, plain(record.get(field)));
+            if (o == 'Kvell_Teacher__c' && stored == 'Employee_Number__c') value = renumbered(id, current, value, name(step, o));
+            record.put(field, typed(f, value));
+            after.put(stored, plain(record.get(field)));
         }
         if (!names.isEmpty()) update as user record;
         return entry(o, id, 'update', name(step, o), before, after);

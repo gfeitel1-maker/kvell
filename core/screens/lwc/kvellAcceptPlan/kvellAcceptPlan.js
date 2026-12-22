@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Absence, AbsenceTimes, LeaveRequest, Problem, Teacher, Id, DateText, TimeText } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { isOpenOn, activeOn, planDay } from 'c/kvellRules';
+import { isOpenOn, activeOn, choosable, planDay } from 'c/kvellRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
@@ -371,7 +371,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     // R5: judged on the request's first day (one inactive from a later day can still be away before it, D153);
     // the days from that day on are skipped below and said.
     // checkDraft has refused an Accept with no first day, and there are no errors here.
-    if (!cancel && !errors.length && teacher && !activeOn(teacher, /** @type {DateText} */ (record.startDate))) {
+    if (!cancel && !errors.length && teacher && !choosable(teacher, /** @type {DateText} */ (record.startDate))) {
         errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
     }
     /** @type {Absence[]} */

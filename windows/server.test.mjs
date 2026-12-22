@@ -373,6 +373,11 @@ test('DESK-8 an erasure the file could not finish clearing is said so, and clear
         const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location: center, seen: kvell.door().now() } })).body.value;
         assert.equal(erased.ok, true, JSON.stringify(erased));
         assert.ok(erased.said.includes(STILL_CLEARING), erased.said);
+        // DESK-8: the "still to clean" mark was saved with the erasure itself, so a sudden stop is cleaned at the next open.
+        const peek = new DatabaseSync(path.join(where, 'kvell.db'), { readOnly: true });
+        const mark = peek.prepare("SELECT value FROM kept WHERE key = 'compactPending'").get();
+        peek.close();
+        assert.ok(mark && String(mark.value).includes('true'), JSON.stringify(mark));
         blocker.exec('COMMIT');
         blocker.close();
         blocker = null;

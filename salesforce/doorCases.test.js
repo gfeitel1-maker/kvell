@@ -109,4 +109,21 @@ describe('a case never asks Salesforce for a record it would refuse for a missin
         });
         expect(missing).toEqual([]);
     });
+
+    test('ACCESS-9 every record a case removes is of a kind Kvell Admin may delete, or its earlier change runs as a remover (asRemover)', () => {
+        const admin = fs.readFileSync(path.join(repo, 'salesforce/force-app/main/default/permissionsets/Kvell_Admin.permissionset-meta.xml'), 'utf8');
+        const deletable = new Set([...admin.matchAll(/<objectPermissions>([\s\S]*?)<\/objectPermissions>/g)]
+            .filter(([, p]) => /<allowDelete>true<\/allowDelete>/.test(p))
+            .map(([, p]) => /<object>([^<]+)<\/object>/.exec(p)[1]));
+        expect(deletable.size).toBeGreaterThan(0);
+        const refused = [];
+        cases.forEach((c, i) => {
+            const removes = (change, where, remover) => {
+                for (const s of change?.steps ?? []) if (s.op === 'delete' && !remover && !deletable.has(s.o)) refused.push(`case ${i + 1} ${where} deletes ${s.o}`);
+            };
+            (c.earlier ?? []).forEach((e, j) => removes(e.change, `earlier ${j}`, e.asRemover === true));
+            if (c.answer?.ok !== false) removes(c.change, 'change', false);
+        });
+        expect(refused).toEqual([]);
+    });
 });

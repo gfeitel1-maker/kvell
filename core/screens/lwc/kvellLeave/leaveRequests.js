@@ -3,7 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 /** @import { RequestDraft } from 'c/kvellAcceptPlan' */
 /** @import { Editor } from 'c/kvellAutosave' */
-import { openWeekdays, activeOn, requestChecks } from 'c/kvellRules';
+import { openWeekdays, choosable, requestChecks } from 'c/kvellRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { plain } from 'c/kvellSearch';
 import { readRequest, requestReason, isSickReason } from 'c/kvellDates';
@@ -102,7 +102,7 @@ export function readFrom(text, day, data, reasonNames) {
     const teachers = data?.teachers ?? [];
     /** @type {(pool: Teacher[]) => ReturnType<typeof readRequest>} */
     const read = (pool) => readRequest(text, day, pool, data?.center?.closeTime, openWeekdays(data?.center), reasonNames);
-    const guess = read(teachers.filter((t) => t.active !== false));
+    const guess = read(teachers.filter((t) => t.active !== false && !t.erased));
     // Whether the text lists separate days is shown from it, never saved, so it goes (the cast: what
     // readRequest gives always has it).
     delete /** @type {{ scattered?: boolean }} */ (guess).scattered;
@@ -111,7 +111,7 @@ export function readFrom(text, day, data, reasonNames) {
     // those active that day.
     const when = guess.startDate || guess.endDate || day;
     const who = teachers.find((t) => t.id === guess.teacherId);
-    if (!who || !activeOn(who, when)) guess.teacherId = read(teachers.filter((t) => activeOn(t, when))).teacherId ?? null;
+    if (!who || !choosable(who, when)) guess.teacherId = read(teachers.filter((t) => choosable(t, when))).teacherId ?? null;
     return guess;
 }
 
@@ -443,7 +443,9 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
     const changing = hasChanges(req.ed) || isWaiting(req);
     const guessed = !changing && r.source !== 'form' && status !== 'accepted' && r.checked !== true && !checked.includes(r.id);
     const words = ctx.words;
-    const editable = status === 'new' || status === 'setAside';
+    // TEACH-670 (HIST-29): a request of an erased person's is read, never changed, accepted or set aside.
+    const erased = (ctx.teachers ?? []).some((t) => t.id === r.teacherId && t.erased);
+    const editable = !erased && (status === 'new' || status === 'setAside');
     const cancelsEarlier = editable && Boolean(r.replacesId) && !d.startDate && !d.endDate;
     const who = whoOf(r, ctx.teachers, words);
     return {
