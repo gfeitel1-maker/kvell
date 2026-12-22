@@ -120,6 +120,8 @@
     font: inherit;
     color: inherit;
     text-align: left;
+    /* Pointed at, a tile's shadow fades while its 1px rise snaps (as before the shared card; D189). */
+    transition: box-shadow var(--kv-motion);
 }
 
 /* The big number is the shared kv-figure (plain ink; deep blue only on Coverage's when rooms are short, D285). */

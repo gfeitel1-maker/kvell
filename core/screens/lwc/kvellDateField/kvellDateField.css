@@ -128,6 +128,7 @@
 }
 /* The chosen day is the shared kv-selected fill and outline; only its weight is the calendar's own. */
 .day.kv-selected {
+    background-color: var(--kv-blue-50);
     font-weight: var(--kv-weight-strong);
 }
 .day:disabled {

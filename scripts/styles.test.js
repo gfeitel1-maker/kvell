@@ -1213,4 +1213,36 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
             .map((rules) => rules.map(([f, sel]) => `${f} ${sel}`));
         expect(copied).toEqual([]);
     });
+
+    // Small shared pieces, second guard pass (D277): the copies the name-based checks above cannot see.
+    test('SHOW-781 a screen never rebuilds the message text block or the today number under a new name', () => {
+        const found = [];
+        // Leave's pasted message scrolls in its own box with the page's line height: a leftover until named (not a new copy).
+        const LEFT = new Set(['kvellLeave.css .message']);
+        for (const file of screens) {
+            for (const [f, sel, body] of rulesOf(file)) {
+                if (LEFT.has(`${f} ${sel}`)) continue;
+                const decls = body.split(';').map((d) => d.trim().replace(/\s+/g, ' ')).filter(Boolean);
+                if (decls.includes('white-space: pre-wrap') && decls.includes('overflow-wrap: anywhere')) found.push(`${f} ${sel} (use kv-message-text)`);
+                if (decls.length === 2 && decls.includes('font-weight: var(--kv-weight-strong)') && decls.includes('color: var(--kv-blue)')) found.push(`${f} ${sel} (use kv-today-number)`);
+            }
+        }
+        expect(found).toEqual([]);
+    });
+
+    test('SHOW-781 a class that takes kv-selected never sets its own background in its base rule without restoring the chosen fill (a later same-weight rule would hide it)', () => {
+        const found = [];
+        for (const file of screens) {
+            const rules = rulesOf(file);
+            const bg = (body) => /(?:^|;)\s*background(?:-color)?\s*:/.test(body);
+            for (const [f, sel] of rules) {
+                const m = sel.match(/^(\.[\w-]+)\.kv-selected$/);
+                if (!m) continue;
+                const base = rules.filter(([, s, b]) => s === m[1] && bg(b));
+                const restored = rules.some(([, s, b]) => s === sel && bg(b));
+                if (base.length && !restored) found.push(`${f} ${sel}`);
+            }
+        }
+        expect(found).toEqual([]);
+    });
 });
