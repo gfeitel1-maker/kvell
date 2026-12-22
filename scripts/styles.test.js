@@ -1296,6 +1296,7 @@ describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no s
     test('Coverage\'s date (kvellMonth) and the date field both hold the one component', () => {
         for (const file of ['kvellMonth', 'kvellDateField']) {
             expect([file, /<c-kvell-month-days\b/.test(fs.readFileSync(path.join(lwc, file, `${file}.html`), 'utf8'))]).toEqual([file, true]);
+        }
     });
 });
 
