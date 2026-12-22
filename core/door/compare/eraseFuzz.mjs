@@ -344,7 +344,7 @@ function saidFor(f) {
         const named = f.stillIn.slice(0, 3).map((p) => `the ${w[p.kind]} ${p.name}`);
         if (f.stillIn.length > 3) named.push(`${f.stillIn.length - 3} more`);
         const screens = [...(f.stillIn.some((p) => p.kind !== 'program') ? [w.rooms[0].toUpperCase() + w.rooms.slice(1)] : []), ...(f.stillIn.some((p) => p.kind === 'program') ? ['Calendar'] : [])];
-        said.push(`Their name is still in ${and(named)}. Rename ${f.stillIn.length === 1 ? 'it' : 'them'} in ${and(screens)}.`);
+        said.push(`Their name is still in ${and(named)}. Rename ${f.stillIn.length === 1 ? 'it' : 'them'} in ${and(screens)}. ${f.stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
     const kept = KEPT.filter(([k]) => f.kept[k]).map(([, words]) => words);
     if (kept.length) said.push(`Some of their details may still be in other text: ${and(kept)}.`);

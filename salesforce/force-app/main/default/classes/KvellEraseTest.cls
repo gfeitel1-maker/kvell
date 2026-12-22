@@ -578,6 +578,25 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-31 (a row another change holds past Salesforce's wait, met during the erasure: in Kvell's words, nothing erased)
+    @IsTest
+    static void anErasureMeetingARowHeldElsewhereIsAskedToTryAgainWithNothingErased() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        KvellDoor.eraseBusyInTest = true;
+        Map<String, Object> answer;
+        Test.startTest();
+        System.runAs(overseer) {
+            answer = erase(center, t.Id, 'Ana Example');
+        }
+        Test.stopTest();
+        Assert.areEqual('refused', answer.get('kind'), String.valueOf(answer));
+        Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was erased.', answer.get('message'), String.valueOf(answer));
+        nothingErased(t.Id);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
     // HIST-25
     @IsTest
     static void namesAreComparedIgnoringCaseAndSpaces() {

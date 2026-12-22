@@ -393,3 +393,48 @@ test('DESK-8 an erasure the file could not finish clearing is said so, and clear
         await kvell.stop();
     }
 });
+
+// DESK-8: a stop between the erasure's save and its clean-up (the computer loses power, the program is closed) is cleaned at the next open.
+test('DESK-8 a sudden stop between an erasure being saved and the file being cleaned is cleaned at the next open', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { keptIn } = await import('../core/door/kept.js');
+    const where = folder();
+    const file = path.join(where, 'stop.db');
+    let db = new DatabaseSync(file);
+    let stopped = false;
+    let compacts = 0;
+    const over = (db0, { cutAtCompact }) => ({
+        all: (q, ...v) => (stopped ? (() => { throw new Error('stopped'); })() : db0.prepare(q).all(...v)),
+        run: (q, ...v) => (stopped ? (() => { throw new Error('stopped'); })() : db0.prepare(q).run(...v)),
+        transaction(fn) {
+            db0.exec('BEGIN IMMEDIATE');
+            try {
+                fn();
+                db0.exec('COMMIT');
+            } catch (e) {
+                if (db0.isTransaction) db0.exec('ROLLBACK');
+                throw e;
+            }
+        },
+        compact() {
+            compacts += 1;
+            if (cutAtCompact) {
+                stopped = true; // nothing more is written after this point, as after a power cut
+                throw new Error('stopped');
+            }
+        }
+    });
+    const first = keptIn(over(db, { cutAtCompact: true }));
+    first.read();
+    const door = { records: {}, history: [{ id: 'e1', group: 'erase', label: 'Erased a person\'s details' }], state: () => ({}), rewrittenEntries: () => [], keptRewritten() {} };
+    first.write(door);
+    assert.equal(compacts, 1);
+    db.close();
+    stopped = false;
+    db = new DatabaseSync(file);
+    const second = keptIn(over(db, { cutAtCompact: false }));
+    second.read();
+    assert.equal(compacts, 2, 'the clean-up was done again at the next open');
+    assert.equal(second.unfinished(), false);
+    db.close();
+});

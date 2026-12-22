@@ -160,17 +160,17 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         const el = render({ data });
         await open(el);
         expect($(el, '[data-part="places"]').textContent).toBe(
-            'Their name is in the room Erin Leftwood Room and the special program Story Hour with erin  leftwood, so it will stay there until you rename them in Rooms and Calendar.'
+            'Their name is in the room Erin Leftwood Room and the special program Story Hour with erin  leftwood, so it will stay there until you rename them in Rooms and Calendar. Messages and history that mention them keep the old names.'
         );
         expect($(el, '[data-part="places"]').className).toBe('kv-warning');
         expect($(el, '[data-part="name-left"]')).toBeNull();
         // One place: "it"; an age group is renamed in Rooms; the center's own words.
         expect(placesLine(center({ rooms: [{ id: 'r', name: "Erin Leftwood\u2019s Room" }] }), ERIN)).toBe(
-            "Their name is in the room Erin Leftwood\u2019s Room, so it will stay there until you rename it in Rooms."
+            "Their name is in the room Erin Leftwood\u2019s Room, so it will stay there until you rename it in Rooms. Messages and history that mention it keep the old name."
         );
         const words = { room: 'class', rooms: 'classes', program: 'event', ageGroup: 'level' };
         expect(placesLine(center({ words, rooms: [], ageGroups: [{ id: 'g', name: 'Erin Leftwood Level' }], programs: [{ id: 'p', name: 'Erin Leftwood Gym' }] }), ERIN)).toBe(
-            'Their name is in the event Erin Leftwood Gym and the level Erin Leftwood Level, so it will stay there until you rename them in Classes and Calendar.'
+            'Their name is in the event Erin Leftwood Gym and the level Erin Leftwood Level, so it will stay there until you rename them in Classes and Calendar. Messages and history that mention them keep the old names.'
         );
         // Three named, in order (rooms, programs, age groups), then how many more.
         const many = center({
@@ -180,7 +180,7 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         });
         expect(placesHolding(many, ERIN).map((p) => p.name)).toEqual(['Erin Leftwood A', 'Erin Leftwood B', 'Erin Leftwood P', 'Erin Leftwood G', 'Erin Leftwood H']);
         expect(placesLine(many, ERIN)).toBe(
-            'Their name is in the room Erin Leftwood A, the room Erin Leftwood B, the special program Erin Leftwood P and 2 more, so it will stay there until you rename them in Rooms and Calendar.'
+            'Their name is in the room Erin Leftwood A, the room Erin Leftwood B, the special program Erin Leftwood P and 2 more, so it will stay there until you rename them in Rooms and Calendar. Messages and history that mention them keep the old names.'
         );
         // A name the door won't look for (one word, or the same as another's) is said apart, never as held.
         expect(placesLine(center({ rooms: [{ id: 'r', name: 'Erin Room' }] }), { ...ERIN, name: 'Erin' })).toBe('');

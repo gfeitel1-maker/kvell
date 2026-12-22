@@ -8,6 +8,7 @@ use kvell_rules::value::Object;
 
 use crate::change::{entry, obj, without};
 use crate::cover::{slashed, stand_in_key};
+use crate::erase::of_erased;
 use crate::{Door, Host, Step, refused};
 
 /// The covers a change took off with a placed day (ACT-75), by id.
@@ -163,6 +164,7 @@ impl<H: Host> Door<H> {
             .collect();
         let mut out = Vec::new();
         let mut sets: Vec<String> = Vec::new();
+        let gone = self.erased_ids();
         for c in covers {
             let day = c.get("Date__c");
             if !runs_on(before, &day)
@@ -170,6 +172,9 @@ impl<H: Host> Door<H> {
                 || others.iter().any(|d| runs_on(d, &day))
             {
                 continue;
+            }
+            if of_erased(&c, &gone) {
+                return refused(self.past_covers_erased(&program)); // HIST-35
             }
             let cover_label = format!(
                 "{}'s {} in {} on {}",
@@ -207,6 +212,9 @@ impl<H: Host> Door<H> {
             .cloned()
             .collect();
         for c in rest {
+            if of_erased(&c, &gone) {
+                return refused(self.past_covers_erased(&program)); // HIST-35
+            }
             let cover_label = format!(
                 "{}'s {} in {}'s place on {}",
                 self.name_of("teachers", &c.get("Teacher__c")),

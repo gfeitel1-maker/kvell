@@ -268,8 +268,22 @@ public with sharing class KvellDoor {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
         arrive((String) change.get('location'), KvellErase.NOTHING);
-        return KvellErase.erase(here, change, seen, hereZone);
+        // HIST-31: rows someone else holds past Salesforce's wait, or a deadlock, anywhere in the erasure: in Kvell's words, nothing erased.
+        try {
+            Map<String, Object> erased = KvellErase.erase(here, change, seen, hereZone);
+            if (Test.isRunningTest() && eraseBusyInTest) throw new DmlException('Update failed. First exception on row 0; first error: UNABLE_TO_LOCK_ROW, unable to obtain exclusive access to this record: []');
+            return erased;
+        } catch (DmlException e) {
+            if (!isBusy(e)) throw e;
+            throw new RefusalException(busyText(KvellErase.NOTHING));
+        } catch (QueryException e) {
+            if (!isBusy(e)) throw e;
+            throw new RefusalException(busyText(KvellErase.NOTHING));
+        }
     }
+
+    @TestVisible
+    private static Boolean eraseBusyInTest = false; // lets a test meet a row another change holds, met once the erasure has written
 
     /**
      * DATA-67, HIST-29: which of `teacherIds` are erased, read after their rows are locked (FOR UPDATE, which takes no
@@ -296,10 +310,13 @@ public with sharing class KvellDoor {
     @TestVisible
     private static Boolean teachersBusyInTest = false; // lets a test meet a teacher another change holds (Apex runs one transaction at a time)
 
-    /** Whether a locking read met rows someone else still holds once Salesforce stops waiting (as KvellIdNumbers, T23). */
-    public static Boolean isBusy(QueryException e) {
+    /**
+     * Whether a locking read, or a save, met rows someone else still holds once Salesforce stops waiting, or a deadlock
+     * (as KvellIdNumbers, T23).
+     */
+    public static Boolean isBusy(Exception e) {
         String message = e.getMessage();
-        return message != null && (message.contains('Record Currently Unavailable') || message.contains('UNABLE_TO_LOCK_ROW'));
+        return message != null && (message.contains('Record Currently Unavailable') || message.contains('UNABLE_TO_LOCK_ROW') || message.contains('DEADLOCK') || message.contains('deadlock'));
     }
 
     /** A change that met a teacher someone else is changing at that moment, in Kvell's words, then what wasn't done (`nothing`). */
@@ -359,7 +376,57 @@ public with sharing class KvellDoor {
         Set<Id> named = new Set<Id>();
         namedIn(steps, null, named);
         if (named.isEmpty()) return;
-        if (!erasedLocked(teachersOf(named), 'Nothing was saved.').isEmpty()) throw new RefusalException(NOT_FOR_ERASED);
+        Set<Id> gone = erasedLocked(teachersOf(named), 'Nothing was saved.');
+        if (gone.isEmpty()) return;
+        // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
+        Id programId = dayTakenOffWith(named, gone, steps);
+        throw new RefusalException(programId != null ? pastCoversErased(programId) : NOT_FOR_ERASED);
+    }
+
+    /**
+     * HIST-35 (memoryDoor's dayTakenOffWith): the program of a cover `named` that is an erased person's (`gone`), or stands
+     * in for one, when a step of `steps` removes or changes a placed day of that program that runs on the cover's date;
+     * else null. memoryDoor answers for the first record named that is theirs; here any such cover named gives these words.
+     */
+    private static Id dayTakenOffWith(Set<Id> named, Set<Id> gone, List<Object> steps) {
+        Set<Id> coverIds = new Set<Id>();
+        for (Id id : named) {
+            if (id.getSObjectType() == Kvell_Cover__c.SObjectType) coverIds.add(id);
+        }
+        Set<Id> dayIds = new Set<Id>();
+        for (Object raw : steps) {
+            if (!(raw instanceof Map<String, Object>)) continue;
+            Map<String, Object> step = (Map<String, Object>) raw;
+            if ((step.get('op') == 'delete' || step.get('op') == 'update') && step.get('o') == 'Kvell_Program_Day__c') {
+                Id id = KvellLocations.idOf(step.get('id'));
+                if (id != null) dayIds.add(id);
+            }
+        }
+        if (coverIds.isEmpty() || dayIds.isEmpty()) return null;
+        List<Kvell_Program_Day__c> days = [
+            SELECT Id, Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Program_Day__c WHERE Id IN :dayIds WITH USER_MODE
+        ];
+        for (Kvell_Cover__c c : [SELECT Id, Teacher__c, Stands_In_For__c, Program__c, Date__c FROM Kvell_Cover__c WHERE Id IN :coverIds WITH USER_MODE]) {
+            if (c.Program__c == null || !(gone.contains(c.Teacher__c) || gone.contains(c.Stands_In_For__c))) continue;
+            for (Kvell_Program_Day__c d : days) {
+                if (d.Program__c == c.Program__c && runsOn(d, c.Date__c)) return c.Program__c;
+            }
+        }
+        return null;
+    }
+
+    /** HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing in for them. */
+    private static String pastCoversErased(Id programId) {
+        List<Kvell_Program__c> found = [SELECT Name FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE];
+        String name = found.isEmpty() || String.isBlank(found[0].Name) ? '(no name)' : found[0].Name.trim();
+        return name + ' has past ' + word('cover', 'cover') + 's by a person whose details were erased, so those days can\'t be taken off. End its repeat instead. Nothing was saved.';
+    }
+
+    /** HIST-35: a cover read with Teacher__r.Erased__c and Stands_In_For__r.Erased__c that is an erased person's, or stands in for one. */
+    private static Boolean coverOfErased(SObject c) {
+        SObject t = c.getSObject('Teacher__r');
+        SObject s = c.getSObject('Stands_In_For__r');
+        return (t != null && (Boolean) t.get('Erased__c') == true) || (s != null && (Boolean) s.get('Erased__c') == true);
     }
 
     /** HIST-28: an Undo of a change that names a person erased anywhere in it, or a record of theirs; locked as forNobodyErased. */
@@ -1560,7 +1627,8 @@ public with sharing class KvellDoor {
      * ACT-75: the covers for a program on the dates a placed day stops running on (`after` is null when
      * it is removed), a date another of its placed days still runs on left out, each removed into the
      * history so Undo brings it back. Found in Salesforce, so covers beyond the dates a screen holds go
-     * too; one changed since the admin read their records is refused, as any change is (D93).
+     * too; one changed since the admin read their records is refused, as any change is (D93). One of an erased person's,
+     * or standing in for them, refuses the whole change (HIST-35), naming the program by its own name.
      */
     private static List<Map<String, Object>> coversTakenOff(SObject before, SObject after, Datetime seen, String label) {
         List<Map<String, Object>> out = new List<Map<String, Object>>();
@@ -1575,7 +1643,8 @@ public with sharing class KvellDoor {
         ];
         List<String> names = storedFields('Kvell_Cover__c');
         List<SObject> covers = Database.queryWithBinds(
-            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, ' + String.join(names, ', ')
+            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, Teacher__r.Erased__c, '
+                + 'Stands_In_For__r.Erased__c, ' + String.join(names, ', ')
                 + ' FROM Kvell_Cover__c WHERE Program__c = :programId AND Date__c >= :first AND Date__c <= :last FOR UPDATE',
             new Map<String, Object>{ 'programId' => programId, 'first' => first, 'last' => last }, AccessLevel.USER_MODE
         );
@@ -1586,6 +1655,7 @@ public with sharing class KvellDoor {
             Boolean stillRuns = false;
             for (Kvell_Program_Day__c other : others) stillRuns = stillRuns || runsOn(other, day);
             if (stillRuns) continue;
+            if (coverOfErased(c)) throw new RefusalException(pastCoversErased(programId)); // HIST-35
             SObject teacher = c.getSObject('Teacher__r');
             String who = teacher == null || String.isBlank((String) teacher.get('Name')) ? '(no name)' : ((String) teacher.get('Name')).trim();
             String coverLabel = who + '\'s ' + word('cover', 'cover') + ' in ' + label + ' on ' + day.format();
@@ -1596,7 +1666,7 @@ public with sharing class KvellDoor {
             gone.add(c);
             takenOff.add(c.Id);
         }
-        out.addAll(standInsWith(gone, names, seen));
+        out.addAll(standInsWith(gone, names, seen, programId));
         if (!gone.isEmpty()) delete as user gone;
         return out;
     }
@@ -1604,9 +1674,10 @@ public with sharing class KvellDoor {
     /**
      * ACT-75, ACT-79 (D163): a program's cover taken off that is a piece of a stand-in takes the rest of
      * that stand-in's day with it (the same person in the same teacher's place that date), so a stand-in
-     * is never split. Adds them to `gone`; their history entries are returned.
+     * is never split. Adds them to `gone`; their history entries are returned. One of an erased person's, or standing in
+     * for them, refuses the whole change in the words of `programId`, the program whose day is taken off (HIST-35).
      */
-    private static List<Map<String, Object>> standInsWith(List<SObject> gone, List<String> names, Datetime seen) {
+    private static List<Map<String, Object>> standInsWith(List<SObject> gone, List<String> names, Datetime seen, Id programId) {
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         Set<String> sets = new Set<String>();
         Set<Id> absent = new Set<Id>();
@@ -1622,11 +1693,13 @@ public with sharing class KvellDoor {
         if (sets.isEmpty()) return out;
         goneIds.addAll(takenOff);
         for (SObject c : Database.queryWithBinds(
-            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, Stands_In_For__r.Name, ' + String.join(names, ', ')
+            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, Teacher__r.Erased__c, '
+                + 'Stands_In_For__r.Name, Stands_In_For__r.Erased__c, ' + String.join(names, ', ')
                 + ' FROM Kvell_Cover__c WHERE Stands_In_For__c IN :absent AND Date__c IN :days AND Id NOT IN :goneIds FOR UPDATE',
             new Map<String, Object>{ 'absent' => absent, 'days' => days, 'goneIds' => goneIds }, AccessLevel.USER_MODE
         )) {
             if (!sets.contains(c.get('Teacher__c') + ':' + c.get('Stands_In_For__c') + ':' + c.get('Date__c'))) continue;
+            if (coverOfErased(c)) throw new RefusalException(pastCoversErased(programId)); // HIST-35
             String coverLabel = ((String) c.getSObject('Teacher__r').get('Name')).trim() + '\'s ' + word('cover', 'cover') + ' in '
                 + ((String) c.getSObject('Stands_In_For__r').get('Name')).trim() + '\'s place on ' + ((Date) c.get('Date__c')).format();
             if (seen != null && savedSince(c, seen)) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));

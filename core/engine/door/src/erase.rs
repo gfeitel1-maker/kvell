@@ -12,6 +12,7 @@ use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 
+use crate::cascade::runs_on;
 use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
 use crate::letters::{decimal_digit, letter_or_number, mark};
@@ -489,10 +490,15 @@ fn erased_said(
             screens.push("Calendar".to_string());
         }
         said.push(format!(
-            "Their name is still in {}. Rename {} in {}.",
+            "Their name is still in {}. Rename {} in {}. {}",
             listed(&named),
             if still_in.len() == 1 { "it" } else { "them" },
-            listed(&screens)
+            listed(&screens),
+            if still_in.len() == 1 {
+                "Messages and history that mention it keep the old name."
+            } else {
+                "Messages and history that mention them keep the old names."
+            }
         ));
     }
     let phrases: Vec<String> = KEPT
@@ -782,7 +788,7 @@ fn has(set: &[Value], v: &Value) -> bool {
 }
 
 /// True when `r` is a record that belongs to, or stands in for, someone erased.
-fn of_erased(r: &Value, gone: &[Value]) -> bool {
+pub(crate) fn of_erased(r: &Value, gone: &[Value]) -> bool {
     has(gone, &r.get("Id"))
         || has(gone, &r.get("Teacher__c"))
         || has(gone, &r.get("Stands_In_For__c"))
@@ -819,7 +825,7 @@ pub(crate) fn as_erased(fields: &mut Object) {
 
 impl<H: Host> Door<H> {
     /// The teachers that are erased.
-    fn erased_ids(&self) -> Vec<Value> {
+    pub(crate) fn erased_ids(&self) -> Vec<Value> {
         self.kept
             .records
             .get("teachers")
@@ -842,18 +848,65 @@ impl<H: Host> Door<H> {
                 return refused(NOT_FOR_ERASED);
             }
             for (_, l) in LISTS {
-                if self
+                let Some(r) = self
                     .kept
                     .records
                     .get(l)
                     .iter()
-                    .any(|r| r.get("Id").same(id) && of_erased(r, &gone))
-                {
-                    return refused(NOT_FOR_ERASED);
-                }
+                    .find(|r| r.get("Id").same(id) && of_erased(r, &gone))
+                    .cloned()
+                else {
+                    continue;
+                };
+                // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
+                let program = match named.as_array() {
+                    Some(steps) if l == "covers" => self.day_taken_off_with(&r, steps)?,
+                    _ => None,
+                };
+                return refused(match program {
+                    Some(p) => self.past_covers_erased(&p),
+                    None => NOT_FOR_ERASED.to_string(),
+                });
             }
         }
         Ok(())
+    }
+
+    /// HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's,
+    /// or one standing in for them.
+    pub(crate) fn past_covers_erased(&self, program: &Value) -> String {
+        format!(
+            "{} has past {}s by a person whose details were erased, so those days can't be taken off. \
+             End its repeat instead. Nothing was saved.",
+            self.name_of("programs", program),
+            self.word("cover", "cover")
+        )
+    }
+
+    /// HIST-35: the program whose day the change takes off on `c`'s date, when `c` is a program's cover and a
+    /// step of `steps` removes or changes a day of that program that runs on that date; else none.
+    fn day_taken_off_with(&self, c: &Value, steps: &[Value]) -> Step<Option<Value>> {
+        let program = c.get("Program__c");
+        if !program.truthy() {
+            return Ok(None);
+        }
+        // As memoryDoor, reading a step that isn't one is its TypeError.
+        if steps.iter().any(Value::is_nullish) {
+            return Err(Stop::Fault(crate::change::TYPE_ERROR.into()));
+        }
+        let day = c.get("Date__c");
+        let takes = steps.iter().any(|st| {
+            (st.get("op").is("delete") || st.get("op").is("update"))
+                && st.get("o").is("Kvell_Program_Day__c")
+                && self
+                    .kept
+                    .records
+                    .get("programDays")
+                    .iter()
+                    .find(|d| d.get("Id").same(&st.get("id")))
+                    .is_some_and(|d| d.get("Program__c").same(&program) && runs_on(d, &day))
+        });
+        Ok(takes.then_some(program))
     }
 
     /// HIST-28: Undo of an erasure, or of a change belonging to a person erased, is refused.
@@ -1599,7 +1652,7 @@ mod tests {
         let one = [place("program", "Story Hour with Ana Example")];
         assert_eq!(
             erased_said("", &one, &none, &word),
-            "Erased a person's details. Their name is still in the special program Story Hour with Ana Example. Rename it in Calendar."
+            "Erased a person's details. Their name is still in the special program Story Hour with Ana Example. Rename it in Calendar. Messages and history that mention it keep the old name."
         );
         let five = [
             place("room", "Ana Example Room"),
@@ -1619,7 +1672,7 @@ mod tests {
             erased_said("another teacher here had the same name", &five, &all, &word),
             "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name. \
              Their name is still in the classroom Ana Example Room, the classroom Ana Example Annex, the special program Ana Example Club and 2 more. \
-             Rename them in Classrooms and Calendar. Some of their details may still be in other text: a name they had before, \
+             Rename them in Classrooms and Calendar. Messages and history that mention them keep the old names. Some of their details may still be in other text: a name they had before, \
              their name in what a room, program or age group was called before, an email address or mobile another teacher also has, \
              requests from senders Kvell can't link to them and their mobile written another way."
         );
@@ -1631,7 +1684,7 @@ mod tests {
         assert_eq!(
             erased_said("", &[place("ageGroup", "Ana Example Tots")], &two, &word),
             "Erased a person's details. Their name is still in the age group Ana Example Tots. Rename it in Classrooms. \
-             Some of their details may still be in other text: an email address or mobile another teacher also has and their mobile written another way."
+             Messages and history that mention it keep the old name. Some of their details may still be in other text: an email address or mobile another teacher also has and their mobile written another way."
         );
     }
 

@@ -75,7 +75,7 @@ fn fields_of(step: &Value) -> Vec<(String, Value)> {
         .unwrap_or_default()
 }
 
-const TYPE_ERROR: &str = "Kvell's door was given a step that isn't one.";
+pub(crate) const TYPE_ERROR: &str = "Kvell's door was given a step that isn't one.";
 
 impl<H: Host> Door<H> {
     /// One change through the door, as KvellDoor.apply answers it; `by` is who it is from (CLOUD-3).

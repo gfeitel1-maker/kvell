@@ -317,7 +317,8 @@ public with sharing class KvellErase {
             List<String> screens = new List<String>();
             if (inRooms) screens.add(rooms.left(1).toUpperCase('en_US') + rooms.substring(1));
             if (inCalendar) screens.add('Calendar');
-            said.add('Their name is still in ' + listed(named) + '. Rename ' + (stillIn.size() == 1 ? 'it' : 'them') + ' in ' + listed(screens) + '.');
+            said.add('Their name is still in ' + listed(named) + '. Rename ' + (stillIn.size() == 1 ? 'it' : 'them') + ' in ' + listed(screens) + '. '
+                + (stillIn.size() == 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'));
         }
         List<String> phrases = new List<String>();
         for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(KEPT_WORDS.get(key));

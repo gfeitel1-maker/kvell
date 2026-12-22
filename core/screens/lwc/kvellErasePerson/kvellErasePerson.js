@@ -216,7 +216,7 @@ export function placesHolding(data, t) {
 /**
  * TEACH-669, HIST-34: the warning's line for the places whose name holds theirs, naming the places and the screens
  * exactly as the answer's "Their name is still in …" does (the center's words, three at most then "N more"), said
- * ahead: "Their name is in the room Ana Example Room, so it will stay there until you rename it in Rooms." Empty
+ * ahead: "Their name is in the room Ana Example Room, so it will stay there until you rename it in Rooms. Messages and history that mention it keep the old name." Empty
  * when there are none.
  * @param {Records} data
  * @param {Teacher} t
@@ -233,7 +233,7 @@ export function placesLine(data, t) {
     const screens = [];
     if (places.some((p) => p.kind !== 'program')) screens.push(rooms.charAt(0).toUpperCase() + rooms.slice(1));
     if (places.some((p) => p.kind === 'program')) screens.push('Calendar');
-    return `Their name is in ${listed(named)}, so it will stay there until you rename ${places.length === 1 ? 'it' : 'them'} in ${listed(screens)}.`;
+    return `Their name is in ${listed(named)}, so it will stay there until you rename ${places.length === 1 ? 'it' : 'them'} in ${listed(screens)}.${places.length === 1 ? ' Messages and history that mention it keep the old name.' : ' Messages and history that mention them keep the old names.'}`;
 }
 
 /** TEACH-669, HIST-34: the warning's one general line about what may remain. */

@@ -514,7 +514,7 @@ export function erasedSaid({ left, stillIn, kept }, word) {
         const screens = [];
         if (stillIn.some((p) => p.kind !== 'program')) screens.push(rooms.charAt(0).toUpperCase() + rooms.slice(1));
         if (stillIn.some((p) => p.kind === 'program')) screens.push('Calendar');
-        said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}.`);
+        said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}. ${stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
     const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => words);
     if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
@@ -1324,9 +1324,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const others = records.programDays.filter((d) => d.Program__c === programId && d.Id !== before.Id);
         const out = [];
         const sets = new Set();
+        const gone = erasedIds();
         for (const c of records.covers.filter((x) => x.Program__c === programId && x.Date__c >= first && x.Date__c <= last)) {
             const day = c.Date__c;
             if (!runsOn(before, day) || runsOn(still, day) || others.some((d) => runsOn(d, day))) continue;
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
             const [y, m, d] = day.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${label} on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1337,6 +1339,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         // ACT-75, ACT-79 (D163): a stand-in's piece taken off takes the rest of that stand-in's day with it.
         for (const c of records.covers.filter((x) => x.Stands_In_For__c && sets.has(`${x.Teacher__c}:${x.Stands_In_For__c}:${x.Date__c}`) && !takenOff.has(x.Id))) {
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
             const [y, m, d] = c.Date__c.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${nameOf('Kvell_Teacher__c', c.Stands_In_For__c)}'s place on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1385,6 +1388,23 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** True when `r` is a record that belongs to, or stands in for, someone erased. */
     const ofErased = (r, gone) => gone.has(r.Id) || gone.has(r.Teacher__c) || gone.has(r.Stands_In_For__c);
 
+    /** HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing in for them. */
+    const pastCoversErased = (programId) =>
+        `${nameOf('Kvell_Program__c', programId)} has past ${word('cover', 'cover')}s by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved.`;
+
+    /**
+     * HIST-35: the program whose day the change takes off on `c`'s date, when `c` is a program's cover and a step of
+     * `steps` removes or changes a day of that program that runs on that date; else null.
+     */
+    const dayTakenOffWith = (c, steps) => {
+        if (!c.Program__c) return null;
+        const days = steps.filter((st) => (st.op === 'delete' || st.op === 'update') && st.o === 'Kvell_Program_Day__c');
+        return days.some((st) => {
+            const d = records.programDays.find((x) => x.Id === st.id);
+            return d && d.Program__c === c.Program__c && runsOn(d, c.Date__c);
+        }) ? c.Program__c : null;
+    };
+
     /** DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused. */
     function forNobodyErased(named) {
         const gone = erasedIds();
@@ -1399,7 +1419,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         gather(named);
         for (const id of ids) {
             if (gone.has(id)) throw refused(NOT_FOR_ERASED);
-            for (const list of Object.values(LISTS)) if (records[list].some((r) => r.Id === id && ofErased(r, gone))) throw refused(NOT_FOR_ERASED);
+            for (const list of Object.values(LISTS)) {
+                const r = records[list].find((x) => x.Id === id && ofErased(x, gone));
+                if (!r) continue;
+                // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
+                const programId = list === 'covers' && Array.isArray(named) ? dayTakenOffWith(r, named) : null;
+                throw refused(programId ? pastCoversErased(programId) : NOT_FOR_ERASED);
+            }
         }
     }
 

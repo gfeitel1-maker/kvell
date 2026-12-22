@@ -128,7 +128,7 @@ export const SCREENS = [
         name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); await settle(); await settle();
         ${eraseWarning}
         const said = sr('c-kvell-erase-person').querySelector('[data-part=places]');
-        const want = 'Their name is in the room ' + who + ' Room, so it will stay there until you rename it in Rooms.';
+        const want = 'Their name is in the room ' + who + ' Room, so it will stay there until you rename it in Rooms. Messages and history that mention it keep the old name.';
         if (!said || said.textContent.trim() !== want) throw new Error('TEACH-669: the room holding their name is not said as ' + JSON.stringify(want) + ': ' + (said && said.textContent));
         blurAll();` },
     // TEACH-670: their name typed and the erasure sent: the card reads "Former teacher", one line under it saying so (which
