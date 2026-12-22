@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "id": "https://github.com/advisories/GHSA-wp8c-jm64-5g84",
+    "reason": "parse5 7.3.0 comes only from the test tools (@salesforce/sfdx-lwc-jest > jest-environment-jsdom > jsdom 20); nothing Kvell ships includes it (npm ls parse5 --omit=dev is empty, here and in cloudflare/). The fix is parse5 8.1.1, which jsdom 20 cannot take. The advisory is a slow parse of crafted HTML, and the tests parse only Kvell's own templates.",
+    "expires": "2027-01-22"
+  }
+]
