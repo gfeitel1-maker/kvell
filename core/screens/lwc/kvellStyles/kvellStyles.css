@@ -2006,8 +2006,9 @@ button.day-mark[aria-pressed='true']:hover {
     left: 0;
     z-index: var(--kv-layer-drag);
     pointer-events: none;
-    box-shadow: var(--kv-shadow-overlay);
-    cursor: grabbing;
+    /* !important: the shared rules load first, so a card's own state shadow (found, picked) would otherwise beat it. */
+    box-shadow: var(--kv-shadow-overlay) !important;
+    cursor: grabbing !important;
 }
 
 .kv-dragging {

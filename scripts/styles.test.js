@@ -574,7 +574,9 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     test('SHOW-781 D277 drag and drop kit: the copy that follows the pointer, the faded source and the layer are shared (kv-drag-ghost, kv-dragging, kv-drag-layer); no screen builds its own', () => {
         const sharedCss = strip(fs.readFileSync(SHARED, 'utf8'));
         const rule = (name) => [...sharedCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => new RegExp(`^\\s*\\.${name}\\s*$`).test(m[1])).map((m) => m[2]).join(' ');
-        expect(rule('kv-drag-ghost')).toMatch(/position: fixed;[^}]*z-index: var\(--kv-layer-drag\);[^}]*pointer-events: none;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
+        expect(rule('kv-drag-ghost')).toMatch(/position: fixed;[^}]*z-index: var\(--kv-layer-drag\);[^}]*pointer-events: none;[^}]*box-shadow: var\(--kv-shadow-overlay\) !important;/);
+        // The copy keeps the floating shadow whatever the card it was cloned from shows (a found or picked card has its own shadow, loaded later).
+        expect(rule('kv-drag-ghost')).toMatch(/cursor: grabbing !important;/);
         expect(rule('kv-dragging')).toMatch(/opacity: var\(--kv-faded\);/);
         expect(rule('kv-drag-layer')).toMatch(/display: contents;/);
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
