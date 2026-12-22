@@ -259,8 +259,8 @@
                         </select>
                         <span id={view.editor.fields.role.errorId} class="kv-error">{view.editor.fields.role.error}</span>
                     </label>
-                    <label lwc:if={view.editor.employeeNumberShown} class="kv-field">
-                        <span>Employee number (optional)</span>
+                    <label class="kv-field">
+                        <span>ID number</span>
                         <input class="kv-input" data-field="employeeNumber" value={view.editor.draft.employeeNumber} aria-invalid={view.editor.fields.employeeNumber.invalid}
                             aria-describedby={view.editor.fields.employeeNumber.describedBy} oninput={typeField} onchange={editField} />
                         <span id={view.editor.fields.employeeNumber.errorId} class="kv-error">{view.editor.fields.employeeNumber.error}</span>

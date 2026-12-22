@@ -28,7 +28,7 @@ function twoTeachers(teachers, more = {}) {
 }
 
 describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
-    test('3.1 (fixed by T3) two people with the same name: each row carries their employee number, and with none the export says so', () => {
+    test('3.1 (fixed by T3, T23) two people with the same name: each keeps their own row, told apart by their ID number', () => {
         const people = [
             { id: 't-a', name: 'Jordan Lee', role: 'lead', active: true, employeeNumber: '1042' },
             { id: 't-b', name: 'Jordan Lee', role: 'lead', active: true, end: '14:00', employeeNumber: '2210' }
@@ -36,8 +36,8 @@ describe('T1 baseline: the review\'s payroll findings, as they stand', () => {
         const [, totals] = hoursSheets(hoursFor(twoTeachers(people), WEEK), 'today');
         expect(totals.rows.filter((r) => r[0] === 'Jordan Lee').map((r) => r[1])).toEqual(['1042', '2210']);
         expect(totals.rows.flat()).not.toContain(expect.stringMatching(/^Two people are named/));
-        const unnumbered = hoursSheets(hoursFor(twoTeachers(people.map((p) => ({ ...p, employeeNumber: undefined }))), WEEK), 'today')[1];
-        expect(unnumbered.rows.flat()).toContain('Two people are named Jordan Lee: add an employee number on their teacher cards to tell them apart.');
+        // Every teacher has one (D235, D280), so there is no line about a shared name any more.
+        expect(totals.rows.flat().some((c) => /people are named/.test(String(c)))).toBe(false);
     });
 
     test('3.2 (fixed by T2) 7 h 05 m on three days: each day 7:05 exactly, and the days add to the total', () => {
