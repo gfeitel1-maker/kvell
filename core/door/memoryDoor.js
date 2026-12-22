@@ -231,6 +231,14 @@ export function salesforceRefuses(o, r) {
     }
     return null;
 }
+/** DATA-63 to DATA-66 (D235, D280): a teacher's ID number is `Employee_Number__c`; each location keeps the last one Kvell made. */
+const NUMBER = 'Employee_Number__c';
+const LAST = 'Last_Id_Number__c';
+export const NEEDS_A_NUMBER = 'Every teacher needs an ID number.';
+/** An ID number as text, spaces at either end left out: a number given as a JSON number reads as its digits. */
+const numberText = (v) => (v === null || v === undefined ? '' : String(v).trim());
+/** DATA-65: ID numbers are the same when they are the same text ignoring letter case ("007" is not "7"). */
+const sameNumber = (a, b) => numberText(a).toLowerCase() === numberText(b).toLowerCase();
 const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.'; // ACT-7, D170: as KvellAnswers.REMOVED_SINCE
 const changed = (message) => new Answer('changed', message);
 
@@ -282,6 +290,21 @@ export function runsOn(d, day) {
  */
 export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
+    // DATA-66: teachers with no ID number are numbered as the keeper opens what it kept, oldest first (the order
+    // kept), each the next number after the center's last, the last kept on the first location.
+    {
+        let last = Math.max(0, ...records.centers.map((c) => numberIn(c[LAST]) ?? 0));
+        const waiting = records.teachers.filter((t) => !numberText(t[NUMBER]));
+        if (waiting.length) {
+            const taken = new Set(records.teachers.map((t) => numberText(t[NUMBER]).toLowerCase()));
+            for (const t of waiting) {
+                do last += 1; while (taken.has(String(last)));
+                taken.add(String(last));
+                records.teachers[records.teachers.indexOf(t)] = { ...t, [NUMBER]: String(last) };
+            }
+            if (records.centers.length && last > (numberIn(records.centers[0][LAST]) ?? 0)) records.centers[0] = { ...records.centers[0], [LAST]: last };
+        }
+    }
     // Whole seconds, as Salesforce keeps its times, whatever `start` is given: a read's `seen` is taken in
     // whole seconds, so a record stamped part way through a second would look newer than the read that
     // followed its own save, and the admin's next change be refused over their own (D93, TEACH-4).
@@ -304,6 +327,39 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const now = () => new Date(time).toISOString();
     const listOf = (o) => records[LISTS[o]];
     const find = (o, id) => listOf(o).find((r) => r.Id === id);
+    // ---------- ID numbers (DATA-64, DATA-65) ----------
+    let madeLast = 0; // the highest number this change made, kept as its location's last when the change ends
+    const lastMade = () => Math.max(madeLast, ...records.centers.map((c) => numberIn(c[LAST]) ?? 0));
+    /** The teacher (other than `except`) of the center, at any location, active or not, holding `number`. */
+    const holderOf = (number, except) => records.teachers.find((t) => t.Id !== except && numberText(t[NUMBER]) !== '' && sameNumber(t[NUMBER], number));
+    /** DATA-64: the next plain whole number after the last made, skipping any a teacher holds. */
+    function nextNumber() {
+        let n = lastMade() + 1;
+        while (holderOf(String(n), null)) n += 1;
+        madeLast = n;
+        return String(n);
+    }
+    /** DATA-65: refused when another teacher holds `number`, naming them unless their location can't be opened by this admin. */
+    function notHeld(number, except) {
+        const other = holderOf(number, except);
+        if (!other) return;
+        const c = records.centers.find((x) => x.Id === other.Center__c);
+        const who = !c || opens(actor, c) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
+        throw refused(`${who} already has ID number ${numberText(other[NUMBER])}.`);
+    }
+    /** A teacher's number set to `value` (a record `id` already holding `current`): checked, and as it is kept. */
+    function numberSet(value, id, current) {
+        const v = numberText(value);
+        if (v === '') throw refused(NEEDS_A_NUMBER);
+        if (!sameNumber(v, current)) notHeld(v, id);
+        return v;
+    }
+    /** DATA-64: the center's last, kept on the location the change is at once its steps are done. */
+    function keepLast() {
+        const c = find('Kvell_Center__c', here);
+        if (madeLast > (numberIn(c?.[LAST]) ?? 0)) write('Kvell_Center__c', here, { [LAST]: madeLast });
+        madeLast = 0;
+    }
     // R45: a teacher's center, in the rules' words, for the weeks of its cycle.
     const centerOf = (teacherId) => ruleCenter(find('Kvell_Center__c', find('Kvell_Teacher__c', teacherId)?.Center__c) ?? find('Kvell_Center__c', here));
     const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
@@ -549,6 +605,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const steps = Array.isArray(change.steps) ? change.steps : [];
         if (!steps.length) throw refused('There was nothing to save.');
         here = null;
+        madeLast = 0;
         // A change that begins by adding a location happens at the new one (create).
         if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
         else mayBegin(change.location);
@@ -581,6 +638,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (typeof step.from === 'string') for (const t of touched.slice(already)) t.from = step.from;
         }
         stay(touched); // what the steps took with them, too
+        keepLast();
         const entryId = log(label, change.area, change.action, change.group, touched, null, change.from);
         return { ok: true, entryId, ids: made };
     }
@@ -747,6 +805,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
         if (o === 'Kvell_Center__c') Object.assign(fields, { Only_People_Chosen__c: records.centers.length > 0, OwnerId: actor });
         if (ownsField(o)) fields.Center__c = here;
+        if (o === 'Kvell_Teacher__c') {
+            // DATA-64, DATA-65: none given is the next number; one given is checked and kept without its outer spaces.
+            const given = numberText(fields[NUMBER]);
+            if (given) notHeld(given, null);
+            fields[NUMBER] = given || nextNumber();
+        }
         // The first of several: what was there before belonged to the only one there was.
         if (o === 'Kvell_Center__c' && records.centers.length === 1) {
             for (const list of OWN) records[list] = records[list].map((r) => ({ Center__c: records.centers[0].Id, ...r }));
@@ -784,6 +848,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return given.map(({ ref, name, fields }) => {
             // As KvellDoor.fill: never the record's Id or location from the file; Salesforce gives the Id.
             const own = Object.fromEntries(Object.entries(fields ?? {}).filter(([field]) => field !== 'Id' && field !== 'Center__c'));
+            // FILE-21: a teacher's number the file holds is kept unless a teacher already holds it; with none, or held, one is made.
+            if (o === 'Kvell_Teacher__c') own[NUMBER] = numberText(own[NUMBER]) && !holderOf(numberText(own[NUMBER]), null) ? numberText(own[NUMBER]) : nextNumber();
             const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
@@ -803,6 +869,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             notWhoOpens(o, field);
             before[field] = current[field] ?? null;
             after[field] = resolve(value, made);
+            if (o === 'Kvell_Teacher__c' && field === NUMBER) after[field] = numberSet(after[field], step.id, current[field]);
         }
         write(o, step.id, after);
         return entry(o, step.id, 'update', label, before, after);
@@ -986,6 +1053,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                         notWhoOpens(r.o, field, 'Nothing was undone.');
                         now[field] = current[field] ?? null;
                         back[field] = remapped(r.before[field]);
+                        if (r.o === 'Kvell_Teacher__c' && field === NUMBER) back[field] = numberSet(back[field], r.id, current[field]);
                     }
                     write(r.o, r.id, back);
                     touched.push(entry(r.o, r.id, 'update', r.name, now, r.before));

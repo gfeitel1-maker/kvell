@@ -142,6 +142,7 @@ impl<H: Host> Door<H> {
         }
         self.here = Value::Null;
         self.field_fault = None;
+        self.made_last = 0.0;
         if steps[0].is_nullish() {
             return Err(Stop::Fault(TYPE_ERROR.into()));
         }
@@ -205,6 +206,7 @@ impl<H: Host> Door<H> {
         }
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
+        self.keep_last()?; // DATA-64: the last ID number made, kept on the location
         self.field_refused()?; // DATA-47, once nothing else refuses the change
         let entry_id = self.log(
             label,
@@ -407,6 +409,24 @@ impl<H: Host> Door<H> {
         if self.owns_field(list) {
             fields.set("Center__c", self.here.clone());
         }
+        if o == "Kvell_Teacher__c" {
+            // DATA-64, DATA-65: none given is the next number; one given is checked and kept without its outer spaces.
+            let given = crate::numbers::number_text(
+                &fields
+                    .get(crate::numbers::NUMBER)
+                    .cloned()
+                    .unwrap_or(Value::Undefined),
+            );
+            if !given.is_empty() {
+                self.not_held(&given, &Value::Undefined)?;
+            }
+            let kept = if given.is_empty() {
+                self.next_number()
+            } else {
+                given
+            };
+            fields.set(crate::numbers::NUMBER, text(&kept));
+        }
         // The first of several: what was there before belonged to the only one there was.
         if o == "Kvell_Center__c" && centers == 1 {
             let first = self.centers()[0].get("Id");
@@ -468,7 +488,11 @@ impl<H: Host> Door<H> {
             self.not_who_opens(o, &field, NOTHING)?;
             before.set(&field, current.get(&field).or_else(Value::Null));
             let value = Self::resolve(&value, made)?;
-            after.set(&field, self.checked(o, &field, &value));
+            let mut value = self.checked(o, &field, &value);
+            if o == "Kvell_Teacher__c" && field == crate::numbers::NUMBER {
+                value = self.number_set(&value, &id, &current.get(&field))?;
+            }
+            after.set(&field, value);
         }
         self.write(list, &id, &after)?;
         Ok(entry(o, id, "update", label, obj(before), obj(after)))

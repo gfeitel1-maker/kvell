@@ -519,3 +519,30 @@ describe('ACCESS-3 D232 the in-memory door never removes a teacher or a room, as
         expect([door.records.teachers.length, door.records.rooms.length, door.history.length]).toEqual([5, 4, 3]);
     });
 });
+
+describe('DATA-65 DATA-66 the in-memory door, ID numbers beyond the table', () => {
+    const teacher = (id, name, number, center) => ({ Id: id, Name: name, Role__c: 'Lead', Active__c: true, Center__c: center, ...(number === undefined ? {} : { Employee_Number__c: number }) });
+    const centers = [{ Id: 'c1', Name: 'Birch', Time_Zone__c: 'UTC', Only_People_Chosen__c: false }, { Id: 'c2', Name: 'Maple', Time_Zone__c: 'UTC', Only_People_Chosen__c: true, OwnerId: 'u2' }];
+    const set = (door, id, number, by = 'u1') => door.apply({ seen: door.now(), label: 'Changed', location: 'c1', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, name: 'x', fields: { Employee_Number__c: number } }] }, { by });
+
+    test('DATA-65 a number held at a location the admin can\'t open is refused without naming the teacher', () => {
+        const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', '1', 'c1'), teacher('b', 'Lee Example', '2', 'c2')] }, { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: [] });
+        expect(set(door, 'a', '2')).toMatchObject({ ok: false, message: 'Another teacher already has ID number 2.' });
+    });
+
+    test('DATA-66 teachers with no number are numbered, oldest first, as the keeper opens, and the last is kept on the first location', () => {
+        const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', undefined, 'c1'), teacher('b', 'Lee Example', '1', 'c2'), teacher('c', 'Cara Float', '', 'c2'), teacher('d', 'Pat Test', 'x', 'c1')] }, { me: 'u1', overseers: ['u1'] });
+        expect(door.records.teachers.map((t) => t.Employee_Number__c)).toEqual(['2', '1', '3', 'x']);
+        expect(door.records.centers[0].Last_Id_Number__c).toBe(3);
+        // Opened again from what was kept, nothing more is numbered.
+        const again = memoryDoor(clone(door.records), { me: 'u1', overseers: ['u1'] });
+        expect(again.records.teachers).toEqual(door.records.teachers);
+    });
+
+    test('DATA-64 a number is a number made again by nobody: two doors answering one after another never repeat', () => {
+        const door = memoryDoor({ centers: [clone(centers[0])], teachers: [] }, { me: 'u1', overseers: ['u1'] });
+        const add = () => door.apply({ seen: door.now(), label: 'Added', steps: [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', name: 'Pat', fields: { Name: 'Pat', Role__c: 'Lead' } }] });
+        const made = [add(), add(), add()].map((a) => door.records.teachers.find((t) => t.Id === a.ids.t).Employee_Number__c);
+        expect(made).toEqual(['1', '2', '3']);
+    });
+});

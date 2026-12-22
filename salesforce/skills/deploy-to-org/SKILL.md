@@ -35,6 +35,15 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    `sf project deploy report` at most every 5 minutes): Apex can't be run
    locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
    a few test classes no longer covers them all.
+3a. **Number the teachers already there (D235, D280, DATA-66).** After a deploy that brings the ID number to an
+   org that already has teachers, run once, as a user who can see Kvell's records (the org's administrator):
+   `sf apex run --target-org kvell --file <a file holding the one line KvellIdNumbers.numberWaiting();>`.
+   It gives every teacher with no ID number one, oldest first, plain whole numbers from 1 that skip any number a
+   teacher already holds, at every location, and says nothing else; running it again does nothing. It is not
+   needed in a new org. If it is skipped, the first change anyone saves does the same before it is made, but the
+   hours screens show no number until then. Check with
+   `sf data query --target-org kvell --query "SELECT COUNT() FROM Kvell_Teacher__c WHERE Employee_Number__c = null"`,
+   which should say 0.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way

@@ -104,7 +104,7 @@ fn minutes(v: &Value) -> Option<u32> {
 }
 
 /// A number Salesforce would hold: a number, or text of one (a blank, a yes or no, or other text is none).
-fn number_in(v: &Value) -> Option<f64> {
+pub(crate) fn number_in(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => Some(*n),
         Value::String(s) => {

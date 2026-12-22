@@ -98,7 +98,11 @@ fn remove_gone(records: &mut Object, gone: &Value) -> Vec<Value> {
 /// The case's `set`: fields of the table's records changed before the case, list by list and id by id
 /// (a null takes the field away).
 fn set_fields(records: &mut Object, set: &Value) {
-    for (name, by_id) in set.as_object().map(|o| o.entries().collect::<Vec<_>>()).unwrap_or_default() {
+    for (name, by_id) in set
+        .as_object()
+        .map(|o| o.entries().collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
         let rows: Vec<Value> = records
             .get(name)
             .and_then(Value::as_array)
@@ -310,7 +314,10 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
             // A record an earlier change or this one made (`$made.<ref>`) is named by its ref.
             let id = &*named.strip_prefix("$made.").map_or_else(
                 || named.to_string(),
-                |r| refs.get(r).map_or_else(|| named.to_string(), Value::to_text),
+                |r| {
+                    refs.get(r)
+                        .map_or_else(|| named.to_string(), Value::to_text)
+                },
             );
             let fine = if id == "$only" {
                 rows.len() == 1 && matches(&rows[0], fields)

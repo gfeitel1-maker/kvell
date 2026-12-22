@@ -814,4 +814,32 @@ describe('Salesforce files', () => {
         // Its address is an org setting made in Setup (salesforce/skills/deploy-to-org), never shipped.
         expect(service.getElementsByTagName('emailServicesAddresses')).toHaveLength(0);
     });
+
+    test('DATA-63 DATA-64 DATA-66 D235 D280 the ID number is the old employee number field under its new label, each location keeps the last number made, and one class without sharing makes and checks them', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
+        expect(['type', 'length', 'label', 'required'].map((k) => text(field('Kvell_Teacher__c', 'Employee_Number__c'), k))).toEqual(['Text', '40', 'ID Number', 'false']);
+        expect(['type', 'precision', 'scale', 'required'].map((k) => text(field('Kvell_Center__c', 'Last_Id_Number__c'), k))).toEqual(['Number', '18', '0', 'false']);
+        for (const f of ['Kvell_Teacher__c.Employee_Number__c', 'Kvell_Center__c.Last_Id_Number__c']) {
+            const perms = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === f);
+            expect([f, ...['readable', 'editable'].map((k) => text(perms, k))]).toEqual([f, 'true', 'true']);
+        }
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        expect(apex('KvellController')).toMatch(/Last_Id_Number__c,\s+Notice_Needed__c[^;]*FROM Kvell_Center__c/);
+        expect(apex('KvellFile')).toMatch(/'Kvell_Center__c', '[^']*Last_Id_Number__c/);
+        const numbers = apex('KvellIdNumbers');
+        expect(numbers).toMatch(/public with sharing class KvellIdNumbers/);
+        expect(numbers.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
+        // Every location is locked before numbers are read, so two changes at once can't make one twice.
+        expect(numbers).toMatch(/SELECT Id, Last_Id_Number__c FROM Kvell_Center__c WITH SYSTEM_MODE FOR UPDATE/);
+        const [outside, inside] = numbers.split('without sharing class Everywhere');
+        expect(outside).not.toMatch(/\bSELECT\b[^\n]*\bFROM\b|\b(insert|update|upsert|delete|merge)\b\s+as/);
+        expect(inside.match(/\bupdate as system\b/g)).toHaveLength(2);
+        // The door asks it to number whatever a teacher's step, a Kvell file or an Undo needs, and saves the last once at the end.
+        const door = apex('KvellDoor');
+        expect(door.match(/KvellIdNumbers\.numberLegacy\(\)/g)).toHaveLength(2);
+        expect(door.match(/KvellIdNumbers\.flush\(here\)/g)).toHaveLength(2);
+        expect(door).not.toMatch(/Last_Id_Number__c\s*=/);
+        // The deploy step numbers existing centers.
+        expect(fs.readFileSync(path.join(__dirname, 'skills', 'deploy-to-org', 'SKILL.md'), 'utf8')).toContain('KvellIdNumbers.numberWaiting()');
+    });
 });

@@ -37,6 +37,7 @@
             "Form_Words__c": {"type": "text", "length": 255},
             "Hours_For_Payroll__c": {"type": "yesNo"},
             "Kvell_Email__c": {"type": "text", "length": 255},
+            "Last_Id_Number__c": {"type": "number", "digits": 18, "decimals": 0},
             "Note_Room_Out__c": {"type": "yesNo"},
             "Notice_Needed__c": {"type": "number", "digits": 4, "decimals": 0},
             "Only_People_Chosen__c": {"type": "yesNo"},

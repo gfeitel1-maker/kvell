@@ -916,7 +916,7 @@
         {
             "name": "DATA-64 the numbers are one series for the whole center: the next after the highest any location holds",
             "also": true,
-            "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
+            "change": { "location": "c1", "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
             "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "5" } }, "centers": { "c1": { "Last_Id_Number__c": 5 }, "c2": { "Last_Id_Number__c": 4 } } }
         },
@@ -964,7 +964,7 @@
         {
             "name": "DATA-65 a number a teacher at another location holds is refused too",
             "also": true,
-            "change": { "label": "Changed Lee Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example", "fields": { "Employee_Number__c": "4" } }] },
+            "change": { "location": "c1", "label": "Changed Lee Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example", "fields": { "Employee_Number__c": "4" } }] },
             "answer": { "ok": false, "kind": "refused", "message": "Ana Example already has ID number 4." },
             "fields": { "teachers": { "t3": { "Employee_Number__c": "3" } } }
         },

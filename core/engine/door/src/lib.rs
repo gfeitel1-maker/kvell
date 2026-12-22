@@ -23,6 +23,7 @@ mod file;
 mod form;
 mod history;
 mod kept;
+mod numbers;
 mod place;
 mod send;
 mod stand_in_undo;
@@ -114,6 +115,8 @@ pub struct Door<H: Host> {
     here: Value,
     /// The first field the change under way gives a value its field doesn't hold (DATA-47).
     field_fault: Option<String>,
+    /// The highest ID number the change under way has made (DATA-64), kept as its location's last when it ends.
+    made_last: f64,
     /// The records as the JavaScript last read them, for `records_since`.
     given: Option<Lists>,
 }
@@ -170,6 +173,7 @@ impl<H: Host> Door<H> {
             actor: Value::Null,
             here: Value::Null,
             field_fault: None,
+            made_last: 0.0,
             given: None,
         };
         // A reader holding the state the door was opened with holds what `state()` would give, when that
@@ -193,6 +197,8 @@ impl<H: Host> Door<H> {
             door.kept.chosen.track();
             door.kept.removed.track();
         }
+        // DATA-66: teachers with no ID number are numbered as the door opens what it kept.
+        door.number_waiting();
         // What a reader holding the records the door was opened with holds (`records_since`).
         door.given = Some(door.kept.records.given(records));
         door.add_history(&list(history));

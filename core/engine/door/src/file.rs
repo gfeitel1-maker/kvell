@@ -63,6 +63,22 @@ impl<H: Host> Door<H> {
                     }
                 }
             }
+            if o == "Kvell_Teacher__c" {
+                // FILE-21: a number the file holds is kept unless a teacher already holds it; with none, or held, one is made.
+                let given = crate::numbers::number_text(
+                    &fields
+                        .get(crate::numbers::NUMBER)
+                        .cloned()
+                        .unwrap_or(Value::Undefined),
+                );
+                let kept = if !given.is_empty() && self.not_held(&given, &Value::Undefined).is_ok()
+                {
+                    given
+                } else {
+                    self.next_number()
+                };
+                fields.set(crate::numbers::NUMBER, text(&kept));
+            }
             if self.owns_field(l) {
                 fields.set("Center__c", here.clone());
             }
