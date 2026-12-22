@@ -91,6 +91,7 @@ fn a_number_sent_as_text_is_read_as_apex_reads_it() {
 // DATA-47
 #[test]
 fn a_time_is_taken_as_kvell_door_wall_clock_takes_it() {
+    // A request's times, which no rule of Salesforce's holds to 5-minute marks or an order (DATA-62).
     for (sent, fine) in [
         ("09:30", true),
         ("23:59", true),
@@ -108,7 +109,7 @@ fn a_time_is_taken_as_kvell_door_wall_clock_takes_it() {
         let answer = apply(
             &mut door(),
             &format!(
-                r#"{{"op":"update","o":"Kvell_Program__c","id":"p1","fields":{{"Start_Time__c":"{sent}"}}}}"#
+                r#"{{"op":"create","o":"Kvell_Request__c","fields":{{"Start_Time__c":"{sent}"}}}}"#
             ),
         );
         assert_eq!(answer.get("ok").truthy(), fine, "{sent}: {answer:?}");
@@ -119,13 +120,17 @@ fn a_time_is_taken_as_kvell_door_wall_clock_takes_it() {
 #[test]
 fn a_link_to_a_removed_record_is_refused() {
     let mut d = door();
-    let gone = apply(&mut d, r#"{"op":"delete","o":"Kvell_Room__c","id":"r2"}"#);
+    // An age group: a room is never removed (ACCESS-3).
+    let gone = apply(
+        &mut d,
+        r#"{"op":"delete","o":"Kvell_Age_Group__c","id":"g2"}"#,
+    );
     assert!(gone.get("ok").truthy(), "{gone:?}");
-    // A room is no teacher, and removed: refused, never kept. HIST-21 refuses it first, in memoryDoor's
+    // An age group is no teacher, and removed: refused, never kept. HIST-21 refuses it first, in memoryDoor's
     // words, as it does any change naming a removed record; the field check would refuse it too.
     let wrong = apply(
         &mut d,
-        r#"{"op":"create","o":"Kvell_Absence__c","fields":{"Teacher__c":"r2","Date__c":"2026-12-08"}}"#,
+        r#"{"op":"create","o":"Kvell_Absence__c","fields":{"Teacher__c":"g2","Date__c":"2026-12-08"}}"#,
     );
     assert!(!wrong.get("ok").truthy(), "{wrong:?}");
     assert_eq!(
@@ -135,10 +140,10 @@ fn a_link_to_a_removed_record_is_refused() {
             .map_or(0, <[Value]>::len),
         0
     );
-    // A removed room where a room goes: HIST-21's words, as memoryDoor's.
+    // A removed age group where an age group goes: HIST-21's words, as memoryDoor's.
     let removed = apply(
         &mut d,
-        r#"{"op":"create","o":"Kvell_Override__c","fields":{"Room__c":"r2","Date__c":"2026-12-08"}}"#,
+        r#"{"op":"update","o":"Kvell_Program__c","id":"p3","fields":{"Age_Group__c":"g2"}}"#,
     );
     assert!(!removed.get("ok").truthy());
     assert!(

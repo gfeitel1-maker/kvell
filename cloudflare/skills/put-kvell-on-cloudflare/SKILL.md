@@ -78,7 +78,7 @@ Access works; that is the center's to decide (above).
 10. **Sign the local tool out.** `npx wrangler logout`, so the builder's computer keeps no way into
     the center's account.
 11. **Hand over:** the address, the commit, who Access lets in and where to change it (step 6's
-    screen), who oversees (step 7), how to back up (Setup, "Back up or move"), and what
+    screen), who oversees (step 7), how to back up (Setup, History, "Back up or move"), and what
     [this part's sheet](../README.md) says doesn't work here yet.
 
 ## The teacher form (only when the center asks for it)
@@ -145,6 +145,8 @@ dashboard: **Security rules**, **Create rule**, **Rate limiting rules**. **Rule 
 characteristics**: IP. **When rate exceeds**: 5 requests per 10 seconds (the free plan counts over
 10 seconds only). **Then take action**: **Block**, **Duration** 10 seconds. Then **Deploy**. The free
 plan allows one such rule. Kvell's own limits hold without it.
+
+For the form key and overseers step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
 keeps too: download a Kvell file first. Turning Access off is on step 6's screen.

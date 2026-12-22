@@ -4,7 +4,8 @@
  * is new or different, in one transaction, before it answers (DESK-2), so the file is always a whole
  * save, never half of one.
  *
- * openStore(file) -> { read(), write(door), close() }
+ * openStore(file) -> { read(), write(door), note(problem), close() }: `note` keeps a problem for support under
+ * its code (HIST-10, D233), in the same file.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { keptIn } from '../core/door/kept.js';
@@ -32,5 +33,5 @@ export function openStore(file) {
             db.exec('PRAGMA wal_checkpoint(PASSIVE)'); // into kvell.db itself, not only its journal
         }
     });
-    return { read: kept.read, write: kept.write, close: () => db.close() };
+    return { read: kept.read, write: kept.write, note: kept.note, close: () => db.close() };
 }

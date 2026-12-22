@@ -53,6 +53,7 @@ public with sharing class KvellDoor {
         if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', KvellAnswers.NO_ACCESS);
         here = null;
         atHome.clear();
+        KvellIdNumbers.reset(); // what an earlier change read of the ID numbers is not this one's (DATA-64)
         Savepoint sp = Database.setSavepoint();
         try {
             KvellAnswers.at(null);
@@ -101,6 +102,9 @@ public with sharing class KvellDoor {
             Boolean gone = removeLocation(first, steps.size(), seen);
             return new Map<String, Object>{ 'ids' => new Map<String, Object>(), 'more' => !gone }; // its history went with it
         }
+        // DATA-64: a change that makes, types or numbers a teacher's number locks the center's one series record first, before its first step.
+        if (touchesNumbers(steps)) numbersLocked();
+        numberLegacy(); // DATA-66: teachers with no ID number are numbered before anything else is saved
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
         // Steps of one kind next to each other go together (Salesforce's limits on one save, HIST-2).
@@ -150,6 +154,7 @@ public with sharing class KvellDoor {
         }
         touched.addAll(doTogether(together, seen, made));
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
+        KvellIdNumbers.flush(); // DATA-64: the last number made, kept in the series' record, never on a location
         Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null,
             change.get('from') instanceof String ? (String) change.get('from') : null);
         Map<String, Object> ids = new Map<String, Object>();
@@ -769,6 +774,8 @@ public with sharing class KvellDoor {
             record.put('Center__c', here);
             after.put('Center__c', here);
         }
+        if (o == 'Kvell_Teacher__c') numbered(record, after);
+        if (o == 'Kvell_Center__c') fileLast(step);
         insert as user record;
         if (o == 'Kvell_Center__c') {
             here = record.Id;
@@ -776,6 +783,138 @@ public with sharing class KvellDoor {
         }
         if (step.get('ref') != null) made.put((String) step.get('ref'), record.Id);
         return entry(o, record.Id, 'create', name(step, o), null, after);
+    }
+
+    // ---------- ID numbers (DATA-63 to DATA-66, FILE-21) ----------
+
+    private static final String NEEDS_ONE = 'Every teacher needs an ID number.';
+    private static final String NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
+    private static final String BUSY = 'Someone is adding or numbering teachers right now, so nothing was saved. Please try again in a moment.';
+
+    /** DATA-64: whether a step makes, types or numbers a teacher's number, or brings a file's last one in. */
+    private static Boolean touchesNumbers(List<Object> steps) {
+        for (Object raw : steps) {
+            if (!(raw instanceof Map<String, Object>)) continue;
+            Map<String, Object> step = (Map<String, Object>) raw;
+            Object op = step.get('op');
+            Object o = step.get('o');
+            if ((op == 'create' || op == 'fill') && o == 'Kvell_Teacher__c') return true;
+            if (op == 'create' && o == 'Kvell_Center__c' && step.containsKey('idLast')) return true;
+            if (op == 'update' && o == 'Kvell_Teacher__c' && step.get('fields') instanceof Map<String, Object> && ((Map<String, Object>) step.get('fields')).containsKey('Employee_Number__c')) return true;
+        }
+        return false;
+    }
+
+    /** The series' record locked and the numbers read; when Salesforce stops waiting for it, said in plain words. */
+    private static void numbersLocked() {
+        try {
+            KvellIdNumbers.load();
+        } catch (KvellIdNumbers.BusyException e) {
+            throw new RefusalException(BUSY);
+        }
+    }
+
+    /** DATA-66: teachers with no number are numbered (the series' record locked first, only when there are some). */
+    private static void numberLegacy() {
+        try {
+            KvellIdNumbers.numberLegacy();
+        } catch (KvellIdNumbers.BusyException e) {
+            throw new RefusalException(BUSY);
+        }
+    }
+
+    /** DATA-64: the next number, or the words that there is no room for another. */
+    private static String madeNumber(Set<String> reserved) {
+        String idNumber = KvellIdNumbers.make(reserved);
+        if (idNumber == null) throw new RefusalException(NO_MORE);
+        return idNumber;
+    }
+
+    /** FILE-21: a file's last number (a step's `idLast`) raises the center's last; one that isn't a whole number of at most 15 digits refuses the change. */
+    private static void fileLast(Map<String, Object> step) {
+        if (!step.containsKey('idLast')) return;
+        Object v = step.get('idLast');
+        if (!(v instanceof Integer || v instanceof Long || v instanceof Decimal || v instanceof Double)) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+        Decimal n = Decimal.valueOf(String.valueOf(v));
+        if (n < 0 || n > KvellIdNumbers.MOST || n != n.setScale(0)) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+        numbersLocked();
+        KvellIdNumbers.raise(n);
+    }
+
+    /** DATA-65: "Jordan Lee already has ID number 12.", the name left out ("Another teacher") when the holder is at a location this admin can't open (ACCESS-42). */
+    private static String alreadyHas(KvellIdNumbers.Holder h) {
+        String who = h.name;
+        if (h.teacherId != null) {
+            List<Kvell_Teacher__c> seen = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :h.teacherId WITH USER_MODE];
+            who = seen.isEmpty() ? 'Another teacher' : (String.isBlank(seen[0].Name) ? '(no name)' : seen[0].Name.trim());
+        }
+        return who + ' already has ID number ' + h.held + '.';
+    }
+
+    /**
+     * DATA-64, DATA-65: a teacher about to be made keeps the number it has, trimmed, or is given the next one
+     * when it has none; one that another teacher holds is refused. (A Kvell file's teachers are numbered together, `fillNumbers`.)
+     */
+    private static void numbered(SObject record, Map<String, Object> after) {
+        numbersLocked();
+        String idNumber = KvellIdNumbers.tidy(record.get('Employee_Number__c'));
+        String name = KvellIdNumbers.tidy(record.get('Name'));
+        if (idNumber != null) {
+            KvellIdNumbers.Holder held = KvellIdNumbers.holder(null, idNumber);
+            if (held != null) throw new RefusalException(alreadyHas(held));
+        }
+        if (idNumber == null) idNumber = madeNumber(null);
+        KvellIdNumbers.hold(null, name == null ? '(no name)' : name, idNumber);
+        record.put('Employee_Number__c', idNumber);
+        if (after != null) after.put('Employee_Number__c', idNumber);
+    }
+
+    /**
+     * FILE-21: the numbers of the teachers a Kvell file brings, in the file's order. A number the file holds is kept
+     * unless a teacher (or an earlier row of the file) holds it. Those kept are held first, then the rest (none given, or held)
+     * are given the next numbers, so a number typed in the file is never displaced by one made for another (DATA-66).
+     */
+    private static List<String> fillNumbers(List<Object> given) {
+        numbersLocked();
+        Set<String> kept = new Set<String>();
+        List<String> typedNumbers = new List<String>();
+        for (Object raw : given) {
+            Map<String, Object> r = (Map<String, Object>) raw;
+            Map<String, Object> fields = r.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) r.get('fields') : new Map<String, Object>();
+            String typed = KvellIdNumbers.tidy(fields.get('Employee_Number__c'));
+            if (typed == null || KvellIdNumbers.holder(null, typed) != null || kept.contains(typed.toLowerCase())) {
+                typedNumbers.add(null);
+            } else {
+                kept.add(typed.toLowerCase());
+                typedNumbers.add(typed);
+            }
+        }
+        List<String> numbers = new List<String>();
+        for (Integer i = 0; i < given.size(); i++) {
+            String idNumber = typedNumbers[i] == null ? madeNumber(kept) : typedNumbers[i];
+            Map<String, Object> r = (Map<String, Object>) given[i];
+            KvellIdNumbers.hold(null, name(r, 'Kvell_Teacher__c'), idNumber);
+            numbers.add(idNumber);
+        }
+        return numbers;
+    }
+
+    /**
+     * DATA-65: the number a change sets on a teacher, trimmed: never empty (an Undo that would put an empty one back is refused too),
+     * and never one another teacher holds; the teacher's own, as it is now, is never refused.
+     */
+    private static Object renumbered(Id teacherId, SObject current, Object given, String name) {
+        String idNumber = KvellIdNumbers.tidy(given);
+        if (idNumber == null) throw new RefusalException(NEEDS_ONE);
+        numbersLocked();
+        String now = KvellIdNumbers.tidy(current.get('Employee_Number__c'));
+        if (now == null || !KvellIdNumbers.same(now, idNumber)) {
+            KvellIdNumbers.Holder held = KvellIdNumbers.holder(teacherId, idNumber);
+            if (held != null) throw new RefusalException(alreadyHas(held));
+        }
+        KvellIdNumbers.release(teacherId);
+        KvellIdNumbers.hold(teacherId, name, idNumber);
+        return idNumber;
     }
 
     // ---------- many of one kind at once ----------
@@ -870,6 +1009,7 @@ public with sharing class KvellDoor {
                 record.put('Center__c', here);
                 after.put('Center__c', here);
             }
+            if (o == 'Kvell_Teacher__c') numbered(record, after); // in the order of the steps (DATA-64)
             rows.add(record);
             afters.add(after);
         }
@@ -918,7 +1058,9 @@ public with sharing class KvellDoor {
             Map<String, Object> after = new Map<String, Object>();
             for (String field : namesOf[i]) {
                 before.put(field, plain(now.get(field)));
-                record.put(field, typed(known.get(field), resolve(given.get(field), made)));
+                Object value = resolve(given.get(field), made);
+                if (o == 'Kvell_Teacher__c' && field == 'Employee_Number__c') value = renumbered(ids[i], now, value, name(step, o));
+                record.put(field, typed(known.get(field), value));
                 after.put(field, plain(record.get(field)));
             }
             if (!namesOf[i].isEmpty()) changed.add(record);
@@ -1053,8 +1195,9 @@ public with sharing class KvellDoor {
         Schema.SObjectType kind = Schema.getGlobalDescribe().get(o);
         Boolean owns = KvellLocations.ownsField(o);
         List<SObject> rows = new List<SObject>();
-        for (Object raw : given) {
-            Map<String, Object> r = (Map<String, Object>) raw;
+        List<String> numbers = o == 'Kvell_Teacher__c' ? fillNumbers(given) : null; // FILE-21
+        for (Integer at = 0; at < given.size(); at++) {
+            Map<String, Object> r = (Map<String, Object>) given[at];
             SObject record = kind.newSObject();
             Map<String, Object> fields = (Map<String, Object>) r.get('fields');
             for (String field : fields.keySet()) {
@@ -1063,6 +1206,7 @@ public with sharing class KvellDoor {
                 record.put(field, typed(known.get(field), fields.get(field)));
             }
             if (owns) record.put('Center__c', here);
+            if (o == 'Kvell_Teacher__c') record.put('Employee_Number__c', numbers[at]);
             rows.add(record);
         }
         try {
@@ -1105,7 +1249,9 @@ public with sharing class KvellDoor {
         Map<String, Object> after = new Map<String, Object>();
         for (String field : names) {
             before.put(field, plain(current.get(field)));
-            record.put(field, typed(describe(fieldMap, o, field), resolve(given.get(field), made)));
+            Object value = resolve(given.get(field), made);
+            if (o == 'Kvell_Teacher__c' && field == 'Employee_Number__c') value = renumbered(id, current, value, name(step, o));
+            record.put(field, typed(describe(fieldMap, o, field), value));
             after.put(field, plain(record.get(field)));
         }
         if (!names.isEmpty()) update as user record;
@@ -1405,6 +1551,7 @@ public with sharing class KvellDoor {
      */
     private static Map<String, Object> undo(String doneId, String location) {
         forgetShared(); // what an earlier change in this transaction read or locked is not this undo's
+        KvellIdNumbers.reset();
         arrive(location, 'Nothing was undone.');
         List<Kvell_Change__c> found = [
             SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c, Center__c
@@ -1413,6 +1560,9 @@ public with sharing class KvellDoor {
         stay(doneId, 'Nothing was undone.');
         if (found.isEmpty()) throw new RefusalException('That change isn\'t in the history any more, so it can\'t be undone.');
         Kvell_Change__c done = found[0];
+        // DATA-64: an Undo that puts back a teacher's ID number locks the series' record first, before its first step.
+        if (done.Records__c != null && done.Records__c.contains('Employee_Number__c')) numbersLocked();
+        numberLegacy(); // DATA-66
         if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
         if (done.Action__c == 'Sent') throw new RefusalException('Sent ' + word('messages', 'messages') + ' can\'t be taken back.');
         if (done.Undoes__c != null) throw new RefusalException('An undo can\'t be undone.');
@@ -1421,6 +1571,18 @@ public with sharing class KvellDoor {
             throw new RefusalException('That change was already undone.');
         }
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
+        // HIST-8 (D288): undoing an add would remove a teacher or a room, which is never done; the admin makes them inactive instead.
+        Boolean addedTeacher = false;
+        Boolean addedRoom = false;
+        for (Object item : records) {
+            Map<String, Object> made = (Map<String, Object>) item;
+            if (made.get('op') != 'create') continue;
+            if (made.get('o') == 'Kvell_Teacher__c') addedTeacher = true;
+            if (made.get('o') == 'Kvell_Room__c') addedRoom = true;
+        }
+        if (addedTeacher && addedRoom) throw new RefusalException('Adding teachers or rooms can\'t be undone. Make them inactive instead.');
+        if (addedTeacher) throw new RefusalException('Adding a teacher can\'t be undone. Make them inactive instead.');
+        if (addedRoom) throw new RefusalException('Adding a room can\'t be undone. Make it inactive instead.');
         stay(records, 'Nothing was undone.');
         Datetime since = done.CreatedDate;
         Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it
@@ -1445,6 +1607,7 @@ public with sharing class KvellDoor {
         }
         touched.addAll(undoTogether(together, since, remade));
         stay(touched, 'Nothing was undone.');
+        KvellIdNumbers.flush();
         Id entryId = log(here, ('Undid: ' + lowerFirst(done.Label__c)), done.Area__c, 'Undone', done.Group__c, touched, done.Id);
         return new Map<String, Object>{ 'entryId' => entryId, 'said' => 'Undone: ' + lowerFirst(done.Label__c) + '.', 'touched' => touched };
     }
@@ -1502,7 +1665,9 @@ public with sharing class KvellDoor {
                     Map<String, Object> was = new Map<String, Object>();
                     for (String field : fields) {
                         was.put(field, plain(now.get(field)));
-                        record.put(field, typed(describe(fieldMap, o, field), remapped(before.get(field), remade)));
+                        Object back = remapped(before.get(field), remade);
+                        if (o == 'Kvell_Teacher__c' && field == 'Employee_Number__c') back = renumbered(ids[i], now, back, label);
+                        record.put(field, typed(describe(fieldMap, o, field), back));
                     }
                     if (!fields.isEmpty()) saves.add(record);
                     touched.add(entry(o, ids[i], 'update', label, was, before));
@@ -1656,18 +1821,33 @@ public with sharing class KvellDoor {
      * the admin's next change to what they just saved.
      */
     private static Boolean savedSince(SObject record, Datetime seen) {
-        Datetime saved = (Datetime) record.get('LastModifiedDate');
-        return saved > seen || (saved == seen && record.get('LastModifiedById') != UserInfo.getUserId());
+        Datetime saved = modifiedAt(record);
+        return saved > seen || (saved == seen && modifiedBy(record) != UserInfo.getUserId());
+    }
+
+    /**
+     * When `record` was last saved, and by whom. A teacher this change gave a number (DATA-66) was saved by it, but
+     * what a read could see was how they were saved before, so that is what is compared with the read (M1).
+     */
+    private static Datetime modifiedAt(SObject record) {
+        KvellIdNumbers.Stamp was = record.get('Id') == null ? null : KvellIdNumbers.stampOf((Id) record.get('Id'));
+        return was != null ? was.savedAt : (Datetime) record.get('LastModifiedDate');
+    }
+
+    private static Id modifiedBy(SObject record) {
+        KvellIdNumbers.Stamp was = record.get('Id') == null ? null : KvellIdNumbers.stampOf((Id) record.get('Id'));
+        return was != null ? was.savedBy : (Id) record.get('LastModifiedById');
     }
 
     private static String changedText(SObject record, String label, String nothing) {
         String tail = nothing == 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. ';
-        return who(record) + ' changed ' + label + ' ' + when((Datetime) record.get('LastModifiedDate')) + tail + nothing;
+        return who(record) + ' changed ' + label + ' ' + when(modifiedAt(record)) + tail + nothing;
     }
 
     private static String who(SObject record) {
-        if (record.get('LastModifiedById') == UserInfo.getUserId()) return 'You';
-        SObject editor = record.getSObject('LastModifiedBy');
+        if (modifiedBy(record) == UserInfo.getUserId()) return 'You';
+        KvellIdNumbers.Stamp was = record.get('Id') == null ? null : KvellIdNumbers.stampOf((Id) record.get('Id'));
+        SObject editor = was != null ? was.editor : record.getSObject('LastModifiedBy');
         if (editor == null) return 'Someone';
         String first = (String) editor.get('FirstName');
         return String.isBlank(first) ? (String) editor.get('Name') : first;

@@ -73,6 +73,26 @@ impl<H: Host> Door<H> {
                 self.word("location", "location")
             ));
         }
+        // HIST-8 (D288): undoing an add would remove a teacher or a room, so every keeper refuses it.
+        let added = |o: &str| {
+            records
+                .iter()
+                .any(|r| r.get("o").is(o) && r.get("op").is("create"))
+        };
+        match (added("Kvell_Teacher__c"), added("Kvell_Room__c")) {
+            (true, true) => {
+                return refused(
+                    "Adding teachers or rooms can't be undone. Make them inactive instead.",
+                );
+            }
+            (true, false) => {
+                return refused("Adding a teacher can't be undone. Make them inactive instead.");
+            }
+            (false, true) => {
+                return refused("Adding a room can't be undone. Make it inactive instead.");
+            }
+            _ => {}
+        }
         if records.iter().any(|r| r.get("op").is("whoOpens")) {
             return refused("That can't be undone here. You can change it in Setup.");
         }
@@ -112,7 +132,11 @@ impl<H: Host> Door<H> {
                         {
                             self.not_who_opens(&o, field, UNDONE)?;
                             now.set(field, current.get(field).or_else(Value::Null));
-                            back.set(field, remapped(value));
+                            let mut value = remapped(value);
+                            if o == "Kvell_Teacher__c" && field == crate::numbers::NUMBER {
+                                value = self.number_set(&value, &rid, &current.get(field))?;
+                            }
+                            back.set(field, value);
                         }
                         self.write(l, &rid, &back)?;
                         touched.push(entry(&o, rid, "update", name, obj(now), before));

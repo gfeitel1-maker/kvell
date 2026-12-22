@@ -38,12 +38,17 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
         [save('request', { teacherId: 't2', text: 'Out' }), 'Added a request from Blair Cedarline', 'Requests', 'Added'],
         [save('request', { id: 'q1', status: 'setAside' }), "Set aside Blair Cedarline's request", 'Requests', 'Changed'],
         [save('request', { id: 'q1', checked: true }), "Changed Blair Cedarline's request", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', status: 'new' }), "Moved Blair Cedarline's request back to new", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', replacesId: 'q0' }), "Linked Blair Cedarline's request to the earlier one", 'Requests', 'Changed'],
+        [save('request', { id: 'q1', replacesId: null, separate: true }), "Kept Blair Cedarline's request as a separate one", 'Requests', 'Changed'],
         [save('message', { teacherId: 't1', date: MONDAY, status: 'draft' }), 'Drafted a message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Added'],
         [save('message', { id: 'm1', status: 'discarded' }), "Didn't send the message to Avery Elmstead on Mon, Dec 7", 'Messages', 'Changed'],
         [save('message', { id: 'm1', body: 'New words' }), 'Changed the message to Avery Elmstead on Mon, Dec 7', 'Messages', 'Changed'],
         [save('dailyCount', { id: 'd1', count: 4 }), 'Changed the dailyCount', 'Rooms', 'Changed'],
         [{ type: 'sendMessages', ids: ['m1'] }, 'Sent 1 message', 'Messages', 'Sent'],
         [{ type: 'sendMessages', ids: ['m1', 'm2'] }, 'Sent 2 messages', 'Messages', 'Sent'],
+        [{ type: 'saveRecords', fromFile: true, how: 'calendarAdded', count: 14, changes: [save('specialDay', { label: 'Snow day', date: '2026-12-09', closed: true })] }, 'Added 14 days to the calendar', 'Setup', 'Added'],
+        [{ type: 'saveRecords', fromFile: true, how: 'calendarApplied', count: 1, changes: [remove('specialDay', 's1')] }, 'Applied 1 change to the calendar', 'Setup', 'Changed'],
         [{ type: 'saveRecords', changes: [] }, 'A change', 'Setup', 'Changed']
     ])('%#: %s', (change, label, area, action) => {
         const said = describeChange(change, DATA);
@@ -57,7 +62,10 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
         expect(describeChange({ type: 'saveRecords', changes: [save('request', { id: 'q1', status: 'accepted' })] }, DATA).label).toBe("Accepted Blair Cedarline's request");
         const schedules = { type: 'saveRecords', changes: [save('usualBlock', { teacherId: 't1', weekday: 2 }), save('usualBlock', { id: 'b1', effectiveUntil: '2026-12-06' }), remove('usualBlock', 'b9')] };
         expect(describeChange(schedules, DATA).label).toBe("Changed Avery Elmstead and Blair Cedarline's usual schedule");
-        expect(describeChange({ type: 'saveRecords', changes: [remove('usualBlock', 'b9')] }, DATA).label).toBe("Changed (no name)'s usual schedule");
+        expect(describeChange({ type: 'saveRecords', changes: [remove('usualBlock', 'b9')] }, DATA).label).toBe("Removed a block from (no name)'s usual schedule");
+        // TEACH-9 (SHOW-790): a block taken off is said as removed; one that already applied, from the day it stops.
+        expect(describeChange(remove('usualBlock', 'b1'), DATA)).toEqual({ label: "Removed a block from Blair Cedarline's usual schedule", area: 'Schedules', action: 'Removed' });
+        expect(describeChange(save('usualBlock', { id: 'b1', effectiveUntil: '2026-12-06' }), DATA).label).toBe("Removed a block from Blair Cedarline's usual schedule from Mon, Dec 7 on");
         const mixed = { type: 'saveRecords', changes: [remove('absence', 'a1'), remove('cover', 'v1')] };
         expect(describeChange(mixed, DATA)).toEqual({ label: 'Removed an absence, Blair Cedarline on Mon, Dec 7, and 1 more', area: 'Absences', action: 'Removed' });
         expect(describeChange({ type: 'saveRecords', changes: [save('usualBlock', { id: 'b1' }), remove('cover', 'v1')] }, DATA).label).toBe("Changed Blair Cedarline's usual schedule, and 1 more");
@@ -66,11 +74,11 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
     });
 
     test('a block dragged or moved by Move… or Copy… is "Moved" or "Copied", in whose usual schedule', () => {
-        expect(describeChange({ ...save('usualBlock', { id: 'b1', weekday: 2 }), how: 'move' }, DATA)).toEqual({ label: "Moved a block in Blair Cedarline's usual schedule", area: 'Schedules', action: 'Changed' });
+        expect(describeChange({ ...save('usualBlock', { id: 'b1', weekday: 2, start: '09:00', end: '12:00' }), how: 'move' }, DATA)).toEqual({ label: "Moved a block in Blair Cedarline's usual schedule to Tuesday, 9:00 AM to 12:00 PM", area: 'Schedules', action: 'Changed' });
         const moved = { type: 'saveRecords', changes: [save('usualBlock', { teacherId: 't2', kind: 'room', weekday: 1 }), save('usualBlock', { id: 'b1', effectiveUntil: '2026-12-06' })], how: 'move' };
-        expect(describeChange(moved, DATA).label).toBe("Moved a block in Blair Cedarline's usual schedule");
+        expect(describeChange(moved, DATA).label).toBe("Moved a block in Blair Cedarline's usual schedule to Monday");
         const copied = { ...save('usualBlock', { teacherId: 't2', kind: 'break', weekday: 3 }), how: 'copy' };
-        expect(describeChange(copied, { ...DATA, words: { usualSchedule: 'regular week' } })).toEqual({ label: "Copied a block in Blair Cedarline's regular week", area: 'Schedules', action: 'Added' });
+        expect(describeChange(copied, { ...DATA, words: { usualSchedule: 'regular week' } })).toEqual({ label: "Copied a block in Blair Cedarline's regular week to Wednesday", area: 'Schedules', action: 'Added' });
     });
 
     test("a center's renamed words name the change, with a or an to fit", () => {

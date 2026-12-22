@@ -9,8 +9,25 @@ sections 3 and 4 are estimates from the code; the measured ones are in `benchmar
 
 Done since (each its own ticket): the index sort and records written out only for shared ids (T8b,
 section 4 Q9 and part of 3.1), everyone's usual hours from one preparation (T8a, part of 3.2), the
-public plan skipped for hours (T8b), `Segment.place` an enum (T7, step 1 below), and the hours wording
-of Q13 (T7). The rest stands as recommended work.
+public plan skipped for hours (T8b), `Segment.place` an enum (T7, step 1 below), the hours wording
+of Q13 (T7), and step 0 (T12: one analysis in `standInOptions`, `places_by_id` once per `Work`, times
+and dates read without copying their text, name texts worked out once per sort, `Value::get_ref` where
+those touch, which covers Q10 and the start of Q11), and the rest of step 1 (T14: Assign cover's
+groups an enum, the caller's order and "no such group" kept), and step 2 (T16: `Time` read once
+by `to_minutes`, `check_time_pair`, usual blocks and rooms holding their times), and step 3 (T17: a
+usual block, meeting place or block made for the day read once into `records::Block`, which the plan and the
+single-block questions share), and step 4 (T18: an absence read once into `records::Absence`, a cover's two
+times read once, whole-day meaning neither time truthy), and step 5 (T19: a teacher, a room
+and an age group read once into `plan::Teacher`, `plan::Room` and `early_childhood::AgeGroup`; T20: a special
+program, a program day, a special day and the center read once into `plan::Program`, `plan::ProgramDay`,
+`records::SpecialDay` and `plan::Center`, with `records::Recurrence` the one place that says when a repeating day
+falls), and step 6 (T21: what doesn't depend on the date read once into `plan::CenterRecords`, each day made
+from it by `prepare_day`, and shared by the questions that plan several days or one day twice: the
+`dayHours`, `requestChecks`, `standInOptions` and `nextOpenDay` rows of 3.2), and step 7 (T22:
+`requestChecks`' room-out check reads the prepared day's typed room blocks and absences, through
+`plan::room_blocks_of`, which `usualRoomBlocks` shares; and the test-only copies of the old readings kept since
+T16 are deleted, what each pinned now held by the recorded traps or a direct test). The rest stands as
+recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
 `prepare.rs` (lines 453-1437 here), `times.rs` (1438-1763), `locate.rs` (1764-2345) and `judge.rs`

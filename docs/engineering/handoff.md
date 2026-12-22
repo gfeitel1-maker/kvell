@@ -98,7 +98,7 @@ The objects as built in Salesforce are in `docs/data.md` (first table); the rule
 | `center` / `Kvell_Center__c` | A **location** (D119): hours, open weekdays, time zone, the center's words (one JSON field), absence reasons, message channels, special days, cycle weeks and week marks, form settings. Every other record belongs to exactly one location (DATA-40) |
 | `ageGroups` / `Kvell_Age_Group__c` | Children per teacher, and at nap time |
 | `rooms` / `Kvell_Room__c` (+ `Kvell_Room_Age_Group__c`) | Display order, active, set child count, nap window, own hours (R24), one or more age groups (strictest wins, R9) |
-| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel, and an optional employee number typed in by the center (`Employee_Number__c`, DATA-57, D230, T3) |
+| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel, and an ID number, one series for the center, made by Kvell or typed (`Employee_Number__c`, DATA-63 to DATA-66, D235, D280, T23) |
 | `usualBlocks` / `Kvell_Usual_Block__c` | A teacher's usual schedule: kind (room, break, planning, onShift, available), weekday, times, effective dates, repeats (weekly or chosen dates), weeks of the cycle |
 | `absences` / `Kvell_Absence__c` | Date, optional start and end (both blank = whole day), reason (private, shown only in Time off, D25) |
 | `covers` / `Kvell_Cover__c` | A teacher placed in a room or a special program (exactly one) for a stretch; `standsInFor` for a whole-day stand-in (R38, R40) |
@@ -211,16 +211,17 @@ before touching the part.
 `docs/protocol/history.md`): all or nothing, recorded in history in the same save (R16, D41), undone one
 step at a time (R15), and never written over a change another admin made unseen (the `seen` check, D93).
 The door answers `{ ok: true, entryId, ids, said?, touched? }` or
-`{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` and its support code on Salesforce only).
+`{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` with its support code everywhere: on Salesforce from the door, on one computer and on Cloudflare from
+`core/door/host.js`, HIST-10, D233).
 
 **The door's contract** is written down in one place: `docs/engineering/door-contract.md` (who keeps
 records where, the change and answer shapes, every step kind, what the shared table can't express
-yet, the differences between keepers meant to be there, and three found that no protocol statement
-mentions, still open). Where it and a protocol statement differ, the statement wins. Read it before
+yet, the differences between keepers meant to be there, those T15 closed, and one found since that
+awaits a decision). Where it and a protocol statement differ, the statement wins. Read it before
 touching any keeper or adding a new place to keep records.
 
 **The door's shared cases.** `core/door/cases/staticresources/KvellDoorCases.json` is one table of cases
-every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 81 cases; count kept
+every keeper answers: `KvellDoorCasesTest` in Apex (one `caseNN` method per case, 107 cases; count kept
 equal, checked by `salesforce/doorCases.test.js`), `scripts/memoryDoor.test.js` in Jest, and
 `core/engine/door/tests/cases.rs` in Rust (its pending list is empty and held at 0), plus
 `core/door/rustDoor.test.mjs` through the WebAssembly build. The **twin run**
@@ -273,8 +274,8 @@ The rules a newcomer most needs:
   so a minute counts once; no rates, no overtime. A **lost break** is a break taken in whole or part by
   a cover or a meeting; a break moved or skipped for the day isn't lost (T4, D230). Exports give exact
   times (`[h]:mm`), totals the exact sum of days, Kvell rounds nothing (T2). Two people with the same
-  name are told apart by an optional employee number on the teacher card and in the export, with a
-  warning by name when either has none (T3; `docs/engineering/tickets.md`, phase 2).
+  name are told apart by their ID number, a column on Hours and in every export; every teacher has
+  one (T3, then T23; `docs/engineering/tickets.md`).
 - **Privacy:** why someone is absent shows only in Time off (D25, rule 3 in `skills/README.md`).
 
 ---
@@ -447,7 +448,7 @@ DATA statements, for example DATA-51, DATA-52):
 **The engineering pass** (`docs/engineering/tickets.md`, one ticket per pull request):
 
 - T1 baseline; T2 exact minutes and exports that reconcile; T3 the optional employee number and a
-  warning when two people share a name; T4 lost breaks; T5 invariant tests; T6 the benchmark on every
+  warning when two people share a name (replaced by T23: every teacher has an ID number); T4 lost breaks; T5 invariant tests; T6 the benchmark on every
   pull request, guarded by ratios; T7 the engine audit (`docs/engineering/rust-audit.md`) and its first
   typed step; T8 usual hours from one question and faster hours for payroll; T9 the day planner split
   into `core/engine/rules/src/plan/`; T10 the door's contract (`docs/engineering/door-contract.md`) and
@@ -467,8 +468,9 @@ DATA statements, for example DATA-51, DATA-52):
   planning time taken by a duty is not counted as lost (T4).
 - Invariant centers hold no special programs; prefixed ids keep their order, so id-sort dependence
   isn't caught; misshapen records are left to the random comparison (T5).
-- The door: three differences between keepers that no protocol statement mentions need a decision,
-  and some behaviours can't yet be written as shared cases (T10; both listed in `door-contract.md`).
+- The door: T15 closed the differences between keepers T10 and T13 found; one found since (Undo of adding a
+  teacher or a room) awaits a decision, and a few behaviours still can't be written as shared cases (all
+  listed in `door-contract.md`).
 - The benchmark's guard catches a call growing slower than planning the same days, not planning a day
   itself growing slower (T6). A small note in the audit (Q12): the weeks field trims a few unusual space
   characters differently from the rest of the engine; unchanged, since changing it changes answers.

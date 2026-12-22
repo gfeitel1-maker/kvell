@@ -61,13 +61,15 @@ checkout of main's head:
    themselves): it must name the builders' own account. Note its account ID.
 3. **What it holds.** The builders' own app holds only made-up test centers; that is all it may ever
    hold. If it might hold anything else, or a center's file was opened there, stop: a person downloads a
-   Kvell file from Setup, "Back up or move", first (as put-kvell-on-cloudflare step 4 says), and keeps
+   Kvell file from Setup, History, "Back up or move", first (as put-kvell-on-cloudflare step 4 says), and keeps
    it themselves, unread and out of the repository.
 4. In `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<that id> npx wrangler deploy`. It keeps the records,
    Access and the settings, and prints the address and the new version id. Note the version id.
 5. **Check:** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <the address>` says `302` and a
    `cloudflareaccess.com` sign-in address: Access is still in front. A `403` or `200` means it isn't:
    stop and report.
+
+A deploy keeps the security settings (form keys, email addresses, overseers) as they were; to set or replace them, [set-up-security](../set-up-security/SKILL.md).
 
 ## 4. The trial site
 

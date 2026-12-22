@@ -80,6 +80,8 @@ export interface Center {
     payPeriodFrom?: DateText | null;
     /** D199: breaks added to the worked totals. */
     breaksInTotals?: boolean;
+    /** DATA-63 (D235, D280): the center's last ID number Kvell made (at most 15 digits), one for the whole center, kept by the door apart from every location (read from the file's `idLast` list); carried by the Kvell file. */
+    lastIdNumber?: number | null;
     /** R45 (D197): how many weeks the usual schedules repeat over, 1 to 8; missing or 1 is every week. */
     cycleWeeks?: number | null;
     /** R45: the weeks the admin numbered on the calendar; Kvell counts on from the last one before a date. */
@@ -154,7 +156,7 @@ export interface Teacher {
     inactiveFrom?: DateText | null;
     email?: string;
     mobile?: string;
-    /** D230: the center's own employee or payroll number (Employee_Number__c; screens only: the hours export). */
+    /** DATA-63 (D235, D280): the teacher's ID number, one for the whole center (Employee_Number__c keeps D230's name; made by Kvell or typed; screens: the card and the hours). */
     employeeNumber?: string | null;
     /** The channel the teacher's messages go by (D29, R19; screens only). */
     preferredChannel?: string | null;
@@ -409,6 +411,7 @@ export type CenterRead = Omit<Center, 'openTime' | 'closeTime' | 'openWeekdays' 
     payPeriod: PayPeriod;
     payPeriodFrom: DateText | null;
     breaksInTotals: boolean;
+    lastIdNumber: number | null;
     cycleWeeks: number;
     weekMarks: WeekMark[];
     noticeHours: number | null;

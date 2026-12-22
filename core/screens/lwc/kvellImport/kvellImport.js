@@ -173,7 +173,7 @@ export default class KvellImport extends LightningElement {
         this._saved = value;
         if (!this.phase || value?.token !== this.phase.token) return;
         const { name, changes, skipped, gone } = this.phase;
-        const error = value.ok ? null : (typeof value.error === 'string' && value.error.trim()) || 'Salesforce said no.';
+        const error = value.ok ? null : (typeof value.error === 'string' && value.error.trim()) || 'it was refused.';
         if (!error && gone < changes.length) {
             this.sendPart();
             return;

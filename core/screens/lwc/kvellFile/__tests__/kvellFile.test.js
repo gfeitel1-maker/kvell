@@ -9,7 +9,8 @@ import { programCenter } from 'kvell-test/testCenters';
 
 const ID = 'a'.repeat(32);
 const AT = { id: ID, savedAt: '2026-12-11T15:00:00.000Z' };
-const doorOf = (data) => memoryDoor(recordsOf(data), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+// The center's last ID number is kept with the door's state, never on a location (DATA-63).
+const doorOf = (data) => memoryDoor(recordsOf(data), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, saved: { idLast: data.center?.lastIdNumber ?? 0 } });
 const adapterOf = (door) => ({ ...door.file, apply: async (change) => door.apply(change) });
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
@@ -38,7 +39,8 @@ async function saved(data = everything()) {
     return { door, location, file: await saveFile(adapterOf(door), location, AT) };
 }
 
-const clean = (report) => expect(report.problems).toEqual([]);
+// Opening a file beside the center it came from makes its teachers new ID numbers, and says so (FILE-21): not what "clean" is about.
+const clean = (report) => expect(report.problems.filter((p) => !/ is already held here, so /.test(p))).toEqual([]);
 
 describe('saving a Kvell file', () => {
     test('FILE-1 MSG-61 a file holds every kind of record at the location, in the rules\' own names, with no vendor\'s ids or field names', async () => {
@@ -171,7 +173,7 @@ describe('FILE-4 reading a Kvell file', () => {
         ['a name of 81 characters', (f) => (f.records.teachers[0].name = 'N'.repeat(81))],
         ['a note of 256 characters', (f) => (f.records.overrides[0].note = 'N'.repeat(256))],
         ['a mobile number of 41 characters', (f) => (f.records.teachers[0].mobile = '5'.repeat(41))],
-        ['an employee number of 41 characters (DATA-57)', (f) => (f.records.teachers[0].employeeNumber = '7'.repeat(41))],
+        ['an ID number of 41 characters (DATA-63)', (f) => (f.records.teachers[0].employeeNumber = '7'.repeat(41))],
         ['children per teacher of 4 digits', (f) => (f.records.ageGroups[0].childrenPerTeacher = 1000)],
         ['a part of a number', (f) => (f.records.programs[0].staffNeeded = 1.5)],
         ['a message channel a message can\'t have', (f) => (f.records.messages[0].channel = 'outlook')],
@@ -363,6 +365,13 @@ describe('FILE-4 reading a Kvell file', () => {
             for (const [field, limit] of Object.entries(limits)) {
                 // A message's sent time is written on its own (Sent_At__c, a date and time: no length or choice).
                 if (limit.kind === 'none' || field === 'sentAt') continue;
+                // The center's last ID number is the series' own field, not one of a location's (DATA-63).
+                if (list === 'center' && field === 'lastIdNumber') {
+                    const series = fs.readFileSync(path.join(objects, 'Kvell_Id_Series__c', 'fields', 'Last__c.field-meta.xml'), 'utf8');
+                    expect([limit.digits, series.match(/<precision>(\d+)</)?.[1], series.match(/<scale>(\d+)</)?.[1]]).toEqual([15, '15', '0']);
+                    checked.push('center.lastIdNumber');
+                    continue;
+                }
                 const { apiName, fields } = toRecordFields(KIND[list], { [field]: null });
                 const [name] = Object.keys(fields);
                 checked.push(`${apiName}.${name}`);
@@ -500,6 +509,50 @@ describe('SETUP-500 hours for payroll in a Kvell file', () => {
     });
 });
 
+describe('FILE-21 DATA-63 D235 D280 the ID numbers in a Kvell file', () => {
+    /** A center whose first teacher holds a typed number and whose last number made is 12. */
+    function numbered() {
+        const data = everything();
+        data.teachers = data.teachers.map((t, i) => (i === 0 ? { ...t, employeeNumber: 'P-7' } : i === 1 ? { ...t, employeeNumber: '12' } : t));
+        data.center = { ...data.center, lastIdNumber: 12 };
+        return data;
+    }
+
+    test('FILE-21 every teacher\'s ID number and the center\'s last go in the file and open as they were', async () => {
+        const { file } = await saved(numbered());
+        expect(file.records.center.lastIdNumber).toBeGreaterThanOrEqual(12); // the keeper numbered the rest after it
+        expect(file.records.teachers.slice(0, 2).map((t) => t.employeeNumber)).toEqual(['P-7', '12']);
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        expect(door.state().idLast).toBeGreaterThanOrEqual(12); // kept with the center's data, never on the location
+        expect(door.records.centers[0]).not.toHaveProperty('Last_Id_Number__c');
+        expect(door.records.teachers.slice(0, 2).map((t) => t.Employee_Number__c)).toEqual(['P-7', '12']);
+    });
+
+    test('FILE-21 a file saved before ID numbers opens, its teachers numbered by the keeper and not reported as different', async () => {
+        const { file } = await saved(numbered());
+        delete file.records.center.lastIdNumber;
+        for (const t of file.records.teachers) delete t.employeeNumber;
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
+        clean(answer.report);
+        const numbers = door.records.teachers.map((t) => t.Employee_Number__c);
+        expect(numbers.every((n) => /^\d+$/.test(n))).toBe(true);
+        expect(new Set(numbers).size).toBe(numbers.length);
+    });
+
+    test('FILE-21 DATA-65 a teacher whose number another teacher here holds is given a new one, and the open says so by name', async () => {
+        const { file } = await saved(numbered());
+        const door = doorOf(numbered());
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'Moved Example', from: door.records.centers[0].Id });
+        const first = file.records.teachers[0];
+        const now = door.records.teachers.find((t) => t.Center__c !== door.records.centers[0].Id && t.Name === first.name);
+        expect(now.Employee_Number__c).not.toBe('P-7');
+        expect(answer.report.problems).toContain(`${first.name}'s ID number P-7 is already held here, so ${first.name} has ID number ${now.Employee_Number__c}.`);
+    });
+});
+
 describe('opening a Kvell file', () => {
     test('FILE-5 FILE-6 a file opens in an empty Kvell with everything it holds, and the check says so', async () => {
         const { file } = await saved();
@@ -522,7 +575,7 @@ describe('opening a Kvell file', () => {
         expect(back.counts).toEqual(file.counts);
     });
 
-    // D255: the preview places its centers from the day it shows, so a Kvell file made there (Setup's Back up) holds those days.
+    // D255: the preview places its centers from the day it shows, so a Kvell file made there (Setup's History, Back up or move) holds those days.
     test.each(['demo', 'cycle'])('DATA-60 FILE-6 the %s example center placed from another day (a Thursday) goes into a file and arrives whole', async (key) => {
         const { file } = await saved(exampleCenter(key, '2027-01-14'));
         const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
@@ -691,7 +744,8 @@ describe('FILE-9 what a screen is told', () => {
         const saving = await told(adapterOf(door), { do: 'save', id: ID }, { location, words: {}, savedAt: AT.savedAt });
         expect([saving[0], saving.at(-1)]).toEqual([{ doing: 'save', done: 0, total: 0 }, { did: 'save', file }]);
         const opening = await told(adapterOf(door), { do: 'open', file, name: 'Second Example' }, { location, words: {} });
-        expect(opening.at(-1)).toMatchObject({ did: 'open', location: expect.any(String), report: { problems: [] } });
+        expect(opening.at(-1)).toMatchObject({ did: 'open', location: expect.any(String) });
+        expect(opening.at(-1).report.problems.filter((p) => !/ is already held here, so /.test(p))).toEqual([]);
     });
 
     test('a refusal and a failure are each said in words', async () => {

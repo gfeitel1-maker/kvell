@@ -21,7 +21,7 @@
 //! - **Place**: where staff are put and the need judged: a room, or a special program running that day
 //!   (`cover_place_id`, R29; the plan's `JudgedPlace`s; a teacher's `Whereabouts` in each slot).
 //! - **Usual schedule**: someone's usual places and times, repeating, made of usual blocks (D48;
-//!   `usualBlocks`, `repeat_of`, `block_applies_in`, `plan::UsualBlock`). A **shift** is one stretch of
+//!   `usualBlocks`, `records::Block`, `block_applies_in`, `plan::UsualBlock`). A **shift** is one stretch of
 //!   a day, usual blocks joined where they meet (D174; `plan::shifts`).
 //! - **Need**: how many staff a place needs in each 5-minute slot: a number set on the place
 //!   (`staffNeeded`), or its children by ratio (`early_childhood::ratio_need`). Fewer present than the
@@ -150,7 +150,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "usualHours" => plan::usual_hours(&a, &b, &c, order)?,
         "usualHoursOf" => plan::usual_hours_of(&a, &b, &c, order)?,
         "requestChecks" => requests::request_checks(&a, &b, &c, order)?,
-        "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
+        "usualRoomBlocks" => plan::usual_room_blocks(&plan::CenterRecords::read(&a)?, &b, order)?,
         "coverOptions" => cover::cover_options(&a, &b, &c, &d, &e, order)?,
         "coverRefusal" => cover::cover_refusal(&a, &b, &c, &d, &e, order)?,
         "couldGoIn" => cover::could_go_in(&a, &b, &c, &d, &e, order)?,

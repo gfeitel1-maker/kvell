@@ -3,6 +3,7 @@
 /** @import { CenterWords } from 'c/kvellWords' */
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
+import { fitBar } from 'c/kvellBar';
 
 /**
  * Today's heading card on a wide screen (D151, SHOW-630), and the top bar of every other screen (`bar`, SHOW-740): the
@@ -74,12 +75,22 @@ export default class KvellHeading extends LightningElement {
     @api bar = false;
     /** D200: the saved line holds the board's ways on (its `ways` slot), so it takes room even with nothing said. */
     @api ways = false;
+    /**
+     * D261: the title and what follows it (Setup's tabs) keep one line, never wrapping under the title; what
+     * doesn't fit beside the search makes the bar too wide, and the frame moves it to the line under the bar.
+     * @type {boolean}
+     */
+    @api singleRow = false;
     locationsOpen = false;
     pressed = false;
     focusLocation = false;
 
+    /** @type {ResizeObserver | null} watches what the bar holds, so its row is chosen again when any of it changes size */
+    fitter = null;
+
     get sectionClass() {
-        return this.bar ? 'heading heading_bar kv-card kv-surface' : 'heading kv-card kv-surface';
+        if (!this.bar) return 'heading kv-card kv-surface';
+        return this.singleRow ? 'heading heading_bar heading_single-row kv-card kv-surface' : 'heading heading_bar kv-card kv-surface';
     }
 
     get showDay() {
@@ -113,9 +124,12 @@ export default class KvellHeading extends LightningElement {
     disconnectedCallback() {
         // Connected first, so the handler is set.
         window.removeEventListener('pointerdown', /** @type {() => void} */ (this.onPress));
+        this.fitter?.disconnect();
+        this.fitter = null;
     }
 
     renderedCallback() {
+        this.watchFit();
         if (!this.focusLocation) return;
         this.focusLocation = false;
         // The heading uses shadow DOM, so its template is there; the button may not be.
@@ -252,5 +266,37 @@ export default class KvellHeading extends LightningElement {
         if (this.overview) this.closeLocations();
         else this.locationsOpen = false;
         this.dispatchEvent(new CustomEvent('overview'));
+    }
+
+    // ---------- the bar's one row (SHOW-740) ----------
+
+    /**
+     * SHOW-740: the bar chooses its row for what it holds (fitBar, kvellBar), measured as drawn and watched while it
+     * shows, so a longer date, an action more or a narrower window chooses again; the saved line, under the bar,
+     * changes nothing.
+     */
+    watchFit() {
+        if (!this.bar || typeof ResizeObserver === 'undefined') return;
+        // The heading uses shadow DOM, so its template is there (the cast).
+        const root = /** @type {ShadowRoot} */ (this.template);
+        const section = /** @type {HTMLElement | null} */ (root.querySelector('section'));
+        if (!section) return;
+        // Measured as drawn, before it is painted; later changes of size are answered on the next frame, never
+        // inside the observer's own turn, which would change what it watches as it reports it.
+        this.fitter?.disconnect();
+        this.fitter = new ResizeObserver(() => requestAnimationFrame(() => this.fit()));
+        this.fitter.observe(section);
+        for (const part of root.querySelectorAll('.head-row > *, .end > *, .middle > *')) {
+            const slotted = part instanceof HTMLSlotElement ? part.assignedElements({ flatten: true }) : [part];
+            for (const el of slotted) this.fitter.observe(el);
+        }
+        this.fit();
+    }
+
+    /** Chooses the bar's row (fitBar, kvellBar). */
+    fit() {
+        // The heading uses shadow DOM, so its template is there (the cast).
+        const section = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('section'));
+        if (section) fitBar(section);
     }
 }

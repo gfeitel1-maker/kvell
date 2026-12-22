@@ -74,6 +74,7 @@ describe('DATA-47 Kvell\'s field contract (core/door/fields.json)', () => {
         for (const [list, limits] of Object.entries(FIELD_LIMITS)) {
             for (const [field, limit] of Object.entries(limits)) {
                 if (limit.kind === 'none') continue;
+                if (list === 'center' && field === 'lastIdNumber') continue; // the series' own field, not a location's (DATA-63): kvellFile.test.js holds it to its object
                 const { apiName, fields } = toRecordFields(KIND[list], { [field]: null });
                 // A message's sent time is written on its own, not through toRecordFields.
                 const name = list === 'messages' && field === 'sentAt' ? 'Sent_At__c' : Object.keys(fields)[0];

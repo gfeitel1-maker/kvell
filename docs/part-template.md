@@ -24,7 +24,7 @@ What holds them, how Kvell's one door reaches them, and who besides the center c
 
 ## Email and the time-off form
 
-How messages go out, how forwarded requests come in, and how the form is put online.
+How messages go out, how forwarded requests come in, and how the form is put online. The ways to send it has, and the words the screens say of it, go in its `part.js` (`c/kvellPart`, SHOW-800, MSG-800), given to its build in `screens()`.
 
 ## Backups, and leaving
 

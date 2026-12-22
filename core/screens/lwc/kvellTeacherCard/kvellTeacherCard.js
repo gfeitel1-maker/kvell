@@ -18,7 +18,7 @@ import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
-import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
+import { BUILT_CHANNELS, channelName, wayLabel } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
@@ -44,11 +44,13 @@ const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
 const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
-// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c Text(40)).
+// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c, the ID number, Text(40)).
 export const LIMITS = { name: 80, email: 80, mobile: 40, employeeNumber: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
+/** TEACH-667, DATA-65: the door's words when an ID number is refused. */
+const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every teacher needs an ID number\.)$/;
 const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'email', 'mobile'];
 const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
@@ -150,7 +152,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  *   copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string,
  *   folds: { week: boolean, schedule: boolean, contact: boolean, role: boolean }, byDay: boolean }} State
  *   `folds`: which of the card's sections the admin has open (TEACH-660); `byDay`: their week shown day by day, not as one row (TEACH-661)
- * @typedef {{ key?: number, blockId?: Id, done?: string, failed?: string, closedFailed?: string, lands?: Fields }} Action
+ * @typedef {{ key?: number, blockId?: Id, failed?: string, closedFailed?: string, lands?: Fields }} Action
  *   what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction)
  * @typedef {Answered & { kind: 'teacher' | 'block', isNew: boolean, key: string, name: string, known: Set<Id> | null,
  *   draft: TeacherValues & BlockForm, teacherId?: Id, lands?: Fields, again?: boolean }} SaveAnswered a teacher's or block form's save
@@ -305,7 +307,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeFrom(teacher, this.teachers(), (t) => nameOf(t) === /** @type {{ name: string }} */ (teacher.making).name);
             if (made) {
                 letGo(teacherKey(null));
-                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made, this.state.today) };
+                const ed = { draft: adopting(teacher.ed.draft, made, this.state.today), baseline: draftOf(made, this.state.today) };
                 this.update({ chosenId: made.id, teacher: { ...teacher, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
                 this.finishTeacher(true);
             }
@@ -347,6 +349,11 @@ export default class KvellTeacherCard extends LightningElement {
         else if (heard.away) this.answerClosed(settled, heard.change);
         else if (heard.slot === 'block') this.answerBlockSave(settled);
         else this.answerTeacher(settled);
+        // TEACH-667: the door's refusal over an ID number ("Jordan Lee already has ID number 12.") is also said under its box.
+        const refusedNumber = value.ok === false && typeof value.error === 'string' && ID_NUMBER_REFUSAL.test(value.error);
+        if (refusedNumber && this.state.teacher && !heard.away && heard.slot !== 'block') {
+            this.update({ teacher: { ...this.state.teacher, errors: { ...this.state.teacher.errors, employeeNumber: String(value.error) } } });
+        }
         // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
         this.answerSaid = value.ok === false ? this.state.status : null;
         this.tell();
@@ -404,7 +411,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
             if (!made) return;
             letGo(settled.key);
-            keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
+            keep(teacherKey(made.id), { draft: adopting(later.draft, made, this.state.today), baseline: draftOf(made, this.state.today) });
             this.take(moved(this.state.session, settled.key, teacherKey(made.id)));
             return;
         }
@@ -471,16 +478,17 @@ export default class KvellTeacherCard extends LightningElement {
         if (!made) {
             if (settled.ok) {
                 // Saved, but not found by the name sent: the form closes rather than invite a second add.
+                // That it was added is the frame's saved line's to say (SHOW-134).
                 this.focusNext = this.backTo(null, true);
                 letGo(teacherKey(null));
-                this.update({ teacher: null, block: null, status: `Added ${settled.name}.` });
+                this.update({ teacher: null, block: null, status: SAVED });
             }
             return;
         }
         // Typing since the add was sent stays, now aimed at the teacher who arrived; a new one
         // refused yet made (in part) is changed from now on, so it is never added twice.
-        const draft = { ...st.ed.draft, id: made.id };
-        const baseline = settled.ok ? { ...settled.draft, id: made.id } : draftOf(made, this.state.today);
+        const draft = adopting(st.ed.draft, made, this.state.today);
+        const baseline = settled.ok ? adopting(settled.draft, made, this.state.today) : draftOf(made, this.state.today);
         const next = follow({ ...st, ed: { draft, baseline } }, draftOf(made, this.state.today), nameOf(made));
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
@@ -523,8 +531,8 @@ export default class KvellTeacherCard extends LightningElement {
         const { saves, settled } = /** @type {{ saves: Saves, settled: (Settled & Action) | null }} */ (settle(this.actions, value));
         if (!settled) return;
         this.actions = saves;
-        // Every action is sent with what it says once done and if refused (sendAction's callers) (the casts).
-        const words = settled.ok ? /** @type {string} */ (settled.done) : failedWords(/** @type {string} */ (settled.failed), value.error);
+        // Done, the frame's saved line says what was done (SHOW-134, SHOW-790); refused, Salesforce's words (the cast).
+        const words = settled.ok ? SAVED : failedWords(/** @type {string} */ (settled.failed), value.error);
         if (settled.key) {
             // That form was closed or replaced meanwhile: a refusal is still said, naming whose block (TEACH-44).
             if (this.state.block?.ed.draft.key !== settled.key) {
@@ -773,7 +781,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (made) {
             this.focusNext = '[data-editor-title]';
             // Found from what was kept (the cast).
-            this.update({ chosenId: made.id, teacher: resume({ draft: { .../** @type {Kept} */ (held).draft, id: made.id }, baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
+            this.update({ chosenId: made.id, teacher: resume({ draft: adopting(/** @type {Kept} */ (held).draft, made, this.state.today), baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
             this.finishTeacher(true);
             return;
         }
@@ -952,13 +960,14 @@ export default class KvellTeacherCard extends LightningElement {
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
         if (lengthOf(employeeNumber) > LIMITS.employeeNumber) errors.employeeNumber = `Use ${LIMITS.employeeNumber} characters or fewer.`;
+        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = 'Every teacher needs an ID number.';
         if (Object.keys(errors).length) return { errors, record: null };
         /** @type {{ id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null }} */
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };
         // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
         if (draft.preferredChannel || baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
-        // TEACH-666 (D230): their employee number, written only when one is typed or one held is cleared.
-        if (employeeNumber || baseline?.employeeNumber) record.employeeNumber = employeeNumber || null;
+        // TEACH-667 (D235, D280): their ID number, written only when typed and different from the one held; a new teacher who leaves it empty gets the next (DATA-64).
+        if (employeeNumber && employeeNumber !== (baseline?.employeeNumber ?? '').trim()) record.employeeNumber = employeeNumber;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
@@ -1294,7 +1303,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.update({ copyingWeek: false, status: plan.ok ? 'Every week is already the same.' : plan.why });
             return;
         }
-        this.sendAction(plan.change, { done: plan.said.replace('Copying', 'Copied'), failed: "The copy wasn't made" });
+        this.sendAction(plan.change, { failed: "The copy wasn't made" });
         this.update({ copyingWeek: false, status: plan.said });
     }
 
@@ -1468,7 +1477,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.closeBlock(plan.said, this.blockOpener());
             return;
         }
-        this.sendAction(plan.change, { key: form.key, blockId: form.id, done: plan.done, failed: plan.failed, closedFailed: this.closedFailed(form), lands: plan.lands });
+        this.sendAction(plan.change, { key: form.key, blockId: form.id, failed: plan.failed, closedFailed: this.closedFailed(form), lands: plan.lands });
         // Its form is open (the cast).
         this.update({ block: { .../** @type {BlockEditor} */ (this.state.block), errors: {} }, status: plan.said });
     }
@@ -1585,7 +1594,7 @@ export default class KvellTeacherCard extends LightningElement {
             this.update({ drop: null, block: null, status: [note, SCHEDULE_SAVING].filter(Boolean).join(' ') });
             return;
         }
-        this.sendAction(plan.change, { blockId: b.id, done: plan.done, failed: plan.failed, lands: plan.lands });
+        this.sendAction(plan.change, { blockId: b.id, failed: plan.failed, lands: plan.lands });
         this.update({ drop: null, block: null, status: [plan.said, note].filter(Boolean).join(' ') });
     }
 
@@ -1679,7 +1688,7 @@ export default class KvellTeacherCard extends LightningElement {
         // Asked only on a screen drawn, which has today; a removal is never refused and always sends (planRemove)
         // (the casts).
         const plan = /** @type {{ change: object, said: string }} */ (planChange(this.state.data, /** @type {DateText} */ (this.state.today), { action: 'remove', blockId: b.id }, /** @type {DateText} */ (this.state.realToday)));
-        this.sendAction(plan.change, { blockId: b.id, done: plan.said.replace('Removing', 'Removed'), failed: "The block wasn't removed" });
+        this.sendAction(plan.change, { blockId: b.id, failed: "The block wasn't removed" });
         // The Remove button goes with the block: land on its day's add button instead.
         this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
         this.update({ block: null, status: [plan.said, note].filter(Boolean).join(' ') });
@@ -1727,7 +1736,7 @@ export default class KvellTeacherCard extends LightningElement {
             return;
         }
         // A copy planned always sends (planCopyFirstDay) (the cast).
-        this.sendAction(/** @type {object} */ (plan.change), { done: plan.said.replace('Copying', 'Copied'), failed: "The copy wasn't made" });
+        this.sendAction(/** @type {object} */ (plan.change), { failed: "The copy wasn't made" });
         this.update({ copying: false, status: plan.said });
     }
 
@@ -1748,6 +1757,19 @@ export default class KvellTeacherCard extends LightningElement {
 }
 
 // ---------- what the template shows ----------
+
+/**
+ * A draft typed while the teacher it made was arriving, now that teacher's: the ID number the door gave them is theirs when the
+ * draft's was left empty (a new teacher's number is made by the door, DATA-64), so nothing typed is refused for it (TEACH-667).
+ * @param {Readonly<Record<string, unknown>>} draft
+ * @param {Teacher} made
+ * @param {DateText | undefined} today
+ * @returns {TeacherValues}
+ */
+function adopting(draft, made, today) {
+    const typed = String(draft['employeeNumber'] ?? '');
+    return /** @type {TeacherValues} */ ({ ...draft, id: made.id, employeeNumber: typed.trim() ? typed : draftOf(made, today).employeeNumber });
+}
 
 /**
  * A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59).
@@ -1972,9 +1994,6 @@ function editorView(state, words, center) {
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
-        // TEACH-666 (D230): asked while the center works out hours for payroll, or while they have one saved
-        // or typed, so emptying it to clear it never takes the box away mid-edit.
-        employeeNumberShown: Boolean(center?.payrollHours) || Boolean(st.ed.baseline.employeeNumber) || Boolean(draft.employeeNumber),
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',
@@ -1997,18 +2016,15 @@ function channelView(draft, center, words) {
     // includes finds only a channel the center has set up, so then it has a default (the casts).
     const fallback = set.includes(/** @type {string} */ (center?.defaultChannel)) ? /** @type {string} */ (/** @type {Center} */ (center).defaultChannel) : 'copy';
     const chosen = draft.preferredChannel ?? '';
-    // Every channel Kvell sends by (BUILT_CHANNELS, so the default too) is named. A teacher's own is
-    // named too on Salesforce, where it is a restricted list (Salesforce Email, Outlook, Vonage, Teams,
-    // Copy, read by kvellRecords). The memory door (Windows, Cloudflare) stores any value, kept to the
-    // list only by Kvell's own paths, so there one may not be: it shows as it is. Only the list's own
-    // names are looked up, so one like `constructor` shows as it is too (TEACH-25, follow-up 42) (the cast).
-    /** @type {(c: string) => string} */
-    const nameOf = (c) => (Object.hasOwn(CHANNEL_NAMES, c) ? /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c] : c);
+    // Every channel is named by the shared piece (channelName, MSG-800). A teacher's own may be a value
+    // outside the list where the records keep any value, kept to it only by Kvell's own paths: it shows as
+    // it is, as one like `constructor` does too (TEACH-25, follow-up 42).
     const channels = [
-        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${nameOf(fallback)})`, selected: !chosen },
-        ...set.map((c) => ({ key: c, value: c, label: nameOf(c), selected: chosen === c }))
+        { key: 'default', value: '', label: `The ${word('center', words)}'s default (${channelName(fallback)})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: channelName(c), selected: chosen === c }))
     ];
-    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${nameOf(chosen)} (not set up)`, selected: true });
+    // One kept that Kvell can't send by here says so in the shared words (MSG-800); one the center hasn't set up, so.
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: wayLabel(chosen) !== channelName(chosen) ? wayLabel(chosen) : `${channelName(chosen)} (not set up)`, selected: true });
     // TEACH-25: said only when it applies: the channel their messages would actually go by (their own
     // when the center has it set up, otherwise the default, MSG-4) is email, and there is no address.
     const byEmail = (set.includes(chosen) ? chosen : fallback) === 'email';

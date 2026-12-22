@@ -248,7 +248,7 @@ const REMOVED_WITH_OTHERS = []; // none since B3
 // The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.
 const TEXT = {
     Kvell_Absence__c: ['Reason__c'], Kvell_Override__c: ['Note__c'], Kvell_Program__c: ['Place__c'], Kvell_Request__c: ['Text__c', 'From__c'],
-    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
+    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c', 'Employee_Number__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
     Kvell_Message_Template__c: ['Subject__c', 'Body__c'], Kvell_Center__c: ['Words__c', 'Absence_Reasons__c', 'Kvell_Email__c', 'Default_Channel__c'],
     Kvell_Special_Day__c: ['Skipped_Dates__c'], Kvell_Usual_Block__c: ['Kind__c']
 };
@@ -304,6 +304,16 @@ function context(r, door, got, queue, kinds) {
     return c;
 }
 
+/**
+ * An ID number to type (DATA-64, DATA-65): one a teacher holds, in another letter case or with spaces about it, a
+ * plain number, a number that reads as another ("007"), text, or nothing at all.
+ */
+function idNumber(c) {
+    const held = c.door.records.teachers.map((t) => t.Employee_Number__c).filter(Boolean);
+    const one = held.length ? c.r.pick(held) : '1';
+    return c.r.pick([one, ` ${one} `, String(one).toUpperCase(), String(one).toLowerCase(), '1', '2', '007', '7', 'A-7', 'a-7', '', '   ', null, 12]);
+}
+
 /** Fields for a record of `o`: a name, some lookups, sometimes odd ones (an Id, a location, who can open). */
 function fieldsFor(c, o) {
     const { r } = c;
@@ -311,7 +321,7 @@ function fieldsFor(c, o) {
     const f = {};
     if ('Name' in contract && r.chance(0.8)) f.Name = r.pick(NAMES);
     for (const [field, spec] of Object.entries(contract)) {
-        if (field !== 'Name' && field !== 'Center__c' && r.chance(0.25)) f[field] = valueFor(c, spec);
+        if (field !== 'Name' && field !== 'Center__c' && r.chance(0.25)) f[field] = field === 'Employee_Number__c' ? idNumber(c) : valueFor(c, spec);
     }
     const mailed = c.door.records.teachers.filter((t) => t.Email__c?.trim()).map((t) => t.Id);
     if (o === 'Kvell_Message__c') Object.assign(f, { Teacher__c: mailed.length && r.chance(0.5) ? r.pick(mailed) : c.idIn('teachers'), Status__c: r.pick(['Draft', 'Draft', 'Failed', 'Sent', 'Discarded']), Channel__c: r.pick(['Salesforce Email', 'Copy']), Date__c: date(r) });
@@ -465,7 +475,7 @@ function opening(c) {
         return { call: 'apply', by, args: [{ seen: d.door.now(), location: place(d), group, label: 'Opened a Kvell file', ...(d.r.chance(0.5) ? { from: 'center.kvell' } : {}), steps: [{ op: 'fill', o, records, ...(d.r.chance(0.3) ? { from: 'center.kvell' } : {}) }] }], kind };
     };
     const rooms = fill('room', 'Kvell_Room__c', (d, i) => ({ Name: `Room ${i + 1}`, Child_Count__c: d.r.int(4, 12), Active__c: true }));
-    const teachers = fill('teacher', 'Kvell_Teacher__c', (d) => ({ Name: d.r.pick(NAMES), Role__c: d.r.pick(['Lead', 'Assistant']), Active__c: true, ...(d.r.chance(0.5) ? { Email__c: 'kim@example.com' } : {}) }));
+    const teachers = fill('teacher', 'Kvell_Teacher__c', (d) => ({ Name: d.r.pick(NAMES), Role__c: d.r.pick(['Lead', 'Assistant']), Active__c: true, ...(d.r.chance(0.5) ? { Email__c: 'kim@example.com' } : {}), ...(d.r.chance(0.5) ? { Employee_Number__c: idNumber(d) } : {}) }));
     const pick = (d, kind) => {
         const there = made(d, kind);
         return there.length ? d.r.pick(there) : null;
@@ -474,11 +484,11 @@ function opening(c) {
     const absences = fill('absence', 'Kvell_Absence__c', (d) => ({ Teacher__c: pick(d, 'teacher'), Date__c: date(d.r) }));
     const between = () => (r.chance(0.15) ? [null] : []);
     c.queue.push(...between(), rooms, ...between(), teachers, ...between(), ...(r.chance(0.7) ? [r.pick([blocks, absences])] : []));
-    c.queue.push(...r.pick([[], [() => ({ call: 'fileSoFar', by, args: [group] })], [(d) => ({ call: 'filePart', by, args: [place(d), d.r.pick(['rooms', 'teachers', 'changes'])] })], [(d) => ({ call: 'fileLook', args: [place(d), null] })]]));
+    c.queue.push(...r.pick([[], [() => ({ call: 'fileSoFar', by, args: [group] })], [(d) => ({ call: 'filePart', by, args: [place(d), d.r.pick(['rooms', 'teachers', 'changes', 'idLast'])] })], [(d) => ({ call: 'fileLook', args: [place(d), null] })]]));
     if (r.chance(0.3)) c.queue.push((d) => ({ call: 'apply', by: d.r.pick(Object.keys(USERS)), args: [{ seen: d.door.now(), location: place(d), steps: [{ op: 'removeLocation', id: place(d), name: 'Maple' }] }] }));
     const create = { Name: r.pick(NAMES), Time_Zone__c: r.pick(ZONES.slice(0, 5)) };
     const from = c.centers().includes('c1') ? 'c1' : c.centers()[0]; // a new location is made from one there is
-    return { call: 'apply', by, args: [{ seen: c.door.now(), location: from, group, label: 'Opened a Kvell file', steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: create }] }], kind: 'center' };
+    return { call: 'apply', by, args: [{ seen: c.door.now(), location: from, group, label: 'Opened a Kvell file', steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'center', fields: create, ...(r.chance(0.5) ? { idLast: r.pick([0, 5, 20, 999999999999999, 1000000000000000, -1, 2.5, '9', null]) } : {}) }] }], kind: 'center' };
 }
 
 const TIMES = ['07:00', '09:00', '09:30', '10:00', '12:00', '13:00', '15:00', '18:00'];
@@ -631,7 +641,7 @@ const MAKERS = [
         const fields = {};
         for (let i = c.r.int(1, 2); i > 0; i--) {
             const field = c.r.pick(TEXT[o]);
-            fields[field] = valueFor(c, FIELDS[o][field]);
+            fields[field] = field === 'Employee_Number__c' ? idNumber(c) : valueFor(c, FIELDS[o][field]);
         }
         return { call: 'apply', by: c.by(), args: [change(c, { steps: [{ op: 'update', o, id: c.idIn(PLAIN[o]), ...(c.r.chance(0.6) ? { name: c.r.pick(NAMES) } : {}), fields }] })] };
     }],
@@ -702,7 +712,10 @@ function start(r) {
     // Who was chosen to open a location (ACCESS-44), kept as the door's state; someone who has left may
     // still be (whoCanOpen's "gone").
     const chosen = records.centers.flatMap((x) => ids.filter((id) => !overseers.includes(id) && r.chance(left.includes(id) ? 0.7 : 0.3)).map((id) => `${x.Id} ${id}`));
-    return { records, options: { me: null, users: { ...USERS }, overseers, left, ...(chosen.length ? { saved: { chosen } } : {}) } };
+    // The center's last ID number (DATA-64): none, some, near the most there is room for, or not a number at all.
+    const idLast = r.pick([undefined, 0, 3, 40, 999999999999995, '12', 'abc', -4, 2.5, null]);
+    const saved = { ...(chosen.length ? { chosen } : {}), ...(idLast === undefined ? {} : { idLast }) };
+    return { records, options: { me: null, users: { ...USERS }, overseers, left, ...(Object.keys(saved).length ? { saved } : {}) } };
 }
 
 // ---------- a run ----------

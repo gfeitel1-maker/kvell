@@ -274,7 +274,8 @@ describe('Today\'s room pop-up on a phone', () => {
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(q(el, '[data-note="cover"]').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.');
+        // The cover saved is the frame's saved line's to say (D200, SHOW-291); This week says only the message waiting.
+        expect(q(el, '[data-note="cover"]').textContent).toBe('A message to Cara Float is ready to send.');
         q(el, '.home-ways .kv-link').click();
         await flush();
         expect([q(el, '.title').textContent, q(el, '[data-note="cover"]').textContent]).toEqual(['To send', '']);
@@ -313,7 +314,7 @@ describe('Today\'s room pop-up on a phone', () => {
         await openSheet(wide);
         const popup = q(wide, 'c-kvell-room-popup');
         expect([q(wide, 'c-kvell-heading').heading, popup?.sheet, popup.shadowRoot.querySelector('[role="dialog"]').getAttribute('aria-modal'), q(wide, '.main').inert]).toEqual(['This week', false, 'true', true]);
-        // Placing someone saves the cover, closes the pop-up and This week says it, with the way to To send.
+        // Placing someone saves the cover and closes the pop-up; the saved line says it (D200), This week the message waiting, with the way to To send.
         const saves = jest.fn();
         wide.addEventListener('save', saves);
         placeIn(popup, 't-cara');
@@ -325,7 +326,7 @@ describe('Today\'s room pop-up on a phone', () => {
         expect([q(wide, 'c-kvell-room-popup'), q(wide, 'c-kvell-heading').heading, q(wide, '[data-note="cover"]').textContent, q(wide, '.home-ways .kv-link')?.textContent]).toEqual([
             null,
             'This week',
-            'Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.',
+            'A message to Cara Float is ready to send.',
             'Open in To send'
         ]);
         // Toddlers is no longer short: focus went to the rooms row's title.
@@ -340,15 +341,16 @@ describe('Today\'s room pop-up on a phone', () => {
         expect([q(phone, 'c-kvell-room-popup')?.sheet, q(phone, '.title').textContent]).toEqual([true, 'This week']);
     });
 
-    test('SHOW-631 SHOW-70 D236 This week keeps the center\'s clock after a room\'s pop-up on another day: back on today, a gap already over says "Earlier today" (D268)', async () => {
+    test('SHOW-631 SHOW-70 SHOW-783 D236 D289 This week keeps the center\'s clock after a room\'s pop-up on another day: back on today, a gap already over stays put away', async () => {
         // 12:00 PM in the center: Ben's 9:00 to 11:00 gap is over.
         Date.now.mockReturnValue(Date.UTC(2026, 11, 7, 17, 0));
         mockWidth(false);
         const el = await render();
         await flush();
         const home = () => q(el, 'c-kvell-home').shadowRoot;
-        const earlier = () => [...home().querySelectorAll('.room')].filter((r) => r.querySelector('.room-earlier')).map((r) => r.dataset.roomId);
-        expect(earlier()).toContain('r-tod');
+        const listed = () => [...home().querySelectorAll('.room')].map((r) => r.dataset.roomId);
+        expect(listed()).not.toContain('r-tod');
+        expect(home().querySelector('[data-note="over"]').textContent).toBe('Nothing left to cover today.');
         // Tuesday chosen, a room opened there (the frame's date moves to Tuesday) and closed.
         home().querySelector(`button.day[data-date="${TUESDAY}"]`).click();
         await flush();
@@ -356,12 +358,12 @@ describe('Today\'s room pop-up on a phone', () => {
         await flush();
         q(el, 'c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
-        // Tuesday has no clock: nothing there is "Earlier today".
-        expect(earlier()).toEqual([]);
-        // Monday again: still judged by the clock, so Toddlers was short earlier today.
+        // Tuesday has no clock: its short room is all there.
+        expect(listed()).toContain('r-tod');
+        // Monday again: still judged by the clock, so Toddlers' shortage is over and put away.
         home().querySelector(`button.day[data-date="${MONDAY}"]`).click();
         await flush();
-        expect([earlier().includes('r-tod'), home().querySelector('[data-note="calm"]')]).toEqual([true, null]);
+        expect([listed().includes('r-tod'), home().querySelector('[data-note="calm"]'), home().querySelector('[data-note="over"]').textContent]).toEqual([false, null, 'Nothing left to cover today.']);
     });
 
     test('ACT-16 SHOW-70 D236 the saved line on This week goes once another day or week is chosen there', async () => {
@@ -377,7 +379,7 @@ describe('Today\'s room pop-up on a phone', () => {
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(q(el, '[data-note="cover"]').textContent).toContain('Cara Float is now covering Toddlers');
+        expect(q(el, '[data-note="cover"]').textContent).toBe('A message to Cara Float is ready to send.');
         q(el, 'c-kvell-home').shadowRoot.querySelector(`button.day[data-date="${TUESDAY}"]`).click();
         await flush();
         expect([q(el, '[data-note="cover"]')?.textContent ?? '', !!q(el, '.home-ways')]).toEqual(['', false]);

@@ -33,7 +33,7 @@
 .title {
     margin: 0;
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: var(--kv-leading-tight);
 }
 

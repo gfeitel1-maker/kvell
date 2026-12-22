@@ -15,10 +15,23 @@ fn digits(b: &[u8]) -> Option<i64> {
     }
 }
 
+/// The text a time or date is read from: missing or null reads as blank, anything else as its text
+/// (a list of one time is that time). Text is lent as it is, not copied (Q11); `owned` holds the rest.
+fn text_of<'a>(value: &'a Value, owned: &'a mut String) -> &'a str {
+    match value {
+        Value::String(s) => s,
+        Value::Undefined | Value::Null => "",
+        other => {
+            *owned = other.to_text();
+            owned
+        }
+    }
+}
+
 /// "HH:MM" to minutes after midnight. Refuses anything else; "24:00" is allowed as an end.
 pub fn to_minutes(time: &Value) -> Result<i32, Thrown> {
-    let s = time.or_else(Value::from("")).to_text();
-    let b = s.as_bytes();
+    let mut owned = String::new();
+    let b = text_of(time, &mut owned).as_bytes();
     let read = || -> Option<i32> {
         if b.len() != 5 || b[2] != b':' {
             return None;
@@ -49,6 +62,72 @@ pub fn to_time(minutes: i32) -> String {
 /// R11: times are on 5-minute marks and an end is after its start. None when fine, else why not.
 pub fn check_times(start: &Value, end: &Value) -> Option<&'static str> {
     let (Ok(s), Ok(e)) = (to_minutes(start), to_minutes(end)) else {
+        return Some("notATime");
+    };
+    if s % SLOT_MINUTES != 0 || e % SLOT_MINUTES != 0 {
+        return Some("notOnFiveMinutes");
+    }
+    if e > s {
+        None
+    } else {
+        Some("endNotAfterStart")
+    }
+}
+
+/// What a field holds once read: nothing given (not truthy), a usable value, or something given that isn't one.
+/// Not an `Option`: a start of "0" is given (truthy) but not a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field<T> {
+    Blank,
+    Ok(T),
+    Bad,
+}
+
+/// A time read once (audit step 2). The minutes come from `to_minutes` and nothing else, so a list of one
+/// time is a time and a number never is; the value as sent stays beside them for the words ("Not a time: …")
+/// and for keys.
+#[derive(Clone, Debug)]
+pub struct Time {
+    pub minutes: Field<i32>,
+    pub raw: Value,
+}
+
+impl Time {
+    pub fn read(raw: &Value) -> Time {
+        let minutes = match to_minutes(raw) {
+            Ok(m) => Field::Ok(m),
+            Err(_) if raw.truthy() => Field::Bad,
+            Err(_) => Field::Blank,
+        };
+        Time {
+            minutes,
+            raw: raw.clone(),
+        }
+    }
+
+    /// The minutes when it is a time.
+    pub fn ok(&self) -> Option<i32> {
+        match self.minutes {
+            Field::Ok(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Whether anything was given (the value is truthy).
+    pub fn given(&self) -> bool {
+        self.minutes != Field::Blank
+    }
+
+    /// The minutes, or the error `to_minutes` throws for the value as it came.
+    pub fn get(&self) -> Result<i32, Thrown> {
+        self.ok()
+            .ok_or_else(|| Thrown::error(format!("Not a time: {}", self.raw.to_text())))
+    }
+}
+
+/// `check_times` on two times already read.
+pub fn check_time_pair(start: &Time, end: &Time) -> Option<&'static str> {
+    let (Some(s), Some(e)) = (start.ok(), end.ok()) else {
         return Some("notATime");
     };
     if s % SLOT_MINUTES != 0 || e % SLOT_MINUTES != 0 {
@@ -97,21 +176,22 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// A date's text and its year, month and day, as the rules read one ("2026-02-30" is not a date).
-/// A year written 0000 to 0099 is checked as 1900 to 1999, as the rules always have.
-fn read_date(date: &Value) -> Result<(String, i64, i64, i64, i64), Thrown> {
-    let s = date.or_else(Value::from("")).to_text();
-    let b = s.as_bytes();
-    let parts = (b.len() == 10 && b[4] == b'-' && b[7] == b'-')
-        .then(|| (digits(&b[..4]), digits(&b[5..7]), digits(&b[8..])));
-    let Some((Some(y), Some(m), Some(d))) = parts else {
-        return Err(not_a_date(date));
-    };
-    let checked = if y <= 99 { y + 1900 } else { y };
-    if !(1..=12).contains(&m) || d < 1 || d > month_days(checked, m) {
-        return Err(not_a_date(date));
+/// A date's year, month and day, as the rules read one ("2026-02-30" is not a date), and the year
+/// it is checked as: a year written 0000 to 0099 is checked as 1900 to 1999, as the rules always have.
+fn read_date(date: &Value) -> Result<(i64, i64, i64, i64), Thrown> {
+    let mut owned = String::new();
+    date_parts(text_of(date, &mut owned)).ok_or_else(|| not_a_date(date))
+}
+
+/// `read_date` of a date's text; None when it isn't a date.
+fn date_parts(text: &str) -> Option<(i64, i64, i64, i64)> {
+    let b = text.as_bytes();
+    if !(b.len() == 10 && b[4] == b'-' && b[7] == b'-') {
+        return None;
     }
-    Ok((s, y, m, d, checked))
+    let (y, m, d) = (digits(&b[..4])?, digits(&b[5..7])?, digits(&b[8..])?);
+    let checked = if y <= 99 { y + 1900 } else { y };
+    ((1..=12).contains(&m) && d >= 1 && d <= month_days(checked, m)).then_some((y, m, d, checked))
 }
 
 /// The words a person sees, naming the value as it came ("Not a date: null").
@@ -121,14 +201,14 @@ fn not_a_date(date: &Value) -> Thrown {
 
 /// ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date.
 pub fn weekday_of(date: &Value) -> Result<i32, Thrown> {
-    let (_, _, m, d, checked) = read_date(date)?;
+    let (_, m, d, checked) = read_date(date)?;
     // 1970-01-01 was a Thursday.
     Ok((days_from_civil(checked, m, d) + 3).rem_euclid(7) as i32 + 1)
 }
 
 /// R45: a date's day number (days since 1970-01-01), for counting whole weeks; None when it isn't a date.
 pub fn day_number(date: &str) -> Option<i64> {
-    let (_, y, m, d, _) = read_date(&Value::from(date)).ok()?;
+    let (y, m, d, _) = date_parts(date)?;
     Some(days_from_civil(y, m, d))
 }
 
@@ -139,7 +219,7 @@ pub fn is_date(value: &Value) -> bool {
 
 /// The date n days after (or before) a date.
 pub fn add_days(date: &Value, n: i64) -> Result<String, Thrown> {
-    let (_, y, m, d, _) = read_date(date)?;
+    let (y, m, d, _) = read_date(date)?;
     let (y, m, d) = civil_from_days(days_from_civil(y, m, d) + n);
     let year = if (0..=9999).contains(&y) {
         format!("{y:04}")
@@ -186,6 +266,59 @@ mod tests {
         assert_eq!(add_days(&"2024-03-01".into(), -1).unwrap(), "2024-02-29");
         assert!(!is_date(&"0000-02-29".into()));
         assert_eq!(whole_number(&" 4 ".into()).as_number(), Some(4.0));
+        // Read through their text, not only when they are text (T12 lends text without copying it).
+        let one = |v: &str| crate::value::list(vec![v.into()]);
+        assert_eq!(to_minutes(&one("07:30")).unwrap(), 450);
+        assert!(is_date(&one("2026-12-14")));
+        assert!(to_minutes(&Value::Number(730.0)).is_err());
+        assert_eq!(day_number("1970-01-02"), Some(1));
+        assert_eq!(day_number("1970-02-30"), None);
+    }
+
+    #[test]
+    fn step_2_a_time_read_once_answers_as_the_value_does() {
+        let one = |v: &str| crate::value::list(vec![v.into()]);
+        let values: Vec<Value> = vec![
+            Value::Undefined,
+            Value::Null,
+            "".into(),
+            "0".into(),
+            "07:30".into(),
+            "07:33".into(),
+            "24:00".into(),
+            "00:00".into(),
+            "24:05".into(),
+            "7:30".into(),
+            " 07:30".into(),
+            one("07:30"),
+            one("09:00"),
+            crate::value::list(vec![]),
+            crate::value::list(vec!["07:30".into(), "08:00".into()]),
+            Value::Number(0.0),
+            Value::Number(730.0),
+            Value::Number(f64::NAN),
+            Value::Bool(true),
+            Value::Bool(false),
+        ];
+        for a in &values {
+            let t = Time::read(a);
+            assert_eq!(t.ok(), to_minutes(a).ok());
+            assert_eq!(t.given(), a.truthy());
+            assert_eq!(
+                t.get().map_err(|e| e.message),
+                to_minutes(a).map_err(|e| e.message)
+            );
+            for b in &values {
+                assert_eq!(
+                    check_time_pair(&t, &Time::read(b)),
+                    check_times(a, b),
+                    "{a:?} {b:?}"
+                );
+            }
+        }
+        // "0" is given but not a time; nothing given is blank.
+        assert_eq!(Time::read(&"0".into()).minutes, Field::Bad);
+        assert_eq!(Time::read(&Value::Undefined).minutes, Field::Blank);
     }
 
     #[test]

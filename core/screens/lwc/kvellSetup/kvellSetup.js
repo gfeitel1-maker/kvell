@@ -1,27 +1,25 @@
 // @ts-check
-/** @import { Records, Id, DateText, Room, SpecialDay, Center } from 'kvell/types' */
-/** @import { Editor, Checked, Kept, Answered } from 'c/kvellAutosave' */
+/** @import { Records, Id, DateText, Room, Center } from 'kvell/types' */
+/** @import { Editor, Checked, Kept } from 'c/kvellAutosave' */
 /** @import { Saves, Answer, About } from 'c/kvellSaveTracker' */
 /** @import { Session } from 'c/kvellEditorSession' */
 /** @import { Asking } from 'c/kvellAskFirst' */
-/** @import { SpecialEditor, SpecialSent } from 'c/kvellSpecialDayEditor' */
-/** @import { SpecialDayDraft } from 'c/kvellCalendarRules' */
 /** @import { FieldErrors } from 'c/kvellFieldErrors' */
 import { LightningElement, api } from 'lwc';
-import { specialDayDates, openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
+import { openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
 import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
-import { nameOf } from 'c/coveragePlaces';
-import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
-import { isDate, shortDate, checkTimes } from 'c/kvellDateTime';
+import { ALL_CHANNELS, BUILT_CHANNELS, channelName, EMAIL_IN, markedNotAvailable, notAvailableLine, notAvailableNow, wayLabel } from 'c/kvellMessages';
+import { PART } from 'c/kvellPart';
+import { timeProblem } from 'c/kvellCalendarRules';
+import { isDate, checkTimes } from 'c/kvellDateTime';
 import { PAY_PERIOD_NAMES, payPeriodOf } from 'c/kvellHours';
 import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, lineWords, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, undid } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, say, inSlot, withAway, hearAway, failedAway, moved } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, say, inSlot, withAway } from 'c/kvellEditorSession';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, merge, aboutFor, madeBy, outcomeUnknown } from 'c/kvellSaveTracker';
+import { NO_SAVES, merge, aboutFor, outcomeUnknown } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords, emailError, lengthOf } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
+import { takeBack } from 'c/kvellSpecialDayEditor';
 
 let locationTokens = 0; // each location added's own token, so only the answer to it says whether it was
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -164,25 +162,25 @@ const GROUPS = {
 const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ?? '[]'));
 
 /**
- * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
- * reasons and special days (D51). Its sections are tabs in the frame's top bar (D226, SHOW-760),
+ * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48) and absence
+ * reasons; special days are the Calendar's alone (D264). Its sections are tabs in the frame's top bar (D226, SHOW-760),
  * told to the frame by `sections` and opened by `openSection`; the chosen section takes the page, and a
- * thing chosen in it (a reason, a special day) opens in the side panel beside it (SHOW-761), as
+ * thing chosen in it (a reason) opens in the side panel beside it (SHOW-761), as
  * Messages' wording does (kvellMessageWording). Every section saves as the admin works (D108, SHOW-134): a change is sent when the admin
  * finishes it (leaves a box, ticks or picks something, presses Enter), as the one change its Save
  * used to send, with a token of its own (kvellAutosave). What can't be saved yet stays, its errors
  * shown, marked "Not saved yet" on its tab and beside Cancel, and is kept while the
- * admin is away (kvellDraft). Removing a special day or a reason still asks first (SHOW-135).
+ * admin is away (kvellDraft). Removing a reason still asks first (SHOW-135).
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token.
  * Events: `sections` { sections } (each section's key, label, short name, whether it is shown and
- * "Not saved yet"), and `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
- * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
+ * "Not saved yet"), and `save` { change } with { type: 'saveRecord', kind: 'center', record, token }; each is
+ * answered through `saved`.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {'center' | 'words' | 'reasons' | 'channels'} SectionKey a section whose draft this screen holds
- * @typedef {SectionKey | 'special' | 'whoOpens' | 'import' | 'newYear' | 'file' | 'history'} Section
+ * @typedef {SectionKey | 'whoOpens' | 'import' | 'newYear' | 'history'} Section
  *   a section in the list
  * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
  *   kvellEmail: string, cycleWeeks?: string, noticeHours?: string, formWords?: string, noteRoomOut?: boolean,
@@ -204,8 +202,6 @@ const reasonsOf = (draft) => JSON.parse(/** @type {string} */ (draft?.reasons ??
  *   timeZone?: string, kvellEmail?: string, noticeHours?: string, formWords?: string, centerContact?: string, payPeriodFrom?: string }} CenterErrors the center's errors, as its check finds them
  * @typedef {FieldErrors & { openWeekdays?: string }} Errors the open section's errors, the weekdays' named (one error
  *   for the group)
- * @typedef {Answered & { key: string, draft: SpecialDayDraft, isNew?: boolean, known?: Set<Id> | null }} MadeAway a
- *   special day's save answered after its editor closed (SpecialSent's)
  */
 export default class KvellSetup extends LightningElement {
     /** @type {DateText | undefined} */
@@ -238,12 +234,10 @@ export default class KvellSetup extends LightningElement {
     /** @type {FieldErrors} */
     addErrors = {}; // the new reason's own error (it isn't part of the list until added)
     /** @type {Asking | null} */
-    removing = NOT_ASKING; // the special day or reason asking "Remove it?" (kvellAskFirst)
+    removing = NOT_ASKING; // the reason asking "Remove it?" (kvellAskFirst)
     askingDefaults = false; // "Use Kvell's words" asking before it empties every box
     /** @type {string | null} */
     focusAfter = null; // a selector to focus once the screen has re-rendered
-    /** @type {'first' | 'error' | null} */
-    editorFocus = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
     /** @type {SectionKey[]} */
     resumeLater = []; // sections whose kept draft came back, finished once the screen is in the page
@@ -252,17 +246,15 @@ export default class KvellSetup extends LightningElement {
     /** @type {Answer | undefined} */
     _saved;
 
-    // The editor session (kvellEditorSession): each section's editor and the special day's, each in
-    // its slot; the removals and the saves of special-day editors since closed (`saves`); and the one
+    // The editor session (kvellEditorSession): each section's editor, each in its slot; saves handed
+    // to the frame and taken back (`saves`); and the one
     // status line, which never says "Saved." while a save waits or one isn't saved and isn't dealt
     // with (SHOW-134). The fields below are read from it and set through it; the editors are the
     // screen's, the session's copy drawn from them at every change.
     /** @type {Session} */
-    session = { ...NO_SESSION, slots: { special: { key: '', editing: null } } };
+    session = NO_SESSION;
     /** @type {Edits} */
     _edits = {};
-    /** @type {Editor | null | undefined} */
-    _special = null;
 
     /** Each section's editor (kvellAutosave): center, words, reasons, channels. */
     get edits() {
@@ -274,22 +266,7 @@ export default class KvellSetup extends LightningElement {
         this.syncSession();
     }
 
-    /**
-     * The special day's editor (kvellAutosave), or null.
-     * @returns {SpecialEditor | null | undefined}
-     */
-    get special() {
-        // Every editor set here is on a special day's draft: opened by openSpecial or madeSpecial, taken back
-        // by its special-day key, or given back by finishSpecial, answerSpecial, cancel or typed (the cast).
-        return /** @type {SpecialEditor | null | undefined} */ (this._special);
-    }
-    /** @param {SpecialEditor | Editor | null | undefined} st */
-    set special(st) {
-        this._special = st;
-        this.syncSession();
-    }
-
-    /** Removals sent and not yet answered, and saves of special-day editors since closed. */
+    /** Saves handed to the frame when Setup last went, taken back on its return (SHOW-134). */
     get saves() {
         return this.session.away;
     }
@@ -309,12 +286,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * "Saved." never stands while a section or the special day holds a change that can't be saved
+     * "Saved." never stands while a section holds a change that can't be saved
      * yet (its error shown, "Not saved yet" beside it): the line says "Not saved yet" too (SHOW-134).
      */
     holdSaved() {
         if (this.session.status !== SAVED) return;
-        const held = [...Object.values(this._edits), this._special].some((st) => notSaved(st) && heldReason(st));
+        const held = Object.values(this._edits).some((st) => notSaved(st) && heldReason(st));
         if (held) this.session = say(this.session, NOT_SAVED_YET);
     }
 
@@ -324,10 +301,7 @@ export default class KvellSetup extends LightningElement {
         for (const [key, st] of Object.entries(this._edits)) {
             s = inSlot(s, `section:${key}`, (v) => ({ ...v, key: st ? `setup:${key}` : '', editing: st ?? null }));
         }
-        const sp = this._special;
-        // Set only to null or an editor: followSpecial, given an editor wherever this is set from it, gives
-        // one back (the cast).
-        this.session = inSlot(s, 'special', (v) => ({ ...v, key: sp ? specialKey(sp.ed.draft) : '', editing: /** @type {Editor | null} */ (sp) }));
+        this.session = s;
     }
 
     @api
@@ -370,8 +344,6 @@ export default class KvellSetup extends LightningElement {
             }
         }
         this.edits = edits;
-        if (this.special) this.special = followSpecial(this.special, value);
-        this.sendAdopted();
         if (!this.newReasonTaken) {
             this.newReasonTaken = true;
             // What is kept under setup:newReason is the new reason's text (disconnectedCallback) (the cast).
@@ -386,7 +358,7 @@ export default class KvellSetup extends LightningElement {
     }
     /** @param {Section | null | undefined} value */
     set startSection(value) {
-        if (!value || value === this.section || ![...SECTIONS, 'special', 'import', 'newYear', 'file', 'history'].includes(value)) return;
+        if (!value || value === this.section || ![...SECTIONS, 'import', 'newYear', 'history'].includes(value)) return;
         // As choosing a section does: what can be saved in the one open is, the rest kept (SHOW-134).
         // One of SECTIONS, just checked (the casts).
         if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
@@ -445,7 +417,7 @@ export default class KvellSetup extends LightningElement {
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
             // A section's save carries its check's matches (finishSection) (the cast).
-            const confirmed = value.ok && !/** @type {{ matches(data: Records): boolean }} */ (about).matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const confirmed = value.ok && !/** @type {{ matches(data: Records): boolean }} */ (about).matches(records) ? { ...value, ok: false, error: "Kvell couldn't confirm it" } : value;
             const stored = storedOf(key, records);
             // Refused (perhaps over someone else's change): the fields not typed take what the records
             // hold now, so Try again never writes back old values (D93).
@@ -461,62 +433,6 @@ export default class KvellSetup extends LightningElement {
             this.status = /** @type {Editor} */ (this.edits[key]).status === SAVING ? SAVING : out.st.status;
             return;
         }
-        if (this.special) {
-            const out = answerSpecial(this.special, value, records);
-            if (out.settled) {
-                // answerSpecial gives the special day's editor back (the cast).
-                this.special = followSpecial(/** @type {SpecialEditor} */ (out.st), records);
-                this.status = out.st.status;
-                if (out.settled.again) this.finishSpecialNow(false);
-                return;
-            }
-        }
-        // A special day's save from an editor since closed is still answered here (SHOW-134): "Saved.",
-        // or not saved, its draft kept as typed to open again.
-        // A special day's save is sent by finishSpecial with what SpecialSent lists (the cast).
-        const away = /** @type {SpecialSent | null} */ (aboutFor(this.saves, value));
-        if (away?.specialDay) {
-            const out = hearAway(this.session, confirmSpecial(away, value, records));
-            this.session = out.session;
-            this.holdSaved();
-            // A special day's save carries its key, so what is kept has its draft and baseline (the cast).
-            if (out.kept) keep(away.key, /** @type {Kept} */ (out.kept));
-            // The answer is to this save, found just above, so it is settled, with what it was sent with (the casts).
-            if (/** @type {MadeAway} */ (out.settled).ok && /** @type {MadeAway} */ (out.settled).isNew) this.rekeyMade(/** @type {MadeAway} */ (out.settled), records);
-            // A change finished after it, kept when the editor closed, goes now (SHOW-134).
-            if (out.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
-            return;
-        }
-        // What else waits here is a removal, sent by removeSpecial with the day's id and name (the cast).
-        const { saves, settled } = /** @type {{ saves: Saves, settled: (Answer & { ok: boolean, remove?: Id, name: string }) | null }} */ (settle(this.saves, value));
-        if (!settled) return;
-        this.saves = saves;
-        if (settled.remove) {
-            const gone = !(records.center?.specialDays ?? []).some((x) => x.id === settled.remove);
-            this.status = settled.ok && gone ? SAVED : `${settled.name} wasn't removed.`;
-        } else {
-            this.status = settled.ok ? SAVED : `${settled.name} wasn't saved.`;
-        }
-    }
-
-    /**
-     * A new special day made after its editor closed, with a change kept after it: that draft now
-     * belongs to the day made, so opening the day brings it back (never added twice).
-     * @param {MadeAway} settled
-     * @param {Records} records
-     */
-    rekeyMade(settled, records) {
-        // What is kept under a special day's key is its editor, kept (keepSpecial) (the cast).
-        const later = /** @type {Kept | null | undefined} */ (kept(settled.key));
-        if (!later) return;
-        const record = specialDayRecordOf(settled.draft);
-        const made = madeBy(records.center?.specialDays, settled.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
-        if (!made) return;
-        letGo(settled.key);
-        const stored = specialDayDraft(made);
-        keep(specialKey(stored), { draft: { ...later.draft, id: made.id, original: stored.original }, baseline: stored });
-        // Its words on the line ("Your last change … isn't saved yet") follow it, so opening the day made ends them.
-        this.session = moved(this.session, settled.key, specialKey(stored));
     }
 
     get words() {
@@ -580,27 +496,26 @@ export default class KvellSetup extends LightningElement {
     /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
     get sections() {
         return [
-            // D265, D266: the center's own word for itself, each word capitalised as every tab is ("Your Co-op",
-            // "Your Early Learning Collaborative").
+            // D265, D266, D267: the center's own word for itself, each word capitalized as every tab is ("Your Center",
+            // "Your Co-op").
             { key: 'center', label: `Your ${word('center', this.words).split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}` },
             { key: 'words', label: 'Words' },
-            // D226: "reasons" in the tabs, as Greg named the section.
-            { key: 'reasons', label: this.reasonsTitle, short: Word('reasons', this.words) },
-            { key: 'special', label: 'Special days' },
+            // D263, D267: its tab named as the Time Off screen is, its full name read with it.
+            { key: 'reasons', label: this.reasonsTitle, short: 'Time Off' },
             { key: 'channels', label: Word('messages', this.words) },
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
             ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
             // SETUP-109 (D153): next year prepared ahead of time, from a chosen first day.
-            { key: 'newYear', label: 'New school year', short: 'New year' },
-            { key: 'file', label: 'Back up or move', short: 'Back up' },
-            // D151: History, moved here from the list of screens, last.
+            // D267: a tab's name is capitalized ("New Year"); the section's heading stays a heading.
+            { key: 'newYear', label: 'New school year', short: 'New Year' },
+            // D151: History, moved here from the list of screens, last; D262: it holds Back up or move too.
             { key: 'history', label: 'History' }
         ].map((s) => {
             const current = s.key === this.section;
             // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
             // A section with no editor here (Import, History, …) has none held (the cast).
-            const held = s.key === 'special' ? heldReason(this.special) : heldReason(this.edits[/** @type {SectionKey} */ (s.key)]);
+            const held = heldReason(this.edits[/** @type {SectionKey} */ (s.key)]);
             return {
                 ...s,
                 current: current ? 'true' : null,
@@ -618,7 +533,7 @@ export default class KvellSetup extends LightningElement {
         return this.section === 'center';
     }
 
-    /** D151: History, Setup's last section (HIST-12). */
+    /** D151: History, Setup's last section (HIST-12); D262: the day's changes, then Back up or move (FILE-9). */
     get isHistory() {
         return this.section === 'history';
     }
@@ -637,16 +552,11 @@ export default class KvellSetup extends LightningElement {
     }
 
     get hasPanel() {
-        return Boolean(this.chosenReasonRow) || this.specialOpen;
-    }
-
-    /** The special-day editor, in the side panel only on Special days (kept, out of sight, on another tab). */
-    get specialOpen() {
-        return this.isSpecial && Boolean(this.editing);
+        return Boolean(this.chosenReasonRow);
     }
 
     get panelLabel() {
-        return this.chosenReasonRow ? this.chosenReasonRow.name : 'Special day';
+        return this.chosenReasonRow?.name;
     }
 
     /** Every section but Messages (headed in its own card) and the import (which keeps its own head, SHOW-35) is headed here. */
@@ -705,20 +615,12 @@ export default class KvellSetup extends LightningElement {
         this.dispatchEvent(new CustomEvent('needaccess'));
     }
 
-    get isSpecial() {
-        return this.section === 'special';
-    }
-
     /**
      * Import from a spreadsheet (SETUP-64): kept in the page while another section is open, so a
      * file read and its answers aren't lost by looking at another section.
      */
     get importHidden() {
         return this.section !== 'import';
-    }
-
-    get isFile() {
-        return this.section === 'file';
     }
 
     get isNewYear() {
@@ -760,7 +662,7 @@ export default class KvellSetup extends LightningElement {
      */
     @api
     openSection(section) {
-        if (![...SECTIONS, 'special', 'whoOpens', 'import', 'newYear', 'file', 'history'].includes(section)) return;
+        if (![...SECTIONS, 'whoOpens', 'import', 'newYear', 'history'].includes(section)) return;
         // One of SECTIONS, just checked (the casts).
         if (SECTIONS.includes(/** @type {SectionKey} */ (this.section)) && heldReason(this.edits[/** @type {SectionKey} */ (this.section)]) !== 'refused') this.finishSection(/** @type {SectionKey} */ (this.section));
         this.section = section;
@@ -791,10 +693,6 @@ export default class KvellSetup extends LightningElement {
             else letGo(`setup:${key}`);
             away = merge(away, st?.saves);
         }
-        if (this.special) {
-            this.keepSpecial(this.special);
-            away = merge(away, this.special.saves);
-        }
         keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
         handOff(away);
         this.saves = NO_SAVES;
@@ -802,7 +700,7 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * Back on Setup: saves handed to the frame when it last went, still waiting, come back here, so a
-     * section or special day takes its own back and nothing is sent twice (SHOW-134).
+     * section takes its own back and nothing is sent twice (SHOW-134).
      */
     connectedCallback() {
         this.takeSaves();
@@ -825,7 +723,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     takeSaves() {
-        this.session = arrive(this.session, (key) => key.startsWith('setup:') || key.startsWith('specialDay:'));
+        this.session = arrive(this.session, (key) => key.startsWith('setup:'));
         const edits = { ...this.edits };
         let taken = false;
         for (const key of this.keys) {
@@ -841,16 +739,6 @@ export default class KvellSetup extends LightningElement {
             this.edits = edits;
             this.status = SAVING;
         }
-    }
-
-    /**
-     * A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134).
-     * @param {SpecialEditor} st
-     */
-    keepSpecial(st) {
-        const key = specialKey(st.ed.draft);
-        if (notSaved(st)) keep(key, keptOf(st));
-        else letGo(key);
     }
 
     /** Changes held unsent in the open section: "Not saved yet" beside Cancel, and Try again when refused. */
@@ -1072,7 +960,7 @@ export default class KvellSetup extends LightningElement {
 
     /** SETUP-188: offered once Kvell has its own address, or while ticked (so it can always be unticked). */
     get offerTeachersEmail() {
-        return Boolean(this.kvellEmailHint) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
+        return (EMAIL_IN && Boolean(this.source?.center?.kvellEmail?.trim())) || this.source?.center?.teachersEmail === true || this.centerDraft?.teachersEmail === true;
     }
 
     /**
@@ -1761,18 +1649,12 @@ export default class KvellSetup extends LightningElement {
         return `You review every ${word('message', this.words)} before it's sent.`;
     }
 
-    /** Each channel: Email and Copy can be chosen; Outlook, Vonage and Teams are listed as not set up yet (integrations). */
+    /** Each channel: those Kvell can send by here can be chosen; the others are listed, not available now (MSG-800, D276). */
     get channelRows() {
         const on = new Set(this.channelsDraft.channels);
         return ALL_CHANNELS.map((key) => {
             const built = BUILT_CHANNELS.includes(key);
-            return {
-                key,
-                // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
-                label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[key],
-                checked: built && on.has(key),
-                disabled: !built
-            };
+            return { key, label: wayLabel(key), checked: built && on.has(key), disabled: !built };
         });
     }
 
@@ -1780,14 +1662,12 @@ export default class KvellSetup extends LightningElement {
      * D227 (SHOW-762): what each way means, said once under the row of ways, as a group's hint is (kv-fieldset).
      */
     get channelsHint() {
-        // Every one of ALL_CHANNELS is named in CHANNEL_NAMES (the cast).
-        const names = /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES);
-        const later = ALL_CHANNELS.filter((c) => !BUILT_CHANNELS.includes(c)).map((c) => names[c]);
-        const notYet = later.length > 1 ? `${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}` : later[0];
         return [
-            BUILT_CHANNELS.includes('email') ? `${names['email']} is sent through Salesforce, which has a daily limit.` : '',
-            BUILT_CHANNELS.includes('copy') ? `With ${names['copy']}, you copy the text and send it yourself.` : '',
-            notYet ? `${notYet} ${later.length > 1 ? "aren't" : "isn't"} set up yet.` : ''
+            // How Email goes is the part's own fact (SHOW-800).
+            BUILT_CHANNELS.includes('email') ? PART.emailHow : '',
+            BUILT_CHANNELS.includes('copy') ? `With ${channelName('copy')}, you copy the text and send it yourself.` : '',
+            // MSG-800: the ways not available here, in the shared words.
+            notAvailableLine()
         ].filter(Boolean).join(' ');
     }
 
@@ -1798,8 +1678,9 @@ export default class KvellSetup extends LightningElement {
     get defaultChannelChoices() {
         const on = BUILT_CHANNELS.filter((c) => this.channelsDraft.channels.includes(c));
         const at = this.channelsDraft.defaultChannel;
-        // Every one of BUILT_CHANNELS is named in CHANNEL_NAMES (the cast).
-        const choices = on.map((c) => ({ value: c, label: /** @type {Readonly<Record<string, string>>} */ (CHANNEL_NAMES)[c], selected: c === at }));
+        const choices = on.map((c) => ({ value: c, label: channelName(c), selected: c === at }));
+        // MSG-801: a usual way kept from before that Kvell can't send by here is shown as it is, marked, never quietly changed.
+        if (at && !BUILT_CHANNELS.includes(at) && this.channelsDraft.channels.includes(at)) choices.push({ value: at, label: wayLabel(at), selected: true });
         if (!choices.some((c) => c.selected)) choices.unshift({ value: '', label: on.length ? 'Choose one' : 'Choose a way above first', selected: true });
         return choices;
     }
@@ -1883,78 +1764,8 @@ export default class KvellSetup extends LightningElement {
         };
     }
 
-    // ---------- special days ----------
-
-    /**
-     * @param {Id} id
-     * @returns {string}
-     */
-    roomName(id) {
-        // Special days are listed only with the records held (hasData) (the cast).
-        return nameOf((/** @type {Records} */ (this.source).rooms ?? []).find((r) => r.id === id));
-    }
-
-    get specialRows() {
-        /** @type {(d: SpecialDay) => string} */
-        const dateOf = (d) => d.date ?? '';
-        const days = [...this.specialDays].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
-        return days.map((d) => {
-            const editing = this.special?.ed?.draft?.id === d.id;
-            const label = d.label?.trim() || 'Special day';
-            const again = repeats(d);
-            // repeats says both dates are there (the casts).
-            const days = again ? specialDayDates(d, /** @type {DateText} */ (d.date), /** @type {DateText} */ (d.repeatUntil)).length : 1;
-            return {
-                id: d.id,
-                date: isDate(d.date) ? shortDate(d.date, this.today) : d.date || 'No date',
-                // SETUP-70: a repeat says so under its first date.
-                repeat: again ? repeatWords(d) : '',
-                label,
-                change: specialDayWords(d, this.words),
-                // Just found to hold some (the cast).
-                rooms: (d.roomIds ?? []).length ? /** @type {Id[]} */ (d.roomIds).map((id) => this.roomName(id)).join(', ') : `Whole ${word('center', this.words)}`,
-                // A repeat still to come isn't past, though its first date is (SETUP-70).
-                // A repeat has its last date (repeats) (the cast).
-                past: Boolean(this.today && isDate(d.date) && /** @type {DateText} */ (again ? d.repeatUntil : d.date) < this.today),
-                className: editing ? 'kv-selected' : '',
-                editLabel: `Change ${label}`,
-                removeLabel: `Remove ${label}`,
-                asking: isAsked(this.removing, d.id),
-                // SETUP-72: removing a repeat here removes every day of it, and says how many.
-                ask: again ? `Remove all ${days} days? You can remove just one on the Calendar.` : 'Remove it?',
-                confirmLabel: again ? `Yes, remove ${label} on all ${days} days` : `Yes, remove ${label}`
-            };
-        });
-    }
-
-    get addSpecialClass() {
-        // SHOW-742: the section's Add is its main button; outlined only while its editor is open, whose own Add is then the one solid button.
-        return `kv-button${this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`;
-    }
-
     get addReasonClass() {
         return 'kv-button kv-focus'; // SHOW-742: Add stays the main button, whatever the list holds
-    }
-
-    get hasSpecialDays() {
-        return this.specialRows.length > 0;
-    }
-
-    get editing() {
-        return Boolean(this.special);
-    }
-
-    /** What the one special-day editor shows (D109). */
-    get specialDraft() {
-        return this.special?.ed?.draft;
-    }
-
-    get specialErrors() {
-        return this.special?.errors ?? NO_ERRORS;
-    }
-
-    get specialHeld() {
-        return heldReason(this.special);
     }
 
     /**
@@ -1962,11 +1773,18 @@ export default class KvellSetup extends LightningElement {
      * and help that says only what it is for, once there is one (how to make it is in salesforce/skills/deploy-to-org, not here).
      */
     get kvellEmailHint() {
+        // MSG-803 (D276): where no email comes in, the field is shown greyed, saying so in the shared words.
+        if (!EMAIL_IN) return notAvailableNow('Forwarding time-off emails to Kvell');
         return this.source?.center?.kvellEmail?.trim() ? 'Admins can forward time-off emails here.' : '';
     }
 
-    get roomsLegend() {
-        return Word('rooms', this.words);
+    /** MSG-803: the field's name, marked where no email comes in. */
+    get kvellEmailLabel() {
+        return EMAIL_IN ? "Kvell's email address" : markedNotAvailable("Kvell's email address");
+    }
+
+    get kvellEmailOff() {
+        return !EMAIL_IN;
     }
 
     /** @param {CustomEvent} event New school year's `navigate` */
@@ -1978,209 +1796,6 @@ export default class KvellSetup extends LightningElement {
     /** FILE-9: before there is a center there is nothing to back up, so Back up or move only opens a file. */
     get openOnly() {
         return !this.centerId;
-    }
-
-    /** The Calendar is where the school year is set up (D91, SETUP-50): a link, since it goes to another screen. */
-    openCalendar() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'calendar' } }));
-    }
-
-    addSpecial() {
-        this.openEditor(null);
-    }
-
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Change (data-id) */
-    editSpecial(event) {
-        const id = event.currentTarget.dataset.id;
-        if (this.special?.ed?.draft?.id === id) return;
-        this.openEditor(this.specialDays.find((x) => x.id === id));
-    }
-
-    /**
-     * Open the shared special-day editor (D109) on a day (or a new one). One open already gives way
-     * without a word: what can be saved in it is, the rest kept for when it is opened again (SHOW-134).
-     * @param {SpecialDay | null | undefined} held
-     */
-    openEditor(held) {
-        this.closeSpecialEditor();
-        this.removing = NOT_ASKING;
-        this.editorFocus = 'first';
-        // Its save still waiting from before it was closed comes back to it: never sent twice (SHOW-134).
-        const fresh = specialDayDraft(held ?? null, '');
-        const back = takeBack(this.saves, specialKey(fresh, ''), fresh);
-        if (back.st) {
-            // takeBack gives back the saves it was given, less the one taken (the cast).
-            this.saves = /** @type {Saves} */ (back.saves);
-            this.special = back.st;
-            this.status = SAVING;
-            return;
-        }
-        // A new day pressed before the admin left: the day made since, never a second Add (SHOW-134).
-        const made = held ? { st: null, lost: false } : madeSpecial('', this.source);
-        if (made.st) {
-            // madeSpecial's editor is on a special day's draft (the cast).
-            this.special = followSpecial(/** @type {SpecialEditor} */ (made.st), this.source);
-            this.status = '';
-            this.finishSpecialNow(false);
-            return;
-        }
-        // openSpecial's editor is on a special day's draft (the cast).
-        this.special = followSpecial(/** @type {SpecialEditor} */ (openSpecial(held, '')), this.source);
-        this.status = made.lost ? "The new special day may not have been added. Please check before adding it again." : '';
-        // A draft kept from before is checked again: its errors show, or it is sent.
-        // Just set (the cast).
-        if (hasChanges(/** @type {SpecialEditor} */ (this.special).ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
-    }
-
-    /** The editor goes: its change is finished, a draft that can't be saved is kept, and a save still waiting is still counted (SETUP-7). */
-    closeSpecialEditor() {
-        if (!this.special) return;
-        if (heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
-        const st = this.special;
-        this.keepSpecial(st);
-        // Its save still waiting is still counted (SETUP-7) and still answered here.
-        if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
-        this.special = null;
-        // Refused and put away: not saved for the status line until it is opened again (SHOW-134).
-        if (heldReason(st) === 'refused' && !isWaiting(st)) {
-            this.session = failedAway(this.session, specialKey(st.ed.draft), `${st.ed.draft.label?.trim() || 'The special day'} wasn't saved. Open it again to finish.`);
-        }
-    }
-
-    /** @param {CustomEvent<{ draft: Partial<SpecialDayDraft>, clears: string[] }>} event the special-day editor's `edit` */
-    editDraft(event) {
-        const { draft, clears } = event.detail;
-        // The editor sends `edit` only while it is open (the cast).
-        let st = /** @type {SpecialEditor} */ (this.special);
-        for (const field of Object.keys(draft)) {
-            // typed keeps the special day's draft, with the field changed (the cast).
-            if (draft[/** @type {keyof SpecialDayDraft} */ (field)] !== st.ed.draft[/** @type {keyof SpecialDayDraft} */ (field)]) st = /** @type {SpecialEditor} */ (typed(st, field, draft[/** @type {keyof SpecialDayDraft} */ (field)], [clearsFor(field)]));
-        }
-        this.special = { ...st, errors: Object.fromEntries(Object.entries(st.errors).filter(([k]) => !clears.includes(k))) };
-    }
-
-    /** @param {CustomEvent<{ focus: boolean, byHand?: boolean }>} event the special-day editor's `finish` */
-    finishSpecialEvent(event) {
-        this.finishSpecialNow(event.detail.focus, event.detail.byHand);
-    }
-
-    /**
-     * The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise.
-     * A new day is made only by its press, Add special day (`byHand`).
-     */
-    /**
-     * A new special day refused (or its outcome unknown) and found in the records since: adopted as
-     * that day (SHOW-134); what was typed after its press is sent to it now.
-     */
-    sendAdopted() {
-        if (!this.special?.adopted) return;
-        // `adopted` cleared, the editor otherwise as it is.
-        this.special = { ...this.special, adopted: false };
-        this.finishSpecialNow(false);
-    }
-
-    /**
-     * @param {boolean} focus
-     * @param {boolean} [byHand]
-     */
-    finishSpecialNow(focus, byHand = false) {
-        if (!this.special) return;
-        if (focus && !hasChanges(this.special.ed)) {
-            const { errors } = checkSpecialDay(this.special.ed.draft, { data: this.source, words: this.words, sent: this.sentDays });
-            if (hasErrors(errors)) {
-                this.special = { ...this.special, errors };
-                this.status = '';
-                this.editorFocus = 'error';
-                return;
-            }
-        }
-        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays, byHand });
-        this.special = out.st;
-        if (out.change) {
-            letGo(specialKey(out.st.ed.draft));
-            this.status = out.st.status;
-            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
-        } else if (hasErrors(out.st.errors)) {
-            this.status = '';
-            if (focus) this.editorFocus = 'error';
-        }
-    }
-
-    /** Cancel drops what wasn't saved: a day back as saved, a new one never made closes. */
-    cancelSpecial() {
-        // Cancel is shown only in the open editor; cancel keeps its special day's draft (the casts).
-        const st = /** @type {SpecialEditor} */ (cancel(/** @type {SpecialEditor} */ (this.special)));
-        letGo(specialKey(st.ed.draft));
-        if (!st.ed.draft.id) {
-            this.special = isWaiting(st) ? st : null;
-            if (!this.special) this.focusAfter = '.add-special';
-        } else {
-            this.special = st;
-            this.editorFocus = 'first';
-        }
-        this.status = 'Changes discarded.';
-    }
-
-    closeSpecial() {
-        const id = this.special?.ed?.draft?.id;
-        this.closeSpecialEditor();
-        this.focusAfter = id && this.specialDays.some((x) => x.id === id) ? `[data-edit="${id}"]` : '.add-special';
-    }
-
-    /** @returns {SpecialDay[]} */
-    get specialDays() {
-        // Read only with the records held (hasData) (the cast).
-        return /** @type {Records} */ (this.source).center?.specialDays ?? [];
-    }
-
-    /**
-     * The new special days sent and not in the records yet, which the editor checks against
-     * (SETUP-6, SETUP-7): a day sent, its editor closed, and the same day entered again is refused
-     * rather than made twice. The open editor's own are left out.
-     */
-    get sentDays() {
-        return sentDays([this.saves], this.source);
-    }
-
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Remove (data-id) */
-    askRemove(event) {
-        const { id } = event.currentTarget.dataset;
-        this.removing = ask(id, 'Remove it?');
-        this.focusAfter = `[data-confirm="${id}"]`;
-    }
-
-    /**
-     * Escape on "Remove it?" keeps the special day, as Keep does.
-     * @param {KeyboardEvent & { currentTarget: { dataset: { id: Id } } }} event
-     */
-    removeKey(event) {
-        if (isAsked(this.removing, event.currentTarget.dataset.id) && escapeKeeps(event)) this.keepSpecialDay();
-    }
-
-    keepSpecialDay() {
-        const id = this.removing?.id;
-        this.removing = NOT_ASKING;
-        this.focusAfter = `[data-remove="${id}"]`;
-    }
-
-    /**
-     * Removed after the yes, with a token of its own (SHOW-135).
-     * @param {{ currentTarget: { dataset: { id: Id } } }} event a special day's Yes, remove (data-id)
-     */
-    removeSpecial(event) {
-        const { id } = event.currentTarget.dataset;
-        const label = this.specialDays.find((x) => x.id === id)?.label?.trim() || 'Special day';
-        this.removing = NOT_ASKING;
-        if (this.special?.ed?.draft?.id === id) {
-            // Just found open (the cast).
-            letGo(specialKey(/** @type {SpecialEditor} */ (this.special).ed.draft));
-            this.special = null;
-        }
-        this.focusAfter = '.add-special';
-        const out = send(this.saves, { type: 'removeRecord', kind: 'specialDay', id }, { remove: id, name: label }, 'setup');
-        this.saves = out.saves;
-        this.status = SAVING;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
     // ---------- shared ----------
@@ -2237,11 +1852,6 @@ export default class KvellSetup extends LightningElement {
         // carries the value being edited (data-value) (the casts).
         const zone = /** @type {(HTMLSelectElement & { dataset: { value: string } }) | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('select[data-field="timeZone"]'));
         if (zone && zone.value !== zone.dataset.value) zone.value = zone.dataset.value;
-        if (this.editorFocus) {
-            // c-kvell-special-day-editor is the special-day editor, with its own focusOn (the casts).
-            /** @type {{ focusOn(what: 'first' | 'error'): void } | null} */ (/** @type {unknown} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-special-day-editor')))?.focusOn(this.editorFocus);
-            this.editorFocus = null;
-        }
         if (!this.focusAfter) return;
         // The template is this component's shadow root, and focusAfter names a box, a button or a heading,
         // each focusable (the casts).
@@ -2261,11 +1871,3 @@ function sameName(a, b) {
     return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 }
 
-/**
- * A special day's draft as the record it sends (label trimmed), for finding the one it made.
- * @param {SpecialDayDraft} draft
- * @returns {{ date: DateText | '', label: string }}
- */
-function specialDayRecordOf(draft) {
-    return { date: draft.date, label: (draft.label ?? '').trim() };
-}

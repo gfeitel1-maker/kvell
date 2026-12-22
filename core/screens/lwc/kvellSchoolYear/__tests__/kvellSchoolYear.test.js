@@ -180,10 +180,10 @@ describe('SETUP-40 the school year', () => {
         expect(css).toMatch(/\n\.day \{[^}]*border: 0;[^}]*background: transparent;/);
         expect(css).toMatch(/\.day_closed \{\s*background: var\(--kv-well\);/);
         expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
-        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: 999px;[^}]*background: var\(--kv-blue\);/);
+        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: var\(--kv-radius-pill\);[^}]*background: var\(--kv-blue\);/);
         // Today is a bold blue number with no fill or outline, so it never looks like the chosen day (blue-50 with a blue outline).
         const today = css.match(/\n\.day_today \{([^}]*)\}/)[1];
-        expect([/color: var\(--kv-blue\);/.test(today), /font-weight: 600;/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
+        expect([/color: var\(--kv-blue\);/.test(today), /font-weight: var\(--kv-weight-strong\);/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
         expect(css).not.toMatch(/\.day_today:hover|\.day_today::after/);
         expect(css).not.toMatch(/linear-gradient/);
     });
@@ -224,6 +224,35 @@ describe('SETUP-40 the school year', () => {
         // A year with none says so.
         const empty = render(center({ specialDays: [] }));
         expect([$(empty, '.kv-side .year-notes'), text(empty, '.kv-side .year-notes-none')]).toEqual([null, 'No special days yet.']);
+    });
+
+    test('SETUP-40 D264 each special day in the year\'s list opens its day in the panel: its date a link, reached by Tab, its line said whole', async () => {
+        const data = center();
+        const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
+        data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'));
+        const el = render(data);
+        const link = [...$(el, '.kv-side .year-notes').querySelectorAll('.note-date')].find((b) => b.textContent.startsWith('Dec 28'));
+        // The house link (kv-link, the focus ring): a button, so Tab reaches it and Enter or Space opens it.
+        expect([link.tagName, link.className, link.getAttribute('tabindex'), link.getAttribute('aria-label')])
+            .toEqual(['BUTTON', 'kv-link kv-focus note-date', null, 'Open Dec 28 to 29: Winter break · Closed day']);
+        // The narrow card's list opens the same way; the programs' lines stay words.
+        expect($(el, '.year-notes-narrow .note-date').dataset.date).toBe($(el, '.kv-side .note-date').dataset.date);
+        link.click();
+        await flush();
+        expect([text(el, '.kv-panel-title'), focused(el), day(el, '2026-12-28').classList.contains('kv-selected')]).toEqual(['Mon, Dec 28, 2026', $(el, '.kv-panel-title'), true]);
+    });
+
+    test('SETUP-40 D264 a special day on a weekday the center no longer opens: Close puts focus back on its link in the year list, the day being a quiet number', async () => {
+        const data = center();
+        data.center.specialDays.push({ id: 'sat', date: '2026-12-05', label: 'Old Saturday event', closed: true, roomIds: [] });
+        const el = render(data);
+        const link = [...$(el, '.kv-side .year-notes').querySelectorAll('.note-date')].find((b) => b.dataset.date === '2026-12-05');
+        link.click();
+        await flush();
+        expect(text(el, '.kv-panel-title')).toBe('Sat, Dec 5, 2026');
+        $$(el, 'button').find((b) => b.textContent.trim() === 'Close').click();
+        await flush();
+        expect([day(el, '2026-12-05').tagName, focused(el), focused(el)?.dataset.date]).toEqual(['SPAN', $(el, '.kv-side .note-date[data-date="2026-12-05"]'), '2026-12-05']);
     });
 
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
@@ -487,7 +516,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         held.center.specialDays.push({ ...snow, id: 'new-1' });
         await answer(el, held);
         expect(text(el, '.editor .kv-title')).toBe('Change Snow');
-        expect(text(el, '.kv-status')).toBe('Saved Snow.');
+        expect(text(el, '.kv-status')).toBe(''); // said by the frame's saved line (SHOW-134)
         expect(day(el, '2026-12-08').classList).toContain('day_rooms');
     });
 
@@ -516,7 +545,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         const held = center();
         held.center.specialDays[3].openTime = '10:00';
         await answer(el, held);
-        expect(text(el, '.kv-status')).toBe('Saved Late start.');
+        expect(text(el, '.kv-status')).toBe(''); // said by the frame's saved line (SHOW-134)
         $$(el, 'input[name="change"]')[0].checked = true;
         $$(el, 'input[name="change"]')[0].dispatchEvent(new CustomEvent('change'));
         // The choice is finished once focus leaves the group.
@@ -554,7 +583,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         const gone = center();
         gone.center.specialDays = gone.center.specialDays.filter((d) => d.id !== 's-early');
         await answer(el, gone);
-        expect(text(el, '.kv-status')).toBe('Removed Early close.');
+        expect(text(el, '.kv-status')).toBe(''); // said by the frame's saved line (SHOW-134)
         expect(text(el, '.kv-panel-kind')).toBe('Open as usual, 7:00 AM to 6:00 PM');
     });
 });
@@ -763,7 +792,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         held.center.specialDays.push({ ...sent()[0].changes[0].record, id: 'n1' });
         held.calendarEvents = eventsAfter([], sent()[0]); // SETUP-155
         await answer(el, held);
-        expect(text(el, '.kv-status')).toBe('Added 1 day to the calendar.');
+        expect(text(el, '.kv-status')).toBe(''); // added: said by the frame's saved line (SHOW-790)
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '.import').className).toBe('import import_panel import_small');
     });
@@ -1095,7 +1124,7 @@ describe('SETUP-48 adding the days, asked first', () => {
         ];
         // D115: no messages drafted for a file's days; SETUP-155: a record of each event they came from goes with them.
         const event = (name) => ({ type: 'saveRecord', kind: 'calendarEvent', record: expect.objectContaining({ name, key: expect.stringMatching(/^name:/) }) });
-        expect(sent()).toEqual([{ type: 'saveRecords', fromFile: true, changes: [...changes, event('Winter break'), event('Early release'), event('Delayed opening')] }]);
+        expect(sent()).toEqual([{ type: 'saveRecords', fromFile: true, how: 'calendarAdded', count: 4, changes: [...changes, event('Winter break'), event('Early release'), event('Delayed opening')] }]);
         expect(text(el, '.kv-status')).toBe('Adding 4 days…');
         expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="add-days"]');
@@ -1114,7 +1143,7 @@ describe('SETUP-48 adding the days, asked first', () => {
         all.center.specialDays.push(...saved.map((c, i) => ({ ...c.record, id: `n${i}` })));
         all.calendarEvents = eventsAfter([], sent()[1]);
         await answer(el, all);
-        expect(text(el, '.kv-status')).toBe('Added 3 days to the calendar.');
+        expect(text(el, '.kv-status')).toBe(''); // added: said by the frame's saved line (SHOW-790)
         expect($(el, '.review')).toBeNull();
         expect(focused(el)).toBe($(el, '.year-title'));
     });
@@ -1448,7 +1477,7 @@ describe('D158 the school\'s calendar imported again', () => {
         after.center.specialDays.push(...sent()[0].changes.filter((c) => c.kind === 'specialDay').map((c, i) => ({ ...c.record, id: `n${i}` })));
         after.calendarEvents = eventsAfter([], sent()[0]);
         await answer(el, after);
-        expect(text(el, '.kv-status')).toBe('Added 4 days to the calendar.');
+        expect(text(el, '.kv-status')).toBe(''); // added: said by the frame's saved line (SHOW-790)
         return { el, sent, after };
     }
 
@@ -1500,11 +1529,11 @@ describe('D158 the school\'s calendar imported again', () => {
         next.center.specialDays.push(...change.changes.filter((c) => c.kind === 'specialDay' && c.type === 'saveRecord').map((c, i) => ({ ...c.record, id: `m${i}` })));
         next.calendarEvents = eventsAfter(after.calendarEvents, change, 'cf');
         await answer(el, after); // the records as they were: not done
-        expect(text(el, '.kv-status')).toBe("Not every change was applied: Salesforce didn't confirm it.");
+        expect(text(el, '.kv-status')).toBe("Not every change was applied: Kvell couldn't confirm it.");
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
         await answer(el, next);
-        expect(text(el, '.kv-status')).toBe('Applied 3 changes to the calendar.');
+        expect(text(el, '.kv-status')).toBe(''); // applied: said by the frame's saved line (SHOW-790)
         expect($(el, '.review')).toBeNull();
         // The days added by hand were in no step.
         expect(sent()[2].changes.some((c) => ['s-thx', 's-early', 's-late', 's-pre'].includes(c.id))).toBe(false);

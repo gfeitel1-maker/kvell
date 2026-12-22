@@ -19,7 +19,8 @@
         "Time_Zone__c": "America/New_York",
         "Open_Time__c": "07:00:00.000Z",
         "Close_Time__c": "18:00:00.000Z",
-        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+        "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+        "Only_People_Chosen__c": false
       }
     ],
     "ageGroups": [
@@ -60,19 +61,22 @@
         "Id": "t1",
         "Name": "Ana Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "1"
       },
       {
         "Id": "t2",
         "Name": "Cara Float",
         "Role__c": "Float",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "2"
       },
       {
         "Id": "t3",
         "Name": "Lee Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "3"
       }
     ],
     "usualBlocks": [
@@ -866,7 +870,8 @@
               "Time_Zone__c": "America/New_York",
               "Open_Time__c": "07:00:00.000Z",
               "Close_Time__c": "18:00:00.000Z",
-              "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+              "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+              "Only_People_Chosen__c": false
             }
           ],
           "ageGroups": [
@@ -908,19 +913,22 @@
               "Id": "t1",
               "Name": "Ana Example",
               "Role__c": "Lead",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "1"
             },
             {
               "Id": "t2",
               "Name": "Cara Float",
               "Role__c": "Float",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "2"
             },
             {
               "Id": "t3",
               "Name": "Lee Example",
               "Role__c": "Lead",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "3"
             }
           ],
           "usualBlocks": [
@@ -1041,7 +1049,8 @@
           "Time_Zone__c": "America/New_York",
           "Open_Time__c": "07:00:00.000Z",
           "Close_Time__c": "18:00:00.000Z",
-          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday"
+          "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday",
+          "Only_People_Chosen__c": false
         }
       ],
       "ageGroups": [
@@ -1083,19 +1092,22 @@
           "Id": "t1",
           "Name": "Ana Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "1"
         },
         {
           "Id": "t2",
           "Name": "Cara Float",
           "Role__c": "Float",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "2"
         },
         {
           "Id": "t3",
           "Name": "Lee Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "3"
         }
       ],
       "usualBlocks": [
@@ -1820,7 +1832,8 @@
           "new-8",
           "c1"
         ]
-      ]
+      ],
+      "idLast": 0
     }
   }
 }

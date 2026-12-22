@@ -766,7 +766,7 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-count="requests"] .num').textContent).toBe('2');
+        expect(home().shadowRoot.querySelector('[data-count="requests"] .kv-figure').textContent).toBe('2');
         // Nothing is counted beside This week itself; requests are counted beside Time off (U7).
         expect(navItem('home').badge).toBeUndefined();
         home().shadowRoot.querySelector('[data-count="requests"]').click();
@@ -1241,6 +1241,28 @@ describe('SHOW-31 the now line on today', () => {
     });
 });
 
+describe('SHOW-783 This week and the clock (D289)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('an idle This week drops a gap from its count when the gap ends, with no other action', async () => {
+        // 10:55 in the center: Ben's 9:00 to 11:00 gap is still to come.
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 15, 55) });
+        const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+        data.center = { ...data.center, timeZone: 'America/New_York' };
+        const el = await render(data);
+        await flush();
+        const home = () => el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
+        const monday = () => home().querySelector('button.day').textContent;
+        const listed = () => home().querySelectorAll('.room').length;
+        expect([monday(), listed() > 0]).toEqual(['Mon, Dec 71 under1 absent', true]);
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        await flush();
+        // 11:05: Toddlers' gap is over: Monday no longer counts it, and the rooms say nothing is left.
+        expect([monday(), home().querySelector('[data-note="over"]').textContent]).toEqual(['Mon, Dec 7Fully staffed1 absent', 'Nothing left to cover today.']);
+        document.body.removeChild(el);
+    });
+});
+
 describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
     const under = () => smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }, { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '15:00', end: '16:00' }] });
     const choose = async (el, teacherId) => {
@@ -1537,12 +1559,12 @@ describe('SETUP-180 MSG-60 the first setup takes Kvell\'s place until the center
         expect(saved.mock.calls[1][0].detail.change.firstSetup).toBeUndefined();
     });
 
-    test('SETUP-180 SETUP-170 SHOW-638 FILE-9 finishing opens Coverage, as the fifth card says; Open a Kvell file steps aside to Setup\'s Back up or move until another screen is asked for', async () => {
+    test('SETUP-180 SETUP-170 SHOW-638 FILE-9 finishing opens Coverage, as the fifth card says; Open a Kvell file steps aside to Setup\'s History, which holds Back up or move (D262), until another screen is asked for', async () => {
         const el = await render(emptyCenter({ ...CENTER, setupDone: ['center'] }), { onToday: false });
         await flush();
         first(el).dispatchEvent(new CustomEvent('openfile'));
         await flush();
-        expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'file']);
+        expect([first(el), q(el, '.title').textContent, q(el, 'c-kvell-setup').startSection]).toEqual([null, 'Setup', 'history']);
         // Backing out to another screen without opening a file: the first setup is back.
         el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'home' } }));
         await flush();

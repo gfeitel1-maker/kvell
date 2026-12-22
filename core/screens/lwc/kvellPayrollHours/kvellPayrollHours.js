@@ -14,7 +14,7 @@
  */
 import { LightningElement, api } from 'lwc';
 import { holdsAll } from 'c/coverageHeld';
-import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords, sameNameWarnings } from 'c/kvellHours';
+import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords } from 'c/kvellHours';
 import { writeWorkbook, toBase64 } from 'c/kvellSheets';
 import { shortDate, weekLabel } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
@@ -119,16 +119,6 @@ export default class KvellPayrollHours extends LightningElement {
         if (!hours) return `The hours for these dates can't be worked out. Check the ${word('center', this.data?.words)}'s hours in Setup.`;
         if (!hours.totals.length) return 'Nobody has hours in this pay period.';
         return '';
-    }
-
-    /** D230: people with hours who share a name and can't be told apart, one line each. */
-    get sameNames() {
-        return sameNameWarnings(this.hours?.sameNames ?? [], this.personWord).map((text, i) => ({ key: String(i), text }));
-    }
-
-    /** D230: an employee number column, while anyone in the period has one. */
-    get hasNumbers() {
-        return Boolean(this.hours?.totals.some((t) => t.employeeNumber));
     }
 
     get hasRows() {

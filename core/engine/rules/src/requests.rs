@@ -4,22 +4,27 @@
 
 use crate::Answer;
 use crate::dates::{
-    add_days, check_times, day_number, is_date, to_minutes, whole_between, whole_number,
+    Time, add_days, check_time_pair, day_number, is_date, to_minutes, whole_between, whole_number,
 };
 use crate::order::TextOrder;
-use crate::plan::usual_room_blocks;
-use crate::records::{items, special_days_on, why_closed};
+use crate::plan::{CenterRecords, prepare_day, room_blocks_of};
+use crate::records::{special_days_on, why_closed};
 use crate::value::{KeySet, Value, list, number, record};
 
 /// FORM-4: a request asks for up to 60 days after its first.
 const MOST_DAYS: i64 = 60;
 
 /// The start and end of a time in minutes, or None when the times can't be read.
-fn span(start: &Value, end: &Value) -> Option<(i32, i32)> {
-    if check_times(start, end).is_some() {
+fn time_span(start: &Time, end: &Time) -> Option<(i32, i32)> {
+    if check_time_pair(start, end).is_some() {
         return None;
     }
-    Some((to_minutes(start).ok()?, to_minutes(end).ok()?))
+    Some((start.ok()?, end.ok()?))
+}
+
+/// `time_span` of a request's two times as sent.
+fn span(start: &Value, end: &Value) -> Option<(i32, i32)> {
+    time_span(&Time::read(start), &Time::read(end))
 }
 
 /// The part two spans share, or None when they don't meet.
@@ -125,46 +130,43 @@ pub fn request_checks(
     if matches!(center.get("noteRoomOut"), Value::Bool(true)) && me.truthy() {
         let asked = span(&request.get("start"), &request.get("end")).unwrap_or((0, 1440));
         let mut rooms = KeySet::new();
-        let absences = data.get("absences").or_else(list(vec![]));
+        let records = CenterRecords::read(data)?;
         for d in &open {
-            let blocks = usual_room_blocks(data, d, order)?;
-            let blocks = items(&blocks)?;
-            // The other teachers' absences that day, as spans.
+            let ctx = prepare_day(&records, d, order)?;
+            let blocks = room_blocks_of(&ctx);
+            // The other teachers' absences that day, as spans: whole day when neither time is given.
             let away = |who: &Value| -> Vec<(i32, i32)> {
-                items(&absences)
-                    .unwrap_or(&[])
+                ctx.absences
                     .iter()
-                    .filter(|a| a.get("teacherId").same(who) && a.get("date").same(d))
+                    .filter(|a| a.teacher_id.same(who))
                     .filter_map(|a| {
-                        if !a.get("start").truthy() && !a.get("end").truthy() {
+                        if a.whole_day() {
                             Some((0, 1440))
                         } else {
-                            span(&a.get("start"), &a.get("end"))
+                            time_span(&a.start, &a.end)
                         }
                     })
                     .collect()
             };
-            for mine in blocks.iter().filter(|b| b.get("teacherId").same(&me)) {
-                let Some(here) =
-                    span(&mine.get("start"), &mine.get("end")).and_then(|s| overlap(s, asked))
+            for mine in blocks.iter().filter(|b| b.teacher.same(&me)) {
+                let Some(here) = time_span(&mine.start, &mine.end).and_then(|s| overlap(s, asked))
                 else {
                     continue;
                 };
-                let room = mine.get("roomId");
                 for other in blocks
                     .iter()
-                    .filter(|b| b.get("roomId").same(&room) && !b.get("teacherId").same(&me))
+                    .filter(|b| b.room.same(&mine.room) && !b.teacher.same(&me))
                 {
                     let Some(both) =
-                        span(&other.get("start"), &other.get("end")).and_then(|s| overlap(s, here))
+                        time_span(&other.start, &other.end).and_then(|s| overlap(s, here))
                     else {
                         continue;
                     };
-                    if away(&other.get("teacherId"))
+                    if away(&other.teacher)
                         .into_iter()
                         .any(|a| overlap(a, both).is_some())
                     {
-                        rooms.add(room.clone());
+                        rooms.add(mine.room.clone());
                     }
                 }
             }

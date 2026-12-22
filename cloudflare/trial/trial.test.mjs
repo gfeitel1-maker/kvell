@@ -58,12 +58,17 @@ test('CLOUD-581 the trial site keeps nothing: no storage in the browser, and no 
     assert.equal(wrangler.preview_urls, false);
 });
 
-test('CLOUD-582 FORM-30 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
-    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "get('today')", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'really sent', 'sendRequest = (']) {
+test('CLOUD-582 FORM-30 DATA-61 the trial site has none of the preview\'s tools for builders, and says only that it is a preview, in its title (D228)', () => {
+    for (const tool of ['kvellPreviewLoadMs', "get('screen')", "has('form')", "get('other')", "get('today')", 'until reload', 'You (preview)', 'Invented, no Salesforce', 'no real people', 'Opens on Monday', 'Three locations: a small center', 'Preview only', 'really sent', 'sendRequest = (', 'thirty-rooms', "'Quillfeather'"]) {
         assert.ok(!code.includes(tool), tool);
     }
     // What stays: the picker of example centers, and the teacher form a link made in Setup opens (FORM-30).
     assert.ok(code.includes("'Example center'"));
+    // D274: the demo it opens on is the 10-room school, named "Demo center"; the old 30-room demo (a test fixture, above) and a
+    // second "Small center" are not in it.
+    assert.ok(code.includes("'Demo center'"));
+    assert.ok(code.includes("'Threes 2 field trip'"));
+    assert.ok(!code.includes("'Small center'"));
     assert.ok(code.includes('#form='));
     // The title says it is a preview, and nothing else on the page describes it: the header holds the title alone.
     assert.match(page, /<title>Kvell \(preview\)<\/title>/);

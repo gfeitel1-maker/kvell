@@ -40,8 +40,11 @@ private class KvellAccessTest {
         KvellTestLocations.fill(birchId);
     }
 
+    private static Map<String, User> known = new Map<String, User>(); // asked of Salesforce once a test, which allows 100 queries in all
+
     private static User who(String first) {
-        return [SELECT Id, Email FROM User WHERE FirstName = :first AND LastName = 'Example' AND Username LIKE 'kvell.access.%'];
+        if (!known.containsKey(first)) known.put(first, [SELECT Id, Email FROM User WHERE FirstName = :first AND LastName = 'Example' AND Username LIKE 'kvell.access.%']);
+        return known.get(first);
     }
 
     private static Id maple() {
@@ -537,6 +540,7 @@ private class KvellAccessTest {
     @IsTest
     static void unlimitedItIsEveryAdminsToSaveAtAndLimitedAgainItIsNot() {
         walls();
+        Test.startTest(); // its own count of queries
         Id mapleId = maple();
         for (Boolean everyone : new List<Boolean>{ true, true, false, false, true }) {
             Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'everyone' => everyone }).get('ok'));
@@ -574,6 +578,7 @@ private class KvellAccessTest {
     @IsTest
     static void whoCanOpenItIsWhatSalesforceHasNotWhatTheBoxSays() {
         walls();
+        Test.startTest(); // its own count of queries
         Id mapleId = maple();
         Assert.areEqual(true, sent(who('Oakley'), mapleId, new Map<String, Object>{ 'everyone' => true }).get('ok'));
         Id inside = [SELECT Id FROM Group WHERE Type = 'Organization'].Id;
@@ -592,6 +597,7 @@ private class KvellAccessTest {
     @IsTest
     static void theOwnerCanBePutOutAndItPassesToTheOverseerWhoDidIt() {
         walls();
+        Test.startTest(); // its own count of queries
         Id mapleId = maple();
         Id sam = who('Sam').Id;
         update new Kvell_Center__c(Id = mapleId, OwnerId = sam);
@@ -618,6 +624,7 @@ private class KvellAccessTest {
     @IsTest
     static void someoneChosenWhoIsNoLongerAKvellAdminIsListedToBeTakenOff() {
         walls();
+        Test.startTest(); // its own count of queries
         Id mapleId = maple();
         System.runAs(new User(Id = UserInfo.getUserId())) {
             delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :who('Dana').Id AND PermissionSet.Name = 'Kvell_Admin'];
@@ -703,6 +710,7 @@ private class KvellAccessTest {
     @IsTest
     static void havingNoneToOpenIsToldFromThereBeingNoneAndBeginsNothing() {
         walls();
+        Test.startTest(); // its own count of queries
         Map<String, Object> first = new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Center__c', 'ref' => 'r0', 'name' => 'Ours', 'fields' => new Map<String, Object>{
             'Name' => 'Ours', 'Open_Time__c' => '07:00', 'Close_Time__c' => '18:00', 'Open_Weekdays__c' => 'Monday', 'Time_Zone__c' => 'America/Chicago'
         } };

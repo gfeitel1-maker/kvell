@@ -129,7 +129,7 @@ export default class KvellApp extends LightningElement {
     /** @type {(CoverRequest & { fine: Panel['fine'] }) | null} */
     panelRequest = null; // the request the room's pop-up is given, with its mark as the plan has it now
     awaitingCover = false; // arrived with a stretch chosen: the room's pop-up is to take focus as it opens (SHOW-32)
-    minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
+    minute = 0; // the minute now, moved on only while today shows on Coverage or This week shows, so the now line and the gaps that ended follow the clock
     /** @type {number | null} */
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
@@ -199,7 +199,8 @@ export default class KvellApp extends LightningElement {
         if (this.arrived) this.focusNext = 'title';
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
-            if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
+            // While today shows on Coverage (the now line) and while This week shows (a gap that ends is put away, D289).
+            if (minute !== this.minute && (this.isHome || (this.isDay && this.state.date === this.state.today))) this.minute = minute;
         }, 15000);
         /** @param {KeyboardEvent} event */
         this.onKey = (event) => {
@@ -946,9 +947,9 @@ export default class KvellApp extends LightningElement {
         return this.phone && this.isHome && this.hasPanel;
     }
 
-    /** What This week's room pop-up said, on This week, at every width (SHOW-70, D236). */
+    /** What This week's room pop-up said, on This week, at every width, but what the saved line says (SHOW-70, D236, D200). */
     get homeCoverStatus() {
-        return this.isHome ? this.cover.status : '';
+        return this.isHome ? this.cover.board : '';
     }
 
     get showHomeToSend() {
@@ -1884,7 +1885,7 @@ export default class KvellApp extends LightningElement {
 
     // ---------- the first setup (D190, SETUP-170 to SETUP-180) ----------
 
-    setupAside = false; // "Open a Kvell file" from the box: Setup's Back up or move shows instead, until another screen is asked for
+    setupAside = false; // "Open a Kvell file" from the box: Setup's History, holding Back up or move (D262), shows instead, until another screen is asked for
     wasSettingUp = false; // the first setup was drawn last time: its end opens Coverage
 
     /**
@@ -1897,10 +1898,10 @@ export default class KvellApp extends LightningElement {
         return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }
 
-    /** The box's "Open a Kvell file": Setup's Back up or move (FILE-9). */
+    /** The box's "Open a Kvell file": Setup's History, which holds Back up or move (FILE-9, D262). */
     openKvellFile() {
         this.setupAside = true;
-        this.show({ screen: 'setup', startSection: 'file' });
+        this.show({ screen: 'setup', startSection: 'history' });
     }
 
     /** Setting up finished, said by the first setup: its Coverage card opens Coverage (SETUP-180); later openings are on Today (SHOW-638). */

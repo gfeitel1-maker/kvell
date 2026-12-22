@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter } from '../core/door/memoryDoor';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, NOT_REMOVED } from '../core/door/memoryDoor';
 import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
@@ -35,10 +35,25 @@ function removeGone(records, gone) {
     return removed;
 }
 
+/** What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`). */
+const wanted = (c) => ({ ...c, ...(c.keepers?.memoryDoor ?? {}) });
+
 function play(c) {
-    const records = c.also ? twoLocations() : clone(table.records);
+    const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
+    // `set`: fields of the table's records changed before the case (null takes the field away): list, then id.
+    for (const [list, byId] of Object.entries(c.set ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const r = records[list].find((x) => x.Id === id);
+            for (const [field, value] of Object.entries(fields)) {
+                if (value === null) delete r[field];
+                else r[field] = value;
+            }
+        }
+    }
     const removed = removeGone(records, c.gone ?? []);
-    const door = memoryDoor(records, { me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    const idLast = c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last);
+    const door = memoryDoor(records, { me: 'u1', users: table.users, overseers: c.overseers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
     const startSeen = door.now();
     const made = [];
     const refs = {}; // an earlier step's ref -> the record it made ('$made.<ref>' in a change)
@@ -47,35 +62,49 @@ function play(c) {
         if (!(v.slice(6) in refs)) throw new Error(`${c.name}: no earlier change made ${v}.`);
         return refs[v.slice(6)];
     });
+    // '$last', '$first', '$<n>': the history entry an earlier change made.
+    const entry = (n) => (n === '$last' ? made.at(-1) : n === '$first' ? made[0] : made[Number(n.slice(1)) - 1]);
+    // An Undo, a Send (as KvellController.sendMessages) or a change with when its records were read.
+    const send = (change, seen, by) => {
+        if (change.send) return door.send(change.send, change.label, { by });
+        if (change.undo) return door.apply({ ...change, undo: entry(change.undo) }, { by });
+        return door.apply({ seen, ...change }, { by });
+    };
     for (const e of c.earlier ?? []) {
-        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        const answer = send(resolve(e.change), door.now(), e.by);
         expect(answer).toMatchObject({ ok: true });
         made.push(answer.entryId);
         Object.assign(refs, answer.ids);
     }
-    let change = resolve(c.change);
-    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
-    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
-    return { door, answer: door.apply(change) };
+    // 'same': the second the last earlier change was saved in.
+    const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
+    const history = (want) => want.map((e) => ('undoes' in e && e.undoes !== null ? { ...e, undoes: entry(e.undoes) } : e));
+    const answer = send(resolve(c.change), seen, 'u1');
+    Object.assign(refs, answer.ids ?? {}); // what this change made too, for the fields it is checked by
+    return { door, answer, history, refs };
 }
 
-describe('ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
+describe('DATA-64 DATA-65 DATA-66 FILE-21 ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
-        const { door, answer } = play(c);
-        expect(answer).toMatchObject(c.answer);
-        for (const [list, count] of Object.entries(c.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
-        for (const [list, byId] of Object.entries(c.fields ?? {})) {
-            for (const [id, fields] of Object.entries(byId)) {
+        const { door, answer, history, refs } = play(c);
+        const want = wanted(c);
+        expect(answer).toMatchObject(want.answer);
+        for (const [list, count] of Object.entries(want.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
+        for (const [list, byId] of Object.entries(want.fields ?? {})) {
+            for (const [named, fields] of Object.entries(byId)) {
+                const id = named.startsWith('$made.') ? refs[named.slice(6)] : named; // a record an earlier change or this one made
                 if (id === '$only') expect(door.records[list]).toEqual([expect.objectContaining(fields)]);
                 else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
             }
         }
+        if ('last' in want) expect(door.state().idLast).toBe(want.last);
+        if (want.history) expect(door.history).toMatchObject(history(want.history));
         if (c.madeAt) {
             expect(door.history.at(-1).location).toBe(c.madeAt);
             expect(door.records.ageGroups.at(-1).Center__c).toBe(c.madeAt);
         }
         // A refusal leaves no history entry (HIST-6).
-        if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).length);
+        if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).filter((e) => !e.change.undo).length);
     });
 });
 
@@ -410,5 +439,114 @@ describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto 
     test('R45 a block in certain weeks, against its center\'s cycle, on every day', () => {
         const differ = cycled.filter(([block, date, center]) => blockAppliesOn(block, date, center) !== rulesBlockAppliesOn(block, date, center));
         expect(differ).toEqual([]);
+    });
+});
+
+describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation rules refuse of times and ratios, in their words', () => {
+    const OBJECTS = path.join(__dirname, '../salesforce/force-app/main/default/objects');
+    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1.
+    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One)$/;
+    const salesforce = fs.readdirSync(OBJECTS).flatMap((o) => {
+        const folder = path.join(OBJECTS, o, 'validationRules');
+        if (!fs.existsSync(folder)) return [];
+        return fs.readdirSync(folder).map((f) => [f.replace('.validationRule-meta.xml', ''), fs.readFileSync(path.join(folder, f), 'utf8')])
+            .filter(([rule]) => HELD.test(rule))
+            .map(([rule, xml]) => ({
+                o,
+                rule,
+                message: /<errorMessage>([^<]*)<\/errorMessage>/.exec(xml)[1].replace(/&apos;/g, "'"),
+                fields: [...new Set(/<errorConditionFormula>([^<]*)</.exec(xml)[1].match(/\b[A-Z][A-Za-z_]*__c\b/g))].sort()
+            }));
+    });
+    const held = Object.entries(SALESFORCE_REFUSES).flatMap(([o, rules]) => rules.map((r) => ({
+        o,
+        rule: r.rule,
+        message: r.message,
+        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? [])])].sort()
+    })));
+    const byName = (a, b) => (a.o + a.rule < b.o + b.rule ? -1 : 1);
+
+    test('DATA-62 every such rule of Salesforce\'s objects, and no other, with its own words and fields, in the order of its name', () => {
+        expect(salesforce.length).toBeGreaterThan(20);
+        expect([...held].sort(byName)).toEqual([...salesforce].sort(byName));
+        for (const rules of Object.values(SALESFORCE_REFUSES)) expect(rules.map((r) => r.rule)).toEqual(rules.map((r) => r.rule).sort());
+    });
+
+    test('DATA-62 a record is held to them as it would be saved: a time, an order, a ratio; blanks and what isn\'t a time pass', () => {
+        const cover = (start, end) => salesforceRefuses('Kvell_Cover__c', { Start_Time__c: start, End_Time__c: end });
+        expect([cover('09:00:00.000Z', '10:00:00.000Z'), cover('10:00', '09:00'), cover('09:00', '09:00'), cover('09:00', '09:58'), cover('9am', '09:58:00.000Z')])
+            .toEqual([null, 'End Time must be after Start Time.', 'End Time must be after Start Time.', 'Times must be on 5-minute marks.', 'Times must be on 5-minute marks.']);
+        expect(salesforceRefuses('Kvell_Absence__c', { Start_Time__c: null, End_Time__c: null })).toBeNull();
+        expect(salesforceRefuses('Kvell_Room__c', { Open_Time__c: '07:00', Close_Time__c: '18:00', Nap_Start__c: '13:00', Nap_End__c: '12:30' })).toBe('Nap End must be after Nap Start.');
+        expect(salesforceRefuses('Kvell_Day_Change__c', { Usual_Start_Time__c: '10:00', Usual_End_Time__c: '09:00' })).toBe('End Time must be after Start Time.');
+        const ratio = (n, nap) => salesforceRefuses('Kvell_Age_Group__c', { Children_Per_Teacher__c: n, Nap_Children_Per_Teacher__c: nap });
+        expect([ratio(4, null), ratio(0, null), ratio('0', null), ratio(4, 0), ratio(0.5, ''), ratio('', '')]).toEqual([null, ...Array(4).fill('A ratio must be at least 1 child per teacher.'), null]);
+
+        // An update is held to them over what the record held: a special program's start moved after its end.
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const moved = door.apply({ seen: door.now(), label: 'Changed Story Hour', steps: [{ op: 'update', o: 'Kvell_Program__c', id: 'p2', name: 'Story Hour', fields: { Start_Time__c: '11:30:00.000Z' } }] });
+        expect(moved).toEqual({ ok: false, kind: 'refused', message: 'End Time must be after Start Time.' });
+        expect([door.records.programs.find((p) => p.Id === 'p2').Start_Time__c, door.history.length]).toEqual(['10:00:00.000Z', 0]);
+    });
+});
+
+describe('ACCESS-3 D232 the in-memory door never removes a teacher or a room, as Salesforce refuses it', () => {
+    test('ACCESS-3 removing either, alone or after another step, is refused whole, naming no Salesforce (D288); making one inactive is the way', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const both = door.apply({ seen: door.now(), label: 'Tidied up', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Active__c: false } }, { op: 'delete', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2' }] });
+        expect(both).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect(door.records.rooms.map((r) => [r.Id, r.Active__c])).toEqual([['r1', true], ['r2', true]]);
+        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect([door.records.teachers.length, door.history.length]).toEqual([3, 0]);
+        // Made inactive instead, as the screens do.
+        expect(door.apply({ seen: door.now(), label: 'Made Lee Example inactive', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example', fields: { Active__c: false } }] }).ok).toBe(true);
+    });
+
+    test('ACCESS-3 D288 the words of a removal name no Salesforce', () => {
+        expect(NOT_REMOVED).toBe("Teachers and rooms can't be removed. Make them inactive instead.");
+        expect(NOT_REMOVED).not.toMatch(/Salesforce/);
+    });
+
+    test('HIST-8 D288 Undo of a change that added a teacher, a room, or both is refused in plain words, with nothing undone', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const T = { op: 'create', o: 'Kvell_Teacher__c', name: 'Pat Test', fields: { Name: 'Pat Test', Active__c: true } };
+        const R = { op: 'create', o: 'Kvell_Room__c', name: 'Threes 1', fields: { Name: 'Threes 1', Active__c: true, Child_Count__c: 8 } };
+        const added = (label, steps) => door.apply({ seen: door.now(), label, area: 'Setup', action: 'Added', steps });
+        const refusal = (message) => ({ ok: false, kind: 'refused', message });
+        let made = added('Added Pat Test', [T]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a teacher can't be undone. Make them inactive instead."));
+        made = added('Added Threes 1', [R]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding a room can't be undone. Make it inactive instead."));
+        made = added('Added both', [{ ...T, name: 'Quinn Test', fields: { Name: 'Quinn Test' } }, { ...R, name: 'Fours 1', fields: { Name: 'Fours 1', Child_Count__c: 8 } }]);
+        expect(door.apply({ undo: made.entryId })).toEqual(refusal("Adding teachers or rooms can't be undone. Make them inactive instead."));
+        expect([door.records.teachers.length, door.records.rooms.length, door.history.length]).toEqual([5, 4, 3]);
+    });
+});
+
+describe('DATA-65 DATA-66 the in-memory door, ID numbers beyond the table', () => {
+    const teacher = (id, name, number, center) => ({ Id: id, Name: name, Role__c: 'Lead', Active__c: true, Center__c: center, ...(number === undefined ? {} : { Employee_Number__c: number }) });
+    const centers = [{ Id: 'c1', Name: 'Birch', Time_Zone__c: 'UTC', Only_People_Chosen__c: false }, { Id: 'c2', Name: 'Maple', Time_Zone__c: 'UTC', Only_People_Chosen__c: true, OwnerId: 'u2' }];
+    const set = (door, id, number, by = 'u1') => door.apply({ seen: door.now(), label: 'Changed', location: 'c1', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, name: 'x', fields: { Employee_Number__c: number } }] }, { by });
+
+    test('DATA-65 a number held at a location the admin can\'t open is refused without naming the teacher', () => {
+        const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', '1', 'c1'), teacher('b', 'Lee Example', '2', 'c2')] }, { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: [] });
+        expect(set(door, 'a', '2')).toMatchObject({ ok: false, message: 'Another teacher already has ID number 2.' });
+    });
+
+    test('DATA-66 teachers with no number are numbered, oldest first, as the keeper opens, and the last is kept with the state', () => {
+        const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', undefined, 'c1'), teacher('b', 'Lee Example', '1', 'c2'), teacher('c', 'Cara Float', '', 'c2'), teacher('d', 'Pat Test', 'x', 'c1')] }, { me: 'u1', overseers: ['u1'] });
+        expect(door.records.teachers.map((t) => t.Employee_Number__c)).toEqual(['2', '1', '3', 'x']);
+        expect(door.state().idLast).toBe(3);
+        // Opened again from what was kept (its state too), nothing more is numbered and the last is the same.
+        expect(memoryDoor(clone(door.records), { me: 'u1', overseers: ['u1'], saved: door.state() }).state().idLast).toBe(3);
+        const again = memoryDoor(clone(door.records), { me: 'u1', overseers: ['u1'] });
+        expect(again.records.teachers).toEqual(door.records.teachers);
+    });
+
+    test('DATA-64 a number is a number made again by nobody: two doors answering one after another never repeat', () => {
+        const door = memoryDoor({ centers: [clone(centers[0])], teachers: [] }, { me: 'u1', overseers: ['u1'] });
+        const add = () => door.apply({ seen: door.now(), label: 'Added', steps: [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', name: 'Pat', fields: { Name: 'Pat', Role__c: 'Lead' } }] });
+        const made = [add(), add(), add()].map((a) => door.records.teachers.find((t) => t.Id === a.ids.t).Employee_Number__c);
+        expect(made).toEqual(['1', '2', '3']);
     });
 });

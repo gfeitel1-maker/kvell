@@ -1,0 +1,528 @@
+openTime=missing: plan #32cb541eca824c6d closed false hours {"open":"00:00","close":"18:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"00:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"00:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #6df3de00041dfaf0 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"00:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=null: plan #32cb541eca824c6d closed false hours {"open":"00:00","close":"18:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"00:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"00:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #6df3de00041dfaf0 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"00:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=empty: plan Error: Not a time:  | cover r1 Error: Not a time:  | cover p1 Error: Not a time:  | go Error: Not a time:  | stand Error: Not a time:  | hours Error: Not a time:  | usual Error: Not a time:  | usualOf Error: Not a time: 
+openTime=zero: plan Error: Not a time: 0 | cover r1 Error: Not a time: 0 | cover p1 Error: Not a time: 0 | go Error: Not a time: 0 | stand Error: Not a time: 0 | hours Error: Not a time: 0 | usual Error: Not a time: 0 | usualOf Error: Not a time: 0
+openTime=zeroText: plan Error: Not a time: 0 | cover r1 Error: Not a time: 0 | cover p1 Error: Not a time: 0 | go Error: Not a time: 0 | stand Error: Not a time: 0 | hours Error: Not a time: 0 | usual Error: Not a time: 0 | usualOf Error: Not a time: 0
+openTime=false: plan Error: Not a time: false | cover r1 Error: Not a time: false | cover p1 Error: Not a time: false | go Error: Not a time: false | stand Error: Not a time: false | hours Error: Not a time: false | usual Error: Not a time: false | usualOf Error: Not a time: false
+openTime=true: plan Error: Not a time: true | cover r1 Error: Not a time: true | cover p1 Error: Not a time: true | go Error: Not a time: true | stand Error: Not a time: true | hours Error: Not a time: true | usual Error: Not a time: true | usualOf Error: Not a time: true
+openTime=nine: plan #0e92ae13948d3032 closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"09:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #a43bb746893811e8 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=noon: plan #36ecb58dd96780c6 closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"12:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"12:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #336ae031495be444 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #559efe893091bfa1 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=four: plan #e4cd48e14d2714c8 closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"16:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"16:00","close":"18:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #17ccf51c6fa15d1a | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #559efe893091bfa1 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=early: plan #79f47c22b2b4535b closed false hours {"open":"06:00","close":"18:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"06:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"06:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #a68711b9c7081058 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"06:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=late: plan #97156471bdd3cfb7 closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"19:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"19:00","close":"18:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #d3cf31dc1f066891 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #559efe893091bfa1 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=off: plan #77606b452ce31a1d closed false hours {"open":"08:03","close":"18:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"08:03","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"08:03","close":"18:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #a282bf1b70c36ca7 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"08:03","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=end: plan #bc9eda97b9f6a14b closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"24:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"24:00","close":"18:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #c3d97beaf900b4c9 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #559efe893091bfa1 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=spaced: plan Error: Not a time:  08:00 | cover r1 Error: Not a time:  08:00 | cover p1 Error: Not a time:  08:00 | go Error: Not a time:  08:00 | stand Error: Not a time:  08:00 | hours Error: Not a time:  08:00 | usual Error: Not a time:  08:00 | usualOf Error: Not a time:  08:00
+openTime=trailing: plan Error: Not a time: 08:00  | cover r1 Error: Not a time: 08:00  | cover p1 Error: Not a time: 08:00  | go Error: Not a time: 08:00  | stand Error: Not a time: 08:00  | hours Error: Not a time: 08:00  | usual Error: Not a time: 08:00  | usualOf Error: Not a time: 08:00 
+openTime=short: plan Error: Not a time: 8:00 | cover r1 Error: Not a time: 8:00 | cover p1 Error: Not a time: 8:00 | go Error: Not a time: 8:00 | stand Error: Not a time: 8:00 | hours Error: Not a time: 8:00 | usual Error: Not a time: 8:00 | usualOf Error: Not a time: 8:00
+openTime=list: plan #0e92ae13948d3032 closed false hours {"open":"09:00","close":"18:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"18:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"09:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #a43bb746893811e8 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"09:00","close":"18:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+openTime=emptyList: plan Error: Not a time:  | cover r1 Error: Not a time:  | cover p1 Error: Not a time:  | go Error: Not a time:  | stand Error: Not a time:  | hours Error: Not a time:  | usual Error: Not a time:  | usualOf Error: Not a time: 
+openTime=number: plan Error: Not a time: 900 | cover r1 Error: Not a time: 900 | cover p1 Error: Not a time: 900 | go Error: Not a time: 900 | stand Error: Not a time: 900 | hours Error: Not a time: 900 | usual Error: Not a time: 900 | usualOf Error: Not a time: 900
+openTime=text: plan Error: Not a time: x | cover r1 Error: Not a time: x | cover p1 Error: Not a time: x | go Error: Not a time: x | stand Error: Not a time: x | hours Error: Not a time: x | usual Error: Not a time: x | usualOf Error: Not a time: x
+openTime=sixty: plan Error: Not a time: 09:60 | cover r1 Error: Not a time: 09:60 | cover p1 Error: Not a time: 09:60 | go Error: Not a time: 09:60 | stand Error: Not a time: 09:60 | hours Error: Not a time: 09:60 | usual Error: Not a time: 09:60 | usualOf Error: Not a time: 09:60
+closeTime=missing: plan #fb00498b7355ba5f closed false hours {"open":"07:00","close":"24:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #2c6a80179043714c | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"24:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=null: plan #fb00498b7355ba5f closed false hours {"open":"07:00","close":"24:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #2c6a80179043714c | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"24:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=empty: plan Error: Not a time:  | cover r1 Error: Not a time:  | cover p1 Error: Not a time:  | go Error: Not a time:  | stand Error: Not a time:  | hours Error: Not a time:  | usual Error: Not a time:  | usualOf Error: Not a time: 
+closeTime=zero: plan Error: Not a time: 0 | cover r1 Error: Not a time: 0 | cover p1 Error: Not a time: 0 | go Error: Not a time: 0 | stand Error: Not a time: 0 | hours Error: Not a time: 0 | usual Error: Not a time: 0 | usualOf Error: Not a time: 0
+closeTime=zeroText: plan Error: Not a time: 0 | cover r1 Error: Not a time: 0 | cover p1 Error: Not a time: 0 | go Error: Not a time: 0 | stand Error: Not a time: 0 | hours Error: Not a time: 0 | usual Error: Not a time: 0 | usualOf Error: Not a time: 0
+closeTime=false: plan Error: Not a time: false | cover r1 Error: Not a time: false | cover p1 Error: Not a time: false | go Error: Not a time: false | stand Error: Not a time: false | hours Error: Not a time: false | usual Error: Not a time: false | usualOf Error: Not a time: false
+closeTime=true: plan Error: Not a time: true | cover r1 Error: Not a time: true | cover p1 Error: Not a time: true | go Error: Not a time: true | stand Error: Not a time: true | hours Error: Not a time: true | usual Error: Not a time: true | usualOf Error: Not a time: true
+closeTime=nine: plan #90439aad9c574105 closed false hours {"open":"07:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"09:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"07:00","close":"09:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #4131e5ad8ec54e65 | cover r1 #0738f0928d7ff31d "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #35d9f8df3397921e "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #03bfbc129b5555b1 | stand #67a38f75163091c8 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=noon: plan #334ce9aea684ae70 closed false hours {"open":"07:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"12:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"12:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #a7a613918721f42c | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=four: plan #fcc80c9e53c90444 closed false hours {"open":"07:00","close":"16:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"16:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #0a6fe2a7b93295bc | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=early: plan #22ff92befdc95312 closed false hours {"open":"07:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"06:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"07:00","close":"06:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #1819a66de01bb62a | cover r1 #0738f0928d7ff31d "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #35d9f8df3397921e "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #03bfbc129b5555b1 | stand #67a38f75163091c8 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=late: plan #7f88beb181fc657d closed false hours {"open":"07:00","close":"19:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"19:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"19:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #41f451554325d516 | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"19:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=off: plan #b3c5b4de88e2b684 closed false hours {"open":"07:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"08:03"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"07:00","close":"08:03"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #ba537440831a0d4a | cover r1 #0738f0928d7ff31d "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #35d9f8df3397921e "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #03bfbc129b5555b1 | stand #67a38f75163091c8 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=end: plan #fb00498b7355ba5f closed false hours {"open":"07:00","close":"24:00"} problems [] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"09:00","close":"24:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #2c6a80179043714c | cover r1 #7c1df87d668a99dc "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #bef8af039900383f "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #3dfc93c2b85848b3 | stand #f9a44f0ee778ced2 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"24:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=spaced: plan Error: Not a time:  08:00 | cover r1 Error: Not a time:  08:00 | cover p1 Error: Not a time:  08:00 | go Error: Not a time:  08:00 | stand Error: Not a time:  08:00 | hours Error: Not a time:  08:00 | usual Error: Not a time:  08:00 | usualOf Error: Not a time:  08:00
+closeTime=trailing: plan Error: Not a time: 08:00  | cover r1 Error: Not a time: 08:00  | cover p1 Error: Not a time: 08:00  | go Error: Not a time: 08:00  | stand Error: Not a time: 08:00  | hours Error: Not a time: 08:00  | usual Error: Not a time: 08:00  | usualOf Error: Not a time: 08:00 
+closeTime=short: plan Error: Not a time: 8:00 | cover r1 Error: Not a time: 8:00 | cover p1 Error: Not a time: 8:00 | go Error: Not a time: 8:00 | stand Error: Not a time: 8:00 | hours Error: Not a time: 8:00 | usual Error: Not a time: 8:00 | usualOf Error: Not a time: 8:00
+closeTime=list: plan #90439aad9c574105 closed false hours {"open":"07:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] homes "t1":"r1":true,"t2":"r1":true,"t3":"r1":true,"t4":"r2":true,"t5":null:false rooms "r1"/"room"/{"open":"07:00","close":"09:00"}/"$undefined"/"$undefined"/null,"r2"/"room"/{"open":"07:00","close":"09:00"}/"$undefined"/"$undefined"/null,"r4"/"room"/{"open":"07:00","close":"16:00"}/"$undefined"/"$undefined"/null,"p1"/"program"/{"open":"10:00","close":"11:00"}/"Club"/"Annex"/null #4131e5ad8ec54e65 | cover r1 #0738f0928d7ff31d "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | cover p1 #35d9f8df3397921e "t2"="Al","t1"="Bea","t3"="Cy","t4"="Di","t5"="Ed" | go #03bfbc129b5555b1 | stand #67a38f75163091c8 | hours #3f4c974cdaabd20b | usual {"hours":{"open":"07:00","close":"16:00"},"scheduled":["t1","t2","t3","t4"]} | usualOf [{"start":"08:00","end":"12:00"},{"start":"09:00","end":"11:00"},{"start":"09:00","end":"15:00"}]
+closeTime=emptyList: plan Error: Not a time:  | cover r1 Error: Not a time:  | cover p1 Error: Not a time:  | go Error: Not a time:  | stand Error: Not a time:  | hours Error: Not a time:  | usual Error: Not a time:  | usualOf Error: Not a time: 
+closeTime=number: plan Error: Not a time: 900 | cover r1 Error: Not a time: 900 | cover p1 Error: Not a time: 900 | go Error: Not a time: 900 | stand Error: Not a time: 900 | hours Error: Not a time: 900 | usual Error: Not a time: 900 | usualOf Error: Not a time: 900
+closeTime=text: plan Error: Not a time: x | cover r1 Error: Not a time: x | cover p1 Error: Not a time: x | go Error: Not a time: x | stand Error: Not a time: x | hours Error: Not a time: x | usual Error: Not a time: x | usualOf Error: Not a time: x
+closeTime=sixty: plan Error: Not a time: 09:60 | cover r1 Error: Not a time: 09:60 | cover p1 Error: Not a time: 09:60 | go Error: Not a time: 09:60 | stand Error: Not a time: 09:60 | hours Error: Not a time: 09:60 | usual Error: Not a time: 09:60 | usualOf Error: Not a time: 09:60
+open=missing close=missing: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=missing close=null: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=missing close=empty: plan Error: Not a time: 
+open=missing close=zero: plan Error: Not a time: 0
+open=missing close=zeroText: plan Error: Not a time: 0
+open=missing close=false: plan Error: Not a time: false
+open=missing close=true: plan Error: Not a time: true
+open=missing close=nine: plan #0df1a2b861a3a9c0 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #e63f8b6615488fa7
+open=missing close=noon: plan #a3f48177c4554c33 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #1829c1d82f7318c8
+open=missing close=four: plan #b34fce2eae3ce1eb closed false hours {"open":"00:00","close":"16:00"} problems [] rooms #b5ba61726ae114b0
+open=missing close=early: plan #aa4ca2b628a63156 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #5060e1e4e3e08481
+open=missing close=late: plan #1e741d37c534595c closed false hours {"open":"00:00","close":"19:00"} problems [] rooms #a4b98ac9eace8788
+open=missing close=off: plan #ac1353d1992a26ab closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #3bbed43d9c7d610c
+open=missing close=end: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=missing close=spaced: plan Error: Not a time:  08:00
+open=missing close=trailing: plan Error: Not a time: 08:00 
+open=missing close=short: plan Error: Not a time: 8:00
+open=missing close=list: plan #0df1a2b861a3a9c0 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #e63f8b6615488fa7
+open=missing close=emptyList: plan Error: Not a time: 
+open=missing close=number: plan Error: Not a time: 900
+open=missing close=text: plan Error: Not a time: x
+open=missing close=sixty: plan Error: Not a time: 09:60
+open=null close=missing: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=null close=null: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=null close=empty: plan Error: Not a time: 
+open=null close=zero: plan Error: Not a time: 0
+open=null close=zeroText: plan Error: Not a time: 0
+open=null close=false: plan Error: Not a time: false
+open=null close=true: plan Error: Not a time: true
+open=null close=nine: plan #0df1a2b861a3a9c0 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #e63f8b6615488fa7
+open=null close=noon: plan #a3f48177c4554c33 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #1829c1d82f7318c8
+open=null close=four: plan #b34fce2eae3ce1eb closed false hours {"open":"00:00","close":"16:00"} problems [] rooms #b5ba61726ae114b0
+open=null close=early: plan #aa4ca2b628a63156 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #5060e1e4e3e08481
+open=null close=late: plan #1e741d37c534595c closed false hours {"open":"00:00","close":"19:00"} problems [] rooms #a4b98ac9eace8788
+open=null close=off: plan #ac1353d1992a26ab closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #3bbed43d9c7d610c
+open=null close=end: plan #902030ffcd17121a closed false hours {"open":"00:00","close":"24:00"} problems [] rooms #6e0f5b59fabe5f66
+open=null close=spaced: plan Error: Not a time:  08:00
+open=null close=trailing: plan Error: Not a time: 08:00 
+open=null close=short: plan Error: Not a time: 8:00
+open=null close=list: plan #0df1a2b861a3a9c0 closed false hours {"open":"00:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #e63f8b6615488fa7
+open=null close=emptyList: plan Error: Not a time: 
+open=null close=number: plan Error: Not a time: 900
+open=null close=text: plan Error: Not a time: x
+open=null close=sixty: plan Error: Not a time: 09:60
+open=empty close=missing: plan Error: Not a time: 
+open=empty close=null: plan Error: Not a time: 
+open=empty close=empty: plan Error: Not a time: 
+open=empty close=zero: plan Error: Not a time: 
+open=empty close=zeroText: plan Error: Not a time: 
+open=empty close=false: plan Error: Not a time: 
+open=empty close=true: plan Error: Not a time: 
+open=empty close=nine: plan Error: Not a time: 
+open=empty close=noon: plan Error: Not a time: 
+open=empty close=four: plan Error: Not a time: 
+open=empty close=early: plan Error: Not a time: 
+open=empty close=late: plan Error: Not a time: 
+open=empty close=off: plan Error: Not a time: 
+open=empty close=end: plan Error: Not a time: 
+open=empty close=spaced: plan Error: Not a time: 
+open=empty close=trailing: plan Error: Not a time: 
+open=empty close=short: plan Error: Not a time: 
+open=empty close=list: plan Error: Not a time: 
+open=empty close=emptyList: plan Error: Not a time: 
+open=empty close=number: plan Error: Not a time: 
+open=empty close=text: plan Error: Not a time: 
+open=empty close=sixty: plan Error: Not a time: 
+open=zero close=missing: plan Error: Not a time: 0
+open=zero close=null: plan Error: Not a time: 0
+open=zero close=empty: plan Error: Not a time: 0
+open=zero close=zero: plan Error: Not a time: 0
+open=zero close=zeroText: plan Error: Not a time: 0
+open=zero close=false: plan Error: Not a time: 0
+open=zero close=true: plan Error: Not a time: 0
+open=zero close=nine: plan Error: Not a time: 0
+open=zero close=noon: plan Error: Not a time: 0
+open=zero close=four: plan Error: Not a time: 0
+open=zero close=early: plan Error: Not a time: 0
+open=zero close=late: plan Error: Not a time: 0
+open=zero close=off: plan Error: Not a time: 0
+open=zero close=end: plan Error: Not a time: 0
+open=zero close=spaced: plan Error: Not a time: 0
+open=zero close=trailing: plan Error: Not a time: 0
+open=zero close=short: plan Error: Not a time: 0
+open=zero close=list: plan Error: Not a time: 0
+open=zero close=emptyList: plan Error: Not a time: 0
+open=zero close=number: plan Error: Not a time: 0
+open=zero close=text: plan Error: Not a time: 0
+open=zero close=sixty: plan Error: Not a time: 0
+open=zeroText close=missing: plan Error: Not a time: 0
+open=zeroText close=null: plan Error: Not a time: 0
+open=zeroText close=empty: plan Error: Not a time: 0
+open=zeroText close=zero: plan Error: Not a time: 0
+open=zeroText close=zeroText: plan Error: Not a time: 0
+open=zeroText close=false: plan Error: Not a time: 0
+open=zeroText close=true: plan Error: Not a time: 0
+open=zeroText close=nine: plan Error: Not a time: 0
+open=zeroText close=noon: plan Error: Not a time: 0
+open=zeroText close=four: plan Error: Not a time: 0
+open=zeroText close=early: plan Error: Not a time: 0
+open=zeroText close=late: plan Error: Not a time: 0
+open=zeroText close=off: plan Error: Not a time: 0
+open=zeroText close=end: plan Error: Not a time: 0
+open=zeroText close=spaced: plan Error: Not a time: 0
+open=zeroText close=trailing: plan Error: Not a time: 0
+open=zeroText close=short: plan Error: Not a time: 0
+open=zeroText close=list: plan Error: Not a time: 0
+open=zeroText close=emptyList: plan Error: Not a time: 0
+open=zeroText close=number: plan Error: Not a time: 0
+open=zeroText close=text: plan Error: Not a time: 0
+open=zeroText close=sixty: plan Error: Not a time: 0
+open=false close=missing: plan Error: Not a time: false
+open=false close=null: plan Error: Not a time: false
+open=false close=empty: plan Error: Not a time: false
+open=false close=zero: plan Error: Not a time: false
+open=false close=zeroText: plan Error: Not a time: false
+open=false close=false: plan Error: Not a time: false
+open=false close=true: plan Error: Not a time: false
+open=false close=nine: plan Error: Not a time: false
+open=false close=noon: plan Error: Not a time: false
+open=false close=four: plan Error: Not a time: false
+open=false close=early: plan Error: Not a time: false
+open=false close=late: plan Error: Not a time: false
+open=false close=off: plan Error: Not a time: false
+open=false close=end: plan Error: Not a time: false
+open=false close=spaced: plan Error: Not a time: false
+open=false close=trailing: plan Error: Not a time: false
+open=false close=short: plan Error: Not a time: false
+open=false close=list: plan Error: Not a time: false
+open=false close=emptyList: plan Error: Not a time: false
+open=false close=number: plan Error: Not a time: false
+open=false close=text: plan Error: Not a time: false
+open=false close=sixty: plan Error: Not a time: false
+open=true close=missing: plan Error: Not a time: true
+open=true close=null: plan Error: Not a time: true
+open=true close=empty: plan Error: Not a time: true
+open=true close=zero: plan Error: Not a time: true
+open=true close=zeroText: plan Error: Not a time: true
+open=true close=false: plan Error: Not a time: true
+open=true close=true: plan Error: Not a time: true
+open=true close=nine: plan Error: Not a time: true
+open=true close=noon: plan Error: Not a time: true
+open=true close=four: plan Error: Not a time: true
+open=true close=early: plan Error: Not a time: true
+open=true close=late: plan Error: Not a time: true
+open=true close=off: plan Error: Not a time: true
+open=true close=end: plan Error: Not a time: true
+open=true close=spaced: plan Error: Not a time: true
+open=true close=trailing: plan Error: Not a time: true
+open=true close=short: plan Error: Not a time: true
+open=true close=list: plan Error: Not a time: true
+open=true close=emptyList: plan Error: Not a time: true
+open=true close=number: plan Error: Not a time: true
+open=true close=text: plan Error: Not a time: true
+open=true close=sixty: plan Error: Not a time: true
+open=nine close=missing: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=nine close=null: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=nine close=empty: plan Error: Not a time: 
+open=nine close=zero: plan Error: Not a time: 0
+open=nine close=zeroText: plan Error: Not a time: 0
+open=nine close=false: plan Error: Not a time: false
+open=nine close=true: plan Error: Not a time: true
+open=nine close=nine: plan #4461123f19df015e closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #7d6ebd5260eabb98
+open=nine close=noon: plan #a2ac2c18fad10292 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #3cb354c529ae382c
+open=nine close=four: plan #f7d1981e61e83c24 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #456f6f5f5c0e8354
+open=nine close=early: plan #e4ca6c5d7544cede closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #85ff674710a405b8
+open=nine close=late: plan #9dc758ae9bc58a37 closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #b884442471eab5c2
+open=nine close=off: plan #df8776d70853eb60 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #cc8a59d3e102b898
+open=nine close=end: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=nine close=spaced: plan Error: Not a time:  08:00
+open=nine close=trailing: plan Error: Not a time: 08:00 
+open=nine close=short: plan Error: Not a time: 8:00
+open=nine close=list: plan #4461123f19df015e closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #7d6ebd5260eabb98
+open=nine close=emptyList: plan Error: Not a time: 
+open=nine close=number: plan Error: Not a time: 900
+open=nine close=text: plan Error: Not a time: x
+open=nine close=sixty: plan Error: Not a time: 09:60
+open=noon close=missing: plan #deeb5a9d18f75261 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #422719b1f8db0a64
+open=noon close=null: plan #deeb5a9d18f75261 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #422719b1f8db0a64
+open=noon close=empty: plan Error: Not a time: 
+open=noon close=zero: plan Error: Not a time: 0
+open=noon close=zeroText: plan Error: Not a time: 0
+open=noon close=false: plan Error: Not a time: false
+open=noon close=true: plan Error: Not a time: true
+open=noon close=nine: plan #efab7e8c233ba64c closed false hours {"open":"10:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #131831c84e2c8ac4
+open=noon close=noon: plan #070b8312a6583888 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #538f23c48ff42330
+open=noon close=four: plan #e317812f1eeb3e4c closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #a7adc41fd9d45850
+open=noon close=early: plan #7c15f4513c58df24 closed false hours {"open":"10:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #3e05b8cc3a2d5e34
+open=noon close=late: plan #cf9b62a56cdbbb3f closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #5323dfd0df4c3d16
+open=noon close=off: plan #8687c9fec79d08e6 closed false hours {"open":"10:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #35345317a9bd9a14
+open=noon close=end: plan #deeb5a9d18f75261 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #422719b1f8db0a64
+open=noon close=spaced: plan Error: Not a time:  08:00
+open=noon close=trailing: plan Error: Not a time: 08:00 
+open=noon close=short: plan Error: Not a time: 8:00
+open=noon close=list: plan #efab7e8c233ba64c closed false hours {"open":"10:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #131831c84e2c8ac4
+open=noon close=emptyList: plan Error: Not a time: 
+open=noon close=number: plan Error: Not a time: 900
+open=noon close=text: plan Error: Not a time: x
+open=noon close=sixty: plan Error: Not a time: 09:60
+open=four close=missing: plan #14e76a5574fd9dc3 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #7892789a1d450a30
+open=four close=null: plan #14e76a5574fd9dc3 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #7892789a1d450a30
+open=four close=empty: plan Error: Not a time: 
+open=four close=zero: plan Error: Not a time: 0
+open=four close=zeroText: plan Error: Not a time: 0
+open=four close=false: plan Error: Not a time: false
+open=four close=true: plan Error: Not a time: true
+open=four close=nine: plan #22a390465db8290e closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #cfcf792b922e892f
+open=four close=noon: plan #5a4de4cd5afd7213 closed false hours {"open":"09:00","close":"12:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #d8b04c96f84b4a0f
+open=four close=four: plan #fef88855bbe065a1 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #82ee7f139bee4d99
+open=four close=early: plan #406989a95a5958d3 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #f496633ac78c4988
+open=four close=late: plan #7d1e8452c33334d6 closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #c776e736eeddfb73
+open=four close=off: plan #a078cd0648647eaa closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #70de5b198ccceb7f
+open=four close=end: plan #14e76a5574fd9dc3 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #7892789a1d450a30
+open=four close=spaced: plan Error: Not a time:  08:00
+open=four close=trailing: plan Error: Not a time: 08:00 
+open=four close=short: plan Error: Not a time: 8:00
+open=four close=list: plan #22a390465db8290e closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #cfcf792b922e892f
+open=four close=emptyList: plan Error: Not a time: 
+open=four close=number: plan Error: Not a time: 900
+open=four close=text: plan Error: Not a time: x
+open=four close=sixty: plan Error: Not a time: 09:60
+open=early close=missing: plan #01782d2d4aba9a4e closed false hours {"open":"06:00","close":"24:00"} problems [] rooms #aadc8dcc2daa99d4
+open=early close=null: plan #01782d2d4aba9a4e closed false hours {"open":"06:00","close":"24:00"} problems [] rooms #aadc8dcc2daa99d4
+open=early close=empty: plan Error: Not a time: 
+open=early close=zero: plan Error: Not a time: 0
+open=early close=zeroText: plan Error: Not a time: 0
+open=early close=false: plan Error: Not a time: false
+open=early close=true: plan Error: Not a time: true
+open=early close=nine: plan #8758a8361c897c67 closed false hours {"open":"06:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #a1a1e6527ba35fc8
+open=early close=noon: plan #ed8b4528fa99b7fb closed false hours {"open":"06:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #559793b1ae5c543e
+open=early close=four: plan #331394a51cecfca9 closed false hours {"open":"06:00","close":"16:00"} problems [] rooms #52f445cb1eb4d2cc
+open=early close=early: plan #a5c7373d02ff049a closed false hours {"open":"06:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #086cd6bb872de1a5
+open=early close=late: plan #382347f9b10fc0b0 closed false hours {"open":"06:00","close":"19:00"} problems [] rooms #a5d2c11805b80fce
+open=early close=off: plan #246dac6d5293b98e closed false hours {"open":"06:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #72ec1317fcdd0db3
+open=early close=end: plan #01782d2d4aba9a4e closed false hours {"open":"06:00","close":"24:00"} problems [] rooms #aadc8dcc2daa99d4
+open=early close=spaced: plan Error: Not a time:  08:00
+open=early close=trailing: plan Error: Not a time: 08:00 
+open=early close=short: plan Error: Not a time: 8:00
+open=early close=list: plan #8758a8361c897c67 closed false hours {"open":"06:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #a1a1e6527ba35fc8
+open=early close=emptyList: plan Error: Not a time: 
+open=early close=number: plan Error: Not a time: 900
+open=early close=text: plan Error: Not a time: x
+open=early close=sixty: plan Error: Not a time: 09:60
+open=late close=missing: plan #2f8119145e508c9b closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #b42708432c1ccd48
+open=late close=null: plan #2f8119145e508c9b closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #b42708432c1ccd48
+open=late close=empty: plan Error: Not a time: 
+open=late close=zero: plan Error: Not a time: 0
+open=late close=zeroText: plan Error: Not a time: 0
+open=late close=false: plan Error: Not a time: false
+open=late close=true: plan Error: Not a time: true
+open=late close=nine: plan #235b03ac8632e0fb closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #7307d767de9226a0
+open=late close=noon: plan #e92345bce6ad402b closed false hours {"open":"09:00","close":"12:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #135762ffc1023567
+open=late close=four: plan #edafcc87b7ce2837 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #1aa8b16085867ed3
+open=late close=early: plan #5609e17cce91b026 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #dc799861d4286a97
+open=late close=late: plan #9ba028e29c53e569 closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #f61f9b2a47f77a5e
+open=late close=off: plan #babfacbb91eeddb3 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #9a94167dca96cd48
+open=late close=end: plan #2f8119145e508c9b closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #b42708432c1ccd48
+open=late close=spaced: plan Error: Not a time:  08:00
+open=late close=trailing: plan Error: Not a time: 08:00 
+open=late close=short: plan Error: Not a time: 8:00
+open=late close=list: plan #235b03ac8632e0fb closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #7307d767de9226a0
+open=late close=emptyList: plan Error: Not a time: 
+open=late close=number: plan Error: Not a time: 900
+open=late close=text: plan Error: Not a time: x
+open=late close=sixty: plan Error: Not a time: 09:60
+open=off close=missing: plan #3567d95a9fbee788 closed false hours {"open":"08:03","close":"24:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #1675a95684e05e01
+open=off close=null: plan #3567d95a9fbee788 closed false hours {"open":"08:03","close":"24:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #1675a95684e05e01
+open=off close=empty: plan Error: Not a time: 
+open=off close=zero: plan Error: Not a time: 0
+open=off close=zeroText: plan Error: Not a time: 0
+open=off close=false: plan Error: Not a time: false
+open=off close=true: plan Error: Not a time: true
+open=off close=nine: plan #04e191235298aa11 closed false hours {"open":"08:03","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #80b24f69140c7718
+open=off close=noon: plan #e01600e411b8b6e3 closed false hours {"open":"08:03","close":"12:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #5572a59c9b3ca609
+open=off close=four: plan #795bf6d9c466fb25 closed false hours {"open":"08:03","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #2125ee884e391631
+open=off close=early: plan #955be4eca41fa19d closed false hours {"open":"08:03","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #83186411c6f09918
+open=off close=late: plan #04ff67d2276fe6ef closed false hours {"open":"08:03","close":"19:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #48f111833cc710c6
+open=off close=off: plan #ac4d23af053c23df closed false hours {"open":"08:03","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #36329989a34ea02b
+open=off close=end: plan #3567d95a9fbee788 closed false hours {"open":"08:03","close":"24:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #1675a95684e05e01
+open=off close=spaced: plan Error: Not a time:  08:00
+open=off close=trailing: plan Error: Not a time: 08:00 
+open=off close=short: plan Error: Not a time: 8:00
+open=off close=list: plan #04e191235298aa11 closed false hours {"open":"08:03","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r4"}] rooms #80b24f69140c7718
+open=off close=emptyList: plan Error: Not a time: 
+open=off close=number: plan Error: Not a time: 900
+open=off close=text: plan Error: Not a time: x
+open=off close=sixty: plan Error: Not a time: 09:60
+open=end close=missing: plan #c563c0981372f690 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #2f8857f5a7fa69bf
+open=end close=null: plan #c563c0981372f690 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #2f8857f5a7fa69bf
+open=end close=empty: plan Error: Not a time: 
+open=end close=zero: plan Error: Not a time: 0
+open=end close=zeroText: plan Error: Not a time: 0
+open=end close=false: plan Error: Not a time: false
+open=end close=true: plan Error: Not a time: true
+open=end close=nine: plan #6a0ad8e9b141ca67 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #3b6d645bc7f7f75c
+open=end close=noon: plan #1b84e1d36da112ab closed false hours {"open":"09:00","close":"12:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #e5d1d28e11bfd617
+open=end close=four: plan #fdf50d46e108f673 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #8237dda4102f25eb
+open=end close=early: plan #195fd298ad7e44ae closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #a28651835b74018f
+open=end close=late: plan #61716213cd629f8d closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #ad7af0ed1a92612a
+open=end close=off: plan #a26e375c83bc33d7 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #eebe2c3f3c4323ec
+open=end close=end: plan #c563c0981372f690 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #2f8857f5a7fa69bf
+open=end close=spaced: plan Error: Not a time:  08:00
+open=end close=trailing: plan Error: Not a time: 08:00 
+open=end close=short: plan Error: Not a time: 8:00
+open=end close=list: plan #6a0ad8e9b141ca67 closed false hours {"open":"10:00","close":"11:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r4"}] rooms #3b6d645bc7f7f75c
+open=end close=emptyList: plan Error: Not a time: 
+open=end close=number: plan Error: Not a time: 900
+open=end close=text: plan Error: Not a time: x
+open=end close=sixty: plan Error: Not a time: 09:60
+open=spaced close=missing: plan Error: Not a time:  08:00
+open=spaced close=null: plan Error: Not a time:  08:00
+open=spaced close=empty: plan Error: Not a time:  08:00
+open=spaced close=zero: plan Error: Not a time:  08:00
+open=spaced close=zeroText: plan Error: Not a time:  08:00
+open=spaced close=false: plan Error: Not a time:  08:00
+open=spaced close=true: plan Error: Not a time:  08:00
+open=spaced close=nine: plan Error: Not a time:  08:00
+open=spaced close=noon: plan Error: Not a time:  08:00
+open=spaced close=four: plan Error: Not a time:  08:00
+open=spaced close=early: plan Error: Not a time:  08:00
+open=spaced close=late: plan Error: Not a time:  08:00
+open=spaced close=off: plan Error: Not a time:  08:00
+open=spaced close=end: plan Error: Not a time:  08:00
+open=spaced close=spaced: plan Error: Not a time:  08:00
+open=spaced close=trailing: plan Error: Not a time:  08:00
+open=spaced close=short: plan Error: Not a time:  08:00
+open=spaced close=list: plan Error: Not a time:  08:00
+open=spaced close=emptyList: plan Error: Not a time:  08:00
+open=spaced close=number: plan Error: Not a time:  08:00
+open=spaced close=text: plan Error: Not a time:  08:00
+open=spaced close=sixty: plan Error: Not a time:  08:00
+open=trailing close=missing: plan Error: Not a time: 08:00 
+open=trailing close=null: plan Error: Not a time: 08:00 
+open=trailing close=empty: plan Error: Not a time: 08:00 
+open=trailing close=zero: plan Error: Not a time: 08:00 
+open=trailing close=zeroText: plan Error: Not a time: 08:00 
+open=trailing close=false: plan Error: Not a time: 08:00 
+open=trailing close=true: plan Error: Not a time: 08:00 
+open=trailing close=nine: plan Error: Not a time: 08:00 
+open=trailing close=noon: plan Error: Not a time: 08:00 
+open=trailing close=four: plan Error: Not a time: 08:00 
+open=trailing close=early: plan Error: Not a time: 08:00 
+open=trailing close=late: plan Error: Not a time: 08:00 
+open=trailing close=off: plan Error: Not a time: 08:00 
+open=trailing close=end: plan Error: Not a time: 08:00 
+open=trailing close=spaced: plan Error: Not a time: 08:00 
+open=trailing close=trailing: plan Error: Not a time: 08:00 
+open=trailing close=short: plan Error: Not a time: 08:00 
+open=trailing close=list: plan Error: Not a time: 08:00 
+open=trailing close=emptyList: plan Error: Not a time: 08:00 
+open=trailing close=number: plan Error: Not a time: 08:00 
+open=trailing close=text: plan Error: Not a time: 08:00 
+open=trailing close=sixty: plan Error: Not a time: 08:00 
+open=short close=missing: plan Error: Not a time: 8:00
+open=short close=null: plan Error: Not a time: 8:00
+open=short close=empty: plan Error: Not a time: 8:00
+open=short close=zero: plan Error: Not a time: 8:00
+open=short close=zeroText: plan Error: Not a time: 8:00
+open=short close=false: plan Error: Not a time: 8:00
+open=short close=true: plan Error: Not a time: 8:00
+open=short close=nine: plan Error: Not a time: 8:00
+open=short close=noon: plan Error: Not a time: 8:00
+open=short close=four: plan Error: Not a time: 8:00
+open=short close=early: plan Error: Not a time: 8:00
+open=short close=late: plan Error: Not a time: 8:00
+open=short close=off: plan Error: Not a time: 8:00
+open=short close=end: plan Error: Not a time: 8:00
+open=short close=spaced: plan Error: Not a time: 8:00
+open=short close=trailing: plan Error: Not a time: 8:00
+open=short close=short: plan Error: Not a time: 8:00
+open=short close=list: plan Error: Not a time: 8:00
+open=short close=emptyList: plan Error: Not a time: 8:00
+open=short close=number: plan Error: Not a time: 8:00
+open=short close=text: plan Error: Not a time: 8:00
+open=short close=sixty: plan Error: Not a time: 8:00
+open=list close=missing: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=list close=null: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=list close=empty: plan Error: Not a time: 
+open=list close=zero: plan Error: Not a time: 0
+open=list close=zeroText: plan Error: Not a time: 0
+open=list close=false: plan Error: Not a time: false
+open=list close=true: plan Error: Not a time: true
+open=list close=nine: plan #4461123f19df015e closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #7d6ebd5260eabb98
+open=list close=noon: plan #a2ac2c18fad10292 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"}] rooms #3cb354c529ae382c
+open=list close=four: plan #f7d1981e61e83c24 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #456f6f5f5c0e8354
+open=list close=early: plan #e4ca6c5d7544cede closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #85ff674710a405b8
+open=list close=late: plan #9dc758ae9bc58a37 closed false hours {"open":"09:00","close":"19:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #b884442471eab5c2
+open=list close=off: plan #df8776d70853eb60 closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"notOnFiveMinutes","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"notOnFiveMinutes","recordKind":"room","recordId":"r2"}] rooms #cc8a59d3e102b898
+open=list close=end: plan #f62fb63418a7a381 closed false hours {"open":"09:00","close":"24:00"} problems [{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"}] rooms #6b60b3100f38fddc
+open=list close=spaced: plan Error: Not a time:  08:00
+open=list close=trailing: plan Error: Not a time: 08:00 
+open=list close=short: plan Error: Not a time: 8:00
+open=list close=list: plan #4461123f19df015e closed false hours {"open":"09:00","close":"16:00"} problems [{"rule":"R11","kind":"endNotAfterStart","recordKind":"center"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b1"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b2"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b3"},{"rule":"R11","kind":"outsideOpeningHours","recordKind":"usualBlock","recordId":"b4"},{"rule":"R24","kind":"endNotAfterStart","recordKind":"room","recordId":"r2"}] rooms #7d6ebd5260eabb98
+open=list close=emptyList: plan Error: Not a time: 
+open=list close=number: plan Error: Not a time: 900
+open=list close=text: plan Error: Not a time: x
+open=list close=sixty: plan Error: Not a time: 09:60
+open=emptyList close=missing: plan Error: Not a time: 
+open=emptyList close=null: plan Error: Not a time: 
+open=emptyList close=empty: plan Error: Not a time: 
+open=emptyList close=zero: plan Error: Not a time: 
+open=emptyList close=zeroText: plan Error: Not a time: 
+open=emptyList close=false: plan Error: Not a time: 
+open=emptyList close=true: plan Error: Not a time: 
+open=emptyList close=nine: plan Error: Not a time: 
+open=emptyList close=noon: plan Error: Not a time: 
+open=emptyList close=four: plan Error: Not a time: 
+open=emptyList close=early: plan Error: Not a time: 
+open=emptyList close=late: plan Error: Not a time: 
+open=emptyList close=off: plan Error: Not a time: 
+open=emptyList close=end: plan Error: Not a time: 
+open=emptyList close=spaced: plan Error: Not a time: 
+open=emptyList close=trailing: plan Error: Not a time: 
+open=emptyList close=short: plan Error: Not a time: 
+open=emptyList close=list: plan Error: Not a time: 
+open=emptyList close=emptyList: plan Error: Not a time: 
+open=emptyList close=number: plan Error: Not a time: 
+open=emptyList close=text: plan Error: Not a time: 
+open=emptyList close=sixty: plan Error: Not a time: 
+open=number close=missing: plan Error: Not a time: 900
+open=number close=null: plan Error: Not a time: 900
+open=number close=empty: plan Error: Not a time: 900
+open=number close=zero: plan Error: Not a time: 900
+open=number close=zeroText: plan Error: Not a time: 900
+open=number close=false: plan Error: Not a time: 900
+open=number close=true: plan Error: Not a time: 900
+open=number close=nine: plan Error: Not a time: 900
+open=number close=noon: plan Error: Not a time: 900
+open=number close=four: plan Error: Not a time: 900
+open=number close=early: plan Error: Not a time: 900
+open=number close=late: plan Error: Not a time: 900
+open=number close=off: plan Error: Not a time: 900
+open=number close=end: plan Error: Not a time: 900
+open=number close=spaced: plan Error: Not a time: 900
+open=number close=trailing: plan Error: Not a time: 900
+open=number close=short: plan Error: Not a time: 900
+open=number close=list: plan Error: Not a time: 900
+open=number close=emptyList: plan Error: Not a time: 900
+open=number close=number: plan Error: Not a time: 900
+open=number close=text: plan Error: Not a time: 900
+open=number close=sixty: plan Error: Not a time: 900
+open=text close=missing: plan Error: Not a time: x
+open=text close=null: plan Error: Not a time: x
+open=text close=empty: plan Error: Not a time: x
+open=text close=zero: plan Error: Not a time: x
+open=text close=zeroText: plan Error: Not a time: x
+open=text close=false: plan Error: Not a time: x
+open=text close=true: plan Error: Not a time: x
+open=text close=nine: plan Error: Not a time: x
+open=text close=noon: plan Error: Not a time: x
+open=text close=four: plan Error: Not a time: x
+open=text close=early: plan Error: Not a time: x
+open=text close=late: plan Error: Not a time: x
+open=text close=off: plan Error: Not a time: x
+open=text close=end: plan Error: Not a time: x
+open=text close=spaced: plan Error: Not a time: x
+open=text close=trailing: plan Error: Not a time: x
+open=text close=short: plan Error: Not a time: x
+open=text close=list: plan Error: Not a time: x
+open=text close=emptyList: plan Error: Not a time: x
+open=text close=number: plan Error: Not a time: x
+open=text close=text: plan Error: Not a time: x
+open=text close=sixty: plan Error: Not a time: x
+open=sixty close=missing: plan Error: Not a time: 09:60
+open=sixty close=null: plan Error: Not a time: 09:60
+open=sixty close=empty: plan Error: Not a time: 09:60
+open=sixty close=zero: plan Error: Not a time: 09:60
+open=sixty close=zeroText: plan Error: Not a time: 09:60
+open=sixty close=false: plan Error: Not a time: 09:60
+open=sixty close=true: plan Error: Not a time: 09:60
+open=sixty close=nine: plan Error: Not a time: 09:60
+open=sixty close=noon: plan Error: Not a time: 09:60
+open=sixty close=four: plan Error: Not a time: 09:60
+open=sixty close=early: plan Error: Not a time: 09:60
+open=sixty close=late: plan Error: Not a time: 09:60
+open=sixty close=off: plan Error: Not a time: 09:60
+open=sixty close=end: plan Error: Not a time: 09:60
+open=sixty close=spaced: plan Error: Not a time: 09:60
+open=sixty close=trailing: plan Error: Not a time: 09:60
+open=sixty close=short: plan Error: Not a time: 09:60
+open=sixty close=list: plan Error: Not a time: 09:60
+open=sixty close=emptyList: plan Error: Not a time: 09:60
+open=sixty close=number: plan Error: Not a time: 09:60
+open=sixty close=text: plan Error: Not a time: 09:60
+open=sixty close=sixty: plan Error: Not a time: 09:60

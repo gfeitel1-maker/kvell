@@ -27,7 +27,7 @@
     height: var(--kv-space-5);
 }
 .top-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-muted);
     padding-left: var(--kv-space-3);
     border-left: 1px solid var(--kv-line);
@@ -73,7 +73,7 @@
     display: flex;
     align-items: center;
     gap: var(--kv-space-2);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 .card-icon {
     display: inline-flex;
@@ -92,7 +92,7 @@
     stroke-linejoin: round;
 }
 .card-label {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     overflow-wrap: anywhere;
 }
 /* Done: a blue disc with the drawn tick. */
@@ -101,7 +101,7 @@
     flex: none;
     width: var(--kv-space-5);
     height: var(--kv-space-5);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-blue);
     display: grid;
     place-items: center;
@@ -158,7 +158,7 @@
 .pic-head {
     width: var(--kv-space-3);
     height: var(--kv-space-3);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-blue-200);
 }
 .pic-line {
@@ -337,7 +337,7 @@
 .veil {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--kv-layer-scrim);
     display: grid;
     place-items: center;
     padding: var(--kv-space-5);
@@ -390,7 +390,7 @@
 .box-title {
     margin: 0;
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     line-height: var(--kv-leading-tight);
 }
 .drop {
@@ -423,7 +423,7 @@
 }
 .box-quiet > .kv-button_text {
     color: var(--kv-muted);
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
 }
 
 @media (prefers-reduced-motion: reduce) {

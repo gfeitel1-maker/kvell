@@ -91,7 +91,7 @@
 
 .nav-item {
     position: relative;
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-ink);
 }
 
@@ -102,7 +102,7 @@
 
 .nav-item.kv-selected {
     background-color: var(--kv-blue-50);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
 }
 
@@ -118,11 +118,11 @@
     box-sizing: border-box;
     margin-left: auto;
     padding: 0 var(--kv-space-2);
-    border-radius: 999px;
+    border-radius: var(--kv-radius-pill);
     background: var(--kv-blue);
     color: var(--kv-white);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     text-align: center;
 }
 
@@ -141,7 +141,7 @@
     display: block;
     padding: 0 var(--kv-space-1) var(--kv-space-1);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-muted);
 }
 
@@ -163,7 +163,7 @@
 
 .tool {
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
 }
 

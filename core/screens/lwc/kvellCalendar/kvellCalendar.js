@@ -252,7 +252,7 @@ export default class KvellCalendar extends LightningElement {
             return {
                 ...d,
                 className: `day kv-card kv-focus${d.short ? ' day_short' : ''}${d.thin ? ' day_closed' : ''}${tile.className.includes('kv-mark-closed') ? ' kv-mark-closed' : ''}${this.pastClass(tile)}`,
-                nameClass: `day-name${tile.today ? ' day-name_today' : ''}`,
+                nameClass: `day-name${tile.today ? ' kv-today-name' : ''}`,
                 // The date and its line on one line, " · " between; a thin closed day has "Closed" under its date.
                 lineShown: d.thin ? d.line : ` · ${d.line}`,
                 // Read only inside the map over these days, so there is one to stop at.

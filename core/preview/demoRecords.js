@@ -49,7 +49,7 @@ export function demoDayProblem(date, data) {
 }
 
 /**
- * data: center data in the rules' shape (demoCenter()). Dated records on DEMO_DATE move to `date`,
+ * data: center data in the rules' shape (an example center). Dated records on DEMO_DATE move to `date`,
  * so the demo day can be any day.
  * Returns the import files in order, parents first: [{ sobject, name, records }], each at most
  * RECORDS_PER_FILE records. Lookups are written "@ref" and resolved by the import.

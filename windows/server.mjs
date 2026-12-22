@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { kvellHost } from '../core/door/host.js';
+import { kvellHost, problemIn } from '../core/door/host.js';
 import { openStore } from './store.mjs';
 
 const PORT = 47110; // one port, so the browser keeps what it remembers (the location last shown) between days
@@ -71,7 +71,9 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
         return memoryDoor(kept.records, { start: Math.floor(clock() / 1000) * 1000, clock, me: me.id, users: { [me.id]: me.name }, overseers: [me.id], saved: kept.state ? { ...kept.state, history: kept.history } : { history: kept.history } });
     };
     let door = doorFromFile();
-    let host = kvellHost(door, { me: me.id });
+    // HIST-10 (D233): a problem is kept for support in the file, under the code the admin is shown.
+    const keep = (problem) => store.note(problem);
+    let host = kvellHost(door, { me: me.id, keep });
     const key = crypto.randomBytes(24).toString('hex');
     const page = asset('index.html').replace('<!--KVELL-->', `<script>window.KVELL_ME = ${JSON.stringify(me.id)};</script>`);
     const app = asset('app.js');
@@ -92,7 +94,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
                 // and when even that can't be read, Kvell answers nothing more until it is opened again.
                 try {
                     door = doorFromFile();
-                    host = kvellHost(door, { me: me.id });
+                    host = kvellHost(door, { me: me.id, keep });
                 } catch {
                     lost = true;
                 }
@@ -143,7 +145,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
                 const value = await answer(call[1], params);
                 send(200, 'application/json', JSON.stringify({ ok: true, value: value ?? null }));
             } catch (e) {
-                send(200, 'application/json', JSON.stringify({ ok: false, error: { message: e.body?.message ?? 'Something went wrong. Please try again.' } }));
+                send(200, 'application/json', JSON.stringify({ ok: false, error: { message: e.body?.message ?? problemIn(call[1], e, { keep, by: me.id }).message } }));
             }
         });
     });

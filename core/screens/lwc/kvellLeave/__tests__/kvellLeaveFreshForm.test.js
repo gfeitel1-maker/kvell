@@ -117,9 +117,15 @@ describe('SHOW-134 LEAVE-16 Record absence opened afresh over a new absence not 
         await click(el, '[role="tab"][data-section="requests"]');
         await click(el, '.kv-row[data-id="rq-1"]');
         await click(el, '[data-panel="request"] [data-action="set-aside"]');
+        // Set aside, said by the frame's saved line (SHOW-134), leaves the words that it is kept standing.
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
-        expect(note(el)).not.toBe(DOV_KEPT);
+        expect([note(el), Boolean($(el, '.note [data-action="bring-back"]'))]).toEqual([DOV_KEPT, true]);
+        // Other news takes their place, and Bring it back goes with them.
+        await click(el, '[data-panel="request"] [data-action="set-aside"]');
+        el.saved = { token: sent()[1].token, ok: false, error: 'No.' };
+        await flush();
+        expect(note(el)).toBe('Not set aside: No.');
         expect($(el, '.note [data-action="bring-back"]')).toBeNull();
     });
 

@@ -22,7 +22,7 @@ What it takes is listed in `screens.mjs`:
 - Calendar and Rooms
 - Teachers with a person open, and a teacher's week
 - Time off and To send
-- Setup, and Setup's New school year
+- Setup, Setup's History (the day's changes, then Back up or move, D262), and Setup's New school year
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open
@@ -34,7 +34,7 @@ taking its pictures: the top bar's left edge and the leftmost card's under it mu
 cycle and the views' controls, side by side, must be at least the house spacing (8px) apart, never touching. A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
 frame or the screen, never the pictures.
 
-All of them are taken with the demo center (the split-shift one with the split-shift center, the cycle ones with the cycle center, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
+All of them are taken with the demo center (the 10-room school, D274; the split-shift one with the split-shift center, the cycle ones with the cycle center, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).
@@ -47,7 +47,9 @@ Some are taken at two more sizes, listed in `SIZES`:
 
 On paper too (D248, `PRINTS` in `screens.mjs`): This week, Coverage's day (which prints the Daily summary), week
 and month, the Calendar, Rooms, Teachers and a teacher chosen, Time off, To send, Setup, its History, and This week's two plans
-(All rooms and Daily summary). Each is opened at 1440 by 900, then laid out as a print is: print media, 720 by 960
+(All rooms and Daily summary), all in the demo center; and the Daily summary once more in the 30-room test fixture
+(`?center=thirty-rooms`, the demo before D274, never in the picker or the trial), so a center of about 30 rooms is shown
+to fit one page (PRINT-6). Each is opened at 1440 by 900, then laid out as a print is: print media, 720 by 960
 (a Letter page inside its half-inch margins). The picture, `print-letter-<name>.png`, is the top 720 by 960 of that
 print-styled view: it is never split into pages, so it shows how the page is set out, not where the pages break.
 Before it is taken the run stops if anything that only works on a screen shows on paper (a button, tabs, a row of

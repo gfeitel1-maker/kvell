@@ -80,7 +80,7 @@ describe('LEAVE-500 the Hours tab', () => {
         expect(text($$(el, '[data-table="days"] tbody tr')[0])).toContain('Break lost (20 min) to a cover and a meeting');
     });
 
-    test('LEAVE-500 TEACH-666 employee numbers in their own column while anyone has one, and two people with one name and no numbers named in a warning (D230)', async () => {
+    test('LEAVE-500 DATA-63 the ID number has its own column always, and two people with one name keep their own rows, with no warning (D235, D280)', async () => {
         const blocks = ['t-ana', 't-two'].flatMap((t) => [1, 2, 3, 4, 5].map((weekday) => ({ id: t + weekday, teacherId: t, kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '15:00' })));
         const two = (a, b) => center({
             teachers: [
@@ -91,14 +91,17 @@ describe('LEAVE-500 the Hours tab', () => {
         });
         const told = render(two('1042', '2210'));
         await flush();
-        expect($$(told, '[data-table="totals"] thead th').map(text)).toContain('Employee number');
+        expect($$(told, '[data-table="totals"] thead th').map(text)).toContain('ID number');
+        expect($$(told, '[data-table="totals"] thead th').map(text)).not.toContain('Employee number');
         expect($$(told, '[data-table="totals"] tbody tr').map((r) => text(r.querySelectorAll('td')[0])).sort()).toEqual(['1042', '2210']);
         expect($$(told, '[data-note="same-name"]')).toHaveLength(0);
         resetPage();
+        // Even with no number held the column is there, and no warning is said.
         const untold = render(two(undefined, undefined));
         await flush();
-        expect($$(untold, '[data-table="totals"] thead th').map(text)).not.toContain('Employee number');
-        expect($$(untold, '[data-note="same-name"]').map(text)).toEqual(['Two people are named Jordan Lee: add an employee number on their teacher cards to tell them apart.']);
+        expect($$(untold, '[data-table="totals"] thead th').map(text)).toContain('ID number');
+        expect($$(untold, '[data-table="totals"] tbody tr')).toHaveLength(2);
+        expect($$(untold, '[data-note="same-name"]')).toHaveLength(0);
     });
 
     test('LEAVE-500 dates dropped by a later read are asked for again', async () => {

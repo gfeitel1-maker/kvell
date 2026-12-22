@@ -45,6 +45,10 @@ public with sharing class KvellFile {
             if (KvellAnswers.isAccess(e)) throw KvellAnswers.refusal(KvellAnswers.NO_ACCESS);
             throw e;
         }
+        // FILE-21: the center's last ID number, kept apart from the locations, goes in the file with them.
+        if (location != null && kind == 'idLast') {
+            return new Map<String, Object>{ 'records' => new List<Map<String, Object>>{ new Map<String, Object>{ 'Last__c' => KvellIdNumbers.lastMade() } }, 'more' => false };
+        }
         if (location == null || !LISTS.containsKey(kind)) {
             throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
         }

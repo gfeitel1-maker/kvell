@@ -3,38 +3,36 @@
 use super::*;
 
 pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
-    let room = ctx.rooms[i].rec.clone();
     let id = ctx.rooms[i].id.clone();
-    let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
-    let age_group_ids = items(&ids_value)?.to_vec();
-    let groups: Vec<Option<Value>> = age_group_ids
+    // R12: a list that isn't one is refused here, when the room is judged, and not before.
+    let age_group_ids = ctx.rooms[i].age_group_ids.clone()?;
+    let groups: Vec<Option<AgeGroup>> = age_group_ids
         .iter()
         .map(|g| ctx.age_groups.get(g).cloned())
         .collect();
-    if groups.iter().any(|g| {
-        g.as_ref()
-            .is_some_and(|g| g.truthy() && !is_usable_ratio(&g.get("childrenPerTeacher")))
-    }) {
+    if groups
+        .iter()
+        .any(|g| g.as_ref().is_some_and(|g| g.truthy && !g.usable))
+    {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("invalidRatio")),
             ("roomId", id.clone()),
         ]);
     }
-    if groups
-        .iter()
-        .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-    {
+    let missing_group = groups.iter().any(|g| g.as_ref().is_none_or(|g| !g.truthy));
+    if missing_group {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("missingAgeGroup")),
             ("roomId", id.clone()),
         ]);
     }
-    let (nap_start, nap_end) = (room.get("napStart"), room.get("napEnd"));
+    let (nap_start, nap_end) = (ctx.rooms[i].nap_start.clone(), ctx.rooms[i].nap_end.clone());
+    let nap_refused = check_time_pair(&nap_start, &nap_end);
     // R11: a nap window that can't be used is ignored, and shown.
-    if (nap_start.truthy() || nap_end.truthy())
-        && let Some(refused) = check_times(&nap_start, &nap_end)
+    if (nap_start.given() || nap_end.given())
+        && let Some(refused) = nap_refused
     {
         ctx.problem(vec![
             ("rule", s("R11")),
@@ -43,17 +41,16 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
             ("recordId", id.clone()),
         ]);
     }
-    let nap =
-        if nap_start.truthy() && nap_end.truthy() && check_times(&nap_start, &nap_end).is_none() {
-            Some((to_minutes(&nap_start)?, to_minutes(&nap_end)?))
-        } else {
-            None
-        };
+    let nap = if nap_start.given() && nap_end.given() && nap_refused.is_none() {
+        Some((nap_start.get()?, nap_end.get()?))
+    } else {
+        None
+    };
     let hours = ctx.hours_for(&id);
     let children = if hours.closed {
         Value::Number(0.0)
     } else {
-        let limit = read_count(&room.get("childCount"));
+        let limit = ctx.rooms[i].child_count;
         if limit == Some(None) {
             ctx.problem(vec![
                 ("rule", s("R12")),
@@ -75,7 +72,7 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
         let rule = if is_open {
             let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
             ratio_need(
-                age_group_ids.iter().filter_map(|id| ctx.age_groups.get(id)),
+                groups.iter().flatten(),
                 children.as_number().unwrap_or(0.0),
                 napping,
             )
@@ -105,10 +102,7 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
             "badCount"
         } else if age_group_ids.is_empty() {
             "noAgeGroup"
-        } else if groups
-            .iter()
-            .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-        {
+        } else if missing_group {
             "missingAgeGroup"
         } else {
             "invalidRatio"
@@ -131,9 +125,9 @@ pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<Judged
 pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
     let entry = ctx.running[e].clone();
     let p = entry.program.clone();
-    let staff = read_count(&p.get("staffNeeded"));
-    let has_group = p.get("ageGroupId").truthy();
-    let pid = p.get("id");
+    let staff = p.staff_needed;
+    let has_group = p.has_group();
+    let pid = p.id.clone();
     let mut children = Value::Null;
     let mut need: Option<f64> = None;
     let mut need_unknown = Value::Null;
@@ -155,8 +149,8 @@ pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlac
             Some(n) => need = Some(n),
         }
     } else {
-        let group = ctx.age_groups.get(&p.get("ageGroupId")).cloned();
-        let count = read_count(&p.get("childCount"));
+        let group = ctx.age_groups.get(&p.age_group_id).cloned();
+        let count = p.child_count;
         children = match count {
             Some(None) => Value::Null,
             Some(Some(n)) => Value::Number(n),
@@ -164,13 +158,11 @@ pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlac
         };
         match group {
             None => unknown(ctx, "missingAgeGroup", "missingAgeGroup"),
-            Some(g) if !is_usable_ratio(&g.get("childrenPerTeacher")) => {
-                unknown(ctx, "invalidRatio", "invalidRatio")
-            }
+            Some(g) if !g.usable => unknown(ctx, "invalidRatio", "invalidRatio"),
             _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
             _ => {
                 need = ratio_need(
-                    ctx.age_groups.get(&p.get("ageGroupId")),
+                    ctx.age_groups.get(&p.age_group_id),
                     children.as_number().unwrap_or(0.0),
                     false,
                 )
@@ -214,7 +206,7 @@ pub(crate) fn not_needed_covers(
         gone.set(r.id.clone(), (vec![0; SLOTS], vec![0; SLOTS]));
     }
     for (t, slots) in whereabouts.iter().enumerate() {
-        let lead = is_lead(&ctx.teachers[t].rec);
+        let lead = ctx.teachers[t].lead;
         let mut marks: KeyMap<Vec<bool>> = KeyMap::new();
         for (i, place) in slots.iter().enumerate() {
             if !place.cover_id.truthy() {
@@ -270,6 +262,8 @@ pub(crate) fn not_needed_covers(
 /// two overlap, the one lasting longer, then the first by id.
 pub(crate) fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec<Option<Value>>> {
     let mut fine: Vec<Option<Value>> = vec![None; SLOTS];
+    // The end of the override each slot holds, in minutes, read once with it.
+    let mut held: Vec<i32> = vec![0; SLOTS];
     if hours.closed {
         return Ok(fine);
     }
@@ -279,17 +273,15 @@ pub(crate) fn fine_slots(ctx: &Ctx, room_id: &Value, hours: Hours) -> Answer<Vec
         .map(|v| &v[..])
         .unwrap_or(&[])
     {
-        let (from, to) = slot_range(&o.get("start"), &o.get("end"))?;
+        let (opens, closes) = (Time::read(o.get_ref("start")), Time::read(o.get_ref("end")));
+        let (from, to) = slot_range_of(&opens, &closes)?;
         let start = (from as f64).max(f64::from(hours.open) / 5.0);
         let end = (to as f64).min(f64::from(hours.close) / 5.0);
-        let end_minutes = to_minutes(&o.get("end"))?;
-        for slot in &mut fine[slot_steps(start, end)] {
-            let longer = match slot {
-                None => true,
-                Some(f) => end_minutes > to_minutes(&f.get("end"))?,
-            };
-            if longer {
-                *slot = Some(o.clone());
+        let end_minutes = closes.get()?;
+        for i in slot_steps(start, end) {
+            if fine[i].is_none() || end_minutes > held[i] {
+                fine[i] = Some(o.clone());
+                held[i] = end_minutes;
             }
         }
     }
@@ -362,12 +354,12 @@ pub(crate) fn public_place(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
             out.set("place", entry.place.clone());
             out.set(
                 "staffNeeded",
-                match read_count(&entry.program.get("staffNeeded")) {
+                match entry.program.staff_needed {
                     Some(Some(n)) => num(n),
                     _ => Value::Null,
                 },
             );
-            let group = entry.program.get("ageGroupId");
+            let group = entry.program.age_group_id.clone();
             out.set(
                 "ageGroupId",
                 if group.truthy() { group } else { Value::Null },

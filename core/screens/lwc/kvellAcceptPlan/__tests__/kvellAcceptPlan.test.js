@@ -19,13 +19,13 @@ const recordedDays = (p) => p.changes.filter((c) => c.kind === 'absence' && c.ty
 
 describe('LEAVE-11 R34 Accept records one absence per open day not already recorded, then the request', () => {
     test.each([
-        ['one whole day', {}, {}, ['2026-12-09'], 'Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).'],
+        ['one whole day', {}, {}, ['2026-12-09'], 'Time off: Wed, Dec 9.'],
         [
             'days the center is closed are skipped (a closing for some rooms only is not one), and a day held whole counts as recorded',
             { startDate: '2026-12-21', endDate: '2026-12-28' },
             { center: { specialDays: [{ date: '2026-12-22', closed: true }, { date: '2026-12-23', closed: true, roomIds: ['r-pre'] }] }, absences: [{ id: 'a', teacherId: 't-ana', date: '2026-12-21' }] },
             ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28'],
-            'Accepted. Recorded for Ana Example on 4 days (Wed, Dec 23 to Mon, Dec 28); 3 closed days skipped, 1 day already recorded.'
+            'Time off: Wed, Dec 23 to Mon, Dec 28; 3 closed days skipped, 1 day already recorded.'
         ],
         [
             'one closed day, and two days held by a whole day and by a stretch taking in the times asked',
@@ -35,35 +35,35 @@ describe('LEAVE-11 R34 Accept records one absence per open day not already recor
                 absences: [{ id: 'a', teacherId: 't-ana', date: '2026-12-21' }, { id: 'b', teacherId: 't-ana', date: '2026-12-23', start: '12:00', end: '15:00' }]
             },
             ['2026-12-24'],
-            'Accepted. Recorded for Ana Example on 1 day (Thu, Dec 24); 1 closed day skipped, 2 days already recorded.'
+            'Time off: Thu, Dec 24; 1 closed day skipped, 2 days already recorded.'
         ],
         [
             'two back-to-back absences together cover the time asked',
             { startDate: '2026-12-08', endDate: '2026-12-09', ...times('13:00', '17:00') },
             { absences: [{ id: 'x', teacherId: 't-ana', date: '2026-12-08', start: '15:00', end: '17:00' }, { id: 'y', teacherId: 't-ana', date: '2026-12-08', start: '13:00', end: '15:00' }] },
             ['2026-12-09'],
-            'Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9); 1 day already recorded.'
+            'Time off: Wed, Dec 9; 1 day already recorded.'
         ],
         [
             'every open day already recorded: only the request is marked accepted',
             { startDate: '2026-12-08', ...times('09:30', '11:00') },
             { absences: [{ id: 'a', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '11:00' }] },
             [],
-            'Accepted. Nothing new to record for Ana Example; 1 day already recorded.'
+            'Nothing new to record for Ana Example; 1 day already recorded.'
         ],
         [
             "another teacher's absence is not this one's",
             {},
             { absences: [{ id: 'a', teacherId: 't-ben', date: '2026-12-09' }] },
             ['2026-12-09'],
-            'Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).'
+            'Time off: Wed, Dec 9.'
         ],
         [
             'a center without open weekdays set opens Monday to Friday (R34)',
             { startDate: '2026-12-12', endDate: '2026-12-14' },
             { center: undefined, absences: undefined },
             ['2026-12-14'],
-            'Accepted. Recorded for Ana Example on 1 day (Mon, Dec 14); 2 closed days skipped.'
+            'Time off: Mon, Dec 14; 2 closed days skipped.'
         ]
     ])('%s', (_, draft, fields, days, done) => {
         const p = plan(draft, fields);
@@ -184,7 +184,7 @@ describe('LEAVE-27 accepting a change: what it will do, worked out before the ye
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', reason: 'Planned leave', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, status: 'accepted', checked: true } }
         ]);
-        expect(p.done).toBe('Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.');
+        expect(p.done).toBe('Time off: Wed, Dec 16 to Fri, Dec 18; 1 day already recorded; removed 2 days from the earlier request.');
     });
 
     test.each([
@@ -192,26 +192,26 @@ describe('LEAVE-27 accepting a change: what it will do, worked out before the ye
             'nothing new to record',
             changing(), changeDraft({ startDate: '2026-12-14', endDate: '2026-12-15' }),
             ['Remove 1 day: Wed, Dec 16 (9:00 AM to 12:00 PM).'],
-            'Accepted. Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request.'
+            'Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request.'
         ],
         [
             'and nothing to remove (its absences removed by hand)',
             changing({ absences: [{ id: 'a-e1', teacherId: 't-ana', date: '2026-12-14', requestId: 'rq-e' }, { id: 'a-e2', teacherId: 't-ana', date: '2026-12-15', requestId: 'rq-e' }] }),
             changeDraft({ startDate: '2026-12-14', endDate: '2026-12-15' }),
             [],
-            'Accepted. Nothing new to record for Ana Example; 2 days already recorded.'
+            'Nothing new to record for Ana Example; 2 days already recorded.'
         ],
         [
             'an earlier request with only a last day',
             changing({ earlier: { startDate: null, endDate: '2026-12-16' }, range: { from: '2026-12-15', to: '2027-01-15' } }), changeDraft(),
             ['Add 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove 2 days: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).'],
-            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.'
+            'Time off: Wed, Dec 16 to Fri, Dec 18; 1 day already recorded; removed 2 days from the earlier request.'
         ],
         [
             'an earlier request whose dates can\'t be read is still replaced, by what it recorded',
             changing({ earlier: { startDate: 'soon', endDate: null } }), changeDraft(),
             ['Add 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).', 'Remove 2 days: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).'],
-            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request.'
+            'Time off: Wed, Dec 16 to Fri, Dec 18; 1 day already recorded; removed 2 days from the earlier request.'
         ]
     ])('%s', (_, records, draft, lines, done) => {
         const p = acceptPlan(records, CHANGE, draft);

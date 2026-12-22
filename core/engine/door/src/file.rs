@@ -2,8 +2,10 @@
 //! that nothing but that admin opening that file has touched, one kind of record at a time; and the reads
 //! a file is written from (`file_part`, `file_look`, `file_so_far`).
 
+use std::collections::HashSet;
+
 use kvell_rules::Value;
-use kvell_rules::value::{Object, list, record, text};
+use kvell_rules::value::{Object, list, number, record, text};
 
 use crate::change::{COULDNT, NOTHING, entry, obj, or};
 use crate::{Door, Host, Step, refused};
@@ -47,8 +49,39 @@ impl<H: Host> Door<H> {
         if o == "Kvell_Center__c" || given.is_empty() || given.len() > MOST {
             return refused(COULDNT);
         }
+        // FILE-21: a teacher's number the file holds is kept unless a teacher (or an earlier row of the file)
+        // holds it. Those kept are held first, then the rest (none given, or held) are given the next
+        // numbers, in the file's order.
+        let mut numbers: Vec<String> = Vec::new();
+        if o == "Kvell_Teacher__c" {
+            let mut kept: HashSet<String> = HashSet::new();
+            let mut typed: Vec<Option<String>> = Vec::new();
+            for g in given {
+                if g.is_nullish() {
+                    return Err(crate::Stop::Fault(
+                        "Kvell's door was given a record that isn't one.".into(),
+                    ));
+                }
+                let t = crate::numbers::number_text(&g.get("fields").get(crate::numbers::NUMBER));
+                if t.is_empty()
+                    || self.not_held(&t, &Value::Undefined).is_err()
+                    || kept.contains(&t.to_lowercase())
+                {
+                    typed.push(None);
+                } else {
+                    kept.insert(t.to_lowercase());
+                    typed.push(Some(t));
+                }
+            }
+            for t in typed {
+                numbers.push(match t {
+                    Some(t) => t,
+                    None => self.next_number(&kept)?,
+                });
+            }
+        }
         let mut out = Vec::new();
-        for g in given {
+        for (i, g) in given.iter().enumerate() {
             if g.is_nullish() {
                 return Err(crate::Stop::Fault(
                     "Kvell's door was given a record that isn't one.".into(),
@@ -62,6 +95,9 @@ impl<H: Host> Door<H> {
                         fields.set(k, self.checked(o, k, v));
                     }
                 }
+            }
+            if o == "Kvell_Teacher__c" {
+                fields.set(crate::numbers::NUMBER, text(&numbers[i]));
             }
             if self.owns_field(l) {
                 fields.set("Center__c", here.clone());
@@ -96,7 +132,10 @@ impl<H: Host> Door<H> {
             if !door.open().iter().any(|c| c.get("Id").same(location)) {
                 return Err(door.gone());
             }
-            let rows: Vec<Value> = if list_name != "changes" {
+            let rows: Vec<Value> = if list_name == "idLast" {
+                // FILE-21: the center's last, kept apart from the locations.
+                vec![record(vec![("Last__c", number(door.id_last))])]
+            } else if list_name != "changes" {
                 if !door.kept.records.names().iter().any(|n| n == list_name) {
                     return Err(format!("Kvell keeps no list called {list_name}."));
                 }

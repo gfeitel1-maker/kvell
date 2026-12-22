@@ -346,11 +346,11 @@ export function backToWeek(data, today) {
  * round-up and the plans the rules give (heldDay), never coverage worked out here.
  *   short   the rooms short that day, each by its name, in the board's order, the special programs short
  *           after them (SHOW-631, D236, D268): short at any time that day, as the day's own count; on today
- *           one whose gaps all ended before `now` is `earlier` ("Earlier today")
+ *           one whose gaps all ended before `now` is put away, and on a day gone every one is (D289)
  *   title   the row's title ("Rooms short today", "Rooms short on Tue, Dec 8"); calm: its one line with none short
  * `today` is the day shown; `from` is the real
  * today (the day shown when not given), for the words; `now` is the center's clock ("09:30") or null while
- * it isn't known or the day shown isn't today, when no room is short only earlier.
+ * it isn't known or the day shown isn't today. A day before `from` is over: nothing on it is short any more (D289).
  * @param {{ data: Records, today: DateText, from?: DateText, now?: string | null }} asked
  */
 export function startPlace({ data, today, from = today, now = null }) {
@@ -363,38 +363,43 @@ export function startPlace({ data, today, from = today, now = null }) {
     const hours = open ? /** @type {Hours} */ (/** @type {Plan} */ (plan).hours) : null;
     const day = hours ? { start: toMinutes(hours.open), end: toMinutes(hours.close) } : { start: 0, end: 0 };
     const nowAt = now ? toMinutes(now) : null;
+    // D289: a day before today is over; so is any gap that ended before the center's clock.
+    const past = today < from;
     const programsOnly = status === 'programsOnly';
     const on = today === from ? 'today' : `on ${shortDate(today, from)}`;
 
     // SHOW-631 (D236, D268): the rooms short at any time on the day, by name, in the board's order (R35), the special
-    // programs short after them, so the row always agrees with the day's own count; on today, one short only earlier
-    // (all its gaps ended before now) says "Earlier today".
-    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText, earlier: boolean }} ShortPlace */
+    // programs short after them, so the row always agrees with the day's own count; D289: only a gap that can still be
+    // fixed counts, so a room short only earlier today (every gap ended before now) is put away, not shown.
+    /** @typedef {{ id: Id, name: string, className: string, label: string, start: TimeText, end: TimeText }} ShortPlace */
     /** @type {ShortPlace[]} */
     const rooms = [];
     /** @type {ShortPlace[]} */
     const programs = [];
     let places = 0;
     let anyPrograms = false;
+    let putAway = 0;
     for (const planned of open ? inPlaceOrder(/** @type {Plan} */ (plan).rooms, roomsById) : []) {
         const program = planned.kind === 'program';
         places += 1;
         if (program) anyPrograms = true;
         const under = problemStretches(planned, day).filter((s) => s.short > 0);
         if (!under.length) continue;
-        // Still to come: a gap that hasn't ended yet. Before now is known, every gap is.
-        const ahead = under.filter((s) => nowAt === null || toMinutes(s.end) > nowAt);
-        const earlier = !ahead.length;
-        const said = earlier ? under : ahead;
+        // Still to come: a gap that hasn't ended yet. Before now is known, every gap is; on a day gone, none.
+        const ahead = past ? [] : under.filter((s) => nowAt === null || toMinutes(s.end) > nowAt);
+        if (!ahead.length) {
+            putAway += 1;
+            continue;
+        }
+        const said = ahead;
         const name = placeName(data, planned.roomId);
         (program ? programs : rooms).push({
             id: planned.roomId,
             name,
             className: 'room kv-card kv-focus',
-            label: `${name}, short on coverage${earlier ? ' earlier today' : ''}: ${underLine(said, planned, words)}`,
+            label: `${name}, short on coverage: ${underLine(said, planned, words)}`,
             start: said[0].start,
-            end: said[0].end,
-            earlier
+            end: said[0].end
         });
     }
     const short = [...rooms, ...programs];
@@ -404,7 +409,11 @@ export function startPlace({ data, today, from = today, now = null }) {
     // Said only when nothing was short at any time on the day (D268).
     const calm = `Every ${what} is fully staffed.`;
 
-    return { open, short, title, calm, noRooms: open && places === 0 };
+    // D289: with nothing left to fix but gaps that were (or a day gone), it says so in plain words, not the calm line.
+    const over = open && places > 0 && short.length === 0 && (past || putAway > 0);
+    const overText = `Nothing left to cover ${past ? `on ${shortDate(today, from)}` : 'today'}.`;
+
+    return { open, short, title, calm, over, overText, noRooms: open && places === 0 };
 }
 
 /**
@@ -421,14 +430,17 @@ export function weekCounts({ data, week, view }) {
     const short = week.roomsShort + week.programsShort;
     const place = week.programsShort && !week.roomsShort ? 'program' : 'room';
     const out = week.out.length;
-    const toSend = view.drafts + view.failed;
     const failed = view.failed ? `, ${view.failed} failed` : '';
     const waiting = view.requestsWaiting;
+    // D285: with both, what it counts is said ("4 rooms, 1 special program short this week"), each singular or plural right.
+    const mixed = week.roomsShort > 0 && week.programsShort > 0;
+    const coverageWords = mixed ? `${count(week.roomsShort, 'room', words)}, ${count(week.programsShort, 'program', words)}` : short === 1 ? word(place, words) : plural(place, words);
     return {
-        coverage: { number: String(short), words: `${short === 1 ? word(place, words) : plural(place, words)} short this week`, go: 'Coverage', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
-        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), label: `${out} ${word('absent', words)} this week` },
-        messages: { number: String(toSend), words: `${word(toSend === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), label: `${count(view.drafts, 'message', words)} to send${failed}` },
-        requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), label: `${count(waiting, 'request', words)} to approve` }
+        coverage: { number: String(short), words: `${coverageWords} short this week`, go: 'Coverage', numberClass: `kv-figure${short > 0 ? ' kv-figure_problem' : ''}`, also: '', label: `${placesSaid(week.roomsShort, week.programsShort, words)} short this week, open Coverage's week` },
+        timeOff: { number: String(out), words: `${word('absent', words)} this week`, go: Word('timeOff', words), numberClass: 'kv-figure', also: '', label: `${out} ${word('absent', words)} this week` },
+        // D285: the messages waiting, and what failed said beside it ("2 to send · 1 failed", the failed part only when there are some).
+        messages: { number: String(view.drafts), words: `${word(view.drafts === 1 ? 'message' : 'messages', words)} to send`, go: Word('messages', words), numberClass: 'kv-figure', also: view.failed ? `${view.failed} failed` : '', label: `${count(view.drafts, 'message', words)} to send${failed}` },
+        requests: { number: String(waiting), words: `${word(waiting === 1 ? 'request' : 'requests', words)} to approve`, go: Word('requests', words), numberClass: 'kv-figure', also: '', label: `${count(waiting, 'request', words)} to approve` }
     };
 }
 
@@ -443,10 +455,13 @@ export function weekCounts({ data, week, view }) {
  *   out     { teacherId, initials, name, days: { date, when, detail, allDay }[], label }, in name order
  *   label   the week's dates ("Dec 21 to 27, 2026"); from, to: its Monday and Sunday
  *   roomsShort, programsShort  the rooms and the special programs short on any open day of it, each once (D83, D237)
- * @param {{ data: Records, today: DateText, week: DateText, chosen?: DateText | null }} asked
+ * D289: only a shortage that can still be fixed is counted, on a day or in the week's count: none on a day before
+ * today, and on today only a gap that ends after `now` (the center's clock, "09:30"; null while it isn't known).
+ * @param {{ data: Records, today: DateText, week: DateText, chosen?: DateText | null, now?: string | null }} asked
  */
-export function weekPlace({ data, today, week, chosen: asked = null }) {
+export function weekPlace({ data, today, week, chosen: asked = null, now = null }) {
     const words = data.words;
+    const nowAt = now ? toMinutes(now) : null;
     const monday = addDays(week, 1 - weekdayOf(week));
     const sunday = addDays(monday, 6);
     const opens = openWeekdays(data.center);
@@ -480,11 +495,18 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             people.set(teacherId, person);
         }
         // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
-        const counts = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
+        const whole = view && held.plan ? dayCounts(/** @type {Plan} */ (held.plan), leadCheck) : null;
+        // D289: only the places still short count, so a day gone has none and today's leave out what ended.
+        const stillShort = held.plan && whole ? held.plan.rooms.filter((r) => canStillFix(r, date, today, nowAt)) : [];
+        const counts = whole && { ...whole, roomsUnder: stillShort.length, programsUnder: stillShort.filter((r) => r.kind === 'program').length };
         const short = counts ? counts.roomsUnder : null;
-        const facts = held.status === 'unworkable' ? [UNWORKABLE_SHORT] : !held.plan ? ['Loading…'] : closed ? [Word('closedDay', words)] : [
-            ...roomFacts(/** @type {Counts} */ (counts), words, true),
-            `${rows.length} ${word('absent', words)}`
+        const gone = date < today;
+        // D289, SHOW-641: a day gone reads as over, quiet, with no shortfall in it; the others say "3 under" (bold blue,
+        // the shared problem look), "Fully staffed" (quiet) and "0 absent", each a word group that wraps whole.
+        /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
+        const facts = held.status === 'unworkable' ? [{ text: UNWORKABLE_SHORT, tone: '' }] : !held.plan ? [{ text: 'Loading…', tone: '' }] : closed ? [{ text: Word('closedDay', words), tone: '' }] : [
+            ...(gone ? [{ text: 'Over', tone: /** @type {'quiet'} */ ('quiet') }] : roomFactsTone(/** @type {Counts} */ (counts), words, true)),
+            { text: `${rows.length} ${word('absent', words)}`, tone: '' }
         ];
         const isChosen = date === chosen;
         return {
@@ -496,12 +518,14 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
             chosen: isChosen,
             current: String(isChosen),
             today: date === today,
+            // D285: today's name in Coverage's today blue (the shared kv-today-name), never a pill; a day gone is quiet (D289).
+            nameClass: `day-name${date === today ? ' kv-today-name' : ''}${gone && !closed ? ' kv-muted' : ''}`,
             // A closed day can't be chosen, so it is no button: the sunken well's closed mark (D63).
             className: closed ? 'day kv-mark-closed' : `day kv-target kv-focus${isChosen ? ' kv-selected' : ''}`,
-            // D252 (SHOW-641): its numbers in a row in words ("10 under · 0 absent"), with no mark.
-            facts: facts.map((text, i) => ({ key: `f${i}`, text })),
-            line: facts.join(' · '),
-            label: `${when}${date === today ? ', today' : ''}: ${facts.join(', ')}`
+            // D252 (SHOW-641): its numbers in a row in words ("10 under · 0 absent"), no mark, each in the shared look of its tone.
+            facts: facts.map((f, i) => ({ key: `f${i}`, text: f.text, className: f.tone === 'problem' ? 'kv-problem-words' : f.tone === 'quiet' || (gone && !closed) ? 'kv-muted' : '' })),
+            line: facts.map((f) => f.text).join(' · '),
+            label: `${when}${date === today ? ', today' : ''}: ${facts.map((f) => f.text).join(', ')}`
         };
     });
     const out = [...people.values()]
@@ -515,10 +539,11 @@ export function weekPlace({ data, today, week, chosen: asked = null }) {
     // D237, SHOW-634: every day of the week with a plan counts, as Coverage's Week counts it, whichever day is
     // chosen: a special program's day outside the open weekdays too, and on a closed day its programs alone (R30).
     for (let i = 0; i < 7; i++) {
-        const plan = heldDay(data, addDays(monday, i)).plan;
+        const date = addDays(monday, i);
+        const plan = heldDay(data, date).plan;
         if (!plan) continue;
         const closed = dayStatus(plan) === 'closed';
-        for (const r of placesUnder(plan)) if (!closed || r.kind === 'program') shortPlaces.set(r.roomId, r.kind === 'program');
+        for (const r of placesUnder(plan)) if ((!closed || r.kind === 'program') && canStillFix(r, date, today, nowAt)) shortPlaces.set(r.roomId, r.kind === 'program');
     }
     const programsShort = [...shortPlaces.values()].filter(Boolean).length;
     return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday, roomsShort: shortPlaces.size - programsShort, programsShort };
@@ -731,6 +756,21 @@ function dayTile(date, held, special, today, words, counted) {
 }
 
 /**
+ * D289: a place short on `date` with something still to fix: not on a day before `today`, on today only a gap that
+ * ends after the center's clock (`nowAt`, in minutes; null while it isn't known, when every gap counts), on a day
+ * ahead any gap. The one place that says what is over, for the days, the week's count and the rooms.
+ * @param {Frozen<PlannedPlace>} planned
+ * @param {DateText} date
+ * @param {DateText} today
+ * @param {number | null} nowAt
+ * @returns {boolean}
+ */
+function canStillFix(planned, date, today, nowAt) {
+    if (planned.under.length === 0 || date < today) return false;
+    return date > today || nowAt === null || planned.under.some((s) => toMinutes(s.end) > nowAt);
+}
+
+/**
  * What a day's rooms need, in words, counted by room (D83): how many are under (or how many rooms'
  * need is unknown), any with no lead (said only when a room has none; the lead check is off by
  * default, D74), and "Fully staffed" only when none of these is so. `short` drops "rooms" from the
@@ -741,16 +781,29 @@ function dayTile(date, held, special, today, words, counted) {
  * @returns {string[]}
  */
 function roomFacts(counts, words, short = false) {
+    return roomFactsTone(counts, words, short).map((f) => f.text);
+}
+
+/**
+ * The same facts with the look each takes, carried as data (never read back from the words, which a center may
+ * rename): the rooms under are the problem look, "Fully staffed" the quiet one, the rest plain (D285).
+ * @param {Counts} counts
+ * @param {CenterWords} words
+ * @param {boolean} [short]
+ * @returns {{ text: string, tone: 'problem' | 'quiet' | '' }[]}
+ */
+function roomFactsTone(counts, words, short = false) {
     /** @type {(k: string) => string} */
     const w = (k) => word(k, words);
     // SHOW-131: rooms and special programs counted apart ("1 room and 1 special program under").
     /** @type {(count: number, programs?: number) => string} */
     const n = (count, programs = 0) => placesSaid(count - programs, programs, words);
+    /** @type {{ text: string, tone: 'problem' | 'quiet' | '' }[]} */
     const facts = [];
-    if (counts.roomsUnder) facts.push(`${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`);
-    else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`);
-    if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
-    return facts.length ? facts : ['Fully staffed'];
+    if (counts.roomsUnder) facts.push({ text: `${short ? counts.roomsUnder : n(counts.roomsUnder, counts.programsUnder)} ${w('under')}`, tone: 'problem' });
+    else if (counts.roomsUnknown) facts.push({ text: `Needs ? in ${n(counts.roomsUnknown, counts.programsUnknown)}`, tone: '' });
+    if (counts.roomsNoLead) facts.push({ text: `${counts.roomsNoLead} with no ${w('lead')}`, tone: '' });
+    return facts.length ? facts : [{ text: 'Fully staffed', tone: 'quiet' }];
 }
 
 /**

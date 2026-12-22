@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use kvell_door::Door;
 use kvell_rules::Value;
 use kvell_rules::json::encode;
-use kvell_rules::value::{Object, list, record, text};
+use kvell_rules::value::{Object, list, number, record, text};
 use support::{TestHost, matches, obj, read};
 
 /// How many cases may be pending. A pull request that takes cases off PENDING lowers it to match, so
@@ -95,6 +95,37 @@ fn remove_gone(records: &mut Object, gone: &Value) -> Vec<Value> {
     removed
 }
 
+/// The case's `set`: fields of the table's records changed before the case, list by list and id by id
+/// (a null takes the field away).
+fn set_fields(records: &mut Object, set: &Value) {
+    for (name, by_id) in set
+        .as_object()
+        .map(|o| o.entries().collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
+        let rows: Vec<Value> = records
+            .get(name)
+            .and_then(Value::as_array)
+            .unwrap_or(&[])
+            .iter()
+            .map(|r| {
+                let mut r = r.as_object().unwrap().clone();
+                if let Some(fields) = by_id.get(&r.get("Id").unwrap().to_text()).as_object() {
+                    for (field, value) in fields.entries() {
+                        if value.is_null() {
+                            r.remove(field);
+                        } else {
+                            r.set(field, value.clone());
+                        }
+                    }
+                }
+                obj(r)
+            })
+            .collect();
+        records.set(name, list(rows));
+    }
+}
+
 /// '$made.<ref>' in a change: the record an earlier change made for that ref.
 fn resolve(v: &Value, refs: &Object) -> Value {
     match v {
@@ -126,26 +157,104 @@ fn seen_first(seen: &str, change: &Value) -> Value {
     obj(out)
 }
 
+/// '$last', '$first', '$<n>': the history entry an earlier change made.
+fn entry(made: &[Value], which: &str) -> Value {
+    match which {
+        "$last" => made.last().cloned(),
+        "$first" => made.first().cloned(),
+        n if n.starts_with('$') => made.get(n[1..].parse::<usize>().unwrap() - 1).cloned(),
+        _ => Some(text(which)),
+    }
+    .unwrap()
+}
+
+/// An Undo, a Send (as KvellController.sendMessages) or a change with when its records were read.
+fn send(
+    door: &mut Door<TestHost>,
+    change: &Value,
+    seen: &str,
+    made: &[Value],
+    by: Option<&Value>,
+) -> Result<Value, String> {
+    if change.get("send").truthy() {
+        return door.send(&change.get("send"), &change.get("label"), by, None);
+    }
+    match change.get("undo").as_str() {
+        Some(undo) => door.apply(&change.with("undo", entry(made, undo)), by),
+        None => door.apply(&seen_first(seen, change), by),
+    }
+}
+
+/// What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`).
+fn wanted(c: &Value) -> Value {
+    let mut out = c.as_object().unwrap().clone();
+    if let Some(mine) = c.get("keepers").get("rust").as_object() {
+        for (k, x) in mine.entries() {
+            out.set(k, x.clone());
+        }
+    }
+    obj(out)
+}
+
+/// The history a case expects, its `undoes` ('$<n>') made the entries they name.
+fn expected_history(want: &Value, made: &[Value]) -> Value {
+    let entries = want.as_array().unwrap_or(&[]);
+    list(
+        entries
+            .iter()
+            .map(|e| match e.get("undoes").as_str() {
+                Some(n) => e.with("undoes", entry(made, n)),
+                None => e.clone(),
+            })
+            .collect(),
+    )
+}
+
 /// One case played; what didn't hold, if anything.
 fn play(table: &Value, c: &Value) -> Result<(), String> {
-    let mut records = if c.get("also").truthy() {
+    let mut records = if c.get("empty").truthy() {
+        Object::new()
+    } else if c.get("also").truthy() {
         two_locations(table)
     } else {
         table.get("records").as_object().unwrap().clone()
     };
+    set_fields(&mut records, &c.get("set"));
     let removed = remove_gone(&mut records, &c.get("gone"));
-    let mut options = Object::of(vec![("me", text("u1")), ("users", table.get("users"))]);
+    let mut options = Object::of(vec![
+        ("me", text("u1")),
+        ("users", table.get("users")),
+        ("overseers", c.get("overseers").or_else(list(vec![]))),
+    ]);
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    let id_last = if !c.get("startLast").is_undefined() {
+        c.get("startLast")
+    } else if c.get("empty").truthy() {
+        number(0.0)
+    } else if c.get("also").truthy() {
+        table.get("alsoLast")
+    } else {
+        table.get("last")
+    };
+    let mut saved = vec![("idLast", id_last)];
     if !removed.is_empty() {
-        options.set("saved", record(vec![("removed", list(removed))]));
+        saved.push(("removed", list(removed)));
     }
+    options.set("saved", record(saved));
     let mut door = Door::new(&obj(records), &obj(options), TestHost)?;
     let start_seen = door.now()?;
     let mut made = Vec::new();
     let mut refs = Object::new();
     let earlier = c.get("earlier");
     for e in earlier.as_array().unwrap_or(&[]) {
-        let change = seen_first(&door.now()?, &resolve(&e.get("change"), &refs));
-        let answer = door.apply(&change, Some(&e.get("by")))?;
+        let seen = door.now()?;
+        let answer = send(
+            &mut door,
+            &resolve(&e.get("change"), &refs),
+            &seen,
+            &made,
+            Some(&e.get("by")),
+        )?;
         if !answer.get("ok").is_truthy_true() {
             return Err(format!(
                 "an earlier change was answered {}",
@@ -153,37 +262,48 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
             ));
         }
         made.push(answer.get("entryId"));
-        for (k, x) in answer.get("ids").as_object().unwrap().entries() {
+        // An Undo or a Send makes no record.
+        if let Some(ids) = answer.get("ids").as_object() {
+            for (k, x) in ids.entries() {
+                refs.set(k, x.clone());
+            }
+        }
+    }
+    // 'same': the second the last earlier change was saved in.
+    let seen = if c.get("seen").is("start") {
+        start_seen
+    } else if c.get("seen").is("same") {
+        let history = door.history();
+        history
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .get("at")
+            .to_text()
+    } else {
+        door.now()?
+    };
+    let answer = send(
+        &mut door,
+        &resolve(&c.get("change"), &refs),
+        &seen,
+        &made,
+        None,
+    )?;
+    // What the change itself made is named by its ref too.
+    if let Some(ids) = answer.get("ids").as_object() {
+        for (k, x) in ids.entries() {
             refs.set(k, x.clone());
         }
     }
-    let change = resolve(&c.get("change"), &refs);
-    let change = match change.get("undo").as_str() {
-        Some(undo) => {
-            let which = match undo {
-                "$last" => made.last().cloned(),
-                "$first" => made.first().cloned(),
-                n if n.starts_with('$') => made.get(n[1..].parse::<usize>().unwrap() - 1).cloned(),
-                _ => Some(text(undo)),
-            };
-            change.with("undo", which.unwrap())
-        }
-        None => seen_first(
-            &if c.get("seen").is("start") {
-                start_seen
-            } else {
-                door.now()?
-            },
-            &change,
-        ),
-    };
-    let answer = door.apply(&change, None)?;
+    let want = wanted(c);
     let mut wrong = Vec::new();
-    if !matches(&answer, &c.get("answer")) {
+    if !matches(&answer, &want.get("answer")) {
         wrong.push(format!("answered {}", encode(&answer)));
     }
     let all = door.records();
-    for (name, count) in c
+    for (name, count) in want
         .get("counts")
         .as_object()
         .map(|o| o.entries().collect::<Vec<_>>())
@@ -194,7 +314,15 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
             wrong.push(format!("{name}: {have} records, not {}", count.to_text()));
         }
     }
-    for (name, by_id) in c
+    if !want.get("last").is_undefined()
+        && door.state().get("idLast").to_number() != want.get("last").to_number()
+    {
+        wrong.push(format!(
+            "the center's last is {}",
+            encode(&door.state().get("idLast"))
+        ));
+    }
+    for (name, by_id) in want
         .get("fields")
         .as_object()
         .map(|o| o.entries().collect::<Vec<_>>())
@@ -202,7 +330,15 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
     {
         let rows = all.get(name);
         let rows = rows.as_array().unwrap_or(&[]);
-        for (id, fields) in by_id.as_object().unwrap().entries() {
+        for (named, fields) in by_id.as_object().unwrap().entries() {
+            // A record an earlier change or this one made (`$made.<ref>`) is named by its ref.
+            let id = &*named.strip_prefix("$made.").map_or_else(
+                || named.to_string(),
+                |r| {
+                    refs.get(r)
+                        .map_or_else(|| named.to_string(), Value::to_text)
+                },
+            );
             let fine = if id == "$only" {
                 rows.len() == 1 && matches(&rows[0], fields)
             } else {
@@ -216,6 +352,11 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
         }
     }
     let history = door.history();
+    if want.get("history").truthy()
+        && !matches(&history, &expected_history(&want.get("history"), &made))
+    {
+        wrong.push(format!("the history is {}", encode(&history)));
+    }
     let history = history.as_array().unwrap();
     let made_at = c.get("madeAt");
     if made_at.truthy() {
@@ -236,7 +377,13 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
     // A refusal leaves no history entry (HIST-6).
     if !answer.get("ok").is_truthy_true() {
         let kept = history.iter().filter(|e| !e.get("undoes").truthy()).count();
-        if kept != earlier.as_array().map_or(0, <[Value]>::len) {
+        let changes = earlier
+            .as_array()
+            .unwrap_or(&[])
+            .iter()
+            .filter(|e| e.get("change").get("undo").is_nullish())
+            .count();
+        if kept != changes {
             wrong.push("a refusal left a history entry".into());
         }
     }

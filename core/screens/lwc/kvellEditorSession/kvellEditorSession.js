@@ -162,7 +162,7 @@ export function say(s, status) {
 }
 
 /**
- * With slots: the screen's own words for a save done ("Saved: Ana Example, Mon, Dec 7."), which the
+ * With slots: the screen's own words for a save done ("1 room is under on Mon, Dec 7."), which the
  * line treats as "Saved.": "Saving…" or a failure stands in their place while something isn't saved,
  * and they come back once nothing waits or failed.
  * @param {Session} s

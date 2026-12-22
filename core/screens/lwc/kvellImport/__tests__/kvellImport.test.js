@@ -344,7 +344,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         expect($(el, '.review li').textContent).toBe('That may not have saved. Please check before trying again.');
     });
 
-    test('IMPORT-12 a refusal without words still says Salesforce said no; rows that need what wasn\'t saved are left out', async () => {
+    test('IMPORT-12 a refusal without words still says it was refused; rows that need what wasn\'t saved are left out', async () => {
         const data = smallCenter();
         const { el, sent } = render(data);
         const book = writeWorkbook([
@@ -365,7 +365,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await settle();
         el.saved = { token: sent[1].token, ok: false, error: '  ' };
         await settle();
-        expect($$(el, '.review li')[0].textContent).toBe("Couldn't save: Salesforce said no.");
+        expect($$(el, '.review li')[0].textContent).toBe("Couldn't save: it was refused.");
     });
 });
 

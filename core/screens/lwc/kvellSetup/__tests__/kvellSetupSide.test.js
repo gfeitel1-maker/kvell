@@ -24,26 +24,18 @@ describe('SETUP-1 SHOW-158 SHOW-761 Setup: the chosen section is the page; the s
         expect([$(el, '.kv-head'), $(el, '.sections'), $(el, '.kv-side')]).toEqual([null, null, null]);
     });
 
-    test('SHOW-761 the panel holds only what is chosen on the tab shown: a special day being added stays out of sight, kept, on Reasons', async () => {
+    test('SHOW-761 the panel holds only what is chosen on the tab shown: a reason chosen, then another tab, leaves no panel', async () => {
         const d = data();
         d.center = { ...d.center, absenceReasons: ['Sick', 'Vacation'] };
         const el = render(d);
-        el.openSection('special');
-        await flush();
-        $(el, '.add-special').click();
-        await flush();
-        expect([...$(el, 'aside.kv-panel').children].map((c) => c.dataset.panel)).toEqual(['special']);
         el.openSection('reasons');
         await flush();
-        expect([$(el, '.kv-side'), $(el, 'c-kvell-special-day-editor')]).toEqual([null, null]);
         $(el, '[data-reason="reason-0"]').click();
         await flush();
-        const panel = $(el, 'aside.kv-panel');
-        expect([[...panel.children].map((c) => c.dataset.panel), panel.querySelector('c-kvell-special-day-editor')]).toEqual([['reason'], null]);
-        // Back on Special days, the day being added is there as it was left.
-        el.openSection('special');
+        expect([...$(el, 'aside.kv-panel').children].map((c) => c.dataset.panel)).toEqual(['reason']);
+        el.openSection('words');
         await flush();
-        expect([...$(el, 'aside.kv-panel').children].map((c) => c.dataset.panel)).toEqual(['special']);
+        expect($(el, '.kv-side')).toBeNull();
     });
 
     test('no list of setup needs, even with one: it is on the screen where it is fixed (Rooms here)', () => {

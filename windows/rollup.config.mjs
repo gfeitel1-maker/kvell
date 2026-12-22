@@ -3,7 +3,7 @@
 import { screens } from '../core/build/screens.mjs';
 
 export default [
-    screens('windows/app.js', 'windows/dist/app.js', { apex: 'windows/apex.js' }),
+    screens('windows/app.js', 'windows/dist/app.js', { apex: 'windows/apex.js', part: 'windows/part.js' }),
     {
         input: 'windows/server.mjs',
         output: { file: 'windows/dist/server.cjs', format: 'cjs' },

@@ -6,8 +6,8 @@ expected to find. You are testing Kvell, not the admin: say so, and mean it.
 
 ## The rule on data
 
-Only invented data is used. The session runs on the preview's **demo center** (30 rooms, 95
-teachers, every name made up). Nobody types a real teacher's, child's or family's name, and the notes
+Only invented data is used. The session runs on the preview's **demo center** (10 rooms, 27
+staff, every name made up). Nobody types a real teacher's, child's or family's name, and the notes
 name the participant only as "Admin A", "Admin B". If the participant starts talking about real
 people, steer back to the made-up center. Nothing they do is saved: the preview forgets everything on
 reload.

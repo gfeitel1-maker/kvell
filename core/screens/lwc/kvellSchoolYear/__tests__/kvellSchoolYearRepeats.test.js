@@ -118,14 +118,14 @@ describe('SETUP-72 removing a repeat on one day asks: that day only, or every da
         await click(el, '[data-confirm="s-fri"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { id: 's-fri', skippedDates: ['2026-12-18', '2026-12-25'] } }]);
         await answer(el, center([{ ...FRIDAYS, skippedDates: ['2026-12-18', '2026-12-25'] }]));
-        expect(text(el, '.kv-status')).toBe('Removed Friday early close on Fri, Dec 18.');
+        expect(text(el, '.kv-status')).toBe(''); // said by the frame's saved line (SHOW-134)
         expect(day(el, '2026-12-18').className).not.toContain('day_early');
         // Refused: said, and nothing taken off.
         await click(el, '.day[data-date="2027-01-08"]');
         await click(el, '[data-remove="s-fri"]');
         await click(el, '[data-confirm="s-fri"]');
         await answer(el, center([{ ...FRIDAYS, skippedDates: ['2026-12-18', '2026-12-25'] }]), false);
-        expect(text(el, '.kv-status')).toBe("Friday early close wasn't removed from Fri, Jan 8: Salesforce didn't confirm it.");
+        expect(text(el, '.kv-status')).toBe("Friday early close wasn't removed from Fri, Jan 8: Kvell couldn't confirm it.");
         // Every day: the whole special day goes.
         await click(el, '[data-remove="s-fri"]');
         await click(el, '[data-confirm-all="s-fri"]');
@@ -163,7 +163,7 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18' } }]);
         await answer(el, center([{ id: 'new', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18', skippedDates: [] }]));
-        expect(text(el, '.kv-status')).toBe('Saved Friday early close.');
+        expect(text(el, '.kv-status')).toBe(''); // said by the frame's saved line (SHOW-134)
     });
 
     test('changing a repeat from a later day changes it everywhere; turning the repeat off clears its days taken off', async () => {
@@ -236,6 +236,6 @@ describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
         ]);
         after.calendarEvents = sent()[0].changes.filter((c) => c.kind === 'calendarEvent').map((c, i) => ({ ...c.record, id: `ce${i}` })); // SETUP-155
         await answer(el, after);
-        expect(text(el, '.kv-status')).toBe('Added 14 days to the calendar.');
+        expect(text(el, '.kv-status')).toBe(''); // added: said by the frame's saved line (SHOW-790)
     });
 });

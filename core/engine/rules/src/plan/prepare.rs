@@ -3,51 +3,26 @@
 
 use super::*;
 
+/// The day prepared from the records as sent.
 pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx> {
-    // The records are a record (or a list, which JavaScript lets through as one): missing records, or
-    // records given as a text, a number or true/false, are refused as the rules in JavaScript refuse them.
-    if !matches!(data, Value::Object(_) | Value::Array(_)) {
-        return Err(Thrown::type_error("records that aren't a record"));
-    }
-    let center = data
-        .get("center")
-        .or_else(Value::Object(Rc::new(Object::new())));
+    prepare_day(&CenterRecords::read(data)?, date, order)
+}
+
+/// One day of a center (audit step 6): what the date makes of records read once. What is wrong with them is
+/// raised here, in the order the rules always have: the date, the center's times, its lists, then the
+/// date's own.
+pub fn prepare_day(records: &CenterRecords, date: &Value, order: &dyn TextOrder) -> Answer<Ctx> {
+    let center = &records.center;
     let weekday = weekday_of(date)?;
-    let usual_open = to_minutes(&center.get("openTime").or_else(s("00:00")))?;
-    let usual_close = to_minutes(&center.get("closeTime").or_else(s("24:00")))?;
+    let usual_open = center.open.get()?;
+    let usual_close = center.close.get()?;
+    let lists = records.lists.as_ref().map_err(Clone::clone)?;
     let mut early = Problems::default();
-    // R12: one record per id; a repeated id is kept once and shown. Missing "active" means active.
-    // R5 (D153): one inactive from a day is inactive from that day on.
-    let teachers: Vec<Teacher> = uniques(&mut early, &data.get("teachers"), "teacher")?
-        .into_iter()
-        .map(|t| Teacher {
-            id: t.get("id"),
-            active: active_on(&t, date),
-            rec: t,
-        })
-        .collect();
-    let rooms: Vec<Room> = uniques(&mut early, &data.get("rooms"), "room")?
-        .into_iter()
-        .map(|r| Room {
-            id: r.get("id"),
-            active: !matches!(r.get("active"), Value::Bool(false)),
-            rec: r,
-        })
-        .collect();
-    let mut age_groups = KeyMap::new();
-    for g in uniques(&mut early, &data.get("ageGroups"), "ageGroup")? {
-        age_groups.set(g.get("id"), g);
-    }
-    let mut rooms_by_id = KeyMap::new();
-    for (i, r) in rooms.iter().enumerate() {
-        rooms_by_id.set(r.id.clone(), i);
-    }
-    let mut teachers_by_id = KeyMap::new();
-    for (i, t) in teachers.iter().enumerate() {
-        teachers_by_id.set(t.id.clone(), i);
+    for p in &lists.problems {
+        early.push(p.clone());
     }
     let on_date = |key: &str| -> Answer<Vec<Value>> {
-        let all = data.get(key).or_else(list(vec![]));
+        let all = records.data.get(key).or_else(list(vec![]));
         let mut mine = Vec::new();
         for r in items(&all)? {
             if field(r, "date")?.same(date) {
@@ -56,46 +31,18 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         }
         sort_records(&list(mine))
     };
-    let all_blocks: Vec<UsualBlock> = sort_records(&data.get("usualBlocks").or_else(list(vec![])))?
-        .into_iter()
-        .map(|rec| UsualBlock {
-            rec,
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: false,
-        })
-        .chain(meeting_blocks(data)?)
-        .collect();
-    let absences = on_date("absences")?;
+    let absences = on_date("absences")?.iter().map(Absence::read).collect();
     // R29: a cover names a room or a special program; inside the rules both are its place.
-    let covers = on_date("covers")?
-        .into_iter()
-        .map(|c| {
-            let program = c.get("programId").truthy();
-            Cover {
-                id: c.get("id"),
-                teacher_id: c.get("teacherId"),
-                place_id: if program {
-                    cover_place_id(&c)
-                } else {
-                    c.get("roomId")
-                },
-                program,
-                two_places: program && c.get("roomId").truthy(),
-                rec: c,
-            }
-        })
-        .collect();
+    let covers = on_date("covers")?.iter().map(Cover::read).collect();
     let overrides = on_date("overrides")?;
     let day_changes = on_date("dayChanges")?;
     let mut ctx = Ctx {
         // R2: a weekday the center isn't open (special days may close more, below).
-        closed: !open_weekdays(&center).contains(&weekday),
+        closed: !center.open_weekdays.contains(&weekday),
         // R13a: the lead check is off unless the center asks for it (D74).
-        lead_required: matches!(center.get("leadRequired"), Value::Bool(true)),
-        week: crate::records::week_of_cycle(&center, date)?,
-        center,
+        lead_required: center.lead_required,
+        week: crate::records::week_of_cycle(&center.rec, date)?,
+        center: center.clone(),
         date: date.clone(),
         weekday,
         usual_open,
@@ -103,12 +50,14 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         open: usual_open,
         close: usual_close,
         room_hours: KeyMap::new(),
-        age_groups,
-        rooms,
-        rooms_by_id,
-        teachers,
-        teachers_by_id,
-        all_blocks,
+        age_groups: lists.age_groups.clone(),
+        rooms: lists.rooms.clone(),
+        rooms_by_id: lists.rooms_by_id.clone(),
+        // R5 (D153): one inactive from a day is inactive from that day on.
+        active: lists.teachers.iter().map(|t| t.active_on(date)).collect(),
+        teachers: lists.teachers.clone(),
+        teachers_by_id: lists.teachers_by_id.clone(),
+        all_blocks: lists.blocks.clone(),
         usual_blocks: Vec::new(),
         blocks_by_teacher: KeyMap::new(),
         absences,
@@ -119,27 +68,21 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         scheduled: KeySet::new(),
         room_usual: KeyMap::new(),
         span: (usual_open, usual_close),
-        programs_by_id: KeyMap::new(),
+        programs_by_id: Rc::default(),
         running: Vec::new(),
         running_by_id: KeyMap::new(),
         shifts: KeyMap::new(),
     };
     // R37: availability places nobody, so the blocks that place someone are kept apart.
     for (i, b) in ctx.all_blocks.iter().enumerate() {
-        if !is_availability(&b.rec) {
+        if b.kind != BlockKind::Available {
             ctx.usual_blocks.push(i);
-            ctx.blocks_by_teacher
-                .entry(&b.rec.get("teacherId"), Vec::new)
-                .push(i);
+            ctx.blocks_by_teacher.entry(&b.teacher, Vec::new).push(i);
         }
     }
     check_usual_blocks(&mut ctx)?;
     check_teacher_links(&mut ctx);
-    let center = ctx.center.clone();
-    if let Some(refused) = check_times(
-        &center.get("openTime").or_else(s("00:00")),
-        &center.get("closeTime").or_else(s("24:00")),
-    ) {
+    if let Some(refused) = check_time_pair(&center.open, &center.close) {
         ctx.problem(vec![
             ("rule", s("R11")),
             ("kind", s(refused)),
@@ -147,86 +90,80 @@ pub fn prepare(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Ctx>
         ]);
     }
     room_usual_hours(&mut ctx)?;
-    apply_special_days(&mut ctx, &center.get("specialDays").or_else(list(vec![])))?;
+    apply_special_days(&mut ctx, center)?;
     // R43 after the special days, so a day they close changes nothing and flags nothing (D50).
     apply_day_changes(&mut ctx, day_changes);
-    prepare_program_days(&mut ctx, data, order)?;
+    prepare_program_days(&mut ctx, records, order)?;
     check_overrides(&mut ctx, overrides);
     Ok(ctx)
 }
 
 /// R27, R31: the special programs running on the date planned, ordered by start time, then name, then id.
-fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> Answer<()> {
-    for p in uniques(&mut ctx.problems, &data.get("programs"), "program")? {
-        let active = !matches!(p.get("active"), Value::Bool(false));
-        ctx.programs_by_id
-            .set(p.get("id"), p.with("active", Value::Bool(active)));
+fn prepare_program_days(
+    ctx: &mut Ctx,
+    records: &CenterRecords,
+    order: &dyn TextOrder,
+) -> Answer<()> {
+    let programs = records.programs.as_ref().map_err(Clone::clone)?;
+    for p in &programs.problems {
+        ctx.problems.push(p.clone());
     }
-    let days = sort_records(&data.get("programDays").or_else(list(vec![])))?;
-    for d in &days {
-        if d.get("date").same(&ctx.date) && d.get("repeatUntil").truthy() {
-            let until = d.get("repeatUntil");
-            if !is_date(&until) {
-                ctx.problem(vec![
-                    ("rule", s("R31")),
-                    ("kind", s("notADate")),
-                    ("recordKind", s("programDay")),
-                    ("recordId", d.get("id")),
-                ]);
-            } else if until.lt(&d.get("date")) {
-                ctx.problem(vec![
-                    ("rule", s("R31")),
-                    ("kind", s("untilBeforeFrom")),
-                    ("recordKind", s("programDay")),
-                    ("recordId", d.get("id")),
-                ]);
-            }
+    ctx.programs_by_id = programs.by_id.clone();
+    let days = &programs.days;
+    for d in days {
+        if let Some(kind) = d.when.until_refusal(&ctx.date) {
+            ctx.problem(vec![
+                ("rule", s("R31")),
+                ("kind", s(kind)),
+                ("recordKind", s("programDay")),
+                ("recordId", d.id.clone()),
+            ]);
         }
     }
     let mut running_ids = KeySet::new();
-    for d in &days {
-        if !special_day_occurs(d, &ctx.date)? {
+    for d in days {
+        if !d.when.occurs(&ctx.date)? {
             continue;
         }
-        let Some(program) = ctx.programs_by_id.get(&d.get("programId")).cloned() else {
+        let Some(program) = ctx.programs_by_id.get(&d.program_id).cloned() else {
             ctx.problem(vec![
                 ("rule", s("R31")),
                 ("kind", s("unknownProgram")),
                 ("recordKind", s("programDay")),
-                ("recordId", d.get("id")),
+                ("recordId", d.id.clone()),
             ]);
             continue;
         };
-        if !program.get("active").truthy() {
+        if !program.active {
             continue;
         }
-        let pid = program.get("id");
+        let pid = program.id.clone();
         if running_ids.has(&pid) {
             ctx.problem(vec![
                 ("rule", s("R31")),
                 ("kind", s("duplicate")),
                 ("recordKind", s("programDay")),
-                ("recordId", d.get("id")),
+                ("recordId", d.id.clone()),
                 ("programId", pid),
             ]);
             continue;
         }
-        let or = |a: Value, b: Value| if a.truthy() { a } else { b };
-        let start = or(d.get("start"), program.get("start"));
-        let end = or(d.get("end"), program.get("end"));
-        if let Some(refused) = check_times(&start, &end) {
-            let own = d.get("start").truthy() || d.get("end").truthy();
+        let or = |a: &Time, b: &Time| if a.given() { a.clone() } else { b.clone() };
+        let start = or(&d.start, &program.start);
+        let end = or(&d.end, &program.end);
+        if let Some(refused) = check_time_pair(&start, &end) {
+            let own = d.own_times();
             ctx.problem(vec![
                 ("rule", s("R31")),
                 ("kind", s(refused)),
                 ("recordKind", s(if own { "programDay" } else { "program" })),
-                ("recordId", if own { d.get("id") } else { pid.clone() }),
+                ("recordId", if own { d.id.clone() } else { pid.clone() }),
                 ("programId", pid),
             ]);
             continue;
         }
-        let (open, close) = (to_minutes(&start)?, to_minutes(&end)?);
-        let place = program_where(data, &program)?.get("text");
+        let (open, close) = (start.get()?, end.get()?);
+        let place = program_where(&records.data, &program.rec)?.get("text");
         ctx.room_hours.set(
             pid.clone(),
             Hours {
@@ -240,8 +177,8 @@ fn prepare_program_days(ctx: &mut Ctx, data: &Value, order: &dyn TextOrder) -> A
         running_ids.add(pid.clone());
         ctx.running.push(RunningProgram {
             id: pid,
-            program_day_id: d.get("id"),
-            name: program.get("name"),
+            program_day_id: d.id.clone(),
+            name: program.name.clone(),
             program,
             place,
             open,
@@ -316,11 +253,15 @@ pub(crate) fn count_value(c: Option<Option<f64>>) -> Value {
 /// on-shift blocks for one teacher on one day count once and are flagged.
 fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
     let mut today: KeyMap<Value> = KeyMap::new();
+    let cycle = ctx.center.cycle_weeks;
     for i in 0..ctx.all_blocks.len() {
-        let b = ctx.all_blocks[i].rec.clone();
-        let record_kind = ctx.all_blocks[i].record_kind();
-        if let Some(refused) = usual_block_refusal(&b)? {
-            let rule = if refused == "badRepeat" || !repeat_of(&b).is("weekly") {
+        let b = &ctx.all_blocks[i];
+        let record_kind = b.record_kind();
+        let id = b.id.clone();
+        let weekly = matches!(b.repeat, Repeat::Weekly);
+        let weeks_refused = b.weeks_refusal(cycle);
+        if let Some(refused) = b.refusal()? {
+            let rule = if refused == "badRepeat" || !weekly {
                 "R36"
             } else {
                 "R1"
@@ -329,47 +270,48 @@ fn check_usual_blocks(ctx: &mut Ctx) -> Answer<()> {
                 ("rule", s(rule)),
                 ("kind", s(refused)),
                 ("recordKind", s(record_kind)),
-                ("recordId", b.get("id")),
+                ("recordId", id),
             ]);
             ctx.all_blocks[i].never_applies = true;
-        } else if let Some(refused) =
-            crate::records::weeks_refusal(&b, crate::records::cycle_weeks(&ctx.center))
-        {
+        } else if let Some(refused) = weeks_refused {
             // R45: a week the cycle doesn't have.
             ctx.problem(vec![
                 ("rule", s("R45")),
                 ("kind", s(refused)),
                 ("recordKind", s(record_kind)),
-                ("recordId", b.get("id")),
+                ("recordId", id),
             ]);
             ctx.all_blocks[i].never_applies = true;
         }
-        if b.get("kind").is("room")
-            || is_availability(&b)
+        let b = &ctx.all_blocks[i];
+        if matches!(b.kind, BlockKind::Room | BlockKind::Available)
             || !ctx.block_applies(i)
-            || !ctx.teacher_active(&b.get("teacherId"))
+            || !ctx.teacher_active(&b.teacher)
         {
             continue;
         }
+        // R10's key is the fields' text, so a kind of 1 and one of "1" are alike, and a missing kind
+        // ("undefined") is not a null one ("null").
         let key = Value::from(format!(
             "{}|{}|{}|{}",
-            b.get("teacherId").to_text(),
-            b.get("kind").to_text(),
-            b.get("start").to_text(),
-            b.get("end").to_text()
+            b.teacher.to_text(),
+            b.kind_raw.to_text(),
+            b.start.raw.to_text(),
+            b.end.raw.to_text()
         ));
         if let Some(first) = today.get(&key).cloned() {
-            ctx.problem(vec![
+            let problem = vec![
                 ("rule", s("R10")),
                 ("kind", s("duplicate")),
-                ("teacherId", b.get("teacherId")),
+                ("teacherId", b.teacher.clone()),
                 ("recordKind", s(record_kind)),
-                ("recordIds", list(vec![first, b.get("id")])),
-                ("start", b.get("start")),
-                ("end", b.get("end")),
-            ]);
+                ("recordIds", list(vec![first, b.id.clone()])),
+                ("start", b.start.raw.clone()),
+                ("end", b.end.raw.clone()),
+            ];
+            ctx.problem(problem);
         } else {
-            today.set(key, b.get("id"));
+            today.set(key, b.id.clone());
         }
     }
     Ok(())
@@ -436,7 +378,10 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             continue;
         }
         let named: Vec<usize> = if usual {
-            let (from, to) = (rec.get("usualStart"), rec.get("usualEnd"));
+            let (from, to) = (
+                Time::read(rec.get_ref("usualStart")),
+                Time::read(rec.get_ref("usualEnd")),
+            );
             ctx.blocks_by_teacher
                 .get(&teacher_id)
                 .map(|bs| {
@@ -445,10 +390,9 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
                         .filter(|&b| {
                             let block = &ctx.all_blocks[b];
                             !block.day_change
-                                && block.rec.get("kind").same(&kind)
-                                && to_minutes(&block.rec.get("start")).ok()
-                                    == to_minutes(&from).ok()
-                                && to_minutes(&block.rec.get("end")).ok() == to_minutes(&to).ok()
+                                && block.kind_raw.same(&kind)
+                                && block.start.ok() == from.ok()
+                                && block.end.ok() == to.ok()
                                 && ctx.block_applies(b)
                         })
                         .collect()
@@ -465,19 +409,18 @@ fn apply_day_changes(ctx: &mut Ctx, changes: Vec<Value>) {
             ctx.all_blocks[b].off = true;
         }
         if timed {
-            ctx.all_blocks.push(UsualBlock {
-                rec: record(vec![
-                    ("id", id.clone()),
-                    ("teacherId", teacher_id.clone()),
-                    ("kind", kind.clone()),
-                    ("start", rec.get("start")),
-                    ("end", rec.get("end")),
-                ]),
-                never_applies: false,
-                meeting: false,
-                day_change: true,
-                off: false,
-            });
+            ctx.all_blocks.push(UsualBlock::new(
+                Block::for_the_day(
+                    id.clone(),
+                    teacher_id.clone(),
+                    kind.clone(),
+                    Value::Undefined,
+                    rec.get_ref("start"),
+                    rec.get_ref("end"),
+                ),
+                true,
+                false,
+            ));
             let i = ctx.all_blocks.len() - 1;
             ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
         }
@@ -512,23 +455,14 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
         .iter()
         .map(|&b| &ctx.all_blocks[b])
         .filter(|b| {
-            let kind = b.rec.get("kind");
             !b.day_change
                 && !b.meeting
                 && !b.never_applies
-                && (kind.is("room")
-                    || kind.is("onShift")
-                    || kind.is("break")
-                    || kind.is("planning"))
-                && repeats_onto(&b.rec, &ctx.date, ctx.weekday)
-                && crate::records::in_week(&b.rec, ctx.week)
+                && b.kind.working()
+                && b.repeats_onto(&ctx.date, ctx.weekday)
+                && b.in_week(ctx.week)
         })
-        .filter_map(|b| {
-            Some((
-                to_minutes(&b.rec.get("start")).ok()?,
-                to_minutes(&b.rec.get("end")).ok()?,
-            ))
-        })
+        .filter_map(|b| Some((b.start.ok()?, b.end.ok()?)))
         .collect();
     Some((
         spans.iter().map(|x| x.0).min()?,
@@ -540,15 +474,9 @@ fn usual_span(ctx: &Ctx, teacher_id: &Value) -> Option<(i32, i32)> {
 /// day (availability, meetings and one-day changes aren't one).
 pub fn has_usual_week(ctx: &Ctx, teacher_id: &Value) -> bool {
     ctx.blocks_by_teacher.get(teacher_id).is_some_and(|bs| {
-        bs.iter().map(|&b| &ctx.all_blocks[b]).any(|b| {
-            let kind = b.rec.get("kind");
-            !b.day_change
-                && !b.meeting
-                && (kind.is("room")
-                    || kind.is("onShift")
-                    || kind.is("break")
-                    || kind.is("planning"))
-        })
+        bs.iter()
+            .map(|&b| &ctx.all_blocks[b])
+            .any(|b| !b.day_change && !b.meeting && b.kind.working())
     })
 }
 
@@ -615,23 +543,25 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
             ("recordId", id.clone()),
         ]);
     };
-    if let Some(refused) = check_times(&rec.get("usualStart"), &rec.get("usualEnd"))
-        .or_else(|| check_times(&rec.get("start"), &rec.get("end")))
+    let time = |key: &str| Time::read(rec.get_ref(key));
+    let (usual_start, usual_end) = (time("usualStart"), time("usualEnd"));
+    let (start, end) = (time("start"), time("end"));
+    if let Some(refused) =
+        check_time_pair(&usual_start, &usual_end).or_else(|| check_time_pair(&start, &end))
     {
         flag(ctx, "R11", refused);
         return false;
     }
-    let minutes = |v: Value| to_minutes(&v).unwrap_or(0);
-    let (usual_start, usual_end) = (minutes(rec.get("usualStart")), minutes(rec.get("usualEnd")));
-    let (start, end) = (minutes(rec.get("start")), minutes(rec.get("end")));
-    let working = |k: &Value| k.is("room") || k.is("onShift") || k.is("break") || k.is("planning");
+    let minutes = |t: Time| t.ok().unwrap_or(0);
+    let (usual_start, usual_end) = (minutes(usual_start), minutes(usual_end));
+    let (start, end) = (minutes(start), minutes(end));
     let theirs: Vec<usize> = ctx
         .blocks_by_teacher
         .get(&teacher_id)
         .map(|bs| {
             bs.iter()
                 .copied()
-                .filter(|&b| ctx.block_applies(b) && working(&ctx.all_blocks[b].rec.get("kind")))
+                .filter(|&b| ctx.block_applies(b) && ctx.all_blocks[b].kind.working())
                 .collect()
         })
         .unwrap_or_default();
@@ -641,20 +571,20 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
     }
     let shift = start - usual_start;
     // The room or on-shift stretch that ends last runs on to a later end, even when a break ends the day.
-    let room_like = |k: &Value| k.is("room") || k.is("onShift");
+    let room_like = |k: BlockKind| matches!(k, BlockKind::Room | BlockKind::OnShift);
     let last_end = theirs
         .iter()
-        .map(|&b| &ctx.all_blocks[b].rec)
-        .filter(|r| room_like(&r.get("kind")))
-        .filter_map(|r| to_minutes(&r.get("end")).ok())
+        .map(|&b| &ctx.all_blocks[b])
+        .filter(|b| room_like(b.kind))
+        .filter_map(|b| b.end.ok())
         .max();
     for &b in &theirs {
-        let r = ctx.all_blocks[b].rec.clone();
-        let (Ok(from), Ok(to)) = (to_minutes(&r.get("start")), to_minutes(&r.get("end"))) else {
+        let block = &ctx.all_blocks[b];
+        let (Some(from), Some(to)) = (block.start.ok(), block.end.ok()) else {
             continue;
         };
-        let kind = r.get("kind");
-        let runs_on = room_like(&kind) && Some(to) == last_end;
+        let (kind, room) = (block.kind_raw.clone(), block.room.clone());
+        let runs_on = room_like(block.kind) && Some(to) == last_end;
         let (from, to) = (
             (from + shift).max(start),
             if runs_on { end } else { (to + shift).min(end) },
@@ -663,20 +593,18 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
         if from >= to {
             continue;
         }
-        ctx.all_blocks.push(UsualBlock {
-            rec: record(vec![
-                ("id", id.clone()),
-                ("teacherId", teacher_id.clone()),
-                ("kind", kind),
-                ("roomId", r.get("roomId")),
-                ("start", s(&to_time(from))),
-                ("end", s(&to_time(to))),
-            ]),
-            never_applies: false,
-            meeting: false,
-            day_change: true,
-            off: false,
-        });
+        ctx.all_blocks.push(UsualBlock::new(
+            Block::for_the_day(
+                id.clone(),
+                teacher_id.clone(),
+                kind,
+                room,
+                &s(&to_time(from)),
+                &s(&to_time(to)),
+            ),
+            true,
+            false,
+        ));
         let i = ctx.all_blocks.len() - 1;
         ctx.blocks_by_teacher.entry(&teacher_id, Vec::new).push(i);
     }
@@ -687,28 +615,10 @@ fn apply_new_hours(ctx: &mut Ctx, rec: &Value) -> bool {
 /// block does (R1, R36: every week on its weekday, or on chosen dates, within its effective dates). It is
 /// laid over their day ahead of everything else: in a meeting they are in no room and counted nowhere, so a
 /// room they would be in is judged without them (R7), and they aren't free to cover (R41).
-fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
+pub(super) fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
     Ok(sort_records(&data.get("meetings").or_else(list(vec![])))?
         .into_iter()
-        .map(|m| UsualBlock {
-            rec: record(vec![
-                ("id", m.get("id")),
-                ("teacherId", m.get("teacherId")),
-                ("kind", s("meeting")),
-                ("weekday", m.get("weekday")),
-                ("repeats", m.get("repeats")),
-                ("dates", m.get("dates")),
-                ("weeks", m.get("weeks")),
-                ("start", m.get("start")),
-                ("end", m.get("end")),
-                ("effectiveFrom", m.get("effectiveFrom")),
-                ("effectiveUntil", m.get("effectiveUntil")),
-            ]),
-            never_applies: false,
-            day_change: false,
-            off: false,
-            meeting: true,
-        })
+        .map(|m| UsualBlock::new(Block::meeting(&m), false, true))
         .collect())
 }
 
@@ -716,49 +626,40 @@ fn meeting_blocks(data: &Value) -> Answer<Vec<UsualBlock>> {
 fn check_teacher_links(ctx: &mut Ctx) {
     let mut found = Vec::new();
     for b in &ctx.all_blocks {
-        found.push((b.record_kind(), b.rec.clone()));
+        found.push((b.record_kind(), b.teacher.clone(), b.id.clone()));
     }
     for a in &ctx.absences {
-        found.push(("absence", a.clone()));
+        found.push(("absence", a.teacher_id.clone(), a.id.clone()));
     }
     for c in &ctx.covers {
-        found.push(("cover", c.rec.clone()));
+        found.push(("cover", c.teacher_id.clone(), c.id.clone()));
     }
-    for (kind, r) in found {
-        if !ctx.teachers_by_id.has(&r.get("teacherId")) {
+    for (kind, teacher, id) in found {
+        if !ctx.teachers_by_id.has(&teacher) {
             ctx.problem(vec![
                 ("rule", s("R12")),
                 ("kind", s("unknownTeacher")),
                 ("recordKind", s(kind)),
-                ("recordId", r.get("id")),
+                ("recordId", id),
             ]);
         }
     }
 }
 
 /// R24: a room's own usual hours: None when it has neither time; Err(kind) when they can't be used.
-fn own_hours(center: &Value, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
-    let (o, c) = (room.get("openTime"), room.get("closeTime"));
-    if !o.truthy() && !c.truthy() {
+pub(crate) fn own_hours(center: &Center, room: &Value) -> Option<Result<(i32, i32), &'static str>> {
+    let (o, c) = (
+        Time::read(room.get_ref("openTime")),
+        Time::read(room.get_ref("closeTime")),
+    );
+    if !o.given() && !c.given() {
         return None;
     }
-    let or = |a: Value, b: Value, d: &str| {
-        if a.truthy() {
-            a
-        } else if b.truthy() {
-            b
-        } else {
-            s(d)
-        }
-    };
-    let open = or(o, center.get("openTime"), "00:00");
-    let close = or(c, center.get("closeTime"), "24:00");
-    Some(match check_times(&open, &close) {
+    let open = if o.given() { &o } else { &center.room_open };
+    let close = if c.given() { &c } else { &center.room_close };
+    Some(match check_time_pair(open, close) {
         Some(refused) => Err(refused),
-        None => Ok((
-            to_minutes(&open).unwrap_or(0),
-            to_minutes(&close).unwrap_or(0),
-        )),
+        None => Ok((open.ok().unwrap_or(0), close.ok().unwrap_or(0))),
     })
 }
 
@@ -769,7 +670,7 @@ fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
         if !ctx.rooms[i].active {
             continue;
         }
-        let own = own_hours(&ctx.center, &ctx.rooms[i].rec);
+        let own = ctx.rooms[i].own_hours;
         let id = ctx.rooms[i].id.clone();
         if let Some(Err(refused)) = own {
             ctx.problem(vec![
@@ -791,63 +692,52 @@ fn room_usual_hours(ctx: &mut Ctx) -> Answer<()> {
     Ok(())
 }
 
-fn room_ids_of(d: &Value) -> Value {
-    d.get("roomIds").or_else(list(vec![]))
-}
-
 /// R2a: special days close the whole day, or open late or close early, for the center or chosen rooms; R24: they narrow each room's own hours.
-fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
-    let all = items(special_days)?.to_vec();
+fn apply_special_days(ctx: &mut Ctx, center: &Center) -> Answer<()> {
+    let all = center.special_days.as_ref().map_err(Clone::clone)?;
     // R23: a repeat-until that can't be used is shown on the special day's own date; it repeats nothing.
-    for d in &all {
-        if d.get("date").same(&ctx.date) && d.get("repeatUntil").truthy() {
-            let until = d.get("repeatUntil");
-            if !is_date(&until) {
-                ctx.problem(vec![
-                    ("rule", s("R23")),
-                    ("kind", s("notADate")),
-                    ("recordKind", s("specialDay")),
-                    ("recordId", d.get("id")),
-                ]);
-            } else if until.lt(&d.get("date")) {
-                ctx.problem(vec![
-                    ("rule", s("R23")),
-                    ("kind", s("untilBeforeFrom")),
-                    ("recordKind", s("specialDay")),
-                    ("recordId", d.get("id")),
-                ]);
-            }
+    for d in all {
+        if let Some(kind) = d.when.until_refusal(&ctx.date) {
+            ctx.problem(vec![
+                ("rule", s("R23")),
+                ("kind", s(kind)),
+                ("recordKind", s("specialDay")),
+                ("recordId", d.id.clone()),
+            ]);
         }
     }
-    let mut today = special_days_on(special_days, &ctx.date)?;
-    sort_by(&mut today, |a, b| by_key(&a.get("id"), &b.get("id")));
+    let mut today: Vec<&SpecialDay> = Vec::new();
+    for d in all {
+        if d.occurs(&ctx.date)? {
+            today.push(d);
+        }
+    }
+    sort_by(&mut today, |a, b| by_key(&a.id, &b.id));
     let mut usable = Vec::new();
     for d in today {
         // R47: a day that takes no new time off may change no hours.
-        let only_no_new = d.get("noNewTimeOff").truthy()
-            && !d.get("openTime").truthy()
-            && !d.get("closeTime").truthy();
-        let refused = if d.get("closed").truthy() || only_no_new {
+        let only_no_new = d.no_new_time_off && !d.open.given() && !d.close.given();
+        let refused = if d.closed || only_no_new {
             None
         } else {
-            special_times_refused(&d, ctx)?
+            special_times_refused(d, ctx)?
         };
         if let Some(r) = refused {
             ctx.problem(vec![
                 ("rule", s("R11")),
                 ("kind", s(r)),
                 ("recordKind", s("specialDay")),
-                ("recordId", d.get("id")),
+                ("recordId", d.id.clone()),
             ]);
         }
-        for room_id in items(&room_ids_of(&d))?.to_vec() {
-            if !ctx.room_active(&room_id) {
+        for room_id in d.rooms()? {
+            if !ctx.room_active(room_id) {
                 ctx.problem(vec![
                     ("rule", s("R12")),
                     ("kind", s("inactiveRoom")),
                     ("recordKind", s("specialDay")),
-                    ("recordId", d.get("id")),
-                    ("roomId", room_id),
+                    ("recordId", d.id.clone()),
+                    ("roomId", room_id.clone()),
                 ]);
             }
         }
@@ -858,49 +748,51 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
     // Special days each fine alone can together leave no hours: the day (or room) closes, and the
     // special day that emptied it is shown; one that emptied the center's own hours is said once.
     let mut emptied_day = KeySet::new();
-    let mut narrow_all =
-        |ctx: &mut Ctx, start: Hours, days: &[Value], room_id: Option<&Value>| -> Answer<Hours> {
-            let mut hours = start;
-            for d in days {
-                let mut next = hours;
-                if d.get("closed").truthy() {
+    let mut narrow_all = |ctx: &mut Ctx,
+                          start: Hours,
+                          days: &[&SpecialDay],
+                          room_id: Option<&Value>|
+     -> Answer<Hours> {
+        let mut hours = start;
+        for d in days {
+            let mut next = hours;
+            if d.closed {
+                next.closed = true;
+            } else {
+                if d.open.given() {
+                    next.open = hours.open.max(d.open.get()?);
+                }
+                if d.close.given() {
+                    next.close = hours.close.min(d.close.get()?);
+                }
+                if !next.closed && next.close <= next.open {
                     next.closed = true;
-                } else {
-                    let (o, c) = (d.get("openTime"), d.get("closeTime"));
-                    if o.truthy() {
-                        next.open = hours.open.max(to_minutes(&o)?);
+                    let for_room = room_id.filter(|r| r.truthy());
+                    if for_room.is_none() {
+                        emptied_day.add(d.id.clone());
                     }
-                    if c.truthy() {
-                        next.close = hours.close.min(to_minutes(&c)?);
-                    }
-                    if !next.closed && next.close <= next.open {
-                        next.closed = true;
-                        let for_room = room_id.filter(|r| r.truthy());
-                        if for_room.is_none() {
-                            emptied_day.add(d.get("id"));
+                    if for_room.is_none() || !emptied_day.has(&d.id) {
+                        let mut fields = vec![
+                            ("rule", s("R11")),
+                            ("kind", s("endNotAfterStart")),
+                            ("recordKind", s("specialDay")),
+                            ("recordId", d.id.clone()),
+                        ];
+                        if let Some(r) = for_room {
+                            fields.push(("roomId", r.clone()));
                         }
-                        if for_room.is_none() || !emptied_day.has(&d.get("id")) {
-                            let mut fields = vec![
-                                ("rule", s("R11")),
-                                ("kind", s("endNotAfterStart")),
-                                ("recordKind", s("specialDay")),
-                                ("recordId", d.get("id")),
-                            ];
-                            if let Some(r) = for_room {
-                                fields.push(("roomId", r.clone()));
-                            }
-                            ctx.problem(fields);
-                        }
+                        ctx.problem(fields);
                     }
                 }
-                hours = next;
             }
-            Ok(hours)
-        };
-    let mut whole_center = Vec::new();
-    for x in &usable {
-        if !room_ids_of(x).get("length").truthy() {
-            whole_center.push(x.clone());
+            hours = next;
+        }
+        Ok(hours)
+    };
+    let mut whole_center: Vec<&SpecialDay> = Vec::new();
+    for &x in &usable {
+        if x.rooms()?.is_empty() {
+            whole_center.push(x);
         }
     }
     let start = Hours {
@@ -926,9 +818,9 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
             usual_close: uc,
         };
         let mut days = whole_center.clone();
-        for x in &usable {
-            if crate::records::includes(&room_ids_of(x), &id)? {
-                days.push(x.clone());
+        for &x in &usable {
+            if x.rooms()?.iter().any(|r| r.same_zero(&id)) {
+                days.push(x);
             }
         }
         let hours = narrow_all(ctx, start, &days, Some(&id))?;
@@ -938,12 +830,8 @@ fn apply_special_days(ctx: &mut Ctx, special_days: &Value) -> Answer<()> {
 }
 
 /// R25: the usual hours a special day is judged against.
-fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
-    let named: Vec<Value> = items(&room_ids_of(d))?
-        .iter()
-        .filter(|id| ctx.room_active(id))
-        .cloned()
-        .collect();
+fn special_span(d: &SpecialDay, ctx: &Ctx) -> Answer<(i32, i32)> {
+    let named: Vec<&Value> = d.rooms()?.iter().filter(|id| ctx.room_active(id)).collect();
     if named.is_empty() {
         return Ok(ctx.span);
     }
@@ -954,25 +842,33 @@ fn special_span(d: &Value, ctx: &Ctx) -> Answer<(i32, i32)> {
     ))
 }
 
-fn special_times_refused(d: &Value, ctx: &Ctx) -> Answer<Option<&'static str>> {
-    let (o, c) = (d.get("openTime"), d.get("closeTime"));
-    let refused = if o.truthy() && c.truthy() {
-        check_times(&o, &c)
-    } else if !(o.truthy() || c.truthy()) {
+pub(crate) fn special_times_refused(d: &SpecialDay, ctx: &Ctx) -> Answer<Option<&'static str>> {
+    let (o, c) = (&d.open, &d.close);
+    let refused = if o.given() && c.given() {
+        check_time_pair(o, c)
+    } else if !(o.given() || c.given()) {
         Some("nothingToChange")
     } else {
-        check_times(&o.or_else(s("00:00")), &c.or_else(s("24:00")))
+        // The one given is read as it is; the other is midnight, or the day's end, when missing or null.
+        let or = |t: &Time, default: &str| {
+            if t.raw.is_nullish() {
+                Time::read(&s(default))
+            } else {
+                t.clone()
+            }
+        };
+        check_time_pair(&or(o, "00:00"), &or(c, "24:00"))
     };
     if refused.is_some() {
         return Ok(refused);
     }
     let span = special_span(d, ctx)?;
     // D51 narrows the day; it never widens it.
-    if (o.truthy() && to_minutes(&o)? < span.0) || (c.truthy() && to_minutes(&c)? > span.1) {
+    if (o.given() && o.get()? < span.0) || (c.given() && c.get()? > span.1) {
         return Ok(Some("widensHours"));
     }
-    let open = if o.truthy() { to_minutes(&o)? } else { span.0 };
-    let close = if c.truthy() { to_minutes(&c)? } else { span.1 };
+    let open = if o.given() { o.get()? } else { span.0 };
+    let close = if c.given() { c.get()? } else { span.1 };
     Ok(if close <= open {
         Some("endNotAfterStart")
     } else {
@@ -990,7 +886,7 @@ pub(crate) fn hours_value(open: i32, close: i32) -> Value {
 /// R25, R32: the day's hours: the center's after its special days, widened to every open room's own and every program running.
 pub(crate) fn day_hours(ctx: &Ctx) -> Value {
     let (mut open, mut close) = (ctx.open, ctx.close);
-    for room in &ctx.rooms {
+    for room in ctx.rooms.iter() {
         let h = ctx.hours_for(&room.id);
         if !room.active || h.closed {
             continue;
@@ -1011,4 +907,186 @@ pub(crate) fn program_span(ctx: &Ctx) -> Value {
         ctx.running.iter().map(|e| e.open).min().unwrap_or(0),
         ctx.running.iter().map(|e| e.close).max().unwrap_or(0),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json::{decode, parse};
+    use crate::order::PlainOrder;
+
+    fn val(json: &str) -> Value {
+        decode(&parse(json).unwrap())
+    }
+
+    /// R24: a room's own hours; what it leaves out falls back on the center's when that is set (truthy), else
+    /// on midnight or the day's end. The fall-back doesn't take the center's opening as `prepare` defaults it
+    /// (a missing or null one only), so a center whose opening is "" or 0 still gives its rooms midnight.
+    #[test]
+    fn a_rooms_own_hours_fall_back_on_what_the_center_sets() {
+        let hours = |center: &str, room: &str| {
+            let center = Center::read(&val(center));
+            own_hours(&center, &val(room))
+        };
+        assert_eq!(hours("{}", r#"{ "id": "r" }"#), None);
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "", "closeTime": null }"#),
+            None
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "09:00" }"#),
+            Some(Ok((540, 1440)))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "closeTime": "12:00" }"#),
+            Some(Ok((0, 720)))
+        );
+        let seven = r#"{ "openTime": "07:00", "closeTime": "18:00" }"#;
+        assert_eq!(
+            hours(seven, r#"{ "openTime": "09:00" }"#),
+            Some(Ok((540, 1080)))
+        );
+        assert_eq!(
+            hours(seven, r#"{ "closeTime": "12:00" }"#),
+            Some(Ok((420, 720)))
+        );
+        assert_eq!(
+            hours(seven, r#"{ "openTime": "08:00", "closeTime": "16:00" }"#),
+            Some(Ok((480, 960)))
+        );
+        for set in [r#""""#, "0", "false"] {
+            let center = format!(r#"{{ "openTime": {set}, "closeTime": {set} }}"#);
+            assert_eq!(
+                hours(&center, r#"{ "closeTime": "12:00" }"#),
+                Some(Ok((0, 720))),
+                "{set}"
+            );
+            assert_eq!(
+                hours(&center, r#"{ "openTime": "09:00" }"#),
+                Some(Ok((540, 1440))),
+                "{set}"
+            );
+        }
+        // A center time that is set but no time gives the room's missing hour no time.
+        assert_eq!(
+            hours(r#"{ "openTime": "0" }"#, r#"{ "closeTime": "12:00" }"#),
+            Some(Err("notATime"))
+        );
+        // The room's own times are checked as a pair.
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "x", "closeTime": "12:00" }"#),
+            Some(Err("notATime"))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "09:03" }"#),
+            Some(Err("notOnFiveMinutes"))
+        );
+        assert_eq!(
+            hours("{}", r#"{ "openTime": "12:00", "closeTime": "09:00" }"#),
+            Some(Err("endNotAfterStart"))
+        );
+    }
+
+    /// R11, R25, R47: why a special day's hours can't be used, if they can't: nothing to change, a time that
+    /// isn't one (the other, when missing or null, being midnight or the day's end), hours outside the usual
+    /// span (the center's, or the rooms named), a day that ends not after its start.
+    #[test]
+    fn a_special_days_hours_are_refused_for_their_reason() {
+        let data = val(
+            r#"{ "center": { "openTime": "07:00", "closeTime": "18:00" },
+                 "rooms": [{ "id": "r1", "openTime": "08:00", "closeTime": "16:00", "childCount": 0 },
+                           { "id": "r2", "active": false, "childCount": 0 }] }"#,
+        );
+        let ctx = prepare(&data, &"2026-01-05".into(), &PlainOrder).unwrap();
+        let refused = |fields: &str| {
+            let comma = if fields.is_empty() { "" } else { ", " };
+            let day = SpecialDay::read(&val(&format!(r#"{{ "id": "s"{comma}{fields} }}"#)));
+            special_times_refused(&day, &ctx).unwrap()
+        };
+        assert_eq!(refused(""), Some("nothingToChange"));
+        assert_eq!(
+            refused(r#""openTime": null, "closeTime": """#),
+            Some("nothingToChange")
+        );
+        // The usual span is the center's 07:00 to 18:00: the edges are allowed, past them widens.
+        assert_eq!(refused(r#""openTime": "07:00""#), None);
+        assert_eq!(refused(r#""openTime": "06:55""#), Some("widensHours"));
+        assert_eq!(refused(r#""closeTime": "18:00""#), None);
+        assert_eq!(refused(r#""closeTime": "18:05""#), Some("widensHours"));
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "17:00""#),
+            None
+        );
+        assert_eq!(
+            refused(r#""openTime": "06:00", "closeTime": "17:00""#),
+            Some("widensHours")
+        );
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "19:00""#),
+            Some("widensHours")
+        );
+        // Starting or ending where the day does (or after) leaves no day.
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "09:00""#),
+            Some("endNotAfterStart")
+        );
+        assert_eq!(
+            refused(r#""openTime": "10:00", "closeTime": "09:00""#),
+            Some("endNotAfterStart")
+        );
+        assert_eq!(refused(r#""openTime": "18:00""#), Some("endNotAfterStart"));
+        assert_eq!(refused(r#""closeTime": "07:00""#), Some("endNotAfterStart"));
+        // Times that are none, alone or as the other of a pair.
+        assert_eq!(refused(r#""openTime": "09:03""#), Some("notOnFiveMinutes"));
+        assert_eq!(refused(r#""openTime": "x""#), Some("notATime"));
+        assert_eq!(
+            refused(r#""openTime": "09:00", "closeTime": "x""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": 0, "closeTime": "12:00""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": "", "closeTime": "12:00""#),
+            Some("notATime")
+        );
+        assert_eq!(
+            refused(r#""openTime": "12:00", "closeTime": """#),
+            Some("notATime")
+        );
+        assert_eq!(refused(r#""openTime": null, "closeTime": "12:00""#), None);
+        assert_eq!(refused(r#""openTime": "12:00", "closeTime": null"#), None);
+        assert_eq!(
+            refused(r#""openTime": "12:00", "closeTime": "09:03""#),
+            Some("notOnFiveMinutes")
+        );
+        // A day for a room is judged against that room's own usual hours (08:00 to 16:00); one for a room
+        // that isn't active, or none named, against the center's.
+        assert_eq!(refused(r#""roomIds": ["r1"], "openTime": "08:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r1"], "openTime": "07:55""#),
+            Some("widensHours")
+        );
+        assert_eq!(refused(r#""roomIds": ["r1"], "closeTime": "16:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r1"], "closeTime": "16:05""#),
+            Some("widensHours")
+        );
+        assert_eq!(refused(r#""roomIds": ["r2"], "openTime": "07:00""#), None);
+        assert_eq!(
+            refused(r#""roomIds": ["r2"], "openTime": "06:55""#),
+            Some("widensHours")
+        );
+        assert_eq!(
+            refused(r#""roomIds": [], "closeTime": "18:05""#),
+            Some("widensHours")
+        );
+        // The rooms are a list, or the question is a TypeError.
+        let day = SpecialDay::read(&val(r#"{ "id": "s", "roomIds": 5, "openTime": "09:00" }"#));
+        assert_eq!(
+            special_times_refused(&day, &ctx).map_err(|e| e.name),
+            Err("TypeError")
+        );
+    }
 }

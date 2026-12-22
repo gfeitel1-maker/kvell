@@ -23,11 +23,13 @@ mod file;
 mod form;
 mod history;
 mod kept;
+mod numbers;
 mod place;
 mod send;
 mod stand_in_undo;
 pub mod time;
 mod undo;
+mod validation;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
@@ -88,6 +90,7 @@ pub struct DoorMark {
     history: usize,
     time: f64,
     n: f64,
+    id_last: f64,
     me: Value,
     users: Object,
     overseers: Vec<Value>,
@@ -103,6 +106,8 @@ pub struct Door<H: Host> {
     learn_removed: bool,
     time: f64,
     n: f64,
+    /// The center's last ID number (DATA-64), kept with the state, apart from the location records.
+    id_last: f64,
     me: Value,
     users: Object,
     overseers: Vec<Value>,
@@ -113,6 +118,8 @@ pub struct Door<H: Host> {
     here: Value,
     /// The first field the change under way gives a value its field doesn't hold (DATA-47).
     field_fault: Option<String>,
+    /// The highest ID number the change under way has made (DATA-64), kept as the center's last when it ends.
+    made_last: f64,
     /// The records as the JavaScript last read them, for `records_since`.
     given: Option<Lists>,
 }
@@ -161,6 +168,7 @@ impl<H: Host> Door<H> {
             // Whole seconds, as Salesforce keeps its times, whatever `start` is given (as memoryDoor).
             time: (saved.get("time").or_else(start).to_number() / 1000.0).floor() * 1000.0,
             n: saved.get("n").or_else(number(0.0)).to_number(),
+            id_last: crate::numbers::last_of(&saved.get("idLast")),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
             left: list_of(options.get("left"), Vec::new())?,
             me,
@@ -169,6 +177,7 @@ impl<H: Host> Door<H> {
             actor: Value::Null,
             here: Value::Null,
             field_fault: None,
+            made_last: 0.0,
             given: None,
         };
         // A reader holding the state the door was opened with holds what `state()` would give, when that
@@ -192,6 +201,8 @@ impl<H: Host> Door<H> {
             door.kept.chosen.track();
             door.kept.removed.track();
         }
+        // DATA-66: teachers with no ID number are numbered as the door opens what it kept.
+        door.number_waiting();
         // What a reader holding the records the door was opened with holds (`records_since`).
         door.given = Some(door.kept.records.given(records));
         door.add_history(&list(history));
@@ -275,6 +286,7 @@ impl<H: Host> Door<H> {
                 record(vec![
                     ("time", number(self.time)),
                     ("n", number(self.n)),
+                    ("idLast", number(self.id_last)),
                     ("touched", t),
                     ("chosen", c),
                     ("removed", r),
@@ -284,7 +296,8 @@ impl<H: Host> Door<H> {
         }
     }
 
-    /// The history from entry `from` on (it only grows), or none when there are fewer entries than that.
+    /// The history from entry `from` on (it only grows, but for a location's entries going with it,
+    /// ACCESS-48), or none when there are fewer entries than that.
     pub fn history_from(&self, from: usize) -> Option<Value> {
         self.history.from(from)
     }
@@ -298,6 +311,7 @@ impl<H: Host> Door<H> {
             history: self.history.len(),
             time: self.time,
             n: self.n,
+            id_last: self.id_last,
             me: self.me.clone(),
             users: self.users.clone(),
             overseers: self.overseers.clone(),
@@ -313,6 +327,7 @@ impl<H: Host> Door<H> {
         self.history.truncate(mark.history);
         self.time = mark.time;
         self.n = mark.n;
+        self.id_last = mark.id_last;
         self.me = mark.me;
         self.users = mark.users;
         self.overseers = mark.overseers;
@@ -332,6 +347,7 @@ impl<H: Host> Door<H> {
             ("touched", self.kept.touched.pairs()),
             ("chosen", self.kept.chosen.keys()),
             ("removed", self.kept.removed.pairs()),
+            ("idLast", number(self.id_last)),
         ])
     }
 

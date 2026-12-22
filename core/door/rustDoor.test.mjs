@@ -55,9 +55,21 @@ function removeGone(records, gone) {
 
 /** One case played, as scripts/memoryDoor.test.js plays it: what didn't hold. */
 function play(c) {
-    const records = c.also ? twoLocations() : clone(table.records);
+    const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
+    // `set`: fields of the table's records changed before the case (null takes the field away): list, then id.
+    for (const [list, byId] of Object.entries(c.set ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const r = records[list].find((x) => x.Id === id);
+            for (const [field, value] of Object.entries(fields)) {
+                if (value === null) delete r[field];
+                else r[field] = value;
+            }
+        }
+    }
     const removed = removeGone(records, c.gone ?? []);
-    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, ...(removed.length ? { saved: { removed } } : {}) });
+    // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
+    const idLast = c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last);
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
     const startSeen = door.now();
     const made = [];
     const refs = {};
@@ -66,30 +78,45 @@ function play(c) {
         if (!(v.slice(6) in refs)) throw new Error(`no earlier change made ${v}`);
         return refs[v.slice(6)];
     });
+    // '$last', '$first', '$<n>': the history entry an earlier change made.
+    const entry = (n) => (n === '$last' ? made.at(-1) : n === '$first' ? made[0] : made[Number(n.slice(1)) - 1]);
+    // An Undo, a Send (as KvellController.sendMessages) or a change with when its records were read.
+    const send = (change, seen, by) => {
+        if (change.send) return door.send(change.send, change.label, { by });
+        if (change.undo) return door.apply({ ...change, undo: entry(change.undo) }, { by });
+        return door.apply({ seen, ...change }, { by });
+    };
     for (const e of c.earlier ?? []) {
-        const answer = door.apply({ seen: door.now(), ...resolve(e.change) }, { by: e.by });
+        const answer = send(resolve(e.change), door.now(), e.by);
         if (answer.ok !== true) return [`an earlier change was answered ${JSON.stringify(answer)}`];
         made.push(answer.entryId);
         Object.assign(refs, answer.ids);
     }
-    let change = resolve(c.change);
-    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : change.undo === '$first' ? made[0] : made[Number(change.undo.slice(1)) - 1] };
-    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
-    const answer = door.apply(change);
+    // 'same': the second the last earlier change was saved in.
+    const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
+    const answer = send(resolve(c.change), seen, 'u1');
+    Object.assign(refs, answer.ids ?? {}); // what this change made too, for the fields it is checked by
+    // What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`).
+    const want = { ...c, ...(c.keepers?.rust ?? {}) };
     const wrong = [];
-    if (!matches(answer, c.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
+    if (!matches(answer, want.answer)) wrong.push(`answered ${JSON.stringify(answer)}`);
     const all = door.records;
-    for (const [list, count] of Object.entries(c.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
-    for (const [list, byId] of Object.entries(c.fields ?? {})) {
-        for (const [id, fields] of Object.entries(byId)) {
+    if ('last' in want && door.state().idLast !== want.last) wrong.push(`the center's last is ${door.state().idLast}`);
+    for (const [list, count] of Object.entries(want.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
+    for (const [list, byId] of Object.entries(want.fields ?? {})) {
+        for (const [named, fields] of Object.entries(byId)) {
+            const id = named.startsWith('$made.') ? refs[named.slice(6)] : named; // a record an earlier change or this one made
             const rows = all[list] ?? [];
             const fine = id === '$only' ? rows.length === 1 && matches(rows[0], fields) : matches(rows.find((r) => r.Id === id), fields);
             if (!fine) wrong.push(`${list} ${id} isn't ${JSON.stringify(fields)}`);
         }
     }
+    if (want.history && !matches(door.history, want.history.map((e) => ('undoes' in e && e.undoes !== null ? { ...e, undoes: entry(e.undoes) } : e)))) {
+        wrong.push(`the history is ${JSON.stringify(door.history)}`);
+    }
     if (c.madeAt && (door.history.at(-1)?.location !== c.madeAt || all.ageGroups.at(-1)?.Center__c !== c.madeAt)) wrong.push(`not made at ${c.madeAt}`);
     // A refusal leaves no history entry (HIST-6).
-    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).length) wrong.push('a refusal left a history entry');
+    if (!answer.ok && door.history.filter((e) => !e.undoes).length !== (c.earlier ?? []).filter((e) => !e.change.undo).length) wrong.push('a refusal left a history entry');
     return wrong;
 }
 
@@ -310,7 +337,7 @@ test('CLOUD-7 a door opened with more history than goes in at once holds all of 
     const mem = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
     const note = 'x'.repeat(2000);
     for (let n = 0; n < 400; n++) mem.apply({ seen: mem.now(), label: `Change ${n} ${note}`, steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: n % 12 } }] });
-    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }] });
+    mem.apply({ seen: mem.now(), steps: [{ op: 'delete', o: 'Kvell_Age_Group__c', id: 'g2' }] }); // a room is never removed (ACCESS-3)
     assert.ok(JSON.stringify(mem.history).length > 3 * 256 * 1024); // several parts
     const { removed, ...state } = mem.state();
     for (const saved of [{ ...state, removed, history: mem.history }, { ...state, history: mem.history }]) {
@@ -340,8 +367,8 @@ test('CLOUD-7 records and state read as only what changed since are what reading
     const steps = [
         [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 5 } }],
         [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: 't1', Date__c: '2026-12-08' } }],
-        [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2' }],
-        [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 1 } }], // refused: removed
+        [{ op: 'delete', o: 'Kvell_Age_Group__c', id: 'g2' }], // an age group: a room is never removed (ACCESS-3)
+        [{ op: 'update', o: 'Kvell_Age_Group__c', id: 'g2', fields: { Children_Per_Teacher__c: 5 } }], // refused: removed
         [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Kim Sample', Role__c: 'Float' } }]
     ];
     for (const [i, s] of steps.entries()) {

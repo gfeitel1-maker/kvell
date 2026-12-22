@@ -56,8 +56,10 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 
 ## Email and the time-off form
 
-Email isn't built yet: no email goes out (an email message is marked failed, saying to copy it and
-send it another way, CLOUD-5), and forwarded requests don't come in.
+Email isn't built yet: no email goes out. The screens offer Email greyed, "not available now", and every
+message goes by Copy (`cloudflare/part.js`, MSG-800 to MSG-802); one kept by Email from before is shown as
+Copy, and one sent by Email anyway is marked failed, saying to copy it (CLOUD-5). Forwarded requests don't
+come in: Setup shows Kvell's email address greyed, "not available now", and Time off shows no address (MSG-803).
 
 The teacher's time-off form is built (CLOUD-550, FORM): `/form/<a location's key>` is a page holding
 only the form, and `/form/<a location's key>/send` its one call; both answer without a sign-in once the
@@ -77,7 +79,7 @@ undo it (set it aside instead). Its day and the daily limits are counted on the 
 ## Backups, and leaving
 
 Cloudflare's docs say a Durable Object's SQLite can be put back to any moment in the last 30 days;
-whether the free plan includes that is not known yet. Setup's "Back up or move" saves and opens a
+whether the free plan includes that is not known yet. Setup's History, "Back up or move", saves and opens a
 Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and how a center leaves.
 
 ## What doesn't work here

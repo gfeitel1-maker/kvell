@@ -45,8 +45,8 @@ describe('LEAVE-500 hours for payroll on Time off', () => {
         const list = inHours(el, 'select[data-field="period"]');
         expect([...list.options].map((o) => o.textContent).slice(0, 3)).toEqual(['Dec 7 to 13, 2026', 'Dec 14 to 20, 2026 (so far)', 'Nov 30 to Dec 6, 2026']);
         expect(list.value).toBe(MONDAY);
-        expect(allInHours(el, '[data-table="totals"] thead th').map(text)).toEqual(['Teacher', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days']);
-        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '30 h', '2 h', '7 h 30 min', '0', '0', '4']);
+        expect(allInHours(el, '[data-table="totals"] thead th').map(text)).toEqual(['Teacher', 'ID number', 'Worked', 'Break', 'Time out: Sick', 'Beyond usual', 'As needed', 'Days']);
+        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '', '30 h', '2 h', '7 h 30 min', '0', '0', '4']);
         inHours(el, '[data-action="open"]').click();
         await flush();
         expect(text(inHours(el, '[data-heading="days"]'))).toBe("Ana Example's days");
@@ -55,7 +55,7 @@ describe('LEAVE-500 hours for payroll on Time off', () => {
         list.value = '2026-11-30';
         list.dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '37 h 30 min', '2 h 30 min', '0', '0', '5']);
+        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '', '37 h 30 min', '2 h 30 min', '0', '0', '5']);
     });
 
     test('LEAVE-500 the pay period under way runs to today only, and says so', async () => {
@@ -66,7 +66,7 @@ describe('LEAVE-500 hours for payroll on Time off', () => {
         list.dispatchEvent(new CustomEvent('change'));
         await flush();
         expect(text(inHours(el, '[data-note="what"]'))).toMatch(/^This pay period is under way: its hours run to today, Wed, Dec 16, as planned\./);
-        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '22 h 30 min', '1 h 30 min', '0', '0', '3']);
+        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)).toEqual(['Ana Example', '', '22 h 30 min', '1 h 30 min', '0', '0', '3']);
     });
 
     test('LEAVE-500 SETUP-500 turned off elsewhere while open: the tab goes and the requests show', async () => {
@@ -82,8 +82,8 @@ describe('LEAVE-500 hours for payroll on Time off', () => {
     test('LEAVE-500 SETUP-500 breaks added to the totals: the worked column says so', async () => {
         const el = render(center({ breaksInTotals: true }), FRIDAY);
         await click(el, '[data-tab="hours"]');
-        expect(allInHours(el, '[data-table="totals"] thead th').map(text)[1]).toBe('Worked, breaks added');
-        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)[1]).toBe('32 h');
+        expect(allInHours(el, '[data-table="totals"] thead th').map(text)[2]).toBe('Worked, breaks added');
+        expect(allInHours(el, '[data-table="totals"] tbody th, [data-table="totals"] tbody td').map(text)[2]).toBe('32 h');
     });
 
     test('LEAVE-500 dates not held are asked for, once, and the hours wait for them', async () => {

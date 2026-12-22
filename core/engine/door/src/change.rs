@@ -1,6 +1,7 @@
 //! A change through the door, as KvellDoor.apply answers it and memoryDoor runs it: its steps all or
 //! nothing (HIST-2), never over a record saved since it was read (HIST-3), kept in the history (HIST-1).
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use kvell_rules::Value;
@@ -17,6 +18,11 @@ const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved
 pub(crate) const NOTHING: &str = "Nothing was saved.";
 pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
 pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
+/// ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
+const NOT_REMOVED: &str = "Teachers and rooms can't be removed. Make them inactive instead.";
+/// ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48
+/// says).
+const NEVER_REMOVED: [&str; 2] = ["Kvell_Teacher__c", "Kvell_Room__c"];
 /// Records read with who made them and when.
 const CREATED: [&str; 2] = ["Kvell_Request__c", "Kvell_Override__c"];
 
@@ -115,8 +121,10 @@ impl<H: Host> Door<H> {
     ) -> Result<Value, String> {
         let kept = self.kept.mark();
         let entries = self.history.len();
+        let last = self.id_last; // the center's last ID number, put back too
         let out = work(self);
         if out.is_err() {
+            self.id_last = last;
             self.kept.back(kept);
             self.history.truncate(entries);
         } else {
@@ -137,6 +145,7 @@ impl<H: Host> Door<H> {
         }
         self.here = Value::Null;
         self.field_fault = None;
+        self.made_last = 0.0;
         if steps[0].is_nullish() {
             return Err(Stop::Fault(TYPE_ERROR.into()));
         }
@@ -200,6 +209,7 @@ impl<H: Host> Door<H> {
         }
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
+        self.keep_last(); // DATA-64: the last ID number made, kept as the center's last
         self.field_refused()?; // DATA-47, once nothing else refuses the change
         let entry_id = self.log(
             label,
@@ -315,6 +325,7 @@ impl<H: Host> Door<H> {
     /// A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it).
     pub(crate) fn insert(&mut self, o: &str, list: &str, fields: &Object) -> Step<Value> {
         self.not_at_removed(fields)?;
+        meets_salesforce(o, fields)?;
         let mut r = fields.clone();
         self.n += 1.0;
         let id = text(&format!("new-{}", number(self.n).to_text()));
@@ -350,12 +361,17 @@ impl<H: Host> Door<H> {
 
     pub(crate) fn write(&mut self, list: &str, id: &Value, fields: &Object) -> Step<()> {
         self.not_at_removed(fields)?;
+        let object = crate::kept::LISTS
+            .iter()
+            .find(|(_, l)| *l == list)
+            .map_or("", |(o, _)| *o);
         let rows = self.kept.records.get_mut(list);
         if let Some(r) = rows.iter_mut().find(|r| r.get("Id").same(id)) {
             let mut o = r.as_object().cloned().unwrap_or_default();
             for (k, v) in fields.entries() {
                 o.set(k, v.clone());
             }
+            meets_salesforce(object, &o)?;
             *r = obj(o);
         }
         self.stamp(id.clone());
@@ -392,9 +408,28 @@ impl<H: Host> Door<H> {
         if o == "Kvell_Center__c" {
             fields.set("Only_People_Chosen__c", Value::Bool(centers > 0));
             fields.set("OwnerId", self.actor.clone());
+            self.file_last(&step.get("idLast"))?; // FILE-21: the file's last number
         }
         if self.owns_field(list) {
             fields.set("Center__c", self.here.clone());
+        }
+        if o == "Kvell_Teacher__c" {
+            // DATA-64, DATA-65: none given is the next number; one given is checked and kept without its outer spaces.
+            let given = crate::numbers::number_text(
+                &fields
+                    .get(crate::numbers::NUMBER)
+                    .cloned()
+                    .unwrap_or(Value::Undefined),
+            );
+            if !given.is_empty() {
+                self.not_held(&given, &Value::Undefined)?;
+            }
+            let kept = if given.is_empty() {
+                self.next_number(&HashSet::new())?
+            } else {
+                given
+            };
+            fields.set(crate::numbers::NUMBER, text(&kept));
         }
         // The first of several: what was there before belonged to the only one there was.
         if o == "Kvell_Center__c" && centers == 1 {
@@ -457,7 +492,11 @@ impl<H: Host> Door<H> {
             self.not_who_opens(o, &field, NOTHING)?;
             before.set(&field, current.get(&field).or_else(Value::Null));
             let value = Self::resolve(&value, made)?;
-            after.set(&field, self.checked(o, &field, &value));
+            let mut value = self.checked(o, &field, &value);
+            if o == "Kvell_Teacher__c" && field == crate::numbers::NUMBER {
+                value = self.number_set(&value, &id, &current.get(&field))?;
+            }
+            after.set(&field, value);
         }
         self.write(list, &id, &after)?;
         Ok(entry(o, id, "update", label, obj(before), obj(after)))
@@ -479,6 +518,10 @@ impl<H: Host> Door<H> {
         let label = or(step.get("name"), o);
         let current = self.held(list, &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
+        // ACCESS-3 (D232): made inactive instead, as Salesforce's permission set refuses it.
+        if NEVER_REMOVED.contains(&o) {
+            return refused(NOT_REMOVED);
+        }
         let mut out = Vec::new();
         match o {
             "Kvell_Program__c" => out.extend(self.program_removed(&id, &label)?),
@@ -641,6 +684,15 @@ impl<H: Host> Door<H> {
             ("from", from.or_else(Value::Null)),
         ]));
         id
+    }
+}
+
+/// DATA-62 (D234): a record as it would be saved, refused in the words of the first of Salesforce's rules
+/// it breaks.
+fn meets_salesforce(o: &str, r: &Object) -> Step<()> {
+    match crate::validation::refuses(o, r) {
+        Some(why) => refused(why),
+        None => Ok(()),
     }
 }
 

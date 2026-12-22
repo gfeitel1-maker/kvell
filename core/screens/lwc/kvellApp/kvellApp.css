@@ -179,7 +179,7 @@
     background: none;
     font: inherit;
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
     white-space: nowrap;
     cursor: pointer;
@@ -194,7 +194,7 @@
 .date-shown {
     padding: var(--kv-space-1) var(--kv-space-2);
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     white-space: nowrap;
 }
 
@@ -245,7 +245,7 @@
 .title {
     margin: 0;
     font-size: var(--kv-text-lg);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* With several locations, the one shown, and the way to another (SHOW-136). */
@@ -283,7 +283,7 @@
     position: absolute;
     top: calc(100% + var(--kv-space-1));
     left: 0;
-    z-index: 2;
+    z-index: var(--kv-layer-popover);
     box-sizing: border-box;
     min-width: 100%;
     width: max-content;
@@ -369,7 +369,7 @@
     margin: var(--kv-space-3) 0 0;
     padding: var(--kv-space-3) var(--kv-space-4);
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* D200: what the board says after a cover, and its ways on (To send, the next room under), in the saved line after Undo (U12). */
@@ -504,7 +504,7 @@
     .side_open {
         position: fixed;
         inset: 0;
-        z-index: 100;
+        z-index: var(--kv-layer-drawer);
         display: grid;
         align-content: start;
         gap: var(--kv-space-3);
@@ -625,7 +625,7 @@
         padding-bottom: var(--kv-space-2);
         border-bottom: 1px solid var(--kv-ink);
         font-size: var(--kv-text-lg);
-        font-weight: 600;
+        font-weight: var(--kv-weight-strong);
         color: var(--kv-ink);
         break-after: avoid;
     }

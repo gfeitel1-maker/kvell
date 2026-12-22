@@ -3,19 +3,33 @@
 //! why it is closed (R34), and where a program or a cover is (R27, R29). What an age group's ratio may
 //! be (R6, R12, R28) is early childhood's own (early_childhood.rs).
 
-use crate::dates::{add_days, is_date, weekday_of, whole_between, whole_number};
+use crate::dates::{Time, add_days, is_date, weekday_of, whole_between, whole_number};
 use crate::sort::{sort_as_text, sort_values};
 use crate::value::{KeySet, Value, compare_text, list, record, text, trim};
 use crate::{Answer, Thrown};
 
+/// R5 (D153): what whether a teacher is active is read from, once: whether they are on the list at all (a
+/// record that is something, and not marked `active: false`; a missing "active" means active), and the day
+/// they stop being active when `inactiveFrom` is a date. The date asked decides the rest (`still_active`).
+pub(crate) fn activity(teacher: &Value) -> (bool, Option<Value>) {
+    let on_list = teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false));
+    let from = teacher.get("inactiveFrom");
+    (on_list, is_date(&from).then_some(from))
+}
+
+/// R5 (D153): a teacher read by `activity` is active on a date unless inactive from a day on or before it.
+pub(crate) fn still_active(on_list: bool, inactive_from: &Option<Value>, date: &Value) -> bool {
+    on_list
+        && !inactive_from
+            .as_ref()
+            .is_some_and(|from| date.is_string() && from.le(date))
+}
+
 /// R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
 /// before it. A missing "active" means active.
 pub fn active_on(teacher: &Value, date: &Value) -> bool {
-    if !teacher.truthy() || matches!(teacher.get("active"), Value::Bool(false)) {
-        return false;
-    }
-    let from = teacher.get("inactiveFrom");
-    !(is_date(&from) && date.is_string() && from.le(date))
+    let (on_list, inactive_from) = activity(teacher);
+    still_active(on_list, &inactive_from, date)
 }
 
 /// R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`; the same
@@ -49,22 +63,12 @@ pub fn teachers_as_of(data: &Value, today: &Value) -> Answer<Value> {
 
 /// R36: a block's repeat: 'weekly' when it says none.
 pub fn repeat_of(block: &Value) -> Value {
-    let r = block.get("repeats");
-    if r.is_nullish() || r.is("") {
-        text("weekly")
-    } else {
-        r
-    }
+    Repeat::read(block).value()
 }
 
 /// R36 (D163): how many weeks a retired every-few-weeks repeat asked for (2, 3 or 4), else none.
 pub fn every_few_weeks(block: &Value) -> Value {
-    match repeat_of(block).to_text().as_str() {
-        "every2" => Value::Number(2.0),
-        "every3" => Value::Number(3.0),
-        "every4" => Value::Number(4.0),
-        _ => Value::Null,
-    }
+    Block::read(block).every_few_weeks()
 }
 
 /// R45 (D197): the weeks a center's usual schedules repeat over: its `cycleWeeks`, a whole number from 1
@@ -156,33 +160,6 @@ pub fn weeks_of(block: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// R45: whether a block in certain weeks is in a date's week of the cycle. Every week when it names
-/// none, when the center repeats every week, or when the block is on chosen dates.
-pub fn in_week(block: &Value, week: Option<i32>) -> bool {
-    let Some(week) = week else { return true };
-    if repeat_of(block).is("dates") {
-        return true;
-    }
-    let weeks = weeks_of(block);
-    weeks.is_empty()
-        || weeks
-            .iter()
-            .any(|w| whole_number(w).same(&Value::Number(f64::from(week))))
-}
-
-/// R45: why a block's weeks can't be used, when the center's cycle is longer than a week: a week that
-/// isn't a whole number from 1 to the cycle's length.
-pub fn weeks_refusal(block: &Value, weeks: i32) -> Option<&'static str> {
-    if weeks <= 1 || repeat_of(block).is("dates") {
-        return None;
-    }
-    let bad = weeks_of(block).iter().any(|w| match whole_number(w) {
-        Value::Number(n) => !(1.0..=f64::from(weeks)).contains(&n),
-        _ => true,
-    });
-    bad.then_some("badWeeks")
-}
-
 /// R36: a list of dates however it arrives: a list, or one text with the dates separated by commas,
 /// semicolons, spaces or line breaks. An entry that isn't a date is kept, so the rules flag it.
 pub fn split_dates(value: &Value) -> Vec<Value> {
@@ -199,150 +176,380 @@ pub fn split_dates(value: &Value) -> Vec<Value> {
 
 /// R36: a block's chosen dates as a list.
 pub fn dates_of(block: &Value) -> Vec<Value> {
-    split_dates(&block.get("dates"))
+    split_dates(block.get_ref("dates"))
 }
 
-/// R1, R36: why a usual block can never apply, as a problem kind, or None when it can.
-pub fn usual_block_refusal(block: &Value) -> Answer<Option<&'static str>> {
-    let repeat = repeat_of(block);
-    if !(repeat.is("weekly") || repeat.is("dates")) {
-        return Ok(Some("badRepeat"));
+/// R1, R37: what a usual block is, by its `kind` read as exact text; anything else (missing, "Room", 3,
+/// "meeting") is `Other`, which places its teacher on shift (R1). The kind as it came stays beside it
+/// (`Block::kind_raw`) for R10's key, which reads its text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockKind {
+    Room,
+    Break,
+    Planning,
+    OnShift,
+    Available,
+    Other,
+}
+
+impl BlockKind {
+    pub fn of(kind: &Value) -> BlockKind {
+        match kind.as_str() {
+            Some("room") => BlockKind::Room,
+            Some("break") => BlockKind::Break,
+            Some("planning") => BlockKind::Planning,
+            Some("onShift") => BlockKind::OnShift,
+            Some("available") => BlockKind::Available,
+            _ => BlockKind::Other,
+        }
     }
-    if block.is_nullish() {
-        return Err(Thrown::type_error("a usual block that is missing"));
+
+    /// Room, on-shift, break or planning: the kinds a teacher's usual hours are made of (R46, R60).
+    pub fn working(self) -> bool {
+        matches!(
+            self,
+            BlockKind::Room | BlockKind::OnShift | BlockKind::Break | BlockKind::Planning
+        )
     }
-    let chosen = repeat.is("dates");
-    if !chosen && !whole_between(&whole_number(&block.get("weekday")), 1.0, 7.0) {
-        return Ok(Some("badWeekday"));
+}
+
+/// R36: how a block repeats, as `repeat_of` reads it: weekly when it says none (missing, null or "").
+#[derive(Clone, Debug)]
+pub enum Repeat {
+    Weekly,
+    Dates,
+    /// A repeat Kvell doesn't use (the retired every2/3/4 among them), kept as it came.
+    Other(Value),
+}
+
+impl Repeat {
+    fn read(block: &Value) -> Repeat {
+        let r = block.get_ref("repeats");
+        if r.is_nullish() || r.is("") || r.is("weekly") {
+            Repeat::Weekly
+        } else if r.is("dates") {
+            Repeat::Dates
+        } else {
+            Repeat::Other(r.clone())
+        }
     }
-    let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
-    if [&from, &until].iter().any(|d| d.truthy() && !is_date(d)) {
-        return Ok(Some("notADate"));
+
+    /// The repeat as `repeatOf` answers it.
+    pub fn value(&self) -> Value {
+        match self {
+            Repeat::Weekly => text("weekly"),
+            Repeat::Dates => text("dates"),
+            Repeat::Other(v) => v.clone(),
+        }
     }
-    if chosen {
-        let dates = dates_of(block);
-        if dates.is_empty() {
+
+    fn chosen(&self) -> bool {
+        matches!(self, Repeat::Dates)
+    }
+}
+
+/// A usual block read once (audit step 3), by the same readers that read it field by field before:
+/// `Time::read`, `whole_number`, `split_dates`, `weeks_of`. Ids, the room, effective dates and chosen dates
+/// stay values, so they compare exactly as before: a chosen date matches only its exact text (`same_zero`,
+/// so a list holding a date is a date but matches nothing), the weekday is `whole_number`'s answer compared
+/// with `same`, and effective dates compare as JavaScript compares them (as text, after `is_date`). Why it
+/// can never apply is worked out once and kept, the TypeError of a missing block included, to be raised
+/// where the rules raised it.
+#[derive(Clone, Debug)]
+pub struct Block {
+    pub id: Value,
+    pub teacher: Value,
+    pub kind: BlockKind,
+    /// The kind as it came: R10's duplicate key reads its text (missing "undefined", null "null", 1 and "1" alike).
+    pub kind_raw: Value,
+    pub room: Value,
+    pub start: Time,
+    pub end: Time,
+    pub repeat: Repeat,
+    /// `whole_number` of the weekday: "4" and " 4 " are Thursday, "4.0" and true are no weekday.
+    weekday: Value,
+    from: Value,
+    until: Value,
+    /// The chosen dates as listed, every entry kept (`split_dates`).
+    dates: Vec<Value>,
+    /// R45: the weeks (`weeks_of`), each through `whole_number`.
+    weeks: Vec<Value>,
+    /// The record is truthy.
+    given: bool,
+    refusal: Answer<Option<&'static str>>,
+}
+
+impl Block {
+    pub fn read(block: &Value) -> Block {
+        let kind_raw = block.get("kind");
+        let mut out = Block {
+            id: block.get("id"),
+            teacher: block.get("teacherId"),
+            kind: BlockKind::of(&kind_raw),
+            kind_raw,
+            room: block.get("roomId"),
+            start: Time::read(block.get_ref("start")),
+            end: Time::read(block.get_ref("end")),
+            repeat: Repeat::read(block),
+            weekday: whole_number(block.get_ref("weekday")),
+            from: block.get("effectiveFrom"),
+            until: block.get("effectiveUntil"),
+            dates: dates_of(block),
+            weeks: weeks_of(block).iter().map(whole_number).collect(),
+            given: block.truthy(),
+            refusal: Ok(None),
+        };
+        out.refusal = out.refuse(block.is_nullish());
+        out
+    }
+
+    /// A block made inside the rules for one day (R43's changed break or planning time, R46's new
+    /// hours), holding only an id, a teacher, a kind, a room and times, as the record the rules made for it
+    /// held: weekly, no weekday (so refused as one, though nothing asks a block made for the day).
+    pub fn for_the_day(
+        id: Value,
+        teacher: Value,
+        kind: Value,
+        room: Value,
+        start: &Value,
+        end: &Value,
+    ) -> Block {
+        let mut out = Block {
+            id,
+            teacher,
+            kind: BlockKind::of(&kind),
+            kind_raw: kind,
+            room,
+            start: Time::read(start),
+            end: Time::read(end),
+            repeat: Repeat::Weekly,
+            weekday: whole_number(&Value::Undefined),
+            from: Value::Undefined,
+            until: Value::Undefined,
+            dates: Vec::new(),
+            weeks: Vec::new(),
+            given: true,
+            refusal: Ok(None),
+        };
+        out.refusal = out.refuse(false);
+        out
+    }
+
+    /// R44 (D195): one person's place in a meeting, read as the usual block the rules made of it: the
+    /// meeting's id, teacher, repeat, weekday, dates, weeks, times and effective dates, with the kind
+    /// "meeting" and no room.
+    pub fn meeting(m: &Value) -> Block {
+        Block {
+            kind: BlockKind::Other,
+            kind_raw: text("meeting"),
+            room: Value::Undefined,
+            given: true,
+            ..Block::read(m)
+        }
+    }
+
+    /// R1, R36: why the block can never apply, in the order the rules check: a repeat Kvell doesn't use,
+    /// a missing block (TypeError), a weekday that isn't one (weekly only), effective dates that aren't
+    /// dates, chosen dates that are none or aren't dates, an until before the from.
+    fn refuse(&self, nullish: bool) -> Answer<Option<&'static str>> {
+        if matches!(self.repeat, Repeat::Other(_)) {
             return Ok(Some("badRepeat"));
         }
-        if dates.iter().any(|d| !is_date(d)) {
+        if nullish {
+            return Err(Thrown::type_error("a usual block that is missing"));
+        }
+        let chosen = self.repeat.chosen();
+        if !chosen && !whole_between(&self.weekday, 1.0, 7.0) {
+            return Ok(Some("badWeekday"));
+        }
+        if [&self.from, &self.until]
+            .iter()
+            .any(|d| d.truthy() && !is_date(d))
+        {
             return Ok(Some("notADate"));
         }
-    }
-    if from.truthy() && until.truthy() && until.lt(&from) {
-        return Ok(Some("untilBeforeFrom"));
-    }
-    Ok(None)
-}
-
-/// R1, R36: whether a usual block applies on a date: within its effective dates (both ends included)
-/// and, by its repeat, every week on its weekday or on its chosen dates only. A block that can never
-/// apply applies on no date. Its kind isn't read. With the center (R45), a block in certain weeks
-/// applies only in those weeks of its cycle; without it, the weeks aren't read.
-pub fn block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<bool> {
-    if !block.truthy() || !is_date(date) || usual_block_refusal(block)?.is_some() {
-        return Ok(false);
-    }
-    if weeks_refusal(block, cycle_weeks(center)).is_some() {
-        return Ok(false);
-    }
-    Ok(
-        repeats_onto(block, date, weekday_of(date)?)
-            && in_week(block, week_of_cycle(center, date)?),
-    )
-}
-
-/// block_applies_in for a block already known to be usable, the date's weekday known.
-pub fn repeats_onto(block: &Value, date: &Value, weekday: i32) -> bool {
-    let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
-    if from.truthy() && date.lt(&from) {
-        return false;
-    }
-    if until.truthy() && date.gt(&until) {
-        return false;
-    }
-    if repeat_of(block).is("dates") {
-        return dates_of(block).iter().any(|d| d.same_zero(date));
-    }
-    whole_number(&block.get("weekday")).same(&Value::Number(f64::from(weekday)))
-}
-
-/// R36: how a block repeats, as the dates it lands on: 'weekly', or 'dates:' and its chosen dates,
-/// sorted, each once. A repeat Kvell doesn't know is kept as typed. R45: a weekly block in certain weeks
-/// is 'weeks:' and its weeks, in order, each once.
-pub fn repeat_landing(block: &Value) -> Value {
-    let repeat = repeat_of(block);
-    if repeat.is("weekly") {
-        let mut weeks: Vec<String> = weeks_of(block)
-            .iter()
-            .map(|w| match whole_number(w) {
-                Value::Number(n) => format!("{n:03}"),
-                other => other.to_text(),
-            })
-            .collect();
-        weeks.sort();
-        weeks.dedup();
-        if weeks.is_empty() {
-            return repeat;
-        }
-        let shown: Vec<String> = weeks
-            .iter()
-            .map(|w| match w.trim_start_matches('0') {
-                "" => "0".to_string(),
-                t => t.to_string(),
-            })
-            .collect();
-        return Value::from(format!("weeks:{}", shown.join(",")));
-    }
-    if !repeat.is("dates") {
-        return repeat;
-    }
-    let mut once = KeySet::new();
-    for d in dates_of(block) {
-        once.add(d);
-    }
-    let sorted = sort_as_text(&once.values());
-    let joined: Vec<String> = sorted
-        .iter()
-        .map(|d| {
-            if d.is_nullish() {
-                String::new()
-            } else {
-                d.to_text()
+        if chosen {
+            if self.dates.is_empty() {
+                return Ok(Some("badRepeat"));
             }
-        })
-        .collect();
-    Value::from(format!("dates:{}", joined.join(",")))
+            if self.dates.iter().any(|d| !is_date(d)) {
+                return Ok(Some("notADate"));
+            }
+        }
+        if self.from.truthy() && self.until.truthy() && self.until.lt(&self.from) {
+            return Ok(Some("untilBeforeFrom"));
+        }
+        Ok(None)
+    }
+
+    /// R1, R36: why the block can never apply, as a problem kind, or None when it can.
+    pub fn refusal(&self) -> Answer<Option<&'static str>> {
+        self.refusal.clone()
+    }
+
+    /// R45: why the block's weeks can't be used, when the center's cycle is longer than a week: a week
+    /// that isn't a whole number from 1 to the cycle's length.
+    pub fn weeks_refusal(&self, weeks: i32) -> Option<&'static str> {
+        if weeks <= 1 || self.repeat.chosen() {
+            return None;
+        }
+        let bad = self.weeks.iter().any(|w| match w {
+            Value::Number(n) => !(1.0..=f64::from(weeks)).contains(n),
+            _ => true,
+        });
+        bad.then_some("badWeeks")
+    }
+
+    /// R45: whether the block is in a date's week of the cycle. Every week when it names none, when the
+    /// center repeats every week, or when the block is on chosen dates.
+    pub fn in_week(&self, week: Option<i32>) -> bool {
+        let Some(week) = week else { return true };
+        if self.repeat.chosen() {
+            return true;
+        }
+        self.weeks.is_empty()
+            || self
+                .weeks
+                .iter()
+                .any(|w| w.same(&Value::Number(f64::from(week))))
+    }
+
+    /// `applies_in` for a block already known to be usable, the date's weekday known.
+    pub fn repeats_onto(&self, date: &Value, weekday: i32) -> bool {
+        if self.from.truthy() && date.lt(&self.from) {
+            return false;
+        }
+        if self.until.truthy() && date.gt(&self.until) {
+            return false;
+        }
+        if self.repeat.chosen() {
+            return self.dates.iter().any(|d| d.same_zero(date));
+        }
+        self.weekday.same(&Value::Number(f64::from(weekday)))
+    }
+
+    /// R1, R36: whether the block applies on a date: within its effective dates (both ends included)
+    /// and, by its repeat, every week on its weekday or on its chosen dates only. A block that can never
+    /// apply applies on no date. Its kind isn't read. With the center (R45), a block in certain weeks
+    /// applies only in those weeks of its cycle; without it, the weeks aren't read.
+    pub fn applies_in(&self, date: &Value, center: &Value) -> Answer<bool> {
+        if !self.given || !is_date(date) || self.refusal()?.is_some() {
+            return Ok(false);
+        }
+        if self.weeks_refusal(cycle_weeks(center)).is_some() {
+            return Ok(false);
+        }
+        Ok(
+            self.repeats_onto(date, weekday_of(date)?)
+                && self.in_week(week_of_cycle(center, date)?),
+        )
+    }
+
+    /// R36 (D163): how many weeks a retired every-few-weeks repeat asked for (2, 3 or 4), else none.
+    pub fn every_few_weeks(&self) -> Value {
+        match self.repeat.value().to_text().as_str() {
+            "every2" => Value::Number(2.0),
+            "every3" => Value::Number(3.0),
+            "every4" => Value::Number(4.0),
+            _ => Value::Null,
+        }
+    }
+
+    /// R36: how the block repeats, as the dates it lands on: 'weekly', or 'dates:' and its chosen dates,
+    /// sorted, each once. A repeat Kvell doesn't know is kept as typed. R45: a weekly block in certain
+    /// weeks is 'weeks:' and its weeks, in order, each once.
+    pub fn repeat_landing(&self) -> Value {
+        match &self.repeat {
+            Repeat::Weekly => {
+                let mut weeks: Vec<String> = self
+                    .weeks
+                    .iter()
+                    .map(|w| match w {
+                        Value::Number(n) => format!("{n:03}"),
+                        other => other.to_text(),
+                    })
+                    .collect();
+                weeks.sort();
+                weeks.dedup();
+                if weeks.is_empty() {
+                    return self.repeat.value();
+                }
+                let shown: Vec<String> = weeks
+                    .iter()
+                    .map(|w| match w.trim_start_matches('0') {
+                        "" => "0".to_string(),
+                        t => t.to_string(),
+                    })
+                    .collect();
+                Value::from(format!("weeks:{}", shown.join(",")))
+            }
+            Repeat::Other(v) => v.clone(),
+            Repeat::Dates => {
+                let mut once = KeySet::new();
+                for d in &self.dates {
+                    once.add(d.clone());
+                }
+                let sorted = sort_as_text(&once.values());
+                let joined: Vec<String> = sorted
+                    .iter()
+                    .map(|d| {
+                        if d.is_nullish() {
+                            String::new()
+                        } else {
+                            d.to_text()
+                        }
+                    })
+                    .collect();
+                Value::from(format!("dates:{}", joined.join(",")))
+            }
+        }
+    }
+}
+
+/// R1, R36: whether a usual block applies on a date (`Block::applies_in`).
+pub fn block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<bool> {
+    Block::read(block).applies_in(date, center)
+}
+
+/// R36: how a block repeats, as the dates it lands on (`Block::repeat_landing`).
+pub fn repeat_landing(block: &Value) -> Value {
+    Block::read(block).repeat_landing()
+}
+
+/// R36: whether two usual blocks can ever fall on the same date (`blocks_meet`).
+pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
+    blocks_meet(&Block::read(a), &Block::read(b), center)
 }
 
 /// R36: whether two usual blocks can ever fall on the same date (their times aside). With the center
 /// (R45), two weekly blocks in no week in common never meet.
-pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
-    if usual_block_refusal(a)?.is_some() || usual_block_refusal(b)?.is_some() {
+pub fn blocks_meet(a: &Block, b: &Block, center: &Value) -> Answer<bool> {
+    if a.refusal()?.is_some() || b.refusal()?.is_some() {
         return Ok(false);
     }
     let weeks = cycle_weeks(center);
-    if weeks_refusal(a, weeks).is_some() || weeks_refusal(b, weeks).is_some() {
+    if a.weeks_refusal(weeks).is_some() || b.weeks_refusal(weeks).is_some() {
         return Ok(false);
     }
-    if weeks > 1 && !repeat_of(a).is("dates") && !repeat_of(b).is("dates") {
-        let shared = (1..=weeks).any(|w| in_week(a, Some(w)) && in_week(b, Some(w)));
+    if weeks > 1 && !a.repeat.chosen() && !b.repeat.chosen() {
+        let shared = (1..=weeks).any(|w| a.in_week(Some(w)) && b.in_week(Some(w)));
         if !shared {
             return Ok(false);
         }
     }
-    if let Some(chosen) = [a, b].into_iter().find(|x| repeat_of(x).is("dates")) {
-        for d in dates_of(chosen) {
-            if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
+    if let Some(chosen) = [a, b].into_iter().find(|x| x.repeat.chosen()) {
+        for d in &chosen.dates {
+            if a.applies_in(d, center)? && b.applies_in(d, center)? {
                 return Ok(true);
             }
         }
         return Ok(false);
     }
-    let day = whole_number(&a.get("weekday"));
-    if !day.same(&whole_number(&b.get("weekday"))) {
+    let day = &a.weekday;
+    if !day.same(&b.weekday) {
         return Ok(false);
     }
-    let starts: Vec<Value> = [a.get("effectiveFrom"), b.get("effectiveFrom")]
+    let starts: Vec<Value> = [a.from.clone(), b.from.clone()]
         .into_iter()
         .filter(Value::truthy)
         .collect();
@@ -354,7 +561,7 @@ pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
     // are in is found even when it isn't the first (each block's own dates still decide).
     for k in 0..i64::from(weeks) {
         let d = Value::from(add_days(&text(&date), 7 * k)?);
-        if block_applies_in(a, &d, center)? && block_applies_in(b, &d, center)? {
+        if a.applies_in(&d, center)? && b.applies_in(&d, center)? {
             return Ok(true);
         }
     }
@@ -363,7 +570,7 @@ pub fn blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
 
 /// R37 (D154): a usual block of kind "available": when a teacher can be called in. It places nobody.
 pub fn is_availability(block: &Value) -> bool {
-    block.get("kind").is("available")
+    BlockKind::of(block.get_ref("kind")) == BlockKind::Available
 }
 
 /// R23: whether a special day (or a program's day, R27) applies on a date: its own date, and when it
@@ -372,19 +579,103 @@ pub fn special_day_occurs(d: &Value, date: &Value) -> Answer<bool> {
     if d.is_nullish() {
         return Err(Thrown::type_error("a special day that is missing"));
     }
-    let skipped = d.get("skippedDates");
-    if includes(&skipped.or_else(list(vec![])), date)? {
-        return Ok(false);
+    Recurrence::read(d).occurs(date)
+}
+
+/// When a special day or a special program's day falls (audit step 5, R23, R27), read once: its own date,
+/// the date it repeats until and the dates skipped. The one place that says whether it applies on a date,
+/// and whether its repeat-until can be used, for both kinds of day.
+#[derive(Clone, Debug)]
+pub struct Recurrence {
+    pub date: Value,
+    pub until: Value,
+    /// The dates skipped, a missing or null list being none.
+    skipped: Value,
+}
+
+impl Recurrence {
+    pub fn read(d: &Value) -> Recurrence {
+        Recurrence {
+            date: d.get("date"),
+            until: d.get("repeatUntil"),
+            skipped: d.get("skippedDates").or_else(list(vec![])),
+        }
     }
-    let own = d.get("date");
-    if own.same(date) {
-        return Ok(true);
+
+    /// Whether it applies on a date. A TypeError where the dates skipped are neither a list nor a text.
+    pub fn occurs(&self, date: &Value) -> Answer<bool> {
+        if includes(&self.skipped, date)? {
+            return Ok(false);
+        }
+        if self.date.same(date) {
+            return Ok(true);
+        }
+        if !is_date(&self.date) || !is_date(&self.until) || !is_date(date) {
+            return Ok(false);
+        }
+        Ok(date.gt(&self.date)
+            && date.le(&self.until)
+            && weekday_of(date)? == weekday_of(&self.date)?)
     }
-    let until = d.get("repeatUntil");
-    if !is_date(&own) || !is_date(&until) || !is_date(date) {
-        return Ok(false);
+
+    /// R23, R31: shown on the day's own date, a repeat-until that isn't a date or is before it; it repeats nothing.
+    pub fn until_refusal(&self, date: &Value) -> Option<&'static str> {
+        if !(self.date.same(date) && self.until.truthy()) {
+            None
+        } else if !is_date(&self.until) {
+            Some("notADate")
+        } else if self.until.lt(&self.date) {
+            Some("untilBeforeFrom")
+        } else {
+            None
+        }
     }
-    Ok(date.gt(&own) && date.le(&until) && weekday_of(date)? == weekday_of(&own)?)
+}
+
+/// A special day read once (audit step 5, R2a, R11, R23, R24, R47): what the planner reads of it, each as the
+/// rules read it before. A record that is missing (null or not there) is kept as a special day with nothing
+/// set, and refused where it is asked whether it applies, as before; a list of rooms that isn't a list is
+/// held as the result, to be raised where it was first read.
+#[derive(Clone, Debug)]
+pub struct SpecialDay {
+    missing: bool,
+    pub id: Value,
+    pub when: Recurrence,
+    pub closed: bool,
+    /// R47: takes no new time off, so it may change no hours.
+    pub no_new_time_off: bool,
+    pub open: Time,
+    pub close: Time,
+    /// The rooms it is for: none means the whole center. A TypeError when they aren't a list.
+    pub room_ids: Result<Vec<Value>, Thrown>,
+}
+
+impl SpecialDay {
+    pub fn read(d: &Value) -> SpecialDay {
+        SpecialDay {
+            missing: d.is_nullish(),
+            id: d.get("id"),
+            when: Recurrence::read(d),
+            closed: d.get("closed").truthy(),
+            no_new_time_off: d.get("noNewTimeOff").truthy(),
+            open: Time::read(d.get_ref("openTime")),
+            close: Time::read(d.get_ref("closeTime")),
+            room_ids: items(&d.get("roomIds").or_else(list(vec![]))).map(<[Value]>::to_vec),
+        }
+    }
+
+    /// R23: whether it applies on a date; a TypeError for a record that is missing.
+    pub fn occurs(&self, date: &Value) -> Answer<bool> {
+        if self.missing {
+            return Err(Thrown::type_error("a special day that is missing"));
+        }
+        self.when.occurs(date)
+    }
+
+    /// The rooms it names, once they are known to be a list.
+    pub fn rooms(&self) -> Answer<&[Value]> {
+        self.room_ids.as_deref().map_err(Clone::clone)
+    }
 }
 
 /// Whether a list holds a value, or a text holds a value's text.
@@ -547,15 +838,44 @@ pub fn program_where(data: &Value, program: &Value) -> Answer<Value> {
     ]))
 }
 
+/// An absence read once (audit step 4): its teacher, id and two times, as the rules read each wherever
+/// they asked. The times are `Time`s, so a start of "0" is given (truthy) yet no time: `whole_day` is
+/// "neither time given", never "neither time readable".
+#[derive(Clone, Debug)]
+pub struct Absence {
+    pub id: Value,
+    pub teacher_id: Value,
+    pub start: Time,
+    pub end: Time,
+}
+
+impl Absence {
+    pub fn read(rec: &Value) -> Absence {
+        Absence {
+            id: rec.get("id"),
+            teacher_id: rec.get("teacherId"),
+            start: Time::read(rec.get_ref("start")),
+            end: Time::read(rec.get_ref("end")),
+        }
+    }
+
+    /// R3, R38: no time given (neither is truthy): away the whole day.
+    pub fn whole_day(&self) -> bool {
+        !self.start.given() && !self.end.given()
+    }
+
+    /// Whether a record of the data is one teacher's on a date. The teacher is read first, so a missing
+    /// record is the TypeError `field` throws, at that record.
+    pub fn is_of_on(rec: &Value, teacher_id: &Value, date: &Value) -> Answer<bool> {
+        Ok(field(rec, "teacherId")?.same(teacher_id) && rec.get_ref("date").same(date))
+    }
+}
+
 /// R38: the teacher has an absence on the date with no times: away the whole day.
 pub fn absent_all_day(data: &Value, date: &Value, teacher_id: &Value) -> Answer<bool> {
     let absences = data.get("absences").or_else(list(vec![]));
     for a in items(&absences)? {
-        if field(a, "teacherId")?.same(teacher_id)
-            && a.get("date").same(date)
-            && !a.get("start").truthy()
-            && !a.get("end").truthy()
-        {
+        if Absence::is_of_on(a, teacher_id, date)? && Absence::read(a).whole_day() {
             return Ok(true);
         }
     }
@@ -605,4 +925,223 @@ pub fn day_status(plan: &Value) -> Answer<Value> {
     } else {
         "closed"
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A time is given when it is truthy, whether or not it is a time.
+    #[test]
+    fn a_time_is_given_when_it_is_truthy_whether_or_not_it_is_a_time() {
+        let one = |v: &str| list(vec![v.into()]);
+        let values: Vec<Value> = vec![
+            Value::Undefined,
+            Value::Null,
+            "".into(),
+            "0".into(),
+            "08:00".into(),
+            "08:03".into(),
+            " 08:00".into(),
+            "24:00".into(),
+            one("08:00"),
+            list(vec![]),
+            Value::Number(0.0),
+            Value::Number(f64::NAN),
+            Value::Number(800.0),
+            Value::Bool(false),
+            Value::Bool(true),
+            "false".into(),
+        ];
+        for v in values {
+            assert_eq!(Time::read(&v).given(), v.truthy(), "{v:?}");
+        }
+    }
+
+    fn val(json: &str) -> Value {
+        crate::json::decode(&crate::json::parse(json).unwrap())
+    }
+
+    /// R45: a block on chosen dates has no week of the cycle, so weeks left on it are never refused; the
+    /// same weeks on a weekly block are.
+    #[test]
+    fn a_block_on_chosen_dates_is_never_refused_for_its_weeks() {
+        let dates = Block::read(&val(
+            r#"{"repeats":"dates","dates":["2026-01-05"],"weeks":[3]}"#,
+        ));
+        assert_eq!(dates.weeks_refusal(2), None);
+        assert!(dates.in_week(Some(1)));
+        let weekly = Block::read(&val(r#"{"weekday":1,"weeks":[3]}"#));
+        assert_eq!(weekly.weeks_refusal(2), Some("badWeeks"));
+        assert_eq!(weekly.weeks_refusal(1), None);
+    }
+
+    /// A block made inside the rules for one day holds only what it was given, is weekly, has no weekday
+    /// (so, were it asked, it is refused as one) and no chosen dates, weeks or effective dates.
+    #[test]
+    fn a_block_made_for_the_day_holds_only_what_it_was_given() {
+        let made = Block::for_the_day(
+            "d1".into(),
+            "t1".into(),
+            "break".into(),
+            Value::Undefined,
+            &"09:00".into(),
+            &"09:30".into(),
+        );
+        assert!(made.id.same(&"d1".into()) && made.teacher.same(&"t1".into()));
+        assert_eq!(made.kind, BlockKind::Break);
+        assert!(made.kind_raw.same(&"break".into()) && made.room.is_nullish());
+        assert_eq!((made.start.ok(), made.end.ok()), (Some(540), Some(570)));
+        assert!(matches!(made.repeat, Repeat::Weekly));
+        assert_eq!(made.refusal(), Ok(Some("badWeekday")));
+        assert!(made.dates.is_empty() && made.weeks.is_empty() && made.given);
+        assert!(!made.from.truthy() && !made.until.truthy());
+        assert_eq!(made.weeks_refusal(3), None);
+        assert!(made.in_week(Some(2)));
+    }
+
+    /// R23, R31: a repeating day falls on its own date, and on its weekday up to and including its
+    /// repeat-until date, except the dates skipped; its repeat-until is refused only on its own date.
+    #[test]
+    fn a_repeating_day_falls_where_it_says_and_refuses_an_until_that_cant_be_used() {
+        let day = val(
+            r#"{ "date": "2026-01-05", "repeatUntil": "2026-01-19", "skippedDates": ["2026-01-12"] }"#,
+        );
+        for (date, falls) in [
+            ("2025-12-29", false),
+            ("2026-01-05", true),
+            ("2026-01-06", false),
+            ("2026-01-12", false),
+            ("2026-01-19", true),
+            ("2026-01-26", false),
+            ("soon", false),
+        ] {
+            assert_eq!(special_day_occurs(&day, &date.into()), Ok(falls), "{date}");
+            assert_eq!(
+                Recurrence::read(&day).occurs(&date.into()),
+                Ok(falls),
+                "{date}"
+            );
+            assert_eq!(
+                SpecialDay::read(&day).occurs(&date.into()),
+                Ok(falls),
+                "{date}"
+            );
+        }
+        // Skipped dates given as one text hold what the text holds; none given skip nothing; anything else
+        // is not a list.
+        let text = val(r#"{ "date": "2026-01-05", "skippedDates": "2026-01-05" }"#);
+        assert_eq!(special_day_occurs(&text, &"2026-01-05".into()), Ok(false));
+        let none = val(r#"{ "date": "2026-01-05", "skippedDates": null }"#);
+        assert_eq!(special_day_occurs(&none, &"2026-01-05".into()), Ok(true));
+        let bad = val(r#"{ "date": "2026-01-05", "skippedDates": 5 }"#);
+        assert_eq!(
+            special_day_occurs(&bad, &"2026-01-05".into()),
+            Err(Thrown::type_error("not a list"))
+        );
+        // A record that is missing is refused where it is asked whether it applies.
+        for missing in [Value::Null, Value::Undefined] {
+            let refused = Err(Thrown::type_error("a special day that is missing"));
+            assert_eq!(special_day_occurs(&missing, &"2026-01-05".into()), refused);
+            assert_eq!(
+                SpecialDay::read(&missing).occurs(&"2026-01-05".into()),
+                refused
+            );
+        }
+        // The repeat-until: fine when it is the day itself or later, refused before it or when it isn't a
+        // date, and only said on the day's own date.
+        for (until, own, other) in [
+            (r#""2026-01-05""#, None, None),
+            (r#""2026-01-12""#, None, None),
+            (r#""2026-01-04""#, Some("untilBeforeFrom"), None),
+            (r#""soon""#, Some("notADate"), None),
+            (r#"["2026-01-12"]"#, None, None),
+            ("5", Some("notADate"), None),
+            ("null", None, None),
+            (r#""""#, None, None),
+        ] {
+            let day = val(&format!(
+                r#"{{ "date": "2026-01-05", "repeatUntil": {until} }}"#
+            ));
+            let read = Recurrence::read(&day);
+            assert_eq!(read.until_refusal(&"2026-01-05".into()), own, "{until}");
+            assert_eq!(read.until_refusal(&"2026-01-12".into()), other, "{until}");
+        }
+    }
+
+    /// R36, R45: whether two usual blocks can ever fall on one date.
+    #[test]
+    fn two_blocks_meet_when_a_date_is_in_both() {
+        let meet = |a: &str, b: &str, center: &str| blocks_meet_in(&val(a), &val(b), &val(center));
+        let monday = r#"{ "weekday": 1 }"#;
+        assert_eq!(meet(monday, monday, "{}"), Ok(true));
+        assert_eq!(meet(monday, r#"{ "weekday": 2 }"#, "{}"), Ok(false));
+        assert_eq!(meet(monday, r#"{ "weekday": "1" }"#, "{}"), Ok(true));
+        // Effective dates: both must be live on one of the dates.
+        let from = |d: &str| format!(r#"{{ "weekday": 1, "effectiveFrom": "{d}" }}"#);
+        assert_eq!(
+            meet(&from("2026-01-05"), &from("2026-02-02"), "{}"),
+            Ok(true)
+        );
+        assert_eq!(
+            meet(&from("2026-02-02"), &from("2026-01-05"), "{}"),
+            Ok(true)
+        );
+        let until = r#"{ "weekday": 1, "effectiveUntil": "2026-01-12" }"#;
+        assert_eq!(meet(until, &from("2026-02-02"), "{}"), Ok(false));
+        assert_eq!(meet(until, &from("2026-01-12"), "{}"), Ok(true));
+        assert_eq!(meet(until, &from("2026-01-13"), "{}"), Ok(false));
+        // Weeks of a cycle: they must share one.
+        let cycle = r#"{ "cycleWeeks": 2 }"#;
+        let weeks = |w: &str| format!(r#"{{ "weekday": 1, "weeks": {w} }}"#);
+        assert_eq!(meet(&weeks("[1]"), &weeks("[2]"), cycle), Ok(false));
+        assert_eq!(meet(&weeks("[1]"), &weeks("[1, 2]"), cycle), Ok(true));
+        assert_eq!(meet(&weeks("[2]"), monday, cycle), Ok(true));
+        assert_eq!(meet(&weeks("[3]"), monday, cycle), Ok(false));
+        assert_eq!(meet(&weeks("[1]"), &weeks("[2]"), "{}"), Ok(true));
+        // Chosen dates: one both are live on.
+        let on = |d: &str| format!(r#"{{ "repeats": "dates", "dates": {d} }}"#);
+        assert_eq!(meet(&on(r#"["2026-01-05"]"#), monday, "{}"), Ok(true));
+        assert_eq!(meet(&on(r#"["2026-01-06"]"#), monday, "{}"), Ok(false));
+        assert_eq!(
+            meet(
+                &on(r#"["2026-01-05", "2026-01-06"]"#),
+                &on(r#"["2026-01-06"]"#),
+                "{}"
+            ),
+            Ok(true)
+        );
+        assert_eq!(
+            meet(&on(r#"["2026-01-05"]"#), &on(r#"["2026-01-06"]"#), "{}"),
+            Ok(false)
+        );
+        // A block that can never apply meets none; one that is missing is refused.
+        assert_eq!(
+            meet(r#"{ "weekday": 1, "repeats": "every2" }"#, monday, "{}"),
+            Ok(false)
+        );
+        assert_eq!(meet(r#"{ "weekday": "x" }"#, monday, "{}"), Ok(false));
+        assert_eq!(
+            meet("null", monday, "{}"),
+            Err(Thrown::type_error("a usual block that is missing"))
+        );
+    }
+
+    /// R1, R36: whether a block applies on a date; a date that isn't one is no date it applies on.
+    #[test]
+    fn a_block_applies_on_a_date_only_when_the_date_is_one() {
+        let monday = val(r#"{ "weekday": 1 }"#);
+        let on = |date: Value| block_applies_in(&monday, &date, &val("{}"));
+        assert_eq!(on("2026-01-05".into()), Ok(true));
+        assert_eq!(on("2026-01-06".into()), Ok(false));
+        for not_a_date in [
+            Value::from("soon"),
+            Value::from("2026-02-30"),
+            Value::Null,
+            Value::Undefined,
+            Value::Number(5.0),
+        ] {
+            assert_eq!(on(not_a_date.clone()), Ok(false), "{not_a_date:?}");
+        }
+    }
 }

@@ -50,19 +50,34 @@ const rules = () => ({
 });
 
 /**
+ * `c/kvellPart` (SHOW-800), the words true of one part alone, as the part's own file: Salesforce has its
+ * component (salesforce/force-app/main/default/lwc/kvellPart), every other part a file of its own.
+ */
+const partWords = (part) => ({
+    name: 'kvell-part',
+    resolveId(id) {
+        return id === 'c/kvellPart' ? path.resolve(part) : null;
+    }
+});
+
+/**
  * Builds `input` into `file`. With `apex`, the screens' Salesforce calls go to that file; without it
  * (the preview), its page answers them itself. `first` are plugins put before the rest (the trial site's
- * swap of one file, cloudflare/trial).
+ * swap of one file, cloudflare/trial). `part` is the part's own words, given to the screens as c/kvellPart.
  */
-export const screens = (input, file, { apex, mode = 'production', first = [] } = {}) => ({
-    input,
-    output: { file, format: 'esm' },
-    plugins: [
-        ...first,
-        rules(),
-        ...(apex ? [salesforce(apex)] : []),
-        replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
-        lwc({ modules }),
-        resolve()
-    ]
-});
+export const screens = (input, file, { apex, part, mode = 'production', first = [] } = {}) => {
+    if (!part) throw new Error(`Building ${input} needs its part's words (part: <file>), given to the screens as c/kvellPart.`);
+    return {
+        input,
+        output: { file, format: 'esm' },
+        plugins: [
+            ...first,
+            partWords(part),
+            rules(),
+            ...(apex ? [salesforce(apex)] : []),
+            replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
+            lwc({ modules }),
+            resolve()
+        ]
+    };
+};

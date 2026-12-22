@@ -74,6 +74,7 @@ import {
 } from './leaveAbsences';
 import { activeOn } from 'c/kvellRules';
 import { startDay } from 'c/kvellRoundUp';
+import { EMAIL_IN } from 'c/kvellMessages';
 
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
@@ -85,7 +86,7 @@ const ADDING = 'Adding the request…';
  * @typedef {{ from: DateText, to: DateText, earlier: boolean }} RangeAsked
  * @typedef {ReturnType<typeof acceptPlan>} Plan what an Accept (or Cancel the earlier request) will do
  * @typedef {Settled & ({ kind: 'accept', id: Id, draft: RequestDraft | null, record: object, done: string, date: DateText | null }
- *   | { kind: 'add', text: string, source: string, fileName: string } | { kind?: undefined, saying: string, refusal: string })} ActionAnswer
+ *   | { kind: 'add', text: string, source: string, fileName: string } | { kind?: undefined, refusal: string })} ActionAnswer
  *   a decision answered, with the about it was sent with (sendAction): an Accept (sent only for a request chosen, so with
  *   its id), an Add request, or another decision (Decision's about, or Remove's)
  * @typedef {Settled & { id?: Id | null, prefix?: string, again?: boolean, known?: Set<Id> | null, draft?: Values, what?: string, date?: DateText }} SaveAnswer
@@ -211,6 +212,8 @@ export default class KvellLeave extends LightningElement {
     /** @type {DateText | null} */
     noteDay = null; // the day the note's words are about (Open … in Coverage), with the words it came with
     noteSaid = '';
+    dayNote = ''; // the words last said of an absence saved's day (tellDay), which an Undo makes stale
+    focusIfDropped = false; // a decision answered, the frame's saved line saying it: focus kept from dropping to the page (LEAVE-20)
 
     /** The chosen request's id. */
     get chosenId() {
@@ -546,7 +549,7 @@ export default class KvellLeave extends LightningElement {
     /** @param {Answer | null | undefined} value */
     hearSaved(value) {
         this._saved = value;
-        if (undid(value) && this.note?.text.startsWith('Saved: ')) this.note = null; // SHOW-134: an Undo makes "Saved: …" stale
+        if (undid(value) && this.dayNote && this.note?.text === this.dayNote) this.note = null; // SHOW-134: an Undo makes what a save did to its day stale
         if (!value) return;
         const done = settle(this.actions, value);
         if (done.settled) {
@@ -608,7 +611,7 @@ export default class KvellLeave extends LightningElement {
         if (back.change) {
             if (!absence) this.markChecked(/** @type {Id} */ (s.id));
             this.tell(/** @type {string} */ (back.status));
-        } else if (absence) this.tellDone(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(/** @type {DateText} */ (s.date))}`, s.date);
+        } else if (absence) this.tellDay(/** @type {DateText} */ (s.date));
         else {
             this.markChecked(/** @type {Id} */ (s.id));
             this.tell(/** @type {string} */ (back.status));
@@ -640,7 +643,7 @@ export default class KvellLeave extends LightningElement {
             name: this.absenceName(f),
             byHand: true
         });
-        this.tellDone(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDay(settled.date);
         if (!out.change) {
             // Kept, not sent: still not saved, now under the absence made.
             keep(this.recordKey(made.id), ed);
@@ -702,7 +705,10 @@ export default class KvellLeave extends LightningElement {
             this.say(failedWords(a.refusal, why));
             return;
         }
-        this.say(a.saying);
+        // Said by the frame's saved line, with Undo (SHOW-790): nothing more here, and if the button
+        // pressed went (Not approved), focus goes to the panel rather than the page (renderedCallback).
+        this.tell(SAVED); // the note shows "Saved." as nothing, or "Saving…" while another save waits
+        this.focusIfDropped = true;
     }
 
     @api
@@ -987,7 +993,8 @@ export default class KvellLeave extends LightningElement {
     }
 
     get kvellEmail() {
-        return this._data?.center?.kvellEmail?.trim() ?? '';
+        // MSG-803 (D276): where no email comes in, there is no address to forward to.
+        return EMAIL_IN ? this._data?.center?.kvellEmail?.trim() ?? '' : '';
     }
 
     /** LEAVE-61: under the main buttons, unless Add request (which shows it itself) is open. */
@@ -1220,7 +1227,7 @@ export default class KvellLeave extends LightningElement {
     answerRelated(event) {
         const action = event.currentTarget.dataset.action;
         if (action === 'duplicate') {
-            this.setAside(null, true);
+            this.setAside();
             return;
         }
         // The note (and its Link) shows only on a request chosen, with its draft, when it has an earlier one (relatedView).
@@ -1388,8 +1395,8 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * A decision sent with its own token (SHOW-135): `about.saying` is said once its answer is yes,
-     * `about.refusal` starts what is said when it is refused, with Salesforce's own words.
+     * A decision sent with its own token (SHOW-135): once its answer is yes the frame's saved line says
+     * what was done (SHOW-790); `about.refusal` starts what is said here when it is refused, with Salesforce's own words.
      * @param {object} change
      * @param {About} about
      * @param {string} [prefix]
@@ -1405,13 +1412,11 @@ export default class KvellLeave extends LightningElement {
      * answered. What was typed on the request stays as it is (saved as it was finished, or held).
      * Not while this request's Accept saves. A duplicate is set aside the same way (Set aside as a
      * duplicate): nothing is deleted (ACCESS-9).
-     * @param {unknown} event the button's click (not read)
-     * @param {boolean} [duplicate]
      */
-    setAside(event, duplicate = false) {
+    setAside() {
         if (this.acceptWaiting(this.chosenId)) return;
         // Set aside (and the note's duplicate) is on the request chosen.
-        const { record, about } = setAsideChange(/** @type {Id} */ (this.chosenId), /** @type {LeaveRequest} */ (this.chosenRequest).status, duplicate);
+        const { record, about } = setAsideChange(/** @type {Id} */ (this.chosenId), /** @type {LeaveRequest} */ (this.chosenRequest).status);
         this.plan = null;
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
@@ -1625,7 +1630,8 @@ export default class KvellLeave extends LightningElement {
     removeAbsence() {
         const id = this.editingId;
         const absence = Word('absence', this.words);
-        this.sendAction({ type: 'removeRecord', kind: 'absence', id }, { saying: `${absence} removed.`, refusal: `${absence} not removed` });
+        // Once removed, the frame's saved line says so (SHOW-134); only a refusal is said here.
+        this.sendAction({ type: 'removeRecord', kind: 'absence', id }, { refusal: `${absence} not removed` });
         this.asking = NOT_ASKING;
         letGo(this.recordKey(id));
         this.putAway(this.rec);
@@ -2064,7 +2070,7 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * LEAVE-60: an absence saved says what it does to that day, counted in rooms (D83) from the
-     * records now held: "Saved: Avery, Mon, Dec 7, whole day. 4 rooms are under on Mon, Dec 7.", with
+     * records now held: "4 rooms are under on Mon, Dec 7." (what was saved is the frame's saved line's, SHOW-134), with
      * Open Mon, Dec 7 in Coverage beside it, without taking focus from where the admin is working. A
      * new one becomes the absence the editor changes. A refusal keeps the form as typed (the status
      * line says so; the frame gives Salesforce's words).
@@ -2077,15 +2083,25 @@ export default class KvellLeave extends LightningElement {
             if (!made) {
                 // Saved, but not found: the editor starts afresh rather than make it a second time.
                 this.openRecord(null, { ...this.emptyForm(), date: settled.date });
-                this.tellDone(`Saved: ${settled.what}.`, settled.date);
+                this.tell(SAVED); // the frame's saved line says it was saved (SHOW-134); "Saving…" while another save waits
                 return;
             }
             this.editingId = made.id;
             this.rec = { ...this.rec, ed: { draft: this.rec.ed.draft, baseline: this.absenceValues(made) } };
         }
-        this.tellDone(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        this.tellDay(settled.date);
         // Recorded: anything changed meanwhile now saves as a change to it.
         if (settled.again || !settled.id) this.finishRecord();
+    }
+
+    /**
+     * LEAVE-60: what an absence saved does to its day, said once nothing else waits (tellDone), with its
+     * Open … in Coverage; what was saved is the frame's saved line's to say (SHOW-134).
+     * @param {DateText} date
+     */
+    tellDay(date) {
+        this.dayNote = this.dayEffect(date);
+        this.tellDone(this.dayNote, date);
     }
 
     /**
@@ -2189,6 +2205,17 @@ export default class KvellLeave extends LightningElement {
         // fields and buttons (all focusable) and the absences' rows (the casts).
         const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('textarea[data-field="text"]'));
         if (box && box.value !== this.add.text) box.value = this.add.text;
+        if (this.focusIfDropped) {
+            this.focusIfDropped = false;
+            // The button pressed went with the decision (Not approved, Set aside as a duplicate): the open
+            // panel's heading, or the tab shown, takes focus rather than the page.
+            const active = document.activeElement;
+            if (!active || active === document.body) {
+                const root = /** @type {ShadowRoot} */ (this.template);
+                const to = ['[data-panel="request"] h2', '[data-panel="record"] h2', '[role="tab"][aria-selected="true"]'].map((sel) => root.querySelector(sel)).find(Boolean);
+                /** @type {HTMLElement | undefined} */ (to)?.focus();
+            }
+        }
         if (this.focusNote) {
             this.focusNote = false;
             /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.note'))?.focus();

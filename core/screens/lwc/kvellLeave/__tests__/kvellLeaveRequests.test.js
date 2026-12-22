@@ -221,7 +221,8 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, { token: 'other' });
         expect($(el, '.note')).toBeNull();
         await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Set aside.');
+        // Set aside is said once, by the frame's saved line ("Set aside Ana Example's request. Saved.", SHOW-134).
+        expect($(el, '.note')).toBeNull();
         await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
@@ -231,7 +232,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(text($(el, '.note span'))).toBe('Not moved back to new: Record locked.');
         await click(el, '[data-action="set-aside"]');
         await answer(el, sent()[2]);
-        expect(text($(el, '.note span'))).toBe('Moved back to new.');
+        expect($(el, '.note')).toBeNull(); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('a set-aside request with no dates is still found under Set aside after a reload', async () => {
@@ -452,7 +453,7 @@ describe('opened for a request or a teacher', () => {
 });
 
 describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind', () => {
-    const note = (el) => text($(el, '.note span'));
+    const note = (el) => ($(el, '.note span') ? text($(el, '.note span')) : '');
 
     test('LEAVE-12 Set aside is unavailable, and changes wait, while this request\'s Accept is saving', async () => {
         const el = render();
@@ -485,7 +486,8 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
             { id: 'rq-2', status: 'setAside' }
         ]);
         await answer(el, sent()[1]);
-        expect([note(el), end()]).toEqual(['Set aside.', '2026-12-24']);
+        // Set aside is the frame's to say (SHOW-134); the change to the last day still waits, so the note says "Saving…".
+        expect([note(el), end()]).toEqual(['Saving…', '2026-12-24']);
         // Move back to new goes the same way, leaving a change that can't be saved held on the form.
         await click(el, '[role="tab"][data-tab="setAside"]');
         await choose(el, 'rq-3');

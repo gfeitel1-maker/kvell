@@ -25,7 +25,7 @@ import { STATUSES, sourceLabel, statusLabel, errorsOf, teacherName, errorView, h
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * @typedef {{ teachers: readonly Teacher[], words: CenterWords, reasonNames: readonly string[], requests: LeaveRequest[], timeZone?: string, data?: Records | null }} Ctx
  * @typedef {'new' | 'setAside' | 'done'} Tab a tab of the list
- * @typedef {{ record: { id: Id, [field: string]: unknown }, about: { saying: string, refusal: string } }} Decision
+ * @typedef {{ record: { id: Id, [field: string]: unknown }, about: { refusal: string } }} Decision
  *   a change the admin's choice sends, with what is said once it is answered (or refused)
  * @typedef {{ key: string, label: string, className: string }} NoteAction
  * @typedef {{ text: string, source: string, fileName: string, error: string, errorField: string }} AddBox Add request's box
@@ -379,7 +379,7 @@ function replacedText(r, requests) {
 }
 
 /**
- * The admin's answer to the note, as the change it sends and what is said once it is answered (or refused).
+ * The admin's answer to the note, as the change it sends and what is said if refused (the frame's saved line says it was done, SHOW-790).
  * @param {string} action
  * @param {Id} id
  * @param {Id | null | undefined} earlierId
@@ -389,13 +389,13 @@ export function relatedAnswer(action, id, earlierId) {
     if (action === 'link') {
         return {
             record: { id, replacesId: earlierId },
-            about: { saying: 'Linked to the earlier request.', refusal: 'Not linked' }
+            about: { refusal: 'Not linked' }
         };
     }
     const record = action === 'unlink' ? { id, replacesId: null, separate: true } : { id, separate: true };
     return {
         record,
-        about: { saying: 'Kept as a separate request.', refusal: 'Not saved' }
+        about: { refusal: 'Not saved' }
     };
 }
 
@@ -494,15 +494,14 @@ export function requestDetail(r, d, ctx, { req, plan, checked, teacher, saving, 
  * refused). A duplicate is set aside the same way (Set aside as a duplicate): nothing is deleted (ACCESS-9).
  * @param {Id} id
  * @param {string | null | undefined} current
- * @param {boolean} [duplicate]
  * @returns {Decision}
  */
-export function setAsideChange(id, current, duplicate) {
+export function setAsideChange(id, current) {
     const status = current === 'setAside' ? 'new' : 'setAside';
     return {
         record: { id, status },
         about: {
-            saying: status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}.`,
+            // Done, said by the frame's saved line ("Set aside Ana Example's request. Saved.", SHOW-790).
             refusal: status === 'new' ? 'Not moved back to new' : 'Not set aside'
         }
     };
@@ -515,7 +514,8 @@ export function setAsideChange(id, current, duplicate) {
  * @returns {Decision}
  */
 export function notApprovedChange(id) {
-    return { record: { id, status: 'notApproved' }, about: { saying: 'Marked not approved.', refusal: 'Not marked not approved' } };
+    // Said by the frame's saved line ("Not approved: Ana Example's request. Saved.", SHOW-134).
+    return { record: { id, status: 'notApproved' }, about: { refusal: 'Not marked not approved' } };
 }
 
 // ---------- adding a request ----------

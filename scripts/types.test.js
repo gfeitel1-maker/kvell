@@ -19,8 +19,10 @@ test('the checker finds every screen module by the name the screens import it by
         .sort();
     const paths = config.compilerOptions.paths;
     const named = Object.keys(paths).filter((k) => k.startsWith('c/'));
-    expect(named.sort()).toEqual(modules.map((n) => `c/${n}`));
+    // c/kvellPart, the words true of one part alone (SHOW-800), is Salesforce's own component; the checker reads that one.
+    expect(named.sort()).toEqual([...modules, 'kvellPart'].sort().map((n) => `c/${n}`));
     for (const n of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}.js`]]);
+    expect(paths['c/kvellPart']).toEqual(['./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js']);
     expect(paths['kvell/types']).toEqual(['./core/types/kvell.d.ts']);
 });
 
@@ -115,7 +117,7 @@ test('the answers the screens read are typed with the fields the rules in Rust r
     const types = declared();
     const seen = {}; // interface -> the answers' objects of that type
     const add = (type, list) => (seen[type] ??= []).push(...list.filter((o) => o && typeof o === 'object'));
-    for (const key of ['demo', 'small', 'split', 'messy']) {
+    for (const key of ['demo', 'split', 'messy']) {
         const data = exampleCenter(key);
         for (const day of ['2026-12-07', '2026-12-10']) {
             const plan = rules.planDay(data, day);
@@ -242,7 +244,7 @@ test('kvellRecords.toCenterData is typed with exactly the fields it gives, of th
         ],
         calendarEvents: [{ Id: 'e1', Name: 'Winter break', Event_Key__c: 'uid:a', First_Day__c: '2026-12-21', Last_Day__c: '2026-12-25', Event_Print__c: 'p', Dates_Print__c: 'd' }]
     };
-    const centers = [...['demo', 'small', 'split', 'messy'].map((k) => exampleCenter(k)), programCenter()];
+    const centers = [...['demo', 'split', 'messy'].map((k) => exampleCenter(k)), programCenter()];
     const windows = (lists) => ({ ...lists, programs: (lists.programs ?? []).map((p) => ({ ...p, Child_Count__c: p.Child_Count__c ?? '', Staff_Needed__c: p.Staff_Needed__c ?? '' })) });
     const given = centers.flatMap((data) => [recordsOf(data), windows(recordsOf(data))]).map((lists) => toCenterData({ ...lists, ...extra }));
     walk('CenterData', given);

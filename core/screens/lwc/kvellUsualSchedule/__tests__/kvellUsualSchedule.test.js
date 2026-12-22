@@ -63,7 +63,7 @@ describe('TEACH-9 a block form saved: one change and its words', () => {
     ])('TEACH-9 %s', (_, intent, expected) => {
         const { block } = intent;
         const lands = { kind: block.kind, roomId: block.kind === 'room' ? block.roomId : null, weekday: Number(block.weekday), start: block.start, end: block.end };
-        expect(plan(intent)).toEqual({ ok: true, done: expected.said, lands, ...expected });
+        expect(plan(intent)).toEqual({ ok: true, lands, ...expected });
     });
 
     test('TEACH-9 saved unchanged, nothing is sent', () => {
@@ -116,10 +116,10 @@ describe('TEACH-42 a move or copy: one change by TEACH-9\'s rules, and its words
             save({ teacherId: 't-ana', kind: 'planning', roomId: null, weekday: 2, start: '08:00', end: '12:00', effectiveFrom: LATER }), 'Planning time to Tuesday, 8:00 AM to 12:00 PM, from Dec 14']
     ])('TEACH-42 %s', (_, action, blockId, change, place) => {
         const result = plan({ action, blockId, to: { weekday: '2', start: '08:00', end: '12:00' } });
-        const [doing, did, not] = action === 'copy' ? ['Copying', 'Copied', 'copied'] : ['Moving', 'Moved', 'moved'];
+        const [doing, not] = action === 'copy' ? ['Copying', 'copied'] : ['Moving', 'moved'];
         const what = place.split(' to ')[0];
         expect(result).toEqual({
-            ok: true, change, said: `${doing} ${place}.`, done: `${did} ${place}.`, failed: `${what} wasn't ${not}`,
+            ok: true, change, said: `${doing} ${place}.`, failed: `${what} wasn't ${not}`,
             lands: { kind: blockId === 'm1' ? 'room' : 'planning', roomId: blockId === 'm1' ? 'r-tod' : null, weekday: 2, start: '08:00', end: '12:00' }
         });
     });

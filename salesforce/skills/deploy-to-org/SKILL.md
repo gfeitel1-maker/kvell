@@ -35,13 +35,28 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    `sf project deploy report` at most every 5 minutes): Apex can't be run
    locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
    a few test classes no longer covers them all.
+3a. **Number the teachers already there (D235, D280, DATA-66).** After a deploy that brings the ID number to an
+   org that already has teachers, run once, as a user who can see Kvell's records (the org's administrator):
+   `sf apex run --target-org kvell --file <a file holding the one line KvellIdNumbers.numberWaiting();>`.
+   It gives every teacher with no ID number one, oldest first, plain whole numbers from 1 that skip any number a
+   teacher already holds, at every location (it keeps the last number in the one `Kvell_Id_Series__c` record, which it
+   makes if there is none). It numbers up to 8,000 teachers in a run and then says in the debug log how many are still
+   waiting ("N teachers still have no ID number. Run KvellIdNumbers.numberWaiting(); again."): run it again until it says
+   "Every teacher has an ID number."; when nobody is waiting it does nothing. It is not
+   needed in a new org. If it is skipped, the first change anyone saves does the same before it is made, but the
+   hours screens show no number until then. Check with
+   `sf data query --target-org kvell --query "SELECT COUNT() FROM Kvell_Teacher__c WHERE Employee_Number__c = null"`,
+   which should say 0. Run it when nobody is working in Kvell: a teacher it numbers counts as changed, so
+   a screen already open may refuse one save to that teacher until it is reloaded, and an Undo of an earlier change
+   to them is refused. If it stops with `BusyException`, someone was adding a teacher at that moment and nothing
+   was numbered in that run: run it again.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
 4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
-   org setting, so a person makes it (the org's owner, or the center's Salesforce admin). An agent never does.
+   org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
    Hand them these steps:
    1. In Salesforce, click the gear at the top right, then **Setup**. In **Quick Find** (top left),
       type `Email Services` and click **Email Services**.
@@ -177,6 +192,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      It deletes only the rule (`destructiveChanges.xml`); the First Date field and what it holds stay in the
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.
+
+For a center's security settings (form links, email addresses, overseers) step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 

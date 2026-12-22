@@ -73,26 +73,21 @@ describe('TEACH-660 the teacher\'s card', () => {
         // What each holds: Contact the email, mobile and how they get messages; Role the name, role, qualified as lead and Active.
         const fieldsIn = (fold) => [...bodyOf(el, fold).querySelectorAll('[data-field]')].map((f) => f.dataset.field);
         expect(fieldsIn('contact')).toEqual(['email', 'mobile', 'preferredChannel']);
-        expect(fieldsIn('role')).toEqual(['name', 'role', 'qualifiedLead', 'active']);
+        expect(fieldsIn('role')).toEqual(['name', 'role', 'employeeNumber', 'qualifiedLead', 'active']);
         // No "status" anywhere: it is the role.
         expect(card(el).textContent).not.toMatch(/status/i);
     });
 
-    test('TEACH-666 an employee number in Role while the center works out hours for payroll: typed, saved, cleared, its length checked (D230)', async () => {
+    test('TEACH-667 the ID number is always in Role: typed, saved, its length checked, never emptied while held (D235, D280)', async () => {
         const base = center();
-        const payroll = { ...base, center: { ...base.center, payrollHours: true } };
-        // With hours for payroll off and no number held, it isn't asked.
-        const off = render();
-        await choose(off, 't-ana');
-        expect($(off, '[data-field="employeeNumber"]')).toBeNull();
-        resetPage();
-        const el = render(payroll);
+        // Asked with hours for payroll off and no number held.
+        const el = render();
         const sent = listen(el, 'save');
         await choose(el, 't-ana');
         await click(el, '[data-fold="role"]');
         const fieldsIn = [...bodyOf(el, 'role').querySelectorAll('[data-field]')].map((f) => f.dataset.field);
         expect(fieldsIn).toEqual(['name', 'role', 'employeeNumber', 'qualifiedLead', 'active']);
-        expect($(el, '[data-field="employeeNumber"]').closest('label').querySelector('span').textContent).toBe('Employee number (optional)');
+        expect($(el, '[data-field="employeeNumber"]').closest('label').querySelector('span').textContent).toBe('ID number');
         const number = $(el, '[data-field="employeeNumber"]');
         number.value = ' 1042 ';
         number.dispatchEvent(new CustomEvent('change'));
@@ -106,7 +101,7 @@ describe('TEACH-660 the teacher\'s card', () => {
         expect([number.getAttribute('aria-invalid'), number.closest('label').querySelector('.kv-error').textContent]).toEqual(['true', 'Use 40 characters or fewer.']);
         expect(sent.mock.calls.length).toBe(count);
         resetPage();
-        // One held is shown even with hours for payroll off, and clearing it writes it empty.
+        // One held is shown, and emptying it is refused under the box with nothing sent.
         const held = { ...base, teachers: base.teachers.map((t) => (t.id === 't-ana' ? { ...t, employeeNumber: '1042' } : t)) };
         const again = render(held);
         const sentAgain = listen(again, 'save');
@@ -114,14 +109,27 @@ describe('TEACH-660 the teacher\'s card', () => {
         await click(again, '[data-fold="role"]');
         const kept = $(again, '[data-field="employeeNumber"]');
         expect(kept.value).toBe('1042');
-        // Emptied as it is typed, the box stays, so the change that clears it can be made.
-        kept.value = '';
-        kept.dispatchEvent(new CustomEvent('input'));
-        await flush();
-        expect($(again, '[data-field="employeeNumber"]')).toBe(kept);
+        const before = sentAgain.mock.calls.length;
+        kept.value = '  ';
         kept.dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect(changes(sentAgain).at(-1).record.employeeNumber).toBeNull();
+        expect($(again, '[data-field="employeeNumber"]')).toBe(kept);
+        expect([kept.getAttribute('aria-invalid'), kept.closest('label').querySelector('.kv-error').textContent]).toEqual(['true', 'Every teacher needs an ID number.']);
+        expect(sentAgain.mock.calls.length).toBe(before);
+    });
+
+    test('TEACH-667 DATA-65 a number the door refuses is said under the box in the door\'s words', async () => {
+        const el = render();
+        const sent = listen(el, 'save');
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="role"]');
+        const number = $(el, '[data-field="employeeNumber"]');
+        number.value = '12';
+        number.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        el.saved = { token: changes(sent).at(-1).token, ok: false, error: 'Jordan Lee already has ID number 12.' };
+        await flush();
+        expect(number.closest('label').querySelector('.kv-error').textContent).toBe('Jordan Lee already has ID number 12.');
     });
 
     test('TEACH-660 each section opens and closes from its heading; choosing another teacher starts as before', async () => {

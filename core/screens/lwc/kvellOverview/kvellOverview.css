@@ -37,7 +37,7 @@
 }
 
 .some {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
 }
 

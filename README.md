@@ -11,8 +11,10 @@ The code is in four parts: `core/` (the same everywhere), `salesforce/`, `window
 
 ## Trying it without Salesforce
 
-`core/preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (two leads and an assistant),
-5 floats, and a busy day with absences, covers and a room closing early. The preview opens on today's date, its
+The preview opens on the demo center (`core/preview/centers/demo.js`, D274), a made-up 10-room school: three infant
+rooms, two each of ones, twos and threes, and one pre-K, with part-timers and two floats, and a busy day with absences,
+covers, a room closing early, special programs, time-off requests and messages. Its picker holds the other example
+centers (split shifts, a large center, messy records, a two-week cycle, an empty Kvell, three locations). It opens on today's date, its
 made-up days placed around it (on a weekend, the next open day; D255; `?today=2026-12-07` fixes the day). Build the preview with
 `npm run preview:build`, then serve the `core/preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.
@@ -87,3 +89,9 @@ A message that can't go by email can always be copied and marked as sent.
 Kvell is free to read, fork and use for noncommercial purposes under the
 [PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it or using it commercially needs
 the copyright holder's permission.
+
+One file is under a different licence: `skills/deliver/set-up-security/by-hand-requirements.json`
+holds requirement texts copied, with credit, from [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS);
+its API entries hold only an ID and a short Kvell note describing each prevention item of the
+[OWASP API Security Top 10 2023](https://owasp.org/API-Security/). It is under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not PolyForm.

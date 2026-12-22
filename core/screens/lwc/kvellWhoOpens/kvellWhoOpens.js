@@ -2,11 +2,12 @@
 /** @import { Id } from 'kvell/types' */
 import { LightningElement, api } from 'lwc';
 import { word } from 'c/kvellWords';
+import { PART } from 'c/kvellPart';
 
 /** @type {number} */
 let tokens = 0;
-/** @type {Readonly<Record<string, string>>} */
-const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: 'Through Salesforce', gone: 'No longer a Kvell admin' };
+/** Each way of opening, said; 'other' (the part's own settings) in the part's words (SHOW-800). @type {Readonly<Record<string, string>>} */
+const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: PART.otherAccess, gone: 'No longer a Kvell admin' };
 /** @type {readonly (string | null | undefined)[]} */
 const FIXED = ['overseer', 'other']; // who open it whatever is chosen
 /** What a refusal with no words of its own says (as the frame says one it can't name). */

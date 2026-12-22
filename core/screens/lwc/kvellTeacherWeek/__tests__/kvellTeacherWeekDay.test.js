@@ -78,7 +78,7 @@ describe('a break or planning time changed for one day only', () => {
         expect(status(el)).toBe('Skipping Ana Example\'s break.');
         el.saved = { token: changes(saves)[0].token, ok: true };
         await flush();
-        expect(status(el)).toBe('Ana Example skips their break on Mon, Dec 7.');
+        expect(status(el)).toBe(''); // done: said by the frame's saved line (SHOW-790)
     });
 
     test('TEACH-65 Change for this day only… asks for the times, refuses times that are not, and saves them for that day', async () => {

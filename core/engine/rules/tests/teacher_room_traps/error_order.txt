@@ -1,0 +1,228 @@
+date: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+centerHours: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+specialDaysNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours: plan ok("R11"/"notATime") | hours ok #ae27e22dd6abbfda | usual ok #b660e36393a7ca7b | cover ok #865d6bb8463c825c
+teachersNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList: plan TypeError: not a list | hours TypeError: not a list | usual ok #b660e36393a7ca7b | cover TypeError: not a list
+groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+programDayHours: plan ok("R31"/"notATime") | hours ok #ae27e22dd6abbfda | usual ok #b660e36393a7ca7b | cover ok #865d6bb8463c825c
+date + centerHours: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + specialDaysNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + specialDayHours: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + teachersNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + teachersNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + roomsNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + roomsNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + roomGroupIdsNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + groupsNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + groupsNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + blocksNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + blocksNotList: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + meetingsNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + absencesNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + coversNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + overridesNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + dayChangesNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + programsNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + programDaysNull: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+date + programDayHours: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+centerHours + teachersNotList: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + teachersNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + roomsNotList: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + roomsNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + roomGroupIdsNotList: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + groupsNotList: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + groupsNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + blocksNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + blocksNotList: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + meetingsNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + absencesNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + coversNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + overridesNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + dayChangesNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + programsNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + programDaysNull: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+centerHours + programDayHours: plan Error: Not a time: 7am | hours Error: Not a time: 7am | usual Error: Not a time: 7am | cover Error: Not a time: 7am
+specialDaysNotList + teachersNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + teachersNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + roomsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + roomsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + roomGroupIdsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDaysNotList + programsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + programDaysNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDaysNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours + teachersNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours + teachersNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + roomsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours + roomsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + roomGroupIdsNotList: plan TypeError: not a list | hours TypeError: not a list | usual ok #b660e36393a7ca7b | cover TypeError: not a list
+specialDayHours + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours + groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+specialDayHours + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+specialDayHours + programDayHours: plan ok("R11"/"notATime","R31"/"notATime") | hours ok #ae27e22dd6abbfda | usual ok #b660e36393a7ca7b | cover ok #865d6bb8463c825c
+teachersNotList + roomsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + roomsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + roomGroupIdsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + groupsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + blocksNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + meetingsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + absencesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + coversNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + overridesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + dayChangesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + programsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + programDaysNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+teachersNull + roomsNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + roomsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + roomGroupIdsNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + groupsNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + blocksNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNotList + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + groupsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + blocksNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + meetingsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + absencesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + coversNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + overridesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + dayChangesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + programsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + programDaysNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomsNull + groupsNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + blocksNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomsNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomGroupIdsNotList + groupsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+roomGroupIdsNotList + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual ok #b660e36393a7ca7b | cover TypeError: not a list
+groupsNotList + blocksNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + blocksNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + meetingsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + absencesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + coversNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + overridesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + dayChangesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + programsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + programDaysNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+groupsNull + blocksNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + blocksNotList: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+groupsNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + meetingsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+blocksNotList + meetingsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + absencesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + coversNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + overridesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + dayChangesNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + programsNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + programDaysNull: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+blocksNotList + programDayHours: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list
+meetingsNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+meetingsNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + coversNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+absencesNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+coversNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+overridesNull + dayChangesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+overridesNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+overridesNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+overridesNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+dayChangesNull + programsNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+dayChangesNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+dayChangesNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+programsNull + programDaysNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+programsNull + programDayHours: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + groupsNull + teachersNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + blocksNull + absencesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + programDayHours + specialDayHours: plan TypeError: not a list | hours TypeError: not a list | usual ok #b660e36393a7ca7b | cover TypeError: not a list
+roomGroupIdsNotList + programsNull + overridesNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+roomGroupIdsNotList + date + centerHours: plan Error: Not a date: not a date | hours Error: Not a date: not a date | usual Error: Not a date: not a date | cover Error: Not a date: not a date
+groupsNull + roomsNull + teachersNull: plan TypeError: a record that is missing | hours TypeError: a record that is missing | usual TypeError: a record that is missing | cover TypeError: a record that is missing
+teachersNotList + roomsNotList + groupsNotList: plan TypeError: not a list | hours TypeError: not a list | usual TypeError: not a list | cover TypeError: not a list

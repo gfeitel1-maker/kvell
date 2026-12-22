@@ -7,8 +7,16 @@
  */
 .home {
     display: grid;
-    gap: var(--kv-space-4);
+    /* D285: one rhythm: a space-5 between the bands (counts, the week and its rooms, the plan), space-4 inside the counts, space-3 between the days and their rooms. */
+    gap: var(--kv-space-5);
     align-content: start;
+    min-width: 0;
+}
+
+/* D285: the week's days and the rooms short under them, a space-3 apart (the notice for a day without a plan too). */
+.week-and-rooms {
+    display: grid;
+    gap: var(--kv-space-3);
     min-width: 0;
 }
 
@@ -24,11 +32,14 @@
     font-size: var(--kv-text-sm);
 }
 
-/* The days side by side, as many as the center opens, each as wide as the others. */
+/*
+ * The days side by side, as many as the center opens, each as wide as the others and never narrower than 6 * space-3
+ * (a short name and its words): a week of seven or a narrow card wraps whole days onto a second row, and a word is
+ * never cut off (SHOW-783).
+ */
 .days {
     display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
+    grid-template-columns: repeat(auto-fit, minmax(calc(6 * var(--kv-space-3)), 1fr));
     gap: var(--kv-space-2);
 }
 
@@ -69,16 +80,21 @@
 
 .day-name {
     font-size: var(--kv-text-sm);
-    font-weight: 600;
-    white-space: nowrap;
+    font-weight: var(--kv-weight-strong);
+    overflow-wrap: break-word;
 }
 
+/* D285: "3 under" and "0 absent" side by side while they fit, then one under the other, the dot kept (a no-break space) with the words before it, never starting a line. */
 .day-fact {
     display: flex;
-    align-items: center;
-    gap: var(--kv-space-1);
+    flex-wrap: wrap;
+    column-gap: var(--kv-space-1);
     font-size: var(--kv-text-sm);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+}
+
+.day-fact > span:not(:last-child)::after {
+    content: '\00a0·';
 }
 
 /* ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. */
@@ -95,6 +111,7 @@
 
 .tile {
     display: grid;
+    grid-template-rows: auto 1fr auto;
     align-content: start;
     justify-items: start;
     gap: var(--kv-space-1);
@@ -111,21 +128,12 @@
     transition: box-shadow var(--kv-motion);
 }
 
-.tile_count:hover {
-    box-shadow: var(--kv-shadow-lift);
-}
-
-.num {
-    font-size: calc(2 * var(--kv-text-lg));
-    font-weight: 600;
-    line-height: var(--kv-leading-tight);
-    color: var(--kv-blue-deep);
-}
+/* The big number is the shared kv-figure (plain ink; deep blue only on Coverage's when rooms are short, D285). */
 
 .what {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 400;
+    font-weight: var(--kv-weight-regular);
     color: var(--kv-muted);
 }
 
@@ -147,10 +155,10 @@
     margin: 0;
 }
 
-/* D252: every room short one card of one size, as many across as fit, the last row starting at the left. */
+/* D252, D285: every room short one card of one size, as many across as fit (a column and a space-5 wide at least, so they never line up under the days by accident), the last row starting at the left. */
 .rooms {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(10 * var(--kv-space-4)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--kv-column) + var(--kv-space-5)), 1fr));
     gap: var(--kv-space-2);
     margin: 0;
     padding: 0;
@@ -178,19 +186,8 @@
 }
 
 .room-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     overflow-wrap: anywhere;
-}
-
-.room-short {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
-}
-
-/* D268: a room whose shortage is all over today says so, quieter still: the house's quiet text, the same card. */
-.room-earlier {
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
 }
 
 /* SHOW-644: the chosen day's plan, a quiet row at the foot. */
@@ -208,10 +205,6 @@
     align-items: center;
     gap: var(--kv-space-2) var(--kv-space-3);
     min-width: 0;
-}
-
-.plan-name {
-    font-weight: 600;
 }
 
 /* Its hidden legend (the shared fieldset's, 100% wide) is measured from the group, so it never widens the page. */
@@ -245,7 +238,7 @@
 .scrim {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--kv-layer-scrim);
     background: var(--kv-scrim);
 }
 
@@ -253,7 +246,7 @@
 .popup {
     position: fixed;
     inset: var(--kv-host-top, 0px) 0 0;
-    z-index: 101;
+    z-index: var(--kv-layer-dialog);
     margin: var(--kv-space-5) auto auto;
     width: calc(100vw - 2 * var(--kv-space-5));
     max-width: calc(32 * var(--kv-space-5));
@@ -328,7 +321,7 @@
 }
 
 .out-name {
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
 }
 
 /* A day out and its times, wrapping between words on a phone (SHOW-632). */
@@ -374,7 +367,7 @@
 
     /* SHOW-637: the week's days one under another, each a row as wide as the card. */
     .days {
-        grid-auto-flow: row;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .room {
@@ -394,6 +387,11 @@
  * Print, it alone prints (SETUP-9, SETUP-76).
  */
 @media print {
+    .week,
+    .school {
+        break-inside: avoid;
+    }
+
     .start-foot,
     .scrim {
         display: none;

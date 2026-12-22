@@ -82,7 +82,7 @@ describe('special programs on Today', () => {
             const other = weekPlace({ data, today: MONDAY, week: MONDAY, chosen });
             expect([chosen, other.roomsShort, other.programsShort, other.days.some((d) => d.date === SATURDAY)]).toEqual([chosen, 2, 2, false]);
         }
-        expect(weekCounts({ data, week, view: roundUp({ data, today: MONDAY }) }).coverage).toEqual({ number: '4', words: 'rooms short this week', go: 'Coverage', label: "2 rooms and 2 special programs short this week, open Coverage's week" });
+        expect(weekCounts({ data, week, view: roundUp({ data, today: MONDAY }) }).coverage).toEqual({ number: '4', words: '2 rooms, 2 special programs short this week', go: 'Coverage', numberClass: 'kv-figure kv-figure_problem', also: '', label: "2 rooms and 2 special programs short this week, open Coverage's week" });
         const monday = roundUp({ data, today: MONDAY });
         expect(monday.roomsShort).toBe(2);
 
@@ -158,8 +158,10 @@ describe('special programs on Today', () => {
         expect(count({ roomsShort: 0, programsShort: 2 })).toMatchObject({ number: '2', words: 'special programs short this week', label: "2 special programs short this week, open Coverage's week" });
         expect(count({ roomsShort: 0, programsShort: 1 }, { program: 'event', programs: 'events' })).toMatchObject({ words: 'event short this week', label: "1 event short this week, open Coverage's week" });
         // Rooms short too, or none short: rooms.
-        expect(count({ roomsShort: 1, programsShort: 1 })).toMatchObject({ number: '2', words: 'rooms short this week' });
-        expect(count({ roomsShort: 0, programsShort: 0 })).toMatchObject({ number: '0', words: 'rooms short this week', label: "0 rooms short this week, open Coverage's week" });
+        // D285: with both, what it counts is said, each singular or plural right.
+        expect(count({ roomsShort: 1, programsShort: 1 })).toMatchObject({ number: '2', words: '1 room, 1 special program short this week' });
+        expect(count({ roomsShort: 2, programsShort: 1 })).toMatchObject({ number: '3', words: '2 rooms, 1 special program short this week' });
+        expect(count({ roomsShort: 0, programsShort: 0 })).toMatchObject({ number: '0', words: 'rooms short this week', numberClass: 'kv-figure', label: "0 rooms short this week, open Coverage's week" });
         // Counted from the week's plans: with only the gym placed, one program short, on Saturday.
         const gymOnly = programCenter({ programDays: programCenter().programDays.filter((d) => d.programId === 'p-gym') });
         expect(weekPlace({ data: gymOnly, today: MONDAY, week: MONDAY, chosen: MONDAY }).programsShort).toBe(1);

@@ -71,7 +71,18 @@
     gap: var(--kv-space-4);
 }
 
-/* The screen's actions, then the search; short of room (a teacher's week at 1280px) the search goes under them. */
+/* D261: Setup's title and its tabs keep one row; the frame moves the tabs under the bar when they don't fit (SHOW-760). */
+.heading_single-row .head-row {
+    flex-wrap: nowrap;
+}
+
+/* A name too long to leave the rest room goes onto a second line between its words (or after a hyphen, SHOW-174) rather than pushing the bar past its edge (fitBar, kvellBar). */
+.heading_bar[data-name-wraps] h1 {
+    white-space: normal;
+    overflow-wrap: normal;
+}
+
+/* The screen's actions, then the search; short of room the search goes under them (SHOW-740, the bar's one row below). */
 .heading_bar .end {
     display: flex;
     flex-wrap: wrap;
@@ -103,6 +114,45 @@
     justify-content: center;
     gap: var(--kv-space-3) var(--kv-space-4);
     min-width: 0;
+}
+
+/*
+ * SHOW-740: wider than 1180px the bar takes one row whenever it holds everything on one line with the search wide enough
+ * to read (--kv-field), chosen by measuring (kvellHeading.js, fit): `data-measure` lays each part out on one line for a
+ * moment, unpainted. Each side then keeps at least its one line, the middle as near the centre as they allow. So the
+ * actions don't go over the search, nor the title onto two lines, just because the middle holds a little more; only
+ * what can't fit on one row goes back to the rules above.
+ */
+@media not all and (max-width: 1179.98px) {
+    .heading_bar[data-fit] {
+        grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    }
+
+    .heading_bar[data-fit] .head-row,
+    .heading_bar[data-fit] .end {
+        flex-wrap: nowrap;
+    }
+
+    .heading_bar[data-fit] .search {
+        min-width: var(--kv-field);
+    }
+
+    /* While measuring (after the rules above, so it wins whatever the bar chose before). */
+    .heading_bar[data-measure] {
+        grid-template-columns: max-content max-content max-content;
+    }
+
+    .heading_bar[data-measure] .head-row,
+    .heading_bar[data-measure] .middle,
+    .heading_bar[data-measure] .end {
+        flex-wrap: nowrap;
+    }
+
+    .heading_bar[data-measure] .search {
+        flex: none;
+        width: var(--kv-field);
+        min-width: 0;
+    }
 }
 
 /* A window too narrow for one line: the date moves under the title and the search, which share the first. */
@@ -173,7 +223,7 @@
     position: absolute;
     top: calc(100% + var(--kv-space-1));
     left: 0;
-    z-index: 2;
+    z-index: var(--kv-layer-popover);
     box-sizing: border-box;
     width: 100%;
     max-height: min(var(--kv-popover-height), 60vh);
@@ -219,7 +269,7 @@
 .note {
     margin: 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
+    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
 }
 
