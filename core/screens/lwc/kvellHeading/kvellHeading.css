@@ -47,7 +47,7 @@
     order: -2;
 }
 
-.heading:not(.heading_bar) .location {
+.heading:not(.heading_bar) .head-location {
     order: -1;
 }
 
@@ -92,7 +92,7 @@
     min-width: 0;
 }
 
-.heading_bar .location {
+.heading_bar .head-location {
     max-width: var(--kv-field);
 }
 
@@ -189,72 +189,6 @@
     margin: calc(-1 * var(--kv-space-2)) 0 0;
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);
-}
-
-/* With several locations, the one shown, and the way to another (SHOW-136): quiet, as wide as the card. */
-.location {
-    position: relative;
-    outline: none; /* it takes focus only from a press on it, never a Tab */
-}
-
-.location-button {
-    display: flex;
-    width: 100%;
-    border-color: var(--kv-line);
-    color: var(--kv-ink);
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--kv-space-2);
-}
-
-.location-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.location-mark {
-    flex: none;
-    width: var(--kv-space-4);
-    height: var(--kv-space-4);
-}
-
-.location-list {
-    box-sizing: border-box;
-    width: 100%;
-    max-height: min(var(--kv-popover-height), 60vh);
-    margin: 0;
-    padding: var(--kv-space-1);
-    overflow: auto;
-    overscroll-behavior: contain;
-    list-style: none;
-}
-
-.location-choice {
-    width: 100%;
-    padding: var(--kv-space-2);
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    background-color: transparent;
-    font: inherit;
-    color: inherit;
-    text-align: left;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-}
-
-.location-choice:hover {
-    background-color: var(--kv-grey);
-}
-
-.location-list > li:last-child {
-    margin-top: var(--kv-space-1);
-    padding-top: var(--kv-space-1);
-    border-top: 1px solid var(--kv-line-faint);
-}
-
-.location-choice.kv-selected {
-    background-color: var(--kv-blue-50);
 }
 
 .search {
