@@ -328,7 +328,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([sel, /background: var\(--kv-white\);/.test(b), /border: 1px solid var\(--kv-blue\);/.test(b), /color: var\(--kv-blue\);/.test(b)]).toEqual([sel, true, true, true]);
         }
         // Among a month's numbers today is a bold blue number, the same in the date picker as on the Calendar's year (never underlined).
-        for (const [c, sel] of [['kvellDateField', '.day.is-today'], ['kvellSchoolYear', '.day_today']]) {
+        for (const [c, sel] of [['kvellMonthDays', '.day.is-today'], ['kvellSchoolYear', '.day_today']]) {
             const b = ruleBody(fs.readFileSync(path.join(lwc, c, `${c}.css`), 'utf8'), sel);
             expect([c, /color: var\(--kv-blue\);/.test(b), /font-weight: var\(--kv-weight-strong\);/.test(b), /underline/.test(b)]).toEqual([c, true, true, false]);
         }
@@ -587,7 +587,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(shared).toMatch(/--kv-ring-chosen: inset 0 0 0 2px var\(--kv-blue\);/);
         // A rule that fills with the chosen shade AND draws the ring is a copy of kv-selected. These stay, each because it sits on a
         // base rule with its own fill that kv-selected would lose to (so the swap would be seen); no new one may be added.
-        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellDateField.css .day.chosen', 'kvellMonth.css .day.chosen',
+        const LEFT = ['kvellCalendarFileDrop.css .replace-over', 'kvellCalendarFileDrop.css .drop_over', 'kvellMonthDays.css .day.chosen',
             'kvellRoomPopup.css .gap_over', 'kvellSchoolYear.css button.day.kv-selected', 'kvellTeacherWeek.css .seg.seg_preview', 'kvellUsualRooms.css .column_over'];
         const copies = cssFiles.filter((f) => f !== SHARED).flatMap((file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
             .filter(([, , body]) => /background(-color)?: var\(--kv-blue-50\)/.test(body) && /var\(--kv-ring-chosen\)/.test(body))
@@ -1086,5 +1086,36 @@ describe('SHOW-784 a day of This week never cuts off its words, at any width (SH
         for (const name of ['\\.day-name', '\\.day-fact']) expect([name, rulesFor(home, new RegExp(`^\\s*${name}\\s*$`)).join(' ')]).toEqual([name, expect.stringMatching(/overflow-wrap: (break-word|anywhere);/)]);
         // Every rule the days and their name and facts use sits in this one file, none in a screen's own copy.
         expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
+    });
+});
+
+// Piece: the month of days (A5, D277). Added as a block of its own.
+describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no screen builds its own copy', () => {
+    const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const ONE = 'kvellMonthDays';
+    const others = sourceFiles.filter((f) => !f.includes(`${path.sep}${ONE}${path.sep}`) && !f.includes(`${path.sep}__tests__${path.sep}`));
+
+    test('only kvellMonthDays styles the month head, its arrows, the weekday table and a day of a month picker', () => {
+        const own = strip(fs.readFileSync(path.join(lwc, ONE, `${ONE}.css`), 'utf8'));
+        for (const sel of ['\\.month-head', '\\.month', '\\.step', '\\.days', '\\.days th', '\\.days td', '\\.day', '\\.day\\.chosen', '\\.day\\.is-today']) {
+            expect([sel, new RegExp(`(^|[\\s}])${sel}\\s*\\{`).test(own)]).toEqual([sel, true]);
+        }
+        for (const file of others.filter((f) => f.endsWith('.css') && !f.endsWith('kvellStyles.css'))) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            expect([path.basename(file), /\.month-head\b|\.days\s+t[hd]\b|\.day\.(chosen|is-today)\b/.test(css)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('no template or script builds a month of days again: the weekday table, the month arrows, or the chosen-day class string', () => {
+        for (const file of others.filter((f) => /\.(html|js)$/.test(f))) {
+            const text = fs.readFileSync(file, 'utf8');
+            expect([path.basename(file), /<table class="days"|class="month-head"|day kv-focus\$\{chosen/.test(text)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('Coverage\'s date (kvellMonth) and the date field both hold the one component', () => {
+        for (const file of ['kvellMonth', 'kvellDateField']) {
+            expect([file, /<c-kvell-month-days\b/.test(fs.readFileSync(path.join(lwc, file, `${file}.html`), 'utf8'))]).toEqual([file, true]);
+        }
     });
 });
