@@ -272,12 +272,12 @@ describe('SHOW-620 D253 Switch hours is an icon in the board\'s corner, never a 
     test('SHOW-620 the icon is the house\'s line icon on a target at least a control\'s size (a phone\'s touch size there), with the shared focus ring, centred in the board\'s corner', () => {
         const own = fs.readFileSync(path.join(__dirname, '..', 'kvellShiftSwitch.css'), 'utf8');
         expect(own).toMatch(/\.corner-button \{[^}]*width: var\(--kv-control\);[^}]*height: var\(--kv-control\);/);
-        expect(own).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke: currentColor;[^}]*stroke-width: 1\.5;/);
+        expect(own).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke: currentColor;[^}]*stroke-width: var\(--kv-icon-stroke\);/);
         expect(own).toMatch(/@media \(max-width: 599\.98px\) \{\s*\.corner-button \{[^}]*width: var\(--kv-target-touch\);/);
         const board = fs.readFileSync(path.join(__dirname, '..', '..', 'kvellDailyView', 'kvellDailyView.css'), 'utf8');
         expect(board).toMatch(/\.corner \{[^}]*grid-row: 1 \/ span 2;[^}]*display: grid;[^}]*place-items: center;/);
         const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'kvellNav', 'kvellNav.css'), 'utf8');
-        expect(nav).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke-width: 1\.5;/);
+        expect(nav).toMatch(/\.icon \{[^}]*width: var\(--kv-space-4\);[^}]*stroke-width: var\(--kv-icon-stroke\);/);
     });
 });
 

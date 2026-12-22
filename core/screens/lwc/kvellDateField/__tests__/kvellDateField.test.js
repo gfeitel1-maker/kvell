@@ -188,11 +188,11 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(dialog.getAttribute('style')).toMatch(/top: \d+px; left: \d+px;/);
         expect($(el, '.month').textContent).toBe('December 2026');
         expect([...el.shadowRoot.querySelectorAll('th')].map((t) => t.textContent).join('')).toBe('MTWTFSS');
-        const chosen = $(el, '.day.chosen');
+        const chosen = $(el, '.day.kv-selected');
         expect(chosen.dataset.value).toBe('2026-12-08');
         expect(chosen.getAttribute('aria-pressed')).toBe('true');
         expect(chosen.getAttribute('tabindex')).toBe('0');
-        const today = $(el, '.day.is-today');
+        const today = $(el, '.day.kv-today-number');
         expect(today.getAttribute('aria-current')).toBe('date');
         expect(today.getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today');
         // A click inside keeps focus where it was.

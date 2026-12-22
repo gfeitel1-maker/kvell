@@ -7,7 +7,7 @@
                 <h2 id="popup-title" class="popup-title">{heading}</h2>
                 <p class="popup-sub">
                     <span>{subline}</span>
-                    <span lwc:if={subDots.length} class="dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
+                    <span lwc:if={subDots.length} class="kv-dots dots" aria-hidden="true"><template for:each={subDots} for:item="dot"><i key={dot.key} class={dot.className}></i></template></span>
                     <span lwc:if={subCount} class="sr">, {subCount}</span>
                 </p>
             </div>

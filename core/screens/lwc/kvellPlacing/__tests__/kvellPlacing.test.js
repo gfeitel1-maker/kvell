@@ -112,7 +112,7 @@ describe('ROOMS-703 the counts come from the rules, on a usual day', () => {
         expect(counts.get('r-tod')).toEqual({ have: 3, need: 2, short: true });
         expect(counts.get('r-pre')).toEqual({ have: 2, need: 1, short: false });
         expect(countWords(counts.get('r-tod'))).toBe('3 of 2');
-        expect(dotsOf(counts.get('r-pre'), 'k').map((d) => d.className)).toEqual(['dot dot_there']);
+        expect(dotsOf(counts.get('r-pre'), 'k').map((d) => d.className)).toEqual(['kv-dot kv-dot_there']);
         expect(dotsOf({ have: 0, need: null, short: false }, 'k')).toEqual([]);
         expect(countWords({ have: 1, need: null, short: false })).toBe('1 of ?');
         expect(countWords(null)).toBe('');

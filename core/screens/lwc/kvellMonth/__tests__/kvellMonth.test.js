@@ -22,7 +22,7 @@ describe('SHOW-290 the month Coverage\'s date opens', () => {
         el.focusDay();
         await flush();
         const active = () => el.shadowRoot.activeElement;
-        expect([$(el, '[role="dialog"]').getAttribute('aria-label'), $(el, '.month').textContent, active().dataset.value, active().getAttribute('aria-pressed'), $(el, '.is-today')])
+        expect([$(el, '[role="dialog"]').getAttribute('aria-label'), $(el, '.month').textContent, active().dataset.value, active().getAttribute('aria-pressed'), $(el, '.kv-today-number')])
             .toEqual(['Choose a day', 'January 2027', '2027-01-31', 'true', null]);
         const key = async (k) => {
             active().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
@@ -32,7 +32,7 @@ describe('SHOW-290 the month Coverage\'s date opens', () => {
         };
         // A month back from the 31st keeps inside the month.
         expect(await key('PageUp')).toBe('2026-12-31');
-        expect([$(el, '.is-today').dataset.value, $(el, '.is-today').getAttribute('aria-current')]).toEqual(['2026-12-07', 'date']);
+        expect([$(el, '.kv-today-number').dataset.value, $(el, '.kv-today-number').getAttribute('aria-current')]).toEqual(['2026-12-07', 'date']);
         expect(await key('ArrowUp')).toBe('2026-12-24');
         expect(await key('Home')).toBe('2026-12-21');
         expect(await key('End')).toBe('2026-12-27');

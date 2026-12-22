@@ -220,10 +220,6 @@
 }
 
 .location-list {
-    position: absolute;
-    top: calc(100% + var(--kv-space-1));
-    left: 0;
-    z-index: var(--kv-layer-popover);
     box-sizing: border-box;
     width: 100%;
     max-height: min(var(--kv-popover-height), 60vh);

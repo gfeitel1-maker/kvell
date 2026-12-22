@@ -359,7 +359,7 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
     test('SHOW-203 SHOW-204 the gap\'s dots beside its times; someone absent then says so under their name; today\'s now line', async () => {
         const el = render(center(), undefined, { now: '09:30' });
         await flush();
-        expect(all(el, '.popup-sub .dot').map((d) => d.className)).toEqual(['dot']);
+        expect(all(el, '.popup-sub .kv-dot').map((d) => d.className)).toEqual(['kv-dot']);
         expect(texts(all(el, '.person-sub'))).toEqual(['Absent']);
         // 9:30 is two and a half hours after a 7:00 open, past the 140px names, at 160px an hour.
         expect($(el, '.now-line').style.left).toBe('540px');

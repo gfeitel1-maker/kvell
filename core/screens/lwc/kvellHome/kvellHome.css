@@ -120,11 +120,7 @@
     font: inherit;
     color: inherit;
     text-align: left;
-}
-
-/* A count is a card that opens its screen, lifting when pointed at (D189). */
-.tile_count {
-    cursor: pointer;
+    /* Pointed at, a tile's shadow fades while its 1px rise snaps (as before the shared card; D189). */
     transition: box-shadow var(--kv-motion);
 }
 

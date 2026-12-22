@@ -182,9 +182,10 @@ describe('SETUP-40 the school year', () => {
         expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
         expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: var\(--kv-radius-pill\);[^}]*background: var\(--kv-blue\);/);
         // Today is a bold blue number with no fill or outline, so it never looks like the chosen day (blue-50 with a blue outline).
-        const today = css.match(/\n\.day_today \{([^}]*)\}/)[1];
+        const sharedCss = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        const today = sharedCss.match(/\n:is\(button, td, div, span\)\.kv-today-number \{([^}]*)\}/)[1];
         expect([/color: var\(--kv-blue\);/.test(today), /font-weight: var\(--kv-weight-strong\);/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
-        expect(css).not.toMatch(/\.day_today:hover|\.day_today::after/);
+        expect(css).not.toMatch(/day_today|kv-today-number/);
         expect(css).not.toMatch(/linear-gradient/);
     });
 
@@ -195,10 +196,10 @@ describe('SETUP-40 the school year', () => {
         expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Fri, Dec 18, 2026: Pre-K trip: Pre-K is closed');
         expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thu, Dec 24, 2026: Early close · Closes at 1:00 PM');
         expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Mon, Dec 7, 2026, today: open as usual');
-        expect(day(el, MONDAY).classList).toContain('day_today');
+        expect(day(el, MONDAY).classList).toContain('kv-today-number');
         // Today is marked on a day the center doesn't open too (a weekend), as a bold blue number.
         const weekend = render(center(), '2026-12-06');
-        expect([...day(weekend, '2026-12-06').classList]).toEqual(['day', 'day_off', 'day_today']);
+        expect([...day(weekend, '2026-12-06').classList]).toEqual(['day', 'day_off', 'kv-today-number']);
         expect(day(weekend, '2026-12-06').title).toBe('Sun, Dec 6, 2026, today: the center is closed on these days');
     });
 

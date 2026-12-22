@@ -106,7 +106,7 @@ export default class KvellMonth extends LightningElement {
                         selected: chosen ? 'true' : 'false',
                         current: isToday ? 'date' : null,
                         label: `${fullDate(value)}${isToday ? ', today' : ''}`,
-                        className: `day kv-focus${chosen ? ' chosen' : ''}${isToday ? ' is-today' : ''}`
+                        className: `day kv-focus${chosen ? ' kv-selected' : ''}${isToday ? ' kv-today-number' : ''}`
                     };
                 })
             });
