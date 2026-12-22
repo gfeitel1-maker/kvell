@@ -459,6 +459,39 @@ function late(c) {
 }
 
 /**
+ * Erasing a person's details (HIST-25 to HIST-31, D282): a teacher is made inactive and given an email address and a
+ * mobile, a note names them, then they are erased by whoever it is (an overseer, or not), and the erased person is
+ * changed, undone and written to after it, each of which both doors must refuse alike.
+ */
+function erasing(c) {
+    const { r } = c;
+    const here = c.here;
+    // Mostly someone who may erase here (an overseer who can open the location), sometimes anyone.
+    const may = Object.keys(USERS).filter((u) => {
+        try {
+            return c.door.load(null, null, here, null, { by: u }).canErase === true;
+        } catch {
+            return false;
+        }
+    });
+    const by = may.length && r.chance(0.85) ? r.pick(may) : c.by();
+    const twin = r.chance(0.5) ? 'Erin Twin' : 'Kim Sample';
+    // A teacher made for it has nothing planned; Kim Sample may be a teacher of the table, with plans or another of the same name.
+    const mine = (d) => d.door.records.teachers.filter((t) => t.Name === twin).at(-1);
+    const nameOf = (d) => mine(d)?.Name ?? twin;
+    const send = (d, steps, seen) => ({ call: 'apply', by, args: [{ seen: seen ?? d.door.now(), location: here, label: 'Changed a teacher', area: 'Teachers', action: 'Changed', steps }] });
+    c.queue.push(
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: mine(d)?.Id ?? 't9', fields: { Email__c: 'kim.erase@example.com', Mobile__c: '555-0100', Active__c: false } }]),
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Override__c', id: 'o1', fields: { Note__c: `Call ${nameOf(d)} on 555-0100 or kim.erase@example.com` } }]),
+        (d) => ({ call: 'apply', by, args: [{ erase: mine(d)?.Id ?? 't9', name: r.chance(0.9) ? nameOf(d) : r.pick(NAMES), seen: r.chance(0.9) ? d.door.now() : d.seen(), location: here }] }),
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: mine(d)?.Id ?? 't9', fields: { Name: 'Lee Test' } }]),
+        (d) => ({ call: 'apply', by, args: [{ undo: d.entries().at(r.int(0, Math.max(0, d.entries().length - 1))) ?? 'e999', location: here }] }),
+        null
+    );
+    return send(c, [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: twin, Role__c: 'Lead', Active__c: true } }], c.door.now());
+}
+
+/**
  * A whole file opening, in order (FILE-5, FILE-10): one admin makes a location as group `file:…`, then
  * fills it two or three times with records that point only inside it (what the earlier fills made), and
  * reads what is there so far; now and then another call comes between, as another admin may.
@@ -669,7 +702,8 @@ const MAKERS = [
     [6, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: Array.from({ length: c.r.int(1, 2) }, () => coverStep(c)) })] })],
     [2, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [coverStep(c, { standsInFor: c.idIn('teachers'), ...(c.r.chance(0.5) ? { standInBlocks: [] } : {}) })] })] })],
     [3, standIn],
-    [3, placedDays]
+    [3, placedDays],
+    [3, erasing]
 ];
 const TOTAL = MAKERS.reduce((n, [w]) => n + w, 0);
 
