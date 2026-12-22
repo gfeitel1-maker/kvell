@@ -1607,6 +1607,11 @@ button.day-mark[aria-pressed='true']:hover {
     width: var(--kv-space-4);
     height: var(--kv-space-4);
 }
+/* The top bar's chevron was 1em at the body text size, so it keeps growing with the browser's font size. */
+.kv-location_toolbar .kv-location-mark {
+    width: var(--kv-text-md);
+    height: var(--kv-text-md);
+}
 .kv-location-list {
     position: absolute;
     top: calc(100% + var(--kv-space-1));

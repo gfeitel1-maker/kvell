@@ -67,7 +67,7 @@ const choose = async (el, id, turns) => {
     choice(el, id).click();
     await settle(turns);
 };
-const choices = (el) => [...app(el).shadowRoot.querySelectorAll('.location-list button[data-id]')];
+const choices = (el) => [...app(el).shadowRoot.querySelectorAll('.kv-location-list button[data-id]')];
 const choice = (el, id) => choices(el).find((b) => b.dataset.id === id);
 const pickerName = (el) => {
     const select = firstSetup(el)?.querySelector('.top-location select');
@@ -348,9 +348,9 @@ describe('several locations', () => {
         // Safari gives a press on a choice's focus to the list's wrapper, and the list stays for the click.
         await open();
         press(choice(el, 'maple'));
-        inApp(el, '.location').focus();
+        inApp(el, '.kv-location').focus();
         await settle(1);
-        expect([choices(el).length, app(el).shadowRoot.activeElement]).toEqual([3, inApp(el, '.location')]);
+        expect([choices(el).length, app(el).shadowRoot.activeElement]).toEqual([3, inApp(el, '.kv-location')]);
         press(inApp(el, '.title')); // a tap on nothing, which iOS may send no click for
         await settle(1);
         closed();
