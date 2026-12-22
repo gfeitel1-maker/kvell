@@ -12,7 +12,8 @@ import { keptIn } from '../core/door/kept.js';
 
 export function openStore(file) {
     const db = new DatabaseSync(file);
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
+    // secure_delete: what is deleted or written over in a page is zeroed there, not left (DESK-8).
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON;');
     const statements = new Map();
     const prepared = (query) => {
         if (!statements.has(query)) statements.set(query, db.prepare(query));
@@ -31,6 +32,12 @@ export function openStore(file) {
                 throw e;
             }
             db.exec('PRAGMA wal_checkpoint(PASSIVE)'); // into kvell.db itself, not only its journal
+        },
+        // DESK-8: after an erasure the file is rebuilt without its free pages and the journal emptied, so no old
+        // bytes of the person's details stay in either.
+        compact() {
+            db.exec('VACUUM');
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
         }
     });
     return { read: kept.read, write: kept.write, note: kept.note, close: () => db.close() };

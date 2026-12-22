@@ -12,6 +12,10 @@
  * A location removed takes its history with it (ACCESS-48): when a center the last write kept is gone, the
  * entries kept at it are dropped in the same transaction, as the door dropped them.
  *
+ * Erasing a person's details (HIST-27, DESK-8, CLOUD-583): the entries the door rewrote are written over in place
+ * (their rows and pieces), and once that is saved `sql.compact()`, when the place has one, takes the old bytes out of
+ * the file itself (Windows: the file is vacuumed and its journal emptied; Cloudflare has none, and says so).
+ *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
@@ -118,11 +122,28 @@ export function keptIn(sql) {
             const from = changesWritten - dropped;
             added = door.historySince ? door.historySince(from) : door.history.slice(from);
             added.forEach((entry, j) => sql.run(ADD_CHANGE, lastSeq + j + 1, entry.id, stored(`change ${lastSeq + j + 1}`, JSON.stringify(entry))));
+            // HIST-27: entries an erasure rewrote are written over where they are kept; a new entry above is
+            // already the rewritten one when both happen in one change.
+            for (const entry of door.rewrittenEntries?.() ?? []) {
+                const row = sql.all('SELECT seq FROM changes WHERE id = ?', entry.id)[0];
+                if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
+            }
             remember('state', door.state());
         });
+        const erased = added.some((e) => e.group === 'erase') || (door.rewrittenEntries?.() ?? []).length > 0;
+        door.keptRewritten?.();
         written = now;
         changesWritten += added.length - dropped;
         lastSeq += added.length;
+        // DESK-8: what the erasure replaced is taken out of the file itself. The change is saved either way: a
+        // place that can't compact leaves the old bytes where its storage keeps them, and says so (its protocol).
+        if (erased) {
+            try {
+                sql.compact?.();
+            } catch {
+                // saved all the same
+            }
+        }
     }
 
     /**

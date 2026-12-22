@@ -298,3 +298,57 @@ test('ACCESS-48 DESK-3 a removed location\'s history goes from the file with it,
         await kvell.stop();
     }
 });
+
+// DESK-8 HIST-27 HIST-31: erasing a person's details leaves no trace of them in the file, its journal or what it holds.
+test("DESK-8 HIST-27 HIST-31 after an erasure nothing the file holds, not even its free space or its journal, has the person's name, email, mobile, number or reason", async () => {
+    const where = folder();
+    const NAME = 'Ellis Gorsemoor';
+    const SECRETS = [NAME, 'ellis.gorsemoor@example.org', '555-0147-2288', '7340159', 'Migraine clinic visit', 'Gorsemoor'];
+    const holds = () => {
+        const out = [];
+        for (const f of ['kvell.db', 'kvell.db-wal', 'kvell.db-shm']) {
+            const file = path.join(where, f);
+            if (!fs.existsSync(file)) continue;
+            const text = fs.readFileSync(file).toString('latin1').toLowerCase();
+            for (const s of SECRETS) if (text.includes(s.toLowerCase())) out.push(`${f} holds ${s}`);
+        }
+        return out;
+    };
+    let kvell = await start(where);
+    try {
+        await addCenter(kvell);
+        const center = kvell.door().records.centers[0].Id;
+        const make = (label, area, steps) => call(kvell, 'KvellController.applyChange', { change: { label, area, action: 'Added', location: center, seen: kvell.door().now(), steps } });
+        assert.equal((await make(`Added ${NAME}`, 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: NAME, Role__c: 'Lead', Email__c: SECRETS[1], Mobile__c: SECRETS[2], Employee_Number__c: SECRETS[3], Active__c: true } }])).body.value.ok, true);
+        const ellis = kvell.door().records.teachers[0];
+        assert.equal((await make(`Added an absence for ${NAME}`, 'Time off', [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: ellis.Id, Date__c: '2020-01-06', Reason__c: SECRETS[4] } }])).body.value.ok, true);
+        assert.equal((await call(kvell, 'KvellController.applyChange', { change: { label: `Made ${NAME} inactive`, area: 'Teachers', action: 'Changed', location: center, seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, name: NAME, fields: { Active__c: false } }] } })).body.value.ok, true);
+        assert.ok(holds().length > 0, 'the file holds them before the erasure, so the search below means something');
+        const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location: center, seen: kvell.door().now() } })).body.value;
+        assert.equal(erased.ok, true, JSON.stringify(erased));
+        assert.deepEqual(holds(), []);
+        // The same in what the file holds as rows, and the entries keep their dates and makers.
+        const { DatabaseSync } = await import('node:sqlite');
+        const db = new DatabaseSync(path.join(where, 'kvell.db'));
+        try {
+            for (const { name: table } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+                const rows = JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all().map((r) => ({ ...r }))).toLowerCase();
+                for (const s of SECRETS) assert.ok(!rows.includes(s.toLowerCase()), `${table} holds ${s}`);
+            }
+            assert.equal(db.prepare('SELECT COUNT(*) AS n FROM changes').get().n, 5);
+        } finally {
+            db.close();
+        }
+    } finally {
+        await kvell.stop();
+    }
+    assert.deepEqual(holds(), []);
+    kvell = await start(where);
+    try {
+        assert.equal(kvell.door().records.teachers[0].Name, 'Former teacher');
+        assert.equal(kvell.door().records.teachers[0].Erased__c, true);
+        assert.deepEqual(kvell.door().history.map((e) => e.label), ['Added Birch Example', 'Added Former teacher', 'Added an absence for Former teacher', 'Made Former teacher inactive', "Erased a person's details"]);
+    } finally {
+        await kvell.stop();
+    }
+});
