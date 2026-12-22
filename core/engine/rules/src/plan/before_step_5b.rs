@@ -247,7 +247,7 @@ pub(super) fn prepare_program_days(
     for p in uniques(&mut ctx.problems, &data.get("programs"), "program")? {
         let active = !matches!(p.get("active"), Value::Bool(false));
         let record = p.with("active", Value::Bool(active));
-        ctx.programs_by_id.set(p.get("id"), Program::read(&record));
+        Rc::make_mut(&mut ctx.programs_by_id).set(p.get("id"), Program::read(&record));
         records.set(p.get("id"), record);
     }
     let days = sort_records(&data.get("programDays").or_else(list(vec![])))?;
@@ -484,7 +484,7 @@ fn state(ctx: &Ctx) -> String {
         format!("{} {} {} {:?}", ctx.closed, ctx.open, ctx.close, ctx.span),
         stringify(&list(ctx.problems.list.clone())).unwrap_or_default(),
     ];
-    for r in &ctx.rooms {
+    for r in ctx.rooms.iter() {
         out.push(format!("{:?} {:?}", r.id, ctx.room_hours.get(&r.id)));
     }
     for e in &ctx.running {

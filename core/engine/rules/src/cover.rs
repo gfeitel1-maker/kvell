@@ -5,8 +5,8 @@
 use crate::dates::{SLOT_MINUTES, SLOTS, check_time_pair, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, name_text};
 use crate::plan::{
-    Counted, WhereKind, Work, absence_counted, analyse, available_blocks, shifts,
-    shifts_are_covers, slot_range, stretches, without_absences,
+    CenterRecords, Counted, WhereKind, Work, absence_counted, analyse, analyse_day,
+    available_blocks, shifts, shifts_are_covers, slot_range, stretches, without_absences,
 };
 use crate::records::{Absence, items};
 use crate::sort::{by_key, sort_by, sort_by_keys};
@@ -50,7 +50,7 @@ fn refusal_in(work: &Work, place_id: &Value) -> Value {
 /// The active teachers in name order (R35), then by id: how every list of who could cover is ordered.
 fn in_name_order(work: &Work, order: &dyn TextOrder, keep: impl Fn(usize) -> bool) -> Vec<usize> {
     let mut chosen: Vec<usize> = (0..work.ctx.teachers.len())
-        .filter(|&t| work.ctx.teachers[t].active && keep(t))
+        .filter(|&t| work.ctx.active[t] && keep(t))
         .collect();
     let teachers = &work.ctx.teachers;
     sort_by_keys(
@@ -179,7 +179,7 @@ fn effects_of(
     // A cover that couldn't apply changes nothing. R30: on a closed day only a program running can be covered.
     if (ctx.closed && !ctx.running_by_id.has(chosen))
         || ctx.hours_for(chosen).closed
-        || !teacher.active
+        || !ctx.active[t]
     {
         return Ok(Vec::new());
     }
@@ -286,14 +286,11 @@ type Shifts = Vec<(i32, i32)>;
 /// blocks (R39), in minutes; none for a teacher whose shifts are their covers (a substitute).
 fn pieces_of(
     data: &Value,
+    records: &CenterRecords,
     date: &Value,
     teacher_id: &Value,
     order: &dyn TextOrder,
 ) -> Answer<(Vec<Piece>, Shifts)> {
-    // Records that aren't a record (or a list) are refused, as the rules in JavaScript refuse them.
-    if !matches!(data, Value::Object(_) | Value::Array(_)) {
-        return Err(Thrown::type_error("records that aren't a record"));
-    }
     let absences = data.get("absences").or_else(list(vec![]));
     let mut kept = Vec::new();
     for a in items(&absences)? {
@@ -301,8 +298,7 @@ fn pieces_of(
             kept.push(a.clone());
         }
     }
-    let without = data.with("absences", list(kept));
-    let work = analyse(&without, date, order)?;
+    let work = analyse_day(&records.with_absences(list(kept)), date, order)?;
     let mut pieces: Vec<(Value, i32, i32)> = Vec::new();
     let mine = work.ctx.teachers.iter().position(|t| t.id.same(teacher_id));
     for seg in mine.map(|i| &work.segments[i][..]).unwrap_or(&[]) {
@@ -425,7 +421,7 @@ pub fn stand_in_pieces(
     order: &dyn TextOrder,
 ) -> Answer<Value> {
     Ok(list(
-        pieces_of(data, date, teacher_id, order)?
+        pieces_of(data, &CenterRecords::read(data)?, date, teacher_id, order)?
             .0
             .iter()
             .map(Piece::value)
@@ -444,13 +440,14 @@ pub fn stand_in_options(
     teacher_id: &Value,
     order: &dyn TextOrder,
 ) -> Answer<Value> {
-    let (pieces, shifts) = pieces_of(data, date, teacher_id, order)?;
+    let records = CenterRecords::read(data)?;
+    let (pieces, shifts) = pieces_of(data, &records, date, teacher_id, order)?;
     // The day as it stands, worked out once for the whole day's options and each shift's (T12); not at
     // all when there is nothing to stand in for, as before.
     let work = if pieces.is_empty() {
         None
     } else {
-        Some(analyse(data, date, order)?)
+        Some(analyse_day(&records, date, order)?)
     };
     let options = match &work {
         Some(work) => stand_in_options_from(work, teacher_id, &pieces, order)?,

@@ -24,10 +24,12 @@ use std::rc::Rc;
 
 #[cfg(test)]
 mod before_step_5b;
+mod center_records;
 mod judge;
 mod locate;
 mod prepare;
 mod times;
+pub(crate) use center_records::*;
 pub(crate) use judge::*;
 pub(crate) use locate::*;
 pub(crate) use prepare::*;
@@ -46,14 +48,13 @@ pub struct Hours {
 
 /// A teacher read once (audit step 5): the id, name and role as the record gave them, whether they lead,
 /// and when they are active. Whether they are active depends on the date (R5), so what that is read from
-/// is kept (`active_on`); `active` is that for the day planned.
+/// is kept (`active_on`); `Ctx::active` is that for the day planned.
 pub struct Teacher {
     pub id: Value,
     pub name: Value,
     pub role: Value,
     /// R13a: their role is "lead".
     pub lead: bool,
-    pub active: bool,
     /// R5: a record that is something and not marked `active: false`.
     on_list: bool,
     /// R5 (D153): the day they stop being active, when `inactiveFrom` is a date.
@@ -61,20 +62,16 @@ pub struct Teacher {
 }
 
 impl Teacher {
-    /// A teacher read once, active or not as of `date`.
-    pub fn read(rec: &Value, date: &Value) -> Teacher {
+    pub fn read(rec: &Value) -> Teacher {
         let (on_list, inactive_from) = crate::records::activity(rec);
-        let mut teacher = Teacher {
+        Teacher {
             id: rec.get("id"),
             name: rec.get("name"),
             role: rec.get("role"),
             lead: is_lead(rec),
-            active: false,
             on_list,
             inactive_from,
-        };
-        teacher.active = teacher.active_on(date);
-        teacher
+        }
     }
 
     /// R5 (D153): active on a date unless marked inactive, or inactive from a day on or before it.
@@ -226,8 +223,9 @@ impl ProgramDay {
 
 /// A usual block (or meeting place, or block made for the day) on the day planned: the block read once
 /// (`Block`, audit step 3) and what the day does to it.
+#[derive(Clone)]
 pub(crate) struct UsualBlock {
-    block: Block,
+    block: Rc<Block>,
     never_applies: bool,
     /// R43: a break or planning time a one-day change lays over the day planned (R46: or new hours' block).
     day_change: bool,
@@ -247,7 +245,7 @@ impl std::ops::Deref for UsualBlock {
 impl UsualBlock {
     fn new(block: Block, day_change: bool, meeting: bool) -> UsualBlock {
         UsualBlock {
-            block,
+            block: Rc::new(block),
             never_applies: false,
             day_change,
             off: false,
@@ -308,7 +306,8 @@ pub struct RunningProgram {
     pub close: i32,
 }
 
-/// Everything about the day planned, read and checked from the records once.
+/// Everything about the day planned: the center's records, shared (`CenterRecords`), and what the date makes
+/// of them.
 pub struct Ctx {
     pub center: Rc<Center>,
     pub date: Value,
@@ -322,11 +321,13 @@ pub struct Ctx {
     open: i32,
     close: i32,
     room_hours: KeyMap<Hours>,
-    age_groups: KeyMap<AgeGroup>,
-    pub rooms: Vec<Room>,
-    pub rooms_by_id: KeyMap<usize>,
-    pub teachers: Vec<Teacher>,
-    teachers_by_id: KeyMap<usize>,
+    age_groups: Rc<KeyMap<AgeGroup>>,
+    pub rooms: Rc<Vec<Room>>,
+    pub rooms_by_id: Rc<KeyMap<usize>>,
+    pub teachers: Rc<Vec<Teacher>>,
+    teachers_by_id: Rc<KeyMap<usize>>,
+    /// R5: whether each of `teachers` is active on the date.
+    pub active: Vec<bool>,
     all_blocks: Vec<UsualBlock>,
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
@@ -338,7 +339,7 @@ pub struct Ctx {
     scheduled: KeySet,
     room_usual: KeyMap<(i32, i32)>,
     span: (i32, i32),
-    programs_by_id: KeyMap<Program>,
+    programs_by_id: Rc<KeyMap<Program>>,
     pub running: Vec<RunningProgram>,
     pub running_by_id: KeyMap<usize>,
     /// R39: each teacher's shifts that day, in minutes, and whether they are covers standing in for
@@ -548,7 +549,12 @@ pub fn plan_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Val
 
 /// The day planned, with its working.
 pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
-    analyse_with(data, date, order, true)
+    analyse_day(&CenterRecords::read(data)?, date, order)
+}
+
+/// `analyse` for records read already.
+pub fn analyse_day(records: &CenterRecords, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
+    analyse_with(records, date, order, true)
 }
 
 /// The day worked out as far as where everyone is (`ctx` and `whereabouts`, and the places judged), for
@@ -556,12 +562,21 @@ pub fn analyse(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work
 /// `plan` is null. Every step that can refuse the records still runs, in the same order (a room marked
 /// fine is checked as the public plan would check it), so records refused by `analyse` are refused here
 /// with the same error.
-pub fn analyse_whereabouts(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Work> {
-    analyse_with(data, date, order, false)
+pub fn analyse_whereabouts(
+    records: &CenterRecords,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Work> {
+    analyse_with(records, date, order, false)
 }
 
-fn analyse_with(data: &Value, date: &Value, order: &dyn TextOrder, public: bool) -> Answer<Work> {
-    let mut ctx = prepare(data, date, order)?;
+fn analyse_with(
+    records: &CenterRecords,
+    date: &Value,
+    order: &dyn TextOrder,
+    public: bool,
+) -> Answer<Work> {
+    let mut ctx = prepare_day(records, date, order)?;
     let mut whereabouts = Vec::with_capacity(ctx.teachers.len());
     for i in 0..ctx.teachers.len() {
         let slots = locate_teacher(&mut ctx, i)?;
@@ -705,9 +720,7 @@ impl Ctx {
     }
 
     fn teacher_active(&self, id: &Value) -> bool {
-        self.teachers_by_id
-            .get(id)
-            .is_some_and(|&i| self.teachers[i].active)
+        self.teachers_by_id.get(id).is_some_and(|&i| self.active[i])
     }
 
     /// R24: a room's usual hours (the center's for a room that isn't active or known).
@@ -730,11 +743,18 @@ impl Ctx {
 
 /// R34: the first day after `date` the center opens, as the rules plan it, looking up to a year ahead; null when none.
 pub fn next_open_day(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
+    // Read at the first day that isn't plainly closed, so what is wrong with the records comes after that.
+    let mut records = None;
     for n in 1..=366 {
         let next = Value::from(crate::dates::add_days(date, n)?);
-        if crate::records::why_closed(&data.get("center"), &next)?.is_null()
-            && !plan_day(data, &next, order)?.get("closed").truthy()
-        {
+        if !crate::records::why_closed(&data.get("center"), &next)?.is_null() {
+            continue;
+        }
+        let records = match &mut records {
+            Some(read) => read,
+            none => none.insert(CenterRecords::read(data)?),
+        };
+        if !analyse_day(records, &next, order)?.ctx.closed {
             return Ok(next);
         }
     }
@@ -1094,9 +1114,9 @@ mod step_5a {
     fn a_teacher_read_once_is_active_on_each_date_as_before() {
         for rec in odd_records() {
             for date in dates() {
-                let teacher = Teacher::read(&rec, &date);
+                let teacher = Teacher::read(&rec);
                 assert_eq!(
-                    teacher.active,
+                    teacher.active_on(&date),
                     old_active_on(&rec, &date),
                     "{rec:?} {date:?}"
                 );
@@ -1113,7 +1133,7 @@ mod step_5a {
                     );
                 }
             }
-            let teacher = Teacher::read(&rec, &Value::from("2026-01-05"));
+            let teacher = Teacher::read(&rec);
             assert!(teacher.id.same(&rec.get("id")) && teacher.name.same(&rec.get("name")));
             assert!(teacher.role.same(&rec.get("role")));
             assert_eq!(teacher.lead, rec.get("role").is("lead"));

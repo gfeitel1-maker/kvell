@@ -150,7 +150,7 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
         "usualHours" => plan::usual_hours(&a, &b, &c, order)?,
         "usualHoursOf" => plan::usual_hours_of(&a, &b, &c, order)?,
         "requestChecks" => requests::request_checks(&a, &b, &c, order)?,
-        "usualRoomBlocks" => plan::usual_room_blocks(&a, &b, order)?,
+        "usualRoomBlocks" => plan::usual_room_blocks(&plan::CenterRecords::read(&a)?, &b, order)?,
         "coverOptions" => cover::cover_options(&a, &b, &c, &d, &e, order)?,
         "coverRefusal" => cover::cover_refusal(&a, &b, &c, &d, &e, order)?,
         "couldGoIn" => cover::could_go_in(&a, &b, &c, &d, &e, order)?,

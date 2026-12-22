@@ -21,7 +21,10 @@ times read once, whole-day meaning neither time truthy), and step 5 (T19: a teac
 and an age group read once into `plan::Teacher`, `plan::Room` and `early_childhood::AgeGroup`; T20: a special
 program, a program day, a special day and the center read once into `plan::Program`, `plan::ProgramDay`,
 `records::SpecialDay` and `plan::Center`, with `records::Recurrence` the one place that says when a repeating day
-falls). The rest stands as recommended work.
+falls), and step 6 (T21: what doesn't depend on the date read once into `plan::CenterRecords`, each day made
+from it by `prepare_day`, and shared by the questions that plan several days or one day twice: the
+`dayHours`, `requestChecks`, `standInOptions` and `nextOpenDay` rows of 3.2). The rest stands as
+recommended work.
 
 Since T9, `plan.rs` is the folder `plan/`: `mod.rs` (the day's types, `analyse`, problems),
 `prepare.rs` (lines 453-1437 here), `times.rs` (1438-1763), `locate.rs` (1764-2345) and `judge.rs`

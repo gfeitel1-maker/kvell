@@ -972,3 +972,44 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   checks, `why_closed`, `problem_subjects` and `special_day_dates` still read their records' fields, as
   they are questions over the data as sent (and overrides, whose times are read in `check_overrides` and
   `fine_slots`, are not on step 5's list).
+
+### T21. The audit's step 6: a center is read once, and each day prepared from it
+
+- **Issue:** step 6 of `rust-audit.md` section 2.3. `prepare` read, sorted and checked every teacher, room,
+  age group, usual block, meeting and program for each date it was asked about, so a question that plans
+  several days (`requestChecks`, up to 61; `nextOpenDay`) or one day twice (`dayHours`, `standInOptions`)
+  did all of it again each time.
+- **Why it matters:** of that work only which blocks, special days and program days fall on the date is
+  the day's. The rest is the same for every date, and is most of what a long time-off request waits for.
+- **Decision:** `plan::CenterRecords::read(data)` reads what doesn't depend on the date (the center, and the
+  lists shared by `Rc`), and `prepare_day(&records, date)` makes a day of it. `prepare` and `analyse`
+  are the two together. Named `CenterRecords`, not the audit's `Center`, since T20's `Center` is the center's
+  own record. `requestChecks`, `nextOpenDay`, `dayHours` and `standInOptions` read once and share it; nothing is
+  kept between questions. What a day changes is its own copy: the blocks' flags (each `UsualBlock` points at
+  a shared `Block`), who is active (`Ctx.active`, in place of `Teacher.active`), the hours and the problems.
+- **The order errors come in** is unchanged (audit 2.4). Reading raises only "records that aren't a record", which
+  always came first. The teachers, rooms, age groups, usual blocks and meetings, read one after another with
+  nothing of the date's between them, are one `Result`, raised after the date and the center's times; the
+  programs and their days are a second, raised after the special days. Ids given twice are kept with each and
+  added to the day's problems at the same point. `nextOpenDay` reads at the first day that isn't plainly
+  closed, as before.
+- **Files:** `core/engine/rules/src/plan/center_records.rs` (new), `plan/prepare.rs`, `plan/mod.rs`,
+  `plan/locate.rs`, `cover.rs`, `hours.rs`, `requests.rs`, `lib.rs`, `plan/before_step_5b.rs` (test only),
+  `tests/center_day_traps.rs` and `tests/center_day_traps/` (new), `rust-audit.md`, the rebuilt
+  `kvellRules.resource` and `kvellDoor.wasm`.
+- **Tests added:** `tests/center_day_traps.rs`, 3,803 lines recorded from the code before the change and
+  committed first: the questions above over a two-week cycle in which one day has everything a day can change,
+  with each list and center field missing or empty; and every way of 56 to be wrong, alone and in pairs.
+  Three deliberate slips fail it: the usual day keeping its meetings, the lists raised before the date, the
+  programs raised before the special days (the last two fail T20's traps too).
+- **Regression results:** formatter, checker (native and WebAssembly) and every Rust test pass. The random
+  comparison finds no difference on 3,000 centers; the case files pass (807); the record keeper's twin run finds
+  none in 450 runs (21,280 calls); lint is clean. A further 24,000 generated questions of these kinds, over
+  misshapen records, answer the same in the old build and the new, errors included.
+- **Performance effect** (native, best of 5; 60 teachers, 15 rooms, 600 blocks): a 60-day request's checks
+  13 ms to 3 ms; who could stand in 6.0 to 5.4 ms. On the benchmark's large center 31 days of hours take 161 ms
+  against 180, and a day planned the same (263 against 262). The WebAssembly is 7,284 bytes larger (459,971).
+- **Remaining risks:** `CenterRecords::usual_only` drops the meetings from lists read already, so records whose
+  meetings can't be read are refused there where records without them would not be; `dayHours` plans the day as
+  it stands first, which refuses them already. The programs are now read before the special days are known to
+  be usable: only the work differs, not the answer. Week marks are still sorted for each date.
