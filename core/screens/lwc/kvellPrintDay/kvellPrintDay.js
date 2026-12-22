@@ -86,7 +86,7 @@ export function daySheet(data, today, now = today) {
     const away = awayFrom(data, today, plan);
     const covers = plan.teachers
         // A cover's stretch is always in a place: the rules write its roomId with its coverId.
-        .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(/** @type {Id} */ (s.roomId))}, ${clip(s)}` })))
+        .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ teacherId: t.teacherId, who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(/** @type {Id} */ (s.roomId))}, ${clip(s)}` })))
         .sort((a, b) => compareNames(a.who, b.who) || a.start.localeCompare(b.start));
     const rooms = inPlaceOrder(plan.rooms, roomsById)
         .map((planned) => {
@@ -96,7 +96,9 @@ export function daySheet(data, today, now = today) {
             const stretches = problemStretches(planned, day);
             const short = stretches.filter((s) => s.short > 0);
             const unknown = stretches.some((s) => s.unknown);
-            const by = [...new Set(covers.filter((c) => c.roomId === planned.roomId).map((c) => c.who))];
+            // TEACH-671: one name for each person covering, told apart by who they are, never merged by a shared name
+            // (two people erased both read "Former teacher").
+            const by = [...new Map(covers.filter((c) => c.roomId === planned.roomId).map((c) => [c.teacherId, c.who])).values()];
             const covering = by.length ? `; ${w('covering')}: ${by.join(', ')}` : '';
             const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(compareNames);
             const outHere = missing.length ? `; ${w('absent')}: ${missing.join(', ')}` : '';

@@ -612,7 +612,7 @@ public with sharing class KvellErase {
         public void write() {
             update as system new Kvell_Teacher__c(
                 Id = person.Id, Name = FORMER, Email__c = null, Mobile__c = null, Employee_Number__c = null, Preferred_Channel__c = null,
-                Active__c = false, Erased__c = true
+                Erased__c = true
             );
             for (String o : changes.keySet()) {
                 List<SObject> rows = changes.get(o);
@@ -662,8 +662,9 @@ public with sharing class KvellErase {
         /** FILE-22: teachers a Kvell file holds as erased, kept so. */
         public void markErased(Set<Id> teacherIds) {
             List<Kvell_Teacher__c> rows = new List<Kvell_Teacher__c>();
-            for (Id id : teacherIds) {
-                rows.add(new Kvell_Teacher__c(Id = id, Name = FORMER, Email__c = null, Mobile__c = null, Employee_Number__c = null, Preferred_Channel__c = null, Active__c = false, Erased__c = true));
+            // Counted in past weeks only by a date they left on; active with no such date is not kept active.
+            for (Kvell_Teacher__c t : [SELECT Id, Active__c, Inactive_From__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH SYSTEM_MODE]) {
+                rows.add(new Kvell_Teacher__c(Id = t.Id, Name = FORMER, Email__c = null, Mobile__c = null, Employee_Number__c = null, Preferred_Channel__c = null, Active__c = t.Active__c == true && t.Inactive_From__c != null, Erased__c = true));
             }
             update as system rows;
         }

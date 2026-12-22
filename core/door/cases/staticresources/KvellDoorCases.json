@@ -1291,7 +1291,8 @@
             "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
             "answer": {"ok": true},
             "fields": {"messages": {"$made.m1": {"Body__c": "Ana Examples stay, Mana Example stays, (Former teacher), Former teacher's."}}}
-        }
+        },
+        {"name": "HIST-26 a person who left on a day stays counted in the weeks before it: erasing leaves their active and the day they left as they were", "overseers": ["u1"], "set": {"teachers": {"t1": {"Active__c": true, "Inactive_From__c": "2020-01-01", "Email__c": "ana@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}}, "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}, "answer": {"ok": true, "said": "Erased a person's details."}, "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null, "Mobile__c": null, "Active__c": true, "Inactive_From__c": "2020-01-01", "Erased__c": true}}}}
     ],
     "fieldCases": [
         {

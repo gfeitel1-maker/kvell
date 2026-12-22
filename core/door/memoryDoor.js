@@ -960,7 +960,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (o === 'Kvell_Teacher__c') own[NUMBER] = numbers[i];
             if (o === 'Kvell_Teacher__c' && !erasedGiven[i]) delete own[ERASED];
             // FILE-22: whatever a file says of an erased person, they come in with no details.
-            if (erasedGiven[i]) Object.assign(own, Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), { Name: FORMER, Active__c: false, [ERASED]: true });
+            if (erasedGiven[i]) Object.assign(own, Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), { Name: FORMER, Active__c: Boolean(own.Active__c && own.Inactive_From__c), [ERASED]: true }); // still counted in past weeks only by a date they left on
             const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
@@ -1220,7 +1220,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 return next;
             });
         }
-        const person = { ...t, ...Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), Name: FORMER, Active__c: false, [ERASED]: true };
+        const person = { ...t, ...Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), Name: FORMER, [ERASED]: true }; // Active and the day they left are kept: past weeks and ratios still count them (HIST-26)
         const entries = history.map((e) => {
             if (e.location !== here) return e;
             const records2 = e.records.map((r) => {

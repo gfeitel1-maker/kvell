@@ -323,7 +323,18 @@ pub(crate) fn as_erased(fields: &mut Object) {
         fields.set(f, Value::Null);
     }
     fields.set("Name", text(FORMER));
-    fields.set("Active__c", Value::Bool(false));
+    // Counted in past weeks only by a date they left on; active with no such date is not kept active.
+    let left = fields
+        .get("Active__c")
+        .cloned()
+        .unwrap_or_default()
+        .truthy()
+        && fields
+            .get("Inactive_From__c")
+            .cloned()
+            .unwrap_or_default()
+            .truthy();
+    fields.set("Active__c", Value::Bool(left));
     fields.set(ERASED, Value::Bool(true));
 }
 

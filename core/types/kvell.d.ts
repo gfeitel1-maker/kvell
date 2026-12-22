@@ -160,6 +160,8 @@ export interface Teacher {
     employeeNumber?: string | null;
     /** The channel the teacher's messages go by (D29, R19; screens only). */
     preferredChannel?: string | null;
+    /** DATA-67 (D282): their details were erased; they read "Former teacher", with no email, mobile or ID number (Erased__c; screens only). */
+    erased?: boolean;
 }
 
 export type BlockKind = 'room' | 'break' | 'planning' | 'onShift' | 'available';

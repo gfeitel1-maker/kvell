@@ -181,3 +181,17 @@ describe('SHOW-134 SHOW-291 D200 a save the screens leave to the frame to say le
         }
     });
 });
+
+describe('HIST-25 HIST-28 erasing a person goes through the same sequence', () => {
+    test('HIST-25 TEACH-669 the door gets the erasure as its own change, { erase, name, seen }; HIST-28 it is never offered to Undo, and nothing is drafted', async () => {
+        const { door, calls } = adapter({ answers: [{ ok: true, entryId: 'e-erase', said: "Erased a person's details." }] });
+        const saver = saveSequence(door);
+        const result = await saver.save({ type: 'erase', teacherId: 't-erin', name: 'erin leftwood', token: 'erase-1' });
+        expect(door.apply.mock.calls[0][0]).toEqual({ erase: 't-erin', name: 'erin leftwood', seen: '2026-12-07T14:00:00.000Z' });
+        expect(result).toMatchObject({ ok: true, said: "Erased a person's details.", entryIds: ['e-erase'], drafted: [] });
+        expect(calls.filter(([what]) => what === 'apply')).toHaveLength(1);
+        expect(saver.undoable()).toBeNull();
+        const refused = await saveSequence(adapter({ answers: [{ ok: false, kind: 'refused', message: "The name typed doesn't match. Nothing was erased." }] }).door).save({ type: 'erase', teacherId: 't-erin', name: 'x' });
+        expect(refused).toMatchObject({ ok: false, message: "The name typed doesn't match. Nothing was erased." });
+    });
+});

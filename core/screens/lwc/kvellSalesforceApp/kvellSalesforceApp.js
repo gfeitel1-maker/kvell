@@ -58,7 +58,7 @@ const LAST_LOCATION = 'kvell.location'; // where this browser remembers the loca
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
  * Apex answers `unknown` (core/types/salesforce.d.ts); each call's answer is cast to what its method
  * returns, as docs/data.md and the Apex say.
- * @typedef {Records & { me?: Id }} Held the records held, with the signed-in admin (`me`, MSG-31)
+ * @typedef {Records & { me?: Id, canErase?: boolean }} Held the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52)
  * @typedef {{ id: Id | undefined, name?: string }} Here the location shown (its id undefined until a load says)
  * @typedef {{ id: Id, name: string }} Place a location the admin can open
  * @typedef {{ key: number, moved: boolean, said?: boolean }} Visit
@@ -68,7 +68,7 @@ const LAST_LOCATION = 'kvell.location'; // where this browser remembers the loca
  * @typedef {{ day: string, area: string | null, entries: unknown[], more: boolean, loading: boolean, me?: unknown, error?: string }} History
  * @typedef {{ error?: string }} Access who can open the location, as whoCanOpen answers it (only the screens read the rest)
  * @typedef {{ state?: string, error?: string }} FormLink the teacher form's link, as readLink and replaceLink answer it (only the screens read the rest)
- * @typedef {{ now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, records?: SalesforceLists }} CenterAnswer loadCenter's answer
+ * @typedef {{ now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, records?: SalesforceLists }} CenterAnswer loadCenter's answer
  * @typedef {Answer & { ids?: Record<string, Id>, more?: boolean }} DoorAnswer applyChange's answer (`more`: a location removed over several calls, FILE-10)
  * @typedef {{ now?: string, me?: Id, entries?: (Entry & { id: Id })[] }} ChangesAnswer changesSince's answer
  * @typedef {{ entries?: unknown[], more?: boolean, me?: unknown }} HistoryAnswer loadHistory's answer
@@ -524,8 +524,9 @@ export default class KvellSalesforceApp extends LightningElement {
             }
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone, data.words);
-            // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
-            this.data = { ...data, me: USER_ID, range: { from, to } };
+            // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
+            // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
+            this.data = { ...data, me: USER_ID, canErase: answer?.canErase === true, range: { from, to } };
             this.seen = answer?.now ?? null;
             this.since = this.seen;
             this.failed = null;

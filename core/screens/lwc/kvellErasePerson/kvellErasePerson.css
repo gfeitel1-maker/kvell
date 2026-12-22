@@ -1,0 +1,6 @@
+@import 'c/kvellStyles';
+
+/* TEACH-669: the warning's name box takes the box's own width inside the question box. */
+.erase-name {
+    flex-basis: 100%;
+}

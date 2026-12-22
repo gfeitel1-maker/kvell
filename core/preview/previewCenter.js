@@ -36,7 +36,8 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         const answer = door.load(null, null, here);
         here = answer.location;
         locations = answer.locations;
-        data = { ...toCenterData(answer.records), me };
+        // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true };
         seen = answer.now;
         return data;
     }

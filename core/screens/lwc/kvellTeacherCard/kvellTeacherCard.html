@@ -15,7 +15,7 @@
             <p lwc:if={view.editor.summary} class="kv-error kv-error-summary" role="alert">{view.editor.summary}</p>
 
             <!-- D224: their week at a glance, one line a day, and the way into the whole week. -->
-            <section lwc:if={view.schedule} class="kv-fold" data-fold-section="week" aria-label="Week">
+            <section lwc:if={view.week} class="kv-fold" data-fold-section="week" aria-label="Week">
                 <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="week"
                     aria-expanded={view.folds.week.expanded} aria-controls="fold-week" onclick={toggleFold}>Week</button></h3>
                 <div class="kv-fold-body" id="fold-week" hidden={view.folds.week.hidden}>
@@ -209,6 +209,8 @@
                 </div>
             </section>
 
+            <!-- TEACH-670: once their details were erased, nothing that edits them. -->
+            <template lwc:if={view.editable}>
             <section class="kv-fold" data-fold-section="contact" aria-label="Contact">
                 <h3 lwc:if={view.folds.contact.held} class="kv-fold-title" data-fold-held="contact">Contact</h3>
                 <h3 lwc:else class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="contact"
@@ -281,6 +283,7 @@
                     </div>
                 </div>
             </section>
+            </template>
 
             <div lwc:if={view.editor.isNew} class="kv-actions">
                 <button class="kv-button kv-focus" data-action="create" aria-disabled={view.editor.createWaiting} onclick={createTeacher}>{view.editor.addLabel}</button>
@@ -292,6 +295,15 @@
                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
                 <span class="kv-label" data-note="not-saved">{view.editor.notSavedYet}</span>
             </div>
+
+            <!-- TEACH-668 (D282, D224): "Erase this person", last and apart, only for someone who may erase (ACCESS-52). -->
+            <section lwc:if={view.erase} class="kv-fold" data-fold-section="erase" aria-label="Erase this person">
+                <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="erase"
+                    aria-expanded={view.folds.erase.expanded} aria-controls="fold-erase" onclick={toggleFold}>Erase this person</button></h3>
+                <div class="kv-fold-body" id="fold-erase" hidden={view.folds.erase.hidden}>
+                    <c-kvell-erase-person data={state.data} teacher-id={view.editor.draft.id} today={state.realToday} saved={eraseSaved} onerase={sendErase}></c-kvell-erase-person>
+                </div>
+            </section>
         </section>
     </template>
 </template>
