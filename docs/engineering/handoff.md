@@ -98,7 +98,7 @@ The objects as built in Salesforce are in `docs/data.md` (first table); the rule
 | `center` / `Kvell_Center__c` | A **location** (D119): hours, open weekdays, time zone, the center's words (one JSON field), absence reasons, message channels, special days, cycle weeks and week marks, form settings. Every other record belongs to exactly one location (DATA-40) |
 | `ageGroups` / `Kvell_Age_Group__c` | Children per teacher, and at nap time |
 | `rooms` / `Kvell_Room__c` (+ `Kvell_Room_Age_Group__c`) | Display order, active, set child count, nap window, own hours (R24), one or more age groups (strictest wins, R9) |
-| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel, and an optional employee number typed in by the center (`Employee_Number__c`, DATA-57, D230, T3) |
+| `teachers` / `Kvell_Teacher__c` | Role (lead, assistant, float, substitute, admin), qualified as lead, active, inactive from (R5), contact and preferred channel, and an ID number, one series for the center, made by Kvell or typed (`Employee_Number__c`, DATA-63 to DATA-66, D235, D280, T23) |
 | `usualBlocks` / `Kvell_Usual_Block__c` | A teacher's usual schedule: kind (room, break, planning, onShift, available), weekday, times, effective dates, repeats (weekly or chosen dates), weeks of the cycle |
 | `absences` / `Kvell_Absence__c` | Date, optional start and end (both blank = whole day), reason (private, shown only in Time off, D25) |
 | `covers` / `Kvell_Cover__c` | A teacher placed in a room or a special program (exactly one) for a stretch; `standsInFor` for a whole-day stand-in (R38, R40) |
@@ -274,8 +274,8 @@ The rules a newcomer most needs:
   so a minute counts once; no rates, no overtime. A **lost break** is a break taken in whole or part by
   a cover or a meeting; a break moved or skipped for the day isn't lost (T4, D230). Exports give exact
   times (`[h]:mm`), totals the exact sum of days, Kvell rounds nothing (T2). Two people with the same
-  name are told apart by an optional employee number on the teacher card and in the export, with a
-  warning by name when either has none (T3; `docs/engineering/tickets.md`, phase 2).
+  name are told apart by their ID number, a column on Hours and in every export; every teacher has
+  one (T3, then T23; `docs/engineering/tickets.md`).
 - **Privacy:** why someone is absent shows only in Time off (D25, rule 3 in `skills/README.md`).
 
 ---
@@ -448,7 +448,7 @@ DATA statements, for example DATA-51, DATA-52):
 **The engineering pass** (`docs/engineering/tickets.md`, one ticket per pull request):
 
 - T1 baseline; T2 exact minutes and exports that reconcile; T3 the optional employee number and a
-  warning when two people share a name; T4 lost breaks; T5 invariant tests; T6 the benchmark on every
+  warning when two people share a name (replaced by T23: every teacher has an ID number); T4 lost breaks; T5 invariant tests; T6 the benchmark on every
   pull request, guarded by ratios; T7 the engine audit (`docs/engineering/rust-audit.md`) and its first
   typed step; T8 usual hours from one question and faster hours for payroll; T9 the day planner split
   into `core/engine/rules/src/plan/`; T10 the door's contract (`docs/engineering/door-contract.md`) and

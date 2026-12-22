@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Key__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Which series the record is: always &quot;center&quot; (the one series for the whole center). Unique and required, so two first adds at once can never make two records: the one that loses finds the winner&apos;s.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Which series this is. Kvell keeps it; don&apos;t change it.</inlineHelpText>
+    <label>Key</label>
+    <length>20</length>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

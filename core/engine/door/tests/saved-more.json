@@ -64,19 +64,22 @@
         "Id": "t1",
         "Name": "Ana Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "1"
       },
       {
         "Id": "t2",
         "Name": "Cara Float",
         "Role__c": "Float",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "2"
       },
       {
         "Id": "t3",
         "Name": "Lee Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "3"
       }
     ],
     "usualBlocks": [
@@ -1243,7 +1246,8 @@
           "Id": "t1",
           "Name": "Ana Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "1"
         },
         {
           "Center__c": "c1",
@@ -1251,6 +1255,7 @@
           "Name": "Cara Float",
           "Role__c": "Float",
           "Active__c": true,
+          "Employee_Number__c": "2",
           "Email__c": "cara@example.com"
         },
         {
@@ -1258,7 +1263,8 @@
           "Id": "t3",
           "Name": "Lee Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "3"
         }
       ],
       "usualBlocks": [
@@ -1947,7 +1953,8 @@
           "new-16",
           "new-16"
         ]
-      ]
+      ],
+      "idLast": 0
     }
   }
 }

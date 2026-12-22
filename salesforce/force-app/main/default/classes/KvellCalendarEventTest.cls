@@ -133,7 +133,7 @@ private class KvellCalendarEventTest {
             Map<String, Object> first = send(change('Added ' + n + ' days to the calendar', steps));
             List<Integer> cost = used(queries, saves);
             Assert.areEqual(true, first.get('ok'), String.valueOf(first));
-            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'one change of ' + n + ' events: ' + cost);
+            Assert.isTrue(cost[0] <= 26 && cost[1] <= 8, 'one change of ' + n + ' events: ' + cost);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Calendar_Event__c]);
 
@@ -158,7 +158,7 @@ private class KvellCalendarEventTest {
             Map<String, Object> applied = send(change('Applied ' + (n / 2) + ' changes to the calendar', again));
             cost = used(queries, saves);
             Assert.areEqual(true, applied.get('ok'), String.valueOf(applied));
-            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'one re-import of ' + (n / 2) + ' changed events: ' + cost);
+            Assert.isTrue(cost[0] <= 26 && cost[1] <= 8, 'one re-import of ' + (n / 2) + ' changed events: ' + cost);
             Assert.areEqual(n / 2, [SELECT COUNT() FROM Kvell_Calendar_Event__c WHERE Dates_Print__c LIKE 'm%']);
             Assert.areEqual(n / 2, [SELECT COUNT() FROM Kvell_Special_Day__c WHERE Id NOT IN :ids.values()]);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
@@ -169,7 +169,7 @@ private class KvellCalendarEventTest {
             Map<String, Object> undone = send(new Map<String, Object>{ 'undo' => applied.get('entryId') });
             cost = used(queries, saves);
             Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
-            Assert.isTrue(cost[0] <= 25 && cost[1] <= 8, 'its undo: ' + cost);
+            Assert.isTrue(cost[0] <= 26 && cost[1] <= 8, 'its undo: ' + cost);
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Calendar_Event__c WHERE Dates_Print__c LIKE 'm%']);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
             Assert.areEqual(start, [SELECT Date__c FROM Kvell_Special_Day__c WHERE Name = 'Event 0'].Date__c);

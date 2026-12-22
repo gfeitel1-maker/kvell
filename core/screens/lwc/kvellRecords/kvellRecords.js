@@ -120,6 +120,8 @@ export function toCenterData(raw = {}) {
             payPeriod: /** @type {PayPeriod} */ (own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly'),
             payPeriodFrom: center.Pay_Period_From__c ?? null,
             breaksInTotals: Boolean(center.Breaks_In_Totals__c),
+            // DATA-63 (D235, D280): the center's last ID number, kept by the door apart from the locations, read for a Kvell file only (readPart 'idLast'); none until Kvell makes one.
+            lastIdNumber: /** @type {{ Last__c?: number }[] | undefined} */ (/** @type {unknown} */ (raw['idLast']))?.[0]?.Last__c ?? null,
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -180,7 +182,7 @@ export function toCenterData(raw = {}) {
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
             mobile: t.Mobile__c,
-            // D230: the center's own employee or payroll number, for the hours export.
+            // D235, D280: the teacher's ID number (the field keeps D230's name).
             employeeNumber: t.Employee_Number__c,
             preferredChannel: channelKey(t.Preferred_Channel__c) ?? null
         })),

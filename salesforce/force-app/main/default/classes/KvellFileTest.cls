@@ -394,4 +394,26 @@ private class KvellFileTest {
         }
         Test.stopTest();
     }
+
+    // FILE-21: the center's last ID number, read by an admin with Kvell Admin alone; 0 when none was made
+    @IsTest
+    private static void aKvellFileReadsTheCentersLastIdNumber() {
+        Id maple = KvellTestLocations.add('Maple Example', 'America/New_York');
+        User dana = admin(true);
+        System.runAs(dana) {
+            System.assertEquals(0, lastRead(maple), 'none made yet');
+        }
+        insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = 12);
+        System.runAs(dana) {
+            System.assertEquals(12, lastRead(maple));
+        }
+    }
+
+    private static Decimal lastRead(Id location) {
+        Map<String, Object> part = KvellFile.readPart(location, 'idLast', null);
+        System.assertEquals(false, part.get('more'));
+        List<Map<String, Object>> records = (List<Map<String, Object>>) part.get('records');
+        System.assertEquals(1, records.size());
+        return (Decimal) records[0].get('Last__c');
+    }
 }

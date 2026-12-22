@@ -1,0 +1,184 @@
+//! A teacher's ID number (DATA-63 to DATA-66, D235, D280), as memoryDoor makes and checks it: made as
+//! the next whole number after the center's last (kept with the door's state, apart from the location
+//! records), never one a teacher holds, compared as text ignoring letter case; checked when set; teachers
+//! with none numbered, oldest first, as the door opens what it kept.
+
+use std::collections::HashSet;
+
+use kvell_rules::Value;
+use kvell_rules::value::{number, text};
+
+use crate::{Door, Host, Step, refused};
+
+/// A teacher's ID number is `Employee_Number__c` (D230's field, renamed for people, not in the data).
+pub(crate) const NUMBER: &str = "Employee_Number__c";
+/// DATA-64: the last number is at most 15 digits (the Salesforce field's room); one more is never made.
+pub(crate) const LAST_MAX: f64 = 999_999_999_999_999.0;
+const NEEDS_A_NUMBER: &str = "Every teacher needs an ID number.";
+const NO_MORE: &str = "Kvell can't make another ID number. Type one instead. Nothing was saved.";
+
+/// The spaces trimmed from either end of an ID number, the same in every keeper (not every kind of
+/// white space: no U+0085 and no U+FEFF).
+fn is_space(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+    )
+}
+
+/// An ID number as text, spaces at either end left out: a JSON number reads as its digits.
+pub(crate) fn number_text(v: &Value) -> String {
+    if v.is_nullish() {
+        String::new()
+    } else {
+        v.to_text().trim_matches(is_space).to_string()
+    }
+}
+
+/// DATA-65: the same text ignoring letter case ("007" is not "7").
+fn same(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// The last number as kept: a whole number from 0 to LAST_MAX, else 0.
+pub(crate) fn last_of(v: &Value) -> f64 {
+    match v {
+        Value::Number(n) if n.fract() == 0.0 && (0.0..=LAST_MAX).contains(n) => *n,
+        Value::String(s)
+            if (1..=15).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            s.parse().unwrap_or(0.0)
+        }
+        _ => 0.0,
+    }
+}
+
+impl<H: Host> Door<H> {
+    /// The center's last number, or the one this change has made.
+    fn last_made(&self) -> f64 {
+        self.made_last.max(self.id_last)
+    }
+
+    /// The teacher, other than `except`, of any location, active or not, who holds `wanted`.
+    fn holder_of(&self, wanted: &str, except: &Value) -> Option<Value> {
+        self.kept
+            .records
+            .get("teachers")
+            .iter()
+            .find(|t| {
+                let held = number_text(&t.get(NUMBER));
+                !t.get("Id").same(except) && !held.is_empty() && same(&held, wanted)
+            })
+            .cloned()
+    }
+
+    /// DATA-64: the next plain whole number after the last made, skipping any a teacher holds (and any in
+    /// `reserved`: the numbers an opening file keeps), or refused when there is no room for another.
+    pub(crate) fn next_number(&mut self, reserved: &HashSet<String>) -> Step<String> {
+        let mut n = self.last_made() + 1.0;
+        while n <= LAST_MAX
+            && (self
+                .holder_of(&number(n).to_text(), &Value::Undefined)
+                .is_some()
+                || reserved.contains(&number(n).to_text()))
+        {
+            n += 1.0;
+        }
+        if n > LAST_MAX {
+            return refused(NO_MORE);
+        }
+        self.made_last = n;
+        Ok(number(n).to_text())
+    }
+
+    /// DATA-65: refused when another teacher holds `wanted`, naming them unless their location is one
+    /// this admin can't open.
+    pub(crate) fn not_held(&self, wanted: &str, except: &Value) -> Step<()> {
+        let Some(other) = self.holder_of(wanted, except) else {
+            return Ok(());
+        };
+        let center = self
+            .centers()
+            .iter()
+            .find(|c| c.get("Id").same(&other.get("Center__c")));
+        let who = match center {
+            Some(c) if !self.opens(&self.actor, c) => "Another teacher".to_string(),
+            _ => self.name_of("teachers", &other.get("Id")),
+        };
+        refused(format!(
+            "{who} already has ID number {}.",
+            number_text(&other.get(NUMBER))
+        ))
+    }
+
+    /// A teacher's number set to `value` (teacher `id` holding `current`): checked, as it is kept.
+    pub(crate) fn number_set(&self, value: &Value, id: &Value, current: &Value) -> Step<Value> {
+        let v = number_text(value);
+        if v.is_empty() {
+            return refused(NEEDS_A_NUMBER);
+        }
+        if !same(&v, &number_text(current)) {
+            self.not_held(&v, id)?;
+        }
+        Ok(text(&v))
+    }
+
+    /// DATA-64: the last made, kept with the state once the change's steps are done: no record is written or stamped.
+    pub(crate) fn keep_last(&mut self) {
+        self.id_last = self.id_last.max(self.made_last);
+        self.made_last = 0.0;
+    }
+
+    /// DATA-64: a file's last number (a step's `idLast`) raises the center's last; one that isn't a whole
+    /// number of at most 15 digits refuses the change.
+    pub(crate) fn file_last(&mut self, v: &Value) -> Step<()> {
+        if v.is_undefined() {
+            return Ok(());
+        }
+        match v {
+            Value::Number(n) if n.fract() == 0.0 && (0.0..=LAST_MAX).contains(n) => {
+                self.made_last = self.made_last.max(*n);
+                Ok(())
+            }
+            _ => refused("That change couldn't be made. Nothing was saved."),
+        }
+    }
+
+    /// DATA-66: teachers with no number, numbered as the door opens what it kept: oldest first, each the
+    /// next after the center's last, which is kept with the state.
+    pub(crate) fn number_waiting(&mut self) {
+        let mut last = self.id_last;
+        let waiting: Vec<usize> = self
+            .kept
+            .records
+            .get("teachers")
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| number_text(&t.get(NUMBER)).is_empty())
+            .map(|(i, _)| i)
+            .collect();
+        if waiting.is_empty() {
+            return;
+        }
+        let mut taken: HashSet<String> = self
+            .kept
+            .records
+            .get("teachers")
+            .iter()
+            .map(|t| number_text(&t.get(NUMBER)).to_lowercase())
+            .collect();
+        for at in waiting {
+            loop {
+                last += 1.0;
+                if !taken.contains(&number(last).to_text()) || last >= LAST_MAX {
+                    break;
+                }
+            }
+            taken.insert(number(last).to_text());
+            let rows = self.kept.records.get_mut("teachers");
+            rows[at] = rows[at].with(NUMBER, text(&number(last).to_text()));
+        }
+        self.id_last = last.min(LAST_MAX);
+    }
+}

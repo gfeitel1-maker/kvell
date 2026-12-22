@@ -25,7 +25,7 @@ import { isEmail, lengthOf } from 'c/kvellFieldErrors';
  * A file is typed only as far as readFile checks it (a file that isn't Kvell's may hold anything):
  * @typedef {'ageGroups' | 'rooms' | 'teachers' | 'requests' | 'usualBlocks' | 'absences' | 'programs' | 'programDays' | 'covers' | 'specialDays' | 'overrides' | 'messages' | 'messageTemplates' | 'calendarEvents' | 'dayChanges' | 'meetings'} ListName
  *   a list of records in a file (LISTS)
- * @typedef {'centers' | 'roomAgeGroups' | 'specialDayRooms' | 'changes' | Exclude<ListName, 'specialDays'> | 'specialDays'} ReadName
+ * @typedef {'centers' | 'idLast' | 'roomAgeGroups' | 'specialDayRooms' | 'changes' | Exclude<ListName, 'specialDays'> | 'specialDays'} ReadName
  *   a list Salesforce is asked for (READ)
  * @typedef {{ [field: string]: unknown }} Fields a record's fields, as many as it has
  * @typedef {Fields & { ref: string, name?: unknown, label?: unknown, teacherId?: unknown, roomId?: unknown, date?: unknown, added?: unknown, replacesId?: unknown, status?: unknown, child?: unknown }} FileRecord
@@ -81,7 +81,7 @@ const REASON_MAX = 80; // an absence's reason (Reason__c), and so each of the ce
  * @type {ReadName[]}
  */
 const READ = [
-    'centers', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
+    'centers', 'idLast', 'ageGroups', 'rooms', 'roomAgeGroups', 'teachers', 'requests', 'usualBlocks', 'absences', 'programs', 'programDays',
     'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'dayChanges', 'meetings', 'changes'
 ];
 
@@ -144,7 +144,7 @@ export const FIELD_LIMITS = (() => {
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
             noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO, formOff: YES_NO,
-            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO
+            payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO, lastIdNumber: whole(15)
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
@@ -684,8 +684,8 @@ export async function openFile(adapter, file, { name, words = {}, from = null, o
     if (!location) {
         if (others.some((n) => n.trim().toLowerCase() === name.toLowerCase())) return { ok: false, message: `There is already ${aWord('location', words)} called ${name}.`, location };
         const { center } = file.records;
-        const { apiName, fields } = toRecordFields('center', full({ ...center, name, words: Object.keys(file.records.words ?? {}).length ? file.records.words : undefined }));
-        const answer = await adapter.apply({ ...base, label: `Added ${name} from a Kvell file`, location: from, steps: [{ op: 'create', o: apiName, ref: 'center', fields, name }] });
+        const { apiName, fields } = toRecordFields('center', full({ ...without(center, ['lastIdNumber']), name, words: Object.keys(file.records.words ?? {}).length ? file.records.words : undefined }));
+        const answer = await adapter.apply({ ...base, label: `Added ${name} from a Kvell file`, location: from, steps: [{ op: 'create', o: apiName, ref: 'center', fields, name, ...(isBlank(center['lastIdNumber']) ? {} : { idLast: center['lastIdNumber'] }) }] });
         if (!answer?.ok) return { ok: false, message: answer?.message, location: null };
         // The center was made under the ref `center`, so the door gives its id by that name (the cast).
         location = /** @type {{ center: Id }} */ (answer.ids).center;
@@ -727,7 +727,9 @@ const LINKS = {
 function stepsOf(file) {
     const steps = [];
     for (const def of LISTS) {
-        const rows = file.records[def.list];
+        // FILE-21: the teachers who hold a number come first, so one the file holds is never displaced by a number made for another (DATA-66).
+        const held = (/** @type {FileRecord} */ r) => String(r['employeeNumber'] ?? '').trim() !== '';
+        const rows = def.list === 'teachers' ? [...file.records[def.list].filter(held), ...file.records[def.list].filter((r) => !held(r))] : file.records[def.list];
         for (const layer of def.list === 'requests' ? layersOf(rows) : [rows]) {
             for (const part of inParts(layer.map((record) => ({ ref: record.ref, record })))) steps.push({ def, rows: part });
         }
@@ -830,6 +832,14 @@ const same = (key, a, b) => (isBlank(a) && isBlank(b)) || a === b || (key === 's
 const differs = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].some((k) => !KEPT_IN_FILE.has(k) && !same(k, a[k] === false ? null : a[k], b[k] === false ? null : b[k]));
 
 /**
+ * A teacher without its ID number (the door makes one for a teacher whose file has none, and a new one where the file's is held here; FILE-21), any other record as it is.
+ * @param {ListDef} def
+ * @param {Fields} record
+ * @returns {Fields}
+ */
+const sansNumber = (def, record) => (def.list === 'teachers' ? without(record, ['employeeNumber']) : record);
+
+/**
  * What the file says against what is there: { counts: { rooms: 30, … }, problems: ['…'] }, no problems when everything arrived.
  * @param {KvellFile} file
  * @param {Lists} lists
@@ -841,7 +851,8 @@ export function compared(file, lists, ids, name) {
     const data = held(lists);
     const problems = [];
     const center = word('center', /** @type {Fields} */ (file.records.words ?? {}));
-    if (differs({ ...file.records.center, name }, data.center)) problems.push(`The ${center}'s details aren't the same.`);
+    // FILE-21: the center's last ID number is the keeper's own bookkeeping (opening makes it grow), never a difference.
+    if (differs(without({ ...file.records.center, name }, ['lastIdNumber']), without(data.center, ['lastIdNumber']))) problems.push(`The ${center}'s details aren't the same.`);
     // A file's words are blank or words, each as text, as readFile checks (the cast).
     if (differs(/** @type {Fields} */ (file.records.words ?? {}), data.words)) problems.push(`The ${center}'s words aren't the same.`);
     /** @type {Record<string, number>} */
@@ -854,8 +865,17 @@ export function compared(file, lists, ids, name) {
             there.delete(ids[r.ref]);
             if (!found) problems.push(`${calledIn(def, r, file)} didn't arrive.`);
             // A reference is a ref, as readFile checks; a day's rooms are looked up as text, as indexing reads anything (the casts).
-            else if (differs(translated(def, r, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref), without(found, ['id']))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
-            else counts[def.list]++;
+            else if (differs(sansNumber(def, translated(def, r, (ref) => ids[/** @type {string} */ (ref)], (ref) => ids[/** @type {string} */ (ref)] ?? ref)), sansNumber(def, without(found, ['id'])))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
+            else {
+                counts[def.list]++;
+                // FILE-21: a number the file held that is not the one the teacher has now (another teacher here held it) is said by name; one the file lacked is not a difference.
+                const wasNumber = def.list === 'teachers' ? String(r['employeeNumber'] ?? '').trim() : '';
+                const nowNumber = String(found['employeeNumber'] ?? '').trim();
+                if (wasNumber && wasNumber !== nowNumber) {
+                    const who = String(r.name ?? '').trim();
+                    problems.push(`${who}'s ID number ${wasNumber} is already held here, so ${who} has ID number ${nowNumber}.`);
+                }
+            }
         }
         if (there.size) problems.push(`${there.size} more ${there.size === 1 ? 'record is' : 'records are'} there than in the file (${def.list}).`);
     }

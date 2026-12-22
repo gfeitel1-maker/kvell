@@ -13,6 +13,10 @@
  * - records the table keeps at its one location are made at its first, as Salesforce needs;
  * - a record the case lists as `gone` is deleted outside Kvell, by the test itself, before the case;
  * - a message's "at 9:00 AM" (when someone saved) is compared without its time, which is the test's own;
+ * - `set` changes fields of the table's records before they are made (a null leaves the field unset), and an id in
+ *   the `fields` a case expects may be `$made.<ref>`, a record the last change or an earlier one made;
+ * - `startLast` is the center's last ID number before the case (else the table's `last`, or `alsoLast` with `also`, or none when `empty`) and `last` what it is after,
+ *   both in the series' record; a step's `idLast` is a Kvell file's last;
  * - `overseers` hold the Kvell Overseer permission set; `empty` makes no record at all;
  * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
  * - `seen: 'same'` is the second the last earlier change saved its first record in;
@@ -94,7 +98,7 @@ private class KvellDoorCasesTest {
     }
 
     /** The table's records, and the second location's when `also`, each list in one save. */
-    private static void makeRecords(Boolean also) {
+    private static void makeRecords(Boolean also, Object edits) {
         for (String name : LISTS) {
             List<Object> rows = new List<Object>(listOf(table().get('records'), name));
             if (also) rows.addAll(listOf(table().get('also'), name));
@@ -103,7 +107,17 @@ private class KvellDoorCasesTest {
             List<String> tableIds = new List<String>();
             for (Object raw : rows) {
                 Map<String, Object> fields = new Map<String, Object>((Map<String, Object>) raw);
-                tableIds.add((String) fields.remove('Id'));
+                String tableId = (String) fields.remove('Id');
+                tableIds.add(tableId);
+                // `set` (edits here): fields of the table's records changed before the case (null leaves the field unset).
+                Map<String, Object> changed = edits == null || ((Map<String, Object>) edits).get(name) == null ? null
+                    : (Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>) edits).get(name)).get(tableId);
+                if (changed != null) {
+                    for (String f : changed.keySet()) {
+                        if (changed.get(f) == null) fields.remove(f);
+                        else fields.put(f, changed.get(f));
+                    }
+                }
                 if (AT_LOCATION.contains(name) && !fields.containsKey('Center__c')) fields.put('Center__c', 'c1');
                 for (String f : fields.keySet()) {
                     Object value = fields.get(f);
@@ -272,7 +286,12 @@ private class KvellDoorCasesTest {
             for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
         }
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
-        if (c.get('empty') != true) makeRecords(c.get('also') == true);
+        if (c.get('empty') != true) makeRecords(c.get('also') == true, c.get('set'));
+        // The center's last ID number (DATA-64): `startLast`, else the table's `last` (`alsoLast` with a second location); none is kept for an empty case.
+        Object startLast = c.get('startLast') != null ? c.get('startLast') : c.get('empty') == true ? 0 : c.get('also') == true ? table().get('alsoLast') : table().get('last');
+        if (startLast != null && Decimal.valueOf(String.valueOf(startLast)) > 0) {
+            insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = Decimal.valueOf(String.valueOf(startLast)));
+        }
         removeGone(c.get('gone'), c.get('also') == true);
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // What this keeper must answer: the case's own, or what it names for Salesforce on purpose.
@@ -302,6 +321,11 @@ private class KvellDoorCasesTest {
         String seen = c.get('seen') == 'start' ? startSeen : c.get('seen') == 'same' ? sameSecond(entries) : stamp(Datetime.now().addMinutes(1));
         answer = call((Map<String, Object>) translate(c.get('change'), null, null), seen, entries, users.get('u1'));
         Test.stopTest();
+        // What the change itself made is named by its ref too ('$made.<ref>' in the fields a case expects).
+        if (answer.get('ids') instanceof Map<String, Object>) {
+            Map<String, Object> refs = (Map<String, Object>) answer.get('ids');
+            for (String ref : refs.keySet()) made.put(ref, (Id) refs.get(ref));
+        }
 
         Map<String, Object> wanted = (Map<String, Object>) expected.get('answer');
         for (String key : wanted.keySet()) {
@@ -320,7 +344,7 @@ private class KvellDoorCasesTest {
                 for (String tableId : byId.keySet()) {
                     Map<String, Object> want = (Map<String, Object>) byId.get(tableId);
                     String soql = 'SELECT ' + String.join(new List<String>(want.keySet()), ', ') + ' FROM ' + OBJECT_OF.get(listName);
-                    Id one = ids.get(tableId);
+                    Id one = tableId.startsWith('$made.') ? made.get(tableId.substringAfter('$made.')) : ids.get(tableId);
                     List<SObject> found = Database.query(tableId == '$only' ? soql : soql + ' WHERE Id = :one');
                     Assert.areEqual(1, found.size(), name + ': ' + listName + ' ' + tableId);
                     for (String f : want.keySet()) {
@@ -328,6 +352,11 @@ private class KvellDoorCasesTest {
                     }
                 }
             }
+        }
+        if (expected.get('last') != null) {
+            // The last number made, kept in the series' record apart from every location.
+            List<Kvell_Id_Series__c> series = [SELECT Last__c FROM Kvell_Id_Series__c];
+            Assert.areEqual(Decimal.valueOf(String.valueOf(expected.get('last'))), series.isEmpty() || series[0].Last__c == null ? 0 : series[0].Last__c, name + ': the last ID number made');
         }
         List<Object> history = (List<Object>) expected.get('history');
         if (history != null) {
@@ -371,8 +400,8 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(107, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
-        Assert.areEqual(36, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
+        Assert.areEqual(134, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
     @IsTest
@@ -954,6 +983,168 @@ private class KvellDoorCasesTest {
         play(106);
     }
 
+    // DATA-64
+    @IsTest
+    static void case108() {
+        play(107);
+    }
+
+    // DATA-64
+    @IsTest
+    static void case109() {
+        play(108);
+    }
+
+    // DATA-64 DATA-65
+    @IsTest
+    static void case110() {
+        play(109);
+    }
+
+    // DATA-64
+    @IsTest
+    static void case111() {
+        play(110);
+    }
+
+    // DATA-64
+    @IsTest
+    static void case112() {
+        play(111);
+    }
+
+    // DATA-64 HIST-2
+    @IsTest
+    static void case113() {
+        play(112);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case114() {
+        play(113);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case115() {
+        play(114);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case116() {
+        play(115);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case117() {
+        play(116);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case118() {
+        play(117);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case119() {
+        play(118);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case120() {
+        play(119);
+    }
+
+    // DATA-65
+    @IsTest
+    static void case121() {
+        play(120);
+    }
+
+    // DATA-66
+    @IsTest
+    static void case122() {
+        play(121);
+    }
+
+    // DATA-66 DATA-64
+    @IsTest
+    static void case123() {
+        play(122);
+    }
+
+    // DATA-66
+    @IsTest
+    static void case124() {
+        play(123);
+    }
+
+    // DATA-66 DATA-65
+    @IsTest
+    static void case125() {
+        play(124);
+    }
+
+    // FILE-21
+    @IsTest
+    static void case126() {
+        play(125);
+    }
+
+    // FILE-21 DATA-65
+    @IsTest
+    static void case127() {
+        play(126);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case128() {
+        play(127);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case129() {
+        play(128);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case130() {
+        play(129);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case131() {
+        play(130);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case132() {
+        play(131);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case133() {
+        play(132);
+    }
+
+    // DATA-64 FILE-21
+    @IsTest
+    static void case134() {
+        play(133);
+    }
+
     // DATA-47
     @IsTest
     static void field01() {
@@ -1168,5 +1359,16 @@ private class KvellDoorCasesTest {
     @IsTest
     static void field36() {
         playField(35);
+    }
+    // DATA-47 DATA-63
+    @IsTest
+    static void field37() {
+        playField(36);
+    }
+
+    // DATA-47 DATA-63
+    @IsTest
+    static void field38() {
+        playField(37);
     }
 }

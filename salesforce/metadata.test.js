@@ -40,6 +40,8 @@ const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissi
 // D119: the objects that name their location themselves; every other hangs off one of them. The support log has none.
 const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Calendar_Event__c', 'Kvell_Change__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Request__c', 'Kvell_Room__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c'];
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
+// DATA-63: the center's one series of ID numbers is kept by Kvell's door (Apex without sharing) alone; the admin may only read it.
+const READ_ONLY = ['Kvell_Id_Series__c'];
 
 describe('Salesforce files', () => {
     test('every file is well-formed XML', () => {
@@ -87,7 +89,7 @@ describe('Salesforce files', () => {
             let at = o;
             while (at && at.api !== 'Kvell_Center__c') {
                 const parents = parentsOf(at);
-                expect([at.api, parents.length]).toEqual([at.api, at.api === 'Kvell_Support_Log__c' ? 0 : 1]);
+                expect([at.api, parents.length]).toEqual([at.api, ['Kvell_Support_Log__c', 'Kvell_Id_Series__c'].includes(at.api) ? 0 : 1]);
                 at = objects.find((x) => x.api === parents[0]);
             }
         }
@@ -120,12 +122,16 @@ describe('Salesforce files', () => {
         expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             if (READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue; // ACCESS-20, ACCESS-21
+            if (READ_ONLY.includes(text(p, 'object'))) {
+                expect([text(p, 'object'), ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete'].map((g) => text(p, g))]).toEqual([text(p, 'object'), ['true', 'false', 'false', 'false']]);
+                continue;
+            }
             const grants = ['allowRead', 'allowCreate', 'allowEdit'].map((g) => text(p, g));
             expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
         }
         for (const p of permissionSet.getElementsByTagName('fieldPermissions')) {
             // ACCESS-43: who may open a location is read, never changed.
-            const changed = String(text(p, 'field') !== 'Kvell_Center__c.Only_People_Chosen__c');
+            const changed = String(!['Kvell_Center__c.Only_People_Chosen__c', 'Kvell_Id_Series__c.Last__c'].includes(text(p, 'field')));
             expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', changed]);
         }
         for (const o of objects) {
@@ -813,5 +819,55 @@ describe('Salesforce files', () => {
         expect(fs.existsSync(path.join(root, 'classes/KvellRequestEmail.cls'))).toBe(true);
         // Its address is an org setting made in Setup (salesforce/skills/deploy-to-org), never shipped.
         expect(service.getElementsByTagName('emailServicesAddresses')).toHaveLength(0);
+    });
+
+    test('DATA-63 DATA-64 DATA-66 D235 D280 the ID number is the old employee number field under its new label, the center keeps its last number in one record of its own, and one class without sharing makes and checks them', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((x) => x.file === `${file}.field-meta.xml`).doc;
+        expect(['type', 'length', 'label', 'required'].map((k) => text(field('Kvell_Teacher__c', 'Employee_Number__c'), k))).toEqual(['Text', '40', 'ID Number', 'false']);
+        // The last is not on a location: no field of Kvell_Center__c holds it, and no permission set or Apex names one.
+        expect(objects.find((o) => o.api === 'Kvell_Center__c').fields.map((f) => f.file)).not.toContain('Last_Id_Number__c.field-meta.xml');
+        expect(['type', 'precision', 'scale', 'required'].map((k) => text(field('Kvell_Id_Series__c', 'Last__c'), k))).toEqual(['Number', '15', '0', 'false']);
+        // The key makes it one record for the whole org: unique, required, case-insensitive, so two first adds can't make two.
+        expect(['type', 'length', 'required', 'unique', 'caseSensitive'].map((k) => text(field('Kvell_Id_Series__c', 'Key__c'), k))).toEqual(['Text', '20', 'true', 'true', 'false']);
+        // A field marked required can't be in a permission set; the other may be read, not changed.
+        const perms = [...permissionSet.getElementsByTagName('fieldPermissions')];
+        const grant = (f) => perms.find((p) => text(p, 'field') === f);
+        expect(['readable', 'editable'].map((k) => text(grant('Kvell_Teacher__c.Employee_Number__c'), k))).toEqual(['true', 'true']);
+        expect(['readable', 'editable'].map((k) => text(grant('Kvell_Id_Series__c.Last__c'), k))).toEqual(['true', 'false']);
+        expect(grant('Kvell_Id_Series__c.Key__c')).toBeUndefined();
+        expect(grant('Kvell_Center__c.Last_Id_Number__c')).toBeUndefined();
+        const apex = (name) => fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8');
+        for (const name of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) expect([name, apex(name.replace('.cls', ''))]).not.toEqual([name, expect.stringContaining('Last_Id_Number__c')]);
+        expect(apex('KvellFile')).toMatch(/kind == 'idLast'/);
+        const numbers = apex('KvellIdNumbers');
+        expect(numbers).toMatch(/public with sharing class KvellIdNumbers/);
+        expect(numbers.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
+        // Only the one series record is locked, before numbers are read, so two changes at once can't make one twice; no location is.
+        expect(numbers).toMatch(/SELECT Id, Last__c FROM Kvell_Id_Series__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE/);
+        expect(numbers).not.toMatch(/FROM Kvell_Center__c/);
+        const [outside, inside] = numbers.split('without sharing class Everywhere');
+        expect(outside).not.toMatch(/\bSELECT\b[^\n]*\bFROM\b|\b(insert|update|upsert|delete|merge)\b\s+as/);
+        expect(inside.match(/\bupdate as system\b/g)).toHaveLength(2);
+        // The door asks it to number whatever a teacher's step, a Kvell file or an Undo needs, locking first, and saves the last once at the end.
+        const door = apex('KvellDoor');
+        expect(door.match(/\bnumberLegacy\(\);/g)).toHaveLength(3); // its own helper, the change and the Undo
+        expect(door.match(/KvellIdNumbers\.flush\(\)/g)).toHaveLength(2);
+        expect(door.indexOf('if (touchesNumbers(steps)) numbersLocked();')).toBeGreaterThan(0);
+        expect(door.indexOf('if (touchesNumbers(steps)) numbersLocked();')).toBeLessThan(door.indexOf('for (Object raw : steps) {\n            Map<String, Object> step = (Map<String, Object>) raw;\n            String op'));
+        // The deploy step numbers existing centers.
+        expect(fs.readFileSync(path.join(__dirname, 'skills', 'deploy-to-org', 'SKILL.md'), 'utf8')).toContain('KvellIdNumbers.numberWaiting()');
+    });
+
+    test('DATA-63 what Salesforce refuses to deploy: an object with only some of sharing, bulk and streaming on, and a whole number too long for an Integer without its L', () => {
+        const objects = fs.readdirSync(path.join(root, 'objects')).map((o) => [o, path.join(root, 'objects', o, `${o}.object-meta.xml`)]).filter(([, file]) => fs.existsSync(file));
+        expect(objects.length).toBeGreaterThan(10);
+        for (const [o, file] of objects) {
+            const flags = fs.readFileSync(file, 'utf8').match(/<enable(?:Sharing|BulkApi|StreamingApi)>\w+/g) ?? [];
+            expect([o, [0, 3].includes(flags.length) && new Set(flags.map((f) => f.split('>')[1])).size <= 1]).toEqual([o, true]);
+        }
+        for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
+            const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+            expect([file, code.match(/(?<![\w.])\d{10,}(?![\dLl.])/g)]).toEqual([file, null]);
+        }
     });
 });

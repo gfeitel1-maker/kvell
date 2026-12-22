@@ -61,19 +61,22 @@
         "Id": "t1",
         "Name": "Ana Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "1"
       },
       {
         "Id": "t2",
         "Name": "Cara Float",
         "Role__c": "Float",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "2"
       },
       {
         "Id": "t3",
         "Name": "Lee Example",
         "Role__c": "Lead",
-        "Active__c": true
+        "Active__c": true,
+        "Employee_Number__c": "3"
       }
     ],
     "usualBlocks": [
@@ -478,27 +481,31 @@
               "Id": "t1",
               "Name": "Ana Example",
               "Role__c": "Lead",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "1"
             },
             {
               "Center__c": "c1",
               "Id": "t2",
               "Name": "Cara Float",
               "Role__c": "Float",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "2"
             },
             {
               "Center__c": "c1",
               "Id": "t3",
               "Name": "Lee Example",
               "Role__c": "Lead",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "3"
             },
             {
               "Center__c": "c1",
               "Name": "Rosa Example",
               "Role__c": "Lead",
               "Active__c": true,
+              "Employee_Number__c": "4",
               "Id": "new-1"
             }
           ],
@@ -767,27 +774,31 @@
           "Id": "t1",
           "Name": "Ana Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "1"
         },
         {
           "Center__c": "c1",
           "Id": "t2",
           "Name": "Cara Float",
           "Role__c": "Float",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "2"
         },
         {
           "Center__c": "c1",
           "Id": "t3",
           "Name": "Lee Example",
           "Role__c": "Lead",
-          "Active__c": true
+          "Active__c": true,
+          "Employee_Number__c": "3"
         },
         {
           "Center__c": "c1",
           "Name": "Rosa Example",
           "Role__c": "Lead",
           "Active__c": true,
+          "Employee_Number__c": "4",
           "Id": "new-1"
         }
       ],
@@ -911,7 +922,8 @@
             "after": {
               "Name": "Rosa Example",
               "Role__c": "Assistant",
-              "Active__c": true
+              "Active__c": true,
+              "Employee_Number__c": "4"
             }
           }
         ],
@@ -1208,7 +1220,8 @@
           "s1",
           "c1"
         ]
-      ]
+      ],
+      "idLast": 4
     }
   },
   "again": {
@@ -1351,27 +1364,31 @@
             "Id": "t1",
             "Name": "Ana Example",
             "Role__c": "Lead",
-            "Active__c": true
+            "Active__c": true,
+            "Employee_Number__c": "1"
           },
           {
             "Center__c": "c1",
             "Id": "t2",
             "Name": "Cara Float",
             "Role__c": "Float",
-            "Active__c": true
+            "Active__c": true,
+            "Employee_Number__c": "2"
           },
           {
             "Center__c": "c1",
             "Id": "t3",
             "Name": "Lee Example",
             "Role__c": "Lead",
-            "Active__c": true
+            "Active__c": true,
+            "Employee_Number__c": "3"
           },
           {
             "Center__c": "c1",
             "Name": "Rosa Example",
             "Role__c": "Lead",
             "Active__c": true,
+            "Employee_Number__c": "4",
             "Id": "new-1"
           }
         ],
@@ -1495,7 +1512,8 @@
               "after": {
                 "Name": "Rosa Example",
                 "Role__c": "Assistant",
-                "Active__c": true
+                "Active__c": true,
+                "Employee_Number__c": "4"
               }
             }
           ],
@@ -1826,7 +1844,8 @@
             "s1",
             "c1"
           ]
-        ]
+        ],
+        "idLast": 4
       }
     }
   }

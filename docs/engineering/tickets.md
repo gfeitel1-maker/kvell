@@ -1014,6 +1014,47 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T23. Every teacher has an ID number (D235, D280)
+
+- **Issue:** T3 told two teachers of one name apart by an optional employee number and a warning. Greg decided
+  (D235, D280) that every teacher has one ID number, one series for the whole center across its locations, which
+  replaces the employee number.
+- **Why it matters:** an exported hours sheet is only as good as the way it names a person, and the same person
+  must have the same number wherever they work.
+- **Decision:** the stored field stays (`Employee_Number__c` / `employeeNumber`), labelled "ID number". Each
+  center keeps the last number Kvell made once, apart from every location (`Kvell_Id_Series__c.Last__c` on
+  Salesforce, `idLast` in the other keepers' state, `lastIdNumber` in the file, DATA-63), at most 15 digits. The record keeper, never the screen, makes and checks numbers (DATA-64 to DATA-66): a
+  teacher added with none gets the next whole number after the last, skipping any a teacher holds; one typed is
+  trimmed, at most 40 characters, never one another teacher of the center holds (case ignored, "007" is not
+  "7"), never emptied; a made number is never made again. Existing teachers are numbered oldest first. A Kvell
+  file carries the numbers and the last (FILE-21); a teacher whose number is already held where the file opens
+  is given a new one and the open says so by name. Hours screens and downloads always show an "ID number"
+  column and the same-name warning is gone (LEAVE-500, LEAVE-501).
+- **How each keeper makes numbers:** Salesforce (`KvellIdNumbers.cls`, `KvellDoor.cls`) locks the one series record
+  with `FOR UPDATE` before the change's first step (and in an Undo that puts a number back), so two adds at once
+  cannot make one number and two imports at different locations never wait for each other over a location; the first
+  time ever the record is made under a unique key, and the loser of two first adds locks and reads the winner's. When
+  Salesforce can't lock it the admin is told in plain words. The Rust keeper and `memoryDoor.js` do each change in one
+  call. The last is saved once at the end of the change in the series record (never on a location), so a failed change
+  leaves nothing behind, and it survives removing a location.
+- **Existing centers:** memoryDoor and the Rust keeper number teachers with none as they open. Salesforce numbers
+  them in the deploy step (`KvellIdNumbers.numberWaiting();`, `salesforce/skills/deploy-to-org`) or at the first
+  change or Undo, whichever comes first.
+- **Two teachers already holding the same typed number:** both keep it; nothing typed is changed. Either can be
+  saved as is, and a change to a number is checked normally.
+- **Known differences:** a teacher a change numbered is compared with how they were saved before it (their stamp is kept
+  by id), so numbering never reads as someone else's change. The hidden-holder wording ("Another teacher already has
+  ID number N.") is used when the admin cannot open the holder's location (ACCESS-42).
+- **Files:** `docs/protocol/{records,teachers,leave,file,access}.md`, `core/door/cases/…/KvellDoorCases.json`,
+  `core/door/memoryDoor.js`, `core/engine/door/src/numbers.rs` (new) and `change.rs`, `file.rs`, `undo.rs`,
+  `salesforce/…/classes/KvellIdNumbers.cls` (new) and `KvellDoor.cls`, the ID number field and `Kvell_Id_Series__c` (new object), `Kvell_Admin`,
+  `kvellFile`, `kvellTeacherCard`, `kvellHours`, `kvellPayrollHours`, `core/door/compare/twin.mjs`.
+- **The first Salesforce dry run** (9bb0b40d): everything compiled, and 7 of 413 Apex tests ran past the 100 queries
+  Salesforce allows in one go. Those tests make many changes in one go, where a real save is one change; looking for
+  teachers with no number cost each change up to four queries. It now costs one when every teacher has a number, and
+  three (ask, lock, read) when one hasn't, held by a test; the long tests got their own count of queries.
+- **Remaining risks:** the Salesforce code is unrun until its dry run and tests run in the org.
+
 ### T22. The audit's step 7: a request's room-out check reads the prepared day; the old readings go
 
 - **Issue:** step 7 of `rust-audit.md` section 2.3, and the cleanup after steps 1 to 6. `requests.rs`' room-out

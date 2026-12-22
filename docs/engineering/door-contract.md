@@ -78,10 +78,15 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 107 cases and 36 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 134 cases and 38 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
-records must then hold, by list and id. Since T13 a case may also say:
+records must then hold, by list and id (an id may be `$made.<ref>`), and `set`: fields of the base
+records changed before the case, list by list and id by id (a null takes the field away; T23). The center's last ID
+number (DATA-63) is not a record: the table gives `last` and `alsoLast` (what it is at the start with one or two
+locations), a case may give `startLast` (the last before it) and `last` (what it is after), and a create-center step
+may carry `idLast` (a Kvell file's last). Keepers hold it as `idLast` in the door's state (Salesforce: the one
+`Kvell_Id_Series__c` record), the file reads it as the list `idLast` (`{ Last__c }`). Since T13 a case may also say:
 
 - an Undo among the `earlier` changes (`{ by, change: { undo: '$<n>' } }`), so Undo of a change that
   isn't the latest, Undo twice and Undo of an Undo are cases;

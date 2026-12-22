@@ -44,11 +44,13 @@ const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
 const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
-// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c Text(40)).
+// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c, the ID number, Text(40)).
 export const LIMITS = { name: 80, email: 80, mobile: 40, employeeNumber: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
+/** TEACH-667, DATA-65: the door's words when an ID number is refused. */
+const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every teacher needs an ID number\.)$/;
 const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'email', 'mobile'];
 const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
@@ -305,7 +307,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeFrom(teacher, this.teachers(), (t) => nameOf(t) === /** @type {{ name: string }} */ (teacher.making).name);
             if (made) {
                 letGo(teacherKey(null));
-                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made, this.state.today) };
+                const ed = { draft: adopting(teacher.ed.draft, made, this.state.today), baseline: draftOf(made, this.state.today) };
                 this.update({ chosenId: made.id, teacher: { ...teacher, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
                 this.finishTeacher(true);
             }
@@ -347,6 +349,11 @@ export default class KvellTeacherCard extends LightningElement {
         else if (heard.away) this.answerClosed(settled, heard.change);
         else if (heard.slot === 'block') this.answerBlockSave(settled);
         else this.answerTeacher(settled);
+        // TEACH-667: the door's refusal over an ID number ("Jordan Lee already has ID number 12.") is also said under its box.
+        const refusedNumber = value.ok === false && typeof value.error === 'string' && ID_NUMBER_REFUSAL.test(value.error);
+        if (refusedNumber && this.state.teacher && !heard.away && heard.slot !== 'block') {
+            this.update({ teacher: { ...this.state.teacher, errors: { ...this.state.teacher.errors, employeeNumber: String(value.error) } } });
+        }
         // What a refusal just put on the line, which the frame says too (kvellAutosave's lineWords).
         this.answerSaid = value.ok === false ? this.state.status : null;
         this.tell();
@@ -404,7 +411,7 @@ export default class KvellTeacherCard extends LightningElement {
             const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
             if (!made) return;
             letGo(settled.key);
-            keep(teacherKey(made.id), { draft: { ...later.draft, id: made.id }, baseline: draftOf(made, this.state.today) });
+            keep(teacherKey(made.id), { draft: adopting(later.draft, made, this.state.today), baseline: draftOf(made, this.state.today) });
             this.take(moved(this.state.session, settled.key, teacherKey(made.id)));
             return;
         }
@@ -480,8 +487,8 @@ export default class KvellTeacherCard extends LightningElement {
         }
         // Typing since the add was sent stays, now aimed at the teacher who arrived; a new one
         // refused yet made (in part) is changed from now on, so it is never added twice.
-        const draft = { ...st.ed.draft, id: made.id };
-        const baseline = settled.ok ? { ...settled.draft, id: made.id } : draftOf(made, this.state.today);
+        const draft = adopting(st.ed.draft, made, this.state.today);
+        const baseline = settled.ok ? adopting(settled.draft, made, this.state.today) : draftOf(made, this.state.today);
         const next = follow({ ...st, ed: { draft, baseline } }, draftOf(made, this.state.today), nameOf(made));
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
@@ -774,7 +781,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (made) {
             this.focusNext = '[data-editor-title]';
             // Found from what was kept (the cast).
-            this.update({ chosenId: made.id, teacher: resume({ draft: { .../** @type {Kept} */ (held).draft, id: made.id }, baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
+            this.update({ chosenId: made.id, teacher: resume({ draft: adopting(/** @type {Kept} */ (held).draft, made, this.state.today), baseline: draftOf(made, this.state.today) }), block: null, copying: false, status: '' });
             this.finishTeacher(true);
             return;
         }
@@ -953,13 +960,14 @@ export default class KvellTeacherCard extends LightningElement {
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
         if (lengthOf(employeeNumber) > LIMITS.employeeNumber) errors.employeeNumber = `Use ${LIMITS.employeeNumber} characters or fewer.`;
+        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = 'Every teacher needs an ID number.';
         if (Object.keys(errors).length) return { errors, record: null };
         /** @type {{ id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null }} */
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };
         // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
         if (draft.preferredChannel || baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
-        // TEACH-666 (D230): their employee number, written only when one is typed or one held is cleared.
-        if (employeeNumber || baseline?.employeeNumber) record.employeeNumber = employeeNumber || null;
+        // TEACH-667 (D235, D280): their ID number, written only when typed and different from the one held; a new teacher who leaves it empty gets the next (DATA-64).
+        if (employeeNumber && employeeNumber !== (baseline?.employeeNumber ?? '').trim()) record.employeeNumber = employeeNumber;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
@@ -1751,6 +1759,19 @@ export default class KvellTeacherCard extends LightningElement {
 // ---------- what the template shows ----------
 
 /**
+ * A draft typed while the teacher it made was arriving, now that teacher's: the ID number the door gave them is theirs when the
+ * draft's was left empty (a new teacher's number is made by the door, DATA-64), so nothing typed is refused for it (TEACH-667).
+ * @param {Readonly<Record<string, unknown>>} draft
+ * @param {Teacher} made
+ * @param {DateText | undefined} today
+ * @returns {TeacherValues}
+ */
+function adopting(draft, made, today) {
+    const typed = String(draft['employeeNumber'] ?? '');
+    return /** @type {TeacherValues} */ ({ ...draft, id: made.id, employeeNumber: typed.trim() ? typed : draftOf(made, today).employeeNumber });
+}
+
+/**
  * A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59).
  * @param {Teacher} t
  * @param {DateText | undefined} on
@@ -1973,9 +1994,6 @@ function editorView(state, words, center) {
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
-        // TEACH-666 (D230): asked while the center works out hours for payroll, or while they have one saved
-        // or typed, so emptying it to clear it never takes the box away mid-edit.
-        employeeNumberShown: Boolean(center?.payrollHours) || Boolean(st.ed.baseline.employeeNumber) || Boolean(draft.employeeNumber),
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',

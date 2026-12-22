@@ -47,6 +47,8 @@ const opened = async () => {
     await settle();
     return el;
 };
+// Opening a file beside the location it came from makes its teachers new ID numbers, and says so (FILE-21).
+const renumbered = / is already held here, so /;
 const ask = async (el, detail) => {
     app(el).dispatchEvent(new CustomEvent('kvellfile', { detail }));
     await settle();
@@ -60,7 +62,8 @@ describe('the Kvell file in Salesforce', () => {
         expect(file).toMatchObject({ location: 'Birch Example', savedAt: new Date(NOW).toISOString() });
         await ask(el, { do: 'open', file, name: 'Moved Example' });
         const work = app(el).fileWork;
-        expect(work).toMatchObject({ did: 'open', name: 'Moved Example', report: { problems: [] } });
+        expect(work).toMatchObject({ did: 'open', name: 'Moved Example' });
+        expect(work.report.problems.filter((p) => !renumbered.test(p))).toEqual([]);
         expect(app(el).locations.map((l) => l.name)).toContain('Moved Example');
         expect(app(el).data.center.name).toBe('Birch Example');
         await ask(el, { do: 'go', location: work.location });
@@ -110,7 +113,7 @@ describe('the Kvell file in Salesforce', () => {
         soFar.mockImplementation(async ({ afterId }) => ({ ...all, refs: Object.fromEntries(afterId ? refs.slice(3) : refs.slice(0, 3)), next: afterId ? null : 'more' }));
         const rooms = door.records.rooms.length;
         await ask(el, { do: 'open', file, name: 'Moved Example' });
-        expect([app(el).fileWork.report.problems, door.records.rooms.length]).toEqual([[], rooms]);
+        expect([app(el).fileWork.report.problems.filter((p) => !renumbered.test(p)), door.records.rooms.length]).toEqual([[], rooms]);
         readPart.mockRejectedValue(new Error('Failed to fetch'));
         await ask(el, { do: 'save', id: 'f'.repeat(32) });
         expect(app(el).fileWork.error).toBe('The connection was lost. Please try again.');

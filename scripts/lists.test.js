@@ -32,7 +32,8 @@ const pairs = (text) => [...text.matchAll(/'?(\w+)'?(?::| =>) '([\w.]+)'/g)].map
 // The truth.
 const DOOR_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c']; // written by the door itself, never as a step (ACCESS-20, ACCESS-21)
 // The Kvell Form Link setting (FORM-25) holds the form's keys, not records: no door writes it.
-const SETTINGS = ['Kvell_Form_Link__c'];
+// The ID series (DATA-63, D235) is the one record of the center's last ID number, kept by the door apart from any location: no step writes it either.
+const SETTINGS = ['Kvell_Form_Link__c', 'Kvell_Id_Series__c'];
 const objects = fs.readdirSync(path.join(root, 'salesforce/force-app/main/default/objects')).filter((o) => o.startsWith('Kvell_') && !SETTINGS.includes(o));
 const writable = sorted(objects.filter((o) => !DOOR_ONLY.includes(o)));
 const memoryDoor = read('core/door/memoryDoor.js');
@@ -72,7 +73,7 @@ describe('the kinds of record', () => {
         for (const [list, object] of fileApex) expect([list, object]).toEqual([list, list === 'changes' ? 'Kvell_Change__c' : Object.keys(listOf).find((o) => listOf[o] === list)]);
 
         const kvellFile = read('core/screens/lwc/kvellFile/kvellFile.js');
-        expect(sorted(quoted(body(kvellFile, /const READ = \[([\s\S]+?)\];/, 'kvellFile.js')))).toEqual(sorted([...loaded, 'changes']));
+        expect(sorted(quoted(body(kvellFile, /const READ = \[([\s\S]+?)\];/, 'kvellFile.js')))).toEqual(sorted([...loaded, 'changes', 'idLast'])); // idLast: the center's last ID number, read with the file's lists (FILE-21)
     });
 
     test('the screens\' kinds name the same objects and lists: kvellRecords, the Kvell file, the change words, the preview', () => {

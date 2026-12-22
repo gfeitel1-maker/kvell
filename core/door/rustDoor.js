@@ -40,7 +40,7 @@
 function stateIn(saved) {
     const maps = ['touched', 'chosen', 'removed'];
     if (!maps.every((m) => Array.isArray(saved?.[m]))) return null;
-    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice() };
+    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice(), idLast: saved.idLast };
 }
 
 const PART = 256 * 1024; // characters of history given to the keeper at once when it opens
@@ -161,7 +161,10 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
     // The records the door was opened with are the first copy held (the keeper remembers them as given),
     // so the first read after opening carries only what changed, never all of them at once.
-    let recordsHeld = !whole && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
+    // Unless a teacher has no ID number: the keeper numbers those as it opens (DATA-66), which isn't a change
+    // it can tell apart from what it was given, so the first read is of all of them.
+    const unnumbered = Array.isArray(records?.teachers) && records.teachers.some((t) => String(t?.Employee_Number__c ?? '').trim() === '');
+    let recordsHeld = !whole && !unnumbered && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
     // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
     // was in its own form, and otherwise answers the first read whole, which replaces this.
     let stateHeld = whole ? null : stateIn(options.saved);
@@ -267,7 +270,7 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         const got = call('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
-            const { time, n, touched, chosen, removed } = got.patch;
+            const { time, n, idLast, touched, chosen, removed } = got.patch;
             const replay = (items, edits, keysOnly) => {
                 for (const e of edits) {
                     const item = keysOnly ? e[e[0] === 3 ? 2 : 1] : e[0] === 3 ? [e[2], e[3]] : [e[1], e[2]];
@@ -281,10 +284,10 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
             replay(stateHeld.touched, touched, false);
             replay(stateHeld.chosen, chosen, true);
             replay(stateHeld.removed, removed, false);
-            Object.assign(stateHeld, { time, n });
+            Object.assign(stateHeld, { time, n, idLast });
         }
-        const { time, n, touched, chosen, removed } = stateHeld;
-        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed] };
+        const { time, n, touched, chosen, removed, idLast } = stateHeld;
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast };
     }
 
     return {

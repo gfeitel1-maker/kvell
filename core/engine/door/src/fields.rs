@@ -39,6 +39,10 @@ pub(crate) fn has(o: &str, field: &str) -> bool {
 
 /// A field's name as people read it: Child_Count__c is "Child Count".
 pub(crate) fn label(field: &str) -> String {
+    // The teacher's ID number is stored as Employee_Number__c, and is called what Salesforce's field is (DATA-63).
+    if field == crate::numbers::NUMBER {
+        return "ID Number".to_string();
+    }
     field.trim_end_matches("__c").replace('_', " ")
 }
 
@@ -211,6 +215,17 @@ impl<H: Host> Door<H> {
     /// `value` as kept, or why it isn't what the field holds. A lookup must name a record of its kind
     /// (one removed is left to HIST-21's words).
     fn judge(&self, o: &str, field: &str, value: &Value) -> Result<Value, String> {
+        // DATA-65: an ID number is trimmed before its length is judged.
+        let trimmed;
+        let value = if o == "Kvell_Teacher__c"
+            && field == crate::numbers::NUMBER
+            && value.as_str().is_some()
+        {
+            trimmed = text(&crate::numbers::number_text(value));
+            &trimmed
+        } else {
+            value
+        };
         let f = contract(o, field);
         let name = label(field);
         if f.is_undefined() {

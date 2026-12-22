@@ -132,7 +132,11 @@ impl<H: Host> Door<H> {
                         {
                             self.not_who_opens(&o, field, UNDONE)?;
                             now.set(field, current.get(field).or_else(Value::Null));
-                            back.set(field, remapped(value));
+                            let mut value = remapped(value);
+                            if o == "Kvell_Teacher__c" && field == crate::numbers::NUMBER {
+                                value = self.number_set(&value, &rid, &current.get(field))?;
+                            }
+                            back.set(field, value);
                         }
                         self.write(l, &rid, &back)?;
                         touched.push(entry(&o, rid, "update", name, obj(now), before));
