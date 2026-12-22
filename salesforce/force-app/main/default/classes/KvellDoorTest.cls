@@ -1401,6 +1401,7 @@ private class KvellDoorTest {
     static void editingATeacherWhoHadNoNumberIsNotRefusedAsChangedSinceTheAdminReadThem() {
         User dana = admin('Dana');
         Id ana = teacher('Ana Example').Id;
+        nextSecond(); // the test's own records saved before the read, never in its second (HIST-3)
         String seen = seenNow();
         nextSecond();
         Map<String, Object> result;
@@ -1421,10 +1422,13 @@ private class KvellDoorTest {
     @IsTest
     static void aTeacherSomeoneElseSavedAfterTheAdminReadThemIsStillRefusedEvenWhenThisChangeNumberedThem() {
         User dana = admin('Dana');
+        User jordan = admin('Jordan');
         Id ana = teacher('Ana Example').Id;
         String seen = seenNow();
         nextSecond();
-        update new Kvell_Teacher__c(Id = ana, Mobile__c = '555-0199');
+        System.runAs(jordan) {
+            update new Kvell_Teacher__c(Id = ana, Mobile__c = '555-0199');
+        }
         Map<String, Object> result;
         System.runAs(dana) {
             result = send(new Map<String, Object>{
@@ -1435,6 +1439,8 @@ private class KvellDoorTest {
             });
         }
         Assert.areEqual('changed', result.get('kind'), String.valueOf(result));
+        // Jordan, who changed them, not Dana, whose change numbered them first.
+        Assert.isTrue(String.valueOf(result.get('message')).startsWith('Jordan changed '), String.valueOf(result.get('message')));
         Assert.areEqual('555-0199', [SELECT Mobile__c FROM Kvell_Teacher__c WHERE Id = :ana].Mobile__c);
         Assert.isNull(numberOf('Ana Example'), 'nothing was saved, so nobody was numbered');
     }

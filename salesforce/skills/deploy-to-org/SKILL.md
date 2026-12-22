@@ -46,7 +46,10 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    needed in a new org. If it is skipped, the first change anyone saves does the same before it is made, but the
    hours screens show no number until then. Check with
    `sf data query --target-org kvell --query "SELECT COUNT() FROM Kvell_Teacher__c WHERE Employee_Number__c = null"`,
-   which should say 0.
+   which should say 0. Run it when nobody is working in Kvell: a teacher it numbers counts as changed, so
+   a screen already open may refuse one save to that teacher until it is reloaded, and an Undo of an earlier change
+   to them is refused. If it stops with `BusyException`, someone was adding a teacher at that moment and nothing
+   was numbered in that run: run it again.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way

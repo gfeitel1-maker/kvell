@@ -1846,7 +1846,8 @@ public with sharing class KvellDoor {
 
     private static String who(SObject record) {
         if (modifiedBy(record) == UserInfo.getUserId()) return 'You';
-        SObject editor = record.getSObject('LastModifiedBy');
+        KvellIdNumbers.Stamp was = record.get('Id') == null ? null : KvellIdNumbers.stampOf((Id) record.get('Id'));
+        SObject editor = was != null ? was.editor : record.getSObject('LastModifiedBy');
         if (editor == null) return 'Someone';
         String first = (String) editor.get('FirstName');
         return String.isBlank(first) ? (String) editor.get('Name') : first;

@@ -31,13 +31,14 @@ public with sharing class KvellIdNumbers {
     public class Stamp {
         public Datetime savedAt;
         public Id savedBy;
+        public SObject editor; // the same person, for their name
     }
 
     /** The series' record is held by another change, and Salesforce stopped waiting for it. */
     public class BusyException extends Exception {}
 
     /** DATA-64: the last number is at most 15 digits (the field's room); one more is never made. */
-    public static final Decimal MOST = 999999999999999;
+    public static final Decimal MOST = 999999999999999L;
 
     /** The spaces trimmed from either end of an ID number, the same in every keeper. */
     private static final String SPACE = '[\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]';
@@ -185,6 +186,7 @@ public with sharing class KvellIdNumbers {
             Stamp was = new Stamp();
             was.savedAt = t.LastModifiedDate;
             was.savedBy = t.LastModifiedById;
+            was.editor = t.getSObject('LastModifiedBy');
             stamps.put(t.Id, was);
             hold(t.Id, t.Name == null ? '(no name)' : t.Name.trim(), idNumber);
             numbered.add(new Kvell_Teacher__c(Id = t.Id, Employee_Number__c = idNumber));
@@ -248,7 +250,7 @@ public with sharing class KvellIdNumbers {
 
         List<Kvell_Teacher__c> waiting() {
             return [
-                SELECT Id, Name, LastModifiedDate, LastModifiedById FROM Kvell_Teacher__c WHERE Employee_Number__c = null
+                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Teacher__c WHERE Employee_Number__c = null
                 WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT :mostNumbered
             ];
         }

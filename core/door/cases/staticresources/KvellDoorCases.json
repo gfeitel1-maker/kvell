@@ -909,7 +909,7 @@
             "history": [{ "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Pat Test" }, { "op": "create", "name": "Threes 1" }] }]
         },
         {
-            "name": "DATA-64 a teacher added with no ID number gets the next whole number after the center's last, kept as the location's last",
+            "name": "DATA-64 a teacher added with no ID number gets the next whole number after the center's last, kept as the center's last",
             "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "ref": "pat", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] },
             "answer": { "ok": true },
             "fields": { "teachers": { "$made.pat": { "Employee_Number__c": "4" } } }, "last": 4,

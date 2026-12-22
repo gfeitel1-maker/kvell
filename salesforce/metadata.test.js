@@ -857,4 +857,17 @@ describe('Salesforce files', () => {
         // The deploy step numbers existing centers.
         expect(fs.readFileSync(path.join(__dirname, 'skills', 'deploy-to-org', 'SKILL.md'), 'utf8')).toContain('KvellIdNumbers.numberWaiting()');
     });
+
+    test('DATA-63 what Salesforce refuses to deploy: an object with only some of sharing, bulk and streaming on, and a whole number too long for an Integer without its L', () => {
+        const objects = fs.readdirSync(path.join(root, 'objects')).map((o) => [o, path.join(root, 'objects', o, `${o}.object-meta.xml`)]).filter(([, file]) => fs.existsSync(file));
+        expect(objects.length).toBeGreaterThan(10);
+        for (const [o, file] of objects) {
+            const flags = fs.readFileSync(file, 'utf8').match(/<enable(?:Sharing|BulkApi|StreamingApi)>\w+/g) ?? [];
+            expect([o, new Set(flags.map((f) => f.split('>')[1])).size <= 1]).toEqual([o, true]);
+        }
+        for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
+            const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+            expect([file, code.match(/(?<![\w.])\d{10,}(?![\dLl.])/g)]).toEqual([file, null]);
+        }
+    });
 });
