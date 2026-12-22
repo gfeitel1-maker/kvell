@@ -245,12 +245,12 @@ describe('Today\'s room pop-up on a phone', () => {
         await openSheet(el);
         const panel = q(el, 'c-kvell-room-popup');
         const dialog = panel.shadowRoot.querySelector('[role="dialog"]');
-        expect([q(el, '.title').textContent, dialog.getAttribute('aria-modal'), panel.shadowRoot.querySelector('.popup-title').textContent]).toEqual(['This week', 'true', 'Toddlers']);
-        expect([panel.request, panel.date, panel.shadowRoot.querySelector('.popup-sub').textContent]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, MONDAY, '9:00 AM to 11:00 AM, 1 of 2 teachers']);
+        expect([q(el, '.title').textContent, dialog.getAttribute('aria-modal'), panel.shadowRoot.querySelector('.kv-panel-title').textContent]).toEqual(['This week', 'true', 'Toddlers']);
+        expect([panel.request, panel.date, panel.shadowRoot.querySelector('.kv-dialog-sub').textContent]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00', fine: null }, MONDAY, '9:00 AM to 11:00 AM, 1 of 2 teachers']);
         expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
         // It fills the screen and closes with Close (SHOW-88), with the teachers' records for a substitute's phone (SHOW-206).
         const close = [...panel.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Close');
-        expect([panel.sheet, dialog.className.includes('popup_sheet'), Boolean(close), panel.teachers.length]).toEqual([true, true, true, 4]);
+        expect([panel.sheet, dialog.className.includes('kv-dialog_sheet'), Boolean(close), panel.teachers.length]).toEqual([true, true, true, 4]);
         // Closing it puts focus back on that room on Today.
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();

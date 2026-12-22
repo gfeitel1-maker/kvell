@@ -317,11 +317,11 @@ export default class KvellHome extends LightningElement {
      * Requests' hold a screen's list, wider, on the page's grey (D237).
      */
     get sheetClass() {
-        return `kv-card kv-surface popup${this.sheet === 'out' ? '' : ' popup_list'}`;
+        return `kv-card kv-surface kv-dialog${this.sheet === 'out' ? '' : ' kv-dialog_wide'}`;
     }
 
     get sheetBodyClass() {
-        return `popup-body${this.sheet === 'out' ? '' : ' popup-list'}`;
+        return `kv-dialog-body sheet-body${this.sheet === 'out' ? '' : ' sheet-list'}`;
     }
 
     get outOpen() {
@@ -529,7 +529,7 @@ export default class KvellHome extends LightningElement {
             return;
         }
         const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('.popup')), root.activeElement);
+        keepTabInside(event, /** @type {HTMLElement | null} */ (root.querySelector('.kv-dialog')), root.activeElement);
     }
 
     /** @param {KeyboardEvent} event */
@@ -542,7 +542,7 @@ export default class KvellHome extends LightningElement {
     onFocusIn = (event) => {
         if (!this.personId && !this.sheet) return;
         const root = /** @type {ShadowRoot} */ (/** @type {unknown} */ (this.template));
-        keepFocusIn(event, /** @type {HTMLElement | null} */ (root.querySelector('.popup')));
+        keepFocusIn(event, /** @type {HTMLElement | null} */ (root.querySelector('.kv-dialog')));
     };
 
     /** SHOW-633: their week, a link away. */
@@ -765,7 +765,7 @@ export default class KvellHome extends LightningElement {
         const open = Boolean(this.person) || Boolean(this.sheet);
         // A modal pop-up: the rest of Today out of reach of the keyboard and screen readers, and the frame told,
         // so it does the same for everything around Today, as it does for the room's pop-up (D187).
-        for (const part of root.querySelectorAll('.home > *:not(.scrim):not(.popup)')) /** @type {HTMLElement} */ (part).inert = open;
+        for (const part of root.querySelectorAll('.home > *:not(.kv-scrim):not(.kv-dialog)')) /** @type {HTMLElement} */ (part).inert = open;
         let lost = false;
         if (this.focusAfter) {
             const to = this.focusAfter;

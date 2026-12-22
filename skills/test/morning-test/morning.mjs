@@ -248,7 +248,7 @@ async function cards() {
 
 async function coverLoop() {
     for (let n = 0; n < 25 && run.covers.length < 25; n++) {
-        const head = await js(`const p=sr('c-kvell-room-popup'); if(!p) return null; return say(p.querySelector('.popup-title'))+' · '+say(p.querySelector('.popup-sub'))`);
+        const head = await js(`const p=sr('c-kvell-room-popup'); if(!p) return null; return say(p.querySelector('.kv-panel-title'))+' · '+say(p.querySelector('.kv-dialog-sub'))`);
         if (!head) { gap('Coverage', "The room's pop-up did not open."); break; }
         if (n === 0 || n === 2) await shot(`room-popup-${n + 1}`);
         // Search shows nobody until something is typed (D187): with no name in mind, the admin types a

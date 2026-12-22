@@ -54,8 +54,8 @@ describe('SHOW-203 the pop-up: one room, Close back to the board', () => {
         await flush();
         const dialog = $(el, '[role="dialog"]');
         expect(dialog.getAttribute('aria-modal')).toBe('true');
-        expect($(el, '.popup-title').textContent).toBe('Pre-K');
-        expect($(el, '.popup-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
+        expect($(el, '.kv-panel-title').textContent).toBe('Pre-K');
+        expect($(el, '.kv-dialog-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
         const closed = jest.fn();
         el.addEventListener('close', closed);
         [...el.shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Close').click();
@@ -359,7 +359,7 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
     test('SHOW-203 SHOW-204 the gap\'s dots beside its times; someone absent then says so under their name; today\'s now line', async () => {
         const el = render(center(), undefined, { now: '09:30' });
         await flush();
-        expect(all(el, '.popup-sub .kv-dot').map((d) => d.className)).toEqual(['kv-dot']);
+        expect(all(el, '.kv-dialog-sub .kv-dot').map((d) => d.className)).toEqual(['kv-dot']);
         expect(texts(all(el, '.person-sub'))).toEqual(['Absent']);
         // 9:30 is two and a half hours after a 7:00 open, past the 140px names, at 160px an hour.
         expect($(el, '.now-line').style.left).toBe('540px');
@@ -400,13 +400,13 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         $(el, '[data-action="put-in"]').click();
         await flush();
         // Until the save comes back the 9:00 gap is still short, so it stays on it; Search is cleared.
-        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value]).toEqual(['9:00 AM to 10:00 AM', '']);
+        expect([$(el, '.kv-dialog-sub span').textContent, $(el, 'input.search').value]).toEqual(['9:00 AM to 10:00 AM', '']);
         // Saved and reloaded: 9:00 is covered, so it moves on to 12:30.
         const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
         el.data = data;
         el.plan = planDay(data, MONDAY);
         await flush();
-        expect([$(el, '.popup-sub span').textContent, $(el, 'input.search').value, all(el, 'button.gap').map((g) => g.getAttribute('aria-pressed'))]).toEqual(['12:30 PM to 1:30 PM', '', ['true']]);
+        expect([$(el, '.kv-dialog-sub span').textContent, $(el, 'input.search').value, all(el, 'button.gap').map((g) => g.getAttribute('aria-pressed'))]).toEqual(['12:30 PM to 1:30 PM', '', ['true']]);
         el.said = 'Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.';
         el.also = { label: 'Also cover Pre-K with Cara Float', rows: [{ key: '12:30', start: '12:30', end: '13:30', label: 'Also cover Pre-K 12:30 PM to 1:30 PM with Cara Float' }], allLabel: null };
         await flush();
@@ -464,10 +464,10 @@ describe('D191 moving on, and what a stretch first chosen keeps', () => {
         // Saved: one of the two still missing at 9:00, so the pop-up stays on 9:00, not on to 12:30.
         el.plan = twoShort(1);
         await flush();
-        expect($(el, '.popup-sub span').textContent).toBe('9:00 AM to 10:00 AM');
+        expect($(el, '.kv-dialog-sub span').textContent).toBe('9:00 AM to 10:00 AM');
         el.plan = { ...plan, rooms: plan.rooms.map((r) => (r.roomId === 'r-pre' ? { ...r, under: [{ start: '12:30', end: '13:30', short: 1 }] } : r)) };
         await flush();
-        expect($(el, '.popup-sub span').textContent).toBe('12:30 PM to 1:30 PM');
+        expect($(el, '.kv-dialog-sub span').textContent).toBe('12:30 PM to 1:30 PM');
     });
 
     test('ACT-61 the mark over the stretch first chosen shows only while the pop-up is on it; moved on, "It\'s fine" is offered for the gap', async () => {

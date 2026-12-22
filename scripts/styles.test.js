@@ -1169,14 +1169,13 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
         expect(uses.filter((u) => !/\.kv-selected/.test(u) && !LEFT.includes(u))).toEqual([]);
     });
 
-    test('SHOW-781 a size built as a large multiple of one spacing token is a named size, not a hidden one (the dialogs\' widths and four others stay until named)', () => {
+    test('SHOW-781 a size built as a large multiple of one spacing token is a named size, not a hidden one (three others stay until named; the dialog\'s widths are tokens)', () => {
         const LEFT = ['kvellHome.css .days grid-template-columns', 'kvellRoomPopup.css .gap min-width', 'kvellRoomPopup.css .people min-height'];
         const big = screens.flatMap((file) => rulesOf(file).flatMap(([f, sel, body]) => [...body.matchAll(/(width|height|min-width|max-width|min-height|max-height|grid-template-columns|grid-template-rows|flex-basis)\s*:\s*([^;]*)/g)]
             // 5 times a spacing token or more (a small step is fine), either way round.
             .filter((m) => /(?<![\w.])(?:[5-9]|\d{2,})(?:\.\d+)? \* var\(--kv-space-\d\)|var\(--kv-space-\d\) \* (?:[5-9]|\d{2,})\b/.test(m[2]))
             .map((m) => `${f} ${sel} ${m[1]}`)));
-        // The dialogs' `.popup` widths belong to the dialog piece (one shared dialog with named widths).
-        expect(big.filter((b) => !LEFT.includes(b) && !/ \.popup(?:_list)? max-width$/.test(b))).toEqual([]);
+        expect(big.filter((b) => !LEFT.includes(b))).toEqual([]);
     });
 
     test('SHOW-781 a new colour is never made with color-mix in a screen: only the shared file mixes them (First setup\'s two stay until named)', () => {
@@ -1218,10 +1217,8 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
         expect([...new Set(inline)].sort()).toEqual(['kvellApp.html 1.7', 'kvellHeading.html 1.7']);
     });
 
-    test('SHOW-781 a rule body of five or more declarations is not copied across three screens\' files: the next copy of a look goes into the shared file (the dialog\'s are named)', () => {
-        // The dialog's sheet and head: one piece built four times, which the shared dialog replaces. (Smaller repeats, like a flex row or a scrim,
-        // are left to review: at four or fewer declarations the same body is often just the same layout.)
-        const DIALOG = /^(?:\.popup|\.popup_sheet|\.popup-head)$/;
+    test('SHOW-781 a rule body of five or more declarations is not copied across three screens\' files: the next copy of a look goes into the shared file', () => {
+        // (Smaller repeats, like a flex row or a scrim, are left to review: at four or fewer declarations the same body is often just the same layout.)
         const groups = new Map();
         for (const file of screens) {
             for (const [f, sel, body] of rulesOf(file)) {
@@ -1231,7 +1228,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
                 groups.set(key, [...(groups.get(key) ?? []), [f, sel]]);
             }
         }
-        const copied = [...groups.values()].filter((rules) => new Set(rules.map(([f]) => f)).size >= 3).filter((rules) => !rules.every(([, sel]) => DIALOG.test(sel)))
+        const copied = [...groups.values()].filter((rules) => new Set(rules.map(([f]) => f)).size >= 3)
             .map((rules) => rules.map(([f, sel]) => `${f} ${sel}`));
         expect(copied).toEqual([]);
     });
@@ -1332,5 +1329,56 @@ describe('A8 the location picker is one shared piece, never a copy in a screen',
             expect([file, /(?<![\w-])location-(?:button|name|mark|list|choice)(?![\w-])/.test(text)]).toEqual([file, false]);
             expect([file, /class="location["\s]/.test(text)]).toEqual([file, false]);
         }
+    });
+});
+
+// D284 (dialog piece): the one pop-up.
+describe('SHOW-1 D277 D284 the pop-up is one shared dialog: kv-scrim, kv-dialog, its head, sub and body', () => {
+    const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+    const screens = cssFiles.filter((f) => f !== SHARED);
+    const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+    const PIECES = ['kvellHome', 'kvellRoomPopup', 'kvellEarlyBreaks', 'kvellShiftSwitch'];
+
+    test('no screen builds its own scrim, dialog, head, title, sub or body, or any rule on the dialog or scrim layer', () => {
+        const names = /\.(scrim|popup-head|popup-title|popup-sub|popup-body|popup_sheet|popup_list)(?![\w-])/;
+        for (const file of screens) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+            expect([path.basename(file), rules.map((r) => r[1].trim()).filter((sel) => names.test(sel))]).toEqual([path.basename(file), []]);
+            // Whatever it is called, a rule on the dialog's or the scrim's layer is a copy (the first setup's veil is its own box, SETUP-170).
+            const onLayer = rules.filter((r) => /z-index: var\(--kv-layer-(dialog|scrim)\)/.test(r[2])).map((r) => r[1].trim());
+            expect([path.basename(file), onLayer]).toEqual([path.basename(file), path.basename(file) === 'kvellFirstSetup.css' ? ['.veil'] : []]);
+        }
+    });
+
+    test('the four pop-ups are the shared pieces: scrim, dialog, head, a panel title (600) and body', () => {
+        for (const c of PIECES) {
+            const h = html(c);
+            expect([c, /class="kv-scrim"/.test(h), /kv-card kv-surface[^"]* kv-dialog|kv-dialog[^"]* kv-card|class=\{(dialogClass|sheetClass)\}/.test(h), /class="kv-dialog-head"/.test(h), /<h2 [^>]*class="kv-panel-title/.test(h)]).toEqual([c, true, true, true, true]);
+            expect([c, /class="[^"]*(?<![\w-])(?:popup|scrim|popup[-_][a-z]+)(?![\w-])/.test(h)]).toEqual([c, false]);
+        }
+        expect(html('kvellShiftSwitch') + html('kvellEarlyBreaks')).toMatch(/kv-dialog-body/);
+    });
+
+    test('the shared dialog keeps clear of the host header, takes its width from a token, and fills the screen at 900px and narrower', () => {
+        expect(shared).toMatch(/\.kv-dialog \{[^}]*position: fixed;\s*inset: var\(--kv-host-top, 0px\) 0 0;[^}]*max-width: var\(--kv-dialog-width\);[^}]*max-height: calc\(100vh - var\(--kv-host-top, 0px\) - 2 \* var\(--kv-space-5\)\);/);
+        expect(shared).toMatch(/\.kv-dialog_wide \{\s*max-width: var\(--kv-dialog-wide\);/);
+        expect(shared).toMatch(/@media \(max-width: 900px\) \{\s*\.kv-dialog \{\s*width: auto;\s*max-width: none;/);
+        expect(shared).toMatch(/--kv-dialog-width: calc\(32 \* var\(--kv-space-5\)\);\s*--kv-dialog-wide: calc\(48 \* var\(--kv-space-5\)\);/);
+    });
+
+    test('every dialog is one of the two widths: only the wide one is named by a screen, and none sets its own width', () => {
+        for (const file of screens) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            expect([path.basename(file), /\.kv-dialog[\w-]*\s*[,{]/.test(css)]).toEqual([path.basename(file), false]);
+        }
+        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8').includes('kv-dialog_wide')]).toEqual([c, true]);
+    });
+
+    test('the dialog is in the catalogue', () => {
+        const dir = path.join(__dirname, '..', 'skills', 'design', 'styling-conventions');
+        const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') + fs.readFileSync(path.join(dir, 'dialog.md'), 'utf8');
+        expect(fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8')).toContain('dialog.md');
+        for (const name of ['kv-scrim', 'kv-dialog', 'kv-dialog_wide', 'kv-dialog_sheet', 'kv-dialog-head', 'kv-dialog-sub', 'kv-dialog-body', '--kv-dialog-width', '--kv-dialog-wide']) expect([name, skill.includes(name)]).toEqual([name, true]);
     });
 });

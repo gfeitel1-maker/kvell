@@ -303,7 +303,7 @@ export default class KvellRoomPopup extends LightningElement {
     }
 
     get dialogClass() {
-        return `popup kv-card kv-surface${this.sheet ? ' popup_sheet' : ''}`;
+        return `kv-dialog kv-dialog_wide kv-card kv-surface${this.sheet ? ' kv-dialog_sheet' : ''}`;
     }
 
     get closeLabel() {
