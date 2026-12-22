@@ -863,7 +863,7 @@ describe('Salesforce files', () => {
         expect(objects.length).toBeGreaterThan(10);
         for (const [o, file] of objects) {
             const flags = fs.readFileSync(file, 'utf8').match(/<enable(?:Sharing|BulkApi|StreamingApi)>\w+/g) ?? [];
-            expect([o, new Set(flags.map((f) => f.split('>')[1])).size <= 1]).toEqual([o, true]);
+            expect([o, [0, 3].includes(flags.length) && new Set(flags.map((f) => f.split('>')[1])).size <= 1]).toEqual([o, true]);
         }
         for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
             const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
