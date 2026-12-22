@@ -2094,7 +2094,7 @@ function scheduleView(state, words, rooms, roomsById) {
             unsaved: !editing && keptBlocks.has(b.id),
             // Move… and Copy… (TEACH-44) for a block that can go somewhere else; the row can be dragged too.
             movable: canMove(b, today),
-            className: `block${canMove(b, today) ? ' block_movable' : ''}${editing ? ' kv-selected' : ''}${saved ? ' block_saved' : ''}${drop?.id === b.id ? ' block_dragging' : ''}`,
+            className: `block${canMove(b, today) ? ' block_movable' : ''}${editing ? ' kv-selected' : ''}${saved ? ' block_saved' : ''}${drop?.id === b.id ? ' block_dragging kv-dragging' : ''}`,
             // The day leads each name, so the same block on five days is never five identical buttons.
             changeLabel: `Change ${dayName}: ${what}, ${when}`,
             moveLabel: `Move ${dayName}: ${what}, ${when}`,

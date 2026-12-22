@@ -345,7 +345,7 @@ export default class KvellUsualRooms extends LightningElement {
                     // ROOMS-715: across the week, the days it is short, in view under its name.
                     shortLine: !after && c?.shortDays && c.short ? shortWords(c).replace(/^, s/, 'S') : '',
                     className: `column${over ? ' column_over' : ''}${hits.rooms.has(col.id) ? ' column_found' : ''}${after ? ' column_would' : ''}${col.inactive ? ' column_inactive' : ''}`,
-                    dotsClass: `dots${c?.short ? ' dots_short' : ''}`,
+                    dotsClass: `kv-dots${c?.short ? ' dots_short' : ''}`,
                     // PRINT-4 (D248): on paper the dots' meaning in words beside them, "2 of 3", and short when no line under says so.
                     printCount: countWords(c) + (c?.short && !(!after && c.shortDays) ? shortWords(c) : ''),
                     headLabel: `${col.name}${c ? `, ${countWords(c)}${shortWords(c)}` : ''}${col.inactive ? ', inactive' : ''}. Open its details.`
@@ -702,10 +702,11 @@ export default class KvellUsualRooms extends LightningElement {
             drag.card.setPointerCapture?.(event.pointerId);
             this.lifted = drag.key;
             const ghost = /** @type {HTMLElement} */ (drag.card.cloneNode(true));
-            ghost.classList.add('card_ghost');
+            ghost.classList.add('kv-drag-ghost');
             ghost.setAttribute('aria-hidden', 'true');
+            ghost.style.boxSizing = 'border-box'; // its width is the card's whole width
             ghost.style.width = `${drag.card.getBoundingClientRect().width}px`;
-            /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
+            /** @type {HTMLElement} */ (this.root.querySelector('.kv-drag-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
         if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - GHOST_GAP_PX}px, ${event.clientY - drag.height - GHOST_GAP_PX}px)`;

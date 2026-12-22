@@ -235,7 +235,7 @@ describe('This week, the short start place (D207, D214)', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const told = heard(el, 'popup');
         await person(el);
-        const parts = () => [...el.shadowRoot.querySelector('.home').children].filter((n) => !n.matches('.scrim, .popup')).map((n) => n.inert);
+        const parts = () => [...el.shadowRoot.querySelector('.home').children].filter((n) => !n.matches('.kv-scrim, .kv-dialog')).map((n) => n.inert);
         expect(parts().length).toBeGreaterThan(2);
         expect([...new Set(parts())]).toEqual([true]);
         expect(told.mock.calls.map((c) => c[0].detail)).toEqual([{ open: true, lost: false }]);
@@ -250,9 +250,9 @@ describe('This week, the short start place (D207, D214)', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         await person(el);
         const pop = panel(el, 'person');
-        expect([pop.getAttribute('role'), pop.getAttribute('aria-modal'), pop.querySelector('h2').textContent, pop.querySelector('.popup-sub').textContent]).toEqual(['dialog', 'true', 'Ben Sample', 'Mon, Dec 7: 9:00 AM to 11:00 AM']);
+        expect([pop.getAttribute('role'), pop.getAttribute('aria-modal'), pop.querySelector('h2').textContent, pop.querySelector('.kv-dialog-sub').textContent]).toEqual(['dialog', 'true', 'Ben Sample', 'Mon, Dec 7: 9:00 AM to 11:00 AM']);
         expect(el.shadowRoot.activeElement).toBe(pop.querySelector('h2'));
-        expect(el.shadowRoot.querySelector('.scrim')).not.toBeNull();
+        expect(el.shadowRoot.querySelector('.kv-scrim')).not.toBeNull();
         // Out for part of the day: no stand-in.
         expect(pop.querySelector('c-kvell-stand-in-day')).toBeNull();
         const close = pop.querySelector('[data-action="close"]');
@@ -269,7 +269,7 @@ describe('This week, the short start place (D207, D214)', () => {
         await flush();
         expect(panel(el, 'person')).toBeNull();
         await person(el);
-        el.shadowRoot.querySelector('.scrim').click();
+        el.shadowRoot.querySelector('.kv-scrim').click();
         await flush();
         expect(panel(el, 'person')).toBeNull();
         // Their week, a link away.
@@ -295,7 +295,7 @@ describe('This week, the short start place (D207, D214)', () => {
         await openOut(el);
         expect(panel(el, 'sheet').querySelector('.out-day').textContent).toBe(`Mon, Dec 7: ${said}`);
         await person(el);
-        expect(panel(el, 'person').querySelector('.popup-sub').textContent).toBe(`Mon, Dec 7: ${said}`);
+        expect(panel(el, 'person').querySelector('.kv-dialog-sub').textContent).toBe(`Mon, Dec 7: ${said}`);
         // Out for more than one stretch, the words name the stretch it counts.
         data.absences = [absent('t-ben', null, '10:00'), absent('t-ben', '15:00', '16:00')];
         const two = render({ ...data });
@@ -326,7 +326,7 @@ describe('This week, the short start place (D207, D214)', () => {
             ['BUTTON', '1', 'message to send\u00a0· 1 failed', 'Messages', 'go kv-link kv-link_forward kv-screen-only', '1 message to send, 1 failed', 'dialog'],
             ['BUTTON', '1', 'request to approve', 'Requests', 'go kv-link kv-link_forward kv-screen-only', '1 request to approve', 'dialog']
         ]);
-        expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile tile_count kv-focus', '']));
+        expect([...el.shadowRoot.querySelectorAll('.tiles > *')].map((t) => [t.dataset.count, t.className, t.title])).toEqual(['coverage', 'timeOff', 'messages', 'requests'].map((k) => [k, 'kv-card tile kv-focus', '']));
         // D256: Time off is a number like the others, its initials squares gone.
         expect(tile(el, 'timeOff').querySelectorAll('*')).toHaveLength(3);
         // Messages and Requests are the numbers beside To send and Time off (SHOW-112).
@@ -402,7 +402,7 @@ describe('This week, the short start place (D207, D214)', () => {
         const send = box.querySelector('c-kvell-to-send');
         expect([box.querySelector('h2').textContent, send.inPopup, send.shadowRoot.querySelector('.tosend').classList.contains('kv-in-popup'), box.querySelector('[data-action="close"]').getAttribute('aria-label')]).toEqual(['Messages to send', true, true, 'Close messages to send']);
         // To send's main action, as its top bar has it: nothing to email yet, so it can't be used.
-        expect([...box.querySelectorAll('.popup-head-actions > *')].map((b) => [b.textContent, b.disabled])).toEqual([['Email messages', true], ['Open To send', false], ['Close', false]]);
+        expect([...box.querySelectorAll('.sheet-head-actions > *')].map((b) => [b.textContent, b.disabled])).toEqual([['Email messages', true], ['Open To send', false], ['Close', false]]);
         const nav = heard(el, 'navigate');
         box.querySelector('[data-action="to-send"]').click();
         await flushTask();
@@ -415,7 +415,7 @@ describe('This week, the short start place (D207, D214)', () => {
         expect([panel(el, 'sheet'), el.shadowRoot.activeElement?.dataset.count]).toEqual([null, 'messages']);
         tile(el, 'requests').click();
         await flushTask();
-        el.shadowRoot.querySelector('.scrim').click();
+        el.shadowRoot.querySelector('.kv-scrim').click();
         await flushTask();
         expect([panel(el, 'sheet'), el.shadowRoot.activeElement?.dataset.count]).toEqual([null, 'requests']);
         expect(el.shadowRoot.innerHTML).not.toMatch(/PRIVATE/);
@@ -423,7 +423,7 @@ describe('This week, the short start place (D207, D214)', () => {
         tile(el, 'requests').click();
         await flushTask();
         const link = panel(el, 'sheet').querySelector('[data-action="time-off"]');
-        expect([...panel(el, 'sheet').querySelectorAll('.popup-head-actions > *')].map((b) => b.textContent)).toEqual(['Open New requests', 'Close']);
+        expect([...panel(el, 'sheet').querySelectorAll('.sheet-head-actions > *')].map((b) => b.textContent)).toEqual(['Open New requests', 'Close']);
         expect(link.className).toBe('kv-link kv-link_forward kv-screen-only kv-focus');
         const toLeave = heard(el, 'navigate');
         link.click();
@@ -467,7 +467,7 @@ describe('This week, the short start place (D207, D214)', () => {
         expect([Boolean(panel(mailing, 'sheet')), toSend.hasOpen]).toEqual([true, false]);
         // Below 1180px what is chosen opens under its list in the pop-up, never as a drawer over it; the pop-up fills a phone.
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\.kv-in-popup \.kv-panel\.kv-panel-open \{\s*position: static;/);
-        expect(css('kvellHome/kvellHome.css')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*\.popup \{\s*width: auto;\s*max-width: none;/);
+        expect(css('kvellStyles/kvellStyles.css')).toMatch(/@media \(max-width: 900px\) \{[\s\S]*\.kv-dialog \{\s*width: auto;\s*max-width: none;/);
     });
 
     test('SHOW-641 ACT-15 the week: a day for each open weekday with its rooms short and who is out, one chosen; choosing another moves the rooms short and stays on the page', async () => {

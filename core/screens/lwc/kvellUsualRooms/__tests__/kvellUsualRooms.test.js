@@ -65,7 +65,7 @@ async function drag(el, card, columnId) {
     const i = all(el, '[data-column]').findIndex((c) => c.dataset.column === columnId);
     pointer('pointerdown', card, { x: 50, y: 200 });
     pointer('pointermove', card, { x: 52, y: 201 });
-    expect($(el, '.card_ghost')).toBeNull(); // a nudge is not a drag
+    expect($(el, '.kv-drag-ghost')).toBeNull(); // a nudge is not a drag
     pointer('pointermove', card, { x: i * 200 + 100, y: 300 });
     await flush();
     return () => {
@@ -122,7 +122,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         await flush();
         expect(el.day).toBeNull();
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
-        expect([...column(el, 'r-tod').querySelectorAll('.dot')].map((d) => d.className)).toEqual(['dot dot_there', 'dot dot_there']);
+        expect([...column(el, 'r-tod').querySelectorAll('.kv-dot')].map((d) => d.className)).toEqual(['kv-dot kv-dot_there', 'kv-dot kv-dot_there']);
         await pickDay(el, 3);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
         await pickDay(el, 0);
@@ -161,7 +161,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         await flush();
         const ben = cardIn(el, 'r-tod', 'Ben Sample');
         const letGo = await drag(el, ben, 'r-pre');
-        expect($(el, '.card_ghost')).not.toBeNull();
+        expect($(el, '.kv-drag-ghost')).not.toBeNull();
         expect(ben.className).toContain('card_lifted');
         expect(column(el, 'r-pre').className).toContain('column_over');
         expect(column(el, 'r-pre').querySelector('.would').textContent).toBe('would be 2 of 1');
@@ -169,7 +169,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         expect($(el, '.move-line').textContent).toBe('Every day: Toddlers would be 1 of 2, short every day · Pre-K would be 2 of 1');
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 1 of 2, short every day. Open its details.');
         await letGo();
-        expect($(el, '.card_ghost')).toBeNull();
+        expect($(el, '.kv-drag-ghost')).toBeNull();
     });
 
     test('ROOMS-716 on one day, the line names that day', async () => {
@@ -228,7 +228,7 @@ describe('ROOMS-702 dragging', () => {
         await drag(el, ben(), 'r-pre');
         pointer('pointercancel', ben(), { x: 300, y: 300 });
         await flush();
-        expect($(el, '.card_ghost')).toBeNull();
+        expect($(el, '.kv-drag-ghost')).toBeNull();
         // Another pointer, or a right press, is not this drag.
         pointer('pointermove', ben(), { x: 500, y: 300, id: 9 });
         const right = new MouseEvent('pointerdown', { bubbles: true, button: 2 });
@@ -484,7 +484,7 @@ describe('ROOMS-711 Move to… by keyboard', () => {
         pointer('pointerdown', ben.querySelector('[data-action="move-to"]'), { x: 250, y: 200 });
         pointer('pointermove', ben, { x: 500, y: 300 });
         await flush();
-        expect($(el, '.card_ghost')).toBeNull();
+        expect($(el, '.kv-drag-ghost')).toBeNull();
     });
 
     test('Cancel puts focus back on Move to…', async () => {
@@ -570,13 +570,13 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         pointer('pointerdown', ana(), { x: 250, y: 200 });
         pointer('pointermove', ana(), { x: 450, y: 300 });
         await flush();
-        expect(all(el, '.card_ghost').length).toBe(1);
+        expect(all(el, '.kv-drag-ghost').length).toBe(1);
         // The release went elsewhere (a menu took it); the next move has no button down.
         pointer('pointermove', document.body, { x: 460, y: 310, buttons: 0 });
         await flush();
         pointer('pointerup', document.body, { x: 460, y: 310 });
         await flush();
-        expect([$(el, '.card_ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
+        expect([$(el, '.kv-drag-ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
     });
 
     test('ROOMS-702 a press that leaves its card at once and is let go elsewhere ends there: no copy left following the pointer, no move asked', async () => {
@@ -590,21 +590,21 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         await flush();
         pointer('pointerup', document.body, { x: 250, y: 900 });
         await flush();
-        expect([$(el, '.card_ghost'), $(el, '.move-ask')]).toEqual([null, null]);
+        expect([$(el, '.kv-drag-ghost'), $(el, '.move-ask')]).toEqual([null, null]);
         // Hovering a card afterwards, no button held, drags nothing.
         pointer('pointermove', ana(), { x: 450, y: 300 });
         await flush();
-        expect([$(el, '.card_ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
+        expect([$(el, '.kv-drag-ghost'), all(el, '.card_lifted').length, $(el, '.move-ask')]).toEqual([null, 0, null]);
         // A second press while one is somehow still held ends the first: one copy at most.
         pointer('pointerdown', ana(), { x: 250, y: 200 });
         pointer('pointermove', ana(), { x: 250, y: 900 });
         pointer('pointerdown', cardIn(el, 'r-pre', 'Dov Test'), { x: 450, y: 200, id: 2 });
         pointer('pointermove', document.body, { x: 450, y: 900, id: 2 });
         await flush();
-        expect(all(el, '.card_ghost').length).toBe(1);
+        expect(all(el, '.kv-drag-ghost').length).toBe(1);
         pointer('pointerup', document.body, { x: 450, y: 900, id: 2 });
         await flush();
-        expect([all(el, '.card_ghost').length, $(el, '.move-ask')]).toEqual([0, null]);
+        expect([all(el, '.kv-drag-ghost').length, $(el, '.move-ask')]).toEqual([0, null]);
     });
 
     test('ROOMS-712 ROOMS-713 records redrawing the opener\'s card under another key (a block changed from a later day): cardName still finds that teacher\'s card there, else their first', async () => {

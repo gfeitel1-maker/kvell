@@ -18,12 +18,12 @@
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
                 </button>
                 <!-- With several locations, the one shown and the way to another (SHOW-136, SHOW-139). -->
-                <div lwc:if={hasLocations} class="location" tabindex="-1" onpointerdown={noteLocationPress} onkeydown={locationKey} onfocusout={leaveLocations}>
-                    <button class="kv-button kv-button_secondary kv-focus location-button" data-action="location" aria-label={locationLabel} aria-expanded={locationsExpanded} disabled={leaving} onclick={toggleLocations}>
-                        <span class="location-name">{locationName}</span>
-                        <svg class="location-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                <div lwc:if={hasLocations} class="kv-location kv-location_toolbar toolbar-location" tabindex="-1" onpointerdown={noteLocationPress} onkeydown={locationKey} onfocusout={leaveLocations}>
+                    <button class="kv-button kv-button_secondary kv-focus kv-location-button" data-action="location" aria-label={locationLabel} aria-expanded={locationsExpanded} disabled={leaving} onclick={toggleLocations}>
+                        <span class="kv-location-name">{locationName}</span>
+                        <svg class="kv-location-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                     </button>
-                    <ul lwc:if={locationsOpen} class="location-list kv-popover">
+                    <ul lwc:if={locationsOpen} class="kv-location-list kv-popover kv-popover_below">
                         <template for:each={locationChoices} for:item="l">
                             <li key={l.id}><button class={l.className} data-id={l.id} aria-current={l.current} onclick={chooseLocation}>{l.name}</button></li>
                         </template>

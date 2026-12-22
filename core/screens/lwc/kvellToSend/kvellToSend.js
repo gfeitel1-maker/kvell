@@ -867,7 +867,7 @@ export default class KvellToSend extends LightningElement {
             nextLabel: shown === 'email' ? 'Send and open next' : 'Mark as sent and open next',
             kvellText: m.kvellText,
             kvellTextOpen: String(this.kvellTextOpen),
-            kvellTextClass: `kv-box text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
+            kvellTextClass: `kv-box kv-message-text${this.kvellTextOpen ? '' : ' text-block_short'}`,
             kvellTextToggle: this.kvellTextOpen ? 'Show less' : 'Show Kvell\'s text',
             channels: [
                 // hasEmail says the teacher has an email address (the cast).

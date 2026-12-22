@@ -72,18 +72,6 @@ ul.column_first {
     background: var(--kv-white);
 }
 
-.dot {
-    flex: none;
-    width: var(--kv-space-2);
-    height: var(--kv-space-2);
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
-}
-
-.dot_there {
-    background: var(--kv-blue-deep);
-}
-
 /*
  * D182, D184: a room's nap, seen only: a pale band down its column, over its calm stretches, with a small
  * moon at its top right, clear of a stretch's dots, that rocks gently (still when the person asks for less

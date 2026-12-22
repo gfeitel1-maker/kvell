@@ -19,13 +19,13 @@
         </div>
         <!-- D209 (SHOW-622): the form opens as a pop-up over the board, as a room's does (D187), so the board never moves. -->
         <template lwc:if={open}>
-            <div class="scrim" data-action="switch-scrim" onclick={cancel}></div>
-            <div class="kv-card kv-surface switch-form popup" role="dialog" aria-modal="true" aria-labelledby="switch-title">
-                <header class="popup-head">
-                    <h2 id="switch-title" class="popup-title">{title}</h2>
+            <div class="kv-scrim" data-action="switch-scrim" onclick={cancel}></div>
+            <div class="kv-card kv-surface switch-form kv-dialog" role="dialog" aria-modal="true" aria-labelledby="switch-title">
+                <header class="kv-dialog-head">
+                    <h2 id="switch-title" class="kv-panel-title">{title}</h2>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="switch-close" aria-label="Close Switch hours" onclick={cancel}>Close</button>
                 </header>
-                <div class="popup-body">
+                <div class="kv-dialog-body">
                     <p class="kv-muted switch-help">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
                     <template for:each={rows} for:item="row">
                         <div key={row.key} class="switch-row" data-row={row.row}>

@@ -47,6 +47,9 @@
     --kv-layer-dialog: 101;
     --kv-layer-drag: 102;
     --kv-layer-calendar: 200;
+    /* The dialog's widths (D284): every pop-up is the narrow one, or the wide one for a list beside what is chosen. */
+    --kv-dialog-width: calc(32 * var(--kv-space-5));
+    --kv-dialog-wide: calc(48 * var(--kv-space-5));
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
     --kv-space-1: 4px;
@@ -154,6 +157,8 @@
     --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
     --kv-icon-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.3 2.6 11.7 4l-4 4 4 4-1.4 1.4L4.9 8z'/%3E%3C/svg%3E");
     --kv-icon-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.7 2.6 4.3 4l4 4-4 4 1.4 1.4L11.1 8z'/%3E%3C/svg%3E");
+    /* The stroke of a line icon drawn in CSS (D277); the two icons that keep 1.7 and 1.9 wait for Greg (see styles.test.js). */
+    --kv-icon-stroke: 1.5;
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -627,6 +632,15 @@ h3[tabindex='-1']:focus-visible {
     min-height: var(--kv-message-height);
     line-height: var(--kv-leading);
 }
+/* Small shared pieces (D277). A message's text as the teacher reads it: the body font, its own line breaks kept. */
+.kv-message-text {
+    margin: 0;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 /* Checkboxes and radios in Kvell's blue, never the browser's own (D15, D20; the skill's Forms). */
 input[type='checkbox'],
 input[type='radio'] {
@@ -800,6 +814,33 @@ input[type='radio'] {
     font-weight: var(--kv-weight-strong);
 }
 
+/*
+ * Small shared pieces (D277). Staffing dots (D62, D184): one small ring for each person a stretch needs,
+ * filled (kv-dot_there) when someone is there, so the same mark means the same everywhere.
+ */
+.kv-dots {
+    display: inline-flex;
+    gap: var(--kv-space-1);
+    align-items: center;
+}
+.kv-dot {
+    flex: none;
+    width: var(--kv-space-2);
+    height: var(--kv-space-2);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+.kv-dot_there {
+    background: var(--kv-blue-deep);
+}
+/*
+ * Today among a month's numbers (D102): the number in bold blue, never a pill or a fill. The element
+ * name in front keeps it above a day's own colour; a disabled or chosen day's own rule still wins.
+ */
+:is(button, td, div, span).kv-today-number {
+    font-weight: var(--kv-weight-strong);
+    color: var(--kv-blue);
+}
 /*
  * Filter chips narrow a list (the skill's Tabs vs filter chips): an outline chip with ink words,
  * never blue like a button; the chosen one is blue-50 with a full blue outline and the drawn tick
@@ -1571,6 +1612,112 @@ button.day-mark[aria-pressed='true']:hover {
     background: var(--kv-white);
     box-shadow: var(--kv-shadow-overlay);
 }
+/*
+ * Small shared pieces (D277). A popover that opens right under what opened it, from its left edge: a
+ * screen adds only its width and height (and `right: 0` when it should span the field).
+ */
+.kv-popover_below {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    z-index: var(--kv-layer-popover);
+}
+/*
+ * The location picker (SHOW-136, A8), one piece for the top bar's card and the frame's title row: the
+ * location shown, quiet, and the list to another, on a kv-popover. By default it is as wide as its
+ * place (the card); kv-location_toolbar sizes it to its words, up to a field wide (the title row), and
+ * on a phone to the row. A screen sets only where it sits (order, a width cap), never its look.
+ */
+.kv-location {
+    position: relative;
+    outline: none; /* it takes focus only from a press on it, never a Tab */
+}
+.kv-location_toolbar {
+    max-width: var(--kv-field);
+}
+.kv-location-button {
+    display: flex;
+    width: 100%;
+    border-color: var(--kv-line);
+    color: var(--kv-ink);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+.kv-location_toolbar .kv-location-button {
+    width: auto;
+    max-width: 100%;
+}
+.kv-location-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kv-location-mark {
+    flex: none;
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
+}
+/* The top bar's chevron was 1em at the body text size, so it keeps growing with the browser's font size. */
+.kv-location_toolbar .kv-location-mark {
+    width: var(--kv-text-md);
+    height: var(--kv-text-md);
+}
+.kv-location-list {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: min(var(--kv-popover-height), 60vh);
+    margin: 0;
+    padding: var(--kv-space-1);
+    overflow: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+}
+.kv-location_toolbar .kv-location-list {
+    min-width: 100%;
+    width: max-content;
+    max-width: min(var(--kv-field-wide), 80vw);
+}
+.kv-location-choice {
+    width: 100%;
+    padding: var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background-color: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.kv-location-choice:hover {
+    background-color: var(--kv-grey);
+}
+/* All of them, under a line. */
+.kv-location-list > li:last-child {
+    margin-top: var(--kv-space-1);
+    padding-top: var(--kv-space-1);
+    border-top: 1px solid var(--kv-line-faint);
+}
+.kv-location-choice.kv-selected {
+    background-color: var(--kv-blue-50);
+}
+@media (max-width: 599.98px) {
+    .kv-location_toolbar {
+        max-width: none;
+    }
+    .kv-location_toolbar .kv-location-button {
+        width: 100%;
+    }
+    .kv-location_toolbar .kv-location-list {
+        width: 100%;
+        max-width: none;
+    }
+    .kv-location_toolbar .kv-location-button,
+    .kv-location_toolbar .kv-location-choice {
+        min-height: var(--kv-target-touch);
+    }
+}
 /* Times and dates stay on one line. */
 .kv-nowrap {
     white-space: nowrap;
@@ -1888,6 +2035,89 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 /*
+ * The dialog (D284, D277): the one pop-up. A person's, Messages', Requests' and Time off's pop-ups over This week, the
+ * room's, Early breaks' and Switch hours'.
+ *   .kv-scrim         the ink over the page behind it (its click closes the dialog)
+ *   .kv-dialog        the dialog itself, with .kv-card .kv-surface: held at the top (its height growing never moves what is
+ *                     shown), below any header the host keeps fixed over the page (Salesforce's, --kv-host-top, SHOW-133),
+ *                     --kv-dialog-width across; the whole screen at 900px and narrower (D192)
+ *   .kv-dialog_wide   --kv-dialog-wide across, for a list with what is chosen beside it
+ *   .kv-dialog_sheet  the whole screen at any width (the room's pop-up on a phone)
+ *   .kv-dialog-head   the title (an h2 .kv-panel-title) and its Close, over a faint line
+ *   .kv-dialog-sub    a quiet line under the title
+ *   .kv-dialog-body   what the dialog holds, scrolling on its own
+ * A screen adds only what is its own, in a class of its own name; it never rebuilds these (styles.test.js).
+ */
+.kv-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--kv-layer-scrim);
+    background: var(--kv-scrim);
+}
+
+.kv-dialog {
+    position: fixed;
+    inset: var(--kv-host-top, 0px) 0 0;
+    z-index: var(--kv-layer-dialog);
+    margin: var(--kv-space-5) auto auto;
+    width: calc(100vw - 2 * var(--kv-space-5));
+    max-width: var(--kv-dialog-width);
+    height: fit-content;
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-5));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.kv-dialog_wide {
+    max-width: var(--kv-dialog-wide);
+}
+
+.kv-dialog_sheet {
+    max-width: none;
+    max-height: none;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+}
+
+@media (max-width: 900px) {
+    .kv-dialog {
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+.kv-dialog-head {
+    display: flex;
+    gap: var(--kv-space-3);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+
+.kv-dialog-sub {
+    margin: var(--kv-space-1) 0 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.kv-dialog-body {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/*
  * SHOW-600, the first lines' line: the first line of each column on one line, from 721px (the nav beside the screen) up. The nav's first item sets
  * it: its words start 17px under the card's top edge (1px border, the nav's 8px, the item's 8px). A
  * list card's title and a row of tabs (its card 4px all round it) start there too; the heading card's larger title is centred on
@@ -1988,4 +2218,29 @@ button.day-mark[aria-pressed='true']:hover {
         box-shadow: none;
         animation: none;
     }
+}
+
+/*
+ * Drag and drop kit (D277, A6): a card is picked up by pointer events, never the browser's own drag. The
+ * layer holds the copy that follows the pointer (kv-drag-ghost: on the drag plane, over the dialogs, on the
+ * overlay shadow, never catching the pointer); the one picked up stays where it was, faded (kv-dragging).
+ * The place it would land is the chosen look (kv-selected).
+ */
+.kv-drag-layer {
+    display: contents;
+}
+
+.kv-drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--kv-layer-drag);
+    pointer-events: none;
+    /* !important: the shared rules load first, so a card's own state shadow (found, picked) would otherwise beat it. */
+    box-shadow: var(--kv-shadow-overlay) !important;
+    cursor: grabbing !important;
+}
+
+.kv-dragging {
+    opacity: var(--kv-faded);
 }

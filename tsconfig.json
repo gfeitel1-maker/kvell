@@ -64,6 +64,9 @@
             "c/kvellMonth": [
                 "./core/screens/lwc/kvellMonth/kvellMonth.js"
             ],
+            "c/kvellMonthDays": [
+                "./core/screens/lwc/kvellMonthDays/kvellMonthDays.js"
+            ],
             "c/kvellDateTime": [
                 "./core/screens/lwc/kvellDateTime/kvellDateTime.js"
             ],
@@ -334,6 +337,7 @@
         "core/screens/lwc/kvellFilePanel/kvellFilePanel.js",
         "core/screens/lwc/kvellDateField/kvellDateField.js",
         "core/screens/lwc/kvellMonth/kvellMonth.js",
+        "core/screens/lwc/kvellMonthDays/kvellMonthDays.js",
         "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",
         "core/screens/lwc/kvellBar/kvellBar.js",
