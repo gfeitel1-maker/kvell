@@ -1,6 +1,6 @@
 /**
  * The erasure's seeded check (core/door/compare/eraseFuzz.mjs) on a few fixed seeds, so every pull request runs it:
- * memoryDoor always, and the keeper in Rust as built (core/door/kvellDoor.wasm) when KVELL_FUZZ_RUST=1. Run with
+ * memoryDoor always, and the keeper in Rust as built (core/door/kvellDoor.wasm) unless KVELL_FUZZ_RUST=0. Run with
  * `node --no-warnings --test core/door/eraseFuzz.test.mjs`. Every name is invented.
  */
 import { test } from 'node:test';

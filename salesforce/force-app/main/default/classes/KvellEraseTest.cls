@@ -266,37 +266,196 @@ private class KvellEraseTest {
         }));
     }
 
-    // HIST-30
-    @IsTest
-    static void theNameIsTakenOutWholeAndOnlyWhole() {
-        String name = 'Ana Example';
-        Assert.areEqual('Former teacher is out', KvellErase.takeOut('Ana Example is out', name, null, null, true));
-        Assert.areEqual('Former teacher too', KvellErase.takeOut('ana \t EXAMPLE too', name, null, null, true));
-        Assert.areEqual('Ana Examples stay, Mana Example stays, (Former teacher), Former teacher\'s.',
-            KvellErase.takeOut('Ana Examples stay, Mana Example stays, (Ana Example), ANA EXAMPLE\'s.', name, null, null, true));
-        Assert.areEqual('Ana will return', KvellErase.takeOut('Ana will return', name, null, null, true));
-        Assert.areEqual('Ana Example stays', KvellErase.takeOut('Ana Example stays', name, null, null, false));
-        Assert.areEqual('Ana stays', KvellErase.takeOut('Ana stays', 'Ana', null, null, true)); // one word: never replaced
-        Assert.areEqual('Ana2 Example stays', KvellErase.takeOut('Ana2 Example stays', name, null, null, true));
-        Assert.areEqual('Zoë Former teacher', KvellErase.takeOut('Zoë Ana Example', name, null, null, true));
-        Assert.areEqual('ZoëAna Example', KvellErase.takeOut('ZoëAna Example', name, null, null, true));
-        Assert.areEqual('O.K. Former teacher', KvellErase.takeOut('O.K. A.B Example', 'A.B Example', null, null, true)); // dots are the name's own
-        Assert.areEqual(null, KvellErase.takeOut(null, name, 'a@b.invalid', '555', true));
-        Assert.areEqual('', KvellErase.takeOut('', name, 'a@b.invalid', '555', true));
+    /** `text` as an erasure of a person named `name`, with `mail` and `mobile`, at a location with no other names, leaves it. */
+    private static String takeOut(String text, String name, String mail, String mobile) {
+        return KvellErase.takeOut(
+            text, new List<String>{ name }, new List<String>(),
+            mail == null ? new List<String>() : new List<String>{ mail }, mobile == null ? new List<String>() : new List<String>{ mobile }
+        );
     }
 
     // HIST-30
     @IsTest
+    static void theNameIsTakenOutWholeAndOnlyWhole() {
+        String name = 'Ana Example';
+        Assert.areEqual('Former teacher is out', takeOut('Ana Example is out', name, null, null));
+        Assert.areEqual('Former teacher too', takeOut('ana \t EXAMPLE too', name, null, null));
+        Assert.areEqual('Ana Examples stay, Mana Example stays, (Former teacher), Former teacher\'s.',
+            takeOut('Ana Examples stay, Mana Example stays, (Ana Example), ANA EXAMPLE\'s.', name, null, null));
+        Assert.areEqual('Ana will return', takeOut('Ana will return', name, null, null));
+        Assert.areEqual('Ana stays', takeOut('Ana stays', 'Ana', null, null)); // one word: never looked for
+        Assert.areEqual('Ana2 Example stays', takeOut('Ana2 Example stays', name, null, null));
+        Assert.areEqual('Zo\u00EB Former teacher', takeOut('Zo\u00EB Ana Example', name, null, null));
+        Assert.areEqual('Zo\u00EBAna Example', takeOut('Zo\u00EBAna Example', name, null, null));
+        Assert.areEqual('O.K. Former teacher', takeOut('O.K. A.B Example', 'A.B Example', null, null)); // dots are the name's own
+        Assert.areEqual(null, takeOut(null, name, 'a@b.invalid', '5550142'));
+        Assert.areEqual('', takeOut('', name, 'a@b.invalid', '5550142'));
+        // The same name as another's here is never looked for.
+        Assert.areEqual('Ana Example stays', KvellErase.takeOut('Ana Example stays', new List<String>{ name }, new List<String>{ 'ana  example' }, new List<String>(), new List<String>()));
+    }
+
+    // HIST-30
+    @IsTest
+    static void anApostropheOrAHyphenJoinedToTheNameMakesAnotherName() {
+        String name = 'Ana Example';
+        Assert.areEqual('Former teacher\'s, \'Former teacher\', Former teacher\', Former teacher\u2019s',
+            takeOut('Ana Example\'s, \'Ana Example\', Ana Example\', ANA EXAMPLE\u2019s', name, null, null));
+        Assert.areEqual('O\'Ana Example, Ana Example\'son, Ana Example-Lee, Mary-Ana Example, Ana Example\'s-x',
+            takeOut('O\'Ana Example, Ana Example\'son, Ana Example-Lee, Mary-Ana Example, Ana Example\'s-x', name, null, null));
+        // Straight and curly apostrophes count alike, in the name and in the text.
+        Assert.areEqual('Former teacher, Former teacher, Former teacher', takeOut('Kim O\'Neil, Kim O\u2019Neil, kim o\u2018NEIL', 'Kim O\u2019Neil', null, null));
+        // A letter made of two characters (an accent typed after it) is a mark: it joins, and nothing is normalized.
+        Assert.areEqual('Ana Example\u0301', takeOut('Ana Example\u0301', name, null, null));
+    }
+
+    // HIST-30 HIST-33 (fault 7)
+    @IsTest
+    static void aNameAtTheStartOfALineOrAcrossOneIsFound() {
+        String name = 'Kim Sample';
+        Assert.areEqual('Hi\nFormer teacher\nbye', takeOut('Hi\nKim Sample\nbye', name, null, null));
+        Assert.areEqual('Former teacher\nis out', takeOut('Kim Sample\nis out', name, null, null));
+        Assert.areEqual('Call\nFormer teacher', takeOut('Call\nKim Sample', name, null, null));
+        Assert.areEqual('Former teacher is out', takeOut('Kim\nSample is out', name, null, null));
+        Assert.areEqual('Former teacher\r\n', takeOut('KIM \r\n\tsample\r\n', name, null, null));
+    }
+
+    // HIST-30
+    @IsTest
+    static void aLongerNameHoldingTheirsIsLeftWhole() {
+        List<String> theirs = new List<String>{ 'Kim Sample Jones', 'Kim Sample Room' };
+        Assert.areEqual('Kim Sample Jones, Kim Sample Room and Former teacher',
+            KvellErase.takeOut('Kim Sample Jones, Kim Sample Room and Kim Sample', new List<String>{ 'Kim Sample' }, theirs, new List<String>(), new List<String>()));
+    }
+
+    // HIST-32
+    @IsTest
     static void anAddressAndAMobileWrittenWholeAreRemoved() {
         String name = 'Ana Example';
         String mail = 'ana@example.invalid';
-        Assert.areEqual('Write to (removed) now', KvellErase.takeOut('Write to ANA@example.invalid now', name, mail, null, false));
-        Assert.areEqual('Write to xana@example.invalid', KvellErase.takeOut('Write to xana@example.invalid', name, mail, null, false));
-        Assert.areEqual('From: (removed).', KvellErase.takeOut('From: ana@example.invalid.', name, mail, null, false));
-        Assert.areEqual('Call (removed) today', KvellErase.takeOut('Call 555-0142 today', name, null, '555-0142', false));
-        Assert.areEqual('Call 1555-0142 today', KvellErase.takeOut('Call 1555-0142 today', name, null, '555-0142', false));
-        Assert.areEqual('Call (removed), Former teacher', KvellErase.takeOut('Call 555-0142, Ana Example', name, mail, ' 555-0142 ', true));
-        Assert.areEqual('a+b (removed)', KvellErase.takeOut('a+b c.d+e@example.invalid', name, 'c.d+e@example.invalid', null, false));
+        Assert.areEqual('Write to (removed) now', takeOut('Write to ANA@example.invalid now', name, mail, null));
+        Assert.areEqual('Write to xana@example.invalid', takeOut('Write to xana@example.invalid', name, mail, null));
+        Assert.areEqual('From: (removed).', takeOut('From: ana@example.invalid.', name, mail, null));
+        Assert.areEqual('ana@example.invalid.au', takeOut('ana@example.invalid.au', name, mail, null));
+        Assert.areEqual('Call (removed) today', takeOut('Call 555-0142 today', name, null, '555-0142'));
+        Assert.areEqual('Call 1555-0142 today', takeOut('Call 1555-0142 today', name, null, '555-0142'));
+        Assert.areEqual('Call 15550142 today', takeOut('Call 15550142 today', name, null, '5550142'));
+        Assert.areEqual('Call (removed), Former teacher', takeOut('Call 555-0142, Ana Example', name, mail, ' 555-0142 '));
+        Assert.areEqual('a+b (removed)', takeOut('a+b c.d+e@example.invalid', name, 'c.d+e@example.invalid', null));
+        // A mobile of fewer than 7 digits is never looked for.
+        Assert.areEqual('Room 12 at 12:00', takeOut('Room 12 at 12:00', name, null, '12'));
+    }
+
+    // HIST-26 HIST-32
+    @IsTest
+    static void aSendersWholeAddressIsTheOneInsideBrackets() {
+        Assert.areEqual('an@example.com', KvellErase.senderAddress('Kim S <AN@Example.com>'));
+        Assert.areEqual('an@example.com', KvellErase.senderAddress(' an@example.com '));
+        Assert.areEqual('', KvellErase.senderAddress(null));
+    }
+
+    // HIST-30 HIST-33 (fault 7)
+    @IsTest
+    static void aNameAcrossALineIsTakenOutOfRecordsAndTheHistory() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        Kvell_Teacher__c cara = new Kvell_Teacher__c(Center__c = center, Name = 'Cara Float', Role__c = 'Float', Active__c = true);
+        insert cara;
+        Kvell_Message__c m = new Kvell_Message__c(
+            Teacher__c = cara.Id, Date__c = Date.newInstance(2020, 1, 6), Status__c = 'Sent', Channel__c = 'Copy',
+            Subject__c = 'Ana\nExample is out', Body__c = 'Hi\nAna Example\nbye', Kvell_Text__c = 'Ana Example\nis out\nCall Ana Example'
+        );
+        insert m;
+        Kvell_Change__c wrote = new Kvell_Change__c(
+            Center__c = center, Label__c = 'Wrote a message to Cara Float', Area__c = 'Messages', Action__c = 'Added', Group__c = 'g-m',
+            Records__c = JSON.serialize(new List<Object>{ new Map<String, Object>{
+                'o' => 'Kvell_Message__c', 'id' => m.Id, 'op' => 'create', 'name' => 'A message to Cara Float', 'before' => null,
+                'after' => new Map<String, Object>{ 'Teacher__c' => cara.Id, 'Subject__c' => 'Ana\nExample is out', 'Body__c' => 'Hi\nAna Example\nbye' }
+            } })
+        );
+        insert wrote;
+        Test.startTest();
+        Map<String, Object> answer;
+        System.runAs(overseer) {
+            answer = erase(center, t.Id, 'Ana Example');
+        }
+        Test.stopTest();
+        Assert.areEqual(true, answer.get('ok'), String.valueOf(answer));
+        Kvell_Message__c now = [SELECT Subject__c, Body__c, Kvell_Text__c, Status__c, Teacher__c FROM Kvell_Message__c WHERE Id = :m.Id];
+        Assert.areEqual('Former teacher is out', now.Subject__c);
+        Assert.areEqual('Hi\nFormer teacher\nbye', now.Body__c);
+        Assert.areEqual('Former teacher\nis out\nCall Former teacher', now.Kvell_Text__c);
+        Assert.areEqual('Sent', now.Status__c); // another teacher's message: only the name in it changes
+        Assert.areEqual(cara.Id, now.Teacher__c);
+        Kvell_Change__c kept = [SELECT Label__c, Records__c FROM Kvell_Change__c WHERE Id = :wrote.Id];
+        Assert.areEqual('Wrote a message to Cara Float', kept.Label__c);
+        Map<String, Object> after = (Map<String, Object>) ((Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(kept.Records__c))[0]).get('after');
+        Assert.areEqual('Hi\nFormer teacher\nbye', after.get('Body__c'));
+        Assert.areEqual('Former teacher is out', after.get('Subject__c'));
+        Assert.areEqual(String.valueOf(cara.Id), after.get('Teacher__c'));
+        Assert.isFalse(kept.Records__c.containsIgnoreCase('Ana Example') || kept.Records__c.contains('Ana\\nExample'), kept.Records__c);
+    }
+
+    // HIST-25 (the row locked, then checked again just before the first write)
+    @IsTest
+    static void whatIsPlannedIsCheckedAgainBeforeAnythingIsWritten() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        Date today = Date.today();
+        // As if added between the first check and the writes by a change that took no lock: the second check finds it.
+        insert new Kvell_Request__c(Center__c = center, Teacher__c = t.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next week', Start_Date__c = today.addDays(7));
+        System.runAs(overseer) {
+            try {
+                KvellErase.nothingPlanned(t, today);
+                Assert.fail('refused');
+            } catch (KvellDoor.RefusalException e) {
+                Assert.areEqual('Ana Example still has an open time-off request. Take those off first. Nothing was erased.', e.getMessage());
+            }
+        }
+        nothingErased(t.Id);
+    }
+
+    // DATA-67 HIST-29 (a field's name in any letter case)
+    @IsTest
+    static void aFieldNamedInAnyLetterCaseCantReachAnErasedPerson() {
+        User admin = person('Jordan', false);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c gone = new Kvell_Teacher__c(Center__c = center, Name = 'Former teacher', Role__c = 'Lead', Active__c = false, Erased__c = true);
+        Kvell_Teacher__c cara = new Kvell_Teacher__c(Center__c = center, Name = 'Cara Float', Role__c = 'Float', Active__c = true);
+        insert new List<Kvell_Teacher__c>{ gone, cara };
+        Kvell_Absence__c past = new Kvell_Absence__c(Teacher__c = gone.Id, Date__c = Date.newInstance(2020, 1, 6));
+        insert past;
+        Map<String, Object> added;
+        Map<String, Object> changed;
+        Map<String, Object> marked;
+        Test.startTest();
+        System.runAs(admin) {
+            added = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Added an absence', 'area' => 'Absences', 'action' => 'Added', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Absence__c', 'ref' => 'a', 'name' => 'An absence',
+                    'fields' => new Map<String, Object>{ 'teacher__c' => gone.Id, 'Date__c' => '2020-01-07' } } }
+            }));
+            changed = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Changed an absence', 'area' => 'Absences', 'action' => 'Changed', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Absence__c', 'id' => past.Id, 'name' => 'An absence',
+                    'fields' => new Map<String, Object>{ 'reason__c' => 'Ana Example was ill' } } }
+            }));
+            marked = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Changed Cara Float', 'area' => 'Teachers', 'action' => 'Changed', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Teacher__c', 'id' => cara.Id, 'name' => 'Cara Float',
+                    'fields' => new Map<String, Object>{ 'erased__c' => true } } }
+            }));
+        }
+        Test.stopTest();
+        String forErased = 'That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.';
+        Assert.areEqual(forErased, added.get('message'), String.valueOf(added));
+        Assert.areEqual(forErased, changed.get('message'), String.valueOf(changed));
+        Assert.areEqual('That can\'t be set here. Nothing was saved.', marked.get('message'), String.valueOf(marked));
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Absence__c]);
+        Assert.areEqual(null, [SELECT Reason__c FROM Kvell_Absence__c].Reason__c);
+        Assert.areEqual(false, [SELECT Erased__c FROM Kvell_Teacher__c WHERE Id = :cara.Id].Erased__c);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
     // HIST-25

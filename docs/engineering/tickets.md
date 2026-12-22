@@ -1041,10 +1041,15 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **What Kvell can't reach, and says:** Kvell files, spreadsheets and pages already downloaded or printed (which bring
   the person back when opened), messages already sent, and the copies the host keeps (Salesforce's backups,
   Cloudflare's about 30 days, copies of the file and backups of the computer on Windows).
-- **Sizes on Salesforce (arithmetic from the limits, not measured in an org):** reads at most 10,000 history entries, rewrites
-  at most 2,000, 2,000 rows of each other kind, scans 10,000 of the kinds that can't be searched, writes at most
-  9,000 rows, in at most 100 queries, 50,000 rows, 6 MB of memory and 10 seconds of processor time; over any of them it
-  refuses with nothing erased.
+- **Sizes on Salesforce (arithmetic from the limits, not measured in an org):** reads the location's history twice
+  (first to learn teachers' earlier names, addresses and mobiles and whose removed records were the person's, then to
+  rewrite), 200 entries at a time, so at most 20,000 entries (40,000 of the 50,000 rows); 1,000 rows stay spare for the
+  door, and every other read gets what is left (at most 9,000 rows, its LIMIT set to that). Rewrites at most 2,000
+  entries, changes at most 2,000 records of any other kind, follows at most 5,000 records through the history, writes
+  at most 9,000 rows in all. Holds one chunk of 200 entries at a time (about 0.8 MB at 2 KB an entry) of the 6 MB heap;
+  20,000 entries are estimated at 3 to 6 of the 10 seconds of processor time (not measured), and it stops at 70% of the
+  heap or the time. About 33 queries of its own whatever the history's size (planned-work subqueries counted), about
+  40 with the door's, of 100. Over any of them it refuses with nothing erased.
 - **Known gaps:** the absence reason also appears in history values (D25): only the erased person's are removed; the
   general question of reasons in history is open. The teacher's week screen still shows its own edit actions for an
   erased person; the door refuses them (HIST-29). Salesforce Apex is unrun until its dry run and tests run in the org.

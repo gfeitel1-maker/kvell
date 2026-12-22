@@ -37,8 +37,10 @@ export function openStore(file) {
         // bytes of the person's details stay in either.
         compact() {
             db.exec('VACUUM');
-            db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            // A checkpoint another program's open read holds back is not an error to SQLite, but is to us: the journal still holds old bytes.
+            const done = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+            if (done?.busy) throw new Error('The journal could not be emptied.');
         }
     });
-    return { read: kept.read, write: kept.write, note: kept.note, close: () => db.close() };
+    return { read: kept.read, write: kept.write, note: kept.note, unfinished: kept.unfinished, close: () => db.close() };
 }

@@ -326,7 +326,7 @@ export function wholeNameAt(text, name) {
     const pattern = namePattern(name);
     for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
         if (standsWhole(text, m.index, m.index + m[0].length)) found.push([m.index, m.index + m[0].length]);
-        else pattern.lastIndex = m.index + 1; // a whole one may start inside one that wasn't
+        else pattern.lastIndex = m.index + (text.codePointAt(m.index) > 0xffff ? 2 : 1); // a whole one may start inside one that wasn't
     }
     return found;
 }
@@ -355,7 +355,7 @@ export function addressAt(text, address) {
         const after = pointAt(text, end);
         const joined = addressy(pointBefore(text, m.index)) || (after === '.' ? wordy(pointAt(text, end + 1)) : addressy(after));
         if (!joined) found.push([m.index, end]);
-        else pattern.lastIndex = m.index + 1;
+        else pattern.lastIndex = m.index + (text.codePointAt(m.index) > 0xffff ? 2 : 1);
     }
     return found;
 }

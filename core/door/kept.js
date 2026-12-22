@@ -82,6 +82,9 @@ export function keptIn(sql) {
         const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data)));
         changesWritten = history.length;
         lastSeq = rows.length ? Number(rows.at(-1).seq) : 0;
+        // DESK-8: a clean-up the file couldn't finish last time is tried again now.
+        compactPending = recall('compactPending') === true;
+        if (compactPending) compact();
         return { records, history, state: recall('state') };
     }
 
@@ -99,6 +102,7 @@ export function keptIn(sql) {
 
     /** What the door holds now that isn't kept yet, written all at once or not at all. */
     function write(door) {
+        let rewrittenNow = false;
         const now = new Map();
         let added = [];
         let dropped = 0;
@@ -124,24 +128,46 @@ export function keptIn(sql) {
             added.forEach((entry, j) => sql.run(ADD_CHANGE, lastSeq + j + 1, entry.id, stored(`change ${lastSeq + j + 1}`, JSON.stringify(entry))));
             // HIST-27: entries an erasure rewrote are written over where they are kept; a new entry above is
             // already the rewritten one when both happen in one change.
-            for (const entry of door.rewrittenEntries?.() ?? []) {
+            const rewrittenList = door.rewrittenEntries?.() ?? [];
+            rewrittenNow = rewrittenList.length > 0;
+            for (const entry of rewrittenList) {
                 const row = sql.all('SELECT seq FROM changes WHERE id = ?', entry.id)[0];
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
             remember('state', door.state());
         });
-        const erased = added.some((e) => e.group === 'erase') || (door.rewrittenEntries?.() ?? []).length > 0;
+        const erased = added.some((e) => e.group === 'erase') || rewrittenNow;
         door.keptRewritten?.();
         written = now;
         changesWritten += added.length - dropped;
         lastSeq += added.length;
         // DESK-8: what the erasure replaced is taken out of the file itself. The change is saved either way: a
         // place that can't compact leaves the old bytes where its storage keeps them, and says so (its protocol).
-        if (erased) {
-            try {
-                sql.compact?.();
-            } catch {
-                // saved all the same
+        if (erased || compactPending) compact();
+    }
+
+    /**
+     * DESK-8: the file compacted. When it can't be (another program has the file open) the change stays saved, the
+     * work is remembered in the file and done again at the next write and the next open, and `unfinished()` says so
+     * until it is. A place with no way to compact (Cloudflare) has nothing to finish.
+     */
+    let compactPending = false;
+    function compact() {
+        if (!sql.compact) return;
+        try {
+            sql.compact();
+            if (compactPending) {
+                compactPending = false;
+                remember('compactPending', false);
+            }
+        } catch {
+            if (!compactPending) {
+                compactPending = true;
+                try {
+                    remember('compactPending', true);
+                } catch {
+                    // still held in memory, and said
+                }
             }
         }
     }
@@ -163,5 +189,5 @@ export function keptIn(sql) {
         sql.run('DELETE FROM support WHERE at < ?', new Date(Date.parse(at) - SUPPORT_DAYS * 86400000).toISOString());
     }
 
-    return { read, write, recall, remember, note };
+    return { read, write, recall, remember, note, unfinished: () => compactPending };
 }

@@ -352,3 +352,39 @@ test("DESK-8 HIST-27 HIST-31 after an erasure nothing the file holds, not even i
         await kvell.stop();
     }
 });
+
+// DESK-8: when another program holds the file open, the erasure is saved and Kvell says the clean-up isn't finished, then finishes it.
+test('DESK-8 an erasure the file could not finish clearing is said so, and cleared at the next save', async () => {
+    const where = folder();
+    const NAME = 'Ellis Gorsemoor';
+    const { DatabaseSync } = await import('node:sqlite');
+    const { STILL_CLEARING } = await import('./server.mjs');
+    const kvell = await start(where);
+    let blocker;
+    try {
+        await addCenter(kvell);
+        const center = kvell.door().records.centers[0].Id;
+        const make = (label, steps, area = 'Teachers') => call(kvell, 'KvellController.applyChange', { change: { label, area, action: 'Changed', location: center, seen: kvell.door().now(), steps } });
+        await make(`Added ${NAME}`, [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: NAME, Role__c: 'Lead', Email__c: 'ellis.gorsemoor@example.org', Active__c: false } }]);
+        const ellis = kvell.door().records.teachers[0];
+        blocker = new DatabaseSync(path.join(where, 'kvell.db'), { readOnly: true });
+        blocker.exec('BEGIN');
+        blocker.prepare('SELECT count(*) FROM changes').get();
+        const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location: center, seen: kvell.door().now() } })).body.value;
+        assert.equal(erased.ok, true, JSON.stringify(erased));
+        assert.ok(erased.said.includes(STILL_CLEARING), erased.said);
+        blocker.exec('COMMIT');
+        blocker.close();
+        blocker = null;
+        const next = (await make('Added Fay Larkin', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Fay Larkin', Role__c: 'Lead' } }])).body.value;
+        assert.equal(next.ok, true);
+        assert.ok(!(next.said ?? '').includes(STILL_CLEARING));
+        for (const f of ['kvell.db', 'kvell.db-wal']) {
+            const file = path.join(where, f);
+            if (fs.existsSync(file)) assert.ok(!fs.readFileSync(file).toString('latin1').toLowerCase().includes('gorsemoor'), f);
+        }
+    } finally {
+        blocker?.close();
+        await kvell.stop();
+    }
+});

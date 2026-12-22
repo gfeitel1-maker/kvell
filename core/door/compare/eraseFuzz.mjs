@@ -17,8 +17,8 @@
  *
  *   node core/door/compare/eraseFuzz.mjs [--seeds 1,2,3] [--runs 100] [--seed S --run R --show]
  *
- * memoryDoor always; the keeper in Rust as built (core/door/kvellDoor.wasm, through core/door/rustDoor.js) too when
- * KVELL_FUZZ_RUST=1 (or --rust). The checks are written apart from the keepers' own matching, as plainly as they can be.
+ * memoryDoor always; the keeper in Rust as built (core/door/kvellDoor.wasm, through core/door/rustDoor.js) too, unless
+ * KVELL_FUZZ_RUST=0 (or --no-rust). The checks are written apart from the keepers' own matching, as plainly as they can be.
  * Every name is invented.
  */
 import fs from 'fs';
@@ -193,7 +193,7 @@ function play(make, seed, run) {
         secrets.push(secret);
         go(`Recorded ${P} out`, [{ op: 'create', o: 'Kvell_Absence__c', ref: `a${i}`, name: `${P} out`, fields: { Teacher__c: 'p', Date__c: `2020-02-0${i}`, Reason__c: secret } }]);
     }
-    go(`Recorded ${others[0].Name} out`, [{ op: 'create', o: 'Kvell_Absence__c', ref: 'ax', name: `${others[0].Name} out`, fields: { Teacher__c: others[0].Id, Date__c: '2020-02-09', Reason__c: textFrom(r, words()) } }]);
+    go(`Recorded ${others[0].Name} out`, [{ op: 'create', o: 'Kvell_Absence__c', ref: 'ax', name: `${others[0].Name} out`, fields: { Teacher__c: others[0].Id, Date__c: '2020-02-09', Reason__c: textFrom(r, words()).slice(0, 80) } }]);
     const requests = [];
     for (let i = r.int(2, 5); i > 0; i--) {
         const kind = r.pick(['mine', 'given', 'gone', 'unlinked', 'unlinkedOther', 'theirs']);
@@ -357,7 +357,7 @@ function check(result, seed, run) {
 }
 
 /** Runs `runs` runs of each seed on each keeper asked for; the faults found, in words, and how many runs were made. */
-export function eraseFuzz({ seeds = [1, 2, 3], runs = 100, only = null, rust = process.env.KVELL_FUZZ_RUST === '1' } = {}) {
+export function eraseFuzz({ seeds = [1, 2, 3], runs = 100, only = null, rust = process.env.KVELL_FUZZ_RUST !== '0' } = {}) {
     const keepers = [['memoryDoor', (records, options) => memoryDoor(records, options)]];
     if (rust) {
         const wasm = new WebAssembly.Module(fs.readFileSync(path.join(here, '..', 'kvellDoor.wasm')));
@@ -390,7 +390,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const seed = arg('seed');
     const only = seed === undefined ? null : { seed: Number(seed), run: Number(arg('run') ?? 0) };
     const seeds = only ? [only.seed] : (arg('seeds') ?? '1,2,3').split(',').map(Number);
-    const { made, wrong } = eraseFuzz({ seeds, runs: only ? only.run + 1 : Number(arg('runs') ?? 100), only, rust: process.argv.includes('--rust') || process.env.KVELL_FUZZ_RUST === '1' });
+    const { made, wrong } = eraseFuzz({ seeds, runs: only ? only.run + 1 : Number(arg('runs') ?? 100), only, rust: !process.argv.includes('--no-rust') && process.env.KVELL_FUZZ_RUST !== '0' });
     if (only && process.argv.includes('--show')) console.log(JSON.stringify(play(memoryDoor, only.seed, only.run).after, null, 1));
     for (const w of wrong.slice(0, 40)) console.log(w);
     console.log(`${made} runs, ${wrong.length} faults${wrong.length ? ' (run one again with --seed S --run R --show)' : ''}`);

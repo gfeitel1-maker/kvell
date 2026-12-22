@@ -1,8 +1,9 @@
 //! Erasing a person's details (HIST-25 to HIST-31, D282, D291), as memoryDoor's: only by a Kvell
 //! overseer (ACCESS-52), only of someone already inactive with nothing planned from today on, and only
-//! with their name typed. Their record, what they wrote or were written, their name in other text, and
-//! every stored label and value of the history are cleaned, all or nothing; the history keeps its
-//! entries, dates and makers, and gains one line without a name. Never undone (HIST-28), and nothing is
+//! with their name typed. Their own records are cleaned by field name; their names, addresses and
+//! mobiles are taken out of the listed text of other records and of the history (parsed, changed by field
+//! name per record type, never as serialized text), all or nothing; the history keeps its entries, dates
+//! and makers, and gains one line without a name. Never undone (HIST-28), and nothing is
 //! changed or sent for the person after (HIST-29, DATA-67).
 
 use kvell_rules::Value;
@@ -11,7 +12,8 @@ use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 
 use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
-use crate::numbers::NUMBER;
+use crate::letters::{decimal_digit, letter_or_number, mark};
+use crate::numbers::{NUMBER, is_space as space, number_text};
 use crate::place::{names_many, names_one};
 use crate::{Door, Host, Step, Stop, changed, refused};
 
@@ -45,8 +47,10 @@ const OWNED_TEXT: [(&str, &[&str]); 3] = [
         ],
     ),
 ];
-/// HIST-30: where else a person's name may be written, in text anyone typed or a message was made of.
-const NAMED_IN: [(&str, &[&str]); 11] = [
+/// HIST-30: the only fields, record by record, where a person's name, address or mobile is looked for in
+/// what anyone typed or a message was made of: never an id, a date, a choice, a number or another
+/// teacher's own record.
+const NAMED_IN: [(&str, &[&str]); 13] = [
     (
         "Kvell_Message__c",
         &[
@@ -57,21 +61,26 @@ const NAMED_IN: [(&str, &[&str]); 11] = [
             "Result__c",
         ],
     ),
-    ("Kvell_Message_Template__c", &["Subject__c", "Body__c"]),
+    (
+        "Kvell_Message_Template__c",
+        &["Name", "Subject__c", "Body__c"],
+    ),
     ("Kvell_Override__c", &["Note__c"]),
     ("Kvell_Program__c", &["Name", "Place__c"]),
-    ("Kvell_Special_Day__c", &["Name"]),
+    ("Kvell_Special_Day__c", &["Name", "From_Calendar__c"]),
     ("Kvell_Room__c", &["Name"]),
     ("Kvell_Age_Group__c", &["Name"]),
     ("Kvell_Meeting__c", &["Label__c"]),
     ("Kvell_Absence__c", &["Reason__c"]),
     ("Kvell_Request__c", &["Text__c", "From__c", "Kind__c"]),
     ("Kvell_Daily_Count__c", &["Source__c"]),
+    ("Kvell_Calendar_Event__c", &["Name"]),
+    ("Kvell_Center__c", &["Center_Contact__c"]),
 ];
 const NOT_FOR_ERASED: &str = "That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.";
 const NOT_UNDONE_ERASED: &str = "That change belongs to a person whose details were erased, so it can't be undone. Nothing was undone.";
 const NOT_UNDONE_ERASING: &str = "Erasing a person's details can't be undone. Nothing was undone.";
-/// HIST-30: what an email address or a mobile number is written as once taken out.
+/// HIST-32: what an address or a mobile taken out of text is written as.
 const REMOVED: &str = "(removed)";
 
 fn fields_of(table: &[(&str, &'static [&'static str])], o: &str) -> &'static [&'static str] {
@@ -114,12 +123,6 @@ pub(crate) fn same_name(a: &Value, b: &Value) -> bool {
     key(a) == key(b)
 }
 
-/// A letter or a number (`[\p{L}\p{N}]`), as near as Rust's own tables tell it without a crate:
-/// alphabetic (letters, letter numbers, and the marks and symbols Unicode counts as alphabetic) or numeric.
-fn word_char(c: char) -> bool {
-    c.is_alphabetic() || c.is_numeric()
-}
-
 /// A character as a regular expression with the `iu` flags compares it: by Unicode's simple case
 /// folding, here its lower case when that is one character, and the few folds lower case doesn't make.
 fn fold(c: char) -> char {
@@ -145,134 +148,409 @@ fn fold(c: char) -> char {
     }
 }
 
-/// Whether `pattern` is written at `at` in `chars`, ignoring letter case: where it ends.
-fn literal_at(chars: &[char], at: usize, pattern: &[char]) -> Option<usize> {
-    let end = at + pattern.len();
-    (end <= chars.len()
-        && chars[at..end]
-            .iter()
-            .zip(pattern)
-            .all(|(a, b)| a == b || fold(*a) == fold(*b)))
-    .then_some(end)
+/// Text with the spaces every keeper trims (SPACE) left off either end.
+fn trimmed(s: &str) -> &str {
+    s.trim_matches(space)
 }
 
-/// `text` with every match `found` finds, scanning left to right as a global regular expression does,
-/// written `with`; a match counts only when the character before it isn't `before` and the one after it
-/// isn't `after`.
-fn replace_all(
-    text: &str,
-    found: impl Fn(&[char], usize) -> Option<usize>,
-    before: impl Fn(char) -> bool,
-    after: impl Fn(char) -> bool,
-    with: &str,
-) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    while at < chars.len() {
-        let here = (at == 0 || !before(chars[at - 1]))
-            .then(|| found(&chars, at))
-            .flatten()
-            .filter(|&end| end > at && chars.get(end).is_none_or(|&c| !after(c)));
-        match here {
-            Some(end) => {
-                out.push_str(with);
-                at = end;
-            }
-            None => {
-                out.push(chars[at]);
-                at += 1;
-            }
-        }
-    }
-    out
+/// The character at `i`, if any.
+fn at(text: &[char], i: usize) -> Option<char> {
+    text.get(i).copied()
 }
 
-/// HIST-30: `text` with the person's full name (whole, never inside a longer word, ignoring letter case)
-/// written "Former teacher", and their email address and mobile, where written whole, "(removed)".
-/// `names` false leaves the name (another teacher has it, or it is one word). As memoryDoor's `takeOut`.
-pub(crate) fn take_out(
-    text: &str,
-    name: &Value,
-    email: &Value,
-    mobile: &Value,
-    names: bool,
-) -> String {
-    let mut out = text.to_string();
-    if out.is_empty() {
-        return out;
-    }
-    let mail: Vec<char> = trim(&js_text(email)).chars().collect();
-    if !mail.is_empty() {
-        out = replace_all(
-            &out,
-            |chars, at| literal_at(chars, at, &mail),
-            |c| word_char(c) || "._%+@-".contains(c),
-            |c| word_char(c) || "_%+@-".contains(c),
-            REMOVED,
-        );
-    }
-    let phone: Vec<char> = trim(&js_text(mobile)).chars().collect();
-    if !phone.is_empty() {
-        out = replace_all(
-            &out,
-            |chars, at| literal_at(chars, at, &phone),
-            |c| c.is_ascii_digit(),
-            |c| c.is_ascii_digit(),
-            REMOVED,
-        );
-    }
-    let whole = js_text(name);
-    let words: Vec<Vec<char>> = trim(&whole)
-        .split(is_space)
+/// The character `back` places before `i`, if any.
+fn back(text: &[char], i: usize, back: usize) -> Option<char> {
+    i.checked_sub(back).and_then(|j| at(text, j))
+}
+
+/// HIST-30: a letter, a digit or a mark joined to a letter (`[\p{L}\p{N}\p{M}]`): what makes a word longer.
+fn wordy(c: Option<char>) -> bool {
+    c.is_some_and(|c| letter_or_number(c) || mark(c))
+}
+
+/// HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019).
+fn apostrophe(c: Option<char>) -> bool {
+    matches!(c, Some('\'' | '\u{2018}' | '\u{2019}'))
+}
+
+/// HIST-32: an address character (`[\p{L}\p{N}._%+@-]`), which joined to an address makes it part of a
+/// longer one.
+fn addressy(c: Option<char>) -> bool {
+    c.is_some_and(|c| letter_or_number(c) || "._%+@-".contains(c))
+}
+
+/// A name's words, each as its characters.
+type Words = Vec<Vec<char>>;
+
+/// HIST-30: the words of a name, split at any spaces (the same spaces every keeper trims, SPACE).
+fn name_words(name: &str) -> Words {
+    name.split(space)
         .filter(|w| !w.is_empty())
         .map(|w| w.chars().collect())
-        .collect();
-    if names && words.len() > 1 {
-        // The words, each joined to the next by one or more spaces.
-        let found = |chars: &[char], at: usize| {
-            let mut end = literal_at(chars, at, &words[0])?;
-            for word in &words[1..] {
-                let start = end;
-                while chars.get(end).is_some_and(|&c| is_space(c)) {
-                    end += 1;
-                }
-                if end == start {
-                    return None;
-                }
-                end = literal_at(chars, end, word)?;
+        .collect()
+}
+
+/// Where the name `words` is written from `start` in `text` (its words with any spaces between them, any
+/// kind of apostrophe, letter case ignored): where it ends.
+fn name_at(text: &[char], start: usize, words: &Words) -> Option<usize> {
+    let mut end = start;
+    for (k, word) in words.iter().enumerate() {
+        if k > 0 {
+            let from = end;
+            while at(text, end).is_some_and(space) {
+                end += 1;
             }
-            Some(end)
-        };
-        out = replace_all(&out, found, word_char, word_char, FORMER);
+            if end == from {
+                return None;
+            }
+        }
+        for &p in word {
+            let c = at(text, end)?;
+            let alike = if apostrophe(Some(p)) {
+                apostrophe(Some(c))
+            } else {
+                c == p || fold(c) == fold(p)
+            };
+            if !alike {
+                return None;
+            }
+            end += 1;
+        }
+    }
+    Some(end)
+}
+
+/// HIST-30: whether a name found at `text[start..end]` stands whole: no letter, digit or hyphen touches
+/// either end, nor an apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other
+/// names); "'s" or a bare apostrophe after it is its possessive ("Kim Sample's", "Kim Sample'"), and
+/// quotes about it ('Kim Sample') don't join.
+fn stands_whole(text: &[char], start: usize, end: usize) -> bool {
+    let before = back(text, start, 1);
+    if wordy(before) || before == Some('-') {
+        return false;
+    }
+    if apostrophe(before) && wordy(back(text, start, 2)) {
+        return false;
+    }
+    let after = at(text, end);
+    if wordy(after) || after == Some('-') {
+        return false;
+    }
+    if !apostrophe(after) || !wordy(at(text, end + 1)) {
+        return true;
+    }
+    matches!(at(text, end + 1), Some('s' | 'S'))
+        && !wordy(at(text, end + 2))
+        && at(text, end + 2) != Some('-')
+}
+
+/// Every place, left to right, where `found` finds something from `start` that `whole` says stands on
+/// its own, as a global regular expression scans: after one that stands, the scan goes on from its end;
+/// after one that doesn't, from the character after its start (a whole one may start inside it).
+fn spans(
+    text: &[char],
+    found: impl Fn(&[char], usize) -> Option<usize>,
+    whole: impl Fn(&[char], usize, usize) -> bool,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    while start < text.len() {
+        match found(text, start) {
+            Some(end) if whole(text, start, end) => {
+                out.push((start, end));
+                start = end;
+            }
+            _ => start += 1,
+        }
     }
     out
 }
 
-/// `value` with `take` applied to every text in it, at any depth (keys are never text anyone typed).
-fn throughout(value: &Value, take: &dyn Fn(&str) -> String) -> Value {
-    match value {
-        Value::String(s) => text(&take(s)),
-        Value::Array(items) => list(items.iter().map(|x| throughout(x, take)).collect()),
-        Value::Object(o) => {
-            let mut out = Object::new();
-            for (k, x) in o.entries() {
-                out.set(k, throughout(x, take));
-            }
-            obj(out)
+/// HIST-30: where the name `words` stands whole in `text`, as character places [start, end), first to
+/// last (memoryDoor's `wholeNameAt`).
+fn whole_name_at(text: &[char], words: &Words) -> Vec<(usize, usize)> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    spans(text, |t, start| name_at(t, start, words), stands_whole)
+}
+
+/// HIST-30: two names are the same name: the one is the other whole, by the same matching.
+fn names_equal(a: &str, b: &str) -> bool {
+    let whole: Vec<char> = trimmed(b).chars().collect();
+    whole_name_at(&whole, &name_words(a))
+        .iter()
+        .any(|&(start, end)| start == 0 && end == whole.len())
+}
+
+/// HIST-30: a longer name that holds `name` whole ("Kim Sample Jones" holds "Kim Sample"; "Mary-Kim
+/// Sample" doesn't).
+fn holds(longer: &str, name: &str) -> bool {
+    let chars: Vec<char> = trimmed(longer).chars().collect();
+    !names_equal(name, longer) && !whole_name_at(&chars, &name_words(name)).is_empty()
+}
+
+/// HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's,
+/// program's or age group's.
+fn name_usable(name: &str, others: &[String]) -> bool {
+    name_words(name).len() > 1 && !others.iter().any(|o| names_equal(name, o))
+}
+
+/// HIST-32: where `address` is written whole in `text`, letter case ignored: no address character
+/// touches either end (a full stop after it ends a sentence unless a letter or digit follows it:
+/// "kim@example.com.au" is another address).
+fn address_at(text: &[char], address: &[char]) -> Vec<(usize, usize)> {
+    if address.is_empty() {
+        return Vec::new();
+    }
+    let found = |t: &[char], start: usize| {
+        let end = start + address.len();
+        (end <= t.len()
+            && t[start..end]
+                .iter()
+                .zip(address)
+                .all(|(a, b)| a == b || fold(*a) == fold(*b)))
+        .then_some(end)
+    };
+    let whole = |t: &[char], start: usize, end: usize| {
+        let after = at(t, end);
+        let joined = addressy(back(t, start, 1))
+            || if after == Some('.') {
+                wordy(at(t, end + 1))
+            } else {
+                addressy(after)
+            };
+        !joined
+    };
+    spans(text, found, whole)
+}
+
+/// HIST-32: a mobile is looked for only with 7 digits or more, so a short or odd one ("12", "-") never
+/// touches dates, times or names.
+fn mobile_usable(mobile: &str) -> bool {
+    mobile.chars().filter(|&c| decimal_digit(c)).count() >= 7
+}
+
+/// HIST-32: where `mobile` is written in `text`, exactly as typed, with no digit touching either end.
+fn mobile_at(text: &[char], mobile: &[char]) -> Vec<(usize, usize)> {
+    let digit = |c: Option<char>| c.is_some_and(decimal_digit);
+    if mobile.is_empty() || mobile.len() > text.len() {
+        return Vec::new();
+    }
+    (0..=text.len() - mobile.len())
+        .filter(|&start| {
+            let end = start + mobile.len();
+            text[start..end] == *mobile && !digit(back(text, start, 1)) && !digit(at(text, end))
+        })
+        .map(|start| (start, start + mobile.len()))
+        .collect()
+}
+
+/// HIST-26, HIST-32: the whole address a request came from: the one inside <...> when the sender has
+/// one, else the whole sender, spaces at either end left out, in small letters ('' for none).
+fn sender_address(from: &Value) -> String {
+    let whole = number_text(from);
+    let chars: Vec<char> = whole.chars().collect();
+    let mut inside = None;
+    for (i, &c) in chars.iter().enumerate() {
+        if c != '<' {
+            continue;
         }
-        other => other.clone(),
+        let close = chars[i + 1..].iter().position(|&x| x == '<' || x == '>');
+        if let Some(n) = close.filter(|&n| chars[i + 1 + n] == '>') {
+            inside = Some(chars[i + 1..i + 1 + n].iter().collect::<String>());
+            break;
+        }
+    }
+    trimmed(&inside.unwrap_or(whole)).to_lowercase()
+}
+
+/// HIST-30, HIST-32: what an erasure looks for in other text (memoryDoor's `lookFor`): each of the
+/// person's full names used, with the longer names that hold it as its shields; their addresses and
+/// mobiles no other teacher here has or had; and why their name now isn't used ("" when it is).
+#[derive(Default)]
+struct Look {
+    names: Vec<(Words, Vec<Words>)>,
+    addresses: Vec<String>,
+    address_chars: Vec<Vec<char>>,
+    mobiles: Vec<Vec<char>>,
+    left: &'static str,
+}
+
+/// HIST-30, HIST-32: `text` with what `look` says is the person's written over, left to right, never
+/// inside another's: each of their names where it stands whole and not within one of its shields (a
+/// longer name holding it, written whole there) as "Former teacher"; each address and mobile where
+/// written whole as "(removed)" (memoryDoor's `takeOut`).
+fn take_out(text: &str, look: &Look) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut found: Vec<(usize, usize, &str)> = Vec::new();
+    for (name, shields) in &look.names {
+        let guarded: Vec<(usize, usize)> = shields
+            .iter()
+            .flat_map(|s| whole_name_at(&chars, s))
+            .collect();
+        for (start, end) in whole_name_at(&chars, name) {
+            if !guarded.iter().any(|&(s, e)| start < e && end > s) {
+                found.push((start, end, FORMER));
+            }
+        }
+    }
+    for a in &look.address_chars {
+        found.extend(
+            address_at(&chars, a)
+                .into_iter()
+                .map(|(s, e)| (s, e, REMOVED)),
+        );
+    }
+    for m in &look.mobiles {
+        found.extend(
+            mobile_at(&chars, m)
+                .into_iter()
+                .map(|(s, e)| (s, e, REMOVED)),
+        );
+    }
+    if found.is_empty() {
+        return text.to_string();
+    }
+    found.sort_by(|x, y| x.0.cmp(&y.0).then(y.1.cmp(&x.1)));
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for (start, end, put) in found {
+        if start < from {
+            continue; // within one already written over
+        }
+        out.extend(&chars[from..start]);
+        out.push_str(put);
+        from = end;
+    }
+    out.extend(&chars[from..]);
+    out
+}
+
+/// An entry of this location's history, read whole once, with its records.
+struct HereEntry {
+    at: usize,
+    whole: Value,
+    records: Vec<Value>,
+}
+
+/// HIST-30, HIST-32: every value a teacher's record held of `field`: `now`, then each before and after in
+/// `entries`, as text, none blank, each once.
+fn held_by(teacher: &Value, field: &str, now: &Value, entries: &[HereEntry]) -> Vec<String> {
+    let mut values = vec![now.clone()];
+    for e in entries {
+        for r in &e.records {
+            if r.get("o").is("Kvell_Teacher__c") && r.get("id").same(teacher) {
+                values.push(r.get("before").get(field));
+                values.push(r.get("after").get(field));
+            }
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for v in values {
+        if matches!(v, Value::String(_) | Value::Number(_)) {
+            let t = number_text(&v);
+            if !t.is_empty() && !out.contains(&t) {
+                out.push(t);
+            }
+        }
+    }
+    out
+}
+
+/// HIST-30: why a person's name isn't looked for, in the answer's words, or "" when it is.
+fn name_left_because(
+    name: &str,
+    other_now: &[String],
+    other_before: &[String],
+    places: &[String],
+) -> &'static str {
+    let same = |list: &[String]| list.iter().any(|o| names_equal(name, o));
+    if name_words(name).len() < 2 {
+        "Kvell can't tell a name of one word from other people's"
+    } else if same(other_now) {
+        "another teacher here has the same name"
+    } else if same(other_before) {
+        "another teacher here had the same name"
+    } else if same(places) {
+        "a room, program or age group here has the same name"
+    } else {
+        ""
     }
 }
 
-/// Every text in `value`, for finding a record id in an entry.
-fn strings_in(value: &Value, into: &mut Vec<Value>) {
-    match value {
-        Value::String(_) => into.push(value.clone()),
-        Value::Array(items) => items.iter().for_each(|x| strings_in(x, into)),
-        Value::Object(o) => o.entries().for_each(|(_, x)| strings_in(x, into)),
-        _ => {}
+/// HIST-26: a request linked to nobody is the person's when its sender's whole address is one of
+/// theirs (`addresses`, as `Look` holds them).
+fn sent_by_them(teacher: &Value, from: &Value, addresses: &[String]) -> bool {
+    if teacher.truthy() {
+        return false;
     }
+    let sender = sender_address(from);
+    addresses.iter().any(|a| a.to_lowercase() == sender)
+}
+
+/// `{...before, ...after}[key]`: the field as the two together hold it, the later winning.
+fn spread_get(before: &Value, after: &Value, key: &str) -> Value {
+    for v in [after, before] {
+        if let Some(x) = v.as_object().and_then(|o| o.get(key)) {
+            return x.clone();
+        }
+    }
+    Value::Undefined
+}
+
+/// `'Teacher__c' in v`, for a `v` that is there: JavaScript throws for one that isn't a record or a list.
+fn says_teacher(v: &Value) -> Step<bool> {
+    if !v.truthy() {
+        return Ok(false);
+    }
+    match v {
+        Value::Object(o) => Ok(o.has("Teacher__c")),
+        Value::Array(_) => Ok(false),
+        _ => Err(Stop::Fault(
+            "Cannot use 'in' operator to search for 'Teacher__c'".into(),
+        )),
+    }
+}
+
+/// `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of
+/// them; `None` when none changes (memoryDoor's `rewrite`).
+fn rewrite(values: &Value, fields: &[&str], put: &dyn Fn(&Value) -> Value) -> Option<Value> {
+    let o = values.as_object()?;
+    let mut next: Option<Object> = None;
+    for f in fields {
+        let Some(was) = o.get(f) else { continue };
+        let v = put(was);
+        if !v.same(was) {
+            next.get_or_insert_with(|| o.clone()).set(f, v);
+        }
+    }
+    next.map(obj)
+}
+
+/// HIST-26: a message not yet sent (neither Sent nor Discarded) is set aside, so nothing of an erased
+/// person waits in "To send".
+fn unsent(m: &Value) -> bool {
+    let status = m.get("Status__c");
+    !status.is("Sent") && !status.is("Discarded")
+}
+
+/// HIST-28: the ids an entry's record names: its own, and every lookup in its values before and after.
+fn ids_named(r: &Value) -> Vec<Value> {
+    let mut ids = vec![r.get("id")];
+    for side in ["before", "after"] {
+        if let Some(o) = r.get(side).as_object() {
+            for (field, v) in o.entries() {
+                if names_one(field) && v.is_string() {
+                    ids.push(v.clone());
+                }
+            }
+        }
+    }
+    ids
 }
 
 /// The ids named where a step names a record, as `forNobodyErased` gathers them.
@@ -338,33 +616,6 @@ pub(crate) fn as_erased(fields: &mut Object) {
     fields.set(ERASED, Value::Bool(true));
 }
 
-/// A record's values (or a list's items, by their places) with the fields `wipe` names emptied, as
-/// memoryDoor's `empty`; anything else as it is.
-fn emptied(v: &Value, wipe: &[&str]) -> Value {
-    let entries: Vec<(String, Value)> = match v {
-        Value::Object(o) => o
-            .entries()
-            .map(|(k, x)| (k.to_string(), x.clone()))
-            .collect(),
-        Value::Array(items) => items
-            .iter()
-            .enumerate()
-            .map(|(i, x)| (i.to_string(), x.clone()))
-            .collect(),
-        other => return other.clone(),
-    };
-    let mut out = Object::new();
-    for (k, x) in entries {
-        let x = if wipe.contains(&k.as_str()) {
-            Value::Null
-        } else {
-            x
-        };
-        out.set(&k, x);
-    }
-    obj(out)
-}
-
 impl<H: Host> Door<H> {
     /// The teachers that are erased.
     fn erased_ids(&self) -> Vec<Value> {
@@ -415,9 +666,7 @@ impl<H: Host> Door<H> {
         }
         let records = done.get("records");
         let theirs = records.as_array().unwrap_or(&[]).iter().any(|r| {
-            let mut said = Vec::new();
-            strings_in(r, &mut said);
-            if said.iter().any(|v| has(&gone, v)) {
+            if ids_named(r).iter().any(|v| has(&gone, v)) {
                 return true;
             }
             let l = list_of(&r.get("o")).unwrap_or("teachers");
@@ -518,40 +767,120 @@ impl<H: Host> Door<H> {
         }
     }
 
-    /// The ids of the records of `o` (in `l`) the person `id` owns: theirs, a request from their email
-    /// address, and any the history at this location says was theirs.
-    fn owned_by(&self, o: &str, l: &str, id: &Value, mail: &str) -> Vec<Value> {
-        let mut ids: Vec<Value> = self
-            .kept
-            .records
-            .get(l)
+    /// Whether a record of `l` is at the location the change is at (always, with one location).
+    fn at_here(&self, l: &str, r: &Value) -> bool {
+        self.centers().len() < 2 || self.location_of(l, r).same(&self.here)
+    }
+
+    /// HIST-30, HIST-32: what an erasure of `t` looks for in other text, from their record, this
+    /// location's history (`entries`), its other teachers (now and before, `others`) and its rooms',
+    /// programs' and age groups' names (`places`). As memoryDoor's `lookFor`.
+    fn look_for(t: &Value, others: &[Value], places: &[String], entries: &[HereEntry]) -> Look {
+        let id = t.get("Id");
+        let other_now: Vec<String> = others
             .iter()
-            .filter(|r| {
-                r.get("Teacher__c").same(id)
-                    || (o == "Kvell_Request__c"
-                        && !mail.is_empty()
-                        && js_text(&r.get("From__c")).to_lowercase().contains(mail))
-            })
-            .map(|r| r.get("Id"))
+            .map(|o| number_text(&o.get("Name")))
+            .filter(|n| !n.is_empty())
             .collect();
-        for e in self.history.iter() {
-            if !e.get("location").same(&self.here) {
-                continue;
-            }
-            for r in e.get("records").as_array().unwrap_or(&[]) {
-                if r.get("o").is(o)
-                    && (r.get("before").get("Teacher__c").same(id)
-                        || r.get("after").get("Teacher__c").same(id))
-                {
-                    ids.push(r.get("id"));
+        let other_before: Vec<String> = others
+            .iter()
+            .flat_map(|o| held_by(&o.get("Id"), "Name", &Value::Null, entries))
+            .collect();
+        let theirs: Vec<String> = other_now
+            .iter()
+            .chain(&other_before)
+            .chain(places)
+            .cloned()
+            .collect();
+        let names = held_by(&id, "Name", &t.get("Name"), entries)
+            .into_iter()
+            .filter(|n| name_usable(n, &theirs))
+            .map(|n| {
+                let shields = theirs
+                    .iter()
+                    .filter(|s| holds(s, &n))
+                    .map(|s| name_words(s))
+                    .collect();
+                (name_words(&n), shields)
+            })
+            .collect();
+        let held = |field: &str| -> Vec<String> {
+            others
+                .iter()
+                .flat_map(|o| held_by(&o.get("Id"), field, &o.get(field), entries))
+                .collect()
+        };
+        let other_addresses: Vec<String> =
+            held("Email__c").iter().map(|a| a.to_lowercase()).collect();
+        let addresses: Vec<String> = held_by(&id, "Email__c", &t.get("Email__c"), entries)
+            .into_iter()
+            .filter(|a| !other_addresses.contains(&a.to_lowercase()))
+            .collect();
+        let other_mobiles = held("Mobile__c");
+        let mobiles = held_by(&id, "Mobile__c", &t.get("Mobile__c"), entries)
+            .into_iter()
+            .filter(|m| mobile_usable(m) && !other_mobiles.contains(m))
+            .map(|m| m.chars().collect())
+            .collect();
+        Look {
+            names,
+            address_chars: addresses.iter().map(|a| a.chars().collect()).collect(),
+            addresses,
+            mobiles,
+            left: name_left_because(
+                &number_text(&t.get("Name")),
+                &other_now,
+                &other_before,
+                places,
+            ),
+        }
+    }
+
+    /// HIST-26, HIST-27: the teacher a removed record belonged to last, as its history says (the last
+    /// Teacher__c any of its values gave it), and whether it was then a request linked to nobody that
+    /// the person sent; `None` if it never said.
+    fn last_held(
+        o: &str,
+        record_id: &Value,
+        entries: &[HereEntry],
+        addresses: &[String],
+    ) -> Step<Option<(Value, bool)>> {
+        let mut last = None;
+        for e in entries {
+            for r in &e.records {
+                if !r.get("o").is(o) || !r.get("id").same(record_id) {
+                    continue;
+                }
+                let (before, after) = (r.get("before"), r.get("after"));
+                let values = if says_teacher(&after)? {
+                    Some(&after)
+                } else if says_teacher(&before)? {
+                    Some(&before)
+                } else {
+                    None
+                };
+                if let Some(values) = values {
+                    let teacher = values.get("Teacher__c");
+                    let teacher = if teacher.is_nullish() {
+                        Value::Null
+                    } else {
+                        teacher
+                    };
+                    let theirs = o == "Kvell_Request__c"
+                        && sent_by_them(
+                            &spread_get(&before, &after, "Teacher__c"),
+                            &spread_get(&before, &after, "From__c"),
+                            addresses,
+                        );
+                    last = Some((teacher, theirs));
                 }
             }
         }
-        ids
+        Ok(last)
     }
 
     /// HIST-25 to HIST-31 (D282, D291): a person's details taken out, all or nothing. Everything is worked
-    /// out first; nothing is written until all of it is.
+    /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
         self.arrive(&change.get("location"), NOTHING_ERASED)?;
         if !self.is_overseer(&self.actor) {
@@ -600,142 +929,171 @@ impl<H: Host> Door<H> {
         if !typed.is_string() || !same_name(&typed, &t.get("Name")) {
             return refused(format!("The name typed doesn't match. {NOTHING_ERASED}"));
         }
-        // memoryDoor reads the name's words with `t.Name.trim()`, which a name that isn't text throws on.
-        let Value::String(full) = t.get("Name") else {
-            return Err(Stop::Fault("t.Name.trim is not a function".into()));
-        };
 
         // Everything is worked out first; nothing is written until all of it is.
-        let center = t.get("Center__c");
-        let shared = self.kept.records.get("teachers").iter().any(|o| {
-            !o.get("Id").same(&id)
-                && o.get("Center__c").same(&center)
-                && same_name(&o.get("Name"), &t.get("Name"))
-        });
-        let replace = !shared
-            && trim(&full)
-                .split(is_space)
-                .filter(|w| !w.is_empty())
-                .count()
-                > 1;
-        let (email, mobile, person_name) = (t.get("Email__c"), t.get("Mobile__c"), t.get("Name"));
-        let take = |s: &str| take_out(s, &person_name, &email, &mobile, replace);
-        let take_value = |v: &Value| match v {
-            Value::String(s) if !s.is_empty() => text(&take(s)),
-            other => other.clone(),
-        };
-        let mail = trim(&js_text(&email)).to_lowercase();
-        let owned: Vec<(&str, Vec<Value>)> = OWNED_TEXT
-            .iter()
-            .map(|(o, _)| {
-                let l = list_of(&text(o)).unwrap_or("");
-                (*o, self.owned_by(o, l, &id, &mail))
-            })
-            .collect();
-        let owns = |o: &str, rid: &Value| {
-            owned
-                .iter()
-                .any(|(x, ids)| *x == o && ids.iter().any(|i| i.same_zero(rid)))
-        };
-
-        // The records cleaned, list by list in their order, each row in its place.
-        let several = self.centers().len() > 1;
-        let mut cleaned: Vec<(String, usize, Value)> = Vec::new();
-        for l in self.kept.records.names() {
-            let Some(&(o, _)) = LISTS.iter().find(|(_, x)| *x == l) else {
-                continue;
-            };
-            let wiped = fields_of(&OWNED_TEXT, o);
-            let texts = fields_of(&NAMED_IN, o);
-            if o == "Kvell_Teacher__c" || (wiped.is_empty() && texts.is_empty()) {
-                continue;
-            }
-            for (i, r) in self.kept.records.get(&l).iter().enumerate() {
-                if several && !self.location_of(&l, r).same(&self.here) {
-                    continue;
-                }
-                let Some(was) = r.as_object() else { continue };
-                let mut next = was.clone();
-                let mut moved = false;
-                let mut set = |next: &mut Object, field: &str, value: Value| {
-                    let now = next.get(field).cloned().unwrap_or_default();
-                    let held = if now.is_nullish() {
-                        Value::Null
-                    } else {
-                        now.clone()
-                    };
-                    if !held.same(&value) && !(now.is_undefined() && value.is_null()) {
-                        next.set(field, value);
-                        moved = true;
-                    }
-                };
-                if owns(o, &r.get("Id")) {
-                    for f in wiped {
-                        if was.has(f) {
-                            set(&mut next, f, Value::Null);
-                        }
-                    }
-                }
-                for f in texts {
-                    if let Some(Value::String(s)) = next.get(f).cloned() {
-                        set(&mut next, f, text(&take(&s)));
-                    }
-                }
-                if moved {
-                    cleaned.push((l.clone(), i, obj(next)));
-                }
-            }
-        }
-        let mut person = t.as_object().cloned().unwrap_or_default();
-        as_erased(&mut person);
-        let person = obj(person);
-
-        // The history's entries at this location, rewritten where anything in them changes (HIST-27).
-        let mut entries: Vec<(usize, Value)> = Vec::new();
+        let mut entries: Vec<HereEntry> = Vec::new();
         for (i, e) in self.history.iter().enumerate() {
             if !e.get("location").same(&self.here) {
                 continue;
             }
             let whole = e.whole();
             let Some(records) = whole.get("records").as_array().map(<[Value]>::to_vec) else {
-                return Err(Stop::Fault("e.records.map is not a function".into()));
+                return Err(Stop::Fault("e.records is not iterable".into()));
             };
-            let mut rewritten = Vec::new();
-            for r in &records {
-                if r.is_nullish() {
-                    return Err(Stop::Fault("Cannot read properties of null".into()));
+            if records.iter().any(Value::is_nullish) {
+                return Err(Stop::Fault("Cannot read properties of null".into()));
+            }
+            entries.push(HereEntry {
+                at: i,
+                whole,
+                records,
+            });
+        }
+        let others: Vec<Value> = self
+            .kept
+            .records
+            .get("teachers")
+            .iter()
+            .filter(|o| !o.get("Id").same(&id) && self.at_here("teachers", o))
+            .cloned()
+            .collect();
+        let places: Vec<String> = ["rooms", "programs", "ageGroups"]
+            .iter()
+            .flat_map(|l| {
+                self.kept
+                    .records
+                    .get(l)
+                    .iter()
+                    .filter(|r| self.at_here(l, r))
+                    .map(|r| number_text(&r.get("Name")))
+                    .collect::<Vec<_>>()
+            })
+            .filter(|n| !n.is_empty())
+            .collect();
+        let look = Self::look_for(&t, &others, &places, &entries);
+        let take = |v: &Value| match v {
+            Value::String(s) => text(&take_out(s, &look)),
+            other => other.clone(),
+        };
+        let none = |_: &Value| Value::Null;
+        // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
+        let is_theirs = |o: &str, r: &Value| {
+            r.get("Teacher__c").same(&id)
+                || (o == "Kvell_Request__c"
+                    && sent_by_them(&r.get("Teacher__c"), &r.get("From__c"), &look.addresses))
+        };
+        let mut gone_theirs: Vec<(String, bool)> = Vec::new();
+        let mut owned_in_history = |o: &str, record_id: &Value| -> Step<bool> {
+            if fields_of(&OWNED_TEXT, o).is_empty() {
+                return Ok(false);
+            }
+            let live = list_of(&text(o)).and_then(|l| self.find(l, record_id));
+            if let Some(live) = live {
+                return Ok(is_theirs(o, &live));
+            }
+            let key = format!("{o} {}", record_id.to_text());
+            if let Some((_, theirs)) = gone_theirs.iter().find(|(k, _)| *k == key) {
+                return Ok(*theirs);
+            }
+            let theirs = Self::last_held(o, record_id, &entries, &look.addresses)?
+                .is_some_and(|(teacher, theirs)| teacher.same(&id) || theirs);
+            gone_theirs.push((key, theirs));
+            Ok(theirs)
+        };
+
+        // The records cleaned, list by list in memoryDoor's order, each row in its place.
+        let mut cleaned: Vec<(&str, usize, Value)> = Vec::new();
+        for &(o, l) in LISTS.iter() {
+            let owned = fields_of(&OWNED_TEXT, o);
+            let texts = fields_of(&NAMED_IN, o);
+            if o == "Kvell_Teacher__c" || (owned.is_empty() && texts.is_empty()) {
+                continue;
+            }
+            for (i, r) in self.kept.records.get(l).iter().enumerate() {
+                if !self.at_here(l, r) {
+                    continue;
                 }
-                let hit = r.get("o").is("Kvell_Teacher__c") && r.get("id").same(&id);
-                let o = r.get("o").to_text();
-                let wipe: &[&str] = if hit {
+                let mine = !owned.is_empty() && is_theirs(o, r);
+                let mut next = r.clone();
+                let mut moved = false;
+                if mine && let Some(x) = rewrite(&next, owned, &none) {
+                    next = x;
+                    moved = true;
+                }
+                if mine && o == "Kvell_Message__c" && unsent(&next) {
+                    next = next.with("Status__c", text("Discarded"));
+                    moved = true;
+                }
+                if let Some(x) = rewrite(&next, texts, &take) {
+                    next = x;
+                    moved = true;
+                }
+                if moved {
+                    cleaned.push((l, i, next));
+                }
+            }
+        }
+        // Active and the day they left are kept: past weeks and ratios still count them (HIST-26).
+        let mut person = t.as_object().cloned().unwrap_or_default();
+        for f in PERSON_FIELDS {
+            person.set(f, Value::Null);
+        }
+        person.set("Name", text(FORMER));
+        person.set(ERASED, Value::Bool(true));
+        let person = obj(person);
+
+        // HIST-27: the history's entries at this location, by field name: the person's own record and
+        // their records' own text; then the listed text of every other record. An entry is rewritten only
+        // where anything in it changes.
+        let mut rewritten: Vec<(usize, Value)> = Vec::new();
+        for e in &entries {
+            let mut records = Vec::with_capacity(e.records.len());
+            for r in &e.records {
+                let ro = r.get("o");
+                let me = ro.is("Kvell_Teacher__c") && r.get("id").same(&id);
+                let o = ro.to_text();
+                let wipe: &[&str] = if me {
                     &PERSON_FIELDS
-                } else if owns(&o, &r.get("id")) {
+                } else if owned_in_history(&o, &r.get("id"))? {
                     fields_of(&OWNED_TEXT, &o)
                 } else {
                     &[]
                 };
-                let mut next = r.as_object().cloned().unwrap_or_default();
-                next.set("before", emptied(&r.get("before"), wipe));
-                next.set("after", emptied(&r.get("after"), wipe));
-                if hit {
+                let texts = fields_of(&NAMED_IN, &o);
+                let values = |v: &Value| {
+                    let v = rewrite(v, wipe, &none).unwrap_or_else(|| v.clone());
+                    rewrite(&v, texts, &take).unwrap_or(v)
+                };
+                let mut next = spread(r);
+                if me {
                     next.set("name", text(FORMER));
+                } else if let Some(n) = next.get("name").cloned() {
+                    next.set("name", take(&n));
                 }
-                rewritten.push(throughout(&obj(next), &take));
+                for side in ["before", "after"] {
+                    if let Some(v) = next.get(side).cloned() {
+                        next.set(side, values(&v));
+                    }
+                }
+                records.push(obj(next));
             }
-            let mut next = whole.as_object().cloned().unwrap_or_default();
-            next.set("label", take_value(&whole.get("label")));
-            next.set("from", take_value(&whole.get("from")));
-            next.set("records", list(rewritten));
+            let mut next = e.whole.as_object().cloned().unwrap_or_default();
+            for f in ["label", "from"] {
+                if let Some(v) = next.get(f).cloned() {
+                    next.set(f, take(&v));
+                }
+            }
+            next.set("records", list(records));
             let next = obj(next);
-            if stringify(&next).as_deref() != self.history.text_at(i) {
-                entries.push((i, next));
+            if stringify(&next).as_deref() != self.history.text_at(e.at) {
+                rewritten.push((e.at, next));
             }
         }
 
         // Written all at once from here.
         for (l, i, next) in cleaned {
             let rid = next.get("Id");
-            self.kept.records.get_mut(&l)[i] = next;
+            self.kept.records.get_mut(l)[i] = next;
             self.stamp(rid);
         }
         for x in self.kept.records.get_mut("teachers").iter_mut() {
@@ -744,7 +1102,7 @@ impl<H: Host> Door<H> {
             }
         }
         self.stamp(person.get("Id"));
-        for (i, next) in entries {
+        for (i, next) in rewritten {
             let eid = next.get("id");
             self.history.replace(i, &next);
             if !has(&self.rewritten, &eid) {
@@ -769,16 +1127,12 @@ impl<H: Host> Door<H> {
             Value::Null,
             Value::Undefined,
         );
-        let said = if replace {
+        let said = if look.left.is_empty() {
             format!("{ERASE_LABEL}.")
         } else {
-            let why = if trim(&full).contains(' ') {
-                "another teacher here has the same name"
-            } else {
-                "Kvell can't tell a name of one word from other people's"
-            };
             format!(
-                "{ERASE_LABEL}. Their name was left in messages, notes and history lines: {why}."
+                "{ERASE_LABEL}. Their name was left in messages, notes and history lines: {}.",
+                look.left
             )
         };
         Ok(record(vec![
@@ -790,94 +1144,150 @@ impl<H: Host> Door<H> {
     }
 }
 
+/// `{...r}`: a history record's fields as a new record (a list's or a text's by their places, as
+/// JavaScript spreads them; nothing of any other value).
+fn spread(r: &Value) -> Object {
+    match r {
+        Value::Object(_) => r.as_object().cloned().unwrap_or_default(),
+        Value::Array(items) => {
+            let mut out = Object::new();
+            for (i, x) in items.iter().enumerate() {
+                out.set(&i.to_string(), x.clone());
+            }
+            out
+        }
+        Value::String(s) => {
+            let mut out = Object::new();
+            for (i, c) in s.encode_utf16().enumerate() {
+                out.set(&i.to_string(), text(&String::from_utf16_lossy(&[c])));
+            }
+            out
+        }
+        _ => Object::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{same_name, take_out};
+    use super::{
+        Look, mobile_usable, name_words, names_equal, same_name, sender_address, take_out,
+        whole_name_at,
+    };
     use kvell_rules::Value;
     use kvell_rules::value::text;
 
-    fn take(s: &str, names: bool) -> String {
-        take_out(
-            s,
-            &text("Ana Example"),
-            &text(" Ana@Example.com "),
-            &text("555-0142"),
-            names,
-        )
+    /// What an erasure of Kim Sample (kim@example.com, 555-0142) looks for, "Kim Sample Jones" another
+    /// teacher's name.
+    fn look() -> Look {
+        Look {
+            names: vec![(
+                name_words("Kim Sample"),
+                vec![name_words("Kim Sample Jones")],
+            )],
+            addresses: vec!["kim@example.com".into()],
+            address_chars: vec!["kim@example.com".chars().collect()],
+            mobiles: vec!["555-0142".chars().collect()],
+            left: "",
+        }
+    }
+
+    fn take(s: &str) -> String {
+        take_out(s, &look())
     }
 
     // HIST-30
     #[test]
-    fn an_email_address_is_taken_out_only_where_written_whole_ignoring_letter_case() {
-        assert_eq!(
-            take("Write ANA@example.COM now", true),
-            "Write (removed) now"
-        );
-        assert_eq!(take("(ana@example.com)", true), "((removed))");
-        assert_eq!(take("ana@example.com.", true), "(removed).");
-        assert_eq!(take("xana@example.com", true), "xana@example.com");
-        assert_eq!(take("x.ana@example.com", true), "x.ana@example.com");
-        assert_eq!(take("ana@example.com-x", true), "ana@example.com-x");
-        assert_eq!(take("ana@example.comx", true), "ana@example.comx");
-        assert_eq!(
-            take("ana@example.com,ana@example.com", true),
-            "(removed),(removed)"
-        );
-    }
-
-    // HIST-30
-    #[test]
-    fn a_mobile_is_taken_out_only_between_other_than_digits() {
-        assert_eq!(take("call 555-0142.", true), "call (removed).");
-        assert_eq!(take("call 1555-0142", true), "call 1555-0142");
-        assert_eq!(take("call 555-01423", true), "call 555-01423");
-        assert_eq!(take("a555-0142b", true), "a(removed)b");
-    }
-
-    // HIST-30
-    #[test]
-    fn a_full_name_is_replaced_only_whole_with_any_spaces_between_its_words() {
+    fn a_name_matches_ignoring_letter_case_spaces_and_the_kind_of_apostrophe_and_its_possessive() {
         assert_eq!(
             take(
-                "Ana Examples stay, Mana Example stays, (Ana Example), ANA EXAMPLE's.",
-                true
+                "Kim Sample, KIM  SAMPLE, kim\nsample's, Kim Sample\u{2019}s, 'Kim Sample', Kim Sample', O'Kim Sample, Kim Sample'son, Kim Sample's-x"
             ),
-            "Ana Examples stay, Mana Example stays, (Former teacher), Former teacher's."
-        );
-        assert_eq!(
-            take("ana  example\tand ana\nexample", true),
-            "Former teacher\tand Former teacher"
-        );
-        assert_eq!(take("Ana will return", true), "Ana will return");
-        assert_eq!(take("AnaExample", true), "AnaExample");
-        assert_eq!(take("Ana Example2", true), "Ana Example2");
-        // Left when `names` is false (another teacher has the name, or it is one word).
-        assert_eq!(take("Ana Example", false), "Ana Example");
-        // One word is never replaced.
-        assert_eq!(
-            take_out("Ana is out", &text("Ana"), &Value::Null, &Value::Null, true),
-            "Ana is out"
+            "Former teacher, Former teacher, Former teacher's, Former teacher\u{2019}s, 'Former teacher', Former teacher', O'Kim Sample, Kim Sample'son, Kim Sample's-x"
         );
     }
 
     // HIST-30
     #[test]
-    fn an_accented_name_is_matched_ignoring_letter_case_and_never_inside_a_longer_word() {
-        let name = text("Zoë Ångström");
-        let take = |s: &str| take_out(s, &name, &Value::Null, &Value::Null, true);
-        assert_eq!(take("ask ZOË ÅNGSTRÖM today"), "ask Former teacher today");
-        assert_eq!(take("zoë ångströmé"), "zoë ångströmé");
-        assert_eq!(take("éZoë Ångström"), "éZoë Ångström");
+    fn a_letter_digit_mark_or_hyphen_joined_to_the_name_makes_another_name() {
+        assert_eq!(
+            take(
+                "Mary-Kim Sample, Kim Sample-Lee, Kim Sample2, Kim Sampl\u{e9}, Kim Sample\u{301}x, Kim Sample."
+            ),
+            "Mary-Kim Sample, Kim Sample-Lee, Kim Sample2, Kim Sampl\u{e9}, Kim Sample\u{301}x, Former teacher."
+        );
+        assert_eq!(
+            whole_name_at(
+                &"xKim Sample Kim Sample".chars().collect::<Vec<_>>(),
+                &name_words("Kim Sample")
+            ),
+            vec![(12, 22)]
+        );
     }
 
     // HIST-30
     #[test]
-    fn they_apply_in_order_email_then_mobile_then_name() {
+    fn a_longer_name_holding_the_name_shields_it_only_where_it_stands_whole() {
         assert_eq!(
-            take("Ana Example (ana@example.com, 555-0142)", true),
+            take("Kim Sample Jones and Kim Sample Smith; Kim Sample Jonesy"),
+            "Kim Sample Jones and Former teacher Smith; Former teacher Jonesy"
+        );
+    }
+
+    // HIST-30
+    #[test]
+    fn names_are_equal_whole_by_the_same_matching() {
+        assert!(names_equal("kim  sample", " Kim Sample "));
+        assert!(!names_equal("Kim Sample", "Kim Sample Jones"));
+        assert!(names_equal("Kim O'Neil", "kim o\u{2019}neil"));
+        assert!(!names_equal("Kim Sample", "Kim Sample's"));
+    }
+
+    // HIST-32
+    #[test]
+    fn an_address_is_taken_out_only_whole_and_a_full_stop_after_it_ends_a_sentence() {
+        assert_eq!(
+            take(
+                "Write kim@example.com. Not akim@example.com, a.kim@example.com, kim@example.com.au, kim@example.com-x; <KIM@Example.COM> is; kim@example.com."
+            ),
+            "Write (removed). Not akim@example.com, a.kim@example.com, kim@example.com.au, kim@example.com-x; <(removed)> is; (removed)."
+        );
+    }
+
+    // HIST-32
+    #[test]
+    fn a_mobile_of_seven_digits_or_more_is_taken_out_with_no_digit_touching_it() {
+        assert_eq!(
+            take("call 555-0142, not 1555-0142 or 555-01423; a555-0142b; \u{661}555-0142"),
+            "call (removed), not 1555-0142 or 555-01423; a(removed)b; \u{661}555-0142"
+        );
+        assert!(mobile_usable("555-0142"));
+        assert!(!mobile_usable("555-014"));
+        assert!(mobile_usable(
+            "\u{661}\u{662}\u{663}\u{664}\u{665}\u{666}\u{667}"
+        ));
+        assert!(!mobile_usable("12"));
+    }
+
+    // HIST-30, HIST-32
+    #[test]
+    fn what_is_found_is_written_over_left_to_right() {
+        assert_eq!(
+            take("Kim Sample (kim@example.com, 555-0142)"),
             "Former teacher ((removed), (removed))"
         );
-        assert_eq!(take("", true), "");
+        assert_eq!(take(""), "");
+    }
+
+    // HIST-26
+    #[test]
+    fn a_sender_address_is_the_one_inside_angle_brackets_or_the_whole_sender() {
+        let of = |s: &str| sender_address(&text(s));
+        assert_eq!(of(" Jean <Jean@Example.com> "), "jean@example.com");
+        assert_eq!(of("jean@example.com "), "jean@example.com");
+        assert_eq!(of("a <b <c@d.e>"), "c@d.e");
+        assert_eq!(of("x <y"), "x <y");
+        assert_eq!(of("<>"), "");
+        assert_eq!(sender_address(&Value::Null), "");
     }
 
     // HIST-25

@@ -19,7 +19,7 @@ const NO_MORE: &str = "Kvell can't make another ID number. Type one instead. Not
 
 /// The spaces trimmed from either end of an ID number, the same in every keeper (not every kind of
 /// white space: no U+0085 and no U+FEFF).
-fn is_space(c: char) -> bool {
+pub(crate) fn is_space(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'

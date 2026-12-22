@@ -54,7 +54,6 @@ public with sharing class KvellDoor {
         if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', KvellAnswers.NO_ACCESS);
         here = null;
         atHome.clear();
-        erasedAt.clear(); // who was erased is read again by each change
         KvellIdNumbers.reset(); // what an earlier change read of the ID numbers is not this one's (DATA-64)
         Savepoint sp = Database.setSavepoint();
         try {
@@ -250,57 +249,69 @@ public with sharing class KvellDoor {
     private static final String NOT_FOR_ERASED = 'That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.';
     private static final String NOT_UNDONE_ERASED = 'That change belongs to a person whose details were erased, so it can\'t be undone. Nothing was undone.';
     private static final String NOT_UNDONE_ERASING = 'Erasing a person\'s details can\'t be undone. Nothing was undone.';
-    /** Where a step names a record (HIST-21), as the in-memory door reads it: its own id, a cover's or links step's records, the lookups in its fields. */
+    /**
+     * Where a step names a record (HIST-21), as the in-memory door reads it: its own id, a cover's or links step's records,
+     * the lookups in its fields. A key is compared ignoring letter case (holdsKey): Salesforce takes a field's name in any
+     * letter case ("teacher__c"), so the guard must as well.
+     */
     private static final Set<String> NAMES_ONE = new Set<String>{
-        'id', 'teacherId', 'roomId', 'programId', 'standsInFor', 'parent',
-        'Center__c', 'Teacher__c', 'Room__c', 'Program__c', 'Age_Group__c', 'Special_Day__c', 'Stands_In_For__c', 'Request__c', 'Replaces__c'
+        'id', 'teacherid', 'roomid', 'programid', 'standsinfor', 'parent',
+        'center__c', 'teacher__c', 'room__c', 'program__c', 'age_group__c', 'special_day__c', 'stands_in_for__c', 'request__c', 'replaces__c'
     };
-    private static final Set<String> NAMES_MANY = new Set<String>{ 'wanted', 'standInBlocks' };
+    private static final Set<String> NAMES_MANY = new Set<String>{ 'wanted', 'standinblocks' };
     /** The kinds of record that are a teacher's (by Teacher__c; a cover also by Stands_In_For__c), and the teacher's own. */
     private static final Set<String> A_TEACHERS = new Set<String>{
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Day_Change__c', 'Kvell_Meeting__c'
     };
-    /** The erased teachers of each location, read once a change; forgotten whenever someone may have been erased (KvellErase). */
-    private static Map<Id, Set<Id>> erasedAt = new Map<Id, Set<Id>>();
-
     /** A person's details erased at the location the change names, by KvellErase, which checks the overseer first (ACCESS-52). */
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
-        erasedAt.clear();
         arrive((String) change.get('location'), KvellErase.NOTHING);
         return KvellErase.erase(here, change, seen, hereZone);
     }
 
-    /** The erased teachers of this location. */
-    private static Set<Id> erasedHere() {
-        if (here == null) return new Set<Id>();
-        if (!erasedAt.containsKey(here)) {
-            erasedAt.put(here, new Map<Id, Kvell_Teacher__c>([SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :here AND Erased__c = true WITH USER_MODE]).keySet().clone());
+    /**
+     * DATA-67, HIST-29: which of `teacherIds` are erased, read after their rows are locked (FOR UPDATE, which takes no
+     * ORDER BY). KvellErase locks the person's row before it checks anything, so a change for a teacher waits for an
+     * erasure under way and then sees them erased, or is done first and the erasure then finds what it planned.
+     */
+    private static Set<Id> erasedLocked(Set<Id> teacherIds) {
+        Set<Id> gone = new Set<Id>();
+        if (teacherIds.isEmpty()) return gone;
+        for (Kvell_Teacher__c t : [SELECT Id, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE FOR UPDATE]) {
+            if (t.Erased__c) gone.add(t.Id);
         }
-        return erasedAt.get(here);
+        return gone;
     }
 
     /** The ids of a teacher's records (or a teacher) that `value` names where a record is named (NAMES_ONE, NAMES_MANY). */
     private static void namedIn(Object value, String key, Set<Id> ids) {
         if (value instanceof String) {
-            if (key == null || !NAMES_ONE.contains(key)) return;
+            if (key == null || !holdsKey(NAMES_ONE, key)) return;
             Id id = KvellLocations.idOf(value);
             if (id != null && A_TEACHERS.contains(String.valueOf(id.getSObjectType()))) ids.add(id);
         } else if (value instanceof List<Object>) {
-            for (Object v : (List<Object>) value) namedIn(v, key != null && NAMES_MANY.contains(key) ? 'id' : null, ids);
+            for (Object v : (List<Object>) value) namedIn(v, key != null && holdsKey(NAMES_MANY, key) ? 'id' : null, ids);
         } else if (value instanceof Map<String, Object>) {
             Map<String, Object> m = (Map<String, Object>) value;
             for (String k : m.keySet()) namedIn(m.get(k), k, ids);
         }
     }
 
-    /** True when one of `ids` is an erased teacher, or a record of one (a cover also standing in for one). */
-    private static Boolean ofErased(Set<Id> ids, Set<Id> gone) {
+    /** Whether `key` is one of `names`, letter case ignored (equalsIgnoreCase, the same in every user's locale). */
+    private static Boolean holdsKey(Set<String> names, String key) {
+        for (String n : names) if (n.equalsIgnoreCase(key)) return true;
+        return false;
+    }
+
+    /** The teachers `ids` are or belong to: a teacher itself, and the teacher of each record of a teacher's (a cover's stand-in too). */
+    private static Set<Id> teachersOf(Set<Id> ids) {
+        Set<Id> teachers = new Set<Id>();
         Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
         for (Id id : ids) {
-            if (gone.contains(id)) return true;
             String o = String.valueOf(id.getSObjectType());
+            if (o == 'Kvell_Teacher__c') teachers.add(id);
             if (o == 'Kvell_Teacher__c' || !A_TEACHERS.contains(o)) continue;
             if (!byKind.containsKey(o)) byKind.put(o, new Set<Id>());
             byKind.get(o).add(id);
@@ -311,53 +322,57 @@ public with sharing class KvellDoor {
                 'SELECT Teacher__c' + (cover ? ', Stands_In_For__c' : '') + ' FROM ' + o + ' WHERE Id IN :ids',
                 new Map<String, Object>{ 'ids' => byKind.get(o) }, AccessLevel.USER_MODE
             )) {
-                if (gone.contains((Id) r.get('Teacher__c')) || (cover && gone.contains((Id) r.get('Stands_In_For__c')))) return true;
+                if (r.get('Teacher__c') != null) teachers.add((Id) r.get('Teacher__c'));
+                if (cover && r.get('Stands_In_For__c') != null) teachers.add((Id) r.get('Stands_In_For__c'));
             }
         }
-        return false;
+        return teachers;
     }
 
     /**
-     * DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused whole. The
-     * erased are read only when a step names a teacher or a teacher's record.
+     * DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused whole. The teachers it
+     * names are locked first and only then read for being erased (erasedLocked), so it can't land beside an erasure.
      */
     private static void forNobodyErased(List<Object> steps) {
         Set<Id> named = new Set<Id>();
         namedIn(steps, null, named);
         if (named.isEmpty()) return;
-        Set<Id> gone = erasedHere();
-        if (!gone.isEmpty() && ofErased(named, gone)) throw new RefusalException(NOT_FOR_ERASED);
+        if (!erasedLocked(teachersOf(named)).isEmpty()) throw new RefusalException(NOT_FOR_ERASED);
     }
 
-    /** HIST-28: an Undo of a change that names a person erased, or a record of theirs, anywhere in it. */
+    /** HIST-28: an Undo of a change that names a person erased anywhere in it, or a record of theirs; locked as forNobodyErased. */
     private static void undoneForNobodyErased(List<Object> records) {
-        Set<Id> gone = erasedHere();
-        if (gone.isEmpty()) return;
-        Set<String> goneText = new Set<String>();
-        for (Id id : gone) goneText.add(String.valueOf(id));
+        Set<Id> teachers = new Set<Id>();
         Set<Id> theirs = new Set<Id>();
         for (Object item : records) {
-            if (namesAny(item, goneText)) throw new RefusalException(NOT_UNDONE_ERASED);
+            teacherIdsIn(item, teachers);
             Id id = item instanceof Map<String, Object> ? KvellLocations.idOf(((Map<String, Object>) item).get('id')) : null;
             if (id != null) theirs.add(id);
         }
-        if (ofErased(theirs, gone)) throw new RefusalException(NOT_UNDONE_ERASED);
+        teachers.addAll(teachersOf(theirs));
+        if (!erasedLocked(teachers).isEmpty()) throw new RefusalException(NOT_UNDONE_ERASED);
     }
 
-    /** Whether any text anywhere in `value` is one of `texts`. */
-    private static Boolean namesAny(Object value, Set<String> texts) {
-        if (value instanceof String) return texts.contains((String) value);
-        if (value instanceof List<Object>) {
-            for (Object v : (List<Object>) value) if (namesAny(v, texts)) return true;
+    /** Every teacher's id written as text anywhere in `value`. */
+    private static void teacherIdsIn(Object value, Set<Id> ids) {
+        if (value instanceof String) {
+            String text = (String) value;
+            if ((text.length() == 15 || text.length() == 18) && text.startsWith(TEACHER_PREFIX)) {
+                Id id = KvellLocations.idOf(text);
+                if (id != null && id.getSObjectType() == Kvell_Teacher__c.SObjectType) ids.add(id);
+            }
+        } else if (value instanceof List<Object>) {
+            for (Object v : (List<Object>) value) teacherIdsIn(v, ids);
         } else if (value instanceof Map<String, Object>) {
-            for (Object v : ((Map<String, Object>) value).values()) if (namesAny(v, texts)) return true;
+            for (Object v : ((Map<String, Object>) value).values()) teacherIdsIn(v, ids);
         }
-        return false;
     }
+
+    private static final String TEACHER_PREFIX = Kvell_Teacher__c.SObjectType.getDescribe().getKeyPrefix();
 
     /** DATA-67: that a person is erased is set only by erasing them (KvellErase), or by a Kvell file that says so; never as a plain field. */
     private static void notErasedByHand(String o, Schema.DescribeFieldResult f, String nothing) {
-        if (o == 'Kvell_Teacher__c' && f.getName() == 'Erased__c') throw new RefusalException('That can\'t be set here. ' + nothing);
+        if (o == 'Kvell_Teacher__c' && f.getName().equalsIgnoreCase('Erased__c')) throw new RefusalException('That can\'t be set here. ' + nothing);
     }
 
     /**
@@ -1326,7 +1341,11 @@ public with sharing class KvellDoor {
         List<Boolean> erased = new List<Boolean>();
         for (Object raw : given) {
             Object fieldsGiven = ((Map<String, Object>) raw).get('fields');
-            Object mark = teachers && fieldsGiven instanceof Map<String, Object> ? ((Map<String, Object>) fieldsGiven).get('Erased__c') : null;
+            Object mark = null;
+            if (teachers && fieldsGiven instanceof Map<String, Object>) {
+                // Any letter case, as Salesforce takes a field's name.
+                for (String key : ((Map<String, Object>) fieldsGiven).keySet()) if (key.equalsIgnoreCase('Erased__c')) mark = ((Map<String, Object>) fieldsGiven).get(key);
+            }
             erased.add(mark instanceof Boolean && (Boolean) mark);
         }
         List<SObject> rows = new List<SObject>();
@@ -1354,10 +1373,7 @@ public with sharing class KvellDoor {
         }
         Set<Id> keptErased = new Set<Id>();
         for (Integer i = 0; i < rows.size(); i++) if (teachers && erased[i]) keptErased.add(rows[i].Id);
-        if (!keptErased.isEmpty()) {
-            KvellErase.keepErased(here, groupId, keptErased);
-            erasedAt.clear();
-        }
+        if (!keptErased.isEmpty()) KvellErase.keepErased(here, groupId, keptErased);
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         for (Integer i = 0; i < rows.size(); i++) {
             Map<String, Object> r = (Map<String, Object>) given[i];

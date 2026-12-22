@@ -39,7 +39,9 @@ private class KvellDoorCasesTest {
         'programDays' => 'Kvell_Program_Day__c', 'specialDays' => 'Kvell_Special_Day__c', 'specialDayRooms' => 'Kvell_Special_Day_Room__c',
         'usualBlocks' => 'Kvell_Usual_Block__c', 'absences' => 'Kvell_Absence__c', 'covers' => 'Kvell_Cover__c',
         'requests' => 'Kvell_Request__c', 'messages' => 'Kvell_Message__c', 'overrides' => 'Kvell_Override__c',
-        'dayChanges' => 'Kvell_Day_Change__c', 'meetings' => 'Kvell_Meeting__c'
+        'dayChanges' => 'Kvell_Day_Change__c', 'meetings' => 'Kvell_Meeting__c',
+        // Made only by a case's changes, never by the table, and read back in `fields`.
+        'calendarEvents' => 'Kvell_Calendar_Event__c', 'messageTemplates' => 'Kvell_Message_Template__c', 'dailyCounts' => 'Kvell_Daily_Count__c'
     };
     /** The lists whose records belong to a location by their own Center__c. */
     private static final Set<String> AT_LOCATION = new Set<String>{ 'ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays' };
@@ -217,6 +219,12 @@ private class KvellDoorCasesTest {
             return Decimal.valueOf(String.valueOf(value)).stripTrailingZeros().toPlainString();
         }
         if (value instanceof Id) value = String.valueOf(value);
+        // A date is the text the cases use ("2026-12-07"), a time likewise ("09:00:00"); other comparisons are unchanged.
+        if (value instanceof Date) return String.valueOf((Date) value);
+        if (value instanceof Time) {
+            Time t = (Time) value;
+            return String.valueOf(1000 + t.hour()).substring(1) + ':' + String.valueOf(1000 + t.minute()).substring(1) + ':' + String.valueOf(1000 + t.second()).substring(1);
+        }
         if (value instanceof String) {
             List<String> parts = new List<String>();
             for (String part : ((String) value).split(':')) {
@@ -432,7 +440,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(156, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(172, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1307,6 +1315,102 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case156() {
         play(155);
+    }
+
+    // HIST-30 HIST-27 HIST-28
+    @IsTest
+    static void case157() {
+        play(156);
+    }
+
+    // HIST-27 HIST-32 HIST-28
+    @IsTest
+    static void case158() {
+        play(157);
+    }
+
+    // HIST-32
+    @IsTest
+    static void case159() {
+        play(158);
+    }
+
+    // HIST-26 HIST-32
+    @IsTest
+    static void case160() {
+        play(159);
+    }
+
+    // HIST-26 HIST-27
+    @IsTest
+    static void case161() {
+        play(160);
+    }
+
+    // HIST-26 HIST-27 HIST-30 HIST-32
+    @IsTest
+    static void case162() {
+        play(161);
+    }
+
+    // HIST-30 HIST-33
+    @IsTest
+    static void case163() {
+        play(162);
+    }
+
+    // HIST-30 HIST-32
+    @IsTest
+    static void case164() {
+        play(163);
+    }
+
+    // HIST-30 HIST-32
+    @IsTest
+    static void case165() {
+        play(164);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case166() {
+        play(165);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case167() {
+        play(166);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case168() {
+        play(167);
+    }
+
+    // HIST-26
+    @IsTest
+    static void case169() {
+        play(168);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case170() {
+        play(169);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case171() {
+        play(170);
+    }
+
+    // HIST-32
+    @IsTest
+    static void case172() {
+        play(171);
     }
 
     // DATA-47
