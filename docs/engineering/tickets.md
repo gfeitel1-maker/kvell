@@ -1057,7 +1057,8 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
     isn't "widens"; "" or 0 beside a given hour is "not a time", null is midnight).
   - `records.rs` `step_3` (the old block readings and the comparison over 15,758 blocks, `blocksMeet` both ways,
     the block made for the day): held by `tests/block_traps.rs`, the meetings in `request_traps.rs` and the case
-    files. Four gaps got direct tests: `blocks_meet`'s latest start and weeks, `applies_in` for a date that
+    files. Five gaps got direct tests: weeks left on a block of chosen dates never refusing it (found by the
+    review: `a_block_on_chosen_dates_is_never_refused_for_its_weeks`), `blocks_meet`'s latest start and weeks, `applies_in` for a date that
     isn't one, a block made for the day (weekly, no weekday, so refused as one), and `repeat-until`
     (`a_repeating_day_falls_where_it_says_and_refuses_an_until_that_cant_be_used`, which also takes `step_5b`'s
     day comparison: its own date, until included, skipped dates, a missing record).

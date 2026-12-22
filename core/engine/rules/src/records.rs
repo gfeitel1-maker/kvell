@@ -962,6 +962,20 @@ mod tests {
         crate::json::decode(&crate::json::parse(json).unwrap())
     }
 
+    /// R45: a block on chosen dates has no week of the cycle, so weeks left on it are never refused; the
+    /// same weeks on a weekly block are.
+    #[test]
+    fn a_block_on_chosen_dates_is_never_refused_for_its_weeks() {
+        let dates = Block::read(&val(
+            r#"{"repeats":"dates","dates":["2026-01-05"],"weeks":[3]}"#,
+        ));
+        assert_eq!(dates.weeks_refusal(2), None);
+        assert!(dates.in_week(Some(1)));
+        let weekly = Block::read(&val(r#"{"weekday":1,"weeks":[3]}"#));
+        assert_eq!(weekly.weeks_refusal(2), Some("badWeeks"));
+        assert_eq!(weekly.weeks_refusal(1), None);
+    }
+
     /// A block made inside the rules for one day holds only what it was given, is weekly, has no weekday
     /// (so, were it asked, it is refused as one) and no chosen dates, weeks or effective dates.
     #[test]
