@@ -1,0 +1,840 @@
+as it is | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+as it is | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+as it is | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+as it is | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+as it is | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+as it is | requestChecks t2 2026-01-06 2026-01-06 | []
+as it is | nextOpenDay "2026-01-02" | "2026-01-05"
+as it is | nextOpenDay "2026-01-07" | "2026-01-09"
+as it is | nextOpenDay "x" | Error: Not a date: x
+as it is | dayHours "2026-01-05" | 617 617c6e0535028aa9
+as it is | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+as it is | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+as it is | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+as it is | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+as it is | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+as it is | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+as it is | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+as it is | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+as it is | dayHours "x" | Error: Not a date: x
+as it is | standInOptions "x" | Error: Not a date: x
+as it is | standInPieces "x" | Error: Not a date: x
+as it is | dayHours null | Error: Not a date: null
+as it is | standInOptions null | Error: Not a date: null
+as it is | standInPieces null | Error: Not a date: null
+no teachers | requestChecks t1 2026-01-05 2026-01-13 | []
+no teachers | requestChecks t2 2026-01-05 2026-01-13 | []
+no teachers | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no teachers | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no teachers | requestChecks t1 2026-01-06 2026-01-06 | []
+no teachers | requestChecks t2 2026-01-06 2026-01-06 | []
+no teachers | nextOpenDay "2026-01-02" | "2026-01-05"
+no teachers | nextOpenDay "2026-01-07" | "2026-01-09"
+no teachers | nextOpenDay "x" | Error: Not a date: x
+no teachers | dayHours "2026-01-05" | []
+no teachers | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+no teachers | standInPieces "2026-01-05" | []
+no teachers | dayHours "2026-01-06" | []
+no teachers | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+no teachers | standInPieces "2026-01-06" | []
+no teachers | dayHours "2026-01-12" | []
+no teachers | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+no teachers | standInPieces "2026-01-12" | []
+no teachers | dayHours "x" | Error: Not a date: x
+no teachers | standInOptions "x" | Error: Not a date: x
+no teachers | standInPieces "x" | Error: Not a date: x
+no teachers | dayHours null | Error: Not a date: null
+no teachers | standInOptions null | Error: Not a date: null
+no teachers | standInPieces null | Error: Not a date: null
+empty teachers | requestChecks t1 2026-01-05 2026-01-13 | []
+empty teachers | requestChecks t2 2026-01-05 2026-01-13 | []
+empty teachers | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty teachers | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty teachers | requestChecks t1 2026-01-06 2026-01-06 | []
+empty teachers | requestChecks t2 2026-01-06 2026-01-06 | []
+empty teachers | nextOpenDay "2026-01-02" | "2026-01-05"
+empty teachers | nextOpenDay "2026-01-07" | "2026-01-09"
+empty teachers | nextOpenDay "x" | Error: Not a date: x
+empty teachers | dayHours "2026-01-05" | []
+empty teachers | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+empty teachers | standInPieces "2026-01-05" | []
+empty teachers | dayHours "2026-01-06" | []
+empty teachers | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+empty teachers | standInPieces "2026-01-06" | []
+empty teachers | dayHours "2026-01-12" | []
+empty teachers | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+empty teachers | standInPieces "2026-01-12" | []
+empty teachers | dayHours "x" | Error: Not a date: x
+empty teachers | standInOptions "x" | Error: Not a date: x
+empty teachers | standInPieces "x" | Error: Not a date: x
+empty teachers | dayHours null | Error: Not a date: null
+empty teachers | standInOptions null | Error: Not a date: null
+empty teachers | standInPieces null | Error: Not a date: null
+no rooms | requestChecks t1 2026-01-05 2026-01-13 | []
+no rooms | requestChecks t2 2026-01-05 2026-01-13 | []
+no rooms | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no rooms | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no rooms | requestChecks t1 2026-01-06 2026-01-06 | []
+no rooms | requestChecks t2 2026-01-06 2026-01-06 | []
+no rooms | nextOpenDay "2026-01-02" | "2026-01-05"
+no rooms | nextOpenDay "2026-01-07" | "2026-01-09"
+no rooms | nextOpenDay "x" | Error: Not a date: x
+no rooms | dayHours "2026-01-05" | [{"teacherId":"t2","worked":120,"break":0,"timeOut":[],"usual":0,"beyond":120,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+no rooms | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+no rooms | standInPieces "2026-01-05" | []
+no rooms | dayHours "2026-01-06" | [{"teacherId":"t1","worked":0,"break":30,"timeOut":[],"usual":0,"beyond":0,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+no rooms | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+no rooms | standInPieces "2026-01-06" | []
+no rooms | dayHours "2026-01-12" | 300 038d7f3fb1f59305
+no rooms | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+no rooms | standInPieces "2026-01-12" | []
+no rooms | dayHours "x" | Error: Not a date: x
+no rooms | standInOptions "x" | Error: Not a date: x
+no rooms | standInPieces "x" | Error: Not a date: x
+no rooms | dayHours null | Error: Not a date: null
+no rooms | standInOptions null | Error: Not a date: null
+no rooms | standInPieces null | Error: Not a date: null
+empty rooms | requestChecks t1 2026-01-05 2026-01-13 | []
+empty rooms | requestChecks t2 2026-01-05 2026-01-13 | []
+empty rooms | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty rooms | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty rooms | requestChecks t1 2026-01-06 2026-01-06 | []
+empty rooms | requestChecks t2 2026-01-06 2026-01-06 | []
+empty rooms | nextOpenDay "2026-01-02" | "2026-01-05"
+empty rooms | nextOpenDay "2026-01-07" | "2026-01-09"
+empty rooms | nextOpenDay "x" | Error: Not a date: x
+empty rooms | dayHours "2026-01-05" | [{"teacherId":"t2","worked":120,"break":0,"timeOut":[],"usual":0,"beyond":120,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+empty rooms | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+empty rooms | standInPieces "2026-01-05" | []
+empty rooms | dayHours "2026-01-06" | [{"teacherId":"t1","worked":0,"break":30,"timeOut":[],"usual":0,"beyond":0,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+empty rooms | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+empty rooms | standInPieces "2026-01-06" | []
+empty rooms | dayHours "2026-01-12" | 300 038d7f3fb1f59305
+empty rooms | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+empty rooms | standInPieces "2026-01-12" | []
+empty rooms | dayHours "x" | Error: Not a date: x
+empty rooms | standInOptions "x" | Error: Not a date: x
+empty rooms | standInPieces "x" | Error: Not a date: x
+empty rooms | dayHours null | Error: Not a date: null
+empty rooms | standInOptions null | Error: Not a date: null
+empty rooms | standInPieces null | Error: Not a date: null
+no ageGroups | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no ageGroups | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no ageGroups | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no ageGroups | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no ageGroups | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no ageGroups | requestChecks t2 2026-01-06 2026-01-06 | []
+no ageGroups | nextOpenDay "2026-01-02" | "2026-01-05"
+no ageGroups | nextOpenDay "2026-01-07" | "2026-01-09"
+no ageGroups | nextOpenDay "x" | Error: Not a date: x
+no ageGroups | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no ageGroups | standInOptions "2026-01-05" | 4448 853e57325de427e5
+no ageGroups | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no ageGroups | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no ageGroups | standInOptions "2026-01-06" | 2918 fe960f2c5631c5a5
+no ageGroups | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no ageGroups | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no ageGroups | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no ageGroups | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no ageGroups | dayHours "x" | Error: Not a date: x
+no ageGroups | standInOptions "x" | Error: Not a date: x
+no ageGroups | standInPieces "x" | Error: Not a date: x
+no ageGroups | dayHours null | Error: Not a date: null
+no ageGroups | standInOptions null | Error: Not a date: null
+no ageGroups | standInPieces null | Error: Not a date: null
+empty ageGroups | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty ageGroups | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty ageGroups | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty ageGroups | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty ageGroups | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty ageGroups | requestChecks t2 2026-01-06 2026-01-06 | []
+empty ageGroups | nextOpenDay "2026-01-02" | "2026-01-05"
+empty ageGroups | nextOpenDay "2026-01-07" | "2026-01-09"
+empty ageGroups | nextOpenDay "x" | Error: Not a date: x
+empty ageGroups | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty ageGroups | standInOptions "2026-01-05" | 4448 853e57325de427e5
+empty ageGroups | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty ageGroups | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty ageGroups | standInOptions "2026-01-06" | 2918 fe960f2c5631c5a5
+empty ageGroups | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty ageGroups | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty ageGroups | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty ageGroups | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty ageGroups | dayHours "x" | Error: Not a date: x
+empty ageGroups | standInOptions "x" | Error: Not a date: x
+empty ageGroups | standInPieces "x" | Error: Not a date: x
+empty ageGroups | dayHours null | Error: Not a date: null
+empty ageGroups | standInOptions null | Error: Not a date: null
+empty ageGroups | standInPieces null | Error: Not a date: null
+no usualBlocks | requestChecks t1 2026-01-05 2026-01-13 | []
+no usualBlocks | requestChecks t2 2026-01-05 2026-01-13 | []
+no usualBlocks | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no usualBlocks | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no usualBlocks | requestChecks t1 2026-01-06 2026-01-06 | []
+no usualBlocks | requestChecks t2 2026-01-06 2026-01-06 | []
+no usualBlocks | nextOpenDay "2026-01-02" | "2026-01-05"
+no usualBlocks | nextOpenDay "2026-01-07" | "2026-01-09"
+no usualBlocks | nextOpenDay "x" | Error: Not a date: x
+no usualBlocks | dayHours "2026-01-05" | 293 fc8e733e7aec91cf
+no usualBlocks | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+no usualBlocks | standInPieces "2026-01-05" | []
+no usualBlocks | dayHours "2026-01-06" | []
+no usualBlocks | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+no usualBlocks | standInPieces "2026-01-06" | []
+no usualBlocks | dayHours "2026-01-12" | 291 4f9e648e62840226
+no usualBlocks | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+no usualBlocks | standInPieces "2026-01-12" | []
+no usualBlocks | dayHours "x" | Error: Not a date: x
+no usualBlocks | standInOptions "x" | Error: Not a date: x
+no usualBlocks | standInPieces "x" | Error: Not a date: x
+no usualBlocks | dayHours null | Error: Not a date: null
+no usualBlocks | standInOptions null | Error: Not a date: null
+no usualBlocks | standInPieces null | Error: Not a date: null
+empty usualBlocks | requestChecks t1 2026-01-05 2026-01-13 | []
+empty usualBlocks | requestChecks t2 2026-01-05 2026-01-13 | []
+empty usualBlocks | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty usualBlocks | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty usualBlocks | requestChecks t1 2026-01-06 2026-01-06 | []
+empty usualBlocks | requestChecks t2 2026-01-06 2026-01-06 | []
+empty usualBlocks | nextOpenDay "2026-01-02" | "2026-01-05"
+empty usualBlocks | nextOpenDay "2026-01-07" | "2026-01-09"
+empty usualBlocks | nextOpenDay "x" | Error: Not a date: x
+empty usualBlocks | dayHours "2026-01-05" | 293 fc8e733e7aec91cf
+empty usualBlocks | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+empty usualBlocks | standInPieces "2026-01-05" | []
+empty usualBlocks | dayHours "2026-01-06" | []
+empty usualBlocks | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+empty usualBlocks | standInPieces "2026-01-06" | []
+empty usualBlocks | dayHours "2026-01-12" | 291 4f9e648e62840226
+empty usualBlocks | standInOptions "2026-01-12" | {"pieces":[],"options":[]}
+empty usualBlocks | standInPieces "2026-01-12" | []
+empty usualBlocks | dayHours "x" | Error: Not a date: x
+empty usualBlocks | standInOptions "x" | Error: Not a date: x
+empty usualBlocks | standInPieces "x" | Error: Not a date: x
+empty usualBlocks | dayHours null | Error: Not a date: null
+empty usualBlocks | standInOptions null | Error: Not a date: null
+empty usualBlocks | standInPieces null | Error: Not a date: null
+no meetings | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no meetings | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no meetings | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no meetings | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no meetings | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no meetings | requestChecks t2 2026-01-06 2026-01-06 | []
+no meetings | nextOpenDay "2026-01-02" | "2026-01-05"
+no meetings | nextOpenDay "2026-01-07" | "2026-01-09"
+no meetings | nextOpenDay "x" | Error: Not a date: x
+no meetings | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no meetings | standInOptions "2026-01-05" | 4722 14f7db326458e193
+no meetings | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no meetings | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no meetings | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+no meetings | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no meetings | dayHours "2026-01-12" | [{"teacherId":"t1","worked":390,"break":30,"timeOut":[],"usual":390,"beyond":0,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+no meetings | standInOptions "2026-01-12" | 2655 20dfab6302fa7926
+no meetings | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no meetings | dayHours "x" | Error: Not a date: x
+no meetings | standInOptions "x" | Error: Not a date: x
+no meetings | standInPieces "x" | Error: Not a date: x
+no meetings | dayHours null | Error: Not a date: null
+no meetings | standInOptions null | Error: Not a date: null
+no meetings | standInPieces null | Error: Not a date: null
+empty meetings | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty meetings | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty meetings | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty meetings | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty meetings | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty meetings | requestChecks t2 2026-01-06 2026-01-06 | []
+empty meetings | nextOpenDay "2026-01-02" | "2026-01-05"
+empty meetings | nextOpenDay "2026-01-07" | "2026-01-09"
+empty meetings | nextOpenDay "x" | Error: Not a date: x
+empty meetings | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty meetings | standInOptions "2026-01-05" | 4722 14f7db326458e193
+empty meetings | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty meetings | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty meetings | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+empty meetings | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty meetings | dayHours "2026-01-12" | [{"teacherId":"t1","worked":390,"break":30,"timeOut":[],"usual":390,"beyond":0,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+empty meetings | standInOptions "2026-01-12" | 2655 20dfab6302fa7926
+empty meetings | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty meetings | dayHours "x" | Error: Not a date: x
+empty meetings | standInOptions "x" | Error: Not a date: x
+empty meetings | standInPieces "x" | Error: Not a date: x
+empty meetings | dayHours null | Error: Not a date: null
+empty meetings | standInOptions null | Error: Not a date: null
+empty meetings | standInPieces null | Error: Not a date: null
+no absences | requestChecks t1 2026-01-05 2026-01-13 | []
+no absences | requestChecks t2 2026-01-05 2026-01-13 | []
+no absences | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no absences | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no absences | requestChecks t1 2026-01-06 2026-01-06 | []
+no absences | requestChecks t2 2026-01-06 2026-01-06 | []
+no absences | nextOpenDay "2026-01-02" | "2026-01-05"
+no absences | nextOpenDay "2026-01-07" | "2026-01-09"
+no absences | nextOpenDay "x" | Error: Not a date: x
+no absences | dayHours "2026-01-05" | 597 4ab1ed0fe37eeb83
+no absences | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+no absences | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no absences | dayHours "2026-01-06" | 443 7036e36e011be715
+no absences | standInOptions "2026-01-06" | 4438 4912952c6ca802b0
+no absences | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no absences | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no absences | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no absences | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no absences | dayHours "x" | Error: Not a date: x
+no absences | standInOptions "x" | Error: Not a date: x
+no absences | standInPieces "x" | Error: Not a date: x
+no absences | dayHours null | Error: Not a date: null
+no absences | standInOptions null | Error: Not a date: null
+no absences | standInPieces null | Error: Not a date: null
+empty absences | requestChecks t1 2026-01-05 2026-01-13 | []
+empty absences | requestChecks t2 2026-01-05 2026-01-13 | []
+empty absences | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty absences | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty absences | requestChecks t1 2026-01-06 2026-01-06 | []
+empty absences | requestChecks t2 2026-01-06 2026-01-06 | []
+empty absences | nextOpenDay "2026-01-02" | "2026-01-05"
+empty absences | nextOpenDay "2026-01-07" | "2026-01-09"
+empty absences | nextOpenDay "x" | Error: Not a date: x
+empty absences | dayHours "2026-01-05" | 597 4ab1ed0fe37eeb83
+empty absences | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+empty absences | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty absences | dayHours "2026-01-06" | 443 7036e36e011be715
+empty absences | standInOptions "2026-01-06" | 4438 4912952c6ca802b0
+empty absences | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty absences | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty absences | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty absences | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty absences | dayHours "x" | Error: Not a date: x
+empty absences | standInOptions "x" | Error: Not a date: x
+empty absences | standInPieces "x" | Error: Not a date: x
+empty absences | dayHours null | Error: Not a date: null
+empty absences | standInOptions null | Error: Not a date: null
+empty absences | standInPieces null | Error: Not a date: null
+no covers | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no covers | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no covers | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no covers | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no covers | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no covers | requestChecks t2 2026-01-06 2026-01-06 | []
+no covers | nextOpenDay "2026-01-02" | "2026-01-05"
+no covers | nextOpenDay "2026-01-07" | "2026-01-09"
+no covers | nextOpenDay "x" | Error: Not a date: x
+no covers | dayHours "2026-01-05" | 472 7cbac636d53cc048
+no covers | standInOptions "2026-01-05" | 4412 a061210fbdecc79f
+no covers | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no covers | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no covers | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+no covers | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no covers | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no covers | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no covers | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no covers | dayHours "x" | Error: Not a date: x
+no covers | standInOptions "x" | Error: Not a date: x
+no covers | standInPieces "x" | Error: Not a date: x
+no covers | dayHours null | Error: Not a date: null
+no covers | standInOptions null | Error: Not a date: null
+no covers | standInPieces null | Error: Not a date: null
+empty covers | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty covers | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty covers | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty covers | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty covers | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty covers | requestChecks t2 2026-01-06 2026-01-06 | []
+empty covers | nextOpenDay "2026-01-02" | "2026-01-05"
+empty covers | nextOpenDay "2026-01-07" | "2026-01-09"
+empty covers | nextOpenDay "x" | Error: Not a date: x
+empty covers | dayHours "2026-01-05" | 472 7cbac636d53cc048
+empty covers | standInOptions "2026-01-05" | 4412 a061210fbdecc79f
+empty covers | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty covers | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty covers | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+empty covers | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty covers | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty covers | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty covers | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty covers | dayHours "x" | Error: Not a date: x
+empty covers | standInOptions "x" | Error: Not a date: x
+empty covers | standInPieces "x" | Error: Not a date: x
+empty covers | dayHours null | Error: Not a date: null
+empty covers | standInOptions null | Error: Not a date: null
+empty covers | standInPieces null | Error: Not a date: null
+no overrides | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no overrides | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no overrides | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no overrides | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no overrides | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no overrides | requestChecks t2 2026-01-06 2026-01-06 | []
+no overrides | nextOpenDay "2026-01-02" | "2026-01-05"
+no overrides | nextOpenDay "2026-01-07" | "2026-01-09"
+no overrides | nextOpenDay "x" | Error: Not a date: x
+no overrides | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no overrides | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+no overrides | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no overrides | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no overrides | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+no overrides | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no overrides | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no overrides | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no overrides | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no overrides | dayHours "x" | Error: Not a date: x
+no overrides | standInOptions "x" | Error: Not a date: x
+no overrides | standInPieces "x" | Error: Not a date: x
+no overrides | dayHours null | Error: Not a date: null
+no overrides | standInOptions null | Error: Not a date: null
+no overrides | standInPieces null | Error: Not a date: null
+empty overrides | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty overrides | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty overrides | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty overrides | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty overrides | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty overrides | requestChecks t2 2026-01-06 2026-01-06 | []
+empty overrides | nextOpenDay "2026-01-02" | "2026-01-05"
+empty overrides | nextOpenDay "2026-01-07" | "2026-01-09"
+empty overrides | nextOpenDay "x" | Error: Not a date: x
+empty overrides | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty overrides | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+empty overrides | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty overrides | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty overrides | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+empty overrides | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty overrides | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty overrides | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty overrides | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty overrides | dayHours "x" | Error: Not a date: x
+empty overrides | standInOptions "x" | Error: Not a date: x
+empty overrides | standInPieces "x" | Error: Not a date: x
+empty overrides | dayHours null | Error: Not a date: null
+empty overrides | standInOptions null | Error: Not a date: null
+empty overrides | standInPieces null | Error: Not a date: null
+no dayChanges | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no dayChanges | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no dayChanges | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no dayChanges | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no dayChanges | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no dayChanges | requestChecks t2 2026-01-06 2026-01-06 | []
+no dayChanges | nextOpenDay "2026-01-02" | "2026-01-05"
+no dayChanges | nextOpenDay "2026-01-07" | "2026-01-09"
+no dayChanges | nextOpenDay "x" | Error: Not a date: x
+no dayChanges | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no dayChanges | standInOptions "2026-01-05" | 5154 ba7aaacd5573fb25
+no dayChanges | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no dayChanges | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no dayChanges | standInOptions "2026-01-06" | 3434 6d2a565df8069caf
+no dayChanges | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no dayChanges | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no dayChanges | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no dayChanges | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no dayChanges | dayHours "x" | Error: Not a date: x
+no dayChanges | standInOptions "x" | Error: Not a date: x
+no dayChanges | standInPieces "x" | Error: Not a date: x
+no dayChanges | dayHours null | Error: Not a date: null
+no dayChanges | standInOptions null | Error: Not a date: null
+no dayChanges | standInPieces null | Error: Not a date: null
+empty dayChanges | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty dayChanges | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty dayChanges | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty dayChanges | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty dayChanges | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty dayChanges | requestChecks t2 2026-01-06 2026-01-06 | []
+empty dayChanges | nextOpenDay "2026-01-02" | "2026-01-05"
+empty dayChanges | nextOpenDay "2026-01-07" | "2026-01-09"
+empty dayChanges | nextOpenDay "x" | Error: Not a date: x
+empty dayChanges | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty dayChanges | standInOptions "2026-01-05" | 5154 ba7aaacd5573fb25
+empty dayChanges | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty dayChanges | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty dayChanges | standInOptions "2026-01-06" | 3434 6d2a565df8069caf
+empty dayChanges | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty dayChanges | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty dayChanges | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty dayChanges | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty dayChanges | dayHours "x" | Error: Not a date: x
+empty dayChanges | standInOptions "x" | Error: Not a date: x
+empty dayChanges | standInPieces "x" | Error: Not a date: x
+empty dayChanges | dayHours null | Error: Not a date: null
+empty dayChanges | standInOptions null | Error: Not a date: null
+empty dayChanges | standInPieces null | Error: Not a date: null
+no programs | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no programs | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no programs | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no programs | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no programs | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no programs | requestChecks t2 2026-01-06 2026-01-06 | []
+no programs | nextOpenDay "2026-01-02" | "2026-01-05"
+no programs | nextOpenDay "2026-01-07" | "2026-01-09"
+no programs | nextOpenDay "x" | Error: Not a date: x
+no programs | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no programs | standInOptions "2026-01-05" | 4550 5c74e4b2fc7a2163
+no programs | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programs | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no programs | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+no programs | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programs | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no programs | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no programs | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programs | dayHours "x" | Error: Not a date: x
+no programs | standInOptions "x" | Error: Not a date: x
+no programs | standInPieces "x" | Error: Not a date: x
+no programs | dayHours null | Error: Not a date: null
+no programs | standInOptions null | Error: Not a date: null
+no programs | standInPieces null | Error: Not a date: null
+empty programs | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty programs | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty programs | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty programs | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty programs | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty programs | requestChecks t2 2026-01-06 2026-01-06 | []
+empty programs | nextOpenDay "2026-01-02" | "2026-01-05"
+empty programs | nextOpenDay "2026-01-07" | "2026-01-09"
+empty programs | nextOpenDay "x" | Error: Not a date: x
+empty programs | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty programs | standInOptions "2026-01-05" | 4550 5c74e4b2fc7a2163
+empty programs | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programs | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty programs | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+empty programs | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programs | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty programs | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty programs | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programs | dayHours "x" | Error: Not a date: x
+empty programs | standInOptions "x" | Error: Not a date: x
+empty programs | standInPieces "x" | Error: Not a date: x
+empty programs | dayHours null | Error: Not a date: null
+empty programs | standInOptions null | Error: Not a date: null
+empty programs | standInPieces null | Error: Not a date: null
+no programDays | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no programDays | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+no programDays | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no programDays | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+no programDays | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+no programDays | requestChecks t2 2026-01-06 2026-01-06 | []
+no programDays | nextOpenDay "2026-01-02" | "2026-01-05"
+no programDays | nextOpenDay "2026-01-07" | "2026-01-09"
+no programDays | nextOpenDay "x" | Error: Not a date: x
+no programDays | dayHours "2026-01-05" | 617 617c6e0535028aa9
+no programDays | standInOptions "2026-01-05" | 4550 5c74e4b2fc7a2163
+no programDays | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programDays | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+no programDays | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+no programDays | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programDays | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+no programDays | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+no programDays | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+no programDays | dayHours "x" | Error: Not a date: x
+no programDays | standInOptions "x" | Error: Not a date: x
+no programDays | standInPieces "x" | Error: Not a date: x
+no programDays | dayHours null | Error: Not a date: null
+no programDays | standInOptions null | Error: Not a date: null
+no programDays | standInPieces null | Error: Not a date: null
+empty programDays | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty programDays | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+empty programDays | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty programDays | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+empty programDays | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+empty programDays | requestChecks t2 2026-01-06 2026-01-06 | []
+empty programDays | nextOpenDay "2026-01-02" | "2026-01-05"
+empty programDays | nextOpenDay "2026-01-07" | "2026-01-09"
+empty programDays | nextOpenDay "x" | Error: Not a date: x
+empty programDays | dayHours "2026-01-05" | 617 617c6e0535028aa9
+empty programDays | standInOptions "2026-01-05" | 4550 5c74e4b2fc7a2163
+empty programDays | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programDays | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+empty programDays | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+empty programDays | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programDays | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+empty programDays | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+empty programDays | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+empty programDays | dayHours "x" | Error: Not a date: x
+empty programDays | standInOptions "x" | Error: Not a date: x
+empty programDays | standInPieces "x" | Error: Not a date: x
+empty programDays | dayHours null | Error: Not a date: null
+empty programDays | standInOptions null | Error: Not a date: null
+empty programDays | standInPieces null | Error: Not a date: null
+center without openTime | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without openTime | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without openTime | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without openTime | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without openTime | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without openTime | requestChecks t2 2026-01-06 2026-01-06 | []
+center without openTime | nextOpenDay "2026-01-02" | "2026-01-05"
+center without openTime | nextOpenDay "2026-01-07" | "2026-01-09"
+center without openTime | nextOpenDay "x" | Error: Not a date: x
+center without openTime | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without openTime | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without openTime | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openTime | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without openTime | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+center without openTime | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openTime | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without openTime | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without openTime | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openTime | dayHours "x" | Error: Not a date: x
+center without openTime | standInOptions "x" | Error: Not a date: x
+center without openTime | standInPieces "x" | Error: Not a date: x
+center without openTime | dayHours null | Error: Not a date: null
+center without openTime | standInOptions null | Error: Not a date: null
+center without openTime | standInPieces null | Error: Not a date: null
+center without closeTime | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without closeTime | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without closeTime | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without closeTime | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without closeTime | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without closeTime | requestChecks t2 2026-01-06 2026-01-06 | []
+center without closeTime | nextOpenDay "2026-01-02" | "2026-01-05"
+center without closeTime | nextOpenDay "2026-01-07" | "2026-01-09"
+center without closeTime | nextOpenDay "x" | Error: Not a date: x
+center without closeTime | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without closeTime | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without closeTime | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without closeTime | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without closeTime | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+center without closeTime | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without closeTime | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without closeTime | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without closeTime | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without closeTime | dayHours "x" | Error: Not a date: x
+center without closeTime | standInOptions "x" | Error: Not a date: x
+center without closeTime | standInPieces "x" | Error: Not a date: x
+center without closeTime | dayHours null | Error: Not a date: null
+center without closeTime | standInOptions null | Error: Not a date: null
+center without closeTime | standInPieces null | Error: Not a date: null
+center without openWeekdays | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without openWeekdays | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without openWeekdays | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without openWeekdays | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without openWeekdays | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without openWeekdays | requestChecks t2 2026-01-06 2026-01-06 | []
+center without openWeekdays | nextOpenDay "2026-01-02" | "2026-01-05"
+center without openWeekdays | nextOpenDay "2026-01-07" | "2026-01-09"
+center without openWeekdays | nextOpenDay "x" | Error: Not a date: x
+center without openWeekdays | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without openWeekdays | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without openWeekdays | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openWeekdays | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without openWeekdays | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+center without openWeekdays | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openWeekdays | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without openWeekdays | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without openWeekdays | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without openWeekdays | dayHours "x" | Error: Not a date: x
+center without openWeekdays | standInOptions "x" | Error: Not a date: x
+center without openWeekdays | standInPieces "x" | Error: Not a date: x
+center without openWeekdays | dayHours null | Error: Not a date: null
+center without openWeekdays | standInOptions null | Error: Not a date: null
+center without openWeekdays | standInPieces null | Error: Not a date: null
+center without leadRequired | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without leadRequired | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without leadRequired | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without leadRequired | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without leadRequired | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without leadRequired | requestChecks t2 2026-01-06 2026-01-06 | []
+center without leadRequired | nextOpenDay "2026-01-02" | "2026-01-05"
+center without leadRequired | nextOpenDay "2026-01-07" | "2026-01-09"
+center without leadRequired | nextOpenDay "x" | Error: Not a date: x
+center without leadRequired | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without leadRequired | standInOptions "2026-01-05" | 4730 a52ce4bc9cf60dd5
+center without leadRequired | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without leadRequired | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without leadRequired | standInOptions "2026-01-06" | 3058 4d6ff746e0e702bd
+center without leadRequired | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without leadRequired | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without leadRequired | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without leadRequired | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without leadRequired | dayHours "x" | Error: Not a date: x
+center without leadRequired | standInOptions "x" | Error: Not a date: x
+center without leadRequired | standInPieces "x" | Error: Not a date: x
+center without leadRequired | dayHours null | Error: Not a date: null
+center without leadRequired | standInOptions null | Error: Not a date: null
+center without leadRequired | standInPieces null | Error: Not a date: null
+center without noteRoomOut | requestChecks t1 2026-01-05 2026-01-13 | []
+center without noteRoomOut | requestChecks t2 2026-01-05 2026-01-13 | []
+center without noteRoomOut | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without noteRoomOut | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without noteRoomOut | requestChecks t1 2026-01-06 2026-01-06 | []
+center without noteRoomOut | requestChecks t2 2026-01-06 2026-01-06 | []
+center without noteRoomOut | nextOpenDay "2026-01-02" | "2026-01-05"
+center without noteRoomOut | nextOpenDay "2026-01-07" | "2026-01-09"
+center without noteRoomOut | nextOpenDay "x" | Error: Not a date: x
+center without noteRoomOut | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without noteRoomOut | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without noteRoomOut | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without noteRoomOut | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without noteRoomOut | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+center without noteRoomOut | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without noteRoomOut | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without noteRoomOut | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without noteRoomOut | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without noteRoomOut | dayHours "x" | Error: Not a date: x
+center without noteRoomOut | standInOptions "x" | Error: Not a date: x
+center without noteRoomOut | standInPieces "x" | Error: Not a date: x
+center without noteRoomOut | dayHours null | Error: Not a date: null
+center without noteRoomOut | standInOptions null | Error: Not a date: null
+center without noteRoomOut | standInPieces null | Error: Not a date: null
+center without cycleWeeks | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without cycleWeeks | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without cycleWeeks | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without cycleWeeks | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without cycleWeeks | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without cycleWeeks | requestChecks t2 2026-01-06 2026-01-06 | []
+center without cycleWeeks | nextOpenDay "2026-01-02" | "2026-01-05"
+center without cycleWeeks | nextOpenDay "2026-01-07" | "2026-01-09"
+center without cycleWeeks | nextOpenDay "x" | Error: Not a date: x
+center without cycleWeeks | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without cycleWeeks | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without cycleWeeks | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without cycleWeeks | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+center without cycleWeeks | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+center without cycleWeeks | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without cycleWeeks | dayHours "2026-01-12" | 305 8eaae9795922e5a4
+center without cycleWeeks | standInOptions "2026-01-12" | 3201 deaa11967b21c51c
+center without cycleWeeks | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without cycleWeeks | dayHours "x" | Error: Not a date: x
+center without cycleWeeks | standInOptions "x" | Error: Not a date: x
+center without cycleWeeks | standInPieces "x" | Error: Not a date: x
+center without cycleWeeks | dayHours null | Error: Not a date: null
+center without cycleWeeks | standInOptions null | Error: Not a date: null
+center without cycleWeeks | standInPieces null | Error: Not a date: null
+center without weekMarks | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r2"],"refuses":false}]
+center without weekMarks | requestChecks t2 2026-01-05 2026-01-13 | []
+center without weekMarks | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without weekMarks | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without weekMarks | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r2"],"refuses":false}]
+center without weekMarks | requestChecks t2 2026-01-06 2026-01-06 | []
+center without weekMarks | nextOpenDay "2026-01-02" | "2026-01-05"
+center without weekMarks | nextOpenDay "2026-01-07" | "2026-01-09"
+center without weekMarks | nextOpenDay "x" | Error: Not a date: x
+center without weekMarks | dayHours "2026-01-05" | 617 19b6b183e4486755
+center without weekMarks | standInOptions "2026-01-05" | 4580 295f025e55d7a45d
+center without weekMarks | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without weekMarks | dayHours "2026-01-06" | 326 0a8dde332a8eb2aa
+center without weekMarks | standInOptions "2026-01-06" | 2764 d11c49a76ba5b3e7
+center without weekMarks | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without weekMarks | dayHours "2026-01-12" | 305 8eaae9795922e5a4
+center without weekMarks | standInOptions "2026-01-12" | 3201 deaa11967b21c51c
+center without weekMarks | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without weekMarks | dayHours "x" | Error: Not a date: x
+center without weekMarks | standInOptions "x" | Error: Not a date: x
+center without weekMarks | standInPieces "x" | Error: Not a date: x
+center without weekMarks | dayHours null | Error: Not a date: null
+center without weekMarks | standInOptions null | Error: Not a date: null
+center without weekMarks | standInPieces null | Error: Not a date: null
+center without specialDays | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without specialDays | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+center without specialDays | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without specialDays | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+center without specialDays | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+center without specialDays | requestChecks t2 2026-01-06 2026-01-06 | []
+center without specialDays | nextOpenDay "2026-01-02" | "2026-01-05"
+center without specialDays | nextOpenDay "2026-01-07" | "2026-01-08"
+center without specialDays | nextOpenDay "x" | Error: Not a date: x
+center without specialDays | dayHours "2026-01-05" | 617 617c6e0535028aa9
+center without specialDays | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+center without specialDays | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without specialDays | dayHours "2026-01-06" | 505 782986008810a162
+center without specialDays | standInOptions "2026-01-06" | 3412 1aa20cdf2bf501ae
+center without specialDays | standInPieces "2026-01-06" | [{"roomId":"r1","start":"08:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without specialDays | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+center without specialDays | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+center without specialDays | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+center without specialDays | dayHours "x" | Error: Not a date: x
+center without specialDays | standInOptions "x" | Error: Not a date: x
+center without specialDays | standInPieces "x" | Error: Not a date: x
+center without specialDays | dayHours null | Error: Not a date: null
+center without specialDays | standInOptions null | Error: Not a date: null
+center without specialDays | standInPieces null | Error: Not a date: null
+teachers twice | requestChecks t1 2026-01-05 2026-01-13 | []
+teachers twice | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+teachers twice | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+teachers twice | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+teachers twice | requestChecks t1 2026-01-06 2026-01-06 | []
+teachers twice | requestChecks t2 2026-01-06 2026-01-06 | []
+teachers twice | nextOpenDay "2026-01-02" | "2026-01-05"
+teachers twice | nextOpenDay "2026-01-07" | "2026-01-09"
+teachers twice | nextOpenDay "x" | Error: Not a date: x
+teachers twice | dayHours "2026-01-05" | 325 4fe52fa3777b169e
+teachers twice | standInOptions "2026-01-05" | 2271 42fb5fd768d8dcdd
+teachers twice | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+teachers twice | dayHours "2026-01-06" | [{"teacherId":"t1","worked":330,"break":30,"timeOut":[],"usual":330,"beyond":0,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+teachers twice | standInOptions "2026-01-06" | 461 8904eb3548ee9f5b
+teachers twice | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+teachers twice | dayHours "2026-01-12" | [{"teacherId":"t1","worked":420,"break":0,"timeOut":[],"usual":390,"beyond":30,"asNeeded":0,"breakLost":true,"breakLostMinutes":30,"breakLostTo":["meeting"]}]
+teachers twice | standInOptions "2026-01-12" | 461 9dc90d96e46db43c
+teachers twice | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+teachers twice | dayHours "x" | Error: Not a date: x
+teachers twice | standInOptions "x" | Error: Not a date: x
+teachers twice | standInPieces "x" | Error: Not a date: x
+teachers twice | dayHours null | Error: Not a date: null
+teachers twice | standInOptions null | Error: Not a date: null
+teachers twice | standInPieces null | Error: Not a date: null
+every weekday open, no cycle | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+every weekday open, no cycle | requestChecks t2 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1"],"refuses":false}]
+every weekday open, no cycle | requestChecks t1 2026-01-03 2026-01-04 | []
+every weekday open, no cycle | requestChecks t2 2026-01-03 2026-01-04 | []
+every weekday open, no cycle | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+every weekday open, no cycle | requestChecks t2 2026-01-06 2026-01-06 | []
+every weekday open, no cycle | nextOpenDay "2026-01-02" | "2026-01-03"
+every weekday open, no cycle | nextOpenDay "2026-01-07" | "2026-01-09"
+every weekday open, no cycle | nextOpenDay "x" | Error: Not a date: x
+every weekday open, no cycle | dayHours "2026-01-05" | 617 617c6e0535028aa9
+every weekday open, no cycle | standInOptions "2026-01-05" | 4854 d8a56518bb0b27cd
+every weekday open, no cycle | standInPieces "2026-01-05" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+every weekday open, no cycle | dayHours "2026-01-06" | 505 ed3c589b5c8f5d86
+every weekday open, no cycle | standInOptions "2026-01-06" | 3182 34fb507ac67b9851
+every weekday open, no cycle | standInPieces "2026-01-06" | [{"roomId":"r1","start":"09:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+every weekday open, no cycle | dayHours "2026-01-12" | 305 8eaae9795922e5a4
+every weekday open, no cycle | standInOptions "2026-01-12" | 3201 deaa11967b21c51c
+every weekday open, no cycle | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+every weekday open, no cycle | dayHours "x" | Error: Not a date: x
+every weekday open, no cycle | standInOptions "x" | Error: Not a date: x
+every weekday open, no cycle | standInPieces "x" | Error: Not a date: x
+every weekday open, no cycle | dayHours null | Error: Not a date: null
+every weekday open, no cycle | standInOptions null | Error: Not a date: null
+every weekday open, no cycle | standInPieces null | Error: Not a date: null
+never open | requestChecks t1 2026-01-05 2026-01-13 | []
+never open | requestChecks t2 2026-01-05 2026-01-13 | []
+never open | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+never open | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+never open | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"closed","refuses":true}]
+never open | requestChecks t2 2026-01-06 2026-01-06 | [{"check":"closed","refuses":true}]
+never open | nextOpenDay "2026-01-02" | "2026-01-07"
+never open | nextOpenDay "2026-01-07" | "2026-01-08"
+never open | nextOpenDay "x" | Error: Not a date: x
+never open | dayHours "2026-01-05" | [{"teacherId":"t2","worked":60,"break":0,"timeOut":[],"usual":0,"beyond":60,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+never open | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+never open | standInPieces "2026-01-05" | []
+never open | dayHours "2026-01-06" | []
+never open | standInOptions "2026-01-06" | {"pieces":[],"options":[]}
+never open | standInPieces "2026-01-06" | []
+never open | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+never open | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+never open | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+never open | dayHours "x" | Error: Not a date: x
+never open | standInOptions "x" | Error: Not a date: x
+never open | standInPieces "x" | Error: Not a date: x
+never open | dayHours null | Error: Not a date: null
+never open | standInOptions null | Error: Not a date: null
+never open | standInPieces null | Error: Not a date: null
+an hour each | requestChecks t1 2026-01-05 2026-01-13 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+an hour each | requestChecks t2 2026-01-05 2026-01-13 | []
+an hour each | requestChecks t1 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+an hour each | requestChecks t2 2026-01-03 2026-01-04 | [{"check":"closed","refuses":true}]
+an hour each | requestChecks t1 2026-01-06 2026-01-06 | [{"check":"roomOut","roomIds":["r1","r2"],"refuses":false}]
+an hour each | requestChecks t2 2026-01-06 2026-01-06 | []
+an hour each | nextOpenDay "2026-01-02" | "2026-01-06"
+an hour each | nextOpenDay "2026-01-07" | "2026-01-08"
+an hour each | nextOpenDay "x" | Error: Not a date: x
+an hour each | dayHours "2026-01-05" | [{"teacherId":"t2","worked":60,"break":0,"timeOut":[],"usual":0,"beyond":60,"asNeeded":0,"breakLost":false,"breakLostMinutes":0,"breakLostTo":[]}]
+an hour each | standInOptions "2026-01-05" | {"pieces":[],"options":[]}
+an hour each | standInPieces "2026-01-05" | []
+an hour each | dayHours "2026-01-06" | 505 782986008810a162
+an hour each | standInOptions "2026-01-06" | 3412 1aa20cdf2bf501ae
+an hour each | standInPieces "2026-01-06" | [{"roomId":"r1","start":"08:00","end":"11:00"},{"roomId":"r1","start":"11:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+an hour each | dayHours "2026-01-12" | 303 f7ad3a1ffc2f8832
+an hour each | standInOptions "2026-01-12" | 2787 7d0c9170a563814c
+an hour each | standInPieces "2026-01-12" | [{"roomId":"r1","start":"08:00","end":"10:00"},{"roomId":"r1","start":"10:30","end":"12:00"},{"roomId":"r2","start":"14:00","end":"17:00"}]
+an hour each | dayHours "x" | Error: Not a date: x
+an hour each | standInOptions "x" | Error: Not a date: x
+an hour each | standInPieces "x" | Error: Not a date: x
+an hour each | dayHours null | Error: Not a date: null
+an hour each | standInOptions null | Error: Not a date: null
+an hour each | standInPieces null | Error: Not a date: null
