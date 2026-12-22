@@ -1,5 +1,5 @@
 // "Erase this person" (D282, D291). Every name here is invented.
-import KvellErasePerson, { inTheWay, nameLeft, sameName } from 'c/kvellErasePerson';
+import KvellErasePerson, { inTheWay, nameLeft, sameName, isInactive, erasedLine } from 'c/kvellErasePerson';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
@@ -34,6 +34,14 @@ afterEach(() => {
 });
 
 describe('TEACH-668 what stands in the way of erasing, in the door\'s words', () => {
+    test('TEACH-668 HIST-25 inactive as the door means it: Active off, or inactive from a day on or before today', () => {
+        expect(isInactive({ id: 'x', active: false }, MONDAY)).toBe(true);
+        expect(isInactive({ id: 'x', active: true, inactiveFrom: MONDAY }, MONDAY)).toBe(true);
+        expect(isInactive({ id: 'x', active: true, inactiveFrom: '2026-12-01' }, MONDAY)).toBe(true);
+        expect(isInactive({ id: 'x', active: true, inactiveFrom: '2026-12-08' }, MONDAY)).toBe(false);
+        expect(isInactive({ id: 'x' }, MONDAY)).toBe(false);
+    });
+
     test('TEACH-668 HIST-25 someone still active is told to be made inactive first, and nothing is offered', () => {
         const el = render({ teacherId: 't-dov', data: center({ usualBlocks: [] }) });
         expect($$(el, '[data-in-the-way]').map((p) => p.textContent)).toEqual(['Dov Test is still active. Make them inactive first.']);
@@ -69,11 +77,12 @@ describe('TEACH-668 what stands in the way of erasing, in the door\'s words', ()
         expect(inTheWay(center({ usualBlocks: [{ id: 'u', teacherId: 't-erin', weekday: 1 }] }), ERIN, MONDAY)).toEqual(['Erin Leftwood still has a usual schedule block. Take those off first.']);
     });
 
-    test('TEACH-668 someone erased is said to be so, with nothing to press', () => {
+    test('TEACH-668 TEACH-670 for someone erased it shows nothing at all (the card says it in its own line)', () => {
         const el = render({ data: center({ teachers: [...smallCenter().teachers, { id: 't-erin', name: 'Former teacher', active: false, erased: true }] }) });
-        expect($(el, '[data-erased]').textContent).toBe("This person's details were erased.");
+        expect($(el, '[data-erased]')).toBeNull();
         expect($(el, '[data-action="erase"]')).toBeNull();
         expect($(el, '[data-in-the-way]')).toBeNull();
+        expect($(el, '[data-erase-status]').textContent).toBe('');
     });
 });
 
@@ -85,14 +94,17 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         expect(ask.getAttribute('aria-label')).toBe('Erase this person');
         expect($(el, '[data-part="goes"]').textContent).toBe("Erasing takes away Erin Leftwood's name, email, mobile and ID number, the reasons for their time out, what they wrote in requests and the messages to them, and their name in the history, messages and notes.");
         expect($(el, '[data-part="stays"]').textContent).toBe('Their schedule, covers and time out dates stay, so past weeks and ratios still add up, shown as "Former teacher".');
-        expect($(el, '[data-part="unreached"]').textContent).toBe("Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or Salesforce's own backups of your org, which it keeps for a while.");
+        expect($(el, '[data-part="unreached"]').textContent).toBe(
+            "Kvell can't reach files and spreadsheets already downloaded, printed pages, or messages already sent. Opening an older Kvell file brings the person back. Kvell also can't reach Salesforce's own backups of your org, or anything Kvell deleted that is still in Salesforce's recycle bin, which keeps it for about 15 days."
+        );
         expect($(el, '[data-part="undone"]').textContent).toBe("This can't be undone.");
         expect($(el, '[data-part="hours"]').textContent).toBe('Keep whatever your center must keep for payroll first.');
         expect($(el, '[data-part="name-left"]')).toBeNull();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="erase-name"]'));
+        expect($(el, '[data-action="erase"]')).toBeNull();
         const payroll = render({ data: center({ center: { ...smallCenter().center, payrollHours: true } }) });
         await open(payroll);
-        expect($(payroll, '[data-part="hours"]').textContent).toBe('Download the hours for payroll first (Time off, Hours), in case they must be kept.');
+        expect($(payroll, '[data-part="hours"]').textContent).toBe('Download their hours for payroll first if your center must keep them.');
     });
 
     test('TEACH-669 HIST-30 another teacher here with the same full name is warned of before going on', async () => {
@@ -101,6 +113,24 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         await open(el);
         expect($(el, '[data-part="name-left"]').textContent).toBe("Another teacher here has the same name, so it will be left in other people's messages and notes.");
         expect($(el, '[data-part="name-left"]').className).toBe('kv-warning');
+    });
+
+    test('TEACH-669 HIST-30 a room, program or age group here with the same name is warned of, in one sentence with another teacher', async () => {
+        const base = smallCenter();
+        const room = { ...base.rooms[0], name: 'erin  leftwood' };
+        const el = render({ data: center({ rooms: [room, ...base.rooms.slice(1)] }) });
+        await open(el);
+        expect($(el, '[data-part="name-left"]').textContent).toBe("A room here has the same name, so it will be left in other people's messages and notes.");
+        expect(nameLeft(center({ programs: [{ id: 'p', name: 'Erin Leftwood' }] }), ERIN)).toBe("A program here has the same name, so it will be left in other people's messages and notes.");
+        expect(nameLeft(center({ ageGroups: [{ id: 'g', name: 'Erin Leftwood' }] }), ERIN)).toBe("An age group here has the same name, so it will be left in other people's messages and notes.");
+        const all = center({
+            teachers: [...base.teachers, ERIN, { id: 't-erin2', name: 'Erin Leftwood' }],
+            rooms: [room],
+            programs: [{ id: 'p', name: 'Erin Leftwood' }],
+            ageGroups: [{ id: 'g', name: 'ERIN LEFTWOOD' }]
+        });
+        expect(nameLeft(all, ERIN)).toBe("Another teacher, a room, a program and an age group here have the same name, so it will be left in other people's messages and notes.");
+        expect(nameLeft(center({ rooms: [{ id: 'r', name: 'Erin Leftwood Room' }] }), ERIN)).toBe('');
     });
 
     test('TEACH-669 HIST-30 a name of one word is warned of in its own sentence', async () => {
@@ -144,7 +174,8 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         expect($(el, '[data-erase-status]').textContent).toBe('Erasing…');
         el.saved = { token: sent[0].token, ok: true, error: null, said: "Erased a person's details." };
         await flush();
-        expect($(el, '[data-erase-status]').textContent).toBe("Erased a person's details.");
+        // TEACH-670: done, the card's own line says so; this says nothing more.
+        expect($(el, '[data-erase-status]').textContent).toBe('');
         expect($(el, '.kv-ask')).toBeNull();
     });
 
@@ -156,14 +187,17 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
         el.saved = { token: sent[0].token, ok: false, error: 'Erin Leftwood still has a cover from today on. Take those off first. Nothing was erased.', said: null };
         await flush();
         expect($(el, '[data-erase-status]').textContent).toBe('Erin Leftwood still has a cover from today on. Take those off first. Nothing was erased.');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-erase-status]'));
+        expect($(el, '[data-erase-status]').getAttribute('tabindex')).toBe('-1');
         expect($(el, '.kv-ask')).not.toBeNull();
         expect($(el, '[data-action="erase-yes"]').disabled).toBe(false);
     });
 
-    test('TEACH-669 Keep and Escape send nothing and give focus back to "Erase this person"', async () => {
+    test('TEACH-669 Keep and Escape send nothing and bring "Erase this person" back, focused', async () => {
         const el = render();
         for (const keep of [() => $(el, '[data-action="erase-keep"]').click(), () => $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))]) {
             await open(el);
+            expect($(el, '[data-action="erase"]')).toBeNull();
             await type(el, 'Erin Leftwood');
             keep();
             await flush();
@@ -171,5 +205,15 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
             expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="erase"]'));
         }
         expect(sent).toEqual([]);
+    });
+});
+
+describe('TEACH-670 the line once erased', () => {
+    test('TEACH-670 HIST-30 "This person\'s details were erased.", with only what more the door\'s answer says', () => {
+        expect(erasedLine("Erased a person's details.")).toBe("This person's details were erased.");
+        expect(erasedLine(undefined)).toBe("This person's details were erased.");
+        expect(erasedLine("Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name.")).toBe(
+            "This person's details were erased. Their name was left in messages, notes and history lines: another teacher here had the same name."
+        );
     });
 });

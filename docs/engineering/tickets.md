@@ -1050,6 +1050,16 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   20,000 entries are estimated at 3 to 6 of the 10 seconds of processor time (not measured), and it stops at 70% of the
   heap or the time. About 33 queries of its own whatever the history's size (planned-work subqueries counted), about
   40 with the door's, of 100. Over any of them it refuses with nothing erased.
+- **Review fixes (seven faults of the first design, which searched for the person's strings anywhere):** an erasure now
+  touches only (A) the person's own records by id and field name, with ownership of a record that still exists decided by
+  whom it names now, and (B) named free-text fields per record type, whole words only, never another teacher's own
+  Name, Email or Mobile, in live records or in the history (parsed, never as serialized text); longer names of others
+  and of rooms, programs and age groups shield; the person's earlier names, addresses and mobiles are looked for too;
+  mobiles need 7 digits. Held by shared cases 157 to 172 (each failed on the old code in the JavaScript and Rust
+  keepers; the line-break one is Apex-only), the seeded check `core/door/compare/eraseFuzz.mjs` (run in CI by
+  `core/door/eraseFuzz.test.mjs`), and a required-fields check over every case. Not done alike: Unicode NFC
+  (Apex has no way, Rust no table without a dependency). Windows: a clean-up another program blocks is said in the
+  answer and retried at the next save and open. Unsent messages to the person are discarded.
 - **Known gaps:** the absence reason also appears in history values (D25): only the erased person's are removed; the
   general question of reasons in history is open. The teacher's week screen still shows its own edit actions for an
   erased person; the door refuses them (HIST-29). Salesforce Apex is unrun until its dry run and tests run in the org.

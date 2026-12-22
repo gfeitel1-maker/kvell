@@ -19,6 +19,29 @@ export const FORMER = 'Former teacher';
 export const sameName = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
+ * HIST-25, TEACH-668: inactive as the door means it for erasing: made inactive (Active__c false), or inactive from a
+ * day on or before `today` (the location's clock). Only for such a person does the card hold "Erase this person".
+ * @param {Teacher} t
+ * @param {DateText | null | undefined} today
+ * @returns {boolean}
+ */
+export const isInactive = (t, today) => t.active === false || Boolean(today && t.inactiveFrom && t.inactiveFrom <= today);
+
+/** TEACH-670: the one line under "Former teacher" once a person's details were erased. */
+export const ERASED = "This person's details were erased.";
+
+/**
+ * TEACH-670, HIST-30: that line after an erasure just answered, with whatever more the door's answer (`said`) tells
+ * beyond "Erased a person's details." (where their name was left, a copy not cleared yet), never the same thing twice.
+ * @param {unknown} said
+ * @returns {string}
+ */
+export function erasedLine(said) {
+    const more = String(said ?? '').trim().replace(/^Erased a person's details\.?\s*/, '');
+    return more ? `${ERASED} ${more}` : ERASED;
+}
+
+/**
  * HIST-25, TEACH-668: what stands in the way of erasing `t` on `today` (the location's clock), in the door's own
  * words and order, without its "Nothing was erased.": still active, then what is planned for them from today on
  * (covers, their own or standing in for them; usual blocks and meeting places not ended; open time-off requests;
@@ -32,7 +55,7 @@ export const sameName = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').to
 export function inTheWay(data, t, today) {
     const name = t.name?.trim() || 'This person';
     const out = [];
-    if (t.active !== false && !(t.inactiveFrom && t.inactiveFrom <= today)) out.push(`${name} is still active. Make them inactive first.`);
+    if (!isInactive(t, today)) out.push(`${name} is still active. Make them inactive first.`);
     /** @type {(r: { effectiveUntil?: DateText | null }) => boolean} */
     const upTo = (r) => !r.effectiveUntil || r.effectiveUntil >= today;
     const found = /** @type {[number, string, string][]} */ ([
@@ -49,27 +72,40 @@ export function inTheWay(data, t, today) {
 }
 
 /**
- * TEACH-669, HIST-30: said before the overseer can go on when the name will be left in other people's text: another
- * teacher of the location has the same full name, or the name is one word. Empty otherwise.
+ * TEACH-669, HIST-30: said before the overseer can go on when the name will be left in other people's text, from the
+ * records held now (the door looks at earlier names too, and its answer says what it found): the name is one word, or
+ * another teacher, a room, a program or an age group of the location has the same name (as the door compares names).
+ * Empty otherwise.
  * @param {Records} data
  * @param {Teacher} t
  * @returns {string}
  */
 export function nameLeft(data, t) {
-    if ((data.teachers ?? []).some((o) => o.id !== t.id && sameName(o.name, t.name))) return "Another teacher here has the same name, so it will be left in other people's messages and notes.";
-    if (String(t.name ?? '').trim().split(/\s+/).length < 2) return "This name is one word, so it will be left in other people's messages and notes.";
-    return '';
+    const tail = "so it will be left in other people's messages and notes.";
+    if (String(t.name ?? '').trim().split(/\s+/).length < 2) return `This name is one word, ${tail}`;
+    /** @type {(list: { name?: string | null }[] | undefined) => boolean} */
+    const has = (list) => (list ?? []).some((r) => sameName(r.name, t.name));
+    const same = [
+        (data.teachers ?? []).some((o) => o.id !== t.id && sameName(o.name, t.name)) ? 'another teacher' : '',
+        has(data.rooms) ? 'a room' : '',
+        has(data.programs) ? 'a program' : '',
+        has(data.ageGroups) ? 'an age group' : ''
+    ].filter(Boolean);
+    if (!same.length) return '';
+    const who = same.length < 2 ? same[0] : `${same.slice(0, -1).join(', ')} and ${same.at(-1)}`;
+    return `${who[0].toUpperCase()}${who.slice(1)} here ${same.length < 2 ? 'has' : 'have'} the same name, ${tail}`;
 }
 
 /**
- * "Erase this person" (TEACH-668, TEACH-669, D282, D291): the last section of a teacher's card, shown by the card only
- * for someone who may erase (`canErase`, ACCESS-52). For someone still active or with anything planned from today on
- * it says what is in the way and offers nothing; for someone erased, that their details were erased. Otherwise its
- * button opens the shared question box (kv-ask) with the warning: what goes, what stays, what Kvell can't reach,
- * "This can't be undone.", the hours for payroll first, a notice when their name will be left in other people's text,
- * and the person's name to type; the erasure is sent once, with a token, only when the name typed matches (as the
- * door compares it), "Erasing…" said until the answer to that token, then the door's own words. Keep and Escape
- * send nothing.
+ * "Erase this person" (TEACH-668, TEACH-669, D282, D291): the last section of a teacher's card, which the card holds
+ * only for an inactive person (isInactive) not erased, and only for someone who may erase (`canErase`, ACCESS-52).
+ * With anything planned for them from today on it says what is in the way and offers nothing. Otherwise its button
+ * opens the shared question box (kv-ask), the button hidden while it is open, with the warning: what goes, what
+ * stays, what Kvell can't reach, "This can't be undone.", the hours for payroll first, a notice when their name will
+ * be left in other people's text, and the person's name to type; the erasure is sent once, with a token, only when
+ * the name typed matches (as the door compares it), "Erasing…" said until the answer to that token. A refusal is
+ * said in the door's words, which take the focus; done, the card says it in one line under "Former teacher"
+ * (TEACH-670), so this says nothing more. Keep and Escape send nothing and bring the button back, focused.
  *
  * Inputs: `data` (the records held), `teacherId`, `today` (the location's own today), `saved` { token, ok, error, said }.
  * Events: `erase` { change: { type: 'erase', teacherId, name, token } }, which the card sends on as a change.
@@ -104,12 +140,16 @@ export default class KvellErasePerson extends LightningElement {
         this._saved = value;
         if (!value?.token || value.token !== this.token) return;
         this.token = null;
-        // TEACH-669: the door's answer in its words; a refusal leaves everything as it was, the question still open.
-        this.status = value.ok ? String(value.said || "Erased a person's details.") : String(value.error || "That person's details weren't erased. Nothing was erased.");
+        // TEACH-669: a refusal in the door's words, focused, leaving everything as it was, the question still open;
+        // done, the card's own line says so (TEACH-670), never this as well.
         if (value.ok) {
+            this.status = '';
             this.asking = false;
             this.typed = '';
+            return;
         }
+        this.status = String(value.error || "That person's details weren't erased. Nothing was erased.");
+        this.focusAfter = '[data-erase-status]';
     }
 
     /** @returns {Teacher | undefined} */
@@ -137,12 +177,13 @@ export default class KvellErasePerson extends LightningElement {
         return Boolean(this.teacher) && !this.erased && (!this.hasBlocks || this.sent);
     }
 
-    get name() {
-        return this.teacher?.name?.trim() || '';
+    /** TEACH-669: the first button only while the warning is closed, so it never sits greyed out over the warning. */
+    get showStart() {
+        return !this.asking;
     }
 
-    get expanded() {
-        return String(this.asking);
+    get name() {
+        return this.teacher?.name?.trim() || '';
     }
 
     get sent() {
@@ -158,13 +199,13 @@ export default class KvellErasePerson extends LightningElement {
     }
 
     get unreached() {
-        return `Kvell can't reach Kvell files, spreadsheets and pages already downloaded or printed, which bring the person back when opened, messages already sent, or ${PART.hostCopies}.`;
+        return `Kvell can't reach files and spreadsheets already downloaded, printed pages, or messages already sent. Opening an older Kvell file brings the person back. Kvell also can't reach ${PART.hostCopies}.`;
     }
 
     /** TEACH-669: the hours for payroll first, where the center works them out (Time off's Hours, LEAVE-500). */
     get hoursFirst() {
         return this.data?.center?.payrollHours
-            ? 'Download the hours for payroll first (Time off, Hours), in case they must be kept.'
+            ? `Download their hours for payroll first if your ${word('center', this.data?.words)} must keep them.`
             : `Keep whatever your ${word('center', this.data?.words)} must keep for payroll first.`;
     }
 

@@ -10,7 +10,7 @@
  * emailIn: whether Kvell takes email in here (forwarded and emailed time-off requests, its own address; D276).
  * emailHow: how Email goes, said once under Setup's ways to send ('' says nothing).
  * otherAccess: the note by someone who opens a location through the part's own settings (KvellAccess's 'other').
- * hostCopies: the copies the part's host keeps that erasing a person can't reach, said inside "Kvell can't reach …" (TEACH-669).
+ * hostCopies: the copies the part's host keeps that erasing a person can't reach, said after "Kvell also can't reach" (TEACH-669).
  * formNotOnline(center): where the time-off form's page isn't online, in the center's own word (FORM-29).
  */
 export const PART = Object.freeze({
@@ -18,7 +18,7 @@ export const PART = Object.freeze({
     emailIn: true,
     emailHow: 'Email is sent through Salesforce, which has a daily limit.',
     otherAccess: 'Through Salesforce',
-    hostCopies: "Salesforce's own backups of your org, which it keeps for a while",
+    hostCopies: "Salesforce's own backups of your org, or anything Kvell deleted that is still in Salesforce's recycle bin, which keeps it for about 15 days",
     /** @param {string} center */
     formNotOnline: (center) =>
         `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step: `

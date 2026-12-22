@@ -8,6 +8,8 @@
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                     <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
+                    <!-- TEACH-670: someone erased, said once; just erased here, it takes the focus. -->
+                    <p lwc:if={view.erased} class="kv-panel-kind kv-focus" tabindex="-1" data-erased>{erasedLine}</p>
                 </div>
                 <button lwc:if={closable} class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                     aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
@@ -296,7 +298,7 @@
                 <span class="kv-label" data-note="not-saved">{view.editor.notSavedYet}</span>
             </div>
 
-            <!-- TEACH-668 (D282, D224): "Erase this person", last and apart, only for someone who may erase (ACCESS-52). -->
+            <!-- TEACH-668 (D282, D224): "Erase this person", last and apart, only for someone who may erase (ACCESS-52), on an inactive person's card. -->
             <section lwc:if={view.erase} class="kv-fold" data-fold-section="erase" aria-label="Erase this person">
                 <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="erase"
                     aria-expanded={view.folds.erase.expanded} aria-controls="fold-erase" onclick={toggleFold}>Erase this person</button></h3>

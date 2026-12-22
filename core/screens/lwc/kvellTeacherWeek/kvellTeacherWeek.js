@@ -1344,6 +1344,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         };
     }
     const roomsById = placesById(data); // rooms, and special programs (R27)
+    // TEACH-670 (D282): someone whose details were erased has a week to read, with nothing to act on.
+    const readOnly = Boolean(teacher.erased);
     // D214, SHOW-640: this week is today's, or the next open day's when today is closed.
     const startDate = startDay(data, today);
     const weekStart = addDays(startDate, 1 - weekdayOf(startDate) + 7 * offset);
@@ -1456,18 +1458,19 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 const place = placeOf(s, words, roomsById, data.meetings);
                 // A stretch from a usual block still on the schedule can be dragged or chosen to move (TEACH-40, TEACH-43).
                 const usual = usualBlockOf(s, data, teacherId, day.date);
-                const movable = usual && canMove(usual, today) ? usual : null;
+                const movable = !readOnly && usual && canMove(usual, today) ? usual : null;
                 // TEACH-65: a break or planning time changed for this day only, on today or later, opens its own menu.
                 // A break moved by a shift switch (R46) is the switch's, put back on Coverage: not opened here.
                 const fromSwitch = (data.dayChanges ?? []).some((d) => d.id === s.dayChangeId && d.kind === 'hours');
-                const dayChangeId = s.dayChangeId && day.date >= today && !fromSwitch ? s.dayChangeId : undefined;
+                const dayChangeId = !readOnly && s.dayChangeId && day.date >= today && !fromSwitch ? s.dayChangeId : undefined;
                 // TEACH-65: a break or planning time from a block that can't be moved, on today or later, can still be changed for its day.
                 const away = s.place === 'break' || s.place === 'planning';
-                const dayBlockId = usual && !movable && away && day.date >= today ? usual.id : undefined;
+                const dayBlockId = !readOnly && usual && !movable && away && day.date >= today ? usual.id : undefined;
                 // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
                 const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
                 const said = `${fullDate}, ${when}: ${place.said}.`;
-                const cover = place.kind === 'cover';
+                // A cover can be chosen to remove it, but not on an erased person's week (TEACH-670).
+                const cover = place.kind === 'cover' && !readOnly;
                 column.segments.push({
                     key: `${day.date}-${s.start}`,
                     className: `seg seg_${place.kind} ${place.mark}${cover || movable || dayChangeId || dayBlockId ? ' kv-target kv-focus' : ''}${movable ? ' seg_movable' : ''}`,
@@ -1511,7 +1514,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             const text = `${shortDate(d.date, today)}: ${!now ? `${away} skipped (usually ${usual})` : usual ? `${away} ${now}, for this day only (usually ${usual})` : `${away} added, ${now}`}`;
             const button = usual ? 'Back to usual' : 'Remove';
             // A day gone by is said, not changed.
-            return { id: d.id, key: d.id, text, button, label: `${button}: ${text}`, canAct: d.date >= today };
+            return { id: d.id, key: d.id, text, button, label: `${button}: ${text}`, canAct: !readOnly && d.date >= today };
         });
     const marks = hourMarks(range);
     // The headings and the days are two grids: the same least width keeps them in line when they scroll.
@@ -1541,7 +1544,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
         // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17).
-        canRecordAbsence: active,
+        canRecordAbsence: active && !readOnly,
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
         dayChanges,

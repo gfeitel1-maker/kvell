@@ -26,6 +26,7 @@ import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameVal
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError, lengthOf } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
+import { isInactive, erasedLine, ERASED } from 'c/kvellErasePerson';
 
 export { kindLabel };
 
@@ -100,8 +101,9 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
  * their name and role, and Close; then the open-and-close sections, each the same (TEACH-660, D224): Week, their
  * week at a glance with "Open their week" (TEACH-665); Schedule, their usual schedule (blocks by weekday, added,
  * changed and removed; one row while every day is the same, TEACH-661); Contact; and Role; and, last and only for
- * someone who may erase (`canErase` in the records, ACCESS-52), "Erase this person" (TEACH-668, kvellErasePerson). Once a
- * person's details were erased the card reads "Former teacher" with Schedule, Contact and Role gone (TEACH-670). It
+ * someone who may erase (`canErase` in the records, ACCESS-52) on an inactive person's card, "Erase this person"
+ * (TEACH-668, kvellErasePerson). Once a person's details were erased the card reads "Former teacher" with one line
+ * under it saying so (focused when just erased here) and Schedule, Contact, Role and Erase gone (TEACH-670). It
  * carries its own look (the shared styles and its own), so it looks the same wherever it is put.
  *
  * Changes save themselves as the admin works (D108, SHOW-134, kvellAutosave): a teacher's field or a
@@ -342,8 +344,13 @@ export default class KvellTeacherCard extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (!value) return;
-        // TEACH-669: an erasure's answer is its section's to say (kvellErasePerson matches its own token).
+        // TEACH-669: an erasure's answer is its section's (kvellErasePerson matches its own token); done, the card says
+        // it in its one line under "Former teacher", with what more the door said, and that line takes the focus (TEACH-670).
         this.eraseSaved = value;
+        if (this.erasing && value.token === this.erasing.token) {
+            if (value.ok) this.erasedNow = { id: this.erasing.teacherId, line: erasedLine(value.said), focus: true };
+            this.erasing = null;
+        }
         // The session hears it for whichever editor's save it is (an Undo makes "Saved." stale, SHOW-134).
         const heard = hear(this.state.session, value, (key) => this.storedFor(key));
         this.update({ session: heard.session });
@@ -370,12 +377,27 @@ export default class KvellTeacherCard extends LightningElement {
     /** @type {Answer | undefined} the last answer, handed to "Erase this person", which settles only its own token */
     eraseSaved;
 
+    /** @type {{ token: unknown, teacherId: Id } | null} the erasure sent, waiting for its answer */
+    erasing = null;
+
+    /** @type {{ id: Id, line: string, focus: boolean } | null} the erasure just done here: its line, and whether it still takes the focus */
+    erasedNow = null;
+
+    /** TEACH-670: the one line under "Former teacher" for someone erased; with the door's answer when it was just done here. */
+    get erasedLine() {
+        const id = this.view.erased ? this.state.teacher?.ed.draft.id : null;
+        if (!id) return '';
+        return this.erasedNow?.id === id ? this.erasedNow.line : ERASED;
+    }
+
     /**
      * TEACH-669 (HIST-25): "Erase this person" pressed with the name typed: sent as a change of its own, with its token.
      * @param {CustomEvent<{ change: object }>} event
      */
     sendErase(event) {
         event.stopPropagation();
+        const change = /** @type {{ token?: unknown, teacherId?: Id }} */ (event.detail.change);
+        if (change.teacherId) this.erasing = { token: change.token, teacherId: change.teacherId };
         this.send(event.detail.change);
     }
 
@@ -706,6 +728,13 @@ export default class KvellTeacherCard extends LightningElement {
             const target = /** @type {HTMLElement | null | undefined} */ (typeof next === 'function' ? next() : this.root.querySelector(next));
             this.focusNext = null;
             if (target) target.focus();
+        }
+        // TEACH-670: once the erasure done here is drawn, its line takes the focus (the section that had it is gone).
+        if (this.erasedNow?.focus && this.erasedNow.id !== this.state.teacher?.ed.draft.id) this.erasedNow = { ...this.erasedNow, focus: false };
+        const line = this.erasedNow?.focus && this.view.erased ? /** @type {HTMLElement | null} */ (this.root.querySelector('[data-erased]')) : null;
+        if (line && this.erasedNow) {
+            this.erasedNow = { ...this.erasedNow, focus: false };
+            line.focus();
         }
     }
 
@@ -1882,14 +1911,18 @@ export function cardView(state) {
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
     const draft = state.teacher?.ed.draft;
     // TEACH-670 (D282): someone whose details were erased reads "Former teacher", with nothing that edits them.
-    const erased = Boolean(draft?.id && (data?.teachers ?? []).find((t) => t.id === draft.id)?.erased);
+    const record = draft?.id ? (data?.teachers ?? []).find((t) => t.id === draft.id) : undefined;
+    const erased = Boolean(record?.erased);
     return {
         editor: editorView(state, words, data?.center),
         activeHint: activeHint(state),
         // TEACH-4, TEACH-59, TEACH-667: Contact and Role edit the person, so are gone once they are erased.
         editable: !erased,
-        // TEACH-668 (ACCESS-52): "Erase this person", last, only for someone who may erase, on a teacher already made.
-        erase: Boolean(draft?.id && data?.['canErase'] === true),
+        // TEACH-670: said in one line under "Former teacher".
+        erased,
+        // TEACH-668 (ACCESS-52, D282): "Erase this person", last, only for someone who may erase, and only on the card of
+        // someone inactive as the door means it (on the location's own today) and not erased yet; apart from everyday work.
+        erase: Boolean(record && !erased && data?.['canErase'] === true && isInactive(record, state.realToday)),
         // Week, their week at a glance, once the records and today have come; kept for someone erased (TEACH-671).
         week: Boolean(draft?.id && data && state.today),
         // Only once the records and today have come is a teacher open (the page draws the card then); never for someone erased.

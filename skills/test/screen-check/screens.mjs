@@ -15,11 +15,12 @@ const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); a
     const t = sr('c-kvell-app').querySelector('[data-nav=today]'); if (!t) throw new Error('no Today after moving a week');
     const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // TEACH-668, TEACH-669 (D282): in the messy center, the one who left (inactive, nothing planned) chosen, "Erase this person"
-// opened and its warning shown, nothing typed yet.
+// opened and its warning shown, nothing typed yet; the button that opened it is gone while it is open.
 const eraseWarning = `nav('Teachers'); await settle(); const left = sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row');
     if (!left) throw new Error('no one inactive'); left.click(); await settle();
     sr('c-kvell-teacher-card').querySelector('[data-fold=erase]').click(); await settle();
-    sr('c-kvell-erase-person').querySelector('[data-action=erase]').click(); await settle();`;
+    sr('c-kvell-erase-person').querySelector('[data-action=erase]').click(); await settle();
+    if (sr('c-kvell-erase-person').querySelector('[data-action=erase]')) throw new Error('TEACH-669: Erase this person is still there over the warning');`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
 const today = `nav('This week'); await settle();`;
 // The Twos 1 lead's name in Time off's pop-up (D256), out sick all day, opens their pop-up, with who could stand in (SHOW-633, SHOW-161).
@@ -113,12 +114,25 @@ export const SCREENS = [
     { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();` },
     // TEACH-669: the warning before erasing a person's details, the name not typed yet, so its button is unavailable.
     { name: 'teachers-erase', center: 'messy', sizes: ['1440', '375'], wide: `${eraseWarning} blurAll();` },
-    // TEACH-670: their name typed and the erasure sent: the card reads "Former teacher", with nothing that edits them.
+    // TEACH-670: their name typed and the erasure sent: the card reads "Former teacher", one line under it saying so (which
+    // took the focus), with nothing that edits them and no "Erase this person".
     { name: 'teachers-erased', center: 'messy', sizes: ['1440'], wide: `${eraseWarning}
         const box = sr('c-kvell-erase-person'); const field = box.querySelector('[data-field=erase-name]');
         field.value = sr('c-kvell-teacher-card').querySelector('[data-editor-title]').textContent.trim(); field.dispatchEvent(new Event('input', { bubbles: true })); await settle();
-        box.querySelector('[data-action=erase-yes]').click(); await settle(); await settle(); blurAll();
-        if (sr('c-kvell-teacher-card').querySelector('[data-editor-title]').textContent.trim() !== 'Former teacher') throw new Error('TEACH-670: the card does not read Former teacher');` },
+        box.querySelector('[data-action=erase-yes]').click(); await settle(); await settle();
+        const card = sr('c-kvell-teacher-card');
+        if (card.querySelector('[data-editor-title]').textContent.trim() !== 'Former teacher') throw new Error('TEACH-670: the card does not read Former teacher');
+        if (card.querySelector('[data-fold-section=erase]')) throw new Error('TEACH-670: Erase this person is still on the card');
+        if (card.activeElement !== card.querySelector('[data-erased]')) throw new Error('TEACH-670: the line saying they were erased did not take the focus');
+        blurAll();` },
+    // TEACH-668: someone made inactive with their usual week still on: the section says what is in the way, with nothing to press.
+    { name: 'teachers-erase-in-the-way', center: 'messy', sizes: ['1440'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Wynn Cloverdell/); await settle();
+        const card = sr('c-kvell-teacher-card'); card.querySelector('[data-fold=role]').click(); await settle();
+        card.querySelector('[data-field=active]').click(); await settle(); await settle();
+        card.querySelector('[data-fold=role]').click(); await settle();
+        card.querySelector('[data-fold=erase]').click(); await settle(); blurAll();
+        const why = sr('c-kvell-erase-person').querySelector('[data-in-the-way]');
+        if (!why || sr('c-kvell-erase-person').querySelector('[data-action=erase]')) throw new Error('TEACH-668: what is in the way is not said, or something is offered');` },
     // D216, TEACH-663, TEACH-664: a teacher's week under the top bar, their card beside it.
     { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
