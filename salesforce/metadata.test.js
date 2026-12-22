@@ -576,11 +576,11 @@ describe('Salesforce files', () => {
         for (const [q] of inside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(inside).not.toMatch(/\b(insert|delete|upsert|merge)\b/);
         for (const m of inside.matchAll(/^\s*(?:if \([^)]*\)\s*)?update\b(.*)/gm)) expect(m[1]).toMatch(/^ as system\b/);
-        for (const way of ['public static Map<String, Object> erase(', 'public static void keepErased(']) {
-            const body = outside.slice(outside.indexOf(way));
-            expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
-            expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
-        }
+        // The erasing's way in checks the overseer first; the only other (a file's erased people) marks only teachers just made, and empties them.
+        const body = outside.slice(outside.indexOf('public static Map<String, Object> erase('));
+        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
+        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
+        expect(outside.slice(outside.indexOf('public static void keepErased(')).split('\n    }')[0]).toMatch(/CreatedById == me/);
         // The support lines whose detail holds what came from outside are the ones KvellRequestEmail writes.
         const where = (src) => /SUSPICIOUS_WHERE = '([^']+)'/.exec(src)[1];
         expect(where(erase)).toBe(where(fs.readFileSync(path.join(classes, 'KvellRequestEmail.cls'), 'utf8')));

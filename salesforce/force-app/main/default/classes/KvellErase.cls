@@ -4,14 +4,15 @@
  * does, held to the same shared cases (KvellDoorCasesTest).
  *
  * KvellDoor.apply sends a change { erase, name, seen, location } here, after arriving at the location, inside its
- * savepoint: a refusal or any failure leaves everything as it was (HIST-31). Both ways in check the overseer
- * first (ACCESS-52): `erase`, and `keepErased`, for a Kvell file that holds a person erased (FILE-22). Every check
+ * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks the overseer first
+ * (ACCESS-52); the one other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
+ * change has just made, and empty them. Every check
  * is made, and everything to change is found and counted, before anything is written; what is too much for one
  * save is refused then, never erased in part (HIST-31). The writes are the only ones made past the overseer's own
  * permissions, by one inner class (Eraser), to these fields and no others (ACCESS-53): a teacher's Name, Email__c,
  * Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c and Erased__c; the text fields of OWNED_TEXT and
  * NAMED_IN; a history entry's Label__c, Records__c and From_File__c (its date and maker never); a support line's
- * Where__c and Detail__c. The center's last ID number is raised through KvellIdNumbers (DATA-67).
+ * Where__c and Detail__c. The center's last ID number is left alone (DATA-67).
  */
 public with sharing class KvellErase {
     /** What an erased person is called everywhere (HIST-26). */
@@ -22,7 +23,6 @@ public with sharing class KvellErase {
     public static final String NOTHING = 'Nothing was erased.';
     @TestVisible
     private static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
-    private static final String BUSY = 'Someone is adding or numbering teachers right now, so nothing was erased. Please try again in a moment.';
     private static final String REMOVED = '(removed)';
     /** As KvellRequestEmail's SUSPICIOUS_WHERE: the only support lines whose detail holds what came from outside, a sender's address (ACCESS-51). */
     private static final String SUSPICIOUS_WHERE = 'Suspicious mail';
@@ -117,23 +117,8 @@ public with sharing class KvellErase {
         Boolean replace = nameIsTheirsAlone(t, location);
         Eraser eraser = new Eraser(location, t, replace);
         eraser.plan();
-        // DATA-67: the number stays used: the center's last is raised to it, so it is never made again.
-        String held = KvellIdNumbers.tidy(t.Employee_Number__c);
-        Boolean keepsNumber = held != null && Pattern.matches('[0-9]{1,15}', held);
-        if (keepsNumber) {
-            try {
-                KvellIdNumbers.load();
-            } catch (KvellIdNumbers.BusyException e) {
-                throw new KvellDoor.RefusalException(BUSY);
-            }
-        }
-
         // Written all at once from here.
         eraser.write();
-        if (keepsNumber) {
-            KvellIdNumbers.raise(Decimal.valueOf(held));
-            KvellIdNumbers.flush();
-        }
         Id entryId = KvellDoor.log(location, LABEL, 'Teachers', 'Removed', GROUP_ID, new List<Map<String, Object>>{
             new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => personId, 'op' => 'erase', 'name' => FORMER, 'before' => null, 'after' => null }
         }, null);
@@ -144,14 +129,11 @@ public with sharing class KvellErase {
     }
 
     /**
-     * FILE-22: the teachers a Kvell file brought in that it holds as erased, kept erased (with no number, as the door made
-     * them). Only for a Kvell overseer, and only teachers this admin has just made, unchanged since, with no number, at a
+     * FILE-22: the teachers a Kvell file brought in that it holds as erased, kept erased, with no details and no number. Only
+     * teachers this admin has just made, unchanged since, with no number, at a
      * location nothing but this file has touched.
      */
     public static void keepErased(Id location, String groupId, Set<Id> teacherIds) {
-        if (!KvellAccess.isOverseer()) {
-            throw new KvellDoor.RefusalException('This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.');
-        }
         if (teacherIds == null || teacherIds.isEmpty()) return;
         Id me = UserInfo.getUserId();
         Integer fresh = 0;
@@ -315,7 +297,10 @@ public with sharing class KvellErase {
         private String personText;
         private Taker take;
         private String mail;
-        private List<String> needles = new List<String>(); // LIKE patterns for text Salesforce can search
+        private String p0; // LIKE patterns for text Salesforce can search; every one is used, a spare repeating the first
+        private String p1;
+        private String p2;
+        private String p3;
         private Boolean searching = false; // whether there is anything to search other text for
         /** Object -> the ids of the records that were the person's (HIST-26, HIST-27), as text. */
         private Map<String, Set<String>> owned = new Map<String, Set<String>>{
@@ -336,17 +321,26 @@ public with sharing class KvellErase {
             personText = String.valueOf(t.Id);
             take = new Taker(t.Name, t.Email__c, t.Mobile__c, names);
             mail = trimmed(t.Email__c).toLowerCase();
-            // Never empty, so the bind list is one Salesforce takes: the person's own id, which no text holds.
-            needles.add('%' + personText + '%');
+            // The first is the person's own id, which no text holds; each of the others is the name, email or mobile, or repeats it.
+            p0 = '%' + personText + '%';
+            p1 = p0;
+            p2 = p0;
+            p3 = p0;
             List<String> words = wordsOf(t.Name);
             if (names && words.size() > 1) {
                 String longest = words[0];
                 for (String w : words) if (w.length() > longest.length()) longest = w;
-                needles.add('%' + likeText(longest) + '%');
+                p1 = '%' + likeText(longest) + '%';
+                searching = true;
             }
-            if (mail.length() > 0) needles.add('%' + likeText(trimmed(t.Email__c)) + '%');
-            if (trimmed(t.Mobile__c).length() > 0) needles.add('%' + likeText(trimmed(t.Mobile__c)) + '%');
-            searching = needles.size() > 1;
+            if (mail.length() > 0) {
+                p2 = '%' + likeText(trimmed(t.Email__c)) + '%';
+                searching = true;
+            }
+            if (trimmed(t.Mobile__c).length() > 0) {
+                p3 = '%' + likeText(trimmed(t.Mobile__c)) + '%';
+                searching = true;
+            }
         }
 
         // ---------- finding what changes ----------
@@ -356,11 +350,10 @@ public with sharing class KvellErase {
             Integer most = MOST_OTHERS + 1;
             Integer mostScanned = MOST_SCANNED + 1;
             Id personId = person.Id;
-            List<String> patterns = needles;
             Set<Id> fromHistory = ownedBefore;
             for (List<Kvell_Absence__c> chunk : [
                 SELECT Id, Teacher__c, Reason__c FROM Kvell_Absence__c
-                WHERE Teacher__r.Center__c = :here AND (Teacher__c = :personId OR Id IN :fromHistory OR Reason__c LIKE :patterns) WITH SYSTEM_MODE LIMIT :most
+                WHERE Teacher__r.Center__c = :here AND (Teacher__c = :personId OR Id IN :fromHistory OR (Reason__c LIKE :p0 OR Reason__c LIKE :p1 OR Reason__c LIKE :p2 OR Reason__c LIKE :p3)) WITH SYSTEM_MODE LIMIT :most
             ]) look('Kvell_Absence__c', chunk, MOST_OTHERS);
             for (List<Kvell_Request__c> chunk : [
                 SELECT Id, Teacher__c, Text__c, From__c, Kind__c FROM Kvell_Request__c WHERE Center__c = :here WITH SYSTEM_MODE LIMIT :mostScanned
@@ -374,29 +367,29 @@ public with sharing class KvellErase {
                     SELECT Id, Subject__c, Body__c FROM Kvell_Message_Template__c WHERE Center__c = :here WITH SYSTEM_MODE LIMIT :mostScanned
                 ]) look('Kvell_Message_Template__c', chunk, MOST_SCANNED);
                 for (List<Kvell_Override__c> chunk : [
-                    SELECT Id, Note__c FROM Kvell_Override__c WHERE Room__r.Center__c = :here AND Note__c LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Note__c FROM Kvell_Override__c WHERE Room__r.Center__c = :here AND (Note__c LIKE :p0 OR Note__c LIKE :p1 OR Note__c LIKE :p2 OR Note__c LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Override__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Program__c> chunk : [
-                    SELECT Id, Name, Place__c FROM Kvell_Program__c WHERE Center__c = :here AND (Name LIKE :patterns OR Place__c LIKE :patterns) WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Name, Place__c FROM Kvell_Program__c WHERE Center__c = :here AND ((Name LIKE :p0 OR Name LIKE :p1 OR Name LIKE :p2 OR Name LIKE :p3) OR (Place__c LIKE :p0 OR Place__c LIKE :p1 OR Place__c LIKE :p2 OR Place__c LIKE :p3)) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Program__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Special_Day__c> chunk : [
-                    SELECT Id, Name FROM Kvell_Special_Day__c WHERE Center__c = :here AND Name LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Name FROM Kvell_Special_Day__c WHERE Center__c = :here AND (Name LIKE :p0 OR Name LIKE :p1 OR Name LIKE :p2 OR Name LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Special_Day__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Room__c> chunk : [
-                    SELECT Id, Name FROM Kvell_Room__c WHERE Center__c = :here AND Name LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Name FROM Kvell_Room__c WHERE Center__c = :here AND (Name LIKE :p0 OR Name LIKE :p1 OR Name LIKE :p2 OR Name LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Room__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Age_Group__c> chunk : [
-                    SELECT Id, Name FROM Kvell_Age_Group__c WHERE Center__c = :here AND Name LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Name FROM Kvell_Age_Group__c WHERE Center__c = :here AND (Name LIKE :p0 OR Name LIKE :p1 OR Name LIKE :p2 OR Name LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Age_Group__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Meeting__c> chunk : [
-                    SELECT Id, Label__c FROM Kvell_Meeting__c WHERE Teacher__r.Center__c = :here AND Label__c LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Label__c FROM Kvell_Meeting__c WHERE Teacher__r.Center__c = :here AND (Label__c LIKE :p0 OR Label__c LIKE :p1 OR Label__c LIKE :p2 OR Label__c LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Meeting__c', chunk, MOST_OTHERS);
                 for (List<Kvell_Daily_Count__c> chunk : [
-                    SELECT Id, Source__c FROM Kvell_Daily_Count__c WHERE Room__r.Center__c = :here AND Source__c LIKE :patterns WITH SYSTEM_MODE LIMIT :most
+                    SELECT Id, Source__c FROM Kvell_Daily_Count__c WHERE Room__r.Center__c = :here AND (Source__c LIKE :p0 OR Source__c LIKE :p1 OR Source__c LIKE :p2 OR Source__c LIKE :p3) WITH SYSTEM_MODE LIMIT :most
                 ]) look('Kvell_Daily_Count__c', chunk, MOST_OTHERS);
                 // The support log names no location: its lines are looked through wherever they name the person (HIST-27).
                 for (List<Kvell_Support_Log__c> chunk : [
-                    SELECT Id, Where__c, Detail__c FROM Kvell_Support_Log__c WHERE Where__c LIKE :patterns OR Where__c = :SUSPICIOUS_WHERE WITH SYSTEM_MODE LIMIT :mostScanned
+                    SELECT Id, Where__c, Detail__c FROM Kvell_Support_Log__c WHERE (Where__c LIKE :p0 OR Where__c LIKE :p1 OR Where__c LIKE :p2 OR Where__c LIKE :p3) OR Where__c = :SUSPICIOUS_WHERE WITH SYSTEM_MODE LIMIT :mostScanned
                 ]) look('Kvell_Support_Log__c', chunk, MOST_SCANNED);
             }
             entriesChanged();
@@ -513,7 +506,7 @@ public with sharing class KvellErase {
         /** An entry as it is to be saved, holding only what changes; null when nothing does. Never its date, maker, area, action or group. */
         private Kvell_Change__c rewritten(Kvell_Change__c e) {
             Kvell_Change__c out = new Kvell_Change__c(Id = e.Id);
-            public Boolean changed = false;
+            Boolean changed = false;
             String label = take.apply(e.Label__c);
             if (!same(label, e.Label__c)) {
                 out.Label__c = KvellText.shorten(label, 255);
@@ -669,7 +662,9 @@ public with sharing class KvellErase {
         /** FILE-22: teachers a Kvell file holds as erased, kept so. */
         public void markErased(Set<Id> teacherIds) {
             List<Kvell_Teacher__c> rows = new List<Kvell_Teacher__c>();
-            for (Id id : teacherIds) rows.add(new Kvell_Teacher__c(Id = id, Erased__c = true));
+            for (Id id : teacherIds) {
+                rows.add(new Kvell_Teacher__c(Id = id, Name = FORMER, Email__c = null, Mobile__c = null, Employee_Number__c = null, Preferred_Channel__c = null, Active__c = false, Erased__c = true));
+            }
             update as system rows;
         }
     }

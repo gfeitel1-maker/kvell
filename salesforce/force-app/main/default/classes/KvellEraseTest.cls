@@ -104,9 +104,9 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
-    // ACCESS-52 ACCESS-53 FILE-22
+    // ACCESS-52 ACCESS-53
     @IsTest
-    static void theWaysInPastTheDoorCheckTheOverseerFirst() {
+    static void eraseCalledDirectlyChecksTheOverseerFirst() {
         User admin = person('Jordan', false);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
@@ -116,12 +116,6 @@ private class KvellEraseTest {
                 Assert.fail('refused');
             } catch (KvellDoor.RefusalException e) {
                 Assert.areEqual('Only a Kvell overseer can erase a person\'s details. Nothing was erased.', e.getMessage());
-            }
-            try {
-                KvellErase.keepErased(center, FILE, new Set<Id>{ t.Id });
-                Assert.fail('refused');
-            } catch (KvellDoor.RefusalException e) {
-                Assert.areEqual('This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.', e.getMessage());
             }
         }
         nothingErased(t.Id);
@@ -191,8 +185,8 @@ private class KvellEraseTest {
         Assert.areEqual('erase', only.get('op'));
         Assert.areEqual('Former teacher', only.get('name'));
         Assert.areEqual(String.valueOf(t.Id), only.get('id'));
-        // DATA-67: the number stays used.
-        Assert.areEqual(41, [SELECT Last__c FROM Kvell_Id_Series__c].Last__c.intValue());
+        // DATA-67: the center's last number is left as it was; a typed number is not raised to.
+        Assert.areEqual(3, [SELECT Last__c FROM Kvell_Id_Series__c].Last__c.intValue());
         Kvell_Teacher__c gone = [SELECT Name, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c, Erased__c FROM Kvell_Teacher__c WHERE Id = :t.Id];
         Assert.areEqual('Former teacher', gone.Name);
         Assert.areEqual(null, gone.Email__c);
@@ -228,11 +222,11 @@ private class KvellEraseTest {
         Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Support_Log__c]);
     }
 
-    // FILE-22 DATA-67 ACCESS-52
+    // FILE-22 DATA-67
     @IsTest
-    static void aFileHoldingAnErasedPersonOpensOnlyForAnOverseerWhoKeepsThemErased() {
-        User overseer = person('Dana', true);
+    static void aFileHoldingAnErasedPersonOpensForAnyAdminAndKeepsThemErased() {
         User admin = person('Jordan', false);
+        Map<String, Object> answer;
         List<Map<String, Object>> teachers = new List<Map<String, Object>>{
             new Map<String, Object>{ 'ref' => 'teachers-1', 'name' => 'Former teacher', 'fields' => new Map<String, Object>{ 'Name' => 'Former teacher', 'Role__c' => 'Lead', 'Active__c' => false, 'Erased__c' => true } },
             new Map<String, Object>{ 'ref' => 'teachers-2', 'name' => 'Cara Float', 'fields' => new Map<String, Object>{ 'Name' => 'Cara Float', 'Role__c' => 'Float', 'Active__c' => true, 'Erased__c' => false } }
@@ -240,13 +234,6 @@ private class KvellEraseTest {
         Test.startTest();
         System.runAs(admin) {
             Map<String, Object> begun = opened(null, 'New Example');
-            Map<String, Object> refused = filled(((Map<String, Object>) begun.get('ids')).get('center'), teachers);
-            Assert.areEqual('This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.', refused.get('message'));
-        }
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c]);
-        Map<String, Object> answer;
-        System.runAs(overseer) {
-            Map<String, Object> begun = opened(null, 'Second Example');
             answer = filled(((Map<String, Object>) begun.get('ids')).get('center'), teachers);
         }
         Test.stopTest();

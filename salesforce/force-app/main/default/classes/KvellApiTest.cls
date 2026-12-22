@@ -176,7 +176,7 @@ private class KvellApiTest {
         Assert.areEqual('"9:3" isn\'t a time. Use hours and minutes, like 09:30.', refused.get('message'));
     }
 
-    // API-9
+    // API-9 API-501
     @IsTest
     static void onlyTheChangesTheConnectorOffersAreTaken() {
         User dana = admin('Dana');
@@ -198,6 +198,9 @@ private class KvellApiTest {
             }) }).get('message'));
             Assert.areEqual('Please use Undo in Kvell itself.',
                 post(new Map<String, Object>{ 'action' => 'change', 'change' => new Map<String, Object>{ 'undo' => messageId } }).get('message'));
+            // API-501: erasing a person's details is for Kvell's screen alone, with or without steps beside it.
+            Assert.areEqual('Please erase a person\'s details in Kvell itself. Nothing was erased.',
+                post(new Map<String, Object>{ 'action' => 'change', 'change' => new Map<String, Object>{ 'erase' => centerId, 'name' => 'Ana Example', 'seen' => '2026-12-07T14:00:00.000Z' } }).get('message'));
             Assert.areEqual('Kvell couldn\'t read that change, so nothing was done.', post(new Map<String, Object>{ 'action' => 'change', 'change' => 'x' }).get('message'));
             Assert.areEqual('Kvell couldn\'t read that change, so nothing was done.', post(new Map<String, Object>{ 'action' => 'change', 'change' => change(new List<Object>{ 'x' }) }).get('message'));
             Assert.areEqual('Kvell\'s connector can\'t do "delete".', post(new Map<String, Object>{ 'action' => 'delete' }).get('message'));

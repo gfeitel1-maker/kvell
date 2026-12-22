@@ -1322,15 +1322,12 @@ public with sharing class KvellDoor {
         Schema.SObjectType kind = Schema.getGlobalDescribe().get(o);
         Boolean owns = KvellLocations.ownsField(o);
         Boolean teachers = o == 'Kvell_Teacher__c';
-        // FILE-22: a file that holds a person erased is opened only by an overseer, who keeps them erased with no number.
+        // FILE-22: a file's erased people come in erased, with no details and no number, for anyone who may open a file.
         List<Boolean> erased = new List<Boolean>();
         for (Object raw : given) {
             Object fieldsGiven = ((Map<String, Object>) raw).get('fields');
             Object mark = teachers && fieldsGiven instanceof Map<String, Object> ? ((Map<String, Object>) fieldsGiven).get('Erased__c') : null;
             erased.add(mark instanceof Boolean && (Boolean) mark);
-        }
-        if (erased.contains(true) && !KvellAccess.isOverseer()) {
-            throw new RefusalException('This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.');
         }
         List<SObject> rows = new List<SObject>();
         List<String> numbers = teachers ? fillNumbers(given, erased) : null; // FILE-21
