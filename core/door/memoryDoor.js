@@ -256,60 +256,225 @@ export const ERASE_GROUP = 'erase';
 const NOTHING_ERASED = 'Nothing was erased.';
 /** Taken out of the person's own record (the one the person is, DATA-67). */
 const PERSON_FIELDS = ['Name', 'Email__c', 'Mobile__c', NUMBER, 'Preferred_Channel__c'];
-/** HIST-26: what the person's own records hold of them, taken out whole. */
+/** HIST-26: what the person's own records hold of them, taken out whole, by field name (never by searching text). */
 const OWNED_TEXT = {
     Kvell_Absence__c: ['Reason__c'],
     Kvell_Request__c: ['Text__c', 'From__c'],
     Kvell_Message__c: ['Subject__c', 'Body__c', 'Kvell_Text__c', 'Before__c', 'Result__c']
 };
-/** HIST-30: where else a person's name may be written, in text anyone typed or a message was made of. */
+/**
+ * HIST-30: the only fields, record by record, where a person's name, address or mobile is looked for in what anyone
+ * typed or a message was made of: never an id, a date, a choice, a number or another teacher's own record.
+ */
 const NAMED_IN = {
     Kvell_Message__c: ['Subject__c', 'Body__c', 'Kvell_Text__c', 'Before__c', 'Result__c'],
-    Kvell_Message_Template__c: ['Subject__c', 'Body__c'],
+    Kvell_Message_Template__c: ['Name', 'Subject__c', 'Body__c'],
     Kvell_Override__c: ['Note__c'],
     Kvell_Program__c: ['Name', 'Place__c'],
-    Kvell_Special_Day__c: ['Name'],
+    Kvell_Special_Day__c: ['Name', 'From_Calendar__c'],
     Kvell_Room__c: ['Name'],
     Kvell_Age_Group__c: ['Name'],
     Kvell_Meeting__c: ['Label__c'],
     Kvell_Absence__c: ['Reason__c'],
     Kvell_Request__c: ['Text__c', 'From__c', 'Kind__c'],
-    Kvell_Daily_Count__c: ['Source__c']
+    Kvell_Daily_Count__c: ['Source__c'],
+    Kvell_Calendar_Event__c: ['Name'],
+    Kvell_Center__c: ['Center_Contact__c']
 };
-const WORD_CHAR = '[\\p{L}\\p{N}]';
+/** HIST-32: what an address or a mobile taken out of text is written as. */
+export const REMOVED = '(removed)';
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A person's name as it is compared: spaces squeezed, letter case ignored. */
 export const sameName = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+/** HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019). */
+const APOSTROPHES = "'\u2018\u2019";
+/** The character (a whole code point) at `i` in `s`, or undefined past its end. */
+const pointAt = (s, i) => (i >= 0 && i < s.length ? String.fromCodePoint(s.codePointAt(i)) : undefined);
+/** The character (a whole code point) ending just before `i` in `s`, or undefined at its start. */
+function pointBefore(s, i) {
+    if (i <= 0) return undefined;
+    const low = s.charCodeAt(i - 1);
+    const high = i >= 2 ? s.charCodeAt(i - 2) : 0;
+    return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? s.slice(i - 2, i) : s[i - 1];
+}
+/** HIST-30: a letter, a digit or a mark joined to a letter: what makes a word longer. */
+const wordy = (ch) => ch !== undefined && /[\p{L}\p{N}\p{M}]/u.test(ch);
+const apostrophe = (ch) => ch !== undefined && APOSTROPHES.includes(ch);
+/** HIST-30: the words of a name, split at any spaces (the same spaces every keeper trims, SPACE). */
+const nameWords = (name) => numberText(name).split(new RegExp(`${SPACE}+`)).filter(Boolean);
+/** HIST-30: a name as a pattern: its words with any spaces between them, any kind of apostrophe, letter case ignored. */
+const namePattern = (name) => new RegExp(nameWords(name).map((w) => escaped(w).replace(/['\u2018\u2019]/g, "['\\u2018\\u2019]")).join(`${SPACE}+`), 'giu');
 /**
- * HIST-30: `text` with the person's full name (whole, never inside a longer word, ignoring letter case) written
- * "Former teacher", and their email address and mobile, where written whole, "(removed)". `names` false leaves the
- * name (another teacher has it, or it is one word). The same in every keeper.
+ * HIST-30: whether a name found at text[start, end) stands whole: no letter, digit or hyphen touches either end, nor an
+ * apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other names); "'s" or a bare apostrophe
+ * after it is its possessive ("Kim Sample's", "Kim Sample'"), and quotes about it ('Kim Sample') don't join.
  */
-export function takeOut(text, { name, email, mobile, names = true }) {
+function standsWhole(text, start, end) {
+    const before = pointBefore(text, start);
+    if (wordy(before) || before === '-') return false;
+    if (apostrophe(before) && wordy(pointBefore(text, start - 1))) return false;
+    const after = pointAt(text, end);
+    if (wordy(after) || after === '-') return false;
+    if (!apostrophe(after) || !wordy(pointAt(text, end + 1))) return true;
+    const possessive = /^[sS]$/.test(pointAt(text, end + 1)) && !wordy(pointAt(text, end + 2)) && pointAt(text, end + 2) !== '-';
+    return possessive;
+}
+/** HIST-30: where `name` stands whole in `text`, as [start, end) pairs, first to last. */
+export function wholeNameAt(text, name) {
+    const found = [];
+    if (typeof text !== 'string' || !nameWords(name).length) return found;
+    const pattern = namePattern(name);
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+        if (standsWhole(text, m.index, m.index + m[0].length)) found.push([m.index, m.index + m[0].length]);
+        else pattern.lastIndex = m.index + 1; // a whole one may start inside one that wasn't
+    }
+    return found;
+}
+/** HIST-30: two names are the same name: the one is the other whole, by the same matching. */
+export function namesEqual(a, b) {
+    const whole = numberText(b);
+    return wholeNameAt(whole, a).some(([start, end]) => start === 0 && end === whole.length);
+}
+/** HIST-30: a longer name that holds `name` whole ("Kim Sample Jones" holds "Kim Sample"; "Mary-Kim Sample" doesn't). */
+const holds = (longer, name) => !namesEqual(name, longer) && wholeNameAt(numberText(longer), name).length > 0;
+/** HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's, program's or age group's. */
+const nameUsable = (name, others) => nameWords(name).length > 1 && !others.some((o) => namesEqual(name, o));
+/** HIST-32: an address character, which joined to an address makes it part of a longer one. */
+const addressy = (ch) => ch !== undefined && /[\p{L}\p{N}._%+@-]/u.test(ch);
+/**
+ * HIST-32: where `address` is written whole in `text`, letter case ignored: no address character touches either end
+ * (a full stop after it ends a sentence unless a letter or digit follows it: "kim@example.com.au" is another address).
+ */
+export function addressAt(text, address) {
+    const found = [];
+    const a = numberText(address);
+    if (typeof text !== 'string' || !a) return found;
+    const pattern = new RegExp(escaped(a), 'giu');
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+        const end = m.index + m[0].length;
+        const after = pointAt(text, end);
+        const joined = addressy(pointBefore(text, m.index)) || (after === '.' ? wordy(pointAt(text, end + 1)) : addressy(after));
+        if (!joined) found.push([m.index, end]);
+        else pattern.lastIndex = m.index + 1;
+    }
+    return found;
+}
+/** HIST-32: a mobile is looked for only with 7 digits or more, so a short or odd one ("12", "-") never touches dates, times or names. */
+export const mobileUsable = (mobile) => (numberText(mobile).match(/\p{Nd}/gu) ?? []).length >= 7;
+/** HIST-32: where `mobile` is written in `text`, exactly as typed, with no digit touching either end. */
+export function mobileAt(text, mobile) {
+    const found = [];
+    const m = numberText(mobile);
+    if (typeof text !== 'string' || !m) return found;
+    const digit = (ch) => ch !== undefined && /\p{Nd}/u.test(ch);
+    for (let at = text.indexOf(m); at >= 0; at = text.indexOf(m, at + 1)) {
+        if (!digit(pointBefore(text, at)) && !digit(pointAt(text, at + m.length))) found.push([at, at + m.length]);
+    }
+    return found;
+}
+/**
+ * HIST-26, HIST-32: the whole address a request came from: the one inside <...> when the sender has one, else the whole
+ * sender, spaces at either end left out, in small letters ('' for none).
+ */
+export function senderAddress(from) {
+    const text = numberText(from);
+    const inside = /<([^<>]*)>/.exec(text);
+    return numberText(inside ? inside[1] : text).toLowerCase();
+}
+/**
+ * HIST-30, HIST-32: `text` with what `look` says is the person's written over, left to right, never inside another's:
+ * each of their names (`names`, each { name, shields }) where it stands whole and not within one of its shields (a longer
+ * name holding it, written whole there) as "Former teacher"; each address (`addresses`) and mobile (`mobiles`) where
+ * written whole as "(removed)". Text anyone typed only; the same in every keeper.
+ */
+export function takeOut(text, { names = [], addresses = [], mobiles = [] }) {
     if (typeof text !== 'string' || !text) return text;
-    let out = text;
-    const mail = String(email ?? '').trim();
-    if (mail) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+@-])${escaped(mail)}(?![\\p{L}\\p{N}_%+@-])`, 'giu'), '(removed)');
-    const phone = String(mobile ?? '').trim();
-    if (phone) out = out.replace(new RegExp(`(?<!\\d)${escaped(phone)}(?!\\d)`, 'giu'), '(removed)');
-    const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
-    if (names && words.length > 1) out = out.replace(new RegExp(`(?<!${WORD_CHAR})${words.map(escaped).join('\\s+')}(?!${WORD_CHAR})`, 'giu'), FORMER);
-    return out;
+    const found = [];
+    for (const { name, shields } of names) {
+        const guarded = shields.flatMap((s) => wholeNameAt(text, s));
+        for (const [start, end] of wholeNameAt(text, name)) if (!guarded.some(([s, e]) => start < e && end > s)) found.push([start, end, FORMER]);
+    }
+    for (const a of addresses) for (const [start, end] of addressAt(text, a)) found.push([start, end, REMOVED]);
+    for (const m of mobiles) for (const [start, end] of mobileAt(text, m)) found.push([start, end, REMOVED]);
+    found.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+    let out = '';
+    let at = 0;
+    for (const [start, end, put] of found) {
+        if (start < at) continue; // within one already written over
+        out += text.slice(at, start) + put;
+        at = end;
+    }
+    return out + text.slice(at);
 }
-/** `value` with `take` applied to every string in it, at any depth (keys are never text anyone typed). */
-function throughout(value, take) {
-    if (typeof value === 'string') return take(value);
-    if (Array.isArray(value)) return value.map((x) => throughout(x, take));
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, throughout(x, take)]));
-    return value;
+/** HIST-28: the ids an entry's record names: its own, and every lookup in its values before and after. */
+function idsNamed(r) {
+    const ids = new Set([r.id]);
+    for (const values of [r.before, r.after]) {
+        for (const [field, v] of Object.entries(values && typeof values === 'object' ? values : {})) if (NAMES_ONE.has(field) && typeof v === 'string') ids.add(v);
+    }
+    return ids;
 }
-/** Every string in `value`, for finding a record id in an entry. */
-function stringsIn(value, into = new Set()) {
-    if (typeof value === 'string') into.add(value);
-    else if (Array.isArray(value)) value.forEach((x) => stringsIn(x, into));
-    else if (value && typeof value === 'object') Object.values(value).forEach((x) => stringsIn(x, into));
-    return into;
+/** HIST-30, HIST-32: every value a teacher's record held of `field`: `now`, then each before and after in `entries` (that location's history), trimmed, none blank. */
+function heldBy(teacherId, field, now, entries) {
+    const values = [now];
+    for (const e of entries) for (const r of e.records) if (r.o === 'Kvell_Teacher__c' && r.id === teacherId) values.push(r.before?.[field], r.after?.[field]);
+    return [...new Set(values.filter((v) => typeof v === 'string' || typeof v === 'number').map(numberText).filter(Boolean))];
 }
+/** HIST-30: why a person's name isn't looked for, in the answer's words, or '' when it is. */
+function nameLeftBecause(name, { otherNow, otherBefore, places }) {
+    if (nameWords(name).length < 2) return "Kvell can't tell a name of one word from other people's";
+    if (otherNow.some((o) => namesEqual(name, o))) return 'another teacher here has the same name';
+    if (otherBefore.some((o) => namesEqual(name, o))) return 'another teacher here had the same name';
+    if (places.some((p) => namesEqual(name, p))) return 'a room, program or age group here has the same name';
+    return '';
+}
+/**
+ * HIST-30, HIST-32: what an erasure looks for in other text (takeOut's `look`), from the person's record, its history and
+ * the location's other teachers (now and before, `others`), rooms, programs and age groups (`places`): each of their full
+ * names used (nameUsable) with the longer names that hold it as its shields; their addresses and mobiles (mobileUsable)
+ * that no other teacher here has or had. `left` is why their name now isn't used ('' when it is).
+ */
+export function lookFor(person, { others, places, entries }) {
+    const otherNow = others.map((o) => numberText(o.Name)).filter(Boolean);
+    const otherBefore = others.flatMap((o) => heldBy(o.Id, 'Name', null, entries));
+    const theirs = [...otherNow, ...otherBefore, ...places];
+    const names = heldBy(person.Id, 'Name', person.Name, entries).filter((n) => nameUsable(n, theirs)).map((name) => ({ name, shields: theirs.filter((s) => holds(s, name)) }));
+    const otherAddresses = new Set(others.flatMap((o) => heldBy(o.Id, 'Email__c', o.Email__c, entries)).map((a) => a.toLowerCase()));
+    const addresses = heldBy(person.Id, 'Email__c', person.Email__c, entries).filter((a) => !otherAddresses.has(a.toLowerCase()));
+    const otherMobiles = new Set(others.flatMap((o) => heldBy(o.Id, 'Mobile__c', o.Mobile__c, entries)));
+    const mobiles = heldBy(person.Id, 'Mobile__c', person.Mobile__c, entries).filter((m) => mobileUsable(m) && !otherMobiles.has(m));
+    return { names, addresses, mobiles, left: nameLeftBecause(numberText(person.Name), { otherNow, otherBefore, places }) };
+}
+/** HIST-26: a request linked to nobody is the person's when its sender's whole address is one of theirs (`addresses`, as lookFor gives them). */
+const sentByThem = (values, addresses) => Boolean(values) && !values.Teacher__c && addresses.some((a) => a.toLowerCase() === senderAddress(values.From__c));
+/**
+ * HIST-26, HIST-27: the teacher a removed record belonged to last, as its history says (the last Teacher__c any of its
+ * values gave it), and whether it was then a request linked to nobody that the person sent; undefined if it never said.
+ */
+function lastHeld(o, recordId, entries, addresses) {
+    let last;
+    for (const e of entries) {
+        for (const r of e.records) {
+            if (r.o !== o || r.id !== recordId) continue;
+            const values = r.after && 'Teacher__c' in r.after ? r.after : r.before && 'Teacher__c' in r.before ? r.before : null;
+            if (values) last = { teacher: values.Teacher__c ?? null, theirs: o === 'Kvell_Request__c' && sentByThem({ ...r.before, ...r.after }, addresses) };
+        }
+    }
+    return last;
+}
+/** `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of them; the same object when none changes. */
+function rewrite(values, fields, put) {
+    if (!values || typeof values !== 'object') return values;
+    let next = values;
+    for (const f of fields) {
+        if (!(f in values)) continue;
+        const v = put(values[f]);
+        if (v !== values[f]) next = { ...next, [f]: v };
+    }
+    return next;
+}
+/** HIST-26: a message not yet sent (neither Sent nor Discarded) is set aside, so nothing of an erased person waits in "To send". */
+const unsent = (m) => m.Status__c !== 'Sent' && m.Status__c !== 'Discarded';
 const NOT_FOR_ERASED = "That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.";
 const NOT_UNDONE_ERASED = "That change belongs to a person whose details were erased, so it can't be undone. Nothing was undone.";
 const NOT_UNDONE_ERASING = "Erasing a person's details can't be undone. Nothing was undone.";
@@ -1190,46 +1355,47 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (typeof change.name !== 'string' || !sameName(change.name, t.Name)) throw refused(`The name typed doesn't match. ${NOTHING_ERASED}`);
 
         // Everything is worked out first; nothing is written until all of it is.
-        const replace = !records.teachers.some((o) => o.Id !== id && o.Center__c === t.Center__c && sameName(o.Name, t.Name)) && t.Name.trim().split(/\s+/).length > 1;
-        const take = (text) => takeOut(text, { name: t.Name, email: t.Email__c, mobile: t.Mobile__c, names: replace });
-        const mail = String(t.Email__c ?? '').trim().toLowerCase();
-        const mine = (list, o) => {
-            const ids = new Set(records[list].filter((r) => r.Teacher__c === id || (o === 'Kvell_Request__c' && mail && String(r.From__c ?? '').toLowerCase().includes(mail))).map((r) => r.Id));
-            for (const e of history) {
-                if (e.location !== here) continue;
-                for (const r of e.records) if (r.o === o && (r.before?.Teacher__c === id || r.after?.Teacher__c === id)) ids.add(r.id);
+        const atHere = (list, r) => records.centers.length < 2 || locationOf(list, r) === here;
+        const entriesHere = history.filter((e) => e.location === here);
+        const others = records.teachers.filter((o) => o.Id !== id && atHere('teachers', o));
+        const places = ['rooms', 'programs', 'ageGroups'].flatMap((list) => records[list].filter((r) => atHere(list, r)).map((r) => numberText(r.Name))).filter(Boolean);
+        const look = lookFor(t, { others, places, entries: entriesHere });
+        const take = (text) => (typeof text === 'string' ? takeOut(text, look) : text);
+        const none = () => null;
+        // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
+        const isTheirs = (o, r) => r.Teacher__c === id || (o === 'Kvell_Request__c' && sentByThem(r, look.addresses));
+        const theirsGone = new Map();
+        const ownedInHistory = (o, recordId) => {
+            if (!OWNED_TEXT[o]) return false;
+            const live = find(o, recordId);
+            if (live) return isTheirs(o, live);
+            if (!theirsGone.has(`${o} ${recordId}`)) {
+                const last = lastHeld(o, recordId, entriesHere, look.addresses);
+                theirsGone.set(`${o} ${recordId}`, Boolean(last) && (last.teacher === id || last.theirs));
             }
-            return ids;
+            return theirsGone.get(`${o} ${recordId}`);
         };
-        const owned = Object.fromEntries(Object.keys(OWNED_TEXT).map((o) => [o, mine(LISTS[o], o)]));
         const cleaned = {};
-        for (const [list, rows] of Object.entries(records)) {
-            const o = Object.keys(LISTS).find((k) => LISTS[k] === list);
-            const wiped = OWNED_TEXT[o] ?? [];
-            const texts = NAMED_IN[o] ?? [];
+        for (const [o, list] of Object.entries(LISTS)) {
             if (o === 'Kvell_Teacher__c') continue;
-            if (list !== 'centers' && records.centers.length > 1 && !rows.some((r) => locationOf(list, r) === here)) continue;
-            cleaned[list] = rows.map((r) => {
-                if (records.centers.length > 1 && locationOf(list, r) !== here) return r;
-                let next = r;
-                const set = (field, value) => {
-                    if ((next[field] ?? null) !== value && !(next[field] === undefined && value === null)) next = { ...next, [field]: value };
-                };
-                if (owned[o]?.has(r.Id)) for (const f of wiped) if (f in r) set(f, null);
-                for (const f of texts) if (typeof next[f] === 'string') set(f, take(next[f]));
-                return next;
+            cleaned[list] = records[list].map((r) => {
+                if (!atHere(list, r)) return r;
+                const mine = OWNED_TEXT[o] && isTheirs(o, r);
+                let next = mine ? rewrite(r, OWNED_TEXT[o], none) : r;
+                if (mine && o === 'Kvell_Message__c' && unsent(next)) next = { ...next, Status__c: 'Discarded' };
+                return rewrite(next, NAMED_IN[o] ?? [], take);
             });
         }
         const person = { ...t, ...Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), Name: FORMER, [ERASED]: true }; // Active and the day they left are kept: past weeks and ratios still count them (HIST-26)
         const entries = history.map((e) => {
             if (e.location !== here) return e;
             const records2 = e.records.map((r) => {
-                const hit = (r.o === 'Kvell_Teacher__c' && r.id === id);
-                const wipe = hit ? PERSON_FIELDS : owned[r.o]?.has(r.id) ? OWNED_TEXT[r.o] : [];
-                const empty = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wipe.includes(k) ? null : x])) : v);
-                const next = { ...r, before: empty(r.before), after: empty(r.after) };
-                if (hit) next.name = FORMER;
-                return throughout(next, take);
+                // HIST-27: by field name: the person's own record and their records' own text; then the listed text of every other record.
+                const self = r.o === 'Kvell_Teacher__c' && r.id === id;
+                const wipe = self ? PERSON_FIELDS : ownedInHistory(r.o, r.id) ? OWNED_TEXT[r.o] : [];
+                const texts = NAMED_IN[r.o] ?? [];
+                const values = (v) => rewrite(rewrite(v, wipe, none), texts, take);
+                return { ...r, name: self ? FORMER : take(r.name), before: values(r.before), after: values(r.after) };
             });
             const next = { ...e, label: take(e.label), from: take(e.from), records: records2 };
             return JSON.stringify(next) === JSON.stringify(e) ? e : next;
@@ -1259,7 +1425,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         });
         keepLast();
         const entryId = log(ERASE_LABEL, 'Teachers', 'Removed', ERASE_GROUP, [entry('Kvell_Teacher__c', id, 'erase', FORMER, null, null)], null);
-        const said = replace ? ERASE_LABEL + '.' : `${ERASE_LABEL}. Their name was left in messages, notes and history lines: ${t.Name.trim().includes(' ') ? 'another teacher here has the same name' : "Kvell can't tell a name of one word from other people's"}.`;
+        const said = look.left ? `${ERASE_LABEL}. Their name was left in messages, notes and history lines: ${look.left}.` : `${ERASE_LABEL}.`;
         return { ok: true, entryId, ids: {}, said };
     }
 
@@ -1276,7 +1442,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.group === ERASE_GROUP) throw refused(NOT_UNDONE_ERASING); // HIST-28
         {
             const gone = erasedIds();
-            if (gone.size && done.records.some((r) => [...stringsIn(r)].some((v) => gone.has(v)) || records[LISTS[r.o] ?? 'teachers'].some((x) => x.Id === r.id && ofErased(x, gone)))) throw refused(NOT_UNDONE_ERASED);
+            if (gone.size && done.records.some((r) => [...idsNamed(r)].some((v) => gone.has(v)) || records[LISTS[r.o] ?? 'teachers'].some((x) => x.Id === r.id && ofErased(x, gone)))) throw refused(NOT_UNDONE_ERASED);
         }
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
         const added = (o) => done.records.some((r) => r.o === o && r.op === 'create');

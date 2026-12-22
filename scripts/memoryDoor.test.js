@@ -84,7 +84,7 @@ function play(c) {
     return { door, answer, history, refs };
 }
 
-describe('ACCESS-52 HIST-25 HIST-26 HIST-27 HIST-28 HIST-29 HIST-30 DATA-67 DATA-64 DATA-65 DATA-66 FILE-21 ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
+describe('ACCESS-52 HIST-25 HIST-26 HIST-27 HIST-28 HIST-29 HIST-30 HIST-32 HIST-33 DATA-67 DATA-64 DATA-65 DATA-66 FILE-21 ACT-7 ACT-68 ACT-75 ACT-76 ACT-77 ACT-78 ACT-79 ACT-81 ACT-82 R38 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (KvellDoorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
         const { door, answer, history, refs } = play(c);
         const want = wanted(c);

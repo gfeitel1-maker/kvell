@@ -170,9 +170,14 @@ Each matches Salesforce now, with shared cases where the format can say it:
 One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }`, every keeper answers alike
 (cases "HIST-25 ..." to "HIST-30 ..." and the two "DATA-67" number cases, which also use `absent`: text no record, history
 entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an overseer).
-The refusal words (all ending "Nothing was erased."), the replacement of the name in other text (`takeOut`: whole
-words only, never when another teacher of the center has the same full name) and the "Former teacher" name are the
-same in `memoryDoor.js`, `core/engine/door/src/erase.rs` and `KvellErase.cls`. A Kvell file may carry `Erased__c`
+The refusal words (all ending "Nothing was erased."), what is taken out and where, and the "Former teacher" name are the
+same in `memoryDoor.js`, `core/engine/door/src/erase.rs` and `KvellErase.cls`: the person's own records by field name and
+by the teacher each names now (HIST-26); other text only in the fields listed per record (HIST-30), the history's values
+read as values, never as stored text, and another teacher's own fields never (HIST-27); names whole, with the longer
+names of others shielded and a name the same as another's not looked for (`takeOut`, `lookFor`, HIST-30); addresses whole
+and mobiles of 7 digits or more, never one another teacher has or had (HIST-32); any quick look only ever too wide
+(HIST-33). `core/door/compare/eraseFuzz.mjs` holds memoryDoor (and, with `KVELL_FUZZ_RUST=1`, the keeper in Rust) to
+this over seeded made-up centers. A Kvell file may carry `Erased__c`
 (FILE-22); a plain change never sets it (DATA-67); the connector (`KvellApi`) refuses erasing (API-501).
 
 - Differences meant to be there: Salesforce refuses an erasure whose history, other text or rows would not fit
