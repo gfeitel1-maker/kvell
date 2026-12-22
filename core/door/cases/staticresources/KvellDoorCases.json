@@ -1243,15 +1243,27 @@
             "fields": {"messages": {"$only": {"Status__c": "Draft"}}}
         },
         {
-            "name": "DATA-67 an erased person's ID number is never made again, and a teacher made after is numbered past it",
+            "name": "DATA-67 a number Kvell made is never made again: a teacher made after an erasure is numbered past the center's last, whatever number the erased person typed",
             "overseers": ["u1"],
             "startLast": 3,
-            "last": 10,
-            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy", "Employee_Number__c": "9"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "last": 4,
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy", "Employee_Number__c": "88231"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
             "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
             "change": {"label": "Added a teacher", "steps": [{"op": "create", "o": "Kvell_Teacher__c", "ref": "n0", "name": "New Person", "fields": {"Name": "New Person", "Role__c": "Lead", "Active__c": true}}]},
             "answer": {"ok": true},
-            "fields": {"teachers": {"$made.n0": {"Employee_Number__c": "10"}, "t1": {"Employee_Number__c": null, "Erased__c": true}}}
+            "absent": ["88231"],
+            "fields": {"teachers": {"$made.n0": {"Employee_Number__c": "4"}, "t1": {"Employee_Number__c": null, "Erased__c": true}}}
+        },
+        {
+            "name": "DATA-67 a number the center typed may be used again once the person is erased",
+            "overseers": ["u1"],
+            "startLast": 3,
+            "last": 3,
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy", "Employee_Number__c": "88231"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Added a teacher", "steps": [{"op": "create", "o": "Kvell_Teacher__c", "ref": "n0", "name": "New Person", "fields": {"Name": "New Person", "Role__c": "Lead", "Active__c": true, "Employee_Number__c": "88231"}}]},
+            "answer": {"ok": true},
+            "fields": {"teachers": {"$made.n0": {"Employee_Number__c": "88231"}}}
         },
         {
             "name": "HIST-30 another teacher with the same name keeps their name in other text, and the answer says so",

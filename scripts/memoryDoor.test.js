@@ -280,7 +280,7 @@ describe('HIST-3 HIST-6 MSG-12 ACT-75 ACT-78 ACT-79 the in-memory door, beyond t
     });
 });
 
-describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesforce does', () => {
+describe('FILE-5 FILE-22 DATA-67 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesforce does', () => {
     test('FILE-5 every record a file brings in gets an Id of its own, whatever its fields say, as Salesforce gives it', () => {
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
         const opened = door.apply({ seen: door.now(), label: 'Opened a Kvell file', group: 'file:f1', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Test Center' } }] });
@@ -299,6 +299,23 @@ describe('FILE-5 ACCESS-43 HIST-1 the in-memory door makes and undoes as Salesfo
         expect(new Set(made.map((r) => r.Id)).size).toBe(2);
         expect(made.map((r) => r.Id)).not.toContain('dup');
         expect(filled.ids).toEqual({ x1: made[0].Id, x2: made[1].Id });
+    });
+
+    test('FILE-22 DATA-67 an erased person comes in with a file for any admin, erased and with no number; a plain add can\'t say so', () => {
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users, overseers: [] });
+        expect(door.apply({ seen: door.now(), label: 'Opened a Kvell file', group: 'file:f2', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: 'Cedar Test Center' } }] })).toMatchObject({ ok: true });
+        const cedar = door.records.centers.find((c) => c.Name === 'Cedar Test Center').Id;
+        const filled = door.apply({ seen: door.now(), label: 'Opened a Kvell file', group: 'file:f2', location: cedar, steps: [{ op: 'fill', o: 'Kvell_Teacher__c', records: [
+            { ref: 'x1', name: 'Former teacher', fields: { Name: 'Former teacher', Role__c: 'Lead', Active__c: false, Erased__c: true } },
+            { ref: 'x2', name: 'Former teacher', fields: { Name: 'Former teacher', Role__c: 'Lead', Active__c: false, Erased__c: true } },
+            { ref: 'x3', name: 'Ben Test', fields: { Name: 'Ben Test', Role__c: 'Lead', Active__c: true, Erased__c: true } }
+        ] }] });
+        expect(filled.message).toBeUndefined();
+        expect(filled).toMatchObject({ ok: true });
+        const made = door.records.teachers.filter((t) => t.Center__c === cedar);
+        expect(made.map((t) => [t.Name, t.Erased__c, t.Employee_Number__c])).toEqual([['Former teacher', true, null], ['Former teacher', true, null], ['Ben Test', true, null]]);
+        expect(new Set(made.map((t) => t.Id)).size).toBe(3);
+        expect(door.apply({ seen: door.now(), label: 'Added a teacher', location: 'c1', steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Pat Test', Role__c: 'Lead', Erased__c: true } }] })).toMatchObject({ ok: false, kind: 'refused' });
     });
 
     test('CLOUD-3 every call says which admin it is from, and the door keeps nothing of it for the next call', async () => {

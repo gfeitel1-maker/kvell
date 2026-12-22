@@ -943,8 +943,6 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         // kept are held first, then the rest (none given, or held) are given the next numbers, in the file's order.
         let numbers = [];
         const erasedGiven = o === 'Kvell_Teacher__c' ? given.map(({ fields }) => fields?.[ERASED] === true) : [];
-        // FILE-22: a file that holds a person erased is opened only by an overseer, who decides on it.
-        if (erasedGiven.includes(true) && !overseers.includes(actor)) throw refused(`This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.`);
         if (o === 'Kvell_Teacher__c') {
             const kept = new Set();
             numbers = given.map(({ fields }, i) => {
@@ -1257,9 +1255,6 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             history[i] = e;
             rewritten.add(e.id);
         });
-        // DATA-67: the number stays used: the center's last is never behind it, so it is never made again.
-        const was = numberText(t[NUMBER]);
-        if (/^\d{1,15}$/.test(was)) madeLast = Math.max(madeLast, Math.min(Number(was), LAST_MAX));
         keepLast();
         const entryId = log(ERASE_LABEL, 'Teachers', 'Removed', ERASE_GROUP, [entry('Kvell_Teacher__c', id, 'erase', FORMER, null, null)], null);
         const said = replace ? ERASE_LABEL + '.' : `${ERASE_LABEL}. Their name was left in messages, notes and history lines: ${t.Name.trim().includes(' ') ? 'another teacher here has the same name' : "Kvell can't tell a name of one word from other people's"}.`;
