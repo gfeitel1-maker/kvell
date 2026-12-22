@@ -184,14 +184,14 @@ describe('breaks on a day that closes early (D198, D201)', () => {
             await openForm(el);
             const dialog = $(el, '.early-form');
             expect([dialog.getAttribute('role'), dialog.getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
-            const title = $(el, '.popup-title');
+            const title = $(el, '.kv-panel-title');
             expect([dialog.getAttribute('aria-labelledby'), title.textContent]).toEqual([title.id, 'Breaks on Tue, Dec 8, for this day only']);
             expect($(el, '[data-action="early-close"]').getAttribute('aria-label')).toBe('Close Change breaks for this day');
             expect(button.getAttribute('aria-expanded')).toBe('true');
             type(field(el, '12:30-13:00', 'start'), '11:00');
             $(el, `[data-action="${close}"]`).click();
             await flush();
-            expect([$(el, '.early-form'), $(el, '.scrim'), el.shadowRoot.activeElement]).toEqual([null, null, button]);
+            expect([$(el, '.early-form'), $(el, '.kv-scrim'), el.shadowRoot.activeElement]).toEqual([null, null, button]);
         }
         expect(saves).not.toHaveBeenCalled();
     });

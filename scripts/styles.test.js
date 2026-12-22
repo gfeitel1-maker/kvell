@@ -1088,3 +1088,54 @@ describe('SHOW-784 a day of This week never cuts off its words, at any width (SH
         expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
     });
 });
+
+// D284 (dialog piece): the one pop-up.
+describe('SHOW-1 D277 D284 the pop-up is one shared dialog: kv-scrim, kv-dialog, its head, sub and body', () => {
+    const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+    const screens = cssFiles.filter((f) => f !== SHARED);
+    const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
+    const PIECES = ['kvellHome', 'kvellRoomPopup', 'kvellEarlyBreaks', 'kvellShiftSwitch'];
+
+    test('no screen builds its own scrim, dialog, head, title, sub or body, or any rule on the dialog or scrim layer', () => {
+        const names = /\.(scrim|popup-head|popup-title|popup-sub|popup-body|popup_sheet|popup_list)(?![\w-])/;
+        for (const file of screens) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+            expect([path.basename(file), rules.map((r) => r[1].trim()).filter((sel) => names.test(sel))]).toEqual([path.basename(file), []]);
+            // Whatever it is called, a rule on the dialog's or the scrim's layer is a copy (the first setup's veil is its own box, SETUP-170).
+            const onLayer = rules.filter((r) => /z-index: var\(--kv-layer-(dialog|scrim)\)/.test(r[2])).map((r) => r[1].trim());
+            expect([path.basename(file), onLayer]).toEqual([path.basename(file), path.basename(file) === 'kvellFirstSetup.css' ? ['.veil'] : []]);
+        }
+    });
+
+    test('the four pop-ups are the shared pieces: scrim, dialog, head, a panel title (600) and body', () => {
+        for (const c of PIECES) {
+            const h = html(c);
+            expect([c, /class="kv-scrim"/.test(h), /kv-card kv-surface[^"]* kv-dialog|kv-dialog[^"]* kv-card|class=\{(dialogClass|sheetClass)\}/.test(h), /class="kv-dialog-head"/.test(h), /<h2 [^>]*class="kv-panel-title/.test(h)]).toEqual([c, true, true, true, true]);
+            expect([c, /class="[^"]*(?<![\w-])(?:popup|scrim|popup[-_][a-z]+)(?![\w-])/.test(h)]).toEqual([c, false]);
+        }
+        expect(html('kvellShiftSwitch') + html('kvellEarlyBreaks')).toMatch(/kv-dialog-body/);
+    });
+
+    test('the shared dialog keeps clear of the host header, takes its width from a token, and fills the screen at 900px and narrower', () => {
+        expect(shared).toMatch(/\.kv-dialog \{[^}]*position: fixed;\s*inset: var\(--kv-host-top, 0px\) 0 0;[^}]*max-width: var\(--kv-dialog-width\);[^}]*max-height: calc\(100vh - var\(--kv-host-top, 0px\) - 2 \* var\(--kv-space-5\)\);/);
+        expect(shared).toMatch(/\.kv-dialog_wide \{\s*max-width: var\(--kv-dialog-wide\);/);
+        expect(shared).toMatch(/@media \(max-width: 900px\) \{\s*\.kv-dialog \{\s*width: auto;\s*max-width: none;/);
+        expect(shared).toMatch(/--kv-dialog-width: calc\(32 \* var\(--kv-space-5\)\);\s*--kv-dialog-wide: calc\(48 \* var\(--kv-space-5\)\);/);
+    });
+
+    test('every dialog is one of the two widths: only the wide one is named by a screen, and none sets its own width', () => {
+        for (const file of screens) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            expect([path.basename(file), /\.kv-dialog[\w-]*\s*[,{]/.test(css)]).toEqual([path.basename(file), false]);
+        }
+        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8').includes('kv-dialog_wide')]).toEqual([c, true]);
+    });
+
+    test('the dialog is in the catalogue', () => {
+        const dir = path.join(__dirname, '..', 'skills', 'design', 'styling-conventions');
+        const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8') + fs.readFileSync(path.join(dir, 'dialog.md'), 'utf8');
+        expect(fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8')).toContain('dialog.md');
+        for (const name of ['kv-scrim', 'kv-dialog', 'kv-dialog_wide', 'kv-dialog_sheet', 'kv-dialog-head', 'kv-dialog-sub', 'kv-dialog-body', '--kv-dialog-width', '--kv-dialog-wide']) expect([name, skill.includes(name)]).toEqual([name, true]);
+    });
+});

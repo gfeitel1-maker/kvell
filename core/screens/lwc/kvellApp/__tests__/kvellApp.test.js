@@ -1345,7 +1345,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         const el = await renderDay(under());
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
-        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.popup-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
+        expect(q(el, 'c-kvell-room-popup').shadowRoot.querySelector('.kv-dialog-sub').textContent).toBe('9:00 AM to 10:00 AM, 0 of 1 teacher');
         el.shadowRoot.querySelector('c-kvell-room-popup').dispatchEvent(new CustomEvent('close'));
         await flush();
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-gone', start: '09:00', end: '10:00' } }));

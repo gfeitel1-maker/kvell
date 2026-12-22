@@ -319,7 +319,7 @@ Also:
 - No line under a room's name on the board (D184): its whole day is said on hover (`title`) and to a screen reader (the column's `aria-label`).
 - `kv-scroll-cue` and `kv-scroll-cue_right` (on the frame around the grid, added from JS when more columns lie to the right): a soft shade at the right edge.
 
-Each screen's own CSS styles only its own parts: `room-head` and `day-head` (with a faint left line and sm text), and `column_wide` / `room-head_wide` (the in-place widening, which uses `--kv-col` set from JS).
+Each screen's own CSS styles only its own parts: `room-head` and `day-head` (with a faint left line and sm text), and `column_wide` / `room-head_wide` (the in-place widening, which uses `--kv-col` set from JS). The pop-up (`kv-scrim`, `kv-dialog` and its parts, D284) is in `dialog.md` beside this file.
 
 ### Side panel and drawer: `kv-panel` (D72, the visual-design side-panel rule)
 - `kv-panel` goes on the right-hand `<aside>`. It is a one-column grid of its cards (16px apart, never wider than the column, U1). At 1180px and wider it sits beside the list: sticky at 16px, with its own scroll. Below that it is a 380px drawer fixed to the right, using `--kv-shadow-overlay` and sliding in over `--kv-motion-panel`, **only while `kv-panel-open` is on**. While closed, only its `kv-status` child shows, moved to the top of the screen.

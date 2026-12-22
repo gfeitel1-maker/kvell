@@ -27,7 +27,7 @@ describe('PRINT-9 This week on paper', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
         const print = css.slice(css.indexOf('@media print'));
         // The plan's choices only work on a screen; the rest (counts, days, rooms short) prints as it reads.
-        expect(print).toMatch(/\.start-foot,\s*\.scrim \{\s*display: none;/);
+        expect(print).toMatch(/\.start-foot,\s*\.kv-scrim \{\s*display: none;/);
         expect(print).toMatch(/\.home_printing > :not\(\.print-plan\) \{\s*display: none;/);
         expect(print).not.toMatch(/\n\s*\.home > :not/);
     });

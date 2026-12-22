@@ -47,6 +47,9 @@
     --kv-layer-dialog: 101;
     --kv-layer-drag: 102;
     --kv-layer-calendar: 200;
+    /* The dialog's widths (D284): every pop-up is the narrow one, or the wide one for a list beside what is chosen. */
+    --kv-dialog-width: calc(32 * var(--kv-space-5));
+    --kv-dialog-wide: calc(48 * var(--kv-space-5));
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
     --kv-space-1: 4px;
@@ -1885,6 +1888,89 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-card > .kv-tabs > .kv-tab {
         font-size: var(--kv-text-sm);
     }
+}
+
+/*
+ * The dialog (D284, D277): the one pop-up. A person's, Messages', Requests' and Time off's pop-ups over This week, the
+ * room's, Early breaks' and Switch hours'.
+ *   .kv-scrim         the ink over the page behind it (its click closes the dialog)
+ *   .kv-dialog        the dialog itself, with .kv-card .kv-surface: held at the top (its height growing never moves what is
+ *                     shown), below any header the host keeps fixed over the page (Salesforce's, --kv-host-top, SHOW-133),
+ *                     --kv-dialog-width across; the whole screen at 900px and narrower (D192)
+ *   .kv-dialog_wide   --kv-dialog-wide across, for a list with what is chosen beside it
+ *   .kv-dialog_sheet  the whole screen at any width (the room's pop-up on a phone)
+ *   .kv-dialog-head   the title (an h2 .kv-panel-title) and its Close, over a faint line
+ *   .kv-dialog-sub    a quiet line under the title
+ *   .kv-dialog-body   what the dialog holds, scrolling on its own
+ * A screen adds only what is its own, in a class of its own name; it never rebuilds these (styles.test.js).
+ */
+.kv-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--kv-layer-scrim);
+    background: var(--kv-scrim);
+}
+
+.kv-dialog {
+    position: fixed;
+    inset: var(--kv-host-top, 0px) 0 0;
+    z-index: var(--kv-layer-dialog);
+    margin: var(--kv-space-5) auto auto;
+    width: calc(100vw - 2 * var(--kv-space-5));
+    max-width: var(--kv-dialog-width);
+    height: fit-content;
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-5));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.kv-dialog_wide {
+    max-width: var(--kv-dialog-wide);
+}
+
+.kv-dialog_sheet {
+    max-width: none;
+    max-height: none;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+}
+
+@media (max-width: 900px) {
+    .kv-dialog {
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+.kv-dialog-head {
+    display: flex;
+    gap: var(--kv-space-3);
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line-faint);
+}
+
+.kv-dialog-sub {
+    margin: var(--kv-space-1) 0 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.kv-dialog-body {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 /*

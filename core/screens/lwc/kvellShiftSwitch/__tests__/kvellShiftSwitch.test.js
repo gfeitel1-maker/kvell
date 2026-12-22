@@ -288,9 +288,9 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
         await flush();
         const dialog = $(el, '.switch-form');
         expect([dialog.getAttribute('role'), dialog.getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
-        const title = $(el, '.popup-title');
+        const title = $(el, '.kv-panel-title');
         expect([dialog.getAttribute('aria-labelledby'), title.textContent]).toEqual([title.id, 'Switch hours on Mon, Dec 7, for this day only']);
-        expect($(el, '.scrim')).not.toBeNull();
+        expect($(el, '.kv-scrim')).not.toBeNull();
         expect($(el, '[data-action="switch-close"]').getAttribute('aria-label')).toBe('Close Switch hours');
     });
 
@@ -303,7 +303,7 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
             await pick(el, 0, 't-ana');
             $(el, `[data-action="${close}"]`).click();
             await flush();
-            expect([$(el, '.switch-form'), $(el, '.scrim'), told(el)]).toEqual([null, null, 'switch-hours']);
+            expect([$(el, '.switch-form'), $(el, '.kv-scrim'), told(el)]).toEqual([null, null, 'switch-hours']);
         }
         expect(saved).not.toHaveBeenCalled();
         // Opened again: nothing chosen.
@@ -395,9 +395,9 @@ describe('SHOW-622 D209 Switch hours opens as a pop-up over the board', () => {
     });
 
     test('SHOW-622 on the overlay plane, as a room\'s pop-up: the ink scrim, held at the top, the whole screen on a narrow window', () => {
-        const own = fs.readFileSync(path.join(__dirname, '..', 'kvellShiftSwitch.css'), 'utf8');
-        expect(own).toMatch(/\.scrim \{[^}]*position: fixed;[^}]*inset: 0;[^}]*z-index: var\(--kv-layer-scrim\);[^}]*background: var\(--kv-scrim\);/);
-        expect(own).toMatch(/\.popup \{[^}]*position: fixed;[^}]*z-index: var\(--kv-layer-dialog\);[^}]*margin: var\(--kv-space-5\) auto auto;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
-        expect(own).toMatch(/@media \(max-width: 900px\) \{\s*\.popup \{[^}]*margin: 0;/);
+        const own = fs.readFileSync(path.join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(own).toMatch(/\.kv-scrim \{[^}]*position: fixed;[^}]*inset: 0;[^}]*z-index: var\(--kv-layer-scrim\);[^}]*background: var\(--kv-scrim\);/);
+        expect(own).toMatch(/\.kv-dialog \{[^}]*position: fixed;[^}]*z-index: var\(--kv-layer-dialog\);[^}]*margin: var\(--kv-space-5\) auto auto;[^}]*box-shadow: var\(--kv-shadow-overlay\);/);
+        expect(own).toMatch(/@media \(max-width: 900px\) \{[\s\S]*?\.kv-dialog \{[^}]*margin: 0;/);
     });
 });
