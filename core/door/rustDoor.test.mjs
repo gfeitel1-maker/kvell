@@ -56,6 +56,16 @@ function removeGone(records, gone) {
 /** One case played, as scripts/memoryDoor.test.js plays it: what didn't hold. */
 function play(c) {
     const records = c.empty ? {} : c.also ? twoLocations() : clone(table.records);
+    // `set`: fields of the table's records changed before the case (null takes the field away): list, then id.
+    for (const [list, byId] of Object.entries(c.set ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const r = records[list].find((x) => x.Id === id);
+            for (const [field, value] of Object.entries(fields)) {
+                if (value === null) delete r[field];
+                else r[field] = value;
+            }
+        }
+    }
     const removed = removeGone(records, c.gone ?? []);
     const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], ...(removed.length ? { saved: { removed } } : {}) });
     const startSeen = door.now();
@@ -83,6 +93,7 @@ function play(c) {
     // 'same': the second the last earlier change was saved in.
     const seen = c.seen === 'start' ? startSeen : c.seen === 'same' ? door.history.at(-1).at : door.now();
     const answer = send(resolve(c.change), seen, 'u1');
+    Object.assign(refs, answer.ids ?? {}); // what this change made too, for the fields it is checked by
     // What this keeper must answer: the case's own, or what it names for this keeper on purpose (`keepers`).
     const want = { ...c, ...(c.keepers?.rust ?? {}) };
     const wrong = [];
@@ -90,7 +101,8 @@ function play(c) {
     const all = door.records;
     for (const [list, count] of Object.entries(want.counts ?? {})) if ((all[list] ?? []).length !== count) wrong.push(`${list}: ${(all[list] ?? []).length} records, not ${count}`);
     for (const [list, byId] of Object.entries(want.fields ?? {})) {
-        for (const [id, fields] of Object.entries(byId)) {
+        for (const [named, fields] of Object.entries(byId)) {
+            const id = named.startsWith('$made.') ? refs[named.slice(6)] : named; // a record an earlier change or this one made
             const rows = all[list] ?? [];
             const fine = id === '$only' ? rows.length === 1 && matches(rows[0], fields) : matches(rows.find((r) => r.Id === id), fields);
             if (!fine) wrong.push(`${list} ${id} isn't ${JSON.stringify(fields)}`);

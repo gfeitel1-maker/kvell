@@ -161,7 +161,10 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
     // The records the door was opened with are the first copy held (the keeper remembers them as given),
     // so the first read after opening carries only what changed, never all of them at once.
-    let recordsHeld = !whole && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
+    // Unless a teacher has no ID number: the keeper numbers those as it opens (DATA-66), which isn't a change
+    // it can tell apart from what it was given, so the first read is of all of them.
+    const unnumbered = Array.isArray(records?.teachers) && records.teachers.some((t) => String(t?.Employee_Number__c ?? '').trim() === '');
+    let recordsHeld = !whole && !unnumbered && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
     // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
     // was in its own form, and otherwise answers the first read whole, which replaces this.
     let stateHeld = whole ? null : stateIn(options.saved);
