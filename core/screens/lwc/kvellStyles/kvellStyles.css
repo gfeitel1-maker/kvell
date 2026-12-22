@@ -1571,6 +1571,101 @@ button.day-mark[aria-pressed='true']:hover {
     background: var(--kv-white);
     box-shadow: var(--kv-shadow-overlay);
 }
+/*
+ * The location picker (SHOW-136, A8), one piece for the top bar's card and the frame's title row: the
+ * location shown, quiet, and the list to another, on a kv-popover. By default it is as wide as its
+ * place (the card); kv-location_toolbar sizes it to its words, up to a field wide (the title row), and
+ * on a phone to the row. A screen sets only where it sits (order, a width cap), never its look.
+ */
+.kv-location {
+    position: relative;
+    outline: none; /* it takes focus only from a press on it, never a Tab */
+}
+.kv-location_toolbar {
+    max-width: var(--kv-field);
+}
+.kv-location-button {
+    display: flex;
+    width: 100%;
+    border-color: var(--kv-line);
+    color: var(--kv-ink);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+.kv-location_toolbar .kv-location-button {
+    width: auto;
+    max-width: 100%;
+}
+.kv-location-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kv-location-mark {
+    flex: none;
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
+}
+.kv-location-list {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    z-index: var(--kv-layer-popover);
+    box-sizing: border-box;
+    width: 100%;
+    max-height: min(var(--kv-popover-height), 60vh);
+    margin: 0;
+    padding: var(--kv-space-1);
+    overflow: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+}
+.kv-location_toolbar .kv-location-list {
+    min-width: 100%;
+    width: max-content;
+    max-width: min(var(--kv-field-wide), 80vw);
+}
+.kv-location-choice {
+    width: 100%;
+    padding: var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background-color: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.kv-location-choice:hover {
+    background-color: var(--kv-grey);
+}
+/* All of them, under a line. */
+.kv-location-list > li:last-child {
+    margin-top: var(--kv-space-1);
+    padding-top: var(--kv-space-1);
+    border-top: 1px solid var(--kv-line-faint);
+}
+.kv-location-choice.kv-selected {
+    background-color: var(--kv-blue-50);
+}
+@media (max-width: 599.98px) {
+    .kv-location_toolbar {
+        max-width: none;
+    }
+    .kv-location_toolbar .kv-location-button {
+        width: 100%;
+    }
+    .kv-location_toolbar .kv-location-list {
+        width: 100%;
+        max-width: none;
+    }
+    .kv-location_toolbar .kv-location-button,
+    .kv-location_toolbar .kv-location-choice {
+        min-height: var(--kv-target-touch);
+    }
+}
 /* Times and dates stay on one line. */
 .kv-nowrap {
     white-space: nowrap;

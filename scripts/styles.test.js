@@ -1088,3 +1088,38 @@ describe('SHOW-784 a day of This week never cuts off its words, at any width (SH
         expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
     });
 });
+
+// ---- The location picker (A8, D277): one shared piece, kv-location, for the frame and the top bar ----
+describe('A8 the location picker is one shared piece, never a copy in a screen', () => {
+    const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+    const PICKER_CLASS = /\.(?:kv-)?location(?:-(?:button|name|mark|list|choice))?(?![\w-])|\.kv-location_\w+/;
+    const templates = ['kvellApp', 'kvellHeading'].map((name) => [name, fs.readFileSync(path.join(lwc, name, `${name}.html`), 'utf8')]);
+
+    test('A8 the shared file draws the picker: the button, its name and chevron, the list on a popover, a choice and the chosen one', () => {
+        for (const name of ['kv-location', 'kv-location_toolbar', 'kv-location-button', 'kv-location-name', 'kv-location-mark', 'kv-location-list', 'kv-location-choice']) {
+            expect([name, new RegExp(`\\.${name}(?![\\w-])[^{]*\\{`).test(shared)]).toEqual([name, true]);
+        }
+        expect(shared).toMatch(/\.kv-location-choice\.kv-selected \{[^}]*background-color: var\(--kv-blue-50\);/);
+    });
+
+    test('A8 no screen styles the picker: no rule names .location, .location-*, .kv-location or a kv-location variant', () => {
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const selectors = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((sel) => !sel.startsWith('@'));
+            expect([path.basename(file), selectors.filter((sel) => PICKER_CLASS.test(sel))]).toEqual([path.basename(file), []]);
+        }
+        expect(['.location', '.a .location-list', '.heading_bar .location', '.kv-location-choice:hover', '.kv-location_toolbar .x'].map((sel) => PICKER_CLASS.test(sel))).toEqual([true, true, true, true, true]);
+        expect(['.head-location', '.toolbar-location', '.locations', '.location-all'].map((sel) => PICKER_CLASS.test(sel))).toEqual([false, false, false, false]);
+    });
+
+    test('A8 the frame and the top bar both build the picker from the shared classes, and no template or script names the old local ones', () => {
+        for (const [name, html] of templates) {
+            expect([name, /class="kv-location[ "]/.test(html), html.includes('kv-location-button'), html.includes('kv-location-list kv-popover')]).toEqual([name, true, true, true]);
+        }
+        const all = ['kvellApp', 'kvellHeading'].flatMap((name) => ['html', 'js'].map((ext) => [`${name}.${ext}`, fs.readFileSync(path.join(lwc, name, `${name}.${ext}`), 'utf8')]));
+        for (const [file, text] of all) {
+            expect([file, /(?<![\w-])location-(?:button|name|mark|list|choice)(?![\w-])/.test(text)]).toEqual([file, false]);
+            expect([file, /class="location["\s]/.test(text)]).toEqual([file, false]);
+        }
+    });
+});

@@ -202,7 +202,7 @@ export default class KvellHeading extends LightningElement {
     get locationChoices() {
         return this.locations.map((l) => {
             const here = l.id === this.location && !this.overview;
-            return { ...l, current: here ? 'true' : null, className: `location-choice kv-focus${here ? ' kv-selected' : ''}` };
+            return { ...l, current: here ? 'true' : null, className: `kv-location-choice kv-focus${here ? ' kv-selected' : ''}` };
         });
     }
 
@@ -215,7 +215,7 @@ export default class KvellHeading extends LightningElement {
     }
 
     get overviewClass() {
-        return `location-choice location-all kv-focus${this.overview ? ' kv-selected' : ''}`;
+        return `kv-location-choice location-all kv-focus${this.overview ? ' kv-selected' : ''}`;
     }
 
     /**
