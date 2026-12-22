@@ -248,7 +248,7 @@ const REMOVED_WITH_OTHERS = []; // none since B3
 // The text fields an admin edits, by kind of record (their objects' field files), and what they are set to.
 const TEXT = {
     Kvell_Absence__c: ['Reason__c'], Kvell_Override__c: ['Note__c'], Kvell_Program__c: ['Place__c'], Kvell_Request__c: ['Text__c', 'From__c'],
-    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
+    Kvell_Teacher__c: ['Email__c', 'Mobile__c', 'Role__c', 'Preferred_Channel__c', 'Employee_Number__c'], Kvell_Message__c: ['Subject__c', 'Body__c'],
     Kvell_Message_Template__c: ['Subject__c', 'Body__c'], Kvell_Center__c: ['Words__c', 'Absence_Reasons__c', 'Kvell_Email__c', 'Default_Channel__c'],
     Kvell_Special_Day__c: ['Skipped_Dates__c'], Kvell_Usual_Block__c: ['Kind__c']
 };
@@ -304,6 +304,16 @@ function context(r, door, got, queue, kinds) {
     return c;
 }
 
+/**
+ * An ID number to type (DATA-64, DATA-65): one a teacher holds, in another letter case or with spaces about it, a
+ * plain number, a number that reads as another ("007"), text, or nothing at all.
+ */
+function idNumber(c) {
+    const held = c.door.records.teachers.map((t) => t.Employee_Number__c).filter(Boolean);
+    const one = held.length ? c.r.pick(held) : '1';
+    return c.r.pick([one, ` ${one} `, String(one).toUpperCase(), String(one).toLowerCase(), '1', '2', '007', '7', 'A-7', 'a-7', '', '   ', null, 12]);
+}
+
 /** Fields for a record of `o`: a name, some lookups, sometimes odd ones (an Id, a location, who can open). */
 function fieldsFor(c, o) {
     const { r } = c;
@@ -311,7 +321,8 @@ function fieldsFor(c, o) {
     const f = {};
     if ('Name' in contract && r.chance(0.8)) f.Name = r.pick(NAMES);
     for (const [field, spec] of Object.entries(contract)) {
-        if (field !== 'Name' && field !== 'Center__c' && r.chance(0.25)) f[field] = valueFor(c, spec);
+        // The center's last ID number is the keeper's own to keep (DATA-64), never typed in a change.
+        if (field !== 'Name' && field !== 'Center__c' && field !== 'Last_Id_Number__c' && r.chance(0.25)) f[field] = field === 'Employee_Number__c' ? idNumber(c) : valueFor(c, spec);
     }
     const mailed = c.door.records.teachers.filter((t) => t.Email__c?.trim()).map((t) => t.Id);
     if (o === 'Kvell_Message__c') Object.assign(f, { Teacher__c: mailed.length && r.chance(0.5) ? r.pick(mailed) : c.idIn('teachers'), Status__c: r.pick(['Draft', 'Draft', 'Failed', 'Sent', 'Discarded']), Channel__c: r.pick(['Salesforce Email', 'Copy']), Date__c: date(r) });
@@ -631,7 +642,7 @@ const MAKERS = [
         const fields = {};
         for (let i = c.r.int(1, 2); i > 0; i--) {
             const field = c.r.pick(TEXT[o]);
-            fields[field] = valueFor(c, FIELDS[o][field]);
+            fields[field] = field === 'Employee_Number__c' ? idNumber(c) : valueFor(c, FIELDS[o][field]);
         }
         return { call: 'apply', by: c.by(), args: [change(c, { steps: [{ op: 'update', o, id: c.idIn(PLAIN[o]), ...(c.r.chance(0.6) ? { name: c.r.pick(NAMES) } : {}), fields }] })] };
     }],
