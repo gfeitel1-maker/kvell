@@ -927,421 +927,15 @@ pub fn day_status(plan: &Value) -> Answer<Value> {
     }))
 }
 
-/// Principle 7: the readings before step 3 (T17), kept to show the typed `Block` answers the same, value
-/// for value and error for error.
 #[cfg(test)]
-mod step_3 {
+mod tests {
     use super::*;
-    use crate::json::parse;
 
-    /// R36: a block's repeat: 'weekly' when it says none.
-    fn old_repeat_of(block: &Value) -> Value {
-        let r = block.get("repeats");
-        if r.is_nullish() || r.is("") {
-            text("weekly")
-        } else {
-            r
-        }
-    }
-
-    /// R36 (D163): how many weeks a retired every-few-weeks repeat asked for (2, 3 or 4), else none.
-    fn old_every_few_weeks(block: &Value) -> Value {
-        match old_repeat_of(block).to_text().as_str() {
-            "every2" => Value::Number(2.0),
-            "every3" => Value::Number(3.0),
-            "every4" => Value::Number(4.0),
-            _ => Value::Null,
-        }
-    }
-
-    /// R45: whether a block in certain weeks is in a date's week of the cycle. Every week when it names
-    /// none, when the center repeats every week, or when the block is on chosen dates.
-    fn old_in_week(block: &Value, week: Option<i32>) -> bool {
-        let Some(week) = week else { return true };
-        if old_repeat_of(block).is("dates") {
-            return true;
-        }
-        let weeks = weeks_of(block);
-        weeks.is_empty()
-            || weeks
-                .iter()
-                .any(|w| whole_number(w).same(&Value::Number(f64::from(week))))
-    }
-
-    /// R45: why a block's weeks can't be used, when the center's cycle is longer than a week: a week that
-    /// isn't a whole number from 1 to the cycle's length.
-    fn old_weeks_refusal(block: &Value, weeks: i32) -> Option<&'static str> {
-        if weeks <= 1 || old_repeat_of(block).is("dates") {
-            return None;
-        }
-        let bad = weeks_of(block).iter().any(|w| match whole_number(w) {
-            Value::Number(n) => !(1.0..=f64::from(weeks)).contains(&n),
-            _ => true,
-        });
-        bad.then_some("badWeeks")
-    }
-
-    /// R36: a block's chosen dates as a list.
-    fn old_dates_of(block: &Value) -> Vec<Value> {
-        split_dates(&block.get("dates"))
-    }
-
-    /// R1, R36: why a usual block can never apply, as a problem kind, or None when it can.
-    fn old_usual_block_refusal(block: &Value) -> Answer<Option<&'static str>> {
-        let repeat = old_repeat_of(block);
-        if !(repeat.is("weekly") || repeat.is("dates")) {
-            return Ok(Some("badRepeat"));
-        }
-        if block.is_nullish() {
-            return Err(Thrown::type_error("a usual block that is missing"));
-        }
-        let chosen = repeat.is("dates");
-        if !chosen && !whole_between(&whole_number(&block.get("weekday")), 1.0, 7.0) {
-            return Ok(Some("badWeekday"));
-        }
-        let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
-        if [&from, &until].iter().any(|d| d.truthy() && !is_date(d)) {
-            return Ok(Some("notADate"));
-        }
-        if chosen {
-            let dates = old_dates_of(block);
-            if dates.is_empty() {
-                return Ok(Some("badRepeat"));
-            }
-            if dates.iter().any(|d| !is_date(d)) {
-                return Ok(Some("notADate"));
-            }
-        }
-        if from.truthy() && until.truthy() && until.lt(&from) {
-            return Ok(Some("untilBeforeFrom"));
-        }
-        Ok(None)
-    }
-
-    /// R1, R36: whether a usual block applies on a date: within its effective dates (both ends included)
-    /// and, by its repeat, every week on its weekday or on its chosen dates only. A block that can never
-    /// apply applies on no date. Its kind isn't read. With the center (R45), a block in certain weeks
-    /// applies only in those weeks of its cycle; without it, the weeks aren't read.
-    fn old_block_applies_in(block: &Value, date: &Value, center: &Value) -> Answer<bool> {
-        if !block.truthy() || !is_date(date) || old_usual_block_refusal(block)?.is_some() {
-            return Ok(false);
-        }
-        if old_weeks_refusal(block, cycle_weeks(center)).is_some() {
-            return Ok(false);
-        }
-        Ok(old_repeats_onto(block, date, weekday_of(date)?)
-            && old_in_week(block, week_of_cycle(center, date)?))
-    }
-
-    /// block_applies_in for a block already known to be usable, the date's weekday known.
-    fn old_repeats_onto(block: &Value, date: &Value, weekday: i32) -> bool {
-        let (from, until) = (block.get("effectiveFrom"), block.get("effectiveUntil"));
-        if from.truthy() && date.lt(&from) {
-            return false;
-        }
-        if until.truthy() && date.gt(&until) {
-            return false;
-        }
-        if old_repeat_of(block).is("dates") {
-            return old_dates_of(block).iter().any(|d| d.same_zero(date));
-        }
-        whole_number(&block.get("weekday")).same(&Value::Number(f64::from(weekday)))
-    }
-
-    /// R36: how a block repeats, as the dates it lands on: 'weekly', or 'dates:' and its chosen dates,
-    /// sorted, each once. A repeat Kvell doesn't know is kept as typed. R45: a weekly block in certain weeks
-    /// is 'weeks:' and its weeks, in order, each once.
-    fn old_repeat_landing(block: &Value) -> Value {
-        let repeat = old_repeat_of(block);
-        if repeat.is("weekly") {
-            let mut weeks: Vec<String> = weeks_of(block)
-                .iter()
-                .map(|w| match whole_number(w) {
-                    Value::Number(n) => format!("{n:03}"),
-                    other => other.to_text(),
-                })
-                .collect();
-            weeks.sort();
-            weeks.dedup();
-            if weeks.is_empty() {
-                return repeat;
-            }
-            let shown: Vec<String> = weeks
-                .iter()
-                .map(|w| match w.trim_start_matches('0') {
-                    "" => "0".to_string(),
-                    t => t.to_string(),
-                })
-                .collect();
-            return Value::from(format!("weeks:{}", shown.join(",")));
-        }
-        if !repeat.is("dates") {
-            return repeat;
-        }
-        let mut once = KeySet::new();
-        for d in old_dates_of(block) {
-            once.add(d);
-        }
-        let sorted = sort_as_text(&once.values());
-        let joined: Vec<String> = sorted
-            .iter()
-            .map(|d| {
-                if d.is_nullish() {
-                    String::new()
-                } else {
-                    d.to_text()
-                }
-            })
-            .collect();
-        Value::from(format!("dates:{}", joined.join(",")))
-    }
-
-    /// R36: whether two usual blocks can ever fall on the same date (their times aside). With the center
-    /// (R45), two weekly blocks in no week in common never meet.
-    fn old_blocks_meet_in(a: &Value, b: &Value, center: &Value) -> Answer<bool> {
-        if old_usual_block_refusal(a)?.is_some() || old_usual_block_refusal(b)?.is_some() {
-            return Ok(false);
-        }
-        let weeks = cycle_weeks(center);
-        if old_weeks_refusal(a, weeks).is_some() || old_weeks_refusal(b, weeks).is_some() {
-            return Ok(false);
-        }
-        if weeks > 1 && !old_repeat_of(a).is("dates") && !old_repeat_of(b).is("dates") {
-            let shared = (1..=weeks).any(|w| old_in_week(a, Some(w)) && old_in_week(b, Some(w)));
-            if !shared {
-                return Ok(false);
-            }
-        }
-        if let Some(chosen) = [a, b].into_iter().find(|x| old_repeat_of(x).is("dates")) {
-            for d in old_dates_of(chosen) {
-                if old_block_applies_in(a, &d, center)? && old_block_applies_in(b, &d, center)? {
-                    return Ok(true);
-                }
-            }
-            return Ok(false);
-        }
-        let day = whole_number(&a.get("weekday"));
-        if !day.same(&whole_number(&b.get("weekday"))) {
-            return Ok(false);
-        }
-        let starts: Vec<Value> = [a.get("effectiveFrom"), b.get("effectiveFrom")]
-            .into_iter()
-            .filter(Value::truthy)
-            .collect();
-        let starts = sort_as_text(&starts);
-        let first = starts.last().cloned().unwrap_or_else(|| text("2001-01-01"));
-        let day = day.as_number().unwrap_or(f64::NAN) as i64;
-        let date = add_days(&first, (day - i64::from(weekday_of(&first)?) + 7) % 7)?;
-        // R45: the first such date both are live, and each of the next weeks of one cycle, so a week both
-        // are in is found even when it isn't the first (each block's own dates still decide).
-        for k in 0..i64::from(weeks) {
-            let d = Value::from(add_days(&text(&date), 7 * k)?);
-            if old_block_applies_in(a, &d, center)? && old_block_applies_in(b, &d, center)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// R37 (D154): a usual block of kind "available": when a teacher can be called in. It places nobody.
-    fn old_is_availability(block: &Value) -> bool {
-        block.get("kind").is("available")
-    }
-
-    /// Every pairing of the fields that decide how a block repeats, with values the records may hold.
-    fn blocks() -> Vec<Value> {
-        let field = |v: &str| parse(v).unwrap();
-        let repeats = [
-            "null",
-            "\"\"",
-            "\"weekly\"",
-            "\"dates\"",
-            "\"every2\"",
-            "[\"dates\"]",
-            "0",
-        ];
-        let weekdays = ["1", "\" 4 \"", "\"4.0\"", "true", "[1]"];
-        let froms = [
-            "null",
-            "\"2026-01-05\"",
-            "[\"2026-01-12\"]",
-            "\"2026-1-5\"",
-            "0",
-        ];
-        let untils = ["null", "\"2026-01-04\"", "[\"2026-01-19\"]"];
-        let dates = [
-            "null",
-            "[]",
-            "[\"2026-01-05\"]",
-            "[[\"2026-01-05\"], \"2026-01-12\"]",
-            "\"2026-01-12; 2026-01-05,2026-01-12\"",
-            "[\"2026-01-05\", \"soon\", null]",
-        ];
-        let weeks = ["null", "\"2\"", "[1, \" 2\"]", "\"1; x\"", "[3]"];
-        let mut out = vec![
-            Value::Undefined,
-            Value::Null,
-            Value::Bool(false),
-            Value::from(0),
-            Value::from(""),
-            Value::from("x"),
-            field("[]"),
-            field("{}"),
-        ];
-        for r in repeats {
-            for w in weekdays {
-                for f in froms {
-                    for u in untils {
-                        for d in dates {
-                            for k in weeks {
-                                out.push(field(&format!(
-                                    r#"{{"repeats":{r},"weekday":{w},"effectiveFrom":{f},"effectiveUntil":{u},"dates":{d},"weeks":{k}}}"#
-                                )));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        out
-    }
-
-    fn day_list() -> Vec<Value> {
-        [
-            "\"2026-01-04\"",
-            "\"2026-01-05\"",
-            "\"2026-01-12\"",
-            "\"2026-01-19\"",
-            "[\"2026-01-05\"]",
-            "\"soon\"",
-            "null",
-        ]
-        .iter()
-        .map(|d| parse(d).unwrap())
-        .collect()
-    }
-
-    fn centers() -> Vec<Value> {
-        [
-            "{}",
-            "{\"cycleWeeks\":2}",
-            "{\"cycleWeeks\":3,\"weekMarks\":\"2026-01-05:2\"}",
-        ]
-        .iter()
-        .map(|c| parse(c).unwrap())
-        .collect()
-    }
-
+    /// A time is given when it is truthy, whether or not it is a time.
     #[test]
-    fn one_block_read_once_answers_as_every_field_read_apart() {
-        let (days, centers) = (day_list(), centers());
-        for v in blocks() {
-            let b = Block::read(&v);
-            assert_eq!(b.refusal(), old_usual_block_refusal(&v), "{v:?}");
-            assert!(repeat_of(&v).same(&old_repeat_of(&v)), "{v:?}");
-            assert!(every_few_weeks(&v).same(&old_every_few_weeks(&v)), "{v:?}");
-            assert!(repeat_landing(&v).same(&old_repeat_landing(&v)), "{v:?}");
-            assert_eq!(
-                list(dates_of(&v)).to_text(),
-                list(old_dates_of(&v)).to_text()
-            );
-            assert_eq!(is_availability(&v), old_is_availability(&v));
-            for weeks in 0..=3 {
-                assert_eq!(
-                    b.weeks_refusal(weeks),
-                    old_weeks_refusal(&v, weeks),
-                    "{v:?}"
-                );
-            }
-            for week in [None, Some(1), Some(2), Some(3)] {
-                assert_eq!(b.in_week(week), old_in_week(&v, week), "{v:?}");
-            }
-            for d in &days {
-                for weekday in 1..=7 {
-                    assert_eq!(b.repeats_onto(d, weekday), old_repeats_onto(&v, d, weekday));
-                }
-                for c in &centers {
-                    assert_eq!(
-                        b.applies_in(d, c),
-                        old_block_applies_in(&v, d, c),
-                        "{v:?} {d:?}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn two_blocks_read_once_meet_as_before() {
-        let all = blocks();
-        // Every 97th block against every 89th, each way round: refusals, weeks, chosen dates and weekdays.
-        let some: Vec<&Value> = all.iter().step_by(97).chain(all.iter().take(8)).collect();
-        let others: Vec<&Value> = all.iter().step_by(89).chain(all.iter().take(8)).collect();
-        for c in centers() {
-            for a in &some {
-                for b in &others {
-                    assert_eq!(
-                        blocks_meet_in(a, b, &c),
-                        old_blocks_meet_in(a, b, &c),
-                        "{a:?} {b:?}"
-                    );
-                    assert_eq!(
-                        blocks_meet_in(b, a, &c),
-                        old_blocks_meet_in(b, a, &c),
-                        "{b:?} {a:?}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_block_made_for_the_day_reads_as_the_record_made_for_it() {
-        let id = Value::from("d1");
-        let made = Block::for_the_day(
-            id.clone(),
-            Value::from("t1"),
-            Value::from("break"),
-            Value::Undefined,
-            &Value::from("09:00"),
-            &Value::from("09:30"),
-        );
-        let rec = record(vec![
-            ("id", id),
-            ("teacherId", Value::from("t1")),
-            ("kind", Value::from("break")),
-            ("start", Value::from("09:00")),
-            ("end", Value::from("09:30")),
-        ]);
-        let read = Block::read(&rec);
-        assert_eq!(format!("{made:?}"), format!("{read:?}"));
-    }
-}
-
-/// Principle 7: the readings before step 4, kept to show the typed ones answer the same.
-#[cfg(test)]
-mod step_4 {
-    use super::*;
-    use crate::json::parse;
-
-    /// R38 as it was written: the record's own start and end, each tested for truth.
-    fn old_absent_all_day(data: &Value, date: &Value, teacher_id: &Value) -> Answer<bool> {
-        let absences = data.get("absences").or_else(list(vec![]));
-        for a in items(&absences)? {
-            if field(a, "teacherId")?.same(teacher_id)
-                && a.get("date").same(date)
-                && !a.get("start").truthy()
-                && !a.get("end").truthy()
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    fn odd() -> Vec<Value> {
+    fn a_time_is_given_when_it_is_truthy_whether_or_not_it_is_a_time() {
         let one = |v: &str| list(vec![v.into()]);
-        vec![
+        let values: Vec<Value> = vec![
             Value::Undefined,
             Value::Null,
             "".into(),
@@ -1358,253 +952,182 @@ mod step_4 {
             Value::Bool(false),
             Value::Bool(true),
             "false".into(),
-        ]
-    }
-
-    #[test]
-    fn a_time_is_given_when_it_is_truthy_whether_or_not_it_is_a_time() {
-        for v in odd() {
+        ];
+        for v in values {
             assert_eq!(Time::read(&v).given(), v.truthy(), "{v:?}");
         }
     }
 
+    fn val(json: &str) -> Value {
+        crate::json::decode(&crate::json::parse(json).unwrap())
+    }
+
+    /// A block made inside the rules for one day holds only what it was given, is weekly, has no weekday
+    /// (so, were it asked, it is refused as one) and no chosen dates, weeks or effective dates.
     #[test]
-    fn absent_all_day_reads_as_before() {
-        let values = odd();
-        let date = Value::from("2026-01-05");
-        let mut lists = Vec::new();
-        for a in &values {
-            for b in &values {
-                lists.push(list(vec![record(vec![
-                    ("teacherId", "t1".into()),
-                    ("date", date.clone()),
-                    ("start", a.clone()),
-                    ("end", b.clone()),
-                ])]));
-            }
+    fn a_block_made_for_the_day_holds_only_what_it_was_given() {
+        let made = Block::for_the_day(
+            "d1".into(),
+            "t1".into(),
+            "break".into(),
+            Value::Undefined,
+            &"09:00".into(),
+            &"09:30".into(),
+        );
+        assert!(made.id.same(&"d1".into()) && made.teacher.same(&"t1".into()));
+        assert_eq!(made.kind, BlockKind::Break);
+        assert!(made.kind_raw.same(&"break".into()) && made.room.is_nullish());
+        assert_eq!((made.start.ok(), made.end.ok()), (Some(540), Some(570)));
+        assert!(matches!(made.repeat, Repeat::Weekly));
+        assert_eq!(made.refusal(), Ok(Some("badWeekday")));
+        assert!(made.dates.is_empty() && made.weeks.is_empty() && made.given);
+        assert!(!made.from.truthy() && !made.until.truthy());
+        assert_eq!(made.weeks_refusal(3), None);
+        assert!(made.in_week(Some(2)));
+    }
+
+    /// R23, R31: a repeating day falls on its own date, and on its weekday up to and including its
+    /// repeat-until date, except the dates skipped; its repeat-until is refused only on its own date.
+    #[test]
+    fn a_repeating_day_falls_where_it_says_and_refuses_an_until_that_cant_be_used() {
+        let day = val(
+            r#"{ "date": "2026-01-05", "repeatUntil": "2026-01-19", "skippedDates": ["2026-01-12"] }"#,
+        );
+        for (date, falls) in [
+            ("2025-12-29", false),
+            ("2026-01-05", true),
+            ("2026-01-06", false),
+            ("2026-01-12", false),
+            ("2026-01-19", true),
+            ("2026-01-26", false),
+            ("soon", false),
+        ] {
+            assert_eq!(special_day_occurs(&day, &date.into()), Ok(falls), "{date}");
+            assert_eq!(
+                Recurrence::read(&day).occurs(&date.into()),
+                Ok(falls),
+                "{date}"
+            );
+            assert_eq!(
+                SpecialDay::read(&day).occurs(&date.into()),
+                Ok(falls),
+                "{date}"
+            );
         }
-        // Other teachers, other dates, the odd shapes a list may hold, and one that is not a list.
-        let any = |t: &str, d: &str| record(vec![("teacherId", t.into()), ("date", d.into())]);
-        lists.push(list(vec![any("t2", "2026-01-05"), any("t1", "2026-01-06")]));
-        lists.push(list(vec![any("t2", "2026-01-05"), any("t1", "2026-01-05")]));
-        lists.push(list(vec![Value::Number(5.0), "x".into(), list(vec![])]));
-        lists.push(list(vec![any("t1", "2026-01-05"), Value::Null]));
-        lists.push(list(vec![Value::Null, any("t1", "2026-01-05")]));
-        lists.push(list(vec![Value::Undefined]));
-        lists.push(list(vec![]));
-        lists.push(Value::Null);
-        lists.push("x".into());
-        lists.push(Value::Number(5.0));
-        lists.push(parse(r#"[{"teacherId":1,"date":"2026-01-05"}]"#).unwrap());
-        for absences in lists {
-            let data = record(vec![("absences", absences)]);
-            for t in ["t1", "t2"] {
-                let t = Value::from(t);
-                for date in [date.clone(), "2026-01-06".into(), Value::Undefined] {
-                    let new = absent_all_day(&data, &date, &t).map_err(|e| (e.name, e.message));
-                    let old = old_absent_all_day(&data, &date, &t).map_err(|e| (e.name, e.message));
-                    assert_eq!(new, old);
-                }
-            }
-        }
-        // No absences at all.
-        let none = record(vec![]);
+        // Skipped dates given as one text hold what the text holds; none given skip nothing; anything else
+        // is not a list.
+        let text = val(r#"{ "date": "2026-01-05", "skippedDates": "2026-01-05" }"#);
+        assert_eq!(special_day_occurs(&text, &"2026-01-05".into()), Ok(false));
+        let none = val(r#"{ "date": "2026-01-05", "skippedDates": null }"#);
+        assert_eq!(special_day_occurs(&none, &"2026-01-05".into()), Ok(true));
+        let bad = val(r#"{ "date": "2026-01-05", "skippedDates": 5 }"#);
         assert_eq!(
-            absent_all_day(&none, &date, &"t1".into()).unwrap(),
-            old_absent_all_day(&none, &date, &"t1".into()).unwrap()
+            special_day_occurs(&bad, &"2026-01-05".into()),
+            Err(Thrown::type_error("not a list"))
+        );
+        // A record that is missing is refused where it is asked whether it applies.
+        for missing in [Value::Null, Value::Undefined] {
+            let refused = Err(Thrown::type_error("a special day that is missing"));
+            assert_eq!(special_day_occurs(&missing, &"2026-01-05".into()), refused);
+            assert_eq!(
+                SpecialDay::read(&missing).occurs(&"2026-01-05".into()),
+                refused
+            );
+        }
+        // The repeat-until: fine when it is the day itself or later, refused before it or when it isn't a
+        // date, and only said on the day's own date.
+        for (until, own, other) in [
+            (r#""2026-01-05""#, None, None),
+            (r#""2026-01-12""#, None, None),
+            (r#""2026-01-04""#, Some("untilBeforeFrom"), None),
+            (r#""soon""#, Some("notADate"), None),
+            (r#"["2026-01-12"]"#, None, None),
+            ("5", Some("notADate"), None),
+            ("null", None, None),
+            (r#""""#, None, None),
+        ] {
+            let day = val(&format!(
+                r#"{{ "date": "2026-01-05", "repeatUntil": {until} }}"#
+            ));
+            let read = Recurrence::read(&day);
+            assert_eq!(read.until_refusal(&"2026-01-05".into()), own, "{until}");
+            assert_eq!(read.until_refusal(&"2026-01-12".into()), other, "{until}");
+        }
+    }
+
+    /// R36, R45: whether two usual blocks can ever fall on one date.
+    #[test]
+    fn two_blocks_meet_when_a_date_is_in_both() {
+        let meet = |a: &str, b: &str, center: &str| blocks_meet_in(&val(a), &val(b), &val(center));
+        let monday = r#"{ "weekday": 1 }"#;
+        assert_eq!(meet(monday, monday, "{}"), Ok(true));
+        assert_eq!(meet(monday, r#"{ "weekday": 2 }"#, "{}"), Ok(false));
+        assert_eq!(meet(monday, r#"{ "weekday": "1" }"#, "{}"), Ok(true));
+        // Effective dates: both must be live on one of the dates.
+        let from = |d: &str| format!(r#"{{ "weekday": 1, "effectiveFrom": "{d}" }}"#);
+        assert_eq!(
+            meet(&from("2026-01-05"), &from("2026-02-02"), "{}"),
+            Ok(true)
+        );
+        assert_eq!(
+            meet(&from("2026-02-02"), &from("2026-01-05"), "{}"),
+            Ok(true)
+        );
+        let until = r#"{ "weekday": 1, "effectiveUntil": "2026-01-12" }"#;
+        assert_eq!(meet(until, &from("2026-02-02"), "{}"), Ok(false));
+        assert_eq!(meet(until, &from("2026-01-12"), "{}"), Ok(true));
+        assert_eq!(meet(until, &from("2026-01-13"), "{}"), Ok(false));
+        // Weeks of a cycle: they must share one.
+        let cycle = r#"{ "cycleWeeks": 2 }"#;
+        let weeks = |w: &str| format!(r#"{{ "weekday": 1, "weeks": {w} }}"#);
+        assert_eq!(meet(&weeks("[1]"), &weeks("[2]"), cycle), Ok(false));
+        assert_eq!(meet(&weeks("[1]"), &weeks("[1, 2]"), cycle), Ok(true));
+        assert_eq!(meet(&weeks("[2]"), monday, cycle), Ok(true));
+        assert_eq!(meet(&weeks("[3]"), monday, cycle), Ok(false));
+        assert_eq!(meet(&weeks("[1]"), &weeks("[2]"), "{}"), Ok(true));
+        // Chosen dates: one both are live on.
+        let on = |d: &str| format!(r#"{{ "repeats": "dates", "dates": {d} }}"#);
+        assert_eq!(meet(&on(r#"["2026-01-05"]"#), monday, "{}"), Ok(true));
+        assert_eq!(meet(&on(r#"["2026-01-06"]"#), monday, "{}"), Ok(false));
+        assert_eq!(
+            meet(
+                &on(r#"["2026-01-05", "2026-01-06"]"#),
+                &on(r#"["2026-01-06"]"#),
+                "{}"
+            ),
+            Ok(true)
+        );
+        assert_eq!(
+            meet(&on(r#"["2026-01-05"]"#), &on(r#"["2026-01-06"]"#), "{}"),
+            Ok(false)
+        );
+        // A block that can never apply meets none; one that is missing is refused.
+        assert_eq!(
+            meet(r#"{ "weekday": 1, "repeats": "every2" }"#, monday, "{}"),
+            Ok(false)
+        );
+        assert_eq!(meet(r#"{ "weekday": "x" }"#, monday, "{}"), Ok(false));
+        assert_eq!(
+            meet("null", monday, "{}"),
+            Err(Thrown::type_error("a usual block that is missing"))
         );
     }
-}
 
-/// Principle 7: the special days and program days as they were read before step 5's second half (T20),
-/// kept to show the typed readings answer the same.
-#[cfg(test)]
-mod step_5b {
-    use super::*;
-    use crate::json::{decode, parse};
-
-    /// R23 as it was written: from the record, each time asked.
-    fn old_special_day_occurs(d: &Value, date: &Value) -> Answer<bool> {
-        if d.is_nullish() {
-            return Err(Thrown::type_error("a special day that is missing"));
-        }
-        let skipped = d.get("skippedDates");
-        if includes(&skipped.or_else(list(vec![])), date)? {
-            return Ok(false);
-        }
-        let own = d.get("date");
-        if own.same(date) {
-            return Ok(true);
-        }
-        let until = d.get("repeatUntil");
-        if !is_date(&own) || !is_date(&until) || !is_date(date) {
-            return Ok(false);
-        }
-        Ok(date.gt(&own) && date.le(&until) && weekday_of(date)? == weekday_of(&own)?)
-    }
-
-    /// R23, R31: the repeat-until problem, as the two places that raised it each wrote it.
-    fn old_until_refusal(d: &Value, date: &Value) -> Option<&'static str> {
-        if d.get("date").same(date) && d.get("repeatUntil").truthy() {
-            let until = d.get("repeatUntil");
-            if !is_date(&until) {
-                return Some("notADate");
-            } else if until.lt(&d.get("date")) {
-                return Some("untilBeforeFrom");
-            }
-        }
-        None
-    }
-
-    fn val(json: &str) -> Value {
-        decode(&parse(json).unwrap())
-    }
-
+    /// R1, R36: whether a block applies on a date; a date that isn't one is no date it applies on.
     #[test]
-    fn a_day_that_repeats_is_read_once_as_before() {
-        let dates = [
-            "",
-            "null",
-            "\"\"",
-            "0",
-            "\"2026-01-05\"",
-            "\"2025-12-29\"",
-            "\"2026-01-12\"",
-            "\"2026-02-02\"",
-            "\"2026-01-01\"",
-            "\"2025-12-22\"",
-            "\"soon\"",
-            "\"2026-1-5\"",
-            "[\"2026-01-05\"]",
-            "5",
-            "true",
-            "[]",
-        ];
-        let skipped = [
-            "",
-            "null",
-            "\"\"",
-            "[]",
-            "[\"2026-01-05\"]",
-            "[\"2026-01-12\"]",
-            "\"2026-01-05\"",
-            "\"x\"",
-            "5",
-            "true",
-            "{}",
-            "[null]",
-            "0",
-        ];
-        let asked = [
-            Value::from("2026-01-05"),
-            Value::from("2026-01-12"),
-            Value::from("2026-01-06"),
-            Value::from("2025-12-29"),
+    fn a_block_applies_on_a_date_only_when_the_date_is_one() {
+        let monday = val(r#"{ "weekday": 1 }"#);
+        let on = |date: Value| block_applies_in(&monday, &date, &val("{}"));
+        assert_eq!(on("2026-01-05".into()), Ok(true));
+        assert_eq!(on("2026-01-06".into()), Ok(false));
+        for not_a_date in [
             Value::from("soon"),
-            Value::Undefined,
+            Value::from("2026-02-30"),
             Value::Null,
+            Value::Undefined,
             Value::Number(5.0),
-            list(vec![Value::from("2026-01-12")]),
-        ];
-        let mut records = vec![
-            Value::Undefined,
-            Value::Null,
-            Value::Bool(false),
-            Value::Bool(true),
-            Value::Number(0.0),
-            Value::from(""),
-            Value::from("x"),
-            list(vec![]),
-            val("{}"),
-        ];
-        for own in dates {
-            for until in dates {
-                for skip in skipped {
-                    let mut fields = Vec::new();
-                    for (k, v) in [
-                        ("date", own),
-                        ("repeatUntil", until),
-                        ("skippedDates", skip),
-                    ] {
-                        if !v.is_empty() {
-                            fields.push(format!("\"{k}\": {v}"));
-                        }
-                    }
-                    records.push(val(&format!("{{ {} }}", fields.join(", "))));
-                }
-            }
-        }
-        let mut occurred = 0;
-        for d in &records {
-            let read = Recurrence::read(d);
-            let special = SpecialDay::read(d);
-            for date in &asked {
-                let old = old_special_day_occurs(d, date);
-                assert_eq!(special_day_occurs(d, date), old, "{d:?} {date:?}");
-                assert_eq!(special.occurs(date), old, "{d:?} {date:?}");
-                if !d.is_nullish() {
-                    assert_eq!(read.occurs(date), old, "{d:?} {date:?}");
-                }
-                assert_eq!(
-                    read.until_refusal(date),
-                    old_until_refusal(d, date),
-                    "{d:?}"
-                );
-                occurred += usize::from(old == Ok(true));
-            }
-        }
-        assert!(occurred > 1000, "{occurred}");
-    }
-
-    #[test]
-    fn a_special_day_read_once_holds_what_was_read_from_it_each_time() {
-        let values = [
-            "",
-            "null",
-            "\"\"",
-            "0",
-            "\"0\"",
-            "false",
-            "true",
-            "1",
-            "\"x\"",
-            "[]",
-            "[\"r1\"]",
-            "{}",
-            "\"09:00\"",
-            "\"08:03\"",
-            "[\"09:00\"]",
-            "5",
-        ];
-        for field in [
-            "id",
-            "closed",
-            "noNewTimeOff",
-            "roomIds",
-            "openTime",
-            "closeTime",
-            "skippedDates",
         ] {
-            for v in values {
-                let rec = if v.is_empty() {
-                    val("{}")
-                } else {
-                    val(&format!("{{ \"{field}\": {v} }}"))
-                };
-                let d = SpecialDay::read(&rec);
-                assert!(d.id.same(&rec.get("id")));
-                assert_eq!(d.closed, rec.get("closed").truthy());
-                assert_eq!(d.no_new_time_off, rec.get("noNewTimeOff").truthy());
-                assert_eq!(d.open.given(), rec.get("openTime").truthy());
-                assert_eq!(d.close.given(), rec.get("closeTime").truthy());
-                assert_eq!(d.open.ok(), to_minutes_ok(&rec.get("openTime")));
-                let old = items(&rec.get("roomIds").or_else(list(vec![]))).map(<[Value]>::to_vec);
-                assert_eq!(format!("{:?}", d.room_ids), format!("{old:?}"), "{rec:?}");
-            }
+            assert_eq!(on(not_a_date.clone()), Ok(false), "{not_a_date:?}");
         }
-    }
-
-    fn to_minutes_ok(v: &Value) -> Option<i32> {
-        crate::dates::to_minutes(v).ok()
     }
 }

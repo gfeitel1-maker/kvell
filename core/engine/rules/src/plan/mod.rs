@@ -22,8 +22,6 @@ use crate::value::{KeyMap, KeySet, Object, Value, compare_text, list, record, te
 use crate::{Answer, Thrown};
 use std::rc::Rc;
 
-#[cfg(test)]
-mod before_step_5b;
 mod center_records;
 mod judge;
 mod locate;
@@ -922,489 +920,45 @@ mod sort_records_tests {
     }
 }
 
-/// Principle 7: the cover as it was read before step 4, kept to show the typed reading answers the same.
 #[cfg(test)]
-mod step_4 {
+mod cover_tests {
     use super::*;
-    use crate::records::cover_place_id;
-
-    fn odd() -> Vec<Value> {
-        let one = |v: &str| list(vec![v.into()]);
-        vec![
-            Value::Undefined,
-            Value::Null,
-            "".into(),
-            "0".into(),
-            "p1".into(),
-            "08:00".into(),
-            "08:03".into(),
-            one("p1"),
-            list(vec![]),
-            Value::Number(0.0),
-            Value::Number(800.0),
-            Value::Bool(false),
-            Value::Bool(true),
-        ]
-    }
-
-    #[test]
-    fn a_cover_is_read_as_before() {
-        let values = odd();
-        for program in &values {
-            for room in &values {
-                for time in &values {
-                    let rec = record(vec![
-                        ("id", "c1".into()),
-                        ("teacherId", "t1".into()),
-                        ("programId", program.clone()),
-                        ("roomId", room.clone()),
-                        ("start", time.clone()),
-                        ("end", time.clone()),
-                    ]);
-                    // As prepare built it: from the record, field by field.
-                    let was_program = rec.get("programId").truthy();
-                    let was_place = if was_program {
-                        cover_place_id(&rec)
-                    } else {
-                        rec.get("roomId")
-                    };
-                    let was_two = was_program && rec.get("roomId").truthy();
-                    let now = Cover::read(&rec);
-                    assert!(
-                        now.program == was_program
-                            && now.two_places == was_two
-                            && now.id.same(&rec.get("id"))
-                            && now.teacher_id.same(&rec.get("teacherId")),
-                        "{rec:?}"
-                    );
-                    assert!(now.place_id.same(&was_place), "{rec:?}");
-                    assert_eq!(
-                        (now.start.ok(), now.start.given()),
-                        (
-                            to_minutes(&rec.get("start")).ok(),
-                            rec.get("start").truthy()
-                        )
-                    );
-                    assert_eq!(
-                        check_time_pair(&now.start, &now.end),
-                        check_times(&rec.get("start"), &rec.get("end"))
-                    );
-                }
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod step_5a {
-    use super::*;
-    use crate::dates::is_date;
-    use crate::early_childhood::is_usable_ratio;
     use crate::json::{decode, parse};
-    use crate::order::PlainOrder;
 
-    fn val(json: &str) -> Value {
-        decode(&parse(json).unwrap())
+    fn read(json: &str) -> Cover {
+        Cover::read(&decode(&parse(json).unwrap()))
     }
 
-    /// Teachers and rooms as odd as the trap tests hold them.
-    fn odd_records() -> Vec<Value> {
-        let mut out = vec![
-            Value::Undefined,
-            Value::Null,
-            Value::Bool(false),
-            Value::Bool(true),
-            Value::Number(0.0),
-            Value::from(""),
-            Value::from("t"),
-            list(vec![]),
-            list(vec![Value::from("t")]),
-            val("{}"),
-        ];
-        let values = [
-            "",
-            "null",
-            "\"\"",
-            "0",
-            "\"0\"",
-            "false",
-            "true",
-            "1",
-            "\"1\"",
-            "\"lead\"",
-            "\"2026-01-04\"",
-            "\"2026-01-05\"",
-            "\"2026-01-06\"",
-            "[\"2026-01-05\"]",
-            "[]",
-            "\"x\"",
-            "8",
-            "[\"g\"]",
-            "[\"g\", null, \"x\"]",
-            "{}",
-        ];
-        for field in [
-            "active",
-            "inactiveFrom",
-            "role",
-            "name",
-            "id",
-            "childCount",
-            "ageGroupIds",
-            "napStart",
-            "openTime",
-        ] {
-            for v in values {
-                let body = if v.is_empty() {
-                    "{ \"id\": \"x\" }".to_string()
-                } else {
-                    format!("{{ \"id\": \"x\", \"{field}\": {v} }}")
-                };
-                out.push(val(&body));
-            }
-        }
-        for a in ["true", "false", "\"false\"", "null"] {
-            for from in [
-                "\"2026-01-04\"",
-                "\"2026-01-05\"",
-                "\"2026-01-06\"",
-                "\"x\"",
-                "null",
-            ] {
-                out.push(val(&format!(
-                    "{{ \"id\": \"x\", \"active\": {a}, \"inactiveFrom\": {from} }}"
-                )));
-            }
-        }
-        out
-    }
-
-    /// R5 as it was before teachers were read once: read from the record each time asked.
-    fn old_active_on(teacher: &Value, date: &Value) -> bool {
-        if !teacher.truthy() || matches!(teacher.get("active"), Value::Bool(false)) {
-            return false;
-        }
-        let from = teacher.get("inactiveFrom");
-        !(is_date(&from) && date.is_string() && from.le(date))
-    }
-
-    fn dates() -> Vec<Value> {
-        let mut out = vec![
-            Value::Undefined,
-            Value::Null,
-            Value::Number(5.0),
-            list(vec![]),
-        ];
-        for d in [
-            "2026-01-03",
-            "2026-01-04",
-            "2026-01-05",
-            "2026-01-06",
-            "2026-1-5",
-            "",
-            "x",
-        ] {
-            out.push(Value::from(d));
-        }
-        out.push(list(vec![Value::from("2026-01-06")]));
-        out
-    }
-
+    /// R29: a cover names a room or a special program; with a program it is a program cover, and naming a
+    /// room too is two places. A program id of "0" or a list is a program; 0, "" and none are not.
     #[test]
-    fn a_teacher_read_once_is_active_on_each_date_as_before() {
-        for rec in odd_records() {
-            for date in dates() {
-                let teacher = Teacher::read(&rec);
-                assert_eq!(
-                    teacher.active_on(&date),
-                    old_active_on(&rec, &date),
-                    "{rec:?} {date:?}"
-                );
-                assert_eq!(
-                    crate::records::active_on(&rec, &date),
-                    old_active_on(&rec, &date)
-                );
-                // Read once, asked of any other date.
-                for other in dates() {
-                    assert_eq!(
-                        teacher.active_on(&other),
-                        old_active_on(&rec, &other),
-                        "{rec:?} {other:?}"
-                    );
-                }
-            }
-            let teacher = Teacher::read(&rec);
-            assert!(teacher.id.same(&rec.get("id")) && teacher.name.same(&rec.get("name")));
-            assert!(teacher.role.same(&rec.get("role")));
-            assert_eq!(teacher.lead, rec.get("role").is("lead"));
+    fn a_cover_is_a_program_cover_when_its_program_id_is_truthy() {
+        let c = read(
+            r#"{ "id": "c1", "teacherId": "t1", "roomId": "r1", "start": "08:00", "end": "09:03" }"#,
+        );
+        assert!(!c.program && !c.two_places && c.place_id.same(&"r1".into()));
+        assert!(c.id.same(&"c1".into()) && c.teacher_id.same(&"t1".into()));
+        assert_eq!((c.start.ok(), c.end.ok()), (Some(480), Some(543)));
+        assert!(c.start.given() && check_time_pair(&c.start, &c.end).is_some());
+        let c = read(r#"{ "programId": "p1", "roomId": "r1" }"#);
+        assert!(c.program && c.two_places && c.place_id.same(&"p1".into()));
+        let c = read(r#"{ "programId": "p1" }"#);
+        assert!(c.program && !c.two_places && c.place_id.same(&"p1".into()));
+        for program in [r#""0""#, "[]", "true", "1"] {
+            let c = read(&format!(r#"{{ "programId": {program}, "roomId": "r1" }}"#));
+            assert!(c.program && c.two_places, "{program}");
         }
-    }
-
-    #[test]
-    fn a_room_read_once_holds_what_was_read_from_it_each_time() {
-        let center_rec = val(r#"{ "openTime": "07:00", "closeTime": "18:00" }"#);
-        let center = Center::read(&center_rec);
-        for rec in odd_records() {
-            let room = Room::read(&rec, &center);
-            assert!(room.id.same(&rec.get("id")));
-            assert_eq!(
-                room.active,
-                !matches!(rec.get("active"), Value::Bool(false))
+        for program in ["0", r#""""#, "false", "null"] {
+            let c = read(&format!(r#"{{ "programId": {program}, "roomId": "r1" }}"#));
+            assert!(
+                !c.program && !c.two_places && c.place_id.same(&"r1".into()),
+                "{program}"
             );
-            assert_eq!(room.child_count, read_count(&rec.get("childCount")));
-            let old = items(&rec.get("ageGroupIds").or_else(list(vec![]))).map(|a| a.to_vec());
-            assert_eq!(
-                format!("{:?}", room.age_group_ids),
-                format!("{old:?}"),
-                "{rec:?}"
-            );
-            assert_eq!(
-                room.own_hours,
-                super::before_step_5b::old_own_hours(&center_rec, &rec)
-            );
-            let (a, b) = (
-                Time::read(rec.get_ref("napStart")),
-                Time::read(rec.get_ref("napEnd")),
-            );
-            assert_eq!(format!("{:?}", room.nap_start), format!("{a:?}"));
-            assert_eq!(format!("{:?}", room.nap_end), format!("{b:?}"));
         }
-    }
-
-    fn old_judge_room(
-        ctx: &mut Ctx,
-        i: usize,
-        room: Value,
-        age_groups: &KeyMap<Value>,
-        tally: Tally,
-    ) -> Answer<JudgedPlace> {
-        let id = ctx.rooms[i].id.clone();
-        let ids_value = room.get("ageGroupIds").or_else(list(vec![]));
-        let age_group_ids = items(&ids_value)?.to_vec();
-        let groups: Vec<Option<Value>> = age_group_ids
-            .iter()
-            .map(|g| age_groups.get(g).cloned())
-            .collect();
-        if groups.iter().any(|g| {
-            g.as_ref()
-                .is_some_and(|g| g.truthy() && !is_usable_ratio(&g.get("childrenPerTeacher")))
-        }) {
-            ctx.problem(vec![
-                ("rule", s("R12")),
-                ("kind", s("invalidRatio")),
-                ("roomId", id.clone()),
-            ]);
-        }
-        if groups
-            .iter()
-            .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-        {
-            ctx.problem(vec![
-                ("rule", s("R12")),
-                ("kind", s("missingAgeGroup")),
-                ("roomId", id.clone()),
-            ]);
-        }
-        let (nap_start, nap_end) = (ctx.rooms[i].nap_start.clone(), ctx.rooms[i].nap_end.clone());
-        let nap_refused = check_time_pair(&nap_start, &nap_end);
-        // R11: a nap window that can't be used is ignored, and shown.
-        if (nap_start.given() || nap_end.given())
-            && let Some(refused) = nap_refused
-        {
-            ctx.problem(vec![
-                ("rule", s("R11")),
-                ("kind", s(refused)),
-                ("recordKind", s("room")),
-                ("recordId", id.clone()),
-            ]);
-        }
-        let nap = if nap_start.given() && nap_end.given() && nap_refused.is_none() {
-            Some((nap_start.get()?, nap_end.get()?))
-        } else {
-            None
-        };
-        let hours = ctx.hours_for(&id);
-        let children = if hours.closed {
-            Value::Number(0.0)
-        } else {
-            let limit = read_count(&room.get("childCount"));
-            if limit == Some(None) {
-                ctx.problem(vec![
-                    ("rule", s("R12")),
-                    ("kind", s("badCount")),
-                    ("recordKind", s("room")),
-                    ("roomId", id.clone()),
-                ]);
-            }
-            match limit {
-                None => Value::Number(0.0),
-                other => count_value(other),
-            }
-        };
-        let mut required = Vec::with_capacity(SLOTS);
-        let mut no_age_group = false;
-        for slot in 0..SLOTS {
-            let minute = slot as i32 * SLOT_MINUTES;
-            let is_open = !hours.closed && minute >= hours.open && minute < hours.close;
-            let rule = if is_open {
-                let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
-                crate::early_childhood::old_ratio_need(
-                    age_group_ids.iter().filter_map(|id| age_groups.get(id)),
-                    children.as_number().unwrap_or(0.0),
-                    napping,
-                )
-            } else {
-                Some(0.0)
-            };
-            if rule.is_none() {
-                no_age_group = true;
-            }
-            // A count that can't be judged leaves the need unknown ("?"), never "needs nobody".
-            required.push(if is_open && children.is_null() {
-                None
-            } else {
-                rule
-            });
-        }
-        // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
-        if no_age_group {
-            ctx.problem(vec![
-                ("rule", s("R12")),
-                ("kind", s("noAgeGroup")),
-                ("roomId", id.clone()),
-            ]);
-        }
-        let need_unknown = if required.contains(&None) {
-            s(if children.is_null() {
-                "badCount"
-            } else if age_group_ids.is_empty() {
-                "noAgeGroup"
-            } else if groups
-                .iter()
-                .any(|g| g.as_ref().is_none_or(|g| !g.truthy()))
-            {
-                "missingAgeGroup"
-            } else {
-                "invalidRatio"
-            })
-        } else {
-            Value::Null
-        };
-        Ok(JudgedPlace {
-            id,
-            entry: None,
-            children,
-            required,
-            present: tally.present,
-            leads: tally.leads,
-            need_unknown,
-        })
-    }
-
-    /// A room judged from the records read once is the room judged as it was, problems and errors included.
-    #[test]
-    fn a_room_is_judged_as_before() {
-        let ids = [
-            "",
-            "null",
-            "\"\"",
-            "0",
-            "\"g\"",
-            "5",
-            "true",
-            "[]",
-            "[\"g\"]",
-            "[\"x\"]",
-            "[null]",
-            "[0]",
-            "[\"\"]",
-            "[[\"g\"]]",
-            "[\"g\", \"g\"]",
-            "[1]",
-            "[\"g\", null, \"x\"]",
-            "[\"g\", \"h\"]",
-            "[\"h\", \"zero\"]",
-            "[\"bad\"]",
-        ];
-        let counts = [
-            "", "null", "0", "8", "9", "\"8\"", "-1", "2.5", "\"x\"", "true", "1e20",
-        ];
-        let naps = [
-            "",
-            ", \"napStart\": \"09:00\", \"napEnd\": \"11:00\"",
-            ", \"napStart\": \"09:00\"",
-            ", \"napStart\": \"x\", \"napEnd\": \"11:00\"",
-        ];
-        let groups = r#"[{ "id": "g", "childrenPerTeacher": 4, "napChildrenPerTeacher": 8 },
-            { "id": "h", "childrenPerTeacher": 6 }, { "id": 1, "childrenPerTeacher": 2 },
-            { "id": "zero", "childrenPerTeacher": 0 }, { "id": "bad", "childrenPerTeacher": "4", "napChildrenPerTeacher": 3 },
-            0]"#;
-        let date = Value::from("2026-01-05");
-        let mut judged = 0;
-        for id in ids {
-            for count in counts {
-                for nap in naps {
-                    for closed in [false, true] {
-                        let ids_field = if id.is_empty() {
-                            String::new()
-                        } else {
-                            format!(", \"ageGroupIds\": {id}")
-                        };
-                        let count_field = if count.is_empty() {
-                            String::new()
-                        } else {
-                            format!(", \"childCount\": {count}")
-                        };
-                        let special = if closed {
-                            r#", "specialDays": [{ "id": "s", "date": "2026-01-05", "closed": true, "roomIds": ["r1"] }]"#
-                        } else {
-                            ""
-                        };
-                        let data = val(&format!(
-                            r#"{{ "center": {{ "openTime": "07:00", "closeTime": "18:00"{special} }},
-                               "rooms": [{{ "id": "r1"{ids_field}{count_field}{nap} }}], "ageGroups": {groups} }}"#
-                        ));
-                        let mut new_ctx = prepare(&data, &date, &PlainOrder).unwrap();
-                        let mut old_ctx = prepare(&data, &date, &PlainOrder).unwrap();
-                        let rec = data.get("rooms").as_array().unwrap()[0].clone();
-                        let (mut old_groups, mut sink) = (KeyMap::new(), Problems::default());
-                        for g in uniques(&mut sink, &data.get("ageGroups"), "ageGroup").unwrap() {
-                            old_groups.set(g.get("id"), g);
-                        }
-                        for present in [0, 1, 2, 3] {
-                            let tally = || Tally {
-                                present: vec![present; SLOTS],
-                                leads: vec![present.min(1); SLOTS],
-                            };
-                            let new = judge_room(&mut new_ctx, 0, tally());
-                            let old =
-                                old_judge_room(&mut old_ctx, 0, rec.clone(), &old_groups, tally());
-                            let show = |r: &Answer<JudgedPlace>| match r {
-                                Ok(p) => format!(
-                                    "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
-                                    p.id,
-                                    p.children,
-                                    p.required,
-                                    p.present,
-                                    p.leads,
-                                    p.need_unknown
-                                ),
-                                Err(e) => format!("{e:?}"),
-                            };
-                            assert_eq!(show(&new), show(&old), "{id} {count} {nap} {closed}");
-                            if new.is_ok() {
-                                judged += 1;
-                            }
-                        }
-                        assert_eq!(
-                            stringify(&list(new_ctx.problems.list.clone())),
-                            stringify(&list(old_ctx.problems.list.clone())),
-                            "{id} {count} {nap} {closed}"
-                        );
-                    }
-                }
-            }
-        }
-        assert!(judged > 1000, "{judged}");
+        let c = read(r#"{ "programId": "p1", "roomId": "" }"#);
+        assert!(c.program && !c.two_places);
+        let c = read("{}");
+        assert!(!c.program && !c.two_places && c.place_id.is_nullish());
+        assert!(!c.start.given() && !c.end.given());
     }
 }

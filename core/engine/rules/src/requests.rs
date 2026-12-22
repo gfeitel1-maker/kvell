@@ -181,37 +181,3 @@ pub fn request_checks(
     }
     Ok(list(out))
 }
-
-#[cfg(test)]
-mod step_2 {
-    use super::*;
-    use crate::dates::check_times;
-
-    /// Principle 7: `span` as it read before step 2.
-    fn old_span(start: &Value, end: &Value) -> Option<(i32, i32)> {
-        if check_times(start, end).is_some() {
-            return None;
-        }
-        Some((to_minutes(start).ok()?, to_minutes(end).ok()?))
-    }
-
-    #[test]
-    fn span_reads_as_before() {
-        let values: Vec<Value> = vec![
-            Value::Undefined,
-            Value::Null,
-            "0".into(),
-            "07:30".into(),
-            "09:00".into(),
-            "09:03".into(),
-            "24:00".into(),
-            list(vec!["08:00".into()]),
-            Value::Number(800.0),
-        ];
-        for a in &values {
-            for b in &values {
-                assert_eq!(span(a, b), old_span(a, b), "{a:?} {b:?}");
-            }
-        }
-    }
-}

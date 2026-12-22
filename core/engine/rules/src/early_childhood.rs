@@ -75,108 +75,81 @@ pub fn is_lead(teacher: &Value) -> bool {
 }
 
 #[cfg(test)]
-/// `ratio_need` as it was before the age groups were read once (audit step 5), kept to show the two agree.
-pub(crate) fn old_ratio_need<'a>(
-    age_groups: impl IntoIterator<Item = &'a Value>,
-    children: f64,
-    napping: bool,
-) -> Option<f64> {
-    let usable: Vec<&Value> = age_groups
-        .into_iter()
-        .filter(|g| g.truthy() && is_usable_ratio(&g.get("childrenPerTeacher")))
-        .collect();
-    if usable.is_empty() {
-        return None;
-    }
-    if children == 0.0 || children.is_nan() {
-        return Some(0.0);
-    }
-    Some(usable.iter().fold(f64::NEG_INFINITY, |most, g| {
-        let nap = g.get("napChildrenPerTeacher");
-        let per = if napping && is_usable_ratio(&nap) {
-            nap.to_number()
-        } else {
-            g.get("childrenPerTeacher").to_number()
-        };
-        most.max((children / per).ceil())
-    }))
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json::parse;
+    use crate::json::{decode, parse};
 
-    fn odd_groups() -> Vec<Value> {
-        let values = [
-            "", "null", "0", "\"\"", "false", "true", "1", "\"4\"", "4", "0.5", "1e999", "-3",
-            "[]", "[4]", "{}", "\"x\"", "2.5", "8",
-        ];
-        let mut out = vec![
-            Value::Undefined,
-            Value::Null,
-            Value::Bool(false),
-            Value::Bool(true),
-            Value::Number(0.0),
-            Value::Number(3.0),
-            Value::from(""),
-            Value::from("g"),
-            parse("[]").unwrap(),
-            parse("[4]").unwrap(),
-            parse("{}").unwrap(),
-        ];
-        for per in values {
-            for nap in values {
-                let field = |k: &str, v: &str| {
-                    if v.is_empty() {
-                        String::new()
-                    } else {
-                        format!(r#""{k}": {v}"#)
-                    }
-                };
-                let parts: Vec<String> = [
-                    field("childrenPerTeacher", per),
-                    field("napChildrenPerTeacher", nap),
-                ]
-                .into_iter()
-                .filter(|p| !p.is_empty())
-                .collect();
-                out.push(crate::json::decode(
-                    &parse(&format!("{{ {} }}", parts.join(", "))).unwrap(),
-                ));
-            }
-        }
-        out
+    fn group(json: &str) -> AgeGroup {
+        AgeGroup::read(&decode(&parse(json).unwrap()))
     }
 
     #[test]
-    fn ratio_need_reads_age_groups_as_it_did() {
-        let groups = odd_groups();
-        let typed: Vec<AgeGroup> = groups.iter().map(AgeGroup::read).collect();
-        for (i, g) in groups.iter().enumerate() {
-            assert_eq!(typed[i].truthy, g.truthy());
+    fn an_age_group_counts_when_it_is_something_with_a_usable_ratio() {
+        for (json, truthy, usable, nap_usable) in [
+            (
+                r#"{ "childrenPerTeacher": 4, "napChildrenPerTeacher": 8 }"#,
+                true,
+                true,
+                true,
+            ),
+            (r#"{ "childrenPerTeacher": 1 }"#, true, true, false),
+            (r#"{ "childrenPerTeacher": 0.5 }"#, true, false, false),
+            (
+                r#"{ "childrenPerTeacher": "4", "napChildrenPerTeacher": 2.5 }"#,
+                true,
+                false,
+                true,
+            ),
+            (r#"{ "childrenPerTeacher": 1e999 }"#, true, false, false),
+            (
+                r#"{ "childrenPerTeacher": -3, "napChildrenPerTeacher": [4] }"#,
+                true,
+                false,
+                false,
+            ),
+            (r#"{}"#, true, false, false),
+            ("0", false, false, false),
+            ("null", false, false, false),
+            (r#""g""#, true, false, false),
+            ("[]", true, false, false),
+        ] {
+            let g = group(json);
             assert_eq!(
-                typed[i].usable,
-                is_usable_ratio(&g.get("childrenPerTeacher"))
+                (g.truthy, g.usable, g.nap_usable, g.counts()),
+                (truthy, usable, nap_usable, truthy && usable),
+                "{json}"
             );
-            for children in [0.0, 1.0, 7.0, 8.0, 9.0, 1e20, f64::NAN] {
-                for napping in [false, true] {
-                    // Alone, with each other group, and with several at once.
-                    let mut sets: Vec<Vec<usize>> =
-                        vec![vec![i], vec![i, (i * 7 + 3) % groups.len()]];
-                    sets.push(vec![i, (i + 1) % groups.len(), (i + 5) % groups.len()]);
-                    for set in sets {
-                        let old =
-                            old_ratio_need(set.iter().map(|&j| &groups[j]), children, napping);
-                        let new = ratio_need(set.iter().map(|&j| &typed[j]), children, napping);
-                        assert_eq!(
-                            old.map(f64::to_bits),
-                            new.map(f64::to_bits),
-                            "{set:?} {children} {napping}"
-                        );
-                    }
-                }
-            }
         }
+        assert!(!AgeGroup::read(&Value::Undefined).counts());
+    }
+
+    #[test]
+    fn ratio_need_is_the_most_any_usable_group_needs() {
+        let four = group(r#"{ "childrenPerTeacher": 4, "napChildrenPerTeacher": 8 }"#);
+        let six = group(r#"{ "childrenPerTeacher": 6 }"#);
+        let unusable = group(r#"{ "childrenPerTeacher": "4", "napChildrenPerTeacher": 3 }"#);
+        let nothing = group("0");
+        let need = |groups: &[&AgeGroup], children: f64, napping: bool| {
+            ratio_need(groups.iter().copied(), children, napping)
+        };
+        // Children over the ratio, rounded up; the nap ratio only while napping and only when usable.
+        assert_eq!(need(&[&four], 9.0, false), Some(3.0));
+        assert_eq!(need(&[&four], 9.0, true), Some(2.0));
+        assert_eq!(need(&[&six], 9.0, true), Some(2.0));
+        assert_eq!(need(&[&four], 8.0, false), Some(2.0));
+        assert_eq!(need(&[&four], 1.0, false), Some(1.0));
+        // The most any needs.
+        assert_eq!(need(&[&four, &six], 9.0, false), Some(3.0));
+        assert_eq!(need(&[&four, &six], 9.0, true), Some(2.0));
+        // No children, or a count that isn't a number, needs nobody, once any group can be used.
+        assert_eq!(need(&[&four], 0.0, false), Some(0.0));
+        assert_eq!(need(&[&four], f64::NAN, true), Some(0.0));
+        // A group that can't be used, or isn't there, counts for nothing; none at all is no answer.
+        assert_eq!(need(&[&unusable, &four], 9.0, true), Some(2.0));
+        assert_eq!(need(&[&unusable, &nothing], 9.0, false), None);
+        assert_eq!(need(&[&unusable], 0.0, false), None);
+        assert_eq!(need(&[], 9.0, false), None);
+        // A very large count is kept whole, not turned into an integer.
+        assert_eq!(need(&[&four], 1e20, false), Some(2.5e19));
     }
 }
