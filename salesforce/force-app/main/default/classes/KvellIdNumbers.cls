@@ -172,7 +172,7 @@ public with sharing class KvellIdNumbers {
     }
 
     /**
-     * DATA-66: every teacher of the center with no number, oldest first, given the next number as DATA-64
+     * DATA-66: every teacher of the center with no number (never one erased, DATA-67), oldest first, given the next number as DATA-64
      * makes it, before anything else in the change is saved; how many. The last is saved at the end of
      * the change (flush). Asks first without locking, so a change that numbers nobody locks nothing and costs one query; then goes by
      * what was read with the lock held (`load`), so teachers another change just numbered are left. A change that has
@@ -233,10 +233,10 @@ public with sharing class KvellIdNumbers {
             seriesId = rows[0].Id;
             last = lastOf(rows[0].Last__c);
             for (Kvell_Teacher__c t : [
-                SELECT Id, Name, Employee_Number__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                SELECT Id, Name, Employee_Number__c, Erased__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
                 FROM Kvell_Teacher__c WITH SYSTEM_MODE ORDER BY CreatedDate, Id
             ]) {
-                if (t.Employee_Number__c == null) unnumbered.add(t);
+                if (t.Employee_Number__c == null && !t.Erased__c) unnumbered.add(t); // DATA-67: never an erased person
                 String idNumber = tidy(t.Employee_Number__c);
                 if (idNumber != null) hold(t.Id, String.isBlank(t.Name) ? '(no name)' : t.Name.trim(), idNumber);
             }
@@ -258,11 +258,11 @@ public with sharing class KvellIdNumbers {
         }
 
         Boolean anyWaiting() {
-            return ![SELECT Id FROM Kvell_Teacher__c WHERE Employee_Number__c = null WITH SYSTEM_MODE LIMIT 1].isEmpty();
+            return ![SELECT Id FROM Kvell_Teacher__c WHERE Employee_Number__c = null AND Erased__c = false WITH SYSTEM_MODE LIMIT 1].isEmpty();
         }
 
         Integer left() {
-            return [SELECT COUNT() FROM Kvell_Teacher__c WHERE Employee_Number__c = null WITH SYSTEM_MODE];
+            return [SELECT COUNT() FROM Kvell_Teacher__c WHERE Employee_Number__c = null AND Erased__c = false WITH SYSTEM_MODE];
         }
 
         void save(List<Kvell_Teacher__c> teachers) {

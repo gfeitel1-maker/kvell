@@ -21,7 +21,8 @@
  * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
  * - `seen: 'same'` is the second the last earlier change saved its first record in;
  * - `history` is read from Kvell_Change__c, oldest first; `keepers.salesforce`, when a case gives
- *   it, replaces what this keeper must answer.
+ *   it, replaces what this keeper must answer;
+ * - `absent` is text no Kvell record holds after the case, in any text field, ignoring letter case (HIST-26).
  * The table's field cases (fieldNN plays field case NN - 1) are played the same way: Salesforce's own
  * field checks answer Kvell's field contract (core/door/fields.json, DATA-47).
  */
@@ -131,7 +132,8 @@ private class KvellDoorCasesTest {
             // Every location opens to every admin, as in the in-memory door; Salesforce keeps a second
             // location to the people chosen as it is made (ACCESS-44), so it is opened after.
             if (name == 'centers') {
-                for (SObject center : records) center.put('Only_People_Chosen__c', false);
+                // A location the case `set` keeps to the people chosen stays so (ACCESS-52).
+                for (SObject center : records) if (center.get('Only_People_Chosen__c') != true) center.put('Only_People_Chosen__c', false);
                 update records;
             }
             for (Integer i = 0; i < records.size(); i++) ids.put(tableIds[i], records[i].Id);
@@ -387,6 +389,7 @@ private class KvellDoorCasesTest {
                 }
             }
         }
+        if (expected.get('absent') != null) noneHolds((List<Object>) expected.get('absent'), name);
         if (c.get('madeAt') != null) {
             Id at = ids.get((String) c.get('madeAt'));
             Assert.areEqual(at, [SELECT Center__c FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Center__c, name + ': the history entry\'s location');
@@ -398,9 +401,38 @@ private class KvellDoorCasesTest {
         }
     }
 
+    private static final Set<Schema.DisplayType> TEXT_TYPES = new Set<Schema.DisplayType>{
+        Schema.DisplayType.STRING, Schema.DisplayType.TEXTAREA, Schema.DisplayType.EMAIL, Schema.DisplayType.PHONE,
+        Schema.DisplayType.PICKLIST, Schema.DisplayType.MULTIPICKLIST, Schema.DisplayType.URL, Schema.DisplayType.COMBOBOX
+    };
+
+    /** `absent`: no text field of any Kvell record (the history and the support log too) holds any of `texts`. */
+    private static void noneHolds(List<Object> texts, String name) {
+        for (Schema.SObjectType kind : Schema.getGlobalDescribe().values()) {
+            String o = String.valueOf(kind);
+            if (!o.startsWithIgnoreCase('Kvell_') || !o.endsWithIgnoreCase('__c')) continue;
+            Schema.DescribeSObjectResult d = kind.getDescribe();
+            if (d.isCustomSetting() || !d.isQueryable()) continue;
+            List<String> fields = new List<String>();
+            for (Schema.SObjectField f : d.fields.getMap().values()) {
+                if (TEXT_TYPES.contains(f.getDescribe().getType())) fields.add(f.getDescribe().getName());
+            }
+            if (fields.isEmpty()) continue;
+            for (SObject r : Database.query('SELECT ' + String.join(fields, ', ') + ' FROM ' + o)) {
+                for (String f : fields) {
+                    String value = r.get(f) == null ? null : String.valueOf(r.get(f));
+                    if (value == null) continue;
+                    for (Object text : texts) {
+                        if (value.containsIgnoreCase((String) text)) Assert.fail(name + ': ' + o + '.' + f + ' still holds "' + text + '": ' + value);
+                    }
+                }
+            }
+        }
+    }
+
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(134, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(154, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1143,6 +1175,126 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case134() {
         play(133);
+    }
+
+    // HIST-25 HIST-26 HIST-27 HIST-30 DATA-67 ACCESS-52
+    @IsTest
+    static void case135() {
+        play(134);
+    }
+
+    // ACCESS-52
+    @IsTest
+    static void case136() {
+        play(135);
+    }
+
+    // ACCESS-52
+    @IsTest
+    static void case137() {
+        play(136);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case138() {
+        play(137);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case139() {
+        play(138);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case140() {
+        play(139);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case141() {
+        play(140);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case142() {
+        play(141);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case143() {
+        play(142);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case144() {
+        play(143);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case145() {
+        play(144);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case146() {
+        play(145);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case147() {
+        play(146);
+    }
+
+    // HIST-29 DATA-67
+    @IsTest
+    static void case148() {
+        play(147);
+    }
+
+    // HIST-29
+    @IsTest
+    static void case149() {
+        play(148);
+    }
+
+    // HIST-29
+    @IsTest
+    static void case150() {
+        play(149);
+    }
+
+    // DATA-67
+    @IsTest
+    static void case151() {
+        play(150);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case152() {
+        play(151);
+    }
+
+    // DATA-67
+    @IsTest
+    static void case153() {
+        play(152);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case154() {
+        play(153);
     }
 
     // DATA-47

@@ -36,9 +36,10 @@ public with sharing class KvellDoor {
     private static Boolean failInTest = false; // lets a test meet a problem Kvell can't explain
 
     private static Id here; // the location this change is at
+    private static String hereZone; // its time zone, as arrive found it
     private static Set<Id> atHome = new Set<Id>(); // records already found to be there
 
-    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps } or { undo, words }. */
+    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps }, { undo, words } or { erase, name, seen, location } (HIST-25). */
     public static Map<String, Object> apply(String changeJson) {
         Map<String, Object> change;
         try {
@@ -53,12 +54,14 @@ public with sharing class KvellDoor {
         if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', KvellAnswers.NO_ACCESS);
         here = null;
         atHome.clear();
+        erasedAt.clear(); // who was erased is read again by each change
         KvellIdNumbers.reset(); // what an earlier change read of the ID numbers is not this one's (DATA-64)
         Savepoint sp = Database.setSavepoint();
         try {
             KvellAnswers.at(null);
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
-            Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo'), (String) change.get('location')) : run(change, label);
+            Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo'), (String) change.get('location'))
+                : change.get('erase') != null ? erase(change) : run(change, label);
             result.put('ok', true);
             return result;
         } catch (RefusalException e) {
@@ -96,6 +99,7 @@ public with sharing class KvellDoor {
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
+        forNobodyErased(steps);
         standInsWhole(steps);
         if (isFile((String) change.get('group'))) onlyOpening(steps);
         if (first.get('op') == 'removeLocation') {
@@ -185,6 +189,7 @@ public with sharing class KvellDoor {
             throw new RefusalException('That ' + word('location', 'location') + ' isn\'t available. Please reload the page. ' + nothing);
         }
         here = found.Id;
+        hereZone = KvellLocations.zoneOf(found);
         KvellAnswers.at(here);
     }
 
@@ -238,6 +243,121 @@ public with sharing class KvellDoor {
         if (o == 'Kvell_Center__c' && (f.getName() == 'OwnerId' || f.getName() == 'Only_People_Chosen__c')) {
             throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup. ' + nothing);
         }
+    }
+
+    // ---------- a person's details erased (HIST-25 to HIST-31, D282, D291) ----------
+
+    private static final String NOT_FOR_ERASED = 'That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.';
+    private static final String NOT_UNDONE_ERASED = 'That change belongs to a person whose details were erased, so it can\'t be undone. Nothing was undone.';
+    private static final String NOT_UNDONE_ERASING = 'Erasing a person\'s details can\'t be undone. Nothing was undone.';
+    /** Where a step names a record (HIST-21), as the in-memory door reads it: its own id, a cover's or links step's records, the lookups in its fields. */
+    private static final Set<String> NAMES_ONE = new Set<String>{
+        'id', 'teacherId', 'roomId', 'programId', 'standsInFor', 'parent',
+        'Center__c', 'Teacher__c', 'Room__c', 'Program__c', 'Age_Group__c', 'Special_Day__c', 'Stands_In_For__c', 'Request__c', 'Replaces__c'
+    };
+    private static final Set<String> NAMES_MANY = new Set<String>{ 'wanted', 'standInBlocks' };
+    /** The kinds of record that are a teacher's (by Teacher__c; a cover also by Stands_In_For__c), and the teacher's own. */
+    private static final Set<String> A_TEACHERS = new Set<String>{
+        'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Day_Change__c', 'Kvell_Meeting__c'
+    };
+    /** The erased teachers of each location, read once a change; forgotten whenever someone may have been erased (KvellErase). */
+    private static Map<Id, Set<Id>> erasedAt = new Map<Id, Set<Id>>();
+
+    /** A person's details erased at the location the change names, by KvellErase, which checks the overseer first (ACCESS-52). */
+    private static Map<String, Object> erase(Map<String, Object> change) {
+        Datetime seen = parseSeen(change.get('seen'));
+        forgetShared();
+        erasedAt.clear();
+        arrive((String) change.get('location'), KvellErase.NOTHING);
+        return KvellErase.erase(here, change, seen, hereZone);
+    }
+
+    /** The erased teachers of this location. */
+    private static Set<Id> erasedHere() {
+        if (here == null) return new Set<Id>();
+        if (!erasedAt.containsKey(here)) {
+            erasedAt.put(here, new Map<Id, Kvell_Teacher__c>([SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :here AND Erased__c = true WITH USER_MODE]).keySet().clone());
+        }
+        return erasedAt.get(here);
+    }
+
+    /** The ids of a teacher's records (or a teacher) that `value` names where a record is named (NAMES_ONE, NAMES_MANY). */
+    private static void namedIn(Object value, String key, Set<Id> ids) {
+        if (value instanceof String) {
+            if (key == null || !NAMES_ONE.contains(key)) return;
+            Id id = KvellLocations.idOf(value);
+            if (id != null && A_TEACHERS.contains(String.valueOf(id.getSObjectType()))) ids.add(id);
+        } else if (value instanceof List<Object>) {
+            for (Object v : (List<Object>) value) namedIn(v, key != null && NAMES_MANY.contains(key) ? 'id' : null, ids);
+        } else if (value instanceof Map<String, Object>) {
+            Map<String, Object> m = (Map<String, Object>) value;
+            for (String k : m.keySet()) namedIn(m.get(k), k, ids);
+        }
+    }
+
+    /** True when one of `ids` is an erased teacher, or a record of one (a cover also standing in for one). */
+    private static Boolean ofErased(Set<Id> ids, Set<Id> gone) {
+        Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
+        for (Id id : ids) {
+            if (gone.contains(id)) return true;
+            String o = String.valueOf(id.getSObjectType());
+            if (o == 'Kvell_Teacher__c' || !A_TEACHERS.contains(o)) continue;
+            if (!byKind.containsKey(o)) byKind.put(o, new Set<Id>());
+            byKind.get(o).add(id);
+        }
+        for (String o : byKind.keySet()) {
+            Boolean cover = o == 'Kvell_Cover__c';
+            for (SObject r : Database.queryWithBinds(
+                'SELECT Teacher__c' + (cover ? ', Stands_In_For__c' : '') + ' FROM ' + o + ' WHERE Id IN :ids',
+                new Map<String, Object>{ 'ids' => byKind.get(o) }, AccessLevel.USER_MODE
+            )) {
+                if (gone.contains((Id) r.get('Teacher__c')) || (cover && gone.contains((Id) r.get('Stands_In_For__c')))) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused whole. The
+     * erased are read only when a step names a teacher or a teacher's record.
+     */
+    private static void forNobodyErased(List<Object> steps) {
+        Set<Id> named = new Set<Id>();
+        namedIn(steps, null, named);
+        if (named.isEmpty()) return;
+        Set<Id> gone = erasedHere();
+        if (!gone.isEmpty() && ofErased(named, gone)) throw new RefusalException(NOT_FOR_ERASED);
+    }
+
+    /** HIST-28: an Undo of a change that names a person erased, or a record of theirs, anywhere in it. */
+    private static void undoneForNobodyErased(List<Object> records) {
+        Set<Id> gone = erasedHere();
+        if (gone.isEmpty()) return;
+        Set<String> goneText = new Set<String>();
+        for (Id id : gone) goneText.add(String.valueOf(id));
+        Set<Id> theirs = new Set<Id>();
+        for (Object item : records) {
+            if (namesAny(item, goneText)) throw new RefusalException(NOT_UNDONE_ERASED);
+            Id id = item instanceof Map<String, Object> ? KvellLocations.idOf(((Map<String, Object>) item).get('id')) : null;
+            if (id != null) theirs.add(id);
+        }
+        if (ofErased(theirs, gone)) throw new RefusalException(NOT_UNDONE_ERASED);
+    }
+
+    /** Whether any text anywhere in `value` is one of `texts`. */
+    private static Boolean namesAny(Object value, Set<String> texts) {
+        if (value instanceof String) return texts.contains((String) value);
+        if (value instanceof List<Object>) {
+            for (Object v : (List<Object>) value) if (namesAny(v, texts)) return true;
+        } else if (value instanceof Map<String, Object>) {
+            for (Object v : ((Map<String, Object>) value).values()) if (namesAny(v, texts)) return true;
+        }
+        return false;
+    }
+
+    /** DATA-67: that a person is erased is set only by erasing them (KvellErase), or by a Kvell file that says so; never as a plain field. */
+    private static void notErasedByHand(String o, Schema.DescribeFieldResult f, String nothing) {
+        if (o == 'Kvell_Teacher__c' && f.getName() == 'Erased__c') throw new RefusalException('That can\'t be set here. ' + nothing);
     }
 
     /**
@@ -767,6 +887,7 @@ public with sharing class KvellDoor {
             Object value = resolve(given.get(field), made);
             Schema.DescribeFieldResult f = describe(fieldMap, o, field);
             notWhoOpens(o, f, 'Nothing was saved.');
+            notErasedByHand(o, f, 'Nothing was saved.');
             record.put(field, typed(f, value));
             after.put(field, plain(record.get(field)));
         }
@@ -874,15 +995,15 @@ public with sharing class KvellDoor {
      * unless a teacher (or an earlier row of the file) holds it. Those kept are held first, then the rest (none given, or held)
      * are given the next numbers, so a number typed in the file is never displaced by one made for another (DATA-66).
      */
-    private static List<String> fillNumbers(List<Object> given) {
+    private static List<String> fillNumbers(List<Object> given, List<Boolean> erased) {
         numbersLocked();
         Set<String> kept = new Set<String>();
         List<String> typedNumbers = new List<String>();
-        for (Object raw : given) {
-            Map<String, Object> r = (Map<String, Object>) raw;
+        for (Integer i = 0; i < given.size(); i++) {
+            Map<String, Object> r = (Map<String, Object>) given[i];
             Map<String, Object> fields = r.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) r.get('fields') : new Map<String, Object>();
             String typed = KvellIdNumbers.tidy(fields.get('Employee_Number__c'));
-            if (typed == null || KvellIdNumbers.holder(null, typed) != null || kept.contains(typed.toLowerCase())) {
+            if (erased[i] || typed == null || KvellIdNumbers.holder(null, typed) != null || kept.contains(typed.toLowerCase())) {
                 typedNumbers.add(null);
             } else {
                 kept.add(typed.toLowerCase());
@@ -891,6 +1012,10 @@ public with sharing class KvellDoor {
         }
         List<String> numbers = new List<String>();
         for (Integer i = 0; i < given.size(); i++) {
+            if (erased[i]) {
+                numbers.add(null); // DATA-67: an erased person stays with no number
+                continue;
+            }
             String idNumber = typedNumbers[i] == null ? madeNumber(kept) : typedNumbers[i];
             Map<String, Object> r = (Map<String, Object>) given[i];
             KvellIdNumbers.hold(null, name(r, 'Kvell_Teacher__c'), idNumber);
@@ -1002,6 +1127,7 @@ public with sharing class KvellDoor {
                 if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
                 Schema.DescribeFieldResult f = known.get(field);
                 notWhoOpens(o, f, 'Nothing was saved.');
+                notErasedByHand(o, f, 'Nothing was saved.');
                 record.put(field, typed(f, resolve(given.get(field), made)));
                 after.put(field, plain(record.get(field)));
             }
@@ -1039,6 +1165,7 @@ public with sharing class KvellDoor {
                 if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
                 if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
                 notWhoOpens(o, known.get(field), 'Nothing was saved.');
+                notErasedByHand(o, known.get(field), 'Nothing was saved.');
                 names.add(field);
             }
             namesOf.add(names);
@@ -1194,14 +1321,26 @@ public with sharing class KvellDoor {
         Map<String, Schema.DescribeFieldResult> known = new Map<String, Schema.DescribeFieldResult>();
         Schema.SObjectType kind = Schema.getGlobalDescribe().get(o);
         Boolean owns = KvellLocations.ownsField(o);
+        Boolean teachers = o == 'Kvell_Teacher__c';
+        // FILE-22: a file that holds a person erased is opened only by an overseer, who keeps them erased with no number.
+        List<Boolean> erased = new List<Boolean>();
+        for (Object raw : given) {
+            Object fieldsGiven = ((Map<String, Object>) raw).get('fields');
+            Object mark = teachers && fieldsGiven instanceof Map<String, Object> ? ((Map<String, Object>) fieldsGiven).get('Erased__c') : null;
+            erased.add(mark instanceof Boolean && (Boolean) mark);
+        }
+        if (erased.contains(true) && !KvellAccess.isOverseer()) {
+            throw new RefusalException('This file holds a person whose details were erased, so only a Kvell overseer can open it. Nothing was saved.');
+        }
         List<SObject> rows = new List<SObject>();
-        List<String> numbers = o == 'Kvell_Teacher__c' ? fillNumbers(given) : null; // FILE-21
+        List<String> numbers = teachers ? fillNumbers(given, erased) : null; // FILE-21
         for (Integer at = 0; at < given.size(); at++) {
             Map<String, Object> r = (Map<String, Object>) given[at];
             SObject record = kind.newSObject();
             Map<String, Object> fields = (Map<String, Object>) r.get('fields');
             for (String field : fields.keySet()) {
                 if (field == 'Id' || field == 'Center__c') continue;
+                if (teachers && field.equalsIgnoreCase('Erased__c')) continue; // set below, by KvellErase alone
                 if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
                 record.put(field, typed(known.get(field), fields.get(field)));
             }
@@ -1215,6 +1354,12 @@ public with sharing class KvellDoor {
             Map<String, Object> bad = (Map<String, Object>) given[e.getDmlIndex(0)];
             // Said to the admin more fully than the history keeps it.
             throw new RefusalException((bad.get('called') instanceof String ? (String) bad.get('called') : name(bad, o)) + ' couldn\'t be brought in: ' + KvellAnswers.refusedSave(e));
+        }
+        Set<Id> keptErased = new Set<Id>();
+        for (Integer i = 0; i < rows.size(); i++) if (teachers && erased[i]) keptErased.add(rows[i].Id);
+        if (!keptErased.isEmpty()) {
+            KvellErase.keepErased(here, groupId, keptErased);
+            erasedAt.clear();
         }
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         for (Integer i = 0; i < rows.size(); i++) {
@@ -1238,6 +1383,7 @@ public with sharing class KvellDoor {
         for (String field : given.keySet()) {
             if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
             notWhoOpens(o, describe(fieldMap, o, field), 'Nothing was saved.');
+            notErasedByHand(o, describe(fieldMap, o, field), 'Nothing was saved.');
             names.add(field);
         }
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
@@ -1570,7 +1716,9 @@ public with sharing class KvellDoor {
         if (![SELECT Id FROM Kvell_Change__c WHERE Undoes__c = :done.Id WITH USER_MODE LIMIT 1].isEmpty()) {
             throw new RefusalException('That change was already undone.');
         }
+        if (done.Group__c == KvellErase.GROUP_ID) throw new RefusalException(NOT_UNDONE_ERASING); // HIST-28
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
+        undoneForNobodyErased(records); // HIST-28: it would bring a person's details back, or change them
         // HIST-8 (D288): undoing an add would remove a teacher or a room, which is never done; the admin makes them inactive instead.
         Boolean addedTeacher = false;
         Boolean addedRoom = false;
@@ -1815,12 +1963,12 @@ public with sharing class KvellDoor {
 
     /** "Jordan changed Infants 3 at 9:12 AM since you opened it. Nothing was saved." */
     /**
-     * HIST-3: whether someone saved `record` after `seen`. Salesforce keeps when a record was saved to
+     * HIST-3: whether someone saved `record` after `seen` (KvellErase asks it too, HIST-25). Salesforce keeps when a record was saved to
      * the whole second (and `seen` is cut to it), so a save in the very second of the read counts as
      * after it, unless it was this admin's own: theirs was there to read, and counting it would refuse
      * the admin's next change to what they just saved.
      */
-    private static Boolean savedSince(SObject record, Datetime seen) {
+    public static Boolean savedSince(SObject record, Datetime seen) {
         Datetime saved = modifiedAt(record);
         return saved > seen || (saved == seen && modifiedBy(record) != UserInfo.getUserId());
     }
@@ -1839,7 +1987,7 @@ public with sharing class KvellDoor {
         return was != null ? was.savedBy : (Id) record.get('LastModifiedById');
     }
 
-    private static String changedText(SObject record, String label, String nothing) {
+    public static String changedText(SObject record, String label, String nothing) {
         String tail = nothing == 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. ';
         return who(record) + ' changed ' + label + ' ' + when(modifiedAt(record)) + tail + nothing;
     }

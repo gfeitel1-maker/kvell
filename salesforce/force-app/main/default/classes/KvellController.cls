@@ -19,7 +19,7 @@ public with sharing class KvellController {
      * The location is the one asked for; with none asked for, or one the admin can't open, it is the
      * first by name (DATA-39). Nothing of any other location is read but its name.
      *
-     * Answers { now, me, location, locations, noneToOpen, records }: `location` is the one loaded (null
+     * Answers { now, me, location, locations, noneToOpen, records, canErase }: `location` is the one loaded (null
      * when there is none yet, or, `noneToOpen` being true, none the admin can open, ACCESS-47) and
      * `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
@@ -38,7 +38,8 @@ public with sharing class KvellController {
         for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'limited' => limited.contains(c.Id), 'removable' => c.Id == here && all.size() > 1 && KvellDoor.untouchedFromFile(here) });
         return new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
-            'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay)
+            'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay),
+            'canErase' => KvellAccess.isOverseer() // ACCESS-52: only an overseer is offered Erase
         };
     }
 
@@ -63,7 +64,7 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WHERE Room__r.Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c
+            SELECT Id, Name, Role__c, Active__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Erased__c
             FROM Kvell_Teacher__c WHERE Center__c = :here WITH USER_MODE ORDER BY Id
         ]);
         // Usual blocks still in force on the first date or later, however far ahead they start, so a new
@@ -341,8 +342,14 @@ public with sharing class KvellController {
             teacherIds.add(m.Teacher__c);
         }
         Map<Id, Kvell_Teacher__c> teachers = new Map<Id, Kvell_Teacher__c>([
-            SELECT Id, Email__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE ORDER BY Id
+            SELECT Id, Email__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE ORDER BY Id
         ]);
+        // DATA-67: nothing goes to a person whose details were erased.
+        for (Kvell_Teacher__c t : teachers.values()) {
+            if (t.Erased__c) {
+                throw refusal('Nothing was sent: ' + (new Set<Id>(messageIds).size() == 1 ? 'that ' : 'a ') + KvellAnswers.word('message', 'message') + ' is for a person whose details were erased.');
+            }
+        }
         String sender = messages.isEmpty() ? 'Kvell' : messages[0].Teacher__r.Center__r.Name;
         Datetime now = Datetime.now();
         Id me = UserInfo.getUserId();
