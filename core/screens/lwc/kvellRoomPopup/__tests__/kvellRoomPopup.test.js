@@ -264,17 +264,17 @@ describe('SHOW-210 dragging a card onto a gap, with a mouse or a finger', () => 
             el.addEventListener('place', placed);
             pointer('pointerdown', card, { x: 30, y: 410, kind });
             pointer('pointermove', card, { x: 31, y: 411, kind }); // a nudge is not a drag
-            expect($(el, '.card_ghost')).toBeNull();
+            expect($(el, '.kv-drag-ghost')).toBeNull();
             pointer('pointermove', card, { x: 300, y: 110, kind });
             await flush();
-            expect($(el, '.card_ghost')).not.toBeNull();
+            expect($(el, '.kv-drag-ghost')).not.toBeNull();
             expect(all(el, 'button.gap')[0].className).toContain('gap_over');
             expect($(el, '.gap-name').textContent).toBe('Cara Float');
             expect($(el, '.preview-message').textContent).toBe('Drafts a message to Cara Float');
             pointer('pointerup', card, { x: 300, y: 110, kind });
             await flush();
             expect(placed.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara', times: [{ start: '09:00', end: '10:00' }] });
-            expect($(el, '.card_ghost')).toBeNull();
+            expect($(el, '.kv-drag-ghost')).toBeNull();
             // Placed, Search is cleared, so the card is gone before the browser's click after the drag; the
             // next real tap on a card is a tap.
             expect($(el, 'button.card')).toBeNull();
@@ -308,7 +308,7 @@ describe('SHOW-210 dragging a card onto a gap, with a mouse or a finger', () => 
         card.click();
         await flush();
         expect(placed).not.toHaveBeenCalled();
-        expect([$(el, '.card_ghost'), card.getAttribute('aria-pressed')]).toEqual([null, 'false']);
+        expect([$(el, '.kv-drag-ghost'), card.getAttribute('aria-pressed')]).toEqual([null, 'false']);
         // The browser taking the pointer back over a gap places nobody either.
         pointer('pointerdown', card, { x: 30, y: 410 });
         pointer('pointermove', card, { x: 300, y: 110 });
@@ -425,11 +425,11 @@ describe('D191 the pop-up on a computer: readable gaps, a line that keeps its pl
         at(card, 20, 400, 160, 80);
         pointer('pointerdown', card, { x: 30, y: 410 });
         pointer('pointermove', card, { x: 300, y: 110 });
-        const ghost = $(el, '.card_ghost');
+        const ghost = $(el, '.kv-drag-ghost');
         // Its bottom 12px above the pointer, its left 12px before it.
         expect(ghost.style.transform).toBe('translate(288px, 18px)');
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        expect($(el, '.card_ghost')).toBeNull();
+        expect($(el, '.kv-drag-ghost')).toBeNull();
     });
 });
 

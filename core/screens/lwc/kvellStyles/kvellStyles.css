@@ -1989,3 +1989,27 @@ button.day-mark[aria-pressed='true']:hover {
         animation: none;
     }
 }
+
+/*
+ * Drag and drop kit (D277, A6): a card is picked up by pointer events, never the browser's own drag. The
+ * layer holds the copy that follows the pointer (kv-drag-ghost: on the drag plane, over the dialogs, on the
+ * overlay shadow, never catching the pointer); the one picked up stays where it was, faded (kv-dragging).
+ * The place it would land is the chosen look (kv-selected).
+ */
+.kv-drag-layer {
+    display: contents;
+}
+
+.kv-drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--kv-layer-drag);
+    pointer-events: none;
+    box-shadow: var(--kv-shadow-overlay);
+    cursor: grabbing;
+}
+
+.kv-dragging {
+    opacity: var(--kv-faded);
+}

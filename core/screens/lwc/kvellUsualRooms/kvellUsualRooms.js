@@ -702,10 +702,11 @@ export default class KvellUsualRooms extends LightningElement {
             drag.card.setPointerCapture?.(event.pointerId);
             this.lifted = drag.key;
             const ghost = /** @type {HTMLElement} */ (drag.card.cloneNode(true));
-            ghost.classList.add('card_ghost');
+            ghost.classList.add('kv-drag-ghost');
             ghost.setAttribute('aria-hidden', 'true');
+            ghost.style.boxSizing = 'border-box'; // its width is the card's whole width
             ghost.style.width = `${drag.card.getBoundingClientRect().width}px`;
-            /** @type {HTMLElement} */ (this.root.querySelector('.ghost-layer')).appendChild(ghost);
+            /** @type {HTMLElement} */ (this.root.querySelector('.kv-drag-layer')).appendChild(ghost);
             drag.ghost = ghost;
         }
         if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - GHOST_GAP_PX}px, ${event.clientY - drag.height - GHOST_GAP_PX}px)`;
