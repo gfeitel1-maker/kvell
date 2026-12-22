@@ -44,18 +44,23 @@ pub(crate) fn home_room_of(ctx: &Ctx, t: usize) -> Answer<Value> {
     Ok(home)
 }
 
-/// The usual room blocks that apply on a date, as { teacherId, roomId, start, end }.
-pub fn usual_room_blocks(
-    records: &CenterRecords,
-    date: &Value,
-    order: &dyn TextOrder,
-) -> Answer<Value> {
-    let ctx = prepare_day(records, date, order)?;
-    if ctx.closed {
-        return Ok(list(vec![]));
-    }
+/// One usual room block that applies on a day, as the day prepared holds it (audit step 7): who, in which
+/// room, and from when to when, the times as the block read them.
+pub(crate) struct RoomBlock {
+    pub teacher: Value,
+    pub room: Value,
+    pub start: Time,
+    pub end: Time,
+}
+
+/// The usual room blocks that apply on the day prepared, in the order the answer gives them: empty on a
+/// closed day (R2). R46: a person's rooms in hours switched for the day come after the usual ones they
+/// replace. `usual_room_blocks` and the request checks (R47) both read the day through this.
+pub(crate) fn room_blocks_of(ctx: &Ctx) -> Vec<RoomBlock> {
     let mut out = Vec::new();
-    // R46: a person's rooms in hours switched for the day come after the usual ones they replace.
+    if ctx.closed {
+        return out;
+    }
     let switched = (0..ctx.all_blocks.len()).filter(|&b| ctx.all_blocks[b].day_change);
     for b in ctx.usual_blocks.iter().copied().chain(switched) {
         let block = &ctx.all_blocks[b];
@@ -70,15 +75,37 @@ pub fn usual_room_blocks(
             && ctx.room_active(&room_id)
             && !ctx.hours_for(&room_id).closed
         {
-            out.push(record(vec![
-                ("teacherId", block.teacher.clone()),
-                ("roomId", room_id),
-                ("start", block.start.raw.clone()),
-                ("end", block.end.raw.clone()),
-            ]));
+            out.push(RoomBlock {
+                teacher: block.teacher.clone(),
+                room: room_id,
+                start: block.start.clone(),
+                end: block.end.clone(),
+            });
         }
     }
-    Ok(list(out))
+    out
+}
+
+/// The usual room blocks that apply on a date, as { teacherId, roomId, start, end }.
+pub fn usual_room_blocks(
+    records: &CenterRecords,
+    date: &Value,
+    order: &dyn TextOrder,
+) -> Answer<Value> {
+    let ctx = prepare_day(records, date, order)?;
+    Ok(list(
+        room_blocks_of(&ctx)
+            .into_iter()
+            .map(|b| {
+                record(vec![
+                    ("teacherId", b.teacher),
+                    ("roomId", b.room),
+                    ("start", b.start.raw),
+                    ("end", b.end.raw),
+                ])
+            })
+            .collect(),
+    ))
 }
 
 /// Whether the center opens on a date, its hours and the teachers its usual plan schedules;

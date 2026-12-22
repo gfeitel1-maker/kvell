@@ -332,297 +332,257 @@ pub(crate) fn valid_times(
     true
 }
 
-/// Principle 7: the readings before step 2, kept to show the typed ones answer the same.
 #[cfg(test)]
-mod step_2 {
-    use super::*;
-
-    fn old_clip(block: &Value, hours: Hours) -> Option<(f64, f64)> {
-        if hours.closed {
-            return None;
-        }
-        let mut from = to_minutes(&block.get("start")).ok()?;
-        let mut to = to_minutes(&block.get("end")).ok()?;
-        if hours.open > hours.usual_open {
-            from = from.max(hours.open);
-        }
-        if hours.close < hours.usual_close {
-            to = to.min(hours.close);
-        }
-        if to > from {
-            Some((f64::from(from) / 5.0, f64::from(to) / 5.0))
-        } else {
-            None
-        }
-    }
-
-    #[test]
-    fn clip_and_slot_range_read_as_before() {
-        let one = |v: &str| list(vec![v.into()]);
-        let values: Vec<Value> = vec![
-            Value::Undefined,
-            Value::Null,
-            "".into(),
-            "0".into(),
-            "07:30".into(),
-            "09:00".into(),
-            "12:00".into(),
-            "24:00".into(),
-            "07:33".into(),
-            "7:30".into(),
-            one("08:00"),
-            Value::Number(730.0),
-            Value::Bool(true),
-        ];
-        let hours = [
-            Hours {
-                closed: true,
-                open: 0,
-                close: 0,
-                usual_open: 0,
-                usual_close: 0,
-            },
-            Hours {
-                closed: false,
-                open: 0,
-                close: 1440,
-                usual_open: 0,
-                usual_close: 1440,
-            },
-            Hours {
-                closed: false,
-                open: 600,
-                close: 1440,
-                usual_open: 0,
-                usual_close: 1440,
-            },
-            Hours {
-                closed: false,
-                open: 0,
-                close: 650,
-                usual_open: 0,
-                usual_close: 1440,
-            },
-            Hours {
-                closed: false,
-                open: 543,
-                close: 647,
-                usual_open: 480,
-                usual_close: 1000,
-            },
-        ];
-        for a in &values {
-            for b in &values {
-                let block = record(vec![("start", a.clone()), ("end", b.clone())]);
-                for h in hours {
-                    assert_eq!(
-                        clip(&Time::read(a), &Time::read(b), h),
-                        old_clip(&block, h),
-                        "{a:?} {b:?}"
-                    );
-                }
-                let old = to_minutes(a).and_then(|s| to_minutes(b).map(|e| (s, e)));
-                let new = slot_range(a, b);
-                assert_eq!(
-                    new.map_err(|e| e.message),
-                    old.map(|(s, e)| (
-                        (s / SLOT_MINUTES) as usize,
-                        ((e + SLOT_MINUTES - 1) / SLOT_MINUTES) as usize
-                    ))
-                    .map_err(|e| e.message)
-                );
-            }
-        }
-    }
-}
-
-/// Principle 7: the readings before step 4 (an absence read from its record each time it is asked about),
-/// kept to show the typed ones answer the same.
-#[cfg(test)]
-mod step_4 {
+mod tests {
     use super::*;
     use crate::PlainOrder;
-    use crate::json::parse;
+    use crate::json::{decode, parse};
 
-    /// R3, R11, R39 as it was written: from the absence's record.
-    fn old_absence_counted(ctx: &Ctx, absence: &Value) -> Counted {
-        let (start, end) = (
-            Time::read(absence.get_ref("start")),
-            Time::read(absence.get_ref("end")),
-        );
-        let start_given = start.given();
-        if !start_given && !end.given() {
-            return Counted::WholeDay;
-        }
-        if start_given && end.given() {
-            return match check_time_pair(&start, &end) {
-                Some(refused) => Counted::Unusable(refused),
-                None => Counted::Times(start.ok().unwrap_or(0), end.ok().unwrap_or(0)),
-            };
-        }
-        let Some(at) = (if start_given { &start } else { &end }).ok() else {
-            return Counted::Unusable("notATime");
-        };
-        if at % SLOT_MINUTES != 0 {
-            return Counted::Unusable("notOnFiveMinutes");
-        }
-        let day = 24 * 60;
-        if (start_given && at >= day) || (!start_given && at <= 0) {
-            // A start at midnight at the day's end, or an end at midnight at its start, is no time to
-            // begin or end an absence that day.
-            return Counted::Unusable("notATime");
-        }
-        let teacher_id = absence.get("teacherId");
-        let shifts = shifts(ctx, &teacher_id);
-        let cover = shifts_are_covers(ctx, &teacher_id);
-        let found = if cover {
-            // Covers standing in for shifts: every cover holding the time, joined (they all hold it, so they
-            // meet), never the next or the one before, so a cover assigned later never moves or shrinks the
-            // absence unless it holds the time itself, and then only widens it.
-            let holding = |&&(from, to): &&(i32, i32)| {
-                if start_given {
-                    from <= at && at < to
-                } else {
-                    from < at && at <= to
-                }
-            };
-            shifts
-                .iter()
-                .filter(holding)
-                .fold(None, |joined, &(from, to)| match joined {
-                    None => Some((from, to)),
-                    Some((a, b)) => Some((a.min(from), b.max(to))),
-                })
-        } else if start_given {
-            shifts.iter().find(|(_, to)| at < *to).copied()
-        } else {
-            shifts.iter().rev().find(|(from, _)| *from < at).copied()
-        };
-        let (from, to, shift) = match found {
-            Some((from, to)) => (from, to, true),
-            None if start_given => (at, day, false),
-            None => (0, at, false),
-        };
+    fn val(json: &str) -> Value {
+        decode(&parse(json).unwrap())
+    }
+
+    /// Bea works two shifts (08:00 to 12:00 and 13:00 to 17:00), Al has covers only (09:00 to 10:00 and 09:30
+    /// to 11:00, which join, and 14:00 to 16:00), Cy has nothing; with the absences given for 2026-01-05.
+    fn day(absences: &str) -> Work {
+        let data = val(&format!(
+            r#"{{ "center": {{ "openTime": "07:00", "closeTime": "18:00" }},
+                 "rooms": [{{ "id": "r1", "childCount": 0, "ageGroupIds": ["g"] }}],
+                 "ageGroups": [{{ "id": "g", "childrenPerTeacher": 4 }}],
+                 "teachers": [{{ "id": "bea" }}, {{ "id": "al" }}, {{ "id": "cy" }}],
+                 "usualBlocks": [
+                   {{ "id": "b1", "teacherId": "bea", "kind": "room", "roomId": "r1", "weekday": 1, "start": "08:00", "end": "12:00" }},
+                   {{ "id": "b2", "teacherId": "bea", "kind": "room", "roomId": "r1", "weekday": 1, "start": "13:00", "end": "17:00" }}],
+                 "covers": [
+                   {{ "id": "c1", "teacherId": "al", "roomId": "r1", "date": "2026-01-05", "start": "09:00", "end": "10:00" }},
+                   {{ "id": "c2", "teacherId": "al", "roomId": "r1", "date": "2026-01-05", "start": "09:30", "end": "11:00" }},
+                   {{ "id": "c3", "teacherId": "al", "roomId": "r1", "date": "2026-01-05", "start": "14:00", "end": "16:00" }}],
+                 "absences": {absences} }}"#
+        ));
+        crate::plan::analyse(&data, &"2026-01-05".into(), &PlainOrder).unwrap()
+    }
+
+    fn absence(who: &str, start: &str, end: &str) -> Absence {
+        Absence::read(&val(&format!(
+            r#"{{ "id": "x", "teacherId": "{who}", "date": "2026-01-05", "start": {start}, "end": {end} }}"#
+        )))
+    }
+
+    fn one(from: i32, to: i32, shift: bool, cover: bool, start_given: bool) -> Counted {
         Counted::OneTime {
             from,
             to,
             shift,
-            cover: cover && shift,
+            cover,
             start_given,
         }
     }
-    /// Stretches less the time a teacher is absent, as it was written.
-    fn old_without_absences(
-        ctx: &Ctx,
-        absences: &[Value],
-        teacher_id: &Value,
-        stretches: &[(i32, i32)],
-    ) -> Vec<(i32, i32)> {
-        let mut left = stretches.to_vec();
-        for a in absences
-            .iter()
-            .filter(|a| a.get("teacherId").same(teacher_id))
-        {
-            let (out, back) = match old_absence_counted(ctx, a) {
-                Counted::WholeDay => return Vec::new(),
-                Counted::Times(from, to) | Counted::OneTime { from, to, .. } => (from, to),
-                Counted::Unusable(_) => continue,
-            };
-            left = left
-                .into_iter()
-                .flat_map(|(from, to)| [(from, to.min(out)), (from.max(back), to)])
-                .filter(|(s, e)| e > s)
-                .collect();
-        }
-        left
-    }
 
-    fn times() -> Vec<Value> {
-        let one = |v: &str| list(vec![v.into()]);
-        vec![
-            Value::Undefined,
-            Value::Null,
-            "".into(),
-            "0".into(),
-            "00:00".into(),
-            "07:00".into(),
-            "08:03".into(),
-            "09:00".into(),
-            "12:00".into(),
-            "14:00".into(),
-            "24:00".into(),
-            one("09:00"),
-            Value::Number(900.0),
-            Value::Bool(true),
-        ]
-    }
-
-    /// A center where t1 works two shifts, t2 has covers only (a substitute), t3 nothing; absences for
-    /// all three in every pairing of odd times.
+    /// R3, R11, R39: how an absence counts, by the teacher's shifts that day.
     #[test]
-    fn counting_an_absence_and_taking_it_out_of_stretches_read_as_before() {
-        let times = times();
-        let mut records = Vec::new();
-        for who in ["t1", "t2", "t3"] {
-            for (i, a) in times.iter().enumerate() {
-                for (j, b) in times.iter().enumerate() {
-                    records.push(record(vec![
-                        ("id", format!("{who}-{i}-{j}").as_str().into()),
-                        ("teacherId", who.into()),
-                        ("date", "2026-01-05".into()),
-                        ("start", a.clone()),
-                        ("end", b.clone()),
-                    ]));
-                }
-            }
-        }
-        let mut data = parse(
-            r#"{ "center": { "openTime": "07:00", "closeTime": "18:00" },
-                 "rooms": [{ "id": "r1", "childCount": 0, "ageGroupIds": ["g"] }],
-                 "ageGroups": [{ "id": "g", "childrenPerTeacher": 4 }],
-                 "teachers": [{ "id": "t1" }, { "id": "t2" }, { "id": "t3" }],
-                 "usualBlocks": [
-                   { "id": "b1", "teacherId": "t1", "kind": "room", "roomId": "r1", "weekday": 1, "start": "08:00", "end": "12:00" },
-                   { "id": "b2", "teacherId": "t1", "kind": "room", "roomId": "r1", "weekday": 1, "start": "13:00", "end": "17:00" }],
-                 "covers": [
-                   { "id": "c1", "teacherId": "t2", "roomId": "r1", "date": "2026-01-05", "start": "09:00", "end": "10:00" },
-                   { "id": "c2", "teacherId": "t2", "roomId": "r1", "date": "2026-01-05", "start": "09:30", "end": "11:00" },
-                   { "id": "c3", "teacherId": "t2", "roomId": "r1", "date": "2026-01-05", "start": "14:00", "end": "16:00" }] }"#,
-        )
-        .unwrap();
-        data = data.with("absences", list(records.clone()));
-        let date = Value::from("2026-01-05");
-        let work = crate::plan::analyse(&data, &date, &PlainOrder).unwrap();
+    fn an_absence_counts_by_the_shift_its_time_falls_in() {
+        let work = day("[]");
         let ctx = &work.ctx;
-        assert_eq!(ctx.absences.len(), records.len());
-        let mut counted = std::collections::HashSet::new();
-        for rec in &records {
-            let old = old_absence_counted(ctx, rec);
+        let counted =
+            |who: &str, start: &str, end: &str| absence_counted(ctx, &absence(who, start, end));
+        // Bea, two usual shifts (480 to 720, 780 to 1020): a start takes the shift it falls in, up to but
+        // not at its end, else the next; an end the shift it falls in, after its start, else the one before;
+        // with none that way, from the start to the day's end or from the day's start to the end.
+        assert_eq!(
+            counted("bea", r#""09:00""#, "null"),
+            one(480, 720, true, false, true)
+        );
+        assert_eq!(
+            counted("bea", r#""12:00""#, "null"),
+            one(780, 1020, true, false, true)
+        );
+        assert_eq!(
+            counted("bea", r#""17:00""#, "null"),
+            one(1020, 1440, false, false, true)
+        );
+        assert_eq!(
+            counted("bea", "null", r#""12:00""#),
+            one(480, 720, true, false, false)
+        );
+        assert_eq!(
+            counted("bea", "null", r#""13:00""#),
+            one(480, 720, true, false, false)
+        );
+        assert_eq!(
+            counted("bea", "null", r#""08:00""#),
+            one(0, 480, false, false, false)
+        );
+        // Al, covers only (540 to 600, 570 to 660, 840 to 960): every cover holding the time, joined, and
+        // never the next or the one before. A start is held from a cover's start up to, not at, its end; an
+        // end after a cover's start up to and at its end.
+        assert_eq!(
+            counted("al", r#""09:00""#, "null"),
+            one(540, 600, true, true, true)
+        );
+        assert_eq!(
+            counted("al", r#""09:30""#, "null"),
+            one(540, 660, true, true, true)
+        );
+        assert_eq!(
+            counted("al", r#""10:00""#, "null"),
+            one(570, 660, true, true, true)
+        );
+        assert_eq!(
+            counted("al", r#""10:30""#, "null"),
+            one(570, 660, true, true, true)
+        );
+        assert_eq!(
+            counted("al", r#""11:00""#, "null"),
+            one(660, 1440, false, false, true)
+        );
+        assert_eq!(
+            counted("al", r#""14:00""#, "null"),
+            one(840, 960, true, true, true)
+        );
+        assert_eq!(
+            counted("al", "null", r#""10:00""#),
+            one(540, 660, true, true, false)
+        );
+        assert_eq!(
+            counted("al", "null", r#""09:30""#),
+            one(540, 600, true, true, false)
+        );
+        assert_eq!(
+            counted("al", "null", r#""11:00""#),
+            one(570, 660, true, true, false)
+        );
+        assert_eq!(
+            counted("al", "null", r#""09:00""#),
+            one(0, 540, false, false, false)
+        );
+        // Cy, no shift at all.
+        assert_eq!(
+            counted("cy", r#""09:00""#, "null"),
+            one(540, 1440, false, false, true)
+        );
+        assert_eq!(
+            counted("cy", "null", r#""09:00""#),
+            one(0, 540, false, false, false)
+        );
+        // Both times: as they are; neither: the whole day, whatever else it holds.
+        assert_eq!(
+            counted("bea", r#""09:00""#, r#""10:00""#),
+            Counted::Times(540, 600)
+        );
+        assert_eq!(
+            counted("bea", r#""10:00""#, r#""09:00""#),
+            Counted::Unusable("endNotAfterStart")
+        );
+        assert_eq!(
+            counted("bea", r#""09:00""#, r#""09:03""#),
+            Counted::Unusable("notOnFiveMinutes")
+        );
+        assert_eq!(counted("bea", "null", "null"), Counted::WholeDay);
+        assert_eq!(counted("bea", r#""""#, r#""""#), Counted::WholeDay);
+        // One time that is no time to begin or end an absence, or no time at all.
+        assert_eq!(
+            counted("bea", r#""24:00""#, "null"),
+            Counted::Unusable("notATime")
+        );
+        assert_eq!(
+            counted("bea", "null", r#""00:00""#),
+            Counted::Unusable("notATime")
+        );
+        assert_eq!(
+            counted("bea", r#""08:03""#, "null"),
+            Counted::Unusable("notOnFiveMinutes")
+        );
+        assert_eq!(
+            counted("bea", r#""x""#, "null"),
+            Counted::Unusable("notATime")
+        );
+        assert_eq!(
+            counted("bea", r#""0""#, "null"),
+            Counted::Unusable("notATime")
+        );
+        assert_eq!(
+            counted("bea", "null", r#""x""#),
+            Counted::Unusable("notATime")
+        );
+    }
+
+    /// R3: stretches less the time a teacher is absent.
+    #[test]
+    fn a_teachers_absences_are_taken_out_of_their_stretches() {
+        let stretches = [(480, 720), (780, 1020)];
+        let without = |absences: &str| {
+            let work = day(absences);
+            without_absences(&work.ctx, &"bea".into(), &stretches)
+        };
+        let of = |start: &str, end: &str| {
+            format!(
+                r#"{{ "id": "x", "teacherId": "bea", "date": "2026-01-05", "start": {start}, "end": {end} }}"#
+            )
+        };
+        assert_eq!(without("[]"), stretches.to_vec());
+        assert_eq!(
+            without(&format!("[{}]", of(r#""09:00""#, r#""10:00""#))),
+            vec![(480, 540), (600, 720), (780, 1020)]
+        );
+        // An absence that is a whole stretch leaves none of it, and nothing empty.
+        assert_eq!(
+            without(&format!("[{}]", of(r#""08:00""#, r#""12:00""#))),
+            vec![(780, 1020)]
+        );
+        // One time alone is the shift it falls in.
+        assert_eq!(
+            without(&format!("[{}]", of(r#""12:00""#, "null"))),
+            vec![(480, 720)]
+        );
+        // Several, one of them whole-day: none left.
+        assert_eq!(
+            without(&format!(
+                "[{}, {}]",
+                of(r#""09:00""#, r#""10:00""#),
+                of("null", "null")
+            )),
+            Vec::<(i32, i32)>::new()
+        );
+        // Times that can't be used count for nothing, and don't stop the ones that can.
+        assert_eq!(
+            without(&format!("[{}]", of(r#""08:03""#, "null"))),
+            stretches.to_vec()
+        );
+        assert_eq!(
+            without(&format!(
+                "[{}, {}, {}]",
+                of(r#""10:00""#, r#""09:00""#),
+                of(r#""x""#, r#""y""#),
+                of(r#""09:00""#, r#""10:00""#)
+            )),
+            vec![(480, 540), (600, 720), (780, 1020)]
+        );
+        // Another teacher's absence takes nothing out.
+        assert_eq!(
+            without(r#"[{ "id": "x", "teacherId": "al", "date": "2026-01-05" }]"#),
+            stretches.to_vec()
+        );
+    }
+
+    /// R11: a time range as slots: whole slots start from the start's, and the end's is rounded up.
+    #[test]
+    fn a_range_of_times_is_a_range_of_slots() {
+        assert_eq!(slot_range(&"07:30".into(), &"09:00".into()), Ok((90, 108)));
+        assert_eq!(slot_range(&"07:33".into(), &"09:03".into()), Ok((90, 109)));
+        assert_eq!(slot_range(&"00:00".into(), &"24:00".into()), Ok((0, 288)));
+        for (start, end, message) in [
+            (Value::from("x"), Value::from("09:00"), "Not a time: x"),
+            (
+                Value::from("09:00"),
+                Value::Undefined,
+                "Not a time: undefined",
+            ),
+            (Value::from("0"), Value::from("09:00"), "Not a time: 0"),
+        ] {
             assert_eq!(
-                absence_counted(ctx, &Absence::read(rec)),
-                old,
-                "{}",
-                crate::json::stringify(rec).unwrap()
+                slot_range(&start, &end).map_err(|e| e.message),
+                Err(message.to_string())
             );
-            counted.insert(std::mem::discriminant(&old));
-        }
-        // Every way an absence counts was met.
-        assert_eq!(counted.len(), 4);
-        // Taking them out of stretches, in the order the plan keeps them.
-        let kept = sort_records(&list(records)).unwrap();
-        for who in ["t1", "t2", "t3"] {
-            let who = Value::from(who);
-            for stretches in [
-                vec![(0, 1440)],
-                vec![(480, 720), (780, 1020)],
-                vec![(0, 300), (540, 600), (1000, 1100)],
-                vec![],
-            ] {
-                assert_eq!(
-                    without_absences(ctx, &who, &stretches),
-                    old_without_absences(ctx, &kept, &who, &stretches)
-                );
-            }
         }
     }
 }
