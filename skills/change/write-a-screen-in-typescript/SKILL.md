@@ -1,6 +1,6 @@
 ---
 name: write-a-screen-in-typescript
-description: Write a Kvell screen (a Lightning web component under core/screens/lwc) as a .ts file that is its only source, and prove every part still gets the same code, Salesforce included. Use for a screen already moved, and for each screen that moves next: Greg decided every screen moves (D294, "Convert them all"; T30 was the first, T31 follows).
+description: Convert Kvell screens (Lightning web components under core/screens/lwc) from JavaScript with JSDoc types to .ts files that are their only source, with a tool and a proof, a folder at a time, and prove every part still gets the same code, Salesforce included. Use for each folder that moves next: Greg decided every screen moves (D294, "Convert them all"; T30 was the first, T31 made the tool).
 ---
 
 # Write a screen in TypeScript
@@ -16,18 +16,67 @@ the `.ts` itself). **Salesforce is the exception:** its own TypeScript support r
 `this.dispatchEvent`; not known for a screen using neither) and the CLI sends files from disk, so a deploy goes
 through `deploy-copy.mjs` (below). The first one passed a dry run that way (394 of 394 components, 493 of 493 tests).
 
-1. **Move the file:** `git mv core/screens/lwc/<name>/<name>.js core/screens/lwc/<name>/<name>.ts`. Keep
-   `<name>.html`, the style and `<name>.js-meta.xml` where they are (Salesforce wants that file name).
-2. **Write the types, change nothing it does.** The same rules as
-   [type-a-screen](../type-a-screen/SKILL.md) step 4 and [type-connecting-code](../type-connecting-code/SKILL.md):
-   erasable syntax only (no enum, namespace or parameter property); a field set later is `declare`d, not
-   initialised; a cast with a reason; no `any` without `any:`; never `@ts-ignore`. An `@api` field
-   written `@api label: string = 'x';` erases to the same field the JavaScript had.
-3. **Point the checker at it:** in `tsconfig.json`, the screen's `paths` entry names the `.ts`. Its `include` needs no line:
-   one pattern takes every `.ts` under an `lwc` folder, and `scripts/types.test.js` fails for any that the checker doesn't list.
-   `scripts/types.test.js` also holds a screen's `.ts` to no `any` without a reason, no `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`,
-   and `scripts/rules.test.js` to the same imports as every file.
-4. **Check it:** `npm run -s types`, `npm run lint`, the screen's own tests, and
+## Convert one folder (the whole recipe)
+
+Converting a folder changes only files in that folder, plus the importer lines the tool prints (below). No list,
+`tsconfig.json` line, test key or ticket number is edited per folder: `tsconfig.json` names a screen without its ending
+and takes every `.js` and `.ts` of a screen folder by one pattern each, the scanning tests read a path written `.js` as the `.ts`
+that replaced it (`scripts/lib/sourceFiles.js`), and the checks below are the proof.
+
+Run from the repository root, in the folder's own branch (start it from a fetched `origin/main`). `<dir>` is `core/screens/lwc/<name>`.
+
+1. **Convert:** `node skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs <dir>/*.js` shows what it would do. Add `--write`
+   to do it: each file that has nothing left for a person is `git mv`d to `.ts` and rewritten (JSDoc types become TypeScript syntax; every
+   description stays word for word; `// @ts-check` goes; the sentence "Types: written as comments the TypeScript checker reads" becomes
+   "Types: written in TypeScript"). A file with something it can't be sure of is left as `.js` and the tool names each line (`STOP <file>:<line>: why`);
+   see "When the tool stops" below. Test files in `__tests__` stay `.js`.
+2. **Commit it,** then **prove it:** `node skills/change/write-a-screen-in-typescript/prove-conversion.mjs origin/main` (the commit the branch
+   started at, if main has moved). For each converted file it checks: the erased `.ts` is the same code as the old `.js`; every word of
+   every comment is still there and none is added; the types written are the types the comments had (none lost, none new, no new
+   `any`, no `@ts-ignore`). It must end "file(s) proved". It lists any `declare` field you added, to read.
+3. **Check it, light (this folder only):** `npm run -s types` (the checker reads the whole project: about 10 seconds) and
+   `npx eslint <dir>`; `npx sfdx-lwc-jest -- --maxWorkers=2 <name>` (the folder's own tests); `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/types.test.js scripts/typescript.test.js scripts/skills.test.js scripts/lists.test.js scripts/oneSavedLine.test.js scripts/partWords.test.js`.
+   On this shared Mac run heavy ones as `lockf -k <the lock file the coordinator names> <command>`. GitHub runs everything else.
+4. **Show Salesforce is sent the same code:** with a stand-in `sf` first on `PATH` (so a deploy can't start by accident: a one-line script that
+   prints a warning and exits 99), `node skills/change/type-a-screen/same-code.mjs --copy origin/main` must end "The copy is the same as the deploy folders on the base."
+   Every converted file reads "same code (erased from its .ts)". That is the proof that lets a typing batch skip its own dry run
+   (below).
+5. **Write it in the pull request:** the proof's output, the `--copy` output, and every place the tool stopped or `tsc` found a real mistake.
+
+### Rules the tool and the proof keep
+
+- Imports between files of one folder stay **without an ending** (`from './screens'`): that is how Salesforce reads them (it
+  resolves `./x` to `x.js`), and the copy's text for each import is unchanged. Rollup (`core/build/screens.mjs`: `tsSiblings`),
+  Jest, `tsc` (`moduleResolution: Bundler`) and the connector (`salesforce/connect/hooks.mjs`) each resolve `./x` to `x.ts` when only
+  that is there. Never add `.ts` to an import.
+- A file that Node scripts import by its `.js` name (`core/engine/compare`, `core/engine/wasm/engine.test.mjs`, `skills/test/morning-test`,
+  `core/preview/demoRecords.js`, `core/preview/examples/make-examples.mjs`): the tool rewrites that import line to `.ts` and prints it. Plain Node
+  (22.18 and later) runs a `.ts` that has no decorator and no import without an ending; the preview's Rollup erases the types. If a Node script can't take the `.ts`,
+  stop and write it in the ticket.
+- Tests and tools that name a screen file (`scripts/oneSavedLine.test.js`, `partWords`, `lists`, `styles`, `rules`, `salesforce/metadata.test.js`, `core/door/__tests__/host.test.js`)
+  keep the `.js` name they have: they read it through `readSource`/`asSource` (`scripts/lib/sourceFiles.js`), which finds the `.ts`, and a text they scan is the erased JavaScript
+  with its columns where they were (a regex for `const X = {` over a typed `const X: T = {` needs `const X\s*= {`). `scripts/typescript.test.js` fails a name that points at
+  nothing, and an `import` that still names a `.js` that has become `.ts`. A new test that names a screen file does the same.
+- Helper files (`<name>/screens.ts`, `leaveShared.ts`) are `.ts` beside the screen's own. `deploy-copy.mjs` takes a `.ts` directly in a screen folder, refuses any other `.ts`,
+  and a `.js` beside a `.ts`.
+- A property set in a method (`this.x = …`) with no field is a `tsc` error in TypeScript (the JavaScript checker let it through): write `declare x: T;` in the class
+  (erased, so the code is the same), the type being what the checker says it is read as. The proof tells you each one. Don't add `?`, `!` or a default that changes the code.
+
+### When the tool stops
+
+Each `STOP` line names a file and line. Do those by hand in the same commit, then run steps 2 to 5; the proof is the same. What it leaves, and what to do:
+- `@overload` (and `@param` of a name an overload names): write TypeScript overload signatures above the implementation.
+- `Object`, `Function`, `*`, `?T`, `Array.<T>`, `function(...)` in a type: write the exact type (`Record<string, unknown>`, `(...args: never[]) => unknown`,
+  `unknown` or the real shape, `T | null`, `T[]`); if the JSDoc's meaning is unclear, ask the one who wrote the screen or leave the stop in the ticket.
+- an `any` with no `any:` reason beside it, and any other comment it can't place ("a comment with type tags that no code reaches", a `@type` above a statement it doesn't know,
+  `@type` on an object property): put the type on a variable or write a cast.
+- If the checker reports a real mistake after conversion (not a JavaScript-versus-TypeScript gap like the `declare` case above): **write it in the pull request and
+  the ticket with file and line, and do not fix it** here; this change is behaviour-neutral. If a type must be loosened for the file to pass, loosen it with an `any:` reason,
+  never `@ts-ignore`, and write that down too.
+
+## The checks behind each step (as for the first screen)
+
+4. **Check it (the first screen's list):** `npm run -s types`, `npm run lint`, the screen's own tests, and
    `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/types.test.js scripts/consistency.test.js scripts/styles.test.js scripts/partWords.test.js scripts/oneSavedLine.test.js scripts/typescript.test.js`
    (every test that scans the screens reads `.ts` too: list files with `scripts/lib/sourceFiles.js`, never a pattern that names `.js` alone;
    `scripts/typescript.test.js` fails a test or tool that does).
@@ -41,9 +90,12 @@ through `deploy-copy.mjs` (below). The first one passed a dry run that way (394 
    and compares every file of the deploy folders with main's: the same bytes, or the screen's `.js` as the
    same code. It must end "The copy is the same as the deploy folders on the base." (run it against the
    commit the branch started at when main has moved on with other changes).
-7. **The dry run is still needed** for a pull request that changes this, as for any change to what Salesforce deploys, run through the copy
-   ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2). The proof in step 6 says
-   what it will be sent; only Salesforce says it takes it.
+7. **The dry run:** a pull request that changes what Salesforce deploys needs the dry run run through the copy
+   ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2). **Recommended for a conversion batch:** the first and the last batch get their own
+   dry run; a batch in between whose `--copy` output (step 4 above of the recipe) shows only "same bytes" and "same code (erased from its .ts)" for every file, and
+   ends "The copy is the same as the deploy folders on the base.", writes that output on the pull request instead, as CLAUDE.md allows a typing batch to
+   with "Comments only." (here the proof is stronger: every file's code is compared, and the helper `.ts` files are sent as the `.js` the CLI reads).
+   The coordinator confirms the rule before it is used. The dry run before any deploy still covers it.
 
 ## How Salesforce is sent it
 

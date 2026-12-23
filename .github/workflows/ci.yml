@@ -56,6 +56,7 @@ jobs:
       - run: node --no-warnings --test skills/tools/browser.test.mjs
       - run: node --no-warnings --test skills/change/type-a-screen/same-code.test.mjs
       - run: node --no-warnings --test skills/change/type-connecting-code/same-code.test.mjs
+      - run: node --no-warnings --test skills/change/write-a-screen-in-typescript/prove-conversion.test.mjs
       # The copy Salesforce is sent, with a screen written in TypeScript as its erased JavaScript (T30).
       - run: node --no-warnings --test salesforce/skills/deploy-to-org/deploy-copy.test.mjs
       # The erasure's seeded check (core/door/compare/eraseFuzz.mjs) on memoryDoor and the keeper in Rust as built, a few fixed seeds (KVELL_FUZZ_RUST=0 leaves Rust out).

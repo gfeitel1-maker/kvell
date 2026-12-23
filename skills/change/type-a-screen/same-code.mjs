@@ -28,6 +28,7 @@ import { join, posix, relative, sep } from 'node:path';
 import process from 'node:process';
 import { log } from 'node:console';
 import { Buffer } from 'node:buffer';
+import { createRequire } from 'node:module';
 import { parseSync } from '@babel/core';
 
 const DROPPED = new Set(['start', 'end', 'loc', 'range', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments']);
@@ -132,7 +133,7 @@ function deployedFiles(ref) {
 }
 
 /** The copy Salesforce is sent (made now, from the files on disk) against the deploy folders at `base`, one verdict a file. */
-export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null) {
+export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null, erase = (t) => t) {
     const from = git('merge-base', base, 'HEAD').trim();
     const root = git('rev-parse', '--show-toplevel').trim();
     const dir = mkdtempSync(join(realpathSync(tmpdir()), 'kvell-copy-'));
@@ -140,7 +141,9 @@ export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null) {
         const out = join(dir, 'copy');
         makeCopy(root, out);
         const results = [];
-        const wanted = new Set(deployedFiles(from));
+        // A screen already a `.ts` at the base is in the copy as the `.js` it erases to.
+        const landed = (f) => (/\/lwc\/\w+\/\w+\.ts$/.test(f) ? f.replace(/\.ts$/, '.js') : f);
+        const wanted = new Set(deployedFiles(from).map(landed));
         const ours = new Set(deployedFiles('HEAD').map((f) => (/\/lwc\/\w+\/\w+\.ts$/.test(f) ? f.replace(/\.ts$/, '.js') : f)));
         // What the copy holds that git doesn't list at either commit (a file not committed, or git ignores): the copy is made
         // from the files on disk, so such a file would be sent to Salesforce without being in any commit.
@@ -148,6 +151,8 @@ export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null) {
         for (const f of inCopy) if (!wanted.has(f) && !ours.has(f)) results.push({ file: f, verdict: 'only in the copy: not committed (untracked, or ignored by git), so on no commit' });
         for (const f of new Set([...wanted, ...ours])) {
             let before = bytesAt(from, f);
+            const baseTs = before === null && /\.js$/.test(f) ? bytesAt(from, f.replace(/\.js$/, '.ts')) : null;
+            if (baseTs) before = Buffer.from(erase(baseTs.toString('utf8')));
             // The repository's project file ends with the package folder that stops a deploy from the repository; the copy is sent the file without it.
             if (f === 'sfdx-project.json' && before && notHere) before = Buffer.from(before.toString('utf8').replace(new RegExp(`,\\s*\\{\\s*"path":\\s*"${notHere}"\\s*\\}`), ''));
             let after = null;
@@ -179,7 +184,8 @@ export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null) {
 async function copyMain(base) {
     // Loaded only here: the rest of this script stands alone (its tests run it on its own).
     const { makeCopy, NOT_HERE } = await import('../../../salesforce/skills/deploy-to-org/deploy-copy.mjs');
-    const found = copyVerdicts(makeCopy, base, NOT_HERE);
+    const { erase } = createRequire(import.meta.url)('../../../core/build/eraseTypes.cjs');
+    const found = copyVerdicts(makeCopy, base, NOT_HERE, erase);
     const count = (v) => found.filter((x) => x.verdict === v).length;
     for (const { file, verdict } of found) if (verdict !== 'same bytes') log(`${verdict}: ${file}`);
     const wrong = found.filter((x) => x.verdict !== 'same bytes' && !x.verdict.startsWith('same code'));

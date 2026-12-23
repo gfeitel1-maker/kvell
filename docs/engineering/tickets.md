@@ -1014,6 +1014,74 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T31. The tool that converts the screens, and a pilot of six files (D294, step 3)
+
+- **Issue:** Greg decided (D294, "Convert them all") that every screen becomes real TypeScript. T30 did one by hand
+  (`kvellMonth`: 39 lines). 90 component folders hold 97 more code files (about 52,000 lines, 7,957 JSDoc tags and 1,698
+  casts); the pilot converts six, 91 remain; by hand that is thousands of edits, each a chance to change a word or the code. This ticket makes the move a tool and a proof,
+  settles what a folder's move touches, and converts a pilot so the rest can be done side by side.
+- **Decision:**
+  - **The tool** (`skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs`) reads each file with TypeScript's own parser and makes text edits only
+    (never re-prints), so layout, descriptions and every other comment stay exactly as written. `@type`, `@param`, `@returns`,
+    `@template`, `@typedef` (with `@property`), `@import` and casts `/** @type {X} */ (e)` become TypeScript syntax; a cast loses its brackets where nothing needs them
+    (`x as T`, not `(x as T)`); a `@param` with no words left is dropped, one with words keeps them (`@param name words`).
+    What it can't be sure of it **stops on, naming the line**, and leaves that file as it was (`@overload`, `Object`, `Function`, `?T`, `*`,
+    `Array.<T>`, an `any` with no `any:`, a tag it can't place). On all 91 files now: 83 convert and 8 stop (14 places: `@overload` x4 files, a comment above a function or statement
+    it doesn't know x3 files, a `@type` on an object property, a `@param` for an overload's parameter).
+  - **The proof** (`prove-conversion.mjs`, and `prove-conversion.test.mjs` which holds it to its word) checks every converted file three ways: the `.ts` with
+    its types erased is the **same code** as the old `.js` (comments, layout and brackets aside, the comparison `type-a-screen/same-code.mjs` already uses); every
+    **word** of every comment is still there and none is added (the types' syntax and the one sentence that said "types written as comments" aside), which **fails when a word is dropped, reworded or added**
+    (tested); and the **types** written are the types the comments held, none lost, none new, no new `any` or silencing comment. `npm run types` is the same strictness. A `declare` field
+    (a property the JavaScript only set with `this.x =` in a method, which TypeScript needs declared) is new to the types and none to the code, so it is told in the output, not counted.
+  - **Imports without an ending** (51 of them, between files of one folder, as `from './screens'`) stay as they are in the `.ts`: Salesforce resolves `./x` as `x.js`, so the text the copy
+    sends is unchanged. Each reader resolves `./x` to `x.ts` when that is all there is: Rollup (`tsSiblings` in `core/build/screens.mjs`), Jest (already), `tsc` (Bundler resolution: already), the connector
+    (`salesforce/connect/hooks.mjs`, new, with a test), and `deploy-copy.mjs` (now takes a helper `.ts` directly in a screen's folder, as `<name>/<file>.ts`).
+  - **Converting a folder touches only that folder** (plus importer lines the tool prints): `tsconfig.json`'s `c/<name>` paths name the file without an ending and its `include` takes the screens' `.js` by one
+    pattern (so the 91 per-file lines are gone); the tests that name a screen file by `.js` (`oneSavedLine`, `partWords`, `lists`, `styles`, `rules`, `salesforce/metadata`, `core/door/host`) read it through
+    `readSource`/`asSource` in `scripts/lib/sourceFiles.js`, which finds the `.ts` (erased, so a scan sees the JavaScript); and `scripts/typescript.test.js` fails a name that points at nothing
+    or an `import` of a `.js` that has become `.ts`. The five Node scripts that import a screen by name (`core/engine/compare`, `core/engine/wasm/engine.test.mjs`, `skills/test/morning-test`, `core/preview/demoRecords.js`,
+    `core/preview/examples/make-examples.mjs`) have their import line rewritten by the tool, printed. No ticket number is needed per folder: one ticket (this one) covers the rest, and each batch's pull request names its proof.
+  - **Dependency added:** `@typescript/typescript6` 6.0.2 (Microsoft's own package for TypeScript 6's JavaScript interface; the repository's `typescript` 7 is the native compiler and has no such interface). The converter and
+    the proof use only its parser; nothing ships with it, and `tsc` still runs the repository's `typescript`.
+- **The pilot (six files, five kinds):** `kvellLogo` (the smallest screen, one `@api` field), `kvellEngine` (a module with no screen, 6 importers, three of them Node scripts: their
+  import lines now name the `.ts`), `kvellFirstSetup` + `setupCards` (a folder with a helper imported without an ending), `kvellRecords` (imported through `c/kvellRecords` by 32 files) and
+  `kvellTeacherCard` (2,423 lines, the largest, a screen with `@api`, getters, setters and 134 type comments rewritten). All six are proved; `npm run -s types` is clean; lint is clean; the related Jest tests pass; the
+  `--copy` comparison against the base says every converted file is "same code (erased from its .ts)" and ends "The copy is the same as the deploy folders on the base."
+- **What the pilot taught:**
+  - Two real gaps between JavaScript's checker and TypeScript: a property only assigned in a method (`this.kind = kind` in an `Error` subclass; `this.connected = true` in a screen) needs `declare kind: string | null;`. Both are in the
+    pilot, both erased. Nothing else needed a hand edit; **`tsc` found no mistake in the code** of the six files.
+  - The scanning tests read the screen's text with a pattern (`const API_NAMES = {`): a typed `const X: T = {` erases to `const X      = {`, so the patterns in `lists.test.js` now allow the blanks.
+  - A mid-sentence tag (`... in. @param {KeyboardEvent} event` on one line) is a tag to TypeScript and a word to a reader; the tool now cuts the line there, and the proof does the same, so the words match.
+  - `same-code.mjs --copy` did not know a base that already holds a `.ts` screen (it said `kvellMonth.ts` missing); fixed, so it can compare a later batch to a base that has earlier batches.
+  - A cast inside a cast produced `((x as unknown) as T)`; it now writes `x as unknown as T`.
+- **Files expected to be hard (by hand, 8 files):** `kvellDateTime` and `kvellRules` and `kvellSheets` (`@overload`: write TypeScript overload signatures; `kvellDateTime` is imported by 67 files and by the preview's
+  `demoRecords.js`; `kvellSheets` by `make-examples.mjs`), `importPlan` (an overload), `kvellFile`, `kvellStandIn` and `kvellDailyView` (a `@type` above a function or statement),
+  `kvellRoundUp` (a `@type` on an object property). `kvellApp` (2,219 lines) and `kvellLeave` (2,284) are not hard but large: one batch each.
+- **Proposed batches for the rest (by folder, none shares a file with another; each is proved by the same three commands; line counts are of the code files):**
+  1. 33 small screens (about 4,900 lines): `kvellTimeOffPage` `kvellOverview` `kvellKept` `kvellChoiceKeys` `kvellLocations` `kvellDayLine` `kvellAskFirst` `kvellBar` `kvellSummary` `kvellPrintPlan` `kvellRemoveLocation`
+     `kvellTypedField` `coverageHeld` `kvellCycleWeek` `kvellRelated` `kvellTimeField` `kvellFieldErrors` `kvellStandInDay` `kvellKeepFocus` `coveragePlaces` `kvellMonthDays` `kvellFormLink` `kvellSaveTracker` `kvellWords`
+     `kvellTeacherPicker` `kvellPayrollHours` `kvellWhoOpens` `kvellNav` `kvellHistory` `kvellDraft` `kvellDateField` `kvellSave` `kvellHours`. The first batch, with its own dry run.
+  2. 14 (4,700): `kvellRoomFacts` `kvellWhere` `kvellSearch` `kvellTimeOffForm` `kvellHeading` `kvellNewYear` `kvellPrintDay` `kvellRoomWeek` `kvellCoverSession` `kvellFilePanel` `kvellTeachers` `kvellEarlyBreaks` `kvellErasePerson` `kvellShiftSwitch`.
+  3. 9 (4,500): `kvellCalendar` `kvellWriteMessage` `kvellAcceptPlan` `kvellEditorSession` `kvellAutosave` `kvellPlacing` `kvellMeetings` `kvellChangeWords` `kvellDateTime` (by hand: overloads).
+  4. 7 (4,400): `kvellSpecialDayEditor` `kvellStandIn` (by hand) `kvellCalendarRules` `kvellUsualSchedule` `kvellCalendarFile` `kvellCalendarPlan` `kvellCalendarFileDrop`.
+  5. 6 (4,900): `kvellRules` (by hand) `kvellGrid` `kvellMessageWording` `kvellUsualRooms` `kvellHome` `kvellDailyView` (by hand).
+  6. 5 (4,900): `kvellSheets` (by hand) `kvellFile` (by hand) `kvellRoundUp` (by hand) `kvellDates` `kvellRoomPopup`.
+  7. `kvellSalesforceApp` `kvellToSend` `kvellMessages` (3,600). 8. `kvellApp` (2,300; first read in the real preview). 9. `kvellImport` incl. `importPlan` (2,700; one overload by hand). 10. `kvellSchoolYear` (2,800; `programs`, `placing` helpers).
+  11. `kvellLeave` (3,300; `leaveAbsences`, `leaveRequests`, `leaveShared` helpers, the most helper imports). 12. `kvellRooms` `kvellTeacherWeek` `kvellSetup` (4,900), the last, with its own dry run.
+  Each is a pull request a reviewer can read as: the proof's output, the `--copy` output, and the places done by hand. A batch is independent of the others, so several can be made at once; a batch must
+  start from a main that has the ones before it only for the files it shares (none).
+- **Salesforce dry run:** recommended: the first and last batch get their own; a batch between whose `--copy` output has only "same bytes" and "same code (erased from its .ts)" writes that on its pull request instead.
+  The coordinator confirms this before it is used.
+- **Tests added:** `skills/change/write-a-screen-in-typescript/prove-conversion.test.mjs` (the tool converts a screen with each kind of type; the proof fails for a dropped, reworded or added word, a changed line of code, a
+  changed or new type, a new `any`, a silencing comment; the tool stops on `Object`, `?T`, `@overload` and names the line); `scripts/typescript.test.js` (a screen file named by path points at something; an
+  import names the file exactly); `salesforce/connect/hooks.test.mjs` (a helper imported without an ending resolves to its `.ts`); `deploy-copy.test.mjs` (a helper `.ts` in a screen's folder is taken, any other `.ts` is refused);
+  `scripts/types.test.js` and the other scanning tests read through `readSource`.
+- **Regression results:** `npm run -s types` clean; lint clean; Jest on the six screens' own tests and the scanning tests (types, typescript, lists, oneSavedLine, partWords, styles, rules, skills, door, salesforce/metadata): 424 pass; the connector's
+  hooks and deploy-copy and same-code Node tests pass; the preview builds; `--copy` against the base: 842 files the same bytes, 6 the same code. Not run here: `core/engine/wasm/engine.test.mjs` (needs the Rust
+  WebAssembly build: its import of the `.ts` loads), the full Jest suite, the Salesforce dry run (no `sf` here: a stand-in was first on `PATH`). GitHub runs the full suite.
+- **Remaining risks:** the proof's "same words" ignores the order of words and compares them as a count; its "same types" compares text with spaces taken out, so `A|B` and `B|A` would count as two (it errs towards
+  failing). A `declare` field is read by a person. A screen whose Node script import is rewritten to `.ts` needs Node 22.18 or later to run that script directly (`.nvmrc` says which Node the repository uses).
+
 ### T30. One screen in real TypeScript, as a trial (D294, step 2)
 
 - **Issue:** Greg decided (D294) on one set of code in TypeScript, the connecting code first (T27, T28), then ONE
