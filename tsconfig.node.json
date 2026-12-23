@@ -1,0 +1,4 @@
+{
+    "extends": "./tsconfig.json",
+    "include": ["core/types/*.d.ts", "core/types/node/*.d.ts", "core/door/*.ts", "windows/*.ts", "salesforce/connect/*.ts"]
+}

@@ -74,7 +74,7 @@ test('every file marked typed is checked, strictly, and only those', () => {
 });
 
 test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...config.include.filter((f) => /\.m?js$/.test(f)), ...fs.readdirSync(path.join(root, 'core', 'types')).map((f) => path.join('core', 'types', f))];
+    const files = [...config.include.filter((f) => /\.m?js$/.test(f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');
@@ -87,7 +87,7 @@ test('every `any` in a typed file or the shared types says why, in a comment sta
 });
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
-    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json');
+    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json && tsc -p tsconfig.node.json');
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  checks:\n'), ci.indexOf('\n  rust:\n'));
     expect(job).toMatch(/^ {4}name: Lint, tests and build$/m);
@@ -278,8 +278,7 @@ const typed = allConnecting.filter((f) => /\.ts$/.test(f) && !/\.d\.ts$/.test(f)
 
 /**
  * The JavaScript left in those folders, and why each file is not TypeScript. A new `.js` or `.mjs` file here
- * fails the test below: write it in TypeScript, or say here why it can't be. T28 takes Windows and the
- * connector off the "not yet" list.
+ * fails the test below: write it in TypeScript, or say here why it can't be.
  */
 const STAYS_JAVASCRIPT = {
     // The in-memory door is replaced by the keeper in Rust, so it is not moved (docs/engineering/tickets.md, T27).
@@ -297,29 +296,16 @@ const STAYS_JAVASCRIPT = {
     'core/door/__tests__/host.test.js': 'a test',
     'windows/rollup.config.mjs': 'a build configuration',
     'windows/server.test.mjs': 'a test',
-    'salesforce/connect/hooks.test.mjs': 'a test'
+    'salesforce/connect/hooks.test.mjs': 'a test',
+    // The connector's entry points and their hooks run before the hooks that read TypeScript exist, so on Node 22.15 to 22.17
+    // (which only have hooks) they must be plain JavaScript, at the paths the documented commands name.
+    'salesforce/connect/hooks.mjs': 'runs before the hooks that read TypeScript exist',
+    'salesforce/connect/kvell.mjs': 'an entry point (npm run kvell), plain JavaScript on every Node it runs on',
+    'salesforce/connect/kvell-mcp.mjs': 'an entry point (npm run kvell:mcp), plain JavaScript on every Node it runs on'
 };
-/** Production JavaScript not yet moved: T28's (Windows and the connector). */
-const NOT_YET = [
-    'windows/apex.js',
-    'windows/app.js',
-    'windows/part.js',
-    'windows/server.mjs',
-    'windows/store.mjs',
-    'salesforce/connect/cli.js',
-    'salesforce/connect/hooks.mjs',
-    'salesforce/connect/kvell-mcp.mjs',
-    'salesforce/connect/kvell.mjs',
-    'salesforce/connect/mcp.js',
-    'salesforce/connect/rules.js',
-    'salesforce/connect/salesforce.js',
-    'salesforce/connect/session.js',
-    'salesforce/connect/tools.js'
-];
-
 test('no new JavaScript file appears in the connecting code: it is TypeScript, or listed here with its reason', () => {
     const inTests = (f) => f.split(path.sep).includes('__tests__');
-    const known = [...Object.keys(STAYS_JAVASCRIPT), ...NOT_YET].sort();
+    const known = Object.keys(STAYS_JAVASCRIPT).sort();
     expect(scripts.map((f) => f.split(path.sep).join('/')).filter((f) => !inTests(f) || STAYS_JAVASCRIPT[f]).sort()).toEqual(known);
     // Every file named here is there: a file moved or removed is taken off the list.
     for (const f of known) expect([f, fs.existsSync(path.join(root, f))]).toEqual([f, true]);
@@ -330,7 +316,7 @@ test('no new JavaScript file appears in the connecting code: it is TypeScript, o
 
 test('every TypeScript file of the connecting code is checked, and has no JavaScript beside it that could go stale', () => {
     // A `*.ts` or `**/*.ts` pattern of tsconfig.json's include, as a test of a path.
-    const patterns = config.include.filter((p) => p.endsWith('.ts')).map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`));
+    const patterns = [...config.include, ...JSON.parse(read('tsconfig.node.json')).include].filter((p) => p.endsWith('.ts')).map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`));
     const unchecked = typed.map((f) => f.split(path.sep).join('/')).filter((f) => !patterns.some((re) => re.test(f)));
     expect(unchecked).toEqual([]);
     // No build output is kept (a built file beside its source goes stale): nothing emitted, nothing beside the source.
@@ -385,4 +371,36 @@ test('the `any` guard catches the word in every kind of type, and not in a comme
     expect(unexplainedAny('// any thing\n/* any\n any */\nconst s = "any" + `any ${1}`;\n')).toEqual([]);
     expect(unexplainedAny('// any: JSON.parse answers any, narrowed below\nlet a: Record<string, any> = {};\n')).toEqual([]);
     expect(unexplainedAny('// any: why\n\n\n\n\nlet a: any;\n')).toEqual([6]);
+});
+
+describe('Node\'s globals are only for the files that run on Node', () => {
+    const { execFileSync } = require('child_process');
+    const os = require('os');
+
+    /** The checker's answer for one planted file, held to the checks of the main tsconfig.json (or tsconfig.node.json). */
+    function checkPlanted(name, code, configFile) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-planted-'));
+        try {
+            fs.writeFileSync(path.join(dir, name), code);
+            fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ extends: path.join(root, configFile), include: [path.join(dir, name), ...(configFile === 'tsconfig.node.json' ? JSON.parse(read(configFile)).include : config.include).filter((p) => p.startsWith('core/types/')).map((p) => path.join(root, p))] }));
+            execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(dir, 'tsconfig.json')], { stdio: 'pipe' });
+            return '';
+        } catch (e) {
+            return String(e.stdout);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }
+
+    test('`process` in a screen or in the Cloudflare Worker is refused by the checker (TS2591), as it was before the Windows files had it', () => {
+        for (const name of ['kvellPlantedScreen.ts', 'place.ts']) expect([name, checkPlanted(name, 'export const pid = process.pid;\n', 'tsconfig.json')]).toEqual([name, expect.stringContaining('TS2591')]);
+        expect(checkPlanted('windowsOnly.ts', 'export const pid = process.pid;\n', 'tsconfig.node.json')).toBe('');
+    });
+
+    test('only the files that run on Node are checked with Node\'s declarations', () => {
+        const node = JSON.parse(read('tsconfig.node.json'));
+        expect(node.include).toEqual(expect.arrayContaining(['core/types/node/*.d.ts', 'windows/*.ts', 'salesforce/connect/*.ts']));
+        expect(config.include.filter((p) => /node|windows|connect/.test(p))).toEqual([]);
+        expect(read('package.json')).toMatch(/"types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json"/);
+    });
 });

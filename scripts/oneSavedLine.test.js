@@ -248,6 +248,6 @@ describe('SHOW-790 one place says a save worked: the frame\'s saved line', () =>
         expect([listeners.length, writes]).toEqual([1, []]);
         expect(texts(path.join(root, 'core/preview/app.js'))).not.toContain('Saved.');
         // The parts in Salesforce, on one computer and on Cloudflare share the Salesforce frame, which has no strip.
-        for (const app of ['windows/app.js', 'cloudflare/app.ts']) expect(texts(path.join(root, app)).filter((t) => /^Saved\b/.test(t))).toEqual([]);
+        for (const app of ['windows/app.ts', 'cloudflare/app.ts']) expect(texts(path.join(root, app)).filter((t) => /^Saved\b/.test(t))).toEqual([]);
     });
 });

@@ -88,7 +88,7 @@ export function ruleCenter(c) {
 
 // ---------- R36: whether a usual block repeats onto a date (the keeper's own) ----------
 // The same answers as the coverage rules' blockAppliesOn (scripts/memoryDoor.test.js holds them to it).
-// The keeper is loaded by its path in plain Node (windows/server.mjs, Cloudflare's worker), where the rules'
+// The keeper is loaded by its path in plain Node (windows/server.ts, Cloudflare's worker), where the rules'
 // doorway can't be, so it keeps this test itself, as Salesforce's keeper does (KvellDoor.repeatsOnto).
 
 const wholeNumber = (value) => (typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value);

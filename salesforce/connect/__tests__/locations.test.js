@@ -1,6 +1,6 @@
 // The connector with several locations (D119, D126). Every name here is invented.
-import { KvellSession } from '../session.js';
-import { TOOLS, callTool } from '../tools.js';
+import { KvellSession } from '../session.ts';
+import { TOOLS, callTool } from '../tools.ts';
 import { centerRecords, fakeOrg, NOW } from './fakeOrg';
 
 /** The connector's invented center, and a second with a room and a teacher of the same names. */

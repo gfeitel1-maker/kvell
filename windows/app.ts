@@ -1,10 +1,10 @@
 // Kvell on one computer (D141): the same frame as in Salesforce (kvellSalesforceApp), its Apex calls
-// answered by Kvell here (windows/apex.js, windows/server.mjs).
+// answered by Kvell here (windows/apex.ts, windows/server.ts).
 import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
-import { key } from './apex';
+import { key } from './apex.ts';
 
-const root = document.getElementById('app');
+const root = document.getElementById('app')!; // the page (core/build/page.html) always holds it
 if (key()) {
     // No Salesforce header over the page here, so nothing to keep clear of (SHOW-143): the frame's 138px
     // for that header would push the list of screens and the side column below the first cards.

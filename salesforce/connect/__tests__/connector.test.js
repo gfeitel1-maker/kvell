@@ -1,8 +1,8 @@
 // Kvell's connector with Salesforce stood in for (fakeOrg): every name here is invented.
-import { KvellSession, windowAround } from '../session.js';
-import { TOOLS, callTool } from '../tools.js';
+import { KvellSession, windowAround } from '../session.ts';
+import { TOOLS, callTool } from '../tools.ts';
 import { fullDate as longDate } from 'c/kvellDateTime';
-import { salesforce, runSf, NoAnswer } from '../salesforce.js';
+import { salesforce, runSf, NoAnswer } from '../salesforce.ts';
 import { fakeOrg, NOW, SEEN } from './fakeOrg';
 
 function setup() {

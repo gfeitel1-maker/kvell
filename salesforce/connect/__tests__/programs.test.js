@@ -1,6 +1,6 @@
 // Special programs (D106) through the connector, with Salesforce stood in for (fakeOrg). Every name here is invented.
-import { KvellSession } from '../session.js';
-import { callTool } from '../tools.js';
+import { KvellSession } from '../session.ts';
+import { callTool } from '../tools.ts';
 import { fakeOrg, centerRecords, NOW } from './fakeOrg';
 
 function setup() {

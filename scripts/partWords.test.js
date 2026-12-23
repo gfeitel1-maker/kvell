@@ -2,7 +2,7 @@
  * SHOW-800, MSG-800: the shared screens (core/screens/lwc) name no part. What is true of one part alone (how
  * Email goes, whose step puts the form online, access through the part's own settings) comes from
  * `c/kvellPart`, which each part gives in its own file with the same keys: Salesforce's component
- * (salesforce/force-app/main/default/lwc/kvellPart), windows/part.js, cloudflare/part.ts and
+ * (salesforce/force-app/main/default/lwc/kvellPart), windows/part.ts, cloudflare/part.ts and
  * core/preview/part.js (the preview and the trial site), handed to the screens by core/build/screens.mjs.
  *
  * The text read is every string and template text in the screens' JavaScript (imports and comments
@@ -27,7 +27,7 @@ const NOT_SHOWN = {
 };
 const PARTS = {
     salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js',
-    windows: 'windows/part.js',
+    windows: 'windows/part.ts',
     cloudflare: 'cloudflare/part.ts',
     preview: 'core/preview/part.js'
 };

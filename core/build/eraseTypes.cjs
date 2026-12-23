@@ -11,10 +11,10 @@
  *   core/build/screens.mjs and each part's server build put first.
  * - Jest: this file is a transformer (`process`), set in jest.config.js for `.ts`; it erases, then hands the
  *   JavaScript to the same transformer every `.js` file goes through (@lwc/jest-transformer).
- * - Node run directly (`node windows/server.mjs`, the tests): Node 22.18 and later erases by itself, and
- *   `npm run windows` says in words (core/build/needNode.cjs) when it can't. (The connector's hooks,
- *   salesforce/connect/hooks.mjs, are to call `erase` for Node 22.15 to 22.17 once the connector is
- *   TypeScript, T28; until then this is not done.)
+ * - Node run directly (`node windows/server.ts`, the tests): Node 22.18 and later erases by itself, and
+ *   `npm run windows` says in words (core/build/needNode.cjs) when it can't. The connector's hooks
+ *   (salesforce/connect/hooks.mjs) call `erase` for the connector's own `.ts` files on every Node that has
+ *   hooks (22.15 and later), including 22.15 to 22.17, which only have hooks.
  * - Wrangler bundles the Worker itself (esbuild erases the same types); nothing here runs for it.
  *
  * Nothing is written to disk: no output is kept, so none can go stale beside its source.

@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { startKvell, dataFolder } from './server.mjs';
-import { openStore } from './store.mjs';
+import { startKvell, dataFolder, asset } from './server.ts';
+import { openStore } from './store.ts';
 
 const ME = { id: 'here-dana', name: 'Dana' };
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-test-'));
@@ -358,7 +358,7 @@ test('DESK-8 an erasure the file could not finish clearing is said so, and clear
     const where = folder();
     const NAME = 'Ellis Gorsemoor';
     const { DatabaseSync } = await import('node:sqlite');
-    const { STILL_CLEARING } = await import('./server.mjs');
+    const { STILL_CLEARING } = await import('./server.ts');
     const kvell = await start(where);
     let blocker;
     try {
@@ -437,4 +437,11 @@ test('DESK-8 a sudden stop between an erasure being saved and the file being cle
     assert.equal(compacts, 2, 'the clean-up was done again at the next open');
     assert.equal(second.unfinished(), false);
     db.close();
+});
+
+test('before Kvell is built, the page it can\'t run is never handed over: it says, in words, to build first', () => {
+    const empty = folder();
+    // Even with the screens' own source beside it (TypeScript, which a browser can't run), app.js is missing.
+    fs.writeFileSync(path.join(empty, 'app.ts'), 'export {};');
+    assert.throws(() => asset('app.js', empty), /app\.js is missing: run npm run windows:build first\./);
 });

@@ -1,12 +1,12 @@
 // MSG-800, MSG-801 (D276): a teacher's way to get messages on a part that can't send email (Kvell on one
-// computer's own words, windows/part.js): only Copy offered, the default named as it goes (Copy), and Email kept
+// computer's own words, windows/part.ts): only Copy offered, the default named as it goes (Copy), and Email kept
 // from before shown as it is, marked not available now.
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, resetPage, withCard, watchBar } from 'kvell-test/testSupport';
 
-jest.mock('c/kvellPart', () => require('../../../../../windows/part.js'));
+jest.mock('c/kvellPart', () => require('../../../../../windows/part.ts'));
 
 function render(data) {
     const el = watchBar(createElement('c-kvell-teachers', { is: KvellTeachers }));
