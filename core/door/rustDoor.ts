@@ -255,7 +255,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         }
         if (status === 3) throw new Error(BUSY(name));
         const text = result();
-        if (status === 0) return JSON.parse(text);
+        if (status === 0) return JSON.parse(text) as unknown as T; // a cast: what the caller named; the keeper's own answer, as text
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
     }
 

@@ -1,5 +1,5 @@
 // Builds the trial site (D202): the preview with its example centers (core/preview/app.js), with
-// core/preview/trial.js swapped for on.js wherever it is imported, so every tool for builders is left out
+// core/preview/trial.js swapped for on.ts wherever it is imported, so every tool for builders is left out
 // of the build, and c/kvellKept for kept.ts, so nothing is kept in the visitor's browser (CLOUD-581). Run from the kvell folder, as every build is (`npm run trial:build`).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

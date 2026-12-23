@@ -28,7 +28,7 @@ const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
 let certs: { from: string | null; at: number; keys: Key[]; next: number } = { from: null, at: 0, keys: [], next: 0 }; // the team's keys, kept an hour
 
 const fromBase64url = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
-const json = (text: string): Claims => JSON.parse(new TextDecoder().decode(fromBase64url(text))); // anything: each claim is checked where it is read
+const json = (text: string): Claims => JSON.parse(new TextDecoder().decode(fromBase64url(text))) as unknown as Claims; // a cast: anything; each claim is checked where it is read
 
 async function keysOf(team: string, fetchFn: typeof fetch, now: number, fresh: boolean): Promise<Key[]> {
     const stale = fresh || certs.from !== team || now - certs.at > 3600000;
@@ -63,7 +63,9 @@ export async function whoIs(request: Request, env: Env, { fetch: fetchFn = fetch
         const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
         if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromBase64url(parts[2]), signed))) return null;
         const seconds = now / 1000;
-        // exp and nbf are numbers in a note Access signed; one that isn't compares false, so the note is refused.
+        // exp and nbf are numbers in a note Access signed. The casts are for the checker only, and the comparisons are as they were: a text that
+        // reads as a number (such as "9999999999") is compared as that number and passes; any other text compares false, so as exp it
+        // refuses the note, and as nbf it is not counted as a later start.
         const auds = Array.isArray(body.aud) ? body.aud : [body.aud];
         if (body.iss !== team || !auds.includes(aud) || !((body.exp as number) > seconds) || (body.nbf && (body.nbf as number) > seconds + 60)) return null;
         if (typeof body.email !== 'string' || !body.email.includes('@')) return null;

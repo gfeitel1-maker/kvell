@@ -1,7 +1,7 @@
 /**
  * Kvell on one computer, without Salesforce (D141). It starts a small server on this computer alone
  * (DESK-1), keeps the records in SQLite in the person's own folder (DESK-4, store.mjs), answers the
- * screens' calls through the one door (host.js over core/door/memoryDoor.js) and writes every change
+ * screens' calls through the one door (host.ts over core/door/memoryDoor.js) and writes every change
  * to the file before it answers (DESK-2), then opens the person's own browser at Kvell.
  *
  * Run: node windows/server.mjs (after npm run windows:build). KVELL_DATA names another folder;

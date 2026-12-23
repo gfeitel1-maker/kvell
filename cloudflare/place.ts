@@ -123,7 +123,7 @@ function formStartsOff(name: string, params: Params): Params {
     let change = params?.change as Change | undefined;
     if (text) {
         try {
-            change = JSON.parse(change as unknown as string);
+            change = JSON.parse(change as unknown as string) as unknown as Change; // a cast: a change as the screens send it
         } catch {
             return params; // the door answers it as it answers any change it can't read
         }
@@ -148,7 +148,7 @@ function removedLocation(name: string, params: Params): string | null {
     let change = params?.change as Change | undefined; // text or an object: parsed below when text (a cast: the check below is for text)
     if (typeof change === 'string') {
         try {
-            change = JSON.parse(change);
+            change = JSON.parse(change) as unknown as Change; // a cast: a change as the screens send it
         } catch {
             return null;
         }
@@ -378,7 +378,7 @@ export class Place {
         const path = new URL(request.url).pathname;
         if (path === '/formKey' || path === '/form') {
             try {
-                const { key, fields } = JSON.parse(await request.text());
+                const { key, fields } = JSON.parse(await request.text()) as unknown as { key: string; fields: Record<string, unknown> }; // a cast: the front sends these two; the keyOpens answer says what a wrong one opens (nothing)
                 if (path === '/formKey') return answered({ ok: true, value: Boolean(await this.keyOpens(key)) });
                 return answered({ ok: true, value: await this.formAt(key, fields) });
             } catch {

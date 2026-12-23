@@ -73,3 +73,13 @@ test('Node\'s own notice that its stripper is experimental is not printed, and a
     expect(other.stderr).toMatch(/something else/);
     expect(other.stderr).not.toMatch(/stripTypeScriptTypes/);
 });
+
+test('a Node that cannot run Kvell from its source is told so in a sentence, and this one is not', () => {
+    const { spawnSync } = require('child_process');
+    const here = spawnSync(process.execPath, ['core/build/needNode.cjs'], { cwd: root, encoding: 'utf8' });
+    expect([here.status, here.stderr]).toEqual([0, '']);
+    // The check is the one the npm script runs first, and says the version Kvell needs.
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts.windows).toMatch(/^node core\/build\/needNode\.cjs && /);
+    expect(fs.readFileSync(path.join(root, 'core/build/needNode.cjs'), 'utf8')).toMatch(/Kvell needs Node 22\.18 or newer/);
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).engines.node).toBe('>=22.15.0');
+});

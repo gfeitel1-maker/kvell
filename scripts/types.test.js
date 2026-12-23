@@ -356,18 +356,33 @@ test('a relative import in TypeScript names its file as it is, with .ts, as Node
     expect(bad).toEqual([]);
 });
 
+/** A TypeScript text with its comments and strings emptied (line breaks kept), so what is left is code. */
+function codeOnly(text) {
+    return text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/** The line numbers where the word `any` is code (in any type: `Record<string, any>`, `=> any`, `as any`) and no comment on the line or the three above starts `any:`. */
+function unexplainedAny(text) {
+    const lines = text.split('\n');
+    const found = [];
+    codeOnly(text).split('\n').forEach((code, i) => {
+        if (/\bany\b/.test(code) && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) found.push(i + 1);
+    });
+    return found;
+}
+
 test('the connecting code is never told to look away, and each `any` says why', () => {
     const silenced = typed.filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(read(f)));
     expect(silenced).toEqual([]);
-    const unexplained = [];
-    for (const f of typed) {
-        const lines = read(f).split('\n');
-        lines.forEach((line, i) => {
-            if (/^\s*(\*|\/\*)/.test(line)) return; // a line of a comment
-            const code = line.replace(/\/\/.*$/, '').replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''");
-            const typedAny = /:\s*any\b|\bas\s+any\b|<any[,>\s]|\bany\[\]|\bany\s*[|&]|[|&]\s*any\b/.test(code);
-            if (typedAny && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) unexplained.push(`${f}:${i + 1}`);
-        });
-    }
+    const unexplained = typed.flatMap((f) => unexplainedAny(read(f)).map((n) => `${f}:${n}`));
     expect(unexplained).toEqual([]);
+});
+
+test('the `any` guard catches the word in every kind of type, and not in a comment or a string', () => {
+    for (const planted of ['let a: any;', 'const b = c as any;', 'let d: Record<string, any> = {};', 'let e: Map<string, any>;', 'type F = () => any;', 'let g: Array<any>;', 'let h: any[];', 'function i(x: number | any) {}']) {
+        expect([planted, unexplainedAny(`${planted}\n`)]).toEqual([planted, [1]]);
+    }
+    expect(unexplainedAny('// any thing\n/* any\n any */\nconst s = "any" + `any ${1}`;\n')).toEqual([]);
+    expect(unexplainedAny('// any: JSON.parse answers any, narrowed below\nlet a: Record<string, any> = {};\n')).toEqual([]);
+    expect(unexplainedAny('// any: why\n\n\n\n\nlet a: any;\n')).toEqual([6]);
 });

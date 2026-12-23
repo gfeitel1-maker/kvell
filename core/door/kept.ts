@@ -86,11 +86,11 @@ export function keptIn(sql: Sql) {
         const records: Record<string, Row[]> = {};
         written = new Map();
         for (const row of sql.all('SELECT list, id, data FROM records ORDER BY rowid')) {
-            (records[row.list as string] ??= []).push(JSON.parse(row.data as string));
+            (records[row.list as string] ??= []).push(JSON.parse(row.data as string) as unknown as Row); // a cast: only this keeper writes the column, one record's text
             written.set(JSON.stringify([row.list, row.id]), row.data as string);
         }
         const rows = sql.all('SELECT seq, data FROM changes ORDER BY seq');
-        const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data as string)));
+        const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data as string)) as unknown as HistoryEntry); // a cast: only this keeper writes the column, one change's text
         changesWritten = history.length;
         lastSeq = rows.length ? Number(rows.at(-1)!.seq) : 0; // the last row is there: rows.length was checked
         // DESK-8: a clean-up the file couldn't finish last time is tried again now.
@@ -103,7 +103,7 @@ export function keptIn(sql: Sql) {
     function dropHistoryAt(location: string): number {
         // CASE keeps json_extract off the pieces marker, which isn't JSON, whatever order SQLite evaluates in.
         const plain = sql.all("SELECT seq FROM changes WHERE CASE WHEN data = ? THEN NULL ELSE json_extract(data, '$.location') END = ?", IN_PIECES, location);
-        const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => JSON.parse(whole(`change ${r.seq}`, IN_PIECES)).location === location);
+        const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => (JSON.parse(whole(`change ${r.seq}`, IN_PIECES)) as unknown as HistoryEntry).location === location); // a cast: a change this keeper wrote
         for (const { seq } of [...plain, ...pieced]) {
             sql.run('DELETE FROM pieces WHERE owner = ?', `change ${seq}`);
             sql.run('DELETE FROM changes WHERE seq = ?', seq);
@@ -124,12 +124,12 @@ export function keptIn(sql: Sql) {
         sql.transaction(() => {
             for (const [key, data] of now) {
                 if (written.get(key) === data) continue;
-                const [list, id] = JSON.parse(key);
+                const [list, id] = JSON.parse(key) as unknown as [string, string]; // a cast: the key is JSON.stringify([list, id]) from above
                 sql.run(UPSERT, list, id, data);
             }
             for (const key of written.keys()) {
                 if (now.has(key)) continue;
-                const [list, id] = JSON.parse(key);
+                const [list, id] = JSON.parse(key) as unknown as [string, string]; // a cast: the key is JSON.stringify([list, id]) from when it was written
                 sql.run(DROP, list, id);
                 if (list === 'centers') dropped += dropHistoryAt(id); // ACCESS-48: as the door dropped them
             }

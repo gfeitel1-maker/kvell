@@ -11,16 +11,22 @@
  *   core/build/screens.mjs and each part's server build put first.
  * - Jest: this file is a transformer (`process`), set in jest.config.js for `.ts`; it erases, then hands the
  *   JavaScript to the same transformer every `.js` file goes through (@lwc/jest-transformer).
- * - Node run directly (`node windows/server.mjs`, the tests): Node 22.18 and later erases by itself; the
- *   connector (salesforce/connect/hooks.mjs) calls `erase` for Node 22.15 to 22.17, which only have hooks.
+ * - Node run directly (`node windows/server.mjs`, the tests): Node 22.18 and later erases by itself, and
+ *   `npm run windows` says in words (core/build/needNode.cjs) when it can't. (The connector's hooks,
+ *   salesforce/connect/hooks.mjs, are to call `erase` for Node 22.15 to 22.17 once the connector is
+ *   TypeScript, T28; until then this is not done.)
  * - Wrangler bundles the Worker itself (esbuild erases the same types); nothing here runs for it.
  *
  * Nothing is written to disk: no output is kept, so none can go stale beside its source.
  */
 const { stripTypeScriptTypes } = require('node:module');
 
+/** The words said when this Node has no type stripper (before 22.13), instead of "stripTypeScriptTypes is not a function". */
+const TOO_OLD = `Kvell needs Node 22.13 or newer to build its code, and this is Node ${process.versions.node}. Install a newer Node (https://nodejs.org; Kvell's own version is in .nvmrc), then try again.`;
+
 /** `code` of a .ts file as the JavaScript it is: types cut out, nothing else touched. */
 function erase(code) {
+    if (typeof stripTypeScriptTypes !== 'function') throw new Error(TOO_OLD);
     // Node calls its stripper experimental and says so once per process on stderr; this is the one place
     // it is used, and what it does is tested (scripts/typescript.test.js), so the notice is left out.
     const { emitWarning } = process;

@@ -7,7 +7,7 @@ on a Mac; not yet on Windows.
 
 ## What it is
 
-The center's own computer. Nothing to pay and no terms to agree to: Kvell runs on Node (free, MIT
+The center's own computer. Nothing to pay and no terms to agree to: Kvell runs on Node (22.18 or newer to run from its source; Kvell.exe carries its own) (free, MIT
 licence), packed inside the program. Windows may warn the first time it opens, because the program
 isn't signed (D16: no paid certificate).
 

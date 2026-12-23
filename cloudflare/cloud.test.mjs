@@ -292,7 +292,7 @@ test('CLOUD-3 each call is answered as the admin who made it, whoever called jus
 
 test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper in Rust as it was, and goes on', async () => {
     const store = storage();
-    // As the place kept a center before CLOUD-7: memoryDoor, through host.js, written by kept.js.
+    // As the place kept a center before CLOUD-7: memoryDoor, through host.ts, written by kept.ts.
     const sql = { all: (q, ...v) => store.sql.exec(q, ...v).toArray(), run: (q, ...v) => void store.sql.exec(q, ...v), transaction: (fn) => store.transactionSync(fn) };
     const dana = await personOf(DANA);
     const sam = await personOf(SAM);
