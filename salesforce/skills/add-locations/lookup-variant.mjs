@@ -12,6 +12,7 @@
 /* global process, console */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { copyFolder } from '../deploy-to-org/deploy-copy.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
 const [given, flag] = process.argv.slice(2);
@@ -32,8 +33,8 @@ if (!whole) project.packageDirectories = project.packageDirectories.filter((d) =
 writeFileSync(path.join(out, 'sfdx-project.json'), JSON.stringify(project, null, 2));
 cpSync(path.join(repo, '.forceignore'), path.join(out, '.forceignore'));
 if (whole) {
-    cpSync(source, target, { recursive: true });
-    for (const p of others) cpSync(path.join(repo, p), path.join(out, p), { recursive: true });
+    // Each folder as Salesforce is sent it: a screen written in TypeScript as its erased JavaScript (deploy-to-org/deploy-copy.mjs).
+    for (const p of ['salesforce/force-app', ...others]) copyFolder(repo, p, out);
 }
 
 const shared = [];

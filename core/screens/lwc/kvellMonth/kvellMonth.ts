@@ -1,4 +1,3 @@
-// @ts-check
 import { LightningElement, api } from 'lwc';
 
 /**
@@ -11,30 +10,28 @@ import { LightningElement, api } from 'lwc';
  * Events: `pick` { value }, `close`.
  * Method: `focusDay()` puts focus on the day shown.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`).
+ * The one screen written in TypeScript (T30, the trial of D294): this file is the only source, and each
+ * part gets it with its types erased (core/build/eraseTypes.cjs); Salesforce gets the erased `.js` from
+ * a copy made at deploy time (salesforce/skills/deploy-to-org/deploy-copy.mjs).
  */
 export default class KvellMonth extends LightningElement {
-    /** @type {string} */
-    @api label = 'Choose a day';
-    /** @type {string} */
-    @api today = '';
-    /** @type {string} */
-    @api value = '';
+    @api label: string = 'Choose a day';
+    @api today: string = '';
+    @api value: string = '';
 
     @api
-    focusDay() {
+    focusDay(): void {
         // The template is this component's shadow root, and the month is always in it.
-        /** @type {HTMLElement & { focusDay(): void }} */ (/** @type {ShadowRoot} */ (this.template).querySelector('c-kvell-month-days')).focusDay();
+        (this.template as ShadowRoot).querySelector<HTMLElement & { focusDay(): void }>('c-kvell-month-days')!.focusDay();
     }
 
-    /** @param {CustomEvent} event the month's pick, passed on as this one's */
-    pick(event) {
+    /** The month's pick, passed on as this one's. */
+    pick(event: CustomEvent): void {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('pick', { detail: event.detail }));
     }
 
-    /** @param {KeyboardEvent} event */
-    calendarKey(event) {
+    calendarKey(event: KeyboardEvent): void {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('close'));
