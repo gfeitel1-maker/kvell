@@ -157,12 +157,20 @@ function piecesOf(c, old) {
  */
 function typeAnchors(ast) {
     const at = new Map();
-    for (const st of ast.program.body) {
-        const d = st.declaration ?? st;
-        if (d.type !== 'TSTypeAliasDeclaration' && d.type !== 'TSInterfaceDeclaration') continue;
-        at.set(st.start, `type:${d.id.name}`);
-        if (d.type === 'TSInterfaceDeclaration') for (const m of d.body.body) if (m.key) at.set(m.start, `type:${d.id.name}.${m.key.name ?? m.key.value}`);
-    }
+    const walk = (node, parent) => {
+        if (!node || typeof node.type !== 'string') return;
+        if (node.type === 'TSTypeAliasDeclaration' || node.type === 'TSInterfaceDeclaration') {
+            const outer = parent?.type === 'ExportNamedDeclaration' ? parent : node;
+            at.set(outer.start, `type:${node.id.name}`);
+            if (node.type === 'TSInterfaceDeclaration') for (const m of node.body.body) if (m.key) at.set(m.start, `type:${node.id.name}.${m.key.name ?? m.key.value}`);
+            return;
+        }
+        for (const [key, v] of Object.entries(node)) {
+            if (['loc', 'tokens', 'comments', 'leadingComments', 'trailingComments', 'innerComments'].includes(key)) continue;
+            for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object') walk(c, node);
+        }
+    };
+    walk(ast.program, null);
     return [...at].sort((x, y) => x[0] - y[0]);
 }
 
@@ -312,11 +320,11 @@ function oldTypes(text, toks, comments) {
         return true;
     };
     const visit = (n) => {
+        const overloads = [];
         for (const doc of n.jsDoc ?? []) {
             if (seen.has(doc)) continue;
             seen.add(doc);
             const templates = [];
-            const overloads = [];
             for (const tag of doc.tags ?? []) {
                 if (ts.isJSDocTemplateTag(tag)) {
                     templates.push(tag);
@@ -350,8 +358,8 @@ function oldTypes(text, toks, comments) {
             for (const t of templates) {
                 for (const p of t.typeParameters) put(`template@${at(n.getStart())}:${p.name.text}`, t.constraint ? docType(t.constraint).type : '', '', n);
             }
-            overloads.forEach((sig, i) => put(`overload@${at(n.getStart())}#${i}`, sig, '', n));
         }
+        overloads.forEach((sig, i) => put(`overload@${at(n.getStart())}#${i}`, sig, '', n));
         if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) {
             const where = `${ts.SyntaxKind[n.kind]}@${at(n.name.getStart())}`;
             let expression;
@@ -418,7 +426,7 @@ function newTypes(text, toks) {
             declared.push({ name: n.name.getText(), type: n.type ? typeText(n.type.getText()) : '(none)', hasValue: Boolean(n.initializer), pos: n.getStart() });
             return;
         }
-        if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) {
+        if ((ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) && !(ts.isParameter(n) && ts.isFunctionLike(n.parent) && !n.parent.body && !ts.isTypeNode(n.parent))) {
             if (n.type || n.questionToken || n.exclamationToken) put(`${ts.SyntaxKind[n.kind]}@${at(n.name.getStart())}`, n.type ? typeText(n.type.getText()) : '(none)', n.questionToken ? 'optional' : n.exclamationToken ? '!' : '', n);
         }
         // Every modifier only TypeScript has, wherever it stands (a member, a class, a statement), is new.
@@ -513,7 +521,6 @@ export function check(oldText, newText) {
     const A = oldTypes(oldText, oldToks, oldAst.comments);
     const nt = newTypes(newText, newToks);
     const lineNo = (pos) => newText.slice(0, pos).split('\n').length;
-    const lineText = (pos) => newText.slice(newText.lastIndexOf('\n', pos - 1) + 1, newText.indexOf('\n', pos) < 0 ? undefined : newText.indexOf('\n', pos));
     const markers = new Map(); // line -> reason, for every `// by hand: why` in the new file
     for (const c of newTsAst.comments) if (c.type === 'CommentLine' && /^\s*by hand:/.test(c.value)) markers.set(c.loc.start.line, squash(c.value.replace(/^\s*by hand:/, '')));
     const used = new Set();
@@ -567,7 +574,7 @@ export function check(oldText, newText) {
             const why = byHand(y.pos);
             notes.push(`${lineNo(y.pos)}: ${why === null ? '' : `by hand (${why}): `}${shownType(y)}; the old file wrote it at line ${tag.line}: ${tag.text}`);
         } else {
-            const ack = [...markers].find(([l, why]) => new RegExp(`\\bold line ${tag.line}\\b`).test(why));
+            const ack = [...markers].find(([, why]) => new RegExp(`\\bold line ${tag.line}\\b`).test(why));
             if (ack) {
                 used.add(ack[0]);
                 notes.push(`${ack[0]}: by hand (${ack[1]}): the old file's ${tag.text} at line ${tag.line} is said to be dead or kept elsewhere; read it`);

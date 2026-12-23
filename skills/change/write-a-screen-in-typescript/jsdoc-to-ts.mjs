@@ -158,6 +158,7 @@ export function convert(text, file = 'file.js') {
     const typeImports = [];
     const topTypes = [];
     const recs = [];
+    let insertedBlock = '';
     /** The indentation of the comment being rewritten (a one-line comment that now holds two pieces becomes several lines). */
     let emitIndent = '';
 
@@ -654,7 +655,7 @@ export function convert(text, file = 'file.js') {
             recs.push({ doc, keep, alone, lineStart, indent });
         } else {
             // Further down (a type beside the code it describes): the types stay in place, the imports go to the top.
-            const joined = [...types, ...(keep ? [keep] : [])].map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(types.length && keep ? `\n\n` : '\n');
+            const joined = [...types, ...(keep ? [keep] : [])].map((p, k) => (k === 0 ? p : `${indent}${p}`).split('\n').map((l, i) => (i && k === 0 && l ? indent + l : l)).join('\n')).join(types.length && keep ? `\n\n` : '\n');
             if (!joined) removeComment(doc, alone, lineStart);
             else edit(doc.pos, doc.end, joined);
         }
@@ -709,11 +710,22 @@ export function convert(text, file = 'file.js') {
             const at = nl + 1;
             const followedByBlank = /^[ \t]*\r?\n/.test(text.slice(at));
             const lead = importLines.length ? '' : '\n';
-            edit(at, at, `${lead}${block}\n${followedByBlank ? '' : '\n'}`);
+            insertedBlock = `${lead}${block}\n`;
+            edit(at, at, `${insertedBlock}${followedByBlank ? '' : '\n'}`);
         } else if (recs.length) {
             const anchor = recs[recs.length - 1];
             for (const r of recs.slice(0, -1)) if (r.keep) edit(r.doc.pos, r.doc.end, r.keep); else removeComment(r.doc, r.alone, r.lineStart);
             const indent = anchor.indent;
+            // Declarations with no description of their own go below the header comment that follows them (a comment, then a blank line), not above it.
+            const header = !anchor.keep && /^\s*(\/\*\*[\s\S]*?\*\/)[ \t]*\r?\n[ \t]*\r?\n/.exec(text.slice(anchor.doc.end));
+            if (header) {
+                removeComment(anchor.doc, anchor.alone, anchor.lineStart);
+                const pos = anchor.doc.end + header[0].indexOf(header[1]) + header[1].length;
+                if (pos < leadingEnd) {
+                    edit(pos, pos, `\n\n${block}`);
+                    return;
+                }
+            }
             const body = `${anchor.keep ? `${anchor.keep}\n\n${indent}` : ''}${block.split('\n').map((l, k) => (k && l ? indent + l : l)).join('\n')}`;
             edit(anchor.doc.pos, anchor.doc.end, body);
         } else if (typeImports.length) {
@@ -726,7 +738,6 @@ export function convert(text, file = 'file.js') {
     }
 
     const indentType = (t) => t;
-    const indentLines = (c) => c;
 
     visit(sf);
     placeDeclarations();
@@ -757,6 +768,15 @@ export function convert(text, file = 'file.js') {
     for (const m of out.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
         const left = /@(?:type|param|returns?|property|prop|satisfies)\s*\{|(?:^|\n)[ \t*]*@(?:import|template|typedef|overload|callback)\b/.exec(m[0].replace(/\{@link[^}]*\}/g, ''));
         if (left) stops.push({ line: out.slice(0, m.index + left.index).split('\n').length, why: `a type tag (${left[0].trim().slice(0, 20)}) would be left in the output, at line ${out.slice(0, m.index + left.index).split('\n').length} of the converted text` });
+    }
+    // The block of declarations stands between one blank line above and one below, whatever the removed comments left around it.
+    if (insertedBlock) {
+        const i = out.indexOf(insertedBlock);
+        if (i >= 0) {
+            const after = i + insertedBlock.length;
+            const run = /^\n*/.exec(out.slice(after))[0].length;
+            if (run > 1) out = out.slice(0, after) + out.slice(after + run - 1);
+        }
     }
     // The output must itself be TypeScript the build can erase and read as JavaScript: a form that isn't valid where it stands is a stop.
     if (!stops.length) {
