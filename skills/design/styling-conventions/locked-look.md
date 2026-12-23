@@ -7,9 +7,13 @@ The colours, type, spacing and shared pieces are locked (D302, SHOW-785, SHOW-78
   kvellStyles.css and run `node scripts/look/look.js approve D<number> "<why>"`, which records it in `scripts/look/changes.json`. The review
   reads that decision and refuses a change it doesn't allow. Moving a look out of screens into a shared piece, looking
   the same, is allowed by D302 itself.
-- **Screens don't style.** A screen's own CSS, markup and code may arrange (display, grid, flex, position, width, order), never set
-  colour, background, border, corner, shadow, type, padding, margin, gap or motion. `scripts/look/screens.json` lists what they still did
-  by hand when the look was locked. A new screen starts with none. When you take some out, run `node scripts/look/look.js strike`. The list only gets
-  shorter: the review refuses a line added to it, as the test can't tell.
+- **Screens don't style.** A screen's own CSS, markup and code may arrange (display, grid, flex, position, width, order, a margin of auto or 0),
+  and nothing else: colour, background, border, corner, shadow, type, padding, margin, gap and motion come from a shared piece.
+  `scripts/look/screens.json` is what they still did by hand when the look was locked; never edit it. A new screen starts with nothing. When you take some
+  out, run `node scripts/look/look.js strike`, which records it in `scripts/look/gone.json`, so it can't come back.
 
-Changing or renaming a rule on that list counts as new styling: move that look to a shared piece instead.
+Changing or renaming a rule on that list counts as new styling: move that look to a shared piece instead. A file that is only renamed or
+moved is the one exception: change its name in `screens.json` and that file's hash in the test, and say so for the review.
+
+The test can't tell whether a decision named in `changes.json` is the owner's and says this, or whether a line was taken out of
+`gone.json` or `changes.json`, or a hash changed. The review checks those.
