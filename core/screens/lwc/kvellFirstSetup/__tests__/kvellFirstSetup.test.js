@@ -239,6 +239,16 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         expect(sent(saves)[1]).toMatchObject({ type: 'saveRecord', kind: 'room', record: { name: 'Owls', childCount: 10, displayOrder: 3, active: true, ageGroupIds: ['tod'] } });
     });
 
+    test('SETUP-175 a mixed-age room names all its age groups, youngest first, with the strictest ratio', async () => {
+        const el = render(withCenter({
+            ageGroups: [{ id: 'two', name: 'Twos', childrenPerTeacher: 8 }, { id: 'tod', name: 'Toddlers', childrenPerTeacher: 6 }],
+            rooms: [{ id: 'r1', name: 'Wrens', childCount: 12, ageGroupIds: ['tod'], displayOrder: 1 }, { id: 'r2', name: 'Robins', childCount: 12, ageGroupIds: ['two', 'tod'], displayOrder: 2 }, { id: 'r3', name: 'Owls', childCount: 16, ageGroupIds: ['two'], displayOrder: 3 }]
+        }));
+        $(el, '[data-card="rooms"]').click();
+        await flush();
+        expect($$(el, '[data-room]').map((r) => [r.dataset.room, r.querySelector('.kv-tag').textContent])).toEqual([['r1', 'Toddlers · 1 to 6'], ['r2', 'Toddlers, Twos · 1 to 6'], ['r3', 'Twos · 1 to 8']]);
+    });
+
     test('SETUP-175 a new age group is saved first, then taken by the room once the records hold it', async () => {
         const el = render(withCenter({ rooms: [{ id: 'r2', name: 'Robins', childCount: 6, ageGroupIds: [] }] }));
         const saves = listen(el, 'save');
