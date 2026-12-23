@@ -1021,16 +1021,20 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   character, not space to JavaScript) was read as week 1 by the engine, while `memoryDoor.js` (`/^\s*\d+\s*$/`) and
   `KvellDoor.cls` (`isNumeric` after splitting on `[\s,;]+`) read it as not a week.
 - **Looked at first:** no case, recorded file or keeper relied on today's reading: no case file held U+0085 or U+FEFF
-  anywhere, and the screens pass the weeks text on unchanged (`kvellRecords.js` `weeksOf`). In a text of weeks the
-  rules split on their own space set first, so only a list entry (`["\u00851"]`) or a lone U+0085 reaches the trim. U+FEFF
-  and the no-break space were already read as space once `whole_number` ran on the entry, so for them nothing changes.
+  anywhere, and the screens pass the weeks text on unchanged (`kvellRecords.js` `weeksOf`). The rules split a text of
+  weeks on their own space set, commas and semicolons, but U+0085 is not in that set, so `"1\u0085,3"` reaches
+  `weeks_of` as the entry `"1\u0085"`: a text, a list entry or a lone entry all met the old trim. U+FEFF and the
+  no-break space are in the set, so a text never leaves them on an entry, and in a list entry `whole_number` trimmed
+  them anyway: those cases pin behaviour that was already so (they pass with the old code too).
   The keepers did not agree before this change (the engine read the week, the other two did not); they agree after.
 - **Decision:** `weeks_of` uses the engine's own `trim`. A week with U+0085 at either end is now kept as text, so the
   rules flag it (`badWeeks`, in a center whose weeks repeat) and the block applies on no day, as for `"1.0"` or `"+1"`.
   This changes an answer only for a week that holds U+0085 at its edge; no real record is known to.
-- **Tests added:** four cases in `weeksInCycle.json` (`blockAppliesOn`: a trailing and a leading U+0085 are not a week;
-  a leading U+FEFF and a trailing no-break space are), the first two fail on the old build (2 failed of 811) and all
-  pass on the new; one Rust test, `a_week_is_trimmed_as_the_rules_trim`, which fails with `str::trim` put back.
+- **Tests added:** five cases in `weeksInCycle.json` (`blockAppliesOn`: a trailing and a leading U+0085, and `"1\u0085,2"`
+  on a week 2 date, are not weeks and refuse the whole block; a leading U+FEFF and a trailing no-break space are weeks,
+  as before), the U+0085 ones fail on the old build (3 failed of 812) and all pass on the new; one shared door case
+  (190 in all, `case190` in Apex): a usual block whose `Weeks__c` is `"1\u0085"` in a two-week center doesn't stop a cover
+  in week 1 (`Weeks__c` is Text(40) and no validation rule reads it, so Salesforce can hold it); one Rust test, `a_week_is_trimmed_as_the_rules_trim`, which fails with `str::trim` put back.
 - **Regression results:** formatter, checker and every Rust test pass; 811 case tests pass (810 through the WebAssembly
   build); the random comparison finds no difference on 3,000 centers (none of them holds U+0085, so no difference is
   expected); the record keeper's twin run finds none in 450 runs (21,526 calls); the benchmark is unchanged within noise; lint

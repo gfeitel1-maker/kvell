@@ -2810,6 +2810,37 @@
     }
    ],
    "answer": true
+  },
+  {
+   "name": "R45 weeks in a cycle R45 R36 a list of weeks with U+0085 in one of them (1\u0085,2) refuses the whole block, so it applies on no day, week 2 included",
+   "rules": [
+    "R45",
+    "R36"
+   ],
+   "ask": "blockAppliesOn",
+   "with": [
+    {
+     "id": "b1",
+     "teacherId": "t-ana",
+     "kind": "room",
+     "roomId": "r-tod",
+     "weekday": 1,
+     "start": "07:00",
+     "end": "18:00",
+     "weeks": "1\u0085,2"
+    },
+    "2026-12-14",
+    {
+     "cycleWeeks": 2,
+     "weekMarks": [
+      {
+       "date": "2026-12-09",
+       "week": 1
+      }
+     ]
+    }
+   ],
+   "answer": false
   }
  ]
 }
