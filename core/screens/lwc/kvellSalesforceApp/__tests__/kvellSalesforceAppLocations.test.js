@@ -462,9 +462,9 @@ describe('several locations', () => {
     });
 });
 
-/** Every location kept to the people chosen; Dana, signed in, isn't an overseer and was chosen at these. */
+/** Every location kept to the people chosen; Dana, signed in, isn't an access manager and was chosen at these. */
 const onlyChosen = (...ids) => {
-    door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u2'] });
+    door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, accessManagers: ['u2'] });
     for (const c of door.records.centers) c.Only_People_Chosen__c = true;
     for (const id of ids) letIn(id);
 };
@@ -889,12 +889,12 @@ describe('who can open this location', () => {
         await settle(30);
     };
 
-    test('SETUP-100 SETUP-101 HIST-24 an overseer chooses, each choice saved at once, at the location shown, in its history and not Undo\'s', async () => {
+    test('SETUP-100 SETUP-101 HIST-24 an access manager chooses, each choice saved at once, at the location shown, in its history and not Undo\'s', async () => {
         door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' } });
         const el = await opened();
         expect((await start(el)).textContent).toContain('Who can open this location');
         expect([...who(el).querySelectorAll('input')].map((i) => [i.value, i.checked])).toEqual([['everyone', true], ['chosen', false]]);
-        expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Casey Example', 'DanaKvell overseer', 'Jordan']);
+        expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Casey Example', 'DanaKvell access manager', 'Jordan']);
         await pick(el, who(el).querySelector('[value="chosen"]'), true);
         expect(who(el).querySelector('[role="status"]').textContent).toBe('Saved.');
         expect(people(el)).toEqual([['u3', false, false], ['u1', true, true], ['u2', false, false]]);
@@ -913,9 +913,9 @@ describe('who can open this location', () => {
     test('SETUP-101 ACCESS-43 a refusal is said, and the choice goes back', async () => {
         const el = await opened();
         await start(el);
-        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' });
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Only a Kvell access manager can change who can open this location. Nothing was saved.' });
         await pick(el, who(el).querySelector('[value="chosen"]'), true);
-        expect(who(el).querySelector('[role="alert"]').textContent).toMatch(/^Only a Kvell overseer/);
+        expect(who(el).querySelector('[role="alert"]').textContent).toMatch(/^Only a Kvell access manager/);
         expect([...who(el).querySelectorAll('input')].map((i) => i.checked)).toEqual([true, false]);
         expect(who(el).querySelector('[role="status"]').textContent).toBe('');
     });
@@ -926,7 +926,7 @@ describe('who can open this location', () => {
         await start(el);
         expect(who(el).querySelectorAll('input')).toHaveLength(0);
         expect(who(el).querySelector('.who').textContent).toBe('Only the people chosen');
-        expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Dana', 'JordanKvell overseer']);
+        expect([...who(el).querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Dana', 'JordanKvell access manager']);
     });
 
     test('SETUP-102 opening a limited one to every Kvell admin takes a press of its button in the shared question box; Keep, or choosing back, leaves it (SHOW-181)', async () => {
@@ -954,7 +954,7 @@ describe('who can open this location', () => {
         expect(door.records.centers.find((c) => c.Id === 'birch').Only_People_Chosen__c).toBe(false);
     });
 
-    test('SETUP-100 ACCESS-43 HIST-24 the owner can be put out, the overseer doing so becoming it; someone chosen who is a Kvell admin no longer can be taken off', async () => {
+    test('SETUP-100 ACCESS-43 HIST-24 the owner can be put out, the access manager doing so becoming it; someone chosen who is a Kvell admin no longer can be taken off', async () => {
         const left = [];
         door = memoryDoor(recordsOfLocations(exampleLocations(DAY)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Casey Example' }, left });
         Object.assign(door.records.centers.find((c) => c.Id === 'birch'), { Only_People_Chosen__c: true, OwnerId: 'u2' });
@@ -963,7 +963,7 @@ describe('who can open this location', () => {
         const el = await opened();
         await start(el);
         expect(people(el)).toEqual([['u3', true, false], ['u1', true, true], ['u2', true, false]]);
-        expect([...who(el).querySelectorAll('.people label')].map((l) => l.textContent)).toEqual(['Casey ExampleNo longer a Kvell admin', 'DanaKvell overseer', 'JordanOwner']);
+        expect([...who(el).querySelectorAll('.people label')].map((l) => l.textContent)).toEqual(['Casey ExampleNo longer a Kvell admin', 'DanaKvell access manager', 'JordanOwner']);
         await pick(el, who(el).querySelector('[data-id="u2"]'), false);
         expect([people(el).at(-1), door.records.centers.find((c) => c.Id === 'birch').OwnerId]).toEqual([['u2', false, false], 'u1']);
         expect(door.history.at(-1).label).toBe('Stopped letting Jordan open Birch Example, and took over as its owner');

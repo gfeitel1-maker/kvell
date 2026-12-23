@@ -1,6 +1,6 @@
 ---
 name: set-up-security
-description: Set up a center's Kvell security settings, one confirmed change at a time - the teacher form's private link, each location's own Kvell email address, and who oversees every location - on Salesforce or Cloudflare, then check them and replace them later. Use after Kvell is deployed for a center (deploy-to-org or put-kvell-on-cloudflare), when a center turns the form or forwarded mail on, or when a link, an address or an overseer has to be replaced.
+description: Set up a center's Kvell security settings, one confirmed change at a time - the teacher form's private link, each location's own Kvell email address, and who the access managers are - on Salesforce or Cloudflare, then check them and replace them later. Use after Kvell is deployed for a center (deploy-to-org or put-kvell-on-cloudflare), when a center turns the form or forwarded mail on, or when a link, an address or an access manager has to be replaced.
 ---
 
 # Set up Kvell's security settings for a center
@@ -15,7 +15,7 @@ from Kvell's PolyForm Noncommercial licence (D249).
 
 What these settings protect, and why, is `docs/SECURITY.md`. The statements they serve: FORM-25 to
 FORM-28 (the form's private link), ACCESS-49 to ACCESS-51 (each location's own email address, and
-mail from anyone else), CLOUD-4 and CLOUD-8 (overseers named by email), CLOUD-551 and CLOUD-552 (the
+mail from anyone else), CLOUD-4 and CLOUD-8 (access managers named by email), CLOUD-551 and CLOUD-552 (the
 form key on Cloudflare). This skill strings together the steps already written in
 [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) (steps 4, 4a and 7) and
 [put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md) (steps 6, 7
@@ -30,7 +30,7 @@ and "The teacher form"); where they say more, they win.
   exactly what will change (which org or account, which location, which setting, from what to what),
   and wait for their own yes to that setting. A yes to one setting is not a yes to the next.
   Reads change nothing and need no yes.
-- Putting a public form online, and who may oversee, are the center's decisions (and, for the
+- Putting a public form online, and who is an access manager, are the center's decisions (and, for the
   builders' own org, the project's owner's too). The agent never decides them.
 
 ## Rules for this skill
@@ -69,8 +69,8 @@ On Salesforce (`<alias>` is the center's org):
 5. The email service's addresses:
    `sf data query --target-org <alias> --query "SELECT LocalPart, IsActive, RunAsUserId FROM EmailServicesAddress WHERE Function.FunctionName = 'Kvell_Requests'"`.
    (`LocalPart` is the short name only; the random part that keeps the address secret is not selected.)
-6. Who oversees, by name only:
-   `sf data query --target-org <alias> --query "SELECT Assignee.Name FROM PermissionSetAssignment WHERE PermissionSet.Name = 'Kvell_Overseer'"`.
+6. The access managers, by name only:
+   `sf data query --target-org <alias> --query "SELECT Assignee.Name FROM PermissionSetAssignment WHERE PermissionSet.Name = 'Kvell_Access_Manager'"`.
 7. Whether the form's site exists, and is on:
    `sf data query --target-org <alias> --query "SELECT Name, Status FROM Site WHERE Name = 'Kvell_Time_Off'"`.
 
@@ -78,23 +78,23 @@ On Cloudflare (in `cloudflare/`, `<id>` from `npx wrangler whoami`, which must n
 account):
 
 8. `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list`: lists the secrets' names only (never their
-   values). Note whether `KVELL_OVERSEERS` is there, and whether an older Kvell's `KVELL_FORM_KEY`
-   is (it is no longer read: section 4, step 7). The overseers' emails
+   values). Note whether `KVELL_ACCESS_MANAGERS` is there, and whether an older Kvell's `KVELL_FORM_KEY`
+   is (it is no longer read: section 4, step 7). The access managers' emails
    can't be read back from Cloudflare: ask the center's person who they set.
 
-## 2. Who oversees [person decides, agent sets]
+## 2. The access managers [person decides, agent sets]
 
-1. **[person]** The center names the overseers: each one's own email, in full. Never `everyone`,
-   `*`, or a domain such as `@example.org` (CLOUD-8: that makes nobody an overseer).
-2. **Salesforce [agent, after a yes for each person]:** show "give Kvell Overseer to <name>
+1. **[person]** The center names the access managers: each one's own email, in full. Never `everyone`,
+   `*`, or a domain such as `@example.org` (CLOUD-8: that makes nobody an access manager).
+2. **Salesforce [agent, after a yes for each person]:** show "give Kvell Access Manager to <name>
    (<username>) in org <alias>", wait for the yes, then
-   `sf org assign permset --name Kvell_Overseer --on-behalf-of <their username> --target-org <alias>`.
+   `sf org assign permset --name Kvell_Access_Manager --on-behalf-of <their username> --target-org <alias>`.
    Removing someone is a person's step: Setup, Users, the person, Permission Set Assignments, Edit
-   Assignments, move Kvell Overseer out, Save.
+   Assignments, move Kvell Access Manager out, Save.
 3. **Cloudflare [agent, after a yes]:** show the full list that will replace the current one
-   ("KVELL_OVERSEERS on account <id> becomes: a@example.invalid, b@example.invalid"), wait for the
+   ("KVELL_ACCESS_MANAGERS on account <id> becomes: a@example.invalid, b@example.invalid"), wait for the
    yes, then in `cloudflare/`:
-   `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`.
+   `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_ACCESS_MANAGERS`.
    The list isn't a secret, but it is kept only in Cloudflare, never in a file.
 
 ## 3. Each location's own email address (Salesforce only)
@@ -109,7 +109,7 @@ deploy; its addresses don't.
    `RunAsUserId` and `IsActive`. If any is `false`, or the command fails, step 3 is the person's
    (deploy-to-org step 4a, sub-steps 1 to 5); skip to step 4.
 2. **[person]** Name the Context User: someone who holds Kvell Admin and, with more than one
-   location, Kvell Overseer (deploy-to-org 4a, sub-step 4, says why).
+   location, Kvell Access Manager (deploy-to-org 4a, sub-step 4, says why).
 3. **[agent, after a yes for each location]** Find the service and the user:
    `sf data query --target-org <alias> --query "SELECT Id FROM EmailServicesFunction WHERE FunctionName = 'Kvell_Requests'"` and
    `sf data query --target-org <alias> --query "SELECT Id FROM User WHERE Username = '<context user>'"`.
@@ -208,11 +208,11 @@ Report each check as passed, failed, or not run (and why). A check not run is ne
    the newest request is at that location. The person also sees it on Time off under New, "Forwarded
    by email". With two locations, mail to Birch's address from an admin who can open only Maple
    saves nothing (ACCESS-51): it shows as "Suspicious mail" in the support log.
-4. **The overseers are named emails [agent].** Salesforce: step 1.6 lists only the people the center
+4. **The access managers are named emails [agent].** Salesforce: step 1.6 lists only the people the center
    named. Cloudflare: the list set in section 2 holds only full addresses (no `*`, `everyone` or
-   `@domain`), and the Worker's log has no "KVELL_OVERSEERS must list admins' emails"
-   (`CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` for a minute while an overseer opens Kvell;
-   it prints requests, not secrets). An overseer signing in sees every location.
+   `@domain`), and the Worker's log has no "KVELL_ACCESS_MANAGERS must list admins' emails"
+   (`CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` for a minute while an access manager opens Kvell;
+   it prints requests, not secrets). An access manager signing in sees every location.
 5. **A security scanner [agent, optional].** If the owner has a security scanner, run it read-only
    on the repository. Each finding is fixed or has a recorded decision (in `docs/SECURITY.md`, or the
    pull request that accepted it). No scanner is part of this repository; without one, skip this
@@ -233,7 +233,7 @@ computer that showed it, someone who left). Each is asked first, as above.
   admins, then **[person]** turn the old one off: Setup, Email Services, Kvell_Requests, **Edit** on
   the old address, untick **Active**, **Save** (deploy-to-org 4a, sub-step 5b). Mail to the old
   address stops at once.
-- **Overseers.** Section 2 again. On Cloudflare the new list replaces the whole old one, so show
+- **Access managers.** Section 2 again. On Cloudflare the new list replaces the whole old one, so show
   the person the full new list before the yes. On Salesforce, removing someone is the person's step
   in section 2.
 

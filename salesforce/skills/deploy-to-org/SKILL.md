@@ -50,10 +50,20 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    a screen already open may refuse one save to that teacher until it is reloaded, and an Undo of an earlier change
    to them is refused. If it stops with `BusyException`, someone was adding a teacher at that moment and nothing
    was numbered in that run: run it again.
+3b. **Move people to Kvell Access Manager (D300).** Only in an org whose Kvell is older than this name. The deploy adds the new
+   permission set beside the one it replaces and moves nobody. Until this is done nobody can say who opens a location, while whoever
+   holds the old set still sees every location in Salesforce's own pages. So, right after the deploy:
+   1. `sf data query --target-org kvell --query "SELECT Name FROM PermissionSet WHERE Name LIKE 'Kvell\_%'"`. The set that isn't
+      `Kvell_Admin`, `Kvell_Access_Manager` or `Kvell_Time_Off_Form` is the old one. If there is none, stop here.
+      If a permission set group holds the old set, a person adds the new one to that group first (Setup, **Permission Set Groups**).
+   2. `sf data query --target-org kvell --query "SELECT Assignee.Username FROM PermissionSetAssignment WHERE PermissionSet.Name = '<the old one>'"`.
+      Show the list to the person who decides who gives access. On their yes, give each one Kvell Access Manager (step 4's second command).
+   3. Check each now holds it, with the same query and the new name. Then a person deletes the old set, and it alone: Setup, **Permission Sets**, its name,
+      **Manage Assignments**, take everyone out, back, **Delete**; then **Custom Permissions**, the old one of the same name, **Del**.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
-   Whoever says who may open each location needs Kvell Overseer too, given the same way
-   (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
+   Whoever says who may open each location needs Kvell Access Manager too, given the same way
+   (`--name Kvell_Access_Manager`); until somebody holds it, nobody can change that.
 4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
    org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
@@ -69,7 +79,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    4. Fill in: **Email Address** a short name for the location, such as `maple` (only the part before
       the @; Salesforce adds a long random part after it, which is what keeps the address secret); **Active** ticked;
       **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
-      Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
+      Access Manager, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
       they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).
@@ -193,7 +203,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.
 
-For a center's security settings (form links, email addresses, overseers) step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
+For a center's security settings (form links, email addresses, access managers) step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 

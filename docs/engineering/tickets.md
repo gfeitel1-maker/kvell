@@ -516,11 +516,11 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   check failing, so a center would see different answers depending on where Kvell runs.
 - **Decision:** the format gains an Undo or a Send among the earlier changes or as the change, `history`
   (the whole history after the case, entry by entry: words, who, what it undoes, each record's op and
-  name), `overseers`, `seen: 'same'`, `empty`, and `keepers` (what one named keeper answers instead,
+  name), `accessManagers`, `seen: 'same'`, `empty`, and `keepers` (what one named keeper answers instead,
   with why, used in two cases only). No keeper's behaviour changed. Seventeen cases use it: Undo of a
   change that isn't the latest, with the history it leaves; undone once can't be undone again; an Undo
   can't be undone (HIST-8); a Send kept as one entry that Undo refuses, and a Send of a message sent
-  meanwhile (MSG-12); only an overseer changes who opens a location, and Undo leaves that to Setup
+  meanwhile (MSG-12); only an access manager changes who opens a location, and Undo leaves that to Setup
   (ACCESS-43); the only location is never removed, a removal comes on its own, an empty one is removed
   (ACCESS-48); a file's records brought into the location it made, and never into another (FILE-5); the
   admin's own save in the second of the read, and another admin's (HIST-3); a name over its length
@@ -1140,7 +1140,7 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 
 - **Issue:** a center must be able to take a person's details out of Kvell (a teacher who left and asks, or a legal
   request) while the center's own past weeks, ratios and hours still add up. Greg decided (D282, D291) that only
-  an overseer, only of someone already inactive with nothing planned from today on, may erase, after typing the
+  an access manager, only of someone already inactive with nothing planned from today on, may erase, after typing the
   person's name, once and for all.
 - **Decision:** "Erase this person" is the last section of the teacher's card (TEACH-668, TEACH-669). It sends one
   change, `{ erase, name, seen, location }` (HIST-25), all or nothing in every keeper. The person becomes "Former
@@ -1149,7 +1149,7 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   value of the history loses the details, the entries keeping their dates and makers (HIST-27); one new line,
   "Erased a person's details", has no name (HIST-25). Their full name in other text is replaced by whole-name
   matches only, and not at all when another teacher of the center has the same full name or the name is one
-  word, which the warning says before the overseer goes on and the answer says after (HIST-30, TEACH-669). The
+  word, which the warning says before the access manager goes on and the answer says after (HIST-30, TEACH-669). The
   erasure is never undone, nor is any earlier change that would bring the details back (HIST-28); an erased
   person can't be edited, made active, messaged, scheduled or numbered again (HIST-29). The center's last ID number
   is left alone: a number Kvell made is never made again, one the center typed may be used again (DATA-67). A
@@ -1157,8 +1157,8 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **How each keeper erases:** `memoryDoor.js` (Windows, the preview and the tests), `core/engine/door/src/erase.rs`
   (Cloudflare) and `KvellErase.cls` (Salesforce) answer the shared cases alike. Windows rewrites the kept rows in
   place, turns `secure_delete` on, vacuums and empties its journal (DESK-8); Cloudflare rewrites them in the same
-  transaction and turns `secure_delete` on where the database allows (CLOUD-583); Salesforce writes past the overseer's
-  permissions only in `KvellErase`, whose way in checks the overseer first (ACCESS-53), reads history in chunks and
+  transaction and turns `secure_delete` on where the database allows (CLOUD-583); Salesforce writes past the access manager's
+  permissions only in `KvellErase`, whose way in checks the access manager first (ACCESS-53), reads history in chunks and
   refuses plainly, erasing nothing, when one transaction cannot hold it (HIST-31).
 - **What Kvell can't reach, and says:** Kvell files, spreadsheets and pages already downloaded or printed (which bring
   the person back when opened), messages already sent, and the copies the host keeps (Salesforce's backups,

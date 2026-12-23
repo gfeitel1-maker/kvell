@@ -197,7 +197,7 @@ invariants, and measure before and after any speed change.
 | Level (`MENU.md`) | Full | Part | Part |
 | Record keeping (the door) | `KvellDoor` (Apex) into Salesforce objects | The JavaScript keeper `core/door/memoryDoor.js` (run by `windows/server.mjs`), written to the SQLite file `kvell.db` (`windows/store.mjs`, `core/door/kept.ts`) before each change is answered | The Rust keeper `core/engine/door` as `core/door/kvellDoor.wasm` via `core/door/rustDoor.ts` (run by `cloudflare/place.ts`), in one Durable Object's SQLite (`core/door/kept.ts`). Cloudflare is the only part that runs the Rust keeper |
 | Loading | `KvellController.loadCenter` | `core/door/host.ts` | `core/door/host.ts` |
-| Sign-in | Salesforce's; Kvell Admin and Kvell Overseer permission sets | None: whoever uses the computer is the one admin; only that computer can reach it (DESK-1) | Cloudflare Access; overseers from the `KVELL_OVERSEERS` setting (CLOUD-1, CLOUD-4) |
+| Sign-in | Salesforce's; Kvell Admin and Kvell Access Manager permission sets | None: whoever uses the computer is the one admin; only that computer can reach it (DESK-1) | Cloudflare Access; access managers from the `KVELL_ACCESS_MANAGERS` setting (CLOUD-1, CLOUD-4) |
 | Several admins / private locations | Built | Not built | Built |
 | Email to teachers | Salesforce email, within the org's daily limit | Not built (message marked failed, copy and send, DESK-5) | Not built (CLOUD-5) |
 | Time-off form | Built, ships off | Not possible | Built, ships off |
@@ -352,7 +352,7 @@ in `.nvmrc` (22.23.5); the recorders refuse any other Node, because name order d
 (`--target-org <alias>`); never the CLI default. Steps: log in; dry run
 (`sf project deploy start --target-org <alias> --dry-run --test-level RunLocalTests --async`, read
 with `sf project deploy report` at most every 5 minutes); deploy;
-run the Apex tests on their own; assign `Kvell_Admin` (and `Kvell_Overseer`); email address set up by a
+run the Apex tests on their own; assign `Kvell_Admin` (and `Kvell_Access_Manager`); email address set up by a
 person; link-key backfill; open the real screens; the time-off form only on the owner's yes. Older orgs
 may first need `private-locations` or `add-locations`; `load-demo-center` fills an empty org. A pull
 request changing anything Salesforce deploys needs the dry run result written on it (or, for a typing

@@ -49,7 +49,8 @@ checkout of main's head:
    `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5 minutes, never a
    `--wait` that polls. Every test must pass in that separate run too.
 4. **The permission set:** `sf org assign permset --name Kvell_Admin --target-org kvell` (harmless when
-   already given), so a new object, field or tab is open to the admin.
+   already given), so a new object, field or tab is open to the admin. Once, in an org whose Kvell is older than the
+   name Kvell Access Manager: deploy-to-org step 3b, or nobody can say who opens a location.
 5. **Open the real screens** after a change to the doorway to the rules or the frame (deploy-to-org,
    step 6). Otherwise say they weren't opened.
 
@@ -63,13 +64,15 @@ checkout of main's head:
    hold. If it might hold anything else, or a center's file was opened there, stop: a person downloads a
    Kvell file from Setup, History, "Back up or move", first (as put-kvell-on-cloudflare step 4 says), and keeps
    it themselves, unread and out of the repository.
-4. In `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<that id> npx wrangler deploy`. It keeps the records,
+4. Once, if the app is older than the name access manager and its owner named any: set `KVELL_ACCESS_MANAGERS` first
+   ([put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md), step 7), so there is no gap. Then,
+   in `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<that id> npx wrangler deploy`. It keeps the records,
    Access and the settings, and prints the address and the new version id. Note the version id.
 5. **Check:** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <the address>` says `302` and a
    `cloudflareaccess.com` sign-in address: Access is still in front. A `403` or `200` means it isn't:
    stop and report.
 
-A deploy keeps the security settings (form keys, email addresses, overseers) as they were; to set or replace them, [set-up-security](../set-up-security/SKILL.md).
+A deploy keeps the security settings (form keys, email addresses, access managers) as they were, but for the two one-time steps above; to set or replace them, [set-up-security](../set-up-security/SKILL.md).
 
 ## 4. The trial site
 

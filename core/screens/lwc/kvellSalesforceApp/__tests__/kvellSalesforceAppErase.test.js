@@ -40,13 +40,13 @@ afterEach(() => {
 const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
 
 describe('ACCESS-52 TEACH-668 who may erase reaches the screens', () => {
-    test('ACCESS-52 TEACH-668 the records carry canErase as the door answers it: yes for an overseer, no for anyone else', async () => {
+    test('ACCESS-52 TEACH-668 the records carry canErase as the door answers it: yes for an access manager, no for anyone else', async () => {
         wire(memoryDoor(records(), { start: NOW, me: 'u1', users: { u1: 'Dana' } }));
         const el = mount('c-kvell-salesforce-app', KvellSalesforceApp, {});
         await settle();
         expect(app(el).data.canErase).toBe(true);
         resetPage();
-        wire(memoryDoor(records(), { start: NOW, me: 'u1', users: { u1: 'Dana' }, overseers: [] }));
+        wire(memoryDoor(records(), { start: NOW, me: 'u1', users: { u1: 'Dana' }, accessManagers: [] }));
         const other = mount('c-kvell-salesforce-app', KvellSalesforceApp, {});
         await settle();
         expect(app(other).data.canErase).toBe(false);

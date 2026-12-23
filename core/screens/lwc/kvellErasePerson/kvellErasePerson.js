@@ -165,7 +165,7 @@ export const holdsName = (longer, name) => !namesEqual(name, longer) && wholeNam
 const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /**
- * TEACH-669, HIST-30: said before the overseer can go on when the name will be left in other people's text, from the
+ * TEACH-669, HIST-30: said before the access manager can go on when the name will be left in other people's text, from the
  * records held now (the door looks at earlier names too, and its answer says what it found): the name is one word, or
  * another teacher, a room, a program or an age group of the location has the same name (namesEqual, as the door
  * compares names). Empty otherwise.

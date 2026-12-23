@@ -224,7 +224,10 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
     let mut options = Object::of(vec![
         ("me", text("u1")),
         ("users", table.get("users")),
-        ("overseers", c.get("overseers").or_else(list(vec![]))),
+        (
+            "accessManagers",
+            c.get("accessManagers").or_else(list(vec![])),
+        ),
     ]);
     // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
     let id_last = if !c.get("startLast").is_undefined() {

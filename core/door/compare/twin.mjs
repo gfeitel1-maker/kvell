@@ -6,7 +6,7 @@
  *   node core/door/compare/twin.mjs [--seeds 1,2,3] [--runs 150] [--calls 50] [--seed S --run R [--show]] [--driver path | --wasm]
  *
  * Each run starts a door from the door cases' records (one location or two, or none at all), with made-up
- * admins (some overseers, some gone), and makes `--calls` calls on both: changes of every kind the keeper
+ * admins (some access managers, some gone), and makes `--calls` calls on both: changes of every kind the keeper
  * in Rust has built (MAKERS, below), Undo, files, sending, loads and reads, the clock moving on, and
  * changes that must be refused (read too long ago, pointing at what was removed, at another location's
  * records, or at nothing). What each call says is drawn from the random stream and the JavaScript door's
@@ -463,13 +463,13 @@ function late(c) {
  * mobile, a note names them (and longer names holding theirs), another teacher shares their mobile or address or a
  * request linked to nobody comes from it, a room, program or age group is named after them (and sometimes renamed
  * again), a request from someone else names them and their mobile written another way, a request linked to nobody may
- * be removed, then they are erased by whoever it is (an overseer, or not), and the erased person is
+ * be removed, then they are erased by whoever it is (an access manager, or not), and the erased person is
  * changed, undone and written to after it, each of which both doors must refuse alike.
  */
 function erasing(c) {
     const { r } = c;
     const here = c.here;
-    // Mostly someone who may erase here (an overseer who can open the location), sometimes anyone.
+    // Mostly someone who may erase here (an access manager who can open the location), sometimes anyone.
     const may = Object.keys(USERS).filter((u) => {
         try {
             return c.door.load(null, null, here, null, { by: u }).canErase === true;
@@ -767,15 +767,15 @@ function start(r) {
     add('messageTemplates', { Id: 'mt1', Kind__c: 'Change', Subject__c: 'Your day', Body__c: 'Hello', Center__c: 'c1' });
     if (shape === 'none') for (const list of Object.keys(records)) records[list] = [];
     const ids = Object.keys(USERS);
-    const overseers = ids.filter(() => r.chance(0.4));
-    const left = ids.filter((id) => !overseers.includes(id) && r.chance(0.3));
+    const accessManagers = ids.filter(() => r.chance(0.4));
+    const left = ids.filter((id) => !accessManagers.includes(id) && r.chance(0.3));
     // Who was chosen to open a location (ACCESS-44), kept as the door's state; someone who has left may
     // still be (whoCanOpen's "gone").
-    const chosen = records.centers.flatMap((x) => ids.filter((id) => !overseers.includes(id) && r.chance(left.includes(id) ? 0.7 : 0.3)).map((id) => `${x.Id} ${id}`));
+    const chosen = records.centers.flatMap((x) => ids.filter((id) => !accessManagers.includes(id) && r.chance(left.includes(id) ? 0.7 : 0.3)).map((id) => `${x.Id} ${id}`));
     // The center's last ID number (DATA-64): none, some, near the most there is room for, or not a number at all.
     const idLast = r.pick([undefined, 0, 3, 40, 999999999999995, '12', 'abc', -4, 2.5, null]);
     const saved = { ...(chosen.length ? { chosen } : {}), ...(idLast === undefined ? {} : { idLast }) };
-    return { records, options: { me: null, users: { ...USERS }, overseers, left, ...(Object.keys(saved).length ? { saved } : {}) } };
+    return { records, options: { me: null, users: { ...USERS }, accessManagers, left, ...(Object.keys(saved).length ? { saved } : {}) } };
 }
 
 // ---------- a run ----------

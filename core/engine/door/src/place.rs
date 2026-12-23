@@ -68,7 +68,7 @@ impl<H: Host> Door<H> {
     /// ACCESS-43: whether `person` opens a location.
     pub(crate) fn opens(&self, person: &Value, c: &Value) -> bool {
         !c.get("Only_People_Chosen__c").truthy()
-            || self.overseers.iter().any(|o| o.same_zero(person))
+            || self.access_managers.iter().any(|o| o.same_zero(person))
             || c.get("OwnerId").same(person)
             || self.kept.chosen.has(&text(&format!(
                 "{} {}",
@@ -350,7 +350,7 @@ impl<H: Host> Door<H> {
                 out.set(&name, list(rows));
             }
             let none_to_open = locations.is_empty() && !door.centers().is_empty();
-            let can_erase = door.is_overseer(&by);
+            let can_erase = door.is_access_manager(&by);
             Ok(record(vec![
                 ("now", text(&at)),
                 ("me", by),

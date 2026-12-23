@@ -7,7 +7,7 @@
       "u2": "Jordan",
       "u3": "Sam"
     },
-    "overseers": [
+    "accessManagers": [
       "u1"
     ],
     "left": [
@@ -480,7 +480,7 @@
             "id": "u1",
             "name": "Dana",
             "opens": true,
-            "how": "overseer"
+            "how": "accessManager"
           },
           {
             "id": "u2",
@@ -507,7 +507,7 @@
             "id": "u1",
             "name": "Dana",
             "opens": true,
-            "how": "overseer"
+            "how": "accessManager"
           },
           {
             "id": "u2",
@@ -537,7 +537,7 @@
       "answer": {
         "ok": false,
         "kind": "refused",
-        "message": "Only a Kvell overseer can change who can open this location. Nothing was saved."
+        "message": "Only a Kvell access manager can change who can open this location. Nothing was saved."
       }
     },
     {

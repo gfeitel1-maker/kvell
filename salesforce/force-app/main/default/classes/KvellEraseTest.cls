@@ -12,8 +12,8 @@ private class KvellEraseTest {
         return JSON.serialize(Datetime.now().addMinutes(1)).replace('"', '');
     }
 
-    /** An admin with Kvell's permission set, and the overseers' too when `overseer` (made before any Kvell record; MIXED_DML). */
-    private static User person(String firstName, Boolean overseer) {
+    /** An admin with Kvell's permission set, and the access managers' too when `accessManager` (made before any Kvell record; MIXED_DML). */
+    private static User person(String firstName, Boolean accessManager) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User u = new User(
             Alias = 'kver', Email = 'kvell.erase@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = firstName,
@@ -22,7 +22,7 @@ private class KvellEraseTest {
         );
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert u;
-            List<String> sets = overseer ? new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' } : new List<String>{ 'Kvell_Admin' };
+            List<String> sets = accessManager ? new List<String>{ 'Kvell_Admin', 'Kvell_Access_Manager' } : new List<String>{ 'Kvell_Admin' };
             for (PermissionSet kvell : [SELECT Id FROM PermissionSet WHERE Name IN :sets]) {
                 insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
             }
@@ -65,19 +65,19 @@ private class KvellEraseTest {
     // HIST-31
     @IsTest
     static void tooMuchHistoryIsRefusedBeforeAnythingIsErased() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         insert new List<Kvell_Change__c>{ entry(center, 'Changed Ana Example', t.Id), entry(center, 'Changed Ana Example again', t.Id) };
         Test.startTest();
         KvellErase.MOST_REWRITTEN = 1; // two entries to rewrite
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             Assert.areEqual(KvellErase.TOO_MUCH, erase(center, t.Id, 'Ana Example').get('message'));
         }
         nothingErased(t.Id);
         KvellErase.MOST_REWRITTEN = 2000;
         KvellErase.MOST_ENTRIES = 1; // two entries to read
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             Assert.areEqual(KvellErase.TOO_MUCH, erase(center, t.Id, 'Ana Example').get('message'));
         }
         Test.stopTest();
@@ -89,13 +89,13 @@ private class KvellEraseTest {
     // HIST-31
     @IsTest
     static void tooManyOtherRecordsAreRefusedBeforeAnythingIsErased() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         insert new Kvell_Absence__c(Teacher__c = t.Id, Date__c = Date.newInstance(2020, 1, 6), Reason__c = 'Flu');
         KvellErase.MOST_OTHERS = 0;
         Test.startTest();
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             Assert.areEqual(KvellErase.TOO_MUCH, erase(center, t.Id, 'Ana Example').get('message'));
         }
         Test.stopTest();
@@ -106,7 +106,7 @@ private class KvellEraseTest {
 
     // ACCESS-52 ACCESS-53
     @IsTest
-    static void eraseCalledDirectlyChecksTheOverseerFirst() {
+    static void eraseCalledDirectlyChecksTheAccessManagerFirst() {
         User admin = person('Jordan', false);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
@@ -115,7 +115,7 @@ private class KvellEraseTest {
                 KvellErase.erase(center, new Map<String, Object>{ 'erase' => t.Id, 'name' => 'Ana Example' }, Datetime.now().addMinutes(1), 'America/New_York');
                 Assert.fail('refused');
             } catch (KvellDoor.RefusalException e) {
-                Assert.areEqual('Only a Kvell overseer can erase a person\'s details. Nothing was erased.', e.getMessage());
+                Assert.areEqual('Only a Kvell access manager can erase a person\'s details. Nothing was erased.', e.getMessage());
             }
         }
         nothingErased(t.Id);
@@ -124,10 +124,10 @@ private class KvellEraseTest {
     // ACCESS-53 FILE-22
     @IsTest
     static void keepingErasedIsOnlyForTeachersAFileHasJustMade() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             try {
                 KvellErase.keepErased(center, FILE, new Set<Id>{ t.Id });
                 Assert.fail('refused');
@@ -141,7 +141,7 @@ private class KvellEraseTest {
     // HIST-27 HIST-26 DATA-67
     @IsTest
     static void entriesKeepWhenAndByWhomTheyWereMade() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         User other = person('Jordan', false);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
@@ -154,7 +154,7 @@ private class KvellEraseTest {
         Test.setCreatedDate(kept.Id, longAgo);
         Test.startTest();
         Map<String, Object> answer;
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             answer = erase(center, t.Id, 'Ana Example');
         }
         Test.stopTest();
@@ -200,7 +200,7 @@ private class KvellEraseTest {
     // HIST-27 ACCESS-53
     @IsTest
     static void theSupportLogIsCleanedOfWhatNamesThePerson() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         Kvell_Support_Log__c named = new Kvell_Support_Log__c(Code__c = 'K1A-2BC', Where__c = 'Changed Ana Example', Detail__c = 'System.DmlException at line 4');
@@ -209,7 +209,7 @@ private class KvellEraseTest {
         insert new List<Kvell_Support_Log__c>{ named, mail, other };
         Test.startTest();
         Map<String, Object> answer;
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             answer = erase(center, t.Id, 'Ana Example');
         }
         Test.stopTest();
@@ -356,7 +356,7 @@ private class KvellEraseTest {
     // HIST-30 HIST-33 (fault 7)
     @IsTest
     static void aNameAcrossALineIsTakenOutOfRecordsAndTheHistory() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         Kvell_Teacher__c cara = new Kvell_Teacher__c(Center__c = center, Name = 'Cara Float', Role__c = 'Float', Active__c = true);
@@ -376,7 +376,7 @@ private class KvellEraseTest {
         insert wrote;
         Test.startTest();
         Map<String, Object> answer;
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             answer = erase(center, t.Id, 'Ana Example');
         }
         Test.stopTest();
@@ -399,13 +399,13 @@ private class KvellEraseTest {
     // HIST-25 (the row locked, then checked again just before the first write)
     @IsTest
     static void whatIsPlannedIsCheckedAgainBeforeAnythingIsWritten() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         Date today = Date.today();
         // As if added between the first check and the writes by a change that took no lock: the second check finds it.
         insert new Kvell_Request__c(Center__c = center, Teacher__c = t.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next week', Start_Date__c = today.addDays(7));
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             try {
                 KvellErase.nothingPlanned(t, today);
                 Assert.fail('refused');
@@ -461,7 +461,7 @@ private class KvellEraseTest {
     // HIST-31 HIST-33 (a large history: what one erasure took is logged for the dry run)
     @IsTest
     static void aLargeHistoryIsReadInBatchesWithinTheLimits() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         // 150 entries of about 100 KB of text each that name no one (the quick look passes over them unread), in the same
@@ -481,7 +481,7 @@ private class KvellEraseTest {
         big = null; // the test's own copy, let go before the erasure is measured
         Test.startTest();
         Map<String, Object> answer;
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             answer = erase(center, t.Id, 'Ana Example');
         }
         String used = 'queries ' + Limits.getQueries() + ' of ' + Limits.getLimitQueries() + ', rows read ' + Limits.getQueryRows()
@@ -516,7 +516,7 @@ private class KvellEraseTest {
     // HIST-27 (a field sent in another letter case)
     @IsTest
     static void aFieldInAnyLetterCaseIsKeptUnderItsOwnNameAndErased() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         Kvell_Absence__c past = new Kvell_Absence__c(Teacher__c = t.Id, Date__c = Date.newInstance(2020, 1, 6));
@@ -533,7 +533,7 @@ private class KvellEraseTest {
         Map<String, Object> changed;
         Map<String, Object> answer;
         Test.startTest();
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             changed = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
                 'label' => 'Changed an absence again', 'area' => 'Absences', 'action' => 'Changed', 'seen' => fresh(), 'location' => center,
                 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Absence__c', 'id' => past.Id, 'name' => 'An absence',
@@ -617,13 +617,13 @@ private class KvellEraseTest {
     // HIST-31 (a row another change holds past Salesforce's wait, met during the erasure: in Kvell's words, nothing erased)
     @IsTest
     static void anErasureMeetingARowHeldElsewhereIsAskedToTryAgainWithNothingErased() {
-        User overseer = person('Dana', true);
+        User accessManager = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
         KvellDoor.eraseBusyInTest = true;
         Map<String, Object> answer;
         Test.startTest();
-        System.runAs(overseer) {
+        System.runAs(accessManager) {
             answer = erase(center, t.Id, 'Ana Example');
         }
         Test.stopTest();

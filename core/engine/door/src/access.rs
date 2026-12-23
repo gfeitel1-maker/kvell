@@ -1,5 +1,5 @@
 //! Who can open a location (ACCESS-42 to ACCESS-47) and removing one (ACCESS-48), as memoryDoor's: a
-//! location kept to the people chosen is open to its owner, to overseers and to those; only an overseer
+//! location kept to the people chosen is open to its owner, to access managers and to those; only an access manager
 //! changes who; only an empty location (or one only ever opened from a Kvell file) is removed.
 
 use kvell_rules::Value;
@@ -13,8 +13,8 @@ impl<H: Host> Door<H> {
         text(&format!("{} {}", location.to_text(), person.to_text()))
     }
 
-    pub(crate) fn is_overseer(&self, person: &Value) -> bool {
-        self.overseers.iter().any(|o| o.same_zero(person))
+    pub(crate) fn is_access_manager(&self, person: &Value) -> bool {
+        self.access_managers.iter().any(|o| o.same_zero(person))
     }
 
     fn has_left(&self, person: &Value) -> bool {
@@ -33,9 +33,9 @@ impl<H: Host> Door<H> {
         let label = or(step.get("name"), "It");
         let current = self.held("centers", &id, &label.to_text(), NOTHING)?;
         self.not_since(&current, &label.to_text(), seen)?;
-        if !self.is_overseer(&self.actor) {
+        if !self.is_access_manager(&self.actor) {
             return refused(format!(
-                "Only a Kvell overseer can change who can open this {}. {NOTHING}",
+                "Only a Kvell access manager can change who can open this {}. {NOTHING}",
                 self.word("location", "location")
             ));
         }
@@ -62,7 +62,7 @@ impl<H: Host> Door<H> {
         } else {
             let remove = step.get("remove");
             if remove.same(&current.get("OwnerId")) {
-                // The overseer putting the owner out becomes it.
+                // The access manager putting the owner out becomes it.
                 before.set("owner", remove.clone());
                 after.set("owner", self.actor.clone());
                 let fields = Object::of(vec![("OwnerId", self.actor.clone())]);
@@ -155,21 +155,21 @@ impl<H: Host> Door<H> {
     }
 
     /// SETUP-100, as KvellAccess.whoCanOpen answers: who opens a location and how, to anyone who opens
-    /// it; an overseer also sees who could be chosen. Err (thrown) when the location isn't one they open.
+    /// it; an access manager also sees who could be chosen. Err (thrown) when the location isn't one they open.
     pub fn who_can_open(&mut self, location: &Value, by: Option<&Value>) -> Result<Value, String> {
         let by = self.asking(by)?;
         self.as_by(by.clone(), |door| {
             let Some(c) = door.open().into_iter().find(|x| x.get("Id").same(location)) else {
                 return Err(door.gone());
             };
-            let can_change = door.is_overseer(&by);
+            let can_change = door.is_access_manager(&by);
             let cid = c.get("Id");
             let chosen = |id: &Value| door.kept.chosen.has(&Self::chosen_key(&cid, id));
             let how = |id: &Value| -> Value {
                 let word = if door.has_left(id) {
                     chosen(id).then_some("gone")
-                } else if door.is_overseer(id) {
-                    Some("overseer")
+                } else if door.is_access_manager(id) {
+                    Some("accessManager")
                 } else if c.get("OwnerId").same(id) {
                     Some("owner")
                 } else if chosen(id) {

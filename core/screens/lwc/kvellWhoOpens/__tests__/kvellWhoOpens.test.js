@@ -8,7 +8,7 @@ const ACCESS = {
     everyone: false,
     canChange: true,
     people: [
-        { id: 'u1', name: 'Dana Example', how: 'overseer' },
+        { id: 'u1', name: 'Dana Example', how: 'accessManager' },
         { id: 'u2', name: 'Jordan Example', how: null },
         { id: 'u3', name: 'Casey Example', how: null }
     ]
@@ -51,12 +51,12 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         await flush();
         await pick(el, 'u2');
         await pick(el, 'u3');
-        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
+        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell access manager can change who can open this location. Nothing was saved.' };
         await flush();
         el.saved = { token: sent[1].token, ok: false, error: '' };
         await flush();
         expect(shown(el)).toEqual({
-            alert: "Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved. Letting Casey Example open it wasn't saved.",
+            alert: "Letting Jordan Example open it: Only a Kvell access manager can change who can open this location. Nothing was saved. Letting Casey Example open it wasn't saved.",
             status: '',
             boxes: [false, false]
         });
@@ -67,16 +67,16 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         await flush();
         await pick(el, 'u2');
         await pick(el, 'u3');
-        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
+        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell access manager can change who can open this location. Nothing was saved.' };
         await flush();
         // Named already, while the other is still saving: "Nothing was saved" is never said of both.
-        expect([shown(el).alert, shown(el).status]).toEqual(['Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved.', 'Saving…']);
+        expect([shown(el).alert, shown(el).status]).toEqual(['Letting Jordan Example open it: Only a Kvell access manager can change who can open this location. Nothing was saved.', 'Saving…']);
         // As the frame does: the list is read again before the answer is handed over.
         el.access = { ...ACCESS, people: ACCESS.people.map((p) => (p.id === 'u3' ? { ...p, how: 'chosen' } : p)) };
         el.saved = { token: sent[1].token, ok: true };
         await flush();
         expect(shown(el)).toEqual({
-            alert: 'Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved.',
+            alert: 'Letting Jordan Example open it: Only a Kvell access manager can change who can open this location. Nothing was saved.',
             status: 'Letting Casey Example open it was saved.',
             boxes: [false, true]
         });
@@ -87,13 +87,13 @@ describe('SETUP-101 a refusal is said there in Kvell\'s words, the choice put ba
         await flush();
         await pick(el, 'u2');
         await pick(el, 'u3');
-        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell overseer can change who can open this location. Nothing was saved.' };
+        el.saved = { token: sent[0].token, ok: false, error: 'Only a Kvell access manager can change who can open this location. Nothing was saved.' };
         await flush();
         // As the frame does when the read after the saved one fails.
         el.access = { error: "Who can open it couldn't be read again. Open this section again to see it." };
         el.saved = { token: sent[1].token, ok: true };
         await flush();
-        expect($(el, '[role="alert"]').textContent).toBe("Letting Jordan Example open it: Only a Kvell overseer can change who can open this location. Nothing was saved. Who can open it couldn't be read again. Open this section again to see it.");
+        expect($(el, '[role="alert"]').textContent).toBe("Letting Jordan Example open it: Only a Kvell access manager can change who can open this location. Nothing was saved. Who can open it couldn't be read again. Open this section again to see it.");
     });
 
     test('SETUP-101 an unsure answer never stands for a definite refusal that follows: each is said as its own', async () => {

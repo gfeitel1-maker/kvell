@@ -1,5 +1,5 @@
 //! Erasing a person's details (HIST-25 to HIST-31, D282, D291), as memoryDoor's: only by a Kvell
-//! overseer (ACCESS-52), only of someone already inactive with nothing planned from today on, and only
+//! access manager (ACCESS-52), only of someone already inactive with nothing planned from today on, and only
 //! with their name typed. Their own records are cleaned by field name; their names, addresses and
 //! mobiles are taken out of the listed text of other records and of the history (parsed, changed by field
 //! name per record type, never as serialized text), all or nothing; the history keeps its entries, dates
@@ -1143,9 +1143,9 @@ impl<H: Host> Door<H> {
     /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
         self.arrive(&change.get("location"), NOTHING_ERASED)?;
-        if !self.is_overseer(&self.actor) {
+        if !self.is_access_manager(&self.actor) {
             return refused(format!(
-                "Only a Kvell overseer can erase a person's details. {NOTHING_ERASED}"
+                "Only a Kvell access manager can erase a person's details. {NOTHING_ERASED}"
             ));
         }
         let id = change.get("erase");

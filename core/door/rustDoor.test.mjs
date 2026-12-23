@@ -69,7 +69,7 @@ function play(c) {
     const removed = removeGone(records, c.gone ?? []);
     // The center's last ID number: the table's, the second location's with `also`, or the case's own (DATA-64).
     const idLast = c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last);
-    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, overseers: c.overseers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
+    const door = rustDoor(records, { wasm, me: 'u1', users: table.users, accessManagers: c.accessManagers ?? [], saved: { idLast, ...(removed.length ? { removed } : {}) } });
     const startSeen = door.now();
     const made = [];
     const refs = {};
@@ -196,20 +196,20 @@ test('HIST-27 the entries an erasure rewrote are said whole, as memoryDoor says 
     assert.deepEqual(clone(seen[1]), clone(seen[0]));
 });
 
-test('CLOUD-3 an admin added to `users` and `overseers` while the door is open is known from the next call, as memoryDoor knows them', () => {
+test('CLOUD-3 an admin added to `users` and `accessManagers` while the door is open is known from the next call, as memoryDoor knows them', () => {
     const records = twoLocations();
     for (const c of records.centers) if (c.Id === 'c2') Object.assign(c, { Only_People_Chosen__c: true, OwnerId: 'u1' });
     // As cloudflare/place.ts opens its door, then adds to the same objects as admins sign in (`know`).
     const open = (make, extra) => {
         const users = { u1: 'Dana' };
-        const overseers = ['u1'];
-        return { users, overseers, door: make(clone(records), { ...extra, me: null, users, overseers }) };
+        const accessManagers = ['u1'];
+        return { users, accessManagers, door: make(clone(records), { ...extra, me: null, users, accessManagers }) };
     };
     const both = [open(memoryDoor, {}), open(rustDoor, { wasm })];
-    const answers = both.map(({ users, overseers, door }) => {
+    const answers = both.map(({ users, accessManagers, door }) => {
         const before = door.load(null, null, 'c1', null, { by: 'u1' }).locations;
         users.u2 = 'Jordan';
-        overseers.push('u2');
+        accessManagers.push('u2');
         users.u1 = 'Dana R';
         const change = door.apply({ seen: door.now(), location: 'c1', label: 'Changed Toddlers 1', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 7 } }] }, { by: 'u2' });
         return { before, change, by: door.history.at(-1).by, locations: door.load(null, null, 'c2', null, { by: 'u2' }).locations, whoCanOpen: door.whoCanOpen('c2', { by: 'u1' }) };
@@ -514,8 +514,8 @@ function doorWith(use, records, options) {
 
 test('CLOUD-7 a removal put back in its place, when a later step of its change is refused, reads as reading all of it gives', () => {
     const users = { u1: 'Dana', u2: 'Jordan', u3: 'Sam', u4: 'Lee' };
-    const open = (whole) => rustDoor(clone(table.records), { wasm, me: 'u1', users, overseers: ['u1'], whole });
-    const doors = [open(false), open(true), memoryDoor(clone(table.records), { me: 'u1', users, overseers: ['u1'] })];
+    const open = (whole) => rustDoor(clone(table.records), { wasm, me: 'u1', users, accessManagers: ['u1'], whole });
+    const doors = [open(false), open(true), memoryDoor(clone(table.records), { me: 'u1', users, accessManagers: ['u1'] })];
     const who = (steps) => ({ location: 'c1', label: 'Who can open', steps: steps.map((how) => ({ op: 'whoOpens', id: 'c1', ...how })) });
     for (const d of doors) {
         for (const add of ['u2', 'u3', 'u4']) assert.equal(d.apply({ seen: d.now(), ...who([{ add }]) }).ok, true);

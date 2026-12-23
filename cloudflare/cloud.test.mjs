@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { front, personOf, ALWAYS, APEX } from './front.ts';
-import { Place, deliverCloud, NO_EMAIL, overseersOf, locationOfKey, newFormKey, keyShaped, SHARED_KEY, PAST_ACCESS } from './place.ts';
+import { Place, deliverCloud, NO_EMAIL, accessManagersOf, locationOfKey, newFormKey, keyShaped, SHARED_KEY, PAST_ACCESS } from './place.ts';
 import { NOT_REPLACED } from '../core/door/host.ts';
 import { PIECE, keptIn } from '../core/door/kept.ts';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ const FORM_PAGE = '<html><head></head><body><div id="form"></div><!--FORM--></bo
 const FORM_JS = 'form("</script>", "<!--");\r\n// a line end as Windows writes it\r';
 const DANA = 'dana.example@example.org';
 const SAM = 'sam.sample@example.org';
-const BOTH = `${DANA},${SAM}`; // both oversee, named (CLOUD-4)
+const BOTH = `${DANA},${SAM}`; // both access managers, named (CLOUD-4)
 // A key shaped as a form key that no location has (CLOUD-551), made up for these tests.
 const NO_ONES_KEY = 'madeUpFormKeyForTests_0123456789abcdef';
 
@@ -52,7 +52,7 @@ function storage(db = new DatabaseSync(':memory:')) {
 }
 
 /** A Kvell: the front, one place behind it, and who is signed in for each request. */
-function kvell({ store = storage(), env = { KVELL_OVERSEERS: BOTH }, clock } = {}) {
+function kvell({ store = storage(), env = { KVELL_ACCESS_MANAGERS: BOTH }, clock } = {}) {
     let place = new Place({ storage: store }, env, { clock, wasm: KEEPER });
     const whole = {
         ...env,
@@ -257,7 +257,7 @@ test('CLOUD-3 several admins share one Kvell: each change is theirs, and no chan
 
 test('CLOUD-3 each call is answered as the admin who made it, whoever called just before', async () => {
     let t = Date.UTC(2026, 11, 11, 14);
-    const k = kvell({ env: { KVELL_OVERSEERS: DANA }, clock: () => t });
+    const k = kvell({ env: { KVELL_ACCESS_MANAGERS: DANA }, clock: () => t });
     const load = async (as, locationId = null) => (await k.call(as, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId })).body;
     await addCenter(k, DANA);
     t += 1000;
@@ -298,7 +298,7 @@ test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper
     const sam = await personOf(SAM);
     const before = keptIn(sql);
     before.remember('people', { [dana.id]: { email: DANA, name: dana.name }, [sam.id]: { email: SAM, name: sam.name } });
-    const old = memoryDoor({}, { start: Date.UTC(2026, 11, 7, 14), me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, overseers: [dana.id, sam.id] });
+    const old = memoryDoor({}, { start: Date.UTC(2026, 11, 7, 14), me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, accessManagers: [dana.id, sam.id] });
     const as = (person) => kvellHost(old, { me: person.id, deliver: deliverCloud });
     const apply = async (person, label, steps) => {
         const answer = await as(person).call('KvellController.applyChange', { change: { label, area: 'Setup', action: 'Added', seen: old.now(), steps } });
@@ -333,7 +333,7 @@ test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper
     const read = await k.call(DANA, 'KvellController.changesSince', { since: null, locationId: location });
     assert.equal(read.body.ok, true, JSON.stringify(read.body));
     const kept = keptIn(sql).read();
-    const same = memoryDoor(kept.records, { start: clock(), clock, me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, overseers: [dana.id, sam.id], saved: { ...kept.state, history: kept.history } });
+    const same = memoryDoor(kept.records, { start: clock(), clock, me: null, users: { [dana.id]: dana.name, [sam.id]: sam.name }, accessManagers: [dana.id, sam.id], saved: { ...kept.state, history: kept.history } });
     const expected = await kvellHost(same, { me: dana.id, deliver: deliverCloud }).call('KvellController.changesSince', { since: null, locationId: location });
     assert.equal(JSON.stringify(read.body.value), JSON.stringify(expected));
     assert.equal(whole(k.place().door), whole(same));
@@ -454,8 +454,8 @@ test('CLOUD-7 HIST-10 when the keeper itself fails, the place opens it again fro
     assert.deepEqual(k.place().door.records.teachers.map((t) => t.Name), ['Ana Example']);
 });
 
-test('CLOUD-4 the overseers are the admins the center names by email; when it names nobody, nobody', async () => {
-    const named = kvell({ env: { KVELL_OVERSEERS: ` ${DANA.toUpperCase()} , ` } });
+test('CLOUD-4 the access managers are the admins the center names by email; when it names nobody, nobody', async () => {
+    const named = kvell({ env: { KVELL_ACCESS_MANAGERS: ` ${DANA.toUpperCase()} , ` } });
     await addCenter(named, DANA);
     const location = (await named.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
     assert.equal((await named.call(DANA, 'KvellAccess.whoCanOpen', { locationId: location })).body.value.canChange, true);
@@ -470,22 +470,22 @@ test('CLOUD-4 the overseers are the admins the center names by email; when it na
     assert.equal((await both.call(SAM, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, true);
 });
 
-test('CLOUD-8 "everyone", a pattern or a domain makes nobody an overseer, and says so in the log', async () => {
+test('CLOUD-8 "everyone", a pattern or a domain makes nobody an access manager, and says so in the log', async () => {
     for (const setting of ['everyone', 'Everyone', '*', `${DANA},everyone`, '@example.org', 'example.org', '*@example.org', `${DANA}, *`, 'dana.example@*']) {
         const said = [];
-        assert.deepEqual([setting, [...overseersOf(setting, (line) => said.push(line))]], [setting, []]);
+        assert.deepEqual([setting, [...accessManagersOf(setting, (line) => said.push(line))]], [setting, []]);
         assert.equal(said.length, 1, setting);
-        assert.match(said[0], /KVELL_OVERSEERS must list admins' emails[\s\S]*nobody oversees/);
+        assert.match(said[0], /KVELL_ACCESS_MANAGERS must list admins' emails[\s\S]*nobody opens every location/);
         assert.ok(!said[0].includes(DANA), 'the log names no one');
     }
     const quiet = [];
-    assert.deepEqual([...overseersOf(` ${SAM.toUpperCase()} ,${DANA}, `, (line) => quiet.push(line))], [SAM, DANA]);
-    assert.deepEqual([...overseersOf('', (line) => quiet.push(line))], []);
+    assert.deepEqual([...accessManagersOf(` ${SAM.toUpperCase()} ,${DANA}, `, (line) => quiet.push(line))], [SAM, DANA]);
+    assert.deepEqual([...accessManagersOf('', (line) => quiet.push(line))], []);
     assert.deepEqual(quiet, []); // a list of emails, or none, is no problem
     const logged = console.error;
     console.error = () => {};
     try {
-        const k = kvell({ env: { KVELL_OVERSEERS: 'everyone' } });
+        const k = kvell({ env: { KVELL_ACCESS_MANAGERS: 'everyone' } });
         await addCenter(k, DANA);
         const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
         assert.equal((await k.call(DANA, 'KvellAccess.whoCanOpen', { locationId: at })).body.value.canChange, false);
@@ -493,7 +493,7 @@ test('CLOUD-8 "everyone", a pattern or a domain makes nobody an overseer, and sa
         console.error = logged;
     }
     // Who someone is comes from Access's signed note alone: a header naming someone else is not read.
-    const k = kvell({ env: { KVELL_OVERSEERS: DANA } });
+    const k = kvell({ env: { KVELL_ACCESS_MANAGERS: DANA } });
     await addCenter(k, DANA);
     const at = (await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
     const forged = { 'X-Kvell': '1', Origin: 'https://kvell.example.workers.dev', 'X-Kvell-Person': encodeURIComponent(JSON.stringify(await personOf(DANA))), 'Cf-Access-Authenticated-User-Email': DANA };

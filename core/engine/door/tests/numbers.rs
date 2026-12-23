@@ -10,10 +10,10 @@ use kvell_rules::json::parse;
 use kvell_rules::value::{Object, text};
 use support::{TestHost, obj};
 
-fn door(records: &str, overseers: &str) -> Door<TestHost> {
+fn door(records: &str, access_managers: &str) -> Door<TestHost> {
     let options = Object::of(vec![
         ("me", text("u1")),
-        ("overseers", parse(overseers).unwrap()),
+        ("accessManagers", parse(access_managers).unwrap()),
     ]);
     Door::new(&parse(records).unwrap(), &obj(options), TestHost).unwrap()
 }
@@ -78,7 +78,7 @@ fn teachers_with_no_number_are_numbered_oldest_first_as_the_door_opens_and_once(
     // And is kept: a door opened again from that state makes no number twice.
     let options = Object::of(vec![
         ("me", text("u1")),
-        ("overseers", parse(r#"["u1"]"#).unwrap()),
+        ("accessManagers", parse(r#"["u1"]"#).unwrap()),
         ("saved", d.state()),
     ]);
     let again = Door::new(&d.records(), &obj(options), TestHost).unwrap();

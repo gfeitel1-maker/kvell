@@ -17,7 +17,7 @@
  *   the `fields` a case expects may be `$made.<ref>`, a record the last change or an earlier one made;
  * - `startLast` is the center's last ID number before the case (else the table's `last`, or `alsoLast` with `also`, or none when `empty`) and `last` what it is after,
  *   both in the series' record; a step's `idLast` is a Kvell file's last;
- * - `overseers` hold the Kvell Overseer permission set; `empty` makes no record at all;
+ * - `accessManagers` hold the Kvell Access Manager permission set; `empty` makes no record at all;
  * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
  * - `seen: 'same'` is the second the last earlier change saved its first record in;
  * - `history` is read from Kvell_Change__c, oldest first; `keepers.salesforce`, when a case gives
@@ -79,8 +79,8 @@ private class KvellDoorCasesTest {
         return found == null ? new List<Object>() : (List<Object>) found;
     }
 
-    /** An admin with Kvell's permission set, and the overseers' too when `overseer` (made before any Kvell record; MIXED_DML). */
-    private static User admin(String firstName, Boolean overseer) {
+    /** An admin with Kvell's permission set, and the access managers' too when `accessManager` (made before any Kvell record; MIXED_DML). */
+    private static User admin(String firstName, Boolean accessManager) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User u = new User(
             Alias = 'kvdc', Email = 'kvell.cases@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = firstName,
@@ -90,7 +90,7 @@ private class KvellDoorCasesTest {
         );
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert u;
-            List<String> sets = overseer ? new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' } : new List<String>{ 'Kvell_Admin' };
+            List<String> sets = accessManager ? new List<String>{ 'Kvell_Admin', 'Kvell_Access_Manager' } : new List<String>{ 'Kvell_Admin' };
             List<PermissionSet> found = [SELECT Id FROM PermissionSet WHERE Name IN :sets];
             System.assertEquals(sets.size(), found.size(), 'missing permission set');
             for (PermissionSet kvell : found) {
@@ -340,11 +340,11 @@ private class KvellDoorCasesTest {
 
     private static void playCase(Map<String, Object> c) {
         String name = (String) c.get('name');
-        Set<String> overseers = new Set<String>();
-        if (c.get('overseers') != null) {
-            for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
+        Set<String> accessManagers = new Set<String>();
+        if (c.get('accessManagers') != null) {
+            for (Object who : (List<Object>) c.get('accessManagers')) accessManagers.add((String) who);
         }
-        Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
+        Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', accessManagers.contains('u1')), 'u2' => admin('Jordan', accessManagers.contains('u2')) };
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // ACCESS-9: an earlier change that removes what Kvell Admin can't is sent by Dana's double, who also may.
         Set<String> deleted = removedBy(earlier);

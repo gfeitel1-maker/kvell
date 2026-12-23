@@ -95,7 +95,7 @@ may carry `idLast` (a Kvell file's last). Keepers hold it as `idLast` in the doo
 - `history`: the whole history after the case, oldest first, each entry holding the keys given
   (`label`, `area`, `action`, `by` (the admin's first name), `undoes` (`'$<n>'`, or null), and
   `records`, each `{ op, name }`);
-- `overseers`: the admins who hold Kvell Overseer (none unless given), for `whoOpens`;
+- `accessManagers`: the admins who hold Kvell Access Manager (none unless given), for `whoOpens`;
 - `seen: 'same'`: the records read in the very second the last earlier change saved them (HIST-3);
 - `empty`: no records at all, not even the center;
 - `keepers`: what one keeper (`memoryDoor`, `rust` for both Rust runners, `salesforce`) must answer
@@ -169,7 +169,7 @@ Each matches Salesforce now, with shared cases where the format can say it:
 
 One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }`, every keeper answers alike
 (cases "HIST-25 ..." to "HIST-30 ..." and the two "DATA-67" number cases, which also use `absent`: text no record, history
-entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an overseer).
+entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an access manager).
 The refusal words (all ending "Nothing was erased."), what is taken out and where, and the "Former teacher" name are the
 same in `memoryDoor.js`, `core/engine/door/src/erase.rs` and `KvellErase.cls`: the person's own records by field name and
 by the teacher each names now (HIST-26); other text only in the fields listed per record (HIST-30), the history's values
@@ -182,8 +182,8 @@ this over seeded made-up centers. A Kvell file may carry `Erased__c`
 
 - Differences meant to be there: Salesforce refuses an erasure whose history, other text or rows would not fit
   one transaction's limits ("This person has too much history for Kvell to erase in one go. Nothing was erased.",
-  HIST-31); the others have no such limit. `KvellErase.cls` is the one class that writes past the overseer's own
-  permissions, and its only way in that checks the overseer is `erase`; its other (`keepErased`) only marks and
+  HIST-31); the others have no such limit. `KvellErase.cls` is the one class that writes past the access manager's own
+  permissions, and its only way in that checks the access manager is `erase`; its other (`keepErased`) only marks and
   empties teachers a Kvell file has just made.
 - Storage: `core/door/kept.ts` rewrites the entries the keeper reports as rewritten (`rewrittenEntries()` and
   `keptRewritten()` on memoryDoor and rustDoor), then asks the place to compact (`sql.compact`): the Windows file is

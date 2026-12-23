@@ -29,7 +29,7 @@
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin and be able to open
- * every location (Kvell Overseer).
+ * every location (Kvell Access Manager).
  */
 public with sharing class KvellRequestEmail implements Messaging.InboundEmailHandler {
     /** The most text a request keeps, as Add request allows (LEAVE-13). */

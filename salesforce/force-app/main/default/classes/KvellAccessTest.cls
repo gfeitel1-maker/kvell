@@ -30,7 +30,7 @@ private class KvellAccessTest {
             person('Dana', new List<String>{ 'Kvell_Admin' }); // Maple's director
             person('Blake', new List<String>{ 'Kvell_Admin' }); // Birch's
             person('Sam', new List<String>{ 'Kvell_Admin' }); // chosen nowhere
-            person('Oakley', new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' });
+            person('Oakley', new List<String>{ 'Kvell_Admin', 'Kvell_Access_Manager' });
             person('Nobody', new List<String>());
         }
         Id mapleId = KvellTestLocations.forPeopleChosen('Maple Example', 'America/Los_Angeles');
@@ -55,7 +55,7 @@ private class KvellAccessTest {
         return [SELECT Id FROM Kvell_Center__c WHERE Name = 'Birch Example'].Id;
     }
 
-    /** Dana is chosen at Maple and Blake at Birch, by the overseer; Salesforce must be keeping locations private. */
+    /** Dana is chosen at Maple and Blake at Birch, by the access manager; Salesforce must be keeping locations private. */
     private static void walls() {
         isPrivate();
         choose('Dana', maple());
@@ -229,7 +229,7 @@ private class KvellAccessTest {
 
     // ACCESS-45 ACCESS-42
     @IsTest
-    static void anOverseerOpensAndChangesEveryLocation() {
+    static void anAccessManagerOpensAndChangesEveryLocation() {
         walls();
         Id mapleId = maple();
         Id room = KvellTestLocations.one('Kvell_Room__c', mapleId);
@@ -245,7 +245,7 @@ private class KvellAccessTest {
 
     // ACCESS-45
     @IsTest
-    static void noLocationIsDeletedAsAPlainRecordNotEvenByAnOverseer() {
+    static void noLocationIsDeletedAsAPlainRecordNotEvenByAnAccessManager() {
         walls();
         Id emptyId = KvellTestLocations.forPeopleChosen('Cedar Example', 'America/New_York');
         System.runAs(who('Oakley')) {
@@ -385,10 +385,10 @@ private class KvellAccessTest {
 
     // ACCESS-43
     @IsTest
-    static void onlyAnOverseerChangesWhoCanOpenALocation() {
+    static void onlyAnAccessManagerChangesWhoCanOpenALocation() {
         walls();
         Id mapleId = maple();
-        String no = 'Only a Kvell overseer can change who can open this location. Nothing was saved.';
+        String no = 'Only a Kvell access manager can change who can open this location. Nothing was saved.';
         Id dana = who('Dana').Id;
         Integer before = shares(mapleId);
         Assert.areEqual(no, refusal(sent(who('Dana'), mapleId, new Map<String, Object>{ 'everyone' => true })));
@@ -497,13 +497,13 @@ private class KvellAccessTest {
 
     // ACCESS-46
     @IsTest
-    static void anOverseerSeesEveryKvellAdminAndWhichOfThemCanOpenIt() {
+    static void anAccessManagerSeesEveryKvellAdminAndWhichOfThemCanOpenIt() {
         walls();
         Test.startTest();
         Map<String, Map<String, Object>> people = listed(who('Oakley'), maple());
         Assert.areEqual(new Set<String>{ 'Dana', 'Blake', 'Sam', 'Oakley' }, people.keySet(), 'Kvell admins only');
         Assert.areEqual('chosen', people.get('Dana').get('how'));
-        Assert.areEqual('overseer', people.get('Oakley').get('how'));
+        Assert.areEqual('accessManager', people.get('Oakley').get('how'));
         for (String name : people.keySet()) Assert.areEqual(name == 'Dana' || name == 'Oakley', people.get(name).get('opens'), name);
         update new Kvell_Center__c(Id = maple(), OwnerId = who('Sam').Id);
         people = listed(who('Oakley'), maple());
@@ -595,7 +595,7 @@ private class KvellAccessTest {
 
     // ACCESS-43 HIST-24
     @IsTest
-    static void theOwnerCanBePutOutAndItPassesToTheOverseerWhoDidIt() {
+    static void theOwnerCanBePutOutAndItPassesToTheAccessManagerWhoDidIt() {
         walls();
         Test.startTest(); // its own count of queries
         Id mapleId = maple();
@@ -640,18 +640,18 @@ private class KvellAccessTest {
 
     // ACCESS-43 ACCESS-46 ACCESS-25
     @IsTest
-    static void kvellAdminAndOverseerThroughAPermissionSetGroupCount() {
+    static void kvellAdminAndAccessManagerThroughAPermissionSetGroupCount() {
         System.runAs(new User(Id = UserInfo.getUserId())) {
             PermissionSetGroup g = new PermissionSetGroup(DeveloperName = 'Kvell_Example', MasterLabel = 'Kvell Example');
             insert g;
-            for (PermissionSet s : [SELECT Id FROM PermissionSet WHERE Name IN ('Kvell_Admin', 'Kvell_Overseer')]) insert new PermissionSetGroupComponent(PermissionSetGroupId = g.Id, PermissionSetId = s.Id);
+            for (PermissionSet s : [SELECT Id FROM PermissionSet WHERE Name IN ('Kvell_Admin', 'Kvell_Access_Manager')]) insert new PermissionSetGroupComponent(PermissionSetGroupId = g.Id, PermissionSetId = s.Id);
             Test.calculatePermissionSetGroup(g.Id);
             insert new PermissionSetAssignment(AssigneeId = who('Nobody').Id, PermissionSetGroupId = g.Id);
         }
         Id nobody = who('Nobody').Id;
         Assert.isTrue(KvellAccess.holders('Kvell_Admin').contains(nobody));
         Assert.areEqual(new Set<Id>{ nobody }, KvellRequestEmail.admins(who('Nobody').Email));
-        Assert.areEqual('overseer', listed(who('Oakley'), maple()).get('Nobody').get('how'));
+        Assert.areEqual('accessManager', listed(who('Oakley'), maple()).get('Nobody').get('how'));
         System.runAs(new User(Id = UserInfo.getUserId())) {
             update new User(Id = nobody, IsActive = false);
         }

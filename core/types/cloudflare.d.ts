@@ -32,7 +32,7 @@ declare module 'kvell/cloudflare' {
         ASSETS: { fetch(request: Request): Promise<Response> };
         ACCESS_TEAM_DOMAIN?: string;
         ACCESS_AUD?: string;
-        KVELL_OVERSEERS?: string;
+        KVELL_ACCESS_MANAGERS?: string;
         /** On the Mac under `wrangler dev` only (cloudflare/signin.ts). */
         KVELL_LOCAL_PERSON?: string;
     }

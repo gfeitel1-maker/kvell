@@ -25,7 +25,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 5. **Add the extras** they picked. On Salesforce: email and the form as in step 4; locations kept to
    the people chosen come with the deploy (an older org: deploy-to-org step 8); the AI assistant:
    [operate-kvell](../../use/operate-kvell/SKILL.md), "Connect". On Cloudflare, several admins and
-   their locations come with putting it there: who may sign in and who oversees are its steps 6 and 7; the teacher form is its "The teacher form", on
+   their locations come with putting it there: signing people in and naming the access managers are its steps 6 and 7; the teacher form is its "The teacher form", on
    the center's yes.
 6. **Try it as the center will:** before handing over, do one morning's work on the same build in the
    preview or the builders' own place (record an absence, assign a cover, see the day). Then open

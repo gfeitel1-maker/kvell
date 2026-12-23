@@ -23,9 +23,9 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now() }) {
+export function previewCenter(start, { me, users = {}, accessManagers, today, at = Date.now() }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(overseers ? { overseers } : {}) });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(accessManagers ? { accessManagers } : {}) });
     let here = null; // the location shown
     let locations = [];
     let data = null;

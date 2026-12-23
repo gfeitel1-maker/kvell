@@ -3,45 +3,45 @@
  * itself keeps the wall: Kvell_Center__c is private and everything else belongs to one. A location is
  * every Kvell admin's while Only_People_Chosen__c is unticked (shared with everyone inside the org, by the
  * trigger: a sharing rule can't be relied on in an unmanaged package); ticked, it is its owner's, a Kvell
- * Overseer's, and the people's chosen here. Each share has Kvell's own sharing reason, which Salesforce
+ * Access manager's, and the people's chosen here. Each share has Kvell's own sharing reason, which Salesforce
  * keeps when the owner changes.
  *
  * Without sharing, because sharing is what it reads and writes: so it checks for itself, first, that
- * whoever asks may open the location, and that whoever changes anything is an overseer. It never says
- * anything of a location the person can't open, nor, to anyone but an overseer, who else could be chosen.
+ * whoever asks may open the location, and that whoever changes anything is an access manager. It never says
+ * anything of a location the person can't open, nor, to anyone but an access manager, who else could be chosen.
  * Changes come only through Kvell's door (KvellDoor), which keeps the history.
  */
 public without sharing class KvellAccess {
     public static final String ADMIN_SET = 'Kvell_Admin';
-    private static final String OVERSEER_SET = 'Kvell_Overseer';
+    private static final String ACCESS_MANAGER_SET = 'Kvell_Access_Manager';
     private static final String REASON = Schema.Kvell_Center__Share.RowCause.Chosen__c;
     private static final String EVERYONE = Schema.Kvell_Center__Share.RowCause.Every_Kvell_Admin__c;
     /** The most people listed: each costs a query, and Salesforce allows 100. */
     @TestVisible
     private static Integer most = 80;
 
-    /** The signed-in person looks after every location (the Kvell Overseer permission set). */
-    public static Boolean isOverseer() {
-        return FeatureManagement.checkPermission('Kvell_Overseer');
+    /** The signed-in person looks after every location (the Kvell Access Manager permission set). */
+    public static Boolean isAccessManager() {
+        return FeatureManagement.checkPermission('Kvell_Access_Manager');
     }
 
     /**
      * Who can open this location: { location, everyone, canChange, more, people: [{ id, name, opens,
-     * how }] }, `how` being 'overseer', 'owner', 'chosen', 'gone' (chosen, but not a Kvell admin any more) or
+     * how }] }, `how` being 'accessManager', 'owner', 'chosen', 'gone' (chosen, but not a Kvell admin any more) or
      * 'other' (Salesforce's own settings), by name. `everyone` and `opens` are what Salesforce has now, never
-     * taken from the box alone. An overseer sees every Kvell admin, to choose among, and everyone chosen;
+     * taken from the box alone. An access manager sees every Kvell admin, to choose among, and everyone chosen;
      * anyone else only the Kvell admins who can open it.
      * Refused, in the words used for one that isn't there, to someone who can't open it.
      */
     @AuraEnabled
     public static Map<String, Object> whoCanOpen(String locationId) {
-        Boolean mayChange = isOverseer();
+        Boolean mayChange = isAccessManager();
         Kvell_Center__c found = KvellLocations.named(KvellLocations.all(), locationId);
         if (found == null) {
             throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
         }
         Kvell_Center__c here = [SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :found.Id WITH SYSTEM_MODE];
-        Set<Id> overseers = holders(OVERSEER_SET);
+        Set<Id> accessManagers = holders(ACCESS_MANAGER_SET);
         Set<Id> chosen = new Set<Id>();
         Boolean shared = false;
         for (Kvell_Center__Share s : [SELECT UserOrGroupId, RowCause FROM Kvell_Center__Share WHERE ParentId = :here.Id AND RowCause IN (:REASON, :EVERYONE) WITH SYSTEM_MODE]) {
@@ -60,7 +60,7 @@ public without sharing class KvellAccess {
             if (!opens && !mayChange) continue;
             people.add(new Map<String, Object>{
                 'id' => u.Id, 'name' => u.Name, 'opens' => opens,
-                'how' => gone ? 'gone' : overseers.contains(u.Id) ? 'overseer' : u.Id == here.OwnerId ? 'owner' : chosen.contains(u.Id) ? 'chosen' : opens && !everyone ? 'other' : null
+                'how' => gone ? 'gone' : accessManagers.contains(u.Id) ? 'accessManager' : u.Id == here.OwnerId ? 'owner' : chosen.contains(u.Id) ? 'chosen' : opens && !everyone ? 'other' : null
             });
         }
         return new Map<String, Object>{ 'location' => here.Id, 'everyone' => everyone, 'canChange' => mayChange, 'more' => more, 'people' => people };
@@ -69,12 +69,12 @@ public without sharing class KvellAccess {
     /**
      * ACCESS-43: one change, for the door, at a location it has found the person can open: `everyone`
      * (every Kvell admin, or only the people chosen), `add` (a person chosen) or `remove` (no longer; the
-     * owner put out hands it to the overseer doing so, since Salesforce always lets an owner in).
+     * owner put out hands it to the access manager doing so, since Salesforce always lets an owner in).
      * Answers what it was and what it is now, for the history.
      */
     public static Map<String, Object> change(Id location, Map<String, Object> step) {
-        if (!isOverseer()) {
-            throw new KvellDoor.RefusalException('Only a Kvell overseer can change who can open this ' + KvellAnswers.word('location', 'location') + '. Nothing was saved.');
+        if (!isAccessManager()) {
+            throw new KvellDoor.RefusalException('Only a Kvell access manager can change who can open this ' + KvellAnswers.word('location', 'location') + '. Nothing was saved.');
         }
         Map<String, Object> before = new Map<String, Object>();
         Map<String, Object> after = new Map<String, Object>();

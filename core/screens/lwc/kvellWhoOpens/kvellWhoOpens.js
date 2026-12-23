@@ -7,9 +7,9 @@ import { PART } from 'c/kvellPart';
 /** @type {number} */
 let tokens = 0;
 /** Each way of opening, said; 'other' (the part's own settings) in the part's words (SHOW-800). @type {Readonly<Record<string, string>>} */
-const NOTES = { overseer: 'Kvell overseer', owner: 'Owner', other: PART.otherAccess, gone: 'No longer a Kvell admin' };
+const NOTES = { accessManager: 'Kvell access manager', owner: 'Owner', other: PART.otherAccess, gone: 'No longer a Kvell admin' };
 /** @type {readonly (string | null | undefined)[]} */
-const FIXED = ['overseer', 'other']; // who open it whatever is chosen
+const FIXED = ['accessManager', 'other']; // who open it whatever is chosen
 /** What a refusal with no words of its own says (as the frame says one it can't name). */
 const NOT_SAVED = "That change wasn't saved.";
 
@@ -24,7 +24,7 @@ function whatItDoes(makes) {
 }
 
 /**
- * Setup's "Who can open this location" (SETUP-100, SETUP-101), for the location shown. An overseer
+ * Setup's "Who can open this location" (SETUP-100, SETUP-101), for the location shown. An access manager
  * changes it, each change saved at once, but opening it to every Kvell admin, which takes a press of a
  * button saying so (SETUP-102); anyone else only reads it. Salesforce enforces both.
  *
@@ -34,7 +34,7 @@ function whatItDoes(makes) {
  * { ..., add } or { ..., remove }, a person being { id, name }.
  *
  * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ id: Id, name: string, opens?: boolean, how?: string | null }} Person a person as whoCanOpen answers: `how` they open it ('overseer', 'owner', 'chosen', 'gone', 'other'), or null
+ * @typedef {{ id: Id, name: string, opens?: boolean, how?: string | null }} Person a person as whoCanOpen answers: `how` they open it ('accessManager', 'owner', 'chosen', 'gone', 'other'), or null
  * @typedef {{ everyone: boolean, canChange: boolean, more?: boolean, people: Person[], error?: undefined }} Ready
  * @typedef {Ready | { error: string, people?: undefined, everyone?: undefined, canChange?: undefined, more?: undefined }} Access
  * @typedef {{ everyone: boolean, id?: undefined, opens?: undefined, name?: undefined } | { id: Id, opens: boolean, name: string, everyone?: undefined }} Makes what a change waiting makes it

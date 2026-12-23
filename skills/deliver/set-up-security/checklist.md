@@ -45,20 +45,20 @@ Covers: V6.3.2, V13.2.2 (2)
   `sf data query --target-org <alias> --query "SELECT Name, Username, UserType, LastLoginDate FROM User WHERE IsActive = true AND UserType = 'Standard' ORDER BY Name"`.
 - [person] Should be: only the people the center means to run Salesforce; each a named person,
   none shared or generic ("admin", "office", "it"), none unused for months. The email service's
-  run-as user (SF-7) holds no more than Kvell Admin and, with several locations, Kvell Overseer.
+  run-as user (SF-7) holds no more than Kvell Admin and, with several locations, Kvell Access Manager.
 
 ### SF-2 Kvell's own access, as designed (a)
 
 Covers: V8.4.1 (1)
 
 - [agent-read] Who holds each Kvell permission set:
-  `sf data query --target-org <alias> --query "SELECT PermissionSet.Name, Assignee.Name, Assignee.UserType, Assignee.IsActive FROM PermissionSetAssignment WHERE PermissionSet.Name IN ('Kvell_Admin','Kvell_Overseer','Kvell_Time_Off_Form') ORDER BY PermissionSet.Name"`.
-  Should be: Kvell Admin only the admin team, all active; Kvell Overseer only the people the center
+  `sf data query --target-org <alias> --query "SELECT PermissionSet.Name, Assignee.Name, Assignee.UserType, Assignee.IsActive FROM PermissionSetAssignment WHERE PermissionSet.Name IN ('Kvell_Admin','Kvell_Access_Manager','Kvell_Time_Off_Form') ORDER BY PermissionSet.Name"`.
+  Should be: Kvell Admin only the admin team, all active; Kvell Access Manager only the people the center
   named (section 2); Kvell Time Off Form only the site's guest (`UserType` `Guest`), never a person
   (ACCESS-1).
 - [agent-read] Nothing sees past a location:
   `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType IN ('Kvell_Absence__c','Kvell_Age_Group__c','Kvell_Calendar_Event__c','Kvell_Center__c','Kvell_Change__c','Kvell_Cover__c','Kvell_Daily_Count__c','Kvell_Day_Change__c','Kvell_Form_Link__c','Kvell_Meeting__c','Kvell_Message_Template__c','Kvell_Message__c','Kvell_Override__c','Kvell_Program_Day__c','Kvell_Program__c','Kvell_Request__c','Kvell_Room_Age_Group__c','Kvell_Room__c','Kvell_Special_Day_Room__c','Kvell_Special_Day__c','Kvell_Support_Log__c','Kvell_Teacher__c','Kvell_Usual_Block__c') AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
-  Should be: Kvell_Overseer on `Kvell_Center__c`, and profiles of the people in SF-1; nothing else (ACCESS-40).
+  Should be: Kvell_Access_Manager on `Kvell_Center__c`, and profiles of the people in SF-1; nothing else (ACCESS-40).
 - [agent-read] Sharing defaults:
   `sf data query --target-org <alias> --query "SELECT QualifiedApiName, InternalSharingModel, ExternalSharingModel FROM EntityDefinition WHERE QualifiedApiName LIKE 'Kvell%'"`.
   Should be: `Kvell_Center__c` Private inside and outside; the others `ControlledByParent`, apart from
@@ -313,7 +313,7 @@ Covers: V11.1.1, V11.1.2, V13.1.4, V13.3.4 (4)
 
 - [agent-read] In `cloudflare/`: `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list` (names only).
   Should be: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` there (or set as variables in the dashboard);
-  `KVELL_OVERSEERS` there; no `KVELL_FORM_KEY` (each location's form key is made and kept by Kvell
+  `KVELL_ACCESS_MANAGERS` there; no `KVELL_FORM_KEY` (each location's form key is made and kept by Kvell
   itself, CLOUD-552; one left from an older Kvell is no longer read, and is deleted as SKILL.md
   section 4 says).
 - [person] The center's list of its secrets and when each is replaced: each location's form link,
@@ -331,7 +331,7 @@ Covers: V6.3.5, V16.1.1, V16.2.3, V16.2.4, V16.3.1, V16.3.3, V16.4.3 (7)
   `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` (it prints requests, not secrets).
 - [person] Or Zero Trust, Insights, Logs, Access authentication logs; Manage Account, Audit Log; Workers & Pages, kvell, Logs.
   Should be: someone named reads them at a set interval (monthly at least), including any
-  "KVELL_OVERSEERS must list admins' emails" line (CLOUD-8). Cloudflare's free plan keeps these
+  "KVELL_ACCESS_MANAGERS must list admins' emails" line (CLOUD-8). Cloudflare's free plan keeps these
   only a short time; if the center wants them longer or apart from Cloudflare, it exports them on
   that interval. Where they go is written down.
 
@@ -350,7 +350,7 @@ Covers: API4-P4, API4-P7, API6-P2, API6-P6 (4)
 Covers: V6.4.4, V6.5.6, V7.4.2, V7.4.5, V10.4.9 (5)
 
 - [person] The same day: they are taken out of the identity provider or the Access policy's list
-  (CF-1); Zero Trust, Team & Resources, Users, tick the person, Action, Revoke, Revoke sessions; out of `KVELL_OVERSEERS`
+  (CF-1); Zero Trust, Team & Resources, Users, tick the person, Action, Revoke, Revoke sessions; out of `KVELL_ACCESS_MANAGERS`
   (SKILL.md section 2); removed from the account's Members (CF-3). A lost factor is reset in the
   identity provider only after identifying the person.
 - [agent-read] `curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$CF/accounts/<id>/access/users"`:
@@ -574,7 +574,7 @@ any requirement is missing here.
 | V16.2.4 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.3.1 | SF-11 | CF-7 | c: one person on their own computer, no sign-in: Kvell answers only 127.0.0.1 and its page's key (DESK-1) |
 | V16.3.3 | SF-11 | CF-7 | c: no attacker-facing path (DESK-1) |
-| V16.4.1 | b: ACCESS-51's lines are fixed words plus an address; every other support-log line keeps only the kind of error and where in Kvell's code it happened, never its message or stack trace (HIST-10; KvellAnswers.cls:125, KvellAnswers.cls:135) | b (gap): the Worker's own log lines are fixed words: the overseers' setting (CLOUD-8), refusals with the path and /form masked (CLOUD-9, front.ts:85) and blocked-policy reports naming only the directive (CLOUD-12, front.ts:65); but nothing guards what else is logged; a code change if wanted | c: no log beyond the history (HIST-6) |
+| V16.4.1 | b: ACCESS-51's lines are fixed words plus an address; every other support-log line keeps only the kind of error and where in Kvell's code it happened, never its message or stack trace (HIST-10; KvellAnswers.cls:125, KvellAnswers.cls:135) | b (gap): the Worker's own log lines are fixed words: the access managers' setting (CLOUD-8), refusals with the path and /form masked (CLOUD-9, front.ts:85) and blocked-policy reports naming only the directive (CLOUD-12, front.ts:65); but nothing guards what else is logged; a code change if wanted | c: no log beyond the history (HIST-6) |
 | V16.4.2 | b: history and support log can't be edited or deleted (ACCESS-20, ACCESS-21) | CF-3 | c: no log beyond the history |
 | V16.4.3 | SF-11 | CF-7 | c: no log beyond the history |
 | V16.5.2 | b: says when it can't tell (API-12) | b: keeps nothing half done (CLOUD-2); Access down means nobody is answered (signin.ts) | b: DESK-2 |
