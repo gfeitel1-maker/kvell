@@ -116,6 +116,30 @@ describe('SHOW-786 no screen gains styling of its own', () => {
         expect(files.filter((f) => /node_modules|\/dist\/|\/public\/|__tests__|\.test\./.test(f))).toEqual([]);
     });
 
+    test('SHOW-786 a look moved to a shared class goes with its element everywhere, where code writes the class too', () => {
+        const MOVED = ['kv-plain-list', 'kv-small-strong', 'kv-small-muted'];
+        const left = (html, code) => {
+            const lists = [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
+            // A class list in code: a string with a shared class in it, or one given to a class.
+            lists.push(...[...code.matchAll(/(['"`])((?:(?!\1)[^\\\n])*\bkv-(?:(?!\1)[^\\\n])*)\1/g)].map((m) => m[2]), ...[...code.matchAll(/[cC]lass(?:Name)?\s*[:=]\s*(['"`])(.*?)\1/g)].map((m) => m[2]));
+            const words = lists.map((l) => l.replace(/\$\{[^}]*\}/g, ' ').trim().split(/\s+/));
+            return MOVED.flatMap((moved) => {
+                const own = new Set(words.filter((w) => w.includes(moved)).flat().filter((c) => !c.startsWith('kv-')));
+                return words.filter((w) => !w.includes(moved) && w.some((c) => own.has(c))).map((w) => `${w.join(' ')} (without ${moved})`);
+            });
+        };
+        expect(left('<p class="a kv-small-strong"></p><p class="a"></p>', '')).toEqual(['a (without kv-small-strong)']);
+        expect(left('<p class="a kv-small-strong"></p>', 'return `kv-card a${x ? \' kv-b\' : \'\'}`;')).toEqual(['kv-card a (without kv-small-strong)']);
+        expect(left('<p class="a kv-small-strong"></p>', "const x = { className: 'a' }; say('a word');")).toEqual(['a (without kv-small-strong)']);
+        const found = {};
+        for (const file of styledFiles().filter((f) => f.includes('/lwc/') && f.endsWith('.html'))) {
+            const code = styledFiles().filter((f) => f.endsWith('.ts') && f.startsWith(file.slice(0, file.lastIndexOf('/') + 1))).map(read).join('\n');
+            const missing = left(read(file), code);
+            if (missing.length) found[file] = missing;
+        }
+        expect(found).toEqual({});
+    });
+
     test('SHOW-786 a line written twice counts twice, and a new screen starts with nothing', () => {
         expect(beyond(['a', 'a'], ['a'])).toEqual(['a']);
         expect(beyond(['a'], [])).toEqual(['a']);

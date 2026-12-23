@@ -373,7 +373,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - Optional group heads: **`kv-group-head`**, a line above, an h3 `kv-title` and the count as a `kv-label` (number `aria-hidden`, words in `.sr` or the heading's `aria-label`), padding 12px 16px 8px.
 - Then `kv-row`s, or `kv-empty` when there are none.
 
-**Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
+**Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`kv-small-strong`). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
 
 **Forms.**
 - Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, `minmax(var(--kv-column), 1fr)`). A field that spans the row is `.wide`. A form's parts one under another, 12px apart: `kv-form`.
