@@ -17,9 +17,15 @@
  *      nothing else is: no new type on anything the old had none on, no new `?`, `!`, `satisfies`, `<T>x`, type arguments on a
  *      call or class, type-parameter default, member modifier, overload signature or `any`. A type a plain literal says anyway
  *      (`let n = 0`, a class field `x = 'a'`) may be left out. A `declare` field (a property the JavaScript only set with
- *      `this.x =` in a method) is new to the types and none to the code: it is printed with its type for a person to compare
- *      with what the old checker inferred, and fails when it has a value or `any`. A person's own added annotation, marked
- *      `// by hand: <why>` on its line, is printed the same way.
+ *      `this.x =` in a method) is new to the types and none to the code: it is printed whole, with its line, where it is set and
+ *      the old written type, and fails when it has a value or an `any` the old did not have. A person's own added annotation, marked
+ *      `// by hand: <why>` on its line, is printed the same way (line, reason, whole type, old type); a by-hand `any` the old did
+ *      not have fails, and a marker with nothing on its line is listed. Each `@overload` is compared with its signature in order, a
+ *      `@typedef` with `@template` with its generic type, and a `@type` above a function (or a method or object property holding
+ *      one) as its parameters and return. EVERY type tag of the old comments must be matched to a place: one that no place was found
+ *      for fails with its old text and line, unless the new file writes the same type somewhere new or a `// by hand:` comment says
+ *      `old line <n>`. A TypeScript form the proof does not compare (`extends`, `implements`, `abstract`, `declare` ...) fails.
+ *      A type's description is anchored to its name, so it may move with the type.
  *   4. NO LOOKING AWAY. No `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` that the old file did not have.
  *
  *   node skills/change/write-a-screen-in-typescript/prove-conversion.mjs [base]       (base defaults to origin/main)

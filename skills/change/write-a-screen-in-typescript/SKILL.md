@@ -28,7 +28,7 @@ Run from the repository root, in the folder's own branch (start it from a fetche
 1. **Convert:** `node skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs <dir>/*.js` shows what it would do. Add `--write`
    to do it: each file that has nothing left for a person is `git mv`d to `.ts` and rewritten (JSDoc types become TypeScript syntax; every
    description stays word for word; `// @ts-check` goes; the sentence "Types: written as comments the TypeScript checker reads" becomes
-   "Types: written in TypeScript"). A file with something it can't be sure of is left as `.js` and the tool names each line (`STOP <file>:<line>: why`);
+   "Types: written in TypeScript"). The converted file opens with its header comment, then the file's own imports, the `import type` lines (merged by module), the types, then the code. A file with something it can't be sure of is left as `.js` and the tool names each line (`STOP <file>:<line>: why`);
    see "When the tool stops" below. Test files in `__tests__` stay `.js`.
 2. **Commit it,** then **prove it:** `node skills/change/write-a-screen-in-typescript/prove-conversion.mjs origin/main` (the commit the branch
    started at, if main has moved). It reads the new files from the commit and refuses a tree with uncommitted changes. For each converted file it
@@ -37,9 +37,19 @@ Run from the repository root, in the folder's own branch (start it from a fetche
    each piece of prose in the comments (a description, one tag's words, a `//` line) is there, word for word, before the same code token, and none is new
    (comments come from a real parse, so a comment after a template literal is read too); each type the comments held is written on the same parameter, field, variable, return,
    cast (covering the same expression), typedef, import or type parameter, with the same optional mark, and no new type, `?`, `!`, `satisfies`, type
-   argument, default, member modifier, overload signature or `any` is there; no new `@ts-ignore`. It must end "file(s) proved". It fails when no file was moved,
-   when a `.ts` has no `.js` of the same name on the base, and when a `.js` is gone with no `.ts`. It prints a note, and does not fail, for each `declare` field (with its
-   type: compare it with what the old checker read the property as) and for each type you changed or added with `// by hand: <why>` on its line (see "what `npm run types` shows").
+   argument, default, member modifier, overload signature or `any` is there, and no TypeScript form it doesn't compare (`extends`, `implements`, `abstract`, `declare`
+   anything, `export type ... from`, a class's type parameters, ...); types are compared by their tokens (a space inside a quote counts); no new `@ts-ignore`. A type's own
+   description may move with the type (it is matched to the type's name). Each `@overload` is compared with its signature, in order (parameters, optional marks, return), and a
+   `@typedef` with `@template` with its generic type. A `@type` above a function, a method or an object property that holds one is read as its parameters and return.
+   **Every type tag of the old file must be matched to a place in the new one:** one no place was found for (a `@type` above `this.x = ...`, above a statement, or in a dead
+   comment) fails and prints its old text and line, unless the new file writes the same type somewhere new (a `declare x: T`, an annotation, a cast) or a `// by hand:` comment
+   on a line says `old line <n>` (it then says why the tag was dead or where it went). It must end "file(s) proved". It fails when no file was moved,
+   when a `.ts` has no `.js` of the same name on the base, and when a `.js` is gone with no `.ts`. **It also fails when the branch changed any other file** (a shared
+   type in `core/types`, an existing `.ts`, a `.d.ts`, a test, anything), unless every line changed is an import of a converted screen by its old `.js` name now its `.ts` name
+   (the lines the tool printed), or the file is named with `--also <file>` (it is then listed as a note: a person says why in the pull request). Loosening a shared type to quiet `tsc`
+   is exactly what this is for.
+   **Read every note it prints:** each `declare` field with its line, its whole type, the lines where it is set and the old written type (if any); each `// by hand: <why>` place with its
+   line, the reason, its whole type and the old type it replaces; a by-hand `any` that the old file did not have fails; a `// by hand:` marker with no type on its line is listed.
 3. **Check it, light (this folder only):** `npm run -s types` (the checker reads the whole project: about 10 seconds) and
    `npx eslint <dir>`; `npx sfdx-lwc-jest -- --maxWorkers=2 <name>` (the folder's own tests); `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/types.test.js scripts/typescript.test.js scripts/skills.test.js scripts/lists.test.js scripts/oneSavedLine.test.js scripts/partWords.test.js`.
    On this shared Mac run heavy ones as `lockf -k <the lock file the coordinator names> <command>`. GitHub runs everything else.
@@ -89,7 +99,7 @@ isn't clear, leave the file `.js` and write what you found in the ticket.
 ### When the tool stops
 
 Each `STOP` line names a file and line, and the file is left as it was (nothing half-written). Do those by hand in the same commit, then run steps 2 to 5; the proof is the same. What it leaves, and what to do:
-- `@overload` (and the `@param` of a name an overload repeats: "two type comments for one parameter"): write TypeScript overload signatures above the implementation.
+- `@overload` (and the `@param` of a name an overload repeats: "two type comments for one parameter"): write TypeScript overload signatures above the implementation, one for each, in the same order, with the same parameters (names, optional marks) and return; the proof compares them. Write a `@typedef` that has a `@template` as `type Name<T extends C> = ...`.
 - Two `@type` comments on one field or variable ("two type comments for one parameter, field or variable"): keep the one that is the type, put the other's words in the description; or write the union by hand.
 - One comment holding `@typedef` or `@import` and also `@param`, `@returns`, `@type` or `@template` ("split it into two comments by hand"): split the comment in two, the declarations first (the words stay before the same code).
 - `Object`, `Function`, `*`, `?T`, `Array.<T>`, `function(...)` in a type: write the exact type (`Record<string, unknown>`, `(...args: never[]) => unknown`,

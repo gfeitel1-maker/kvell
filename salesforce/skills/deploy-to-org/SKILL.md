@@ -54,7 +54,8 @@ in the repository must end in an error naming that folder, with nothing sent); i
    deploy folders in which a screen written in TypeScript is its erased `.js`, as the top of this page says), once per
    commit tried. It changes nothing, and prints a job id. Read it with
    `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell` **no more than once every 5 minutes**:
-   reading it nonstop once used up the org's daily API limit. Fix every component failure it lists,
+   reading it nonstop once used up the org's daily API limit. The final `report` prints about 20 "returned from org, but not found in the local
+   project" warnings, because it runs in an empty temporary project: they are harmless. Fix every component failure it lists,
    then repeat. For a pull request (one that changes what Salesforce deploys), run it on the pull
    request's latest commit and write the result on the pull request: the commit, the job id, the
    components and tests passed, or each failure.
