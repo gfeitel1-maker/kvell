@@ -14,7 +14,7 @@ ACCESS-47 say.
 the access record as "one super admin". It never throws, whatever it is given: anything it can't read is a no.
 
 - `user`: the id of who is asking.
-- `day`: the center's own day, "YYYY-MM-DD". Not a real date: every answer is no.
+- `day`: the center's own day, "YYYY-MM-DD". Not a real date (years 0000 to 9999, leap years by the usual rule): every answer is no.
 - `center`: plain records, no more than this:
 
 ```json
@@ -38,7 +38,8 @@ the access record as "one super admin". It never throws, whatever it is given: a
   when it comes back to a part already on it. Several parts may have nothing above them.
 - **Dates.** A holder or a let-in runs from `From` to `To`, both days included. `From` must be a real date.
   `To` may be null or missing: no last day. Any other `To` that isn't a real date means it never runs.
-- **In charge** of a part: a user who counts and holds, that day, a position whose `Part` is on the part's
+- **A position counts** when its `Id` is an id held by no other entry in `positions`. One that doesn't puts nobody in charge.
+- **In charge** of a part: a user who counts and holds, that day, a position that counts and whose `Part` is on the part's
   chain, which isn't broken.
 
 ## The actions
@@ -48,15 +49,33 @@ the access record as "one super admin". It never throws, whatever it is given: a
 | `{ "do": "open", "part" }` | They are in charge of the part, or a let-in of theirs that runs that day is for a part on its chain, which isn't broken. Opening is planning: there is no look only |
 | `{ "do": "name", "part" }` | They may open it; or they are a super admin and the part is in `parts` exactly once, chain broken or not |
 | `{ "do": "ask", "part" }` | They are in charge of the part; or its chain isn't broken, they are a super admin, and either nobody is in charge of it that day or they are the only super admin |
-| `{ "do": "decide", "askedBy", "forPerson" }` | They are a super admin, `askedBy` is the id of a user who counts, `forPerson` is an id, and neither the asker's person nor `forPerson` is their own person. When one of those two is their own person: `"alone"` if they are the only super admin, else no |
+| `{ "do": "askSuper" }` | They are a super admin. It asks for someone to be made one |
+| `{ "do": "decide", "askedBy", "forPerson", "part" }` | They are a super admin, `forPerson` is an id, and `ask` for `part` is a yes for `askedBy` that day: a request lapses when its asker may no longer ask. When the asker's person or `forPerson` is their own person: `"alone"` if they are the only super admin, else no |
+| `{ "do": "decideSuper", "askedBy", "forPerson" }` | The same, with `askSuper` in place of `ask` |
 | `{ "do": "runAccess" }` | They are a super admin |
 | `{ "do": "erase" }` | They are a super admin |
-| `{ "do": "remove", "user" }` | They are a super admin, `user` is a user who counts, and `user` is not the last super admin |
-| `{ "do": "stepDown", "user" }` | They are a super admin, `user` is a super admin, and not the last one |
+| `{ "do": "remove", "user" }` | They are a super admin, `user` is a user who counts, and that user is not the last super admin. It removes the person: every sign-in of theirs |
+| `{ "do": "stepDown" }` | They are a super admin and not the last one. Only for themselves, every sign-in of theirs |
 
-Any other action is a no.
+Any other action is a no. A field not named here changes nothing.
 
-- **The only super admin** is counted by person: no other entry in `users` that isn't removed has `Super` exactly true and
-  a `Person` other than theirs. An entry whose `Person` can't be read counts as someone else, so doubt never lets anyone decide alone.
-- **The last super admin** is counted by sign-in: no other user is a super admin.
+- **The only super admin** is counted by person: no other entry in `users` might be someone else who is a super admin.
+  For this count alone, an entry is gone only when its `Removed` is exactly true; its `Super` stands unless it is false, null or
+  missing; and a `Person` that can't be read is someone else. So doubt never lets anyone decide alone.
+- **The last super admin** is counted by person too: a super admin, when no super admin has another `Person`.
 - Being a super admin opens no part, and neither does a person's job: jobs aren't in these records at all.
+
+## What whoever asks it must do
+
+The answer is only as good as the records it was given. Every door that asks this question must:
+
+- **Ask again as it saves,** on records read under the same lock as the save, and refuse when the answer has changed.
+  Otherwise two super admins could remove each other at one moment and leave none.
+- **Ask when a request is made** as well as when it is decided, and check that the person asked for exists. The records here don't
+  say where a person works, so the door also checks that they are in the part or under it (ACCESS-58).
+- **Remove every sign-in** of the person removed or stepping down, in the same save.
+- **Hand over one spelling of an id** (on Salesforce the 18-character one), as text; dates as text too; and never an id
+  holding half a character or the replacement character (U+FFFD).
+- **Refuse a second user, part or position with an id already held.** An entry that doesn't count can't be removed here: the access
+  page says it is there, and whoever runs the center's account repairs it, or names a super admin again when none is left (ACCESS-62).
+- **Leave `users` alone when erasing** a person's details: not their `Person`, `Super` or `Removed`.

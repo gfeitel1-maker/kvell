@@ -1,0 +1,280 @@
+/**
+ * The access question in Apex (KvellMay) against the table every keeper answers alike
+ * (core/door/cases/staticresources/KvellAccessCases.json, here the static resource KvellAccessCases), and
+ * what only Apex can get wrong: text compared without its capitals, casts, dates and Salesforce's limits.
+ * Every name is invented.
+ */
+@IsTest
+private class KvellMayTest {
+    private static final String DAY = '2026-12-15';
+
+    private static Map<String, Object> record(String text) {
+        return (Map<String, Object>) JSON.deserializeUntyped(text);
+    }
+
+    /**
+     * Dana (u1) and Jordan (u2) are super admins; Sam (u3) is in charge of Kids, Riley (u4) is let in to
+     * Toddlers in December. The center has Kids, which has Toddlers; Pool is on its own.
+     */
+    private static Map<String, Object> center() {
+        return record('{'
+            + '"parts": [{ "Id": "c", "Under": null }, { "Id": "kids", "Under": "c" }, { "Id": "toddlers", "Under": "kids" }, { "Id": "pool" }],'
+            + '"users": [{ "Id": "u1", "Person": "dana", "Super": true, "Removed": false }, { "Id": "u2", "Person": "jordan", "Super": true },'
+            + ' { "Id": "u3", "Person": "sam", "Super": false }, { "Id": "u4", "Person": "riley" }],'
+            + '"positions": [{ "Id": "h1", "Part": "kids", "Holders": [{ "User": "u3", "From": "2026-12-01", "To": null }] }],'
+            + '"letIns": [{ "User": "u4", "Part": "toddlers", "From": "2026-12-01", "To": "2026-12-31" }]'
+            + '}');
+    }
+
+    private static Map<String, Object> act(String what, String part) {
+        return new Map<String, Object>{ 'do' => what, 'part' => part };
+    }
+
+    private static Map<String, Object> toUser(String what, String user) {
+        return new Map<String, Object>{ 'do' => what, 'user' => user };
+    }
+
+    private static Map<String, Object> decide(String askedBy, String forPerson) {
+        return new Map<String, Object>{ 'do' => 'decide', 'askedBy' => askedBy, 'forPerson' => forPerson };
+    }
+
+    private static Map<String, Object> entry(Map<String, Object> center, String name, Integer i) {
+        return (Map<String, Object>) ((List<Object>) center.get(name))[i];
+    }
+
+    /** What the table gives as a record, or null: Apex can't be handed anything else there, and a null is as unreadable. */
+    private static Map<String, Object> recordOrNull(Object value) {
+        return value instanceof Map<String, Object> ? (Map<String, Object>) value : null;
+    }
+
+    private static String textOrNull(Object value) {
+        return value instanceof String ? (String) value : null;
+    }
+
+    // The table every keeper answers alike: each case that differs is listed.
+    @IsTest
+    static void everyCaseIsAnsweredAsTheTableSays() {
+        StaticResource file = [SELECT Body FROM StaticResource WHERE Name = 'KvellAccessCases' LIMIT 1];
+        Map<String, Object> table = record(file.Body.toString());
+        Map<String, Object> centers = (Map<String, Object>) table.get('centers');
+        List<Object> cases = (List<Object>) table.get('cases');
+        Assert.isFalse(cases.isEmpty(), 'the table has no cases');
+        List<String> wrong = new List<String>();
+        for (Object one : cases) {
+            Map<String, Object> c = (Map<String, Object>) one;
+            String name = String.valueOf(c.get('name'));
+            String centerName = textOrNull(c.get('center'));
+            if (!centers.containsKey(centerName)) {
+                wrong.add(name + ': the table has no center called ' + centerName);
+                continue;
+            }
+            String expected = textOrNull(c.get('answer'));
+            String said = KvellMay.may(recordOrNull(centers.get(centerName)), textOrNull(c.get('user')), recordOrNull(c.get('action')), textOrNull(c.get('day')));
+            if (!said.equals(expected)) wrong.add(name + ': ' + said + ', not ' + expected);
+        }
+        Assert.areEqual('', String.join(wrong, '\n'), wrong.size() + ' of ' + cases.size() + ' cases differ');
+    }
+
+    // Each action answered yes and no from one small center.
+    @IsTest
+    static void eachActionIsAnswered() {
+        Map<String, Object> c = center();
+        Assert.areEqual('yes', KvellMay.may(c, 'u3', act('open', 'toddlers'), DAY), 'in charge above');
+        Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'c'), DAY), 'in charge below only');
+        Assert.areEqual('yes', KvellMay.may(c, 'u4', act('open', 'toddlers'), DAY), 'let in');
+        Assert.areEqual('no', KvellMay.may(c, 'u4', act('open', 'kids'), DAY), 'let in below only');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', act('open', 'kids'), DAY), 'a super admin opens nothing by being one');
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', act('name', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u4', act('name', 'kids'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u3', act('ask', 'toddlers'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', act('ask', 'toddlers'), DAY), 'Sam is in charge, and Jordan is a super admin too');
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'pool'), DAY), 'nobody is in charge');
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY), 'their own request, with Jordan there to decide');
+        Assert.areEqual('no', KvellMay.may(c, 'u3', decide('u4', 'riley'), DAY));
+        for (String what : new List<String>{ 'runAccess', 'erase' }) {
+            Assert.areEqual('yes', KvellMay.may(c, 'u1', new Map<String, Object>{ 'do' => what }, DAY), what);
+            Assert.areEqual('no', KvellMay.may(c, 'u3', new Map<String, Object>{ 'do' => what }, DAY), what);
+        }
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('remove', 'u3'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'nobody'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u3'), DAY), 'not a super admin');
+    }
+
+    // One super admin left: decides for themselves alone, asks anywhere, and can't be removed or step down.
+    @IsTest
+    static void theOnlySuperAdmin() {
+        Map<String, Object> c = center();
+        entry(c, 'users', 1).put('Removed', true);
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u3', 'dana'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'toddlers'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'u1'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
+        // Two sign-ins of one person: one super admin by person, two by sign-in.
+        entry(c, 'users', 1).put('Removed', null);
+        entry(c, 'users', 1).put('Person', 'dana');
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u2', 'riley'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
+        // Another whose person can't be read is someone else to decide, though that entry doesn't count.
+        entry(c, 'users', 1).put('Person', 7);
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
+    }
+
+    // Capitals and spaces count in ids, in actions and in the records' own names.
+    @IsTest
+    static void capitalsAndSpacesCount() {
+        Map<String, Object> c = center();
+        Assert.areEqual('no', KvellMay.may(c, 'U3', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u3 ', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'Kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u3', act('Open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u3', new Map<String, Object>{ 'Do' => 'open', 'part' => 'kids' }, DAY));
+        // Another person whose id differs only in its capitals is another person.
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'Dana'), DAY));
+        entry(c, 'users', 1).put('Person', 'Dana');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
+        // Two ids that differ only in their capitals are two, and a space is an id.
+        ((List<Object>) c.get('users')).add(record('{ "Id": "U3", "Person": "alex" }'));
+        ((List<Object>) c.get('parts')).add(record('{ "Id": " ", "Under": "kids" }'));
+        Assert.areEqual('yes', KvellMay.may(c, 'u3', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'U3', act('open', 'kids'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u3', act('open', ' '), DAY));
+    }
+
+    // Nothing at all, in every place, is a no and never an error.
+    @IsTest
+    static void nothingAtAllIsANo() {
+        Assert.areEqual('no', KvellMay.may(null, null, null, null));
+        Assert.areEqual('no', KvellMay.may(null, 'u1', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(new Map<String, Object>(), 'u1', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(center(), null, act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(center(), '', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(center(), 'u1', null, DAY));
+        Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>(), DAY));
+        Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>{ 'do' => 'runAccess' }, null));
+        for (String what : new List<String>{ 'open', 'name', 'ask', 'decide', 'remove', 'stepDown', 'look', '' }) {
+            Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>{ 'do' => what }, DAY), what);
+        }
+    }
+
+    // Values of any other kind, wherever one can be, are read as the contract says and never an error.
+    @IsTest
+    static void oddKindsOfValuesNeverThrow() {
+        List<Object> odd = new List<Object>{ null, 7, 1.5, true, false, '', 'x', Date.newInstance(2026, 12, 1), new List<Object>{ null, 7, 'x' }, new Map<String, Object>{ 'Id' => 7 }, new Kvell_Room__c(Name = 'Maple') };
+        Map<String, Object> runAccess = new Map<String, Object>{ 'do' => 'runAccess' };
+        for (Object value : odd) {
+            String kind = String.valueOf(value);
+            for (String name : new List<String>{ 'parts', 'users', 'positions', 'letIns' }) {
+                Map<String, Object> instead = center();
+                instead.put(name, value);
+                Assert.areEqual(name.equals('users') ? 'no' : 'yes', KvellMay.may(instead, 'u1', runAccess, DAY), name + ' ' + kind);
+                Assert.areEqual(name.equals('letIns') ? 'yes' : 'no', KvellMay.may(instead, 'u3', act('open', 'kids'), DAY), name + ' ' + kind);
+                // An odd entry beside the good ones is skipped.
+                Map<String, Object> beside = center();
+                ((List<Object>) beside.get(name)).add(value);
+                Assert.areEqual('yes', KvellMay.may(beside, 'u3', act('open', 'kids'), DAY), 'in ' + name + ' ' + kind);
+            }
+            Map<String, Object> c = center();
+            entry(c, 'positions', 0).put('Holders', value);
+            Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), 'Holders ' + kind);
+            c = center();
+            entry(c, 'parts', 1).put('Under', value);
+            Assert.areEqual(value == null ? 'yes' : 'no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), 'Under ' + kind);
+            Assert.areEqual('yes', KvellMay.may(c, 'u1', act('name', 'kids'), DAY), 'Under ' + kind);
+            c = center();
+            entry(c, 'users', 0).put('Removed', value);
+            Boolean stays = value == null || (value instanceof Boolean && !((Boolean) value));
+            Assert.areEqual(stays ? 'yes' : 'no', KvellMay.may(c, 'u1', runAccess, DAY), 'Removed ' + kind);
+            c = center();
+            entry(c, 'users', 0).put('Super', value);
+            Assert.areEqual(value instanceof Boolean && (Boolean) value ? 'yes' : 'no', KvellMay.may(c, 'u1', runAccess, DAY), 'Super ' + kind);
+            for (String key : new List<String>{ 'do', 'part' }) {
+                Map<String, Object> asked = act('open', 'kids');
+                asked.put(key, value);
+                Assert.areEqual('no', KvellMay.may(center(), 'u3', asked, DAY), key + ' ' + kind);
+            }
+        }
+    }
+
+    // A day is real only as "YYYY-MM-DD" and in the calendar.
+    @IsTest
+    static void onlyRealDates() {
+        Map<String, Object> runAccess = new Map<String, Object>{ 'do' => 'runAccess' };
+        for (String real : new List<String>{ '2026-01-31', '2026-04-30', '2026-02-28', '2028-02-29', '2000-02-29', '2026-12-31' }) {
+            Assert.areEqual('yes', KvellMay.may(center(), 'u1', runAccess, real), real);
+        }
+        for (String unreal : new List<String>{ '', ' ', 'today', '2026-02-29', '2026-02-30', '2100-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-12-00', '2026-12-32',
+            '2026-1-01', '2026-12-1', '20261215', '2026/12/15', '2026-12-15 ', ' 2026-12-15', '2026-12-15T00:00:00Z', '+026-12-15', '12026-12-1' }) {
+            Assert.areEqual('no', KvellMay.may(center(), 'u1', runAccess, unreal), unreal);
+        }
+    }
+
+    // First and last days are included; a last day that can't be read is never no last day.
+    @IsTest
+    static void aLetInRunsFromItsFirstDayToItsLast() {
+        Map<String, String> days = new Map<String, String>{ '2026-11-30' => 'no', '2026-12-01' => 'yes', '2026-12-31' => 'yes', '2027-01-01' => 'no' };
+        for (String asked : days.keySet()) {
+            Assert.areEqual(days.get(asked), KvellMay.may(center(), 'u4', act('open', 'toddlers'), asked), asked);
+        }
+        Map<String, Object> c = center();
+        entry(c, 'letIns', 0).remove('To');
+        Assert.areEqual('yes', KvellMay.may(c, 'u4', act('open', 'toddlers'), '2030-01-01'));
+        for (Object unreadable : new List<Object>{ '', '2026-12-32', 20261231, false, Date.newInstance(2026, 12, 31) }) {
+            entry(c, 'letIns', 0).put('To', unreadable);
+            Assert.areEqual('no', KvellMay.may(c, 'u4', act('open', 'toddlers'), DAY), String.valueOf(unreadable));
+        }
+        entry(c, 'letIns', 0).put('To', null);
+        entry(c, 'letIns', 0).put('From', null);
+        Assert.areEqual('no', KvellMay.may(c, 'u4', act('open', 'toddlers'), DAY), 'no first day');
+    }
+
+    // A chain that comes back to itself, or holds a part twice or not at all, is broken: only its name can be read.
+    @IsTest
+    static void aBrokenChainOpensNothing() {
+        for (String under : new List<String>{ 'kids', 'toddlers', 'gone' }) {
+            Map<String, Object> c = center();
+            entry(c, 'parts', 1).put('Under', under);
+            Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), under);
+            Assert.areEqual('no', KvellMay.may(c, 'u1', act('ask', 'kids'), DAY), under);
+            Assert.areEqual('yes', KvellMay.may(c, 'u1', act('name', 'kids'), DAY), under);
+        }
+        Map<String, Object> twice = center();
+        ((List<Object>) twice.get('parts')).add(record('{ "Id": "c" }'));
+        Assert.areEqual('no', KvellMay.may(twice, 'u3', act('open', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(twice, 'u1', act('name', 'c'), DAY));
+        Assert.areEqual('yes', KvellMay.may(twice, 'u1', act('name', 'kids'), DAY));
+    }
+
+    // A large center, 100 parts each under the last and 200 users, is answered within Salesforce's limits and left as it was.
+    @IsTest
+    static void aLargeCenterIsAnswered() {
+        List<Object> parts = new List<Object>();
+        List<Object> positions = new List<Object>();
+        for (Integer i = 0; i < 100; i++) {
+            parts.add(new Map<String, Object>{ 'Id' => 'part' + i, 'Under' => i == 0 ? null : 'part' + (i - 1) });
+            List<Object> holders = new List<Object>();
+            for (Integer h = 0; h < 5; h++) {
+                holders.add(new Map<String, Object>{ 'User' => 'u' + (i + h), 'From' => '2026-12-01', 'To' => '2026-12-31' });
+            }
+            positions.add(new Map<String, Object>{ 'Id' => 'h' + i, 'Part' => 'part' + i, 'Holders' => holders });
+        }
+        List<Object> users = new List<Object>();
+        for (Integer i = 0; i < 200; i++) {
+            users.add(new Map<String, Object>{ 'Id' => 'u' + i, 'Person' => 'p' + i, 'Super' => i == 199 });
+        }
+        Map<String, Object> large = new Map<String, Object>{ 'parts' => parts, 'users' => users, 'positions' => positions };
+        String asItWas = JSON.serialize(large);
+        Test.startTest();
+        Assert.areEqual('yes', KvellMay.may(large, 'u0', act('open', 'part99'), DAY));
+        Assert.areEqual('no', KvellMay.may(large, 'u150', act('open', 'part99'), DAY));
+        Assert.areEqual('yes', KvellMay.may(large, 'u199', act('ask', 'part99'), DAY));
+        Assert.areEqual('alone', KvellMay.may(large, 'u199', decide('u199', 'p3'), DAY));
+        Assert.areEqual(0, Limits.getQueries(), 'it asks Salesforce nothing');
+        Test.stopTest();
+        Assert.areEqual(asItWas, JSON.serialize(large));
+    }
+}
