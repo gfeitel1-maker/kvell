@@ -124,6 +124,9 @@ const removedPersonOf = (center: Plain, user: unknown): unknown => {
     return entry?.Removed === true && isId(entry.Person) ? entry.Person : undefined;
 };
 
+/** The person of a sign-in a new one may be said to belong to: a user who counts, or someone removed, so nobody is ever added as a second person for want of a way to say it. */
+const personHereOf = (center: Plain, user: unknown): unknown => personOf(center, user) ?? removedPersonOf(center, user);
+
 /** The parts a request is about: each must be answered yes. */
 const partsOf = (center: Plain, r: Plain): unknown[] => {
     if (r.Want === 'hold') return [onlyEntry(records(center.positions), r.Position)?.Part];
@@ -141,8 +144,8 @@ const checks = {
     person: ({ center, now }: Asking, r: Plain): Why | null => {
         if (r.Want === 'place') return null;
         const isUser = isInUsers(center, r.User);
-        const known = onlyEntry(records(now.known), r.User) && (!isUser || (personOf(center, r.User) ?? removedPersonOf(center, r.User)) !== undefined);
-        const sameAs = isBlank(r.SameAs) || (!isUser && personOf(center, r.SameAs) !== undefined);
+        const known = onlyEntry(records(now.known), r.User) && (!isUser || personHereOf(center, r.User) !== undefined);
+        const sameAs = isBlank(r.SameAs) || (!isUser && personHereOf(center, r.SameAs) !== undefined);
         return known && sameAs ? null : 'unknownPerson';
     },
     dates: ({ day }: Asking, r: Plain): Why | null => {
@@ -226,7 +229,7 @@ function decide(a: Asking): Outcome {
         if (request.Want === 'place') return moveOpensTo(a, me.Person, request) ? me.Person : personOf(center, request.AskedBy);
         if (isBack) return removedPersonOf(center, request.User);
         if (!isNew) return personOf(center, request.User);
-        return isBlank(request.SameAs) ? id : personOf(center, request.SameAs);
+        return isBlank(request.SameAs) ? id : personHereOf(center, request.SameAs);
     };
     let alone = false;
     const allowed = (): Why | null => {

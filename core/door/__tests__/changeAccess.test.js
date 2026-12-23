@@ -93,6 +93,27 @@ describe('changes to access, the rules by hand', () => {
         expect([after.positions[1].Holders, after.letIns.map((l) => l.Id), after.requests]).toEqual([[], ['l1', 'new2'], []]);
     });
 
+    test('a new sign-in of someone whose old one is removed or turned off is the same person, never a second one', () => {
+        const c = center();
+        c.users.push({ Id: 'u6', Person: 'kim', Super: true, Removed: false });
+        // What a door hands over when both of Dana's sign-ins are turned off.
+        const off = copy(c);
+        for (const u of off.users) if (u.Person === 'dana') u.Removed = true;
+        const asked = make(off, 'u2', { do: 'ask', want: 'super', user: 'u9', sameAs: 'u1' });
+        const { center: after } = make(asked.center, 'u6', { do: 'decide', request: 'new1', yes: true, sameAs: 'u1' }, at('new2'));
+        expect(after.users.map((u) => [u.Id, u.Person, u.Removed])).toEqual([
+            ['u1', 'dana', true], ['u2', 'jordan', false], ['u3', 'sam', false], ['u4', 'riley', false], ['u5', 'dana', true], ['u6', 'kim', false], ['u9', 'dana', false]
+        ]);
+        expect(after.record.at(-1)).not.toHaveProperty('NewPerson');
+        // Turned on again, the old sign-in is still Dana's: neither decides for the other, and removing one removes both.
+        const on = copy(after);
+        for (const u of on.users) if (u.Person === 'dana') u.Removed = false;
+        const own = make(on, 'u1', { do: 'ask', want: 'letIn', part: 'annex', user: 'u1', from: DAY }, at('new3'));
+        expect(make(own.center, 'u9', { do: 'decide', request: 'new3', yes: true }, at('new4'))).toEqual(why('notAllowed'));
+        const gone = make(on, 'u2', { do: 'remove', user: 'u9' }, at('new3'));
+        expect(gone.center.users.filter((u) => u.Removed).map((u) => u.Id)).toEqual(['u1', 'u5', 'u9']);
+    });
+
     test('a move that would open a part to whoever decides is their own to gain', () => {
         const place = { Id: 'r1', Want: 'place', Part: 'kids', Under: 'annex', AskedBy: 'u3', AskedAt: AT };
         const yes = { do: 'decide', request: 'r1', yes: true };

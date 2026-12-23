@@ -66,7 +66,8 @@ Checked in this order:
 3. The question says yes, both times for `place`: `"notAllowed"`.
 4. For `place`, `part` isn't on `under`'s chain: `"loop"`.
 5. But for `place`, `user` is the `Id` of exactly one entry in `known`, and either no entry in `users` has that `Id`, or they are a user who counts or someone removed; and `sameAs`, when
-   given, is a user who counts, and no entry in `users` has `user`'s `Id`: `"unknownPerson"`. So someone removed is let back in as anyone is let in, by a request and a decision, and by the sign-in they had.
+   given, is a user who counts or someone removed, and no entry in `users` has `user`'s `Id`: `"unknownPerson"`. So someone removed is let back in as anyone is let in, by a request and a decision: by the sign-in they had, or
+   by a new one said to be theirs, and the old one then stays removed. Either way they are the same person, never two.
 6. For `hold` and `letIn`, `from` is a real date, and `to`, when given, is a real date not before `from` nor before `now.day`: `"badDates"`.
 7. They don't have it already: for `super`, `user` is a super admin; for `hold`, that position has a holder entry of `user`'s whose time hasn't ended and meets the time asked for; for `letIn`, there is
    a let-in of `user`'s for that very part of which the same is true; for `place`, the part's `Under` is `under`: `"already"`. Two times meet unless one's `To` is a real date before the other's `From`, a real date too.
@@ -79,7 +80,7 @@ Checked in this order:
 - **No:** the request goes. Nothing else changes.
 - **Yes:** the ask's checks are made again on the request's fields, as things are now, with the same words, in this order: 1, 2, 5, 3, 4, 6, 7. Two things differ:
   - Check 3's question is `decide` with the request's `AskedBy`, for its part (for `hold`, the position's `Part` now; for `place`, for the part and again for `Under`), or `decideSuper` for `super`. One no is
-    `"notAllowed"`; one `"alone"` makes the whole decision alone. `forPerson` is the user's `Person`, removed or not; for someone not in `users` yet, `SameAs`'s `Person`, or else `now.id`.
+    `"notAllowed"`; one `"alone"` makes the whole decision alone. `forPerson` is the user's `Person`, removed or not; for someone not in `users` yet, `SameAs`'s `Person`, removed or not, or else `now.id`.
     For `place` it is the asker's `Person`, unless the move would open the part to whoever is deciding: then it is their own. It would when any sign-in of their `Person` has a holder entry on any position, or a let-in, whose time
     hasn't ended, for a part that is on `Under`'s chain and not on the part's own.
   - Last, for someone not in `users` yet, the decision's own `sameAs` must be there and say what the request does: its `SameAs`, or null when it has none, which means someone new to Kvell. Otherwise,
@@ -90,7 +91,7 @@ Checked in this order:
   - someone not in `users` is added: `{ "Id", "Person", "Super": false, "Removed": false }`, `Person` being `forPerson` above. Any holder entry, let-in or request by them that was already there goes first,
     so being added opens nothing but what was approved;
   - someone removed is back: `Removed` and `Super` become false on that one entry, and the rest of it stays. What was already there goes first, as for someone added. Their other sign-ins stay removed;
-  - `hold` adds `{ "User", "From", "To" }` to the position's `Holders`; `letIn` adds `{ "Id": now.id, "User", "Part", "From", "To" }` to `letIns` (`To` null when none); `super` sets
+  - `hold` adds `{ "User", "From", "To" }` to the position's `Holders`; `letIn` adds `{ "Id": now.id, "User", "Part", "From", "To" }` to `letIns` (`To` null when none, for both); `super` sets
     `Super` to true on the user's own entry; `place` sets the part's `Under`;
   - the request goes.
 
@@ -117,7 +118,7 @@ one, and the super admins who count are then one person. It is null otherwise.
 Beside what the question asks of it:
 
 - **Show whoever decides** who asked and for whom; for someone not in `users` yet, "the same person as Dana Example" or "someone new, not another sign-in of anyone here", never filling in the decision's `sameAs` without
-  showing it; for someone removed, that they were, and when; and for a move,
+  showing it. Whoever asks and whoever decides must be able to see and name everyone here for this, those removed or turned off too, or one person could be added as a second; for someone removed, that they were, and when; and for a move,
   everyone it would open the part to.
 - **Show it again** instead of saving a yes, when what the request would open, or to whom, isn't what was shown: a part may have been moved under another since.
 - **Show `warn` before saving,** and save only on a yes to it.
@@ -125,9 +126,9 @@ Beside what the question asks of it:
 - **Hand over whoever is being removed as they are stored,** for a `remove`: every entry with the `Person` of the user named, turned off or not, and everyone else whose sign-in is turned off as removed, as always. Otherwise someone turned
   off first is `"gone"` here, stays in the records, and has everything back the day their sign-in is turned on. This is the one exception to the question's rule on sign-ins that are turned off, and it lets nobody in:
   `remove` counts only super admins who are someone else. The door itself refuses whoever asks by a sign-in that is turned off, before anything else.
-- **Not save as removed** anyone it handed over as removed only because their sign-in is turned off.
-- **Point out on the access page** any super admin added as a new person by a decision made alone (`approved`, `Want` `super`, `Alone` and `NewPerson`): it may be the same human's second sign-in, and the next super admin, or whoever runs the
-  account, is the one who can tell.
+- **Not save as removed** anyone it handed over as removed only because their sign-in is turned off: put back only their `Removed`, and save every other field as the change left it, so stepping down isn't undone.
+- **Point out on the access page** any super admin made by a decision marked alone (`approved`, `Want` `super`, `Alone`): it may be the same human's second sign-in, whether added just then or let in earlier, and the next super
+  admin, or whoever runs the account, is the one who can tell.
 
 ## Always true
 

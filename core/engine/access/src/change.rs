@@ -585,7 +585,15 @@ impl<'a> Change<'a> {
         let same_as = request.get_ref("SameAs");
         let (person, standing) = match (is_new, same_as.is_nullish()) {
             (true, true) => (Some(self.id), Standing::New),
-            (true, false) => (self.center.user(same_as).map(|u| u.person), Standing::New),
+            // Another sign-in of a user who counts, or of someone removed: nobody is ever added as a second
+            // person for want of a way to say it.
+            (true, false) => (
+                match self.center.user(same_as) {
+                    Some(user) => Some(user.person),
+                    None => id_of(same_as).and_then(|id| self.removed_person(id)),
+                },
+                Standing::New,
+            ),
             (false, true) => match self.center.user(user) {
                 Some(user) => (Some(user.person), Standing::Here),
                 None => (self.removed_person(id), Standing::Removed),
