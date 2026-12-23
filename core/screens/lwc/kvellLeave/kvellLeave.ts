@@ -151,8 +151,8 @@ export default class KvellLeave extends LightningElement {
     add: AddBox = { ...EMPTY_ADD };
     pendingText: string | null = null;
     knownIds: Id[] = [];
-    recordSearch: string | null = null; // by hand: old line 153 was a leftover type comment (Id) with no field of its own, so it is not written
-    // what is typed in Record absence's teacher field, or null to show the teacher chosen
+    // by hand: old line 153 was a leftover type comment (Id) with no field of its own, so it is not written
+    recordSearch: string | null = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
     focusNote = false;
     focusRow: { id: Id, action: string } | null = null; // { id, action }: the row button to focus after its editor closes
