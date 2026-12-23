@@ -156,6 +156,8 @@ test('every link inside the skills, the sheets and the menu leads somewhere', ()
     expect(lost).toEqual([]);
 });
 
+const REMOVED_IN_T32 = ['jsdoc-to-ts.mjs', 'prove-conversion.mjs', 'prove-conversion.test.mjs'].map((n) => `skills/change/write-a-screen-in-typescript/${n}`);
+
 test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
     const lost = [];
     const PATH = /(?<![\w./-])(?:kvell\/)?(?:(?:salesforce|windows|cloudflare)\/)?skills\/[\w./-]+/g;
@@ -164,6 +166,8 @@ test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
             const to = at.replace(/^kvell\//, '').replace(/[./]+$/, '');
             // Anthropic's own skills repository, named as a source in visual-design.
             if (to === 'skills/frontend-design') continue;
+            // The tool that converted the screens and its proof, taken away in T32 (D294): the history in tickets.md still names them.
+            if (f.endsWith(path.join('docs', 'engineering', 'tickets.md')) && REMOVED_IN_T32.includes(to)) continue;
             if (!fs.existsSync(path.join(root, to))) lost.push(`${path.relative(root, f)}: ${at}`);
         }
     }

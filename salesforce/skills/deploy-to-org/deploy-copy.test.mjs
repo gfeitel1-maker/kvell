@@ -75,7 +75,8 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
             const js = readFileSync(join(out, to), 'utf8');
             assert.ok(!/:\s*string\b|\bas ShadowRoot\b/.test(js), `${to} has its types erased`);
             // A decorator and a class field stay as the source wrote them: Salesforce's compiler reads them.
-            if (/@api/.test(readFileSync(join(repo, from), 'utf8'))) assert.match(js, /@api\s+\w+\s*=/);
+            const decorators = (text) => (text.match(/@(?:api|track|wire)\b/g) || []).length;
+            assert.equal(decorators(js), decorators(readFileSync(join(repo, from), 'utf8')), `${to} keeps every decorator`);
         }
         assert.equal(readFileSync(join(out, '.forceignore'), 'utf8'), readFileSync(join(repo, '.forceignore'), 'utf8'));
         // The project file the CLI is sent: the repository's, without the folder that stops a deploy from the repository.
