@@ -55,10 +55,10 @@ pub(crate) fn runs_on(d: &Value, day: &Value) -> bool {
         && (day_number(day) - day_number(&first)) % 7.0 == 0.0
 }
 
-/// Whether a placed day repeats: it has a last date that is not its first (HIST-35's words).
+/// Whether a placed day repeats: it has a last date after its first, one before it runs once (HIST-35's words).
 pub(crate) fn repeats_on(d: &Value) -> bool {
     let until = d.get("Repeat_Until__c");
-    until.truthy() && !until.same(&d.get("Date__c"))
+    until.truthy() && until.gt(&d.get("Date__c"))
 }
 
 impl<H: Host> Door<H> {

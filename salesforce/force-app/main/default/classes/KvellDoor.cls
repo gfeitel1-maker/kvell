@@ -393,7 +393,7 @@ public with sharing class KvellDoor {
         for (Id id : named) {
             if (id.getSObjectType() == Kvell_Cover__c.SObjectType) coverIds.add(id);
         }
-        Set<Id> dayIds = new Set<Id>();
+        List<Id> dayIds = new List<Id>(); // in the order of the steps, as memoryDoor and the Rust keeper choose the day
         for (Object raw : steps) {
             if (!(raw instanceof Map<String, Object>)) continue;
             Map<String, Object> step = (Map<String, Object>) raw;
@@ -403,21 +403,22 @@ public with sharing class KvellDoor {
             }
         }
         if (coverIds.isEmpty() || dayIds.isEmpty()) return null;
-        List<Kvell_Program_Day__c> days = [
+        Map<Id, Kvell_Program_Day__c> found = new Map<Id, Kvell_Program_Day__c>([
             SELECT Id, Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Program_Day__c WHERE Id IN :dayIds WITH USER_MODE
-        ];
+        ]);
         for (Kvell_Cover__c c : [SELECT Id, Teacher__c, Stands_In_For__c, Program__c, Date__c FROM Kvell_Cover__c WHERE Id IN :coverIds WITH USER_MODE]) {
             if (c.Program__c == null || !(gone.contains(c.Teacher__c) || gone.contains(c.Stands_In_For__c))) continue;
-            for (Kvell_Program_Day__c d : days) {
-                if (d.Program__c == c.Program__c && runsOn(d, c.Date__c)) return d;
+            for (Id dayId : dayIds) {
+                Kvell_Program_Day__c d = found.get(dayId);
+                if (d != null && d.Program__c == c.Program__c && runsOn(d, c.Date__c)) return d;
             }
         }
         return null;
     }
 
-    /** Whether a placed day repeats: it has a last date that is not its first. */
+    /** Whether a placed day repeats: it has a last date after its first (one before it runs once). */
     private static Boolean repeatsOn(SObject d) {
-        return d.get('Repeat_Until__c') != null && (Date) d.get('Repeat_Until__c') != (Date) d.get('Date__c');
+        return d.get('Repeat_Until__c') != null && d.get('Date__c') != null && (Date) d.get('Repeat_Until__c') > (Date) d.get('Date__c');
     }
 
     /**
@@ -1660,9 +1661,11 @@ public with sharing class KvellDoor {
             SELECT Id, Date__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Program_Day__c WHERE Program__c = :programId AND Id != :dayId WITH USER_MODE
         ];
         // The teachers of the covers to be taken off, read without a lock and locked first (teachers before covers, as KvellErase
-        // takes its locks), so an erasure running at this moment is waited for and then seen (HIST-35). Two queries, none in a
-        // loop, and none for the teachers when no cover is to be taken off. A cover found below that names a teacher not locked here is refused.
+        // takes its locks), so an erasure running at this moment is waited for and then seen (HIST-35). One query
+        // for them, none in a loop; none for the teachers or the covers below when no cover is to be taken off (nothing is then
+        // done, as before). A cover found below that names a teacher not locked here is refused as busy.
         Set<Id> teachers = new Set<Id>();
+        Boolean taking = false;
         for (Kvell_Cover__c c : [
             SELECT Id, Date__c, Teacher__c, Stands_In_For__c FROM Kvell_Cover__c
             WHERE Program__c = :programId AND Date__c >= :first AND Date__c <= :last WITH USER_MODE
@@ -1671,9 +1674,11 @@ public with sharing class KvellDoor {
             Boolean stillRuns = false;
             for (Kvell_Program_Day__c other : others) stillRuns = stillRuns || runsOn(other, c.Date__c);
             if (stillRuns) continue;
+            taking = true;
             if (c.Teacher__c != null) teachers.add(c.Teacher__c);
             if (c.Stands_In_For__c != null) teachers.add(c.Stands_In_For__c);
         }
+        if (!taking) return out; // nothing to take off: no teachers to lock and no locking covers query
         Set<Id> erased = erasedLocked(teachers, 'Nothing was saved.');
         List<String> names = storedFields('Kvell_Cover__c');
         List<SObject> covers = Database.queryWithBinds(

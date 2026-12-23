@@ -1764,17 +1764,19 @@ button.day-mark[aria-pressed='true']:hover {
 }
 /*
  * Only where the browser follows a scroll with an animation: elsewhere it would play once and leave the top's shadow on for good.
- * The range ends a tenth of a px past the column's last scroll position, so the very bottom is still inside the animation and
+ * The range ends 0.05px past the column's last scroll position, so the very bottom is still inside the animation and
  * not after it. Scrolled to the very bottom, an animation that has finished keeps its last frame (the top's shadow) when the
  * column then stops scrolling because its content shrank, and the shadow stayed over its top edge; inside the range, the column
- * no longer scrolling clears it. It must be at least a 64th of a px, or the browser rounds it away.
+ * no longer scrolling clears it. A column overflowing by only a few px (under about 5) then shows both shadows at its bottom.
+ * Smaller won't do: the browser rounds a length to 64ths of a px, and 0.03px and less (tried in Chrome at 2x) are rounded to
+ * nothing and the shadow stays; 0.04px works, 0.05px keeps a margin.
  */
 @supports (animation-timeline: scroll()) {
     .kv-side,
     .kv-scrolls {
         animation: kv-more auto linear both;
         animation-timeline: scroll(self);
-        animation-range: 0 calc(100% + 0.1px);
+        animation-range: 0 calc(100% + 0.05px);
     }
 }
 @keyframes kv-more {

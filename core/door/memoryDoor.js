@@ -1389,8 +1389,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** True when `r` is a record that belongs to, or stands in for, someone erased. */
     const ofErased = (r, gone) => gone.has(r.Id) || gone.has(r.Teacher__c) || gone.has(r.Stands_In_For__c);
 
-    /** Whether a placed day repeats: it has a last date that is not its first. */
-    const repeatsOn = (d) => !!d.Repeat_Until__c && d.Repeat_Until__c !== d.Date__c;
+    /** Whether a placed day repeats: it has a last date after its first (one before it runs once). */
+    const repeatsOn = (d) => !!d.Repeat_Until__c && d.Repeat_Until__c > d.Date__c;
 
     /**
      * HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing
