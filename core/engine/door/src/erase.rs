@@ -12,7 +12,7 @@ use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 
-use crate::cascade::runs_on;
+use crate::cascade::{repeats_on, runs_on};
 use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
 use crate::letters::{decimal_digit, letter_or_number, mark};
@@ -859,12 +859,12 @@ impl<H: Host> Door<H> {
                     continue;
                 };
                 // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
-                let program = match named.as_array() {
+                let taken = match named.as_array() {
                     Some(steps) if l == "covers" => self.day_taken_off_with(&r, steps)?,
                     _ => None,
                 };
-                return refused(match program {
-                    Some(p) => self.past_covers_erased(&p),
+                return refused(match taken {
+                    Some((p, repeats)) => self.past_covers_erased(&p, repeats),
                     None => NOT_FOR_ERASED.to_string(),
                 });
             }
@@ -873,19 +873,26 @@ impl<H: Host> Door<H> {
     }
 
     /// HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's,
-    /// or one standing in for them.
-    pub(crate) fn past_covers_erased(&self, program: &Value) -> String {
+    /// or one standing in for them. "End its repeat instead." is said only when the placed day taken off (as it was
+    /// before the change) repeats.
+    pub(crate) fn past_covers_erased(&self, program: &Value, repeats: bool) -> String {
         format!(
-            "{} has past {}s by a person whose details were erased, so those days can't be taken off. \
-             End its repeat instead. Nothing was saved.",
+            "{} has past {}s by a person whose details were erased, so those days can't be taken off.{} \
+             Nothing was saved.",
             self.name_of("programs", program),
-            self.word("cover", "cover")
+            self.word("cover", "cover"),
+            if repeats {
+                " End its repeat instead."
+            } else {
+                ""
+            }
         )
     }
 
     /// HIST-35: the program whose day the change takes off on `c`'s date, when `c` is a program's cover and a
-    /// step of `steps` removes or changes a day of that program that runs on that date; else none.
-    fn day_taken_off_with(&self, c: &Value, steps: &[Value]) -> Step<Option<Value>> {
+    /// step of `steps` removes or changes a day of that program that runs on that date, and whether that day
+    /// repeats; else none.
+    fn day_taken_off_with(&self, c: &Value, steps: &[Value]) -> Step<Option<(Value, bool)>> {
         let program = c.get("Program__c");
         if !program.truthy() {
             return Ok(None);
@@ -895,18 +902,25 @@ impl<H: Host> Door<H> {
             return Err(Stop::Fault(crate::change::TYPE_ERROR.into()));
         }
         let day = c.get("Date__c");
-        let takes = steps.iter().any(|st| {
-            (st.get("op").is("delete") || st.get("op").is("update"))
-                && st.get("o").is("Kvell_Program_Day__c")
-                && self
-                    .kept
-                    .records
-                    .get("programDays")
-                    .iter()
-                    .find(|d| d.get("Id").same(&st.get("id")))
-                    .is_some_and(|d| d.get("Program__c").same(&program) && runs_on(d, &day))
-        });
-        Ok(takes.then_some(program))
+        for st in steps {
+            if !((st.get("op").is("delete") || st.get("op").is("update"))
+                && st.get("o").is("Kvell_Program_Day__c"))
+            {
+                continue;
+            }
+            let found = self
+                .kept
+                .records
+                .get("programDays")
+                .iter()
+                .find(|d| d.get("Id").same(&st.get("id")))
+                .filter(|d| d.get("Program__c").same(&program) && runs_on(d, &day))
+                .cloned();
+            if let Some(d) = found {
+                return Ok(Some((program, repeats_on(&d))));
+            }
+        }
+        Ok(None)
     }
 
     /// HIST-28: Undo of an erasure, or of a change belonging to a person erased, is refused.

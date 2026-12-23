@@ -825,7 +825,12 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         // The shadows follow the column's own scroll, only where the browser can (elsewhere none at all): below
         // while more is below, above while it is scrolled down, both between; the column's own, so no card covers it.
         const supports = shared.slice(shared.indexOf('@supports (animation-timeline: scroll()) {'));
-        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);/);
+        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);\s*animation-range: 0 calc\(100% \+ 0\.05px\);/);
+        // Its range ends just past the last scroll position, so a column scrolled to the very bottom is not "finished": a finished
+        // animation keeps its last frame (the top's shadow) when the column's content then shrinks and it stops scrolling. Seen in
+        // Chrome: scrolled to the bottom, content shrunk to fit, the shadow stayed. At 0.03px and less (Chrome, 2x) the browser rounds it away.
+        const extra = /animation-range: 0 calc\(100% \+ (\d*\.?\d+)px\);/.exec(supports);
+        expect(extra && Number(extra[1]) >= 0.04).toBe(true);
         expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
         expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);

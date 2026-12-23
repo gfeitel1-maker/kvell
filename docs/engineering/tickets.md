@@ -1014,6 +1014,57 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T25. Loose ends of Erase this person (T24)
+
+- **Issue:** three loose ends left by T24 (#322). (1) On Salesforce, taking a program's day off found its covers,
+  locked them and read whether their teachers were erased without locking the teachers, so an erasure running at that
+  moment could commit between. (2) HIST-35's refusal always ended "End its repeat instead.", advice that means nothing
+  for a program day that does not repeat. (3) The shared side column kept the shadow over its top edge when it had been
+  scrolled to the very bottom and its content then shrank so that it no longer scrolled.
+- **Decision:** (1) `KvellDoor.coversTakenOff` first reads, without a lock, the teachers (and stand-ins) of the covers
+  that would be taken off (only those: the day runs there before, not after, and no other placed day runs), locks them
+  with `erasedLocked(..., 'Nothing was saved.')` and only then runs the locking covers query, so teachers are locked
+  before covers as `KvellErase` locks them (the teacher's row first, other rows at its writes). That order does not rule out
+  a deadlock: the teachers found here are locked after whatever earlier steps of the same change locked, so two changes
+  can still wait on each other; Salesforce ends that and Kvell answers "Someone is changing that teacher right now.",
+  nothing saved. A cover the
+  locking query finds that names a teacher not among those locked is refused with Kvell's "Someone is changing that
+  teacher right now" words, nothing saved. `standInsWith` decides from the same answer (the rest of a stand-in's day
+  names the same two people as a cover taken off). When no cover is taken off the call returns after the unlocked read,
+  so it costs the queries it did before (the day's others and one read of covers, then the stand-ins' none); when covers are
+  taken off it costs about 2 more (the teachers, and the unlocked read), none in a loop. Per placed-day step: 3 queries
+  with nothing to take off (the day locked, its other days, the unlocked covers), 6 with covers (and 1 more to name the
+  program in a refusal). The screens send one placed-day change per save or removal (`kvellSchoolYear`), so a call is
+  about 6 of the 100; the door itself accepts any number of such steps in one change, and about 15 steps that each take
+  covers off would reach the limit. (2) "End its repeat instead." is said only when the placed day taken off, as it was before the
+  change, repeats (a last date after its first; one before it runs once); otherwise the refusal is "Story Hour has past covers by a person
+  whose details were erased, so those days can't be taken off. Nothing was saved." (HIST-35), in `memoryDoor.js`, the
+  Rust keeper (`erase.rs`, `cascade.rs`; `kvellDoor.wasm` rebuilt) and `KvellDoor.cls` alike, for the cover the door
+  finds, the rest of a stand-in's day and the cover named in the same change. (3) Reproduced in Chrome 156 with a
+  throwaway page: scrolled to the bottom, the column's scroll animation is "finished" and keeps its last frame (the top
+  shadow) when the content then shrinks; scrolled anywhere else it clears. The shared style's animation now ends
+  0.05 px past the last scroll position (`animation-range`), so the bottom is still inside it. Tried in Chrome at 2x: 0.03 px and less
+  is rounded away and the shadow stays, 0.04 px works, 0.05 px keeps a margin; a column overflowing by under about 5 px
+  then shows both shadows at its bottom. Checked in the browser on
+  the shared stylesheet: before, the animation stayed finished after the shrink; after, it is cleared.
+- **Checked:** `scripts/memoryDoor.test.js`, `scripts/doorSaved.test.js`, `salesforce/doorCases.test.js`,
+  `scripts/protocol.test.js` (1,490 tests) and `scripts/styles.test.js` (87); three new shared cases (189 in all, one
+  more `caseNN` method each; the third reaches the erased person only as the one a cover stands in for, since the rest of
+  a stand-in's day names the same two people as the cover taken off, so that path can't be reached by itself) answered alike by `memoryDoor` and the Rust keeper (`cargo test` of `kvell-door`, pending
+  list still 0); `cargo fmt --check`, `clippy -D warnings`; the twin run with `--wasm`, seeds 1,2,3, 150 runs (450 runs,
+  21,526 calls, no difference) and a short `eraseFuzz` run (160 runs, no fault); lint and the type check.
+  The first Salesforce dry run (5bd4a9ff, job 0Afaj00000w7RRtCAM) deployed 394 of 394 components and passed 493 of 494
+  tests; the one failure was the set-up of a fourth case, a program day whose repeat ends on its own first date, which
+  Salesforce refuses to save (`Repeat_After_Date`), so that case was taken out.
+- **Not checked:** the query counts are arithmetic. A race with a real concurrent erasure is untested (Apex runs one transaction at a time; `teachersBusyInTest`
+  stands in for it); the "teacher not locked, so busy" branch of `coverOfErased` can't be reached by an Apex test (it needs a
+  cover to appear between the two reads) and has no hook. The shadow was reproduced and the fix tried in Chrome only at 2x (not 1x, Safari or Firefox), against a
+  throwaway page and the shared stylesheet, not the real screens; the guard test reads the stylesheet's text, it
+  doesn't scroll. The full Jest suite, the screen check, the Rust engine comparison and `build:all` are left to GitHub.
+- **Files:** `core/door/memoryDoor.js`, `core/engine/door/src/{erase,cascade}.rs`, `core/door/kvellDoor.wasm`,
+  `salesforce/…/classes/{KvellDoor,KvellDoorCasesTest,KvellEraseTest}.cls`, `KvellDoorCases.json`,
+  `docs/protocol/history.md` (HIST-35), `core/screens/lwc/kvellStyles/kvellStyles.css`, `scripts/styles.test.js`.
+
 ### T24. Erase this person (D282, D291)
 
 - **Issue:** a center must be able to take a person's details out of Kvell (a teacher who left and asks, or a legal
