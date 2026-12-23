@@ -94,7 +94,7 @@ Covers: V6.1.3, V6.3.3, V6.3.6, V6.4.3, V6.6.1, V7.1.3, V7.5.1, V7.6.1, API2-P5,
 
 Covers: V6.1.1, V6.2.1, V6.2.5, V6.2.10, V6.4.2, API2-P9 (6)
 
-- [agent-read] `sf project retrieve start --target-org <alias> --metadata Settings:Security --output-dir <scratch>/security`,
+- [agent-read] From a project folder outside the repository (the repository's own project file stops a retrieve run in it; `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <scratch>/project` makes one, which has none of its stop folder): `sf project retrieve start --target-org <alias> --metadata Settings:Security --output-dir <scratch>/security`,
   then read `passwordPolicies` in the retrieved `Security.settings-meta.xml`.
 - [person] Or Setup, Password Policies. Should be: minimum length at least 8 (12 or more if the
   center accepts it); complexity "No restriction"; "User passwords expire in" Never expires;
@@ -126,7 +126,7 @@ Covers: API3-P6 (1)
   `sf data query --target-org <alias> --query "SELECT Parent.Name, SobjectType, PermissionsRead, PermissionsCreate, PermissionsEdit, PermissionsDelete FROM ObjectPermissions WHERE ParentId IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = '<GuestUserId>')"`.
   Should be: the site's own profile and Kvell_Time_Off_Form only; read and create on
   `Kvell_Request__c`, read on `Kvell_Center__c`, nothing else, no edit or delete (ACCESS-28).
-- [agent-read] `sf project retrieve start --target-org <alias> --metadata CustomSite:Kvell_Time_Off --output-dir <scratch>/site`.
+- [agent-read] In the same project folder outside the repository: `sf project retrieve start --target-org <alias> --metadata CustomSite:Kvell_Time_Off --output-dir <scratch>/site`.
   Should be: `clickjackProtectionLevel` SameOriginOnly, `contentSniffingProtection` true, the
   standard pages, lookups and search false, as in `salesforce/skills/deploy-to-org/time-off-site`.
 - [person] Setup, Sites, Kvell Time Off, Public Access Settings: the guest profile has no object

@@ -15,7 +15,7 @@ describe.each([[[]], [['--whole']]])('the lookup variant %j', (flags) => {
     let out;
     beforeAll(() => {
         out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-variant-')), 'variant');
-        execFileSync(process.execPath, [script, out, ...flags], { stdio: 'pipe' });
+        execFileSync(process.execPath, [script, out, ...flags, '--this-node-anyway'], { stdio: 'pipe' });
     });
     afterAll(() => fs.rmSync(path.dirname(out), { recursive: true, force: true }));
 

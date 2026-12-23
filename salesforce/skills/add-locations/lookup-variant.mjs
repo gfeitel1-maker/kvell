@@ -12,16 +12,23 @@
 /* global process, console */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { NOT_HERE, copyFolder } from '../deploy-to-org/deploy-copy.mjs';
+import { NOT_HERE, copyFolder, wrongNode } from '../deploy-to-org/deploy-copy.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
-const [given, flag] = process.argv.slice(2);
+const flags = process.argv.slice(2);
+const anyNode = flags.includes('--this-node-anyway');
+const [given, flag] = flags.filter((f) => f !== '--this-node-anyway');
 const out = given && path.resolve(given);
 if (!out || existsSync(out) || out.startsWith(`${repo}${path.sep}`) || (flag && flag !== '--whole')) {
     console.error('Name a folder that isn\'t there yet, outside the repository. Nothing was written.');
     process.exit(1);
 }
 const whole = flag === '--whole';
+// The whole variant erases screens' types into a copy, with the Node that runs this: it must be .nvmrc's (deploy-copy.mjs says how to run it).
+if (whole && !anyNode && wrongNode()) {
+    console.error(wrongNode().replace(/salesforce\/skills\/deploy-to-org\/deploy-copy\.mjs <the same words>/, 'salesforce/skills/add-locations/lookup-variant.mjs <the same words>').replace('Nothing was sent.', 'Nothing was written.'));
+    process.exit(1);
+}
 const source = path.join(repo, 'salesforce/force-app/main/default');
 const target = path.join(out, 'salesforce/force-app/main/default');
 mkdirSync(target, { recursive: true });

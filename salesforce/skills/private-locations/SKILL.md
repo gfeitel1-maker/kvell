@@ -25,6 +25,8 @@ the Kvell already there would open on its first setup.
    Kvell service, **Edit** beside its address, untick **Active**, **Save**.
 2. **The sharing alone.** In one command, first with `--dry-run`, then without:
 
+   (For a center's own org, use its alias in place of `kvell` and add `--other-org`: `deploy-copy.mjs` refuses any alias but `kvell` without it.)
+
    ```sh
    node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --wait 20 \
      --source-dir salesforce/force-app/main/default/objects/Kvell_Center__c \

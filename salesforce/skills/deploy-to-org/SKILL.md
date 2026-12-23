@@ -25,6 +25,8 @@ known) and the CLI sends files from disk, so **every deploy or dry run from the 
 (whether the CLI would take those commands in the repository, with its project file, was never tried). Never run
 `sf project deploy report`, `resume`, `cancel` or `quick` in the repository itself.
 
+**If a deploy ends in an error with no result ("fetch failed", a dropped connection), it may still have been sent:** `deploy-copy.mjs` says so on stderr. Look at the org's deploy list (Setup, Deployment Status) before running it again, and read a job id you find there with `deploy-copy.mjs report`.
+
 **Its rules:** `--target-org kvell` (also `-o kvell`, `--target-org=kvell`), named once; any other alias (a center's own org,
 [build-to-order](../../../skills/deliver/build-to-order/SKILL.md)) is refused unless the command says `--other-org` in words. A path
 option that points into the repository where the copy isn't used (an absolute `--source-dir` there; `--metadata-dir`, `--manifest`,
@@ -32,7 +34,7 @@ option that points into the repository where the copy isn't used (an absolute `-
 (`--source-dir core/screens`), and keep any other folder outside it (a `--results-dir` is made absolute from where you ran the command, so
 it is not lost with the copy). It stops, saying so, when the Node that runs it has another major version than `.nvmrc`'s (the copy's
 types are erased by that Node; this Mac's own is newer): run it as `npx -y node@<the version in .nvmrc> salesforce/skills/deploy-to-org/deploy-copy.mjs ...`
-(`--this-node-anyway` goes on with this Node). Its own lines are on stderr, so `--json` output can be read. If `sf` isn't installed
+(`--this-node-anyway` goes on with this Node). That check, and the copy, are only for what erases types: a `deploy` without `--metadata-dir`, `make`, and `add-locations/lookup-variant.mjs --whole`; `report`, `resume`, `cancel`, `quick` and a `--metadata-dir` deploy need neither. Options are written apart from their value (`-o kvell`, not `-okvell`), and a path is compared as it really is (links and `..` resolved). Its own lines are on stderr, so `--json` output can be read. If `sf` isn't installed
 it says so.
 
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own

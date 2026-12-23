@@ -1148,6 +1148,16 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   8. The stale words in the skills after D294 ("Convert them all"), "see below" in `deploy-to-org`, `change-kvell` step 4 (how a
      change retrieved as `.js` goes back into the `.ts`), these numbers, the header of `salesforce/connect/hooks.mjs`, and a test that
      a `.js` beside a `.ts` is refused there.
+- **Second review, a small last round:** (1) the tests of `deploy-copy.mjs` could not be sure of never reaching a real `sf`; during the
+  first round one run did, without the stand-in on the PATH: a check-only deploy reached the org and was cancelled by the coordinator.
+  Now one helper gives every run a PATH of the stand-in's folder (or no `sf` at all, for refusals) plus `/usr/bin:/bin`, and checks
+  that `sf` resolves to the stand-in. (2) A deploy that ends in an error prints that it may have been sent and to look at the org's
+  deploy list. (3) The Node check and the copy are only for what erases types (a `deploy` without `--metadata-dir`, `make`,
+  `lookup-variant.mjs --whole`). (4) Paths are compared with links and `..` resolved; `-okvell`-style options are refused. (5) A second
+  Ctrl-C ends `sf`; SIGHUP is handled. (6) The scanner guard also catches `path.extname`, `slice(-3)`, `split('.').pop()` and a bare
+  `/\.js/`, its short list is a JSON file with no empty entries, and `skills.test.js`'s `--no-sandbox` scan and `eslint.config.js` read
+  `.ts` (and `force-app`'s) too. (7) The skills name `--other-org` for a center's own alias and say where `retrieve` is run.
+
   Left to T31: helper `.ts` files inside a screen's folder, imports without an extension, tools that import a screen by its `.js` name.
 - **Files:** `core/screens/lwc/kvellMonth/kvellMonth.ts` (and its test), `core/build/screens.mjs`, `salesforce/connect/hooks.mjs`,
   `salesforce/skills/deploy-to-org/deploy-copy.mjs` and its test, `salesforce/skills/add-locations/lookup-variant.mjs`,
