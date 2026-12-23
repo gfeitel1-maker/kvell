@@ -81,7 +81,7 @@ describe('SHOW-1 one visual system', () => {
     test('no component sets a colour in its code or markup either', () => {
         const files = fs
             .readdirSync(lwc)
-            .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+            .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|ts|html)$/.test(f)).map((f) => path.join(lwc, dir, f)));
         const named = NAMED_VALUE;
         for (const file of files) {
             const source = fs.readFileSync(file, 'utf8');
@@ -224,7 +224,7 @@ const htmlFiles = fs
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => path.join(lwc, dir, f)));
 const sourceFiles = fs
     .readdirSync(lwc)
-    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|ts|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
 
 describe('SHOW-80 one pattern for one job, from the shared file', () => {
     const shared = fs.readFileSync(SHARED, 'utf8');
@@ -437,7 +437,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         for (const dir of fs.readdirSync(lwc)) {
             const files = fs.readdirSync(path.join(lwc, dir));
             const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
-            const js = files.filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const js = files.filter((f) => /\.[jt]s$/.test(f)).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
             for (const tag of html.match(/<[^>]*role="tab"[^>]*>/g) ?? []) {
                 const literal = /class="([^"]*)"/.exec(tag)?.[1];
                 // A class from code: the tab's className in the same component is kv-tab.
@@ -632,7 +632,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             // A class from code may be built in a module beside the component (kvellLeave's leaveRequests)
             // or in a shared module it imports (kvellGrid, kvellRoundUp).
             const dir = path.dirname(file);
-            const own = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+            const own = fs.readdirSync(dir).filter((f) => /\.[jt]s$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
             const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
             const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
                 // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
@@ -672,7 +672,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             const tag = `<c-${dir.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
             const holders = [...templates.keys()].filter((d) => d !== dir && templateOf(d).includes(tag));
             const into = holders.flatMap(testsOf).map((f) => fs.readFileSync(f, 'utf8')).filter((text) => text.includes('withCard('));
-            const code = [...[...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
+            const code = [...[...files.filter((f) => /\.[jt]s$/.test(f)).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
                 .map((f) => fs.readFileSync(f, 'utf8')), ...into].join('\n');
             const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
             for (const name of new Set(used)) {
@@ -1126,7 +1126,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
     const rulesOf = (file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .map((m) => [path.basename(file), m[1].replace(/@import[^;]*;/g, '').trim().replace(/\s+/g, ' '), m[2]]);
     const definedOnce = (name) => shared.split(new RegExp(`\\.${name} \\{`)).length - 1;
-    const sourcesOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|js|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(lwc, dir, f), 'utf8')]);
+    const sourcesOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|js|ts|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(lwc, dir, f), 'utf8')]);
 
     test('SHOW-781 staffing dots, today among a month\'s numbers, a popover under its field and a message\'s text are each defined once, in the shared file, and no screen draws them again', () => {
         for (const name of ['kv-dots', 'kv-dot', 'kv-dot_there', 'kv-message-text', 'kv-popover_below']) expect([name, definedOnce(name)]).toEqual([name, 1]);

@@ -26,3 +26,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | [update-every-part](update-every-part/SKILL.md) | Carry a change to every part, and prove each still builds and passes |
 | [type-a-screen](type-a-screen/SKILL.md) | Give a screen TypeScript types, as comments the checker reads, changing nothing it does |
 | [type-connecting-code](type-connecting-code/SKILL.md) | Write or move the code that connects the parts in TypeScript, with only its types erased by the build |
+| [write-a-screen-in-typescript](write-a-screen-in-typescript/SKILL.md) | Write a screen as a `.ts` that is its only source, and prove every part, Salesforce included, gets the same code |

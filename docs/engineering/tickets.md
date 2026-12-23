@@ -1014,6 +1014,99 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T30. One screen in real TypeScript, as a trial (D294, step 2)
+
+- **Issue:** Greg decided (D294) on one set of code in TypeScript, the connecting code first (T27, T28), then ONE
+  screen as a trial, then he decides about the rest. This is the trial: what it takes, what it gives, what it costs.
+- **The screen: `kvellMonth`** (Coverage's month to choose a day from, D194). Why this one: it is a real visual component
+  (a template, three `@api` fields, one `@api` method that reaches `this.template`, two events, `pick` and `close`), it
+  is used on every part (Coverage's date in `kvellApp`, which every part shows), it has a test file, and it is 42 lines
+  with no imports of its own beyond `lwc`: the smallest screen with all of that. Smaller ones either have no event
+  (`kvellLogo`, 14 lines) or no test (`kvellOverview`, 30 lines).
+- **Decision (a recommendation, for Greg to take or leave):** its `.ts` is the only source (`git mv`, no `.js` beside
+  it); every part gets it through the one build step that erases types (T27). Salesforce is the exception and gets a
+  copy: `salesforce/skills/deploy-to-org/deploy-copy.mjs deploy ...` makes a fresh copy of the folders
+  `sfdx-project.json` lists in a new folder outside the repository, writes each screen's `.ts` as its erased `.js`,
+  runs `sf project deploy start` with the given options inside it, and removes it. It is never kept, so it can't be stale.
+  Chosen over the alternatives: a committed generated `.js` (two sources, goes stale: refused), a build that writes
+  `.js` beside the `.ts` in the repository (the same, and `sf` run in the repository would send a mixture), and
+  Salesforce's own TypeScript support (refused `this.template` and `this.dispatchEvent`, 2026-12-14).
+- **What the one screen needed (counts from the change):** 1 file moved (`kvellMonth.js` to `.ts`: 14 lines out, 11 in
+  for the 39-line file, 8 lines of JSDoc type comments gone); in the shared pieces, `core/build/screens.mjs`
+  (finds `<name>.ts` as well as `.js`, and fails if both exist), `salesforce/connect/hooks.mjs` (the same, for the
+  connector's Node), `eslint.config.js` (one pattern: `.ts` screens get the decorator parser), `tsconfig.json` (the
+  screen's `paths` and `include` lines name the `.ts`), `scripts/types.test.js` (the `c/` mapping test takes either
+  extension). Jest needed nothing (its transform for `.ts` was in T27); Windows, Cloudflare, the trial site and the
+  preview needed nothing beyond `screens.mjs`. For Salesforce: `deploy-copy.mjs` (new, 128 lines) and its test (9
+  tests), `lookup-variant.mjs` (its `--whole` variant takes each folder through the same copy), `same-code.mjs`
+  (new `--copy` mode), the `deploy-to-org`, `deploy-main` and `add-locations` skills, `handoff.md`, `CLAUDE.md`, the new
+  skill `skills/change/write-a-screen-in-typescript`, `ci.yml` and `.mac-checks`. And **tests that list a screen's
+  files by `.js` quietly left the screen out** (in `consistency`, `styles`, `oneSavedLine` and `partWords`: 12 places): they
+  now take `.ts` too, with a guard (`scripts/typescript.test.js`) that fails one that doesn't. That was the most
+  surprising cost: nothing failed, the screen was just no longer checked.
+- **What the other 97 would need (counts from the code):** 98 screen files hold code (90 component folders, 23 of
+  them classes of `LightningElement`, 48 files with `@api`); 97 are still JavaScript, all marked `// @ts-check` (52,410
+  lines). Their types today are 7,957 JSDoc tags (3,290 `@type`, 2,914 `@param`, 997 `@returns`, 504 `@typedef`,
+  225 `@import`, 27 `@template`) on about 7,670 lines, and 1,698 casts written `/** @type {X} */ (value)`. Each would be
+  rewritten by hand or by a script into TypeScript syntax, then checked to be the same code (the `--built` and
+  `--copy` comparisons). Also not exercised by this trial: 51 relative imports between files of one screen folder are
+  written without an extension (`from './screens'`); Rollup's LWC resolver and Salesforce read those as `.js`, so each
+  helper module that became `.ts` would need either an extension in the import or a resolver change. `kvellMonth` has none,
+  so this is unknown, not tested. Class fields set later (not `@api`) would need `declare`.
+- **What real `.ts` gives over today's JSDoc types:** the same checker, `tsc` strict, already checks every one of the 97
+  (it reads the JSDoc), so no mistake class is newly found; this trial found none. What `.ts` gives is syntax: types
+  written where they apply, not in comment blocks above, and no `/** @type {X} */ (...)` double brackets for casts
+  (`as X` or `!`); `declare`, `satisfies`, generics and overloads are easier to write. A file is checked because it is
+  `.ts`, not because it carries a marker comment (today `scripts/types.test.js` already fails a `.js` marked and not
+  checked, or the reverse). It is readability for the people who write the screens, not safety or speed.
+- **What it costs every day:**
+  - **Every Salesforce deploy and dry run goes through one wrapper command** instead of `sf project deploy start`
+    alone (about 0.15 seconds to make the copy). Run in the repository by mistake, `sf` meets a `.ts` screen with no
+    `.js`, which Salesforce refused in 2026-12-14's dry run for exactly this screen's kind of code; it was not tried
+    again here (no `sf`), and the dry run below includes the check.
+  - The Salesforce editor tools (VS Code's "Deploy this source file", the CLI's one-file deploys of `core/screens`)
+    do not work on a `.ts` screen. Retrieving the screen from an org writes a `kvellMonth.js` beside the `.ts`, and the
+    next build then stops, in words, until it is deleted.
+  - **Error line numbers are kept:** types are blanked out, not removed, so a line and column in Jest, in the browser
+    and in what Salesforce is sent are the line and column of the `.ts` (the built files carry no source maps either way).
+  - Nothing lost in behaviour: the preview, Windows, Cloudflare, trial site and Jest bundles are the same code as
+    before by the comparison (`same-code.mjs --built`), and the real preview was driven (open the month, `focusDay`,
+    arrow key, Escape, pick a day).
+  - One more place to remember: a tool that lists a screen's files by `.js` (seen here: tests in four files) silently skips
+    a `.ts` until it is told; the guard catches the tests, not a future script.
+  - Nothing is installed or added: no dependency, no new Node floor beyond T27's (22.13 to build; `.ts` run by Node
+    itself needs 22.18).
+- **Verdict, frankly:** the trial works and is safe to keep, but I would not convert the other 97 screens. They
+  are already type-checked as strictly as TypeScript files would be, so the gain is how the code reads; the price is
+  an extra step on every Salesforce deploy for ever, about 8,000 hand edits, the unknown of the 51 extensionless
+  imports, and a standing risk that a tool skips `.ts` screens. The connecting code (T27, T28) has none of those
+  costs, because Salesforce never receives it. **Recommendation:** stop at the connecting code; leave `kvellMonth` as
+  the proof it can be done (it costs nothing to keep), or move it back to JavaScript with its JSDoc (one `git mv`
+  and the revert of the shared pieces above, about half an hour) if Greg would rather have one way of writing screens.
+  If Greg wants real TypeScript screens anyway: do the smallest screens first, then the helper modules
+  (the 51 imports), then the large ones.
+- **Checked:** off Salesforce: `npm run -s types`; `npm run lint`; Jest on the screen (4 tests, 3 new for the
+  `@api` fields' defaults, the `this.template` method and the events) and on the scripts that scan screens; 9 Node tests of
+  the copy; `same-code.mjs --copy afa32d13` (847 files the same bytes, 1 the same code written from a `.ts`, "The copy
+  is the same as the deploy folders on the base."); `same-code.mjs --built` on the preview, Windows, Cloudflare and trial
+  builds against builds of the branch's parent (all "Same code."); the real preview.
+- **Not checked:** the Salesforce dry run (not run here; `sf` is for the coordinating session). The screen check
+  (pixel comparison, GitHub's Linux machine): the bundle is the same code, so no change is expected. The full Jest suite
+  (GitHub runs it). The 51 extensionless imports.
+- **For the Salesforce dry run** (from the folder holding this branch's head, a clean checkout; run no other `sf` deploy
+  at the same time): `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`.
+  It should print `Sending a fresh copy of the deploy folders (1 screen(s) from TypeScript: core/screens/lwc/kvellMonth/kvellMonth.js) from <a folder under the system temp folder>`
+  and then the CLI's job id; the folder is gone when it ends. Read it with `sf project deploy report --job-id <id> --target-org kvell`
+  at most every 5 minutes: it should end `Succeeded` with the same component and test counts as the same dry run of the
+  branch's parent (the one screen's bundle is unchanged in what it holds). Optionally, to prove the repository's own folder cannot be
+  sent by mistake: `sf project deploy start --target-org kvell --dry-run --source-dir core/screens/lwc/kvellMonth` from the repository
+  should be refused by Salesforce (a `.ts` bundle with no `.js`), not succeed; if it succeeds, say so, because then the
+  loud failure rests on the copy command alone.
+- **Files:** `core/screens/lwc/kvellMonth/kvellMonth.ts` (and its test), `core/build/screens.mjs`, `salesforce/connect/hooks.mjs`,
+  `salesforce/skills/deploy-to-org/deploy-copy.mjs` and its test, `salesforce/skills/add-locations/lookup-variant.mjs`,
+  `skills/change/type-a-screen/same-code.mjs`, `skills/change/write-a-screen-in-typescript/`, `eslint.config.js`, `tsconfig.json`,
+  `scripts/{types,typescript,consistency,styles,oneSavedLine,partWords}.test.js`, the skills and docs named above, `ci.yml`, `.mac-checks`.
+
 ### T28. The connecting code in TypeScript, part 2: `windows/` and `salesforce/connect/` (D294)
 
 - **Issue:** T27 (#327) set the build step and moved `core/door` and `cloudflare`. This moves the rest of the production code outside the screens that was untyped: `windows/{server,store,apex,app,part}`, and `salesforce/connect/{cli,mcp,rules,salesforce,session,tools}`.

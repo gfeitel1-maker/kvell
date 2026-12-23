@@ -105,7 +105,7 @@ function main(args) {
         const org = rest.indexOf('--target-org');
         if (org < 0 || !rest[org + 1] || rest[org + 1].startsWith('-')) fail('Name the org: deploy --target-org kvell ... Nothing was sent.');
         const out = path.join(mkdtempSync(path.join(realpathSync(tmpdir()), 'kvell-deploy-')), 'copy');
-        let status = 1;
+        let status;
         try {
             const made = makeCopy(repoOf, out);
             console.log(`Sending a fresh copy of the deploy folders (${made.length} screen(s) from TypeScript: ${made.map(([, to]) => to).join(', ')}) from ${out}`);

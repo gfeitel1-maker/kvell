@@ -39,7 +39,8 @@ core/screens core/door/cases sfdx-project.json .forceignore`. Deploy when that l
 the last deployed commit isn't known; otherwise say "Salesforce unchanged since <commit>". From a clean
 checkout of main's head:
 
-1. **Deploy as one async job:** `sf project deploy start --target-org kvell --test-level RunLocalTests --async`.
+1. **Deploy as one async job:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`
+   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself).
    Note the job id it prints.
 2. **Read it no more than once every 5 minutes:** `sf project deploy report --job-id <id> --target-org kvell`.
    Reading it nonstop once used up the org's daily API limit. Done means `Status: Succeeded`, with the

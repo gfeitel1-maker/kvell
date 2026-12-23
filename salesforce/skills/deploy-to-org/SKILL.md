@@ -10,12 +10,23 @@ First read [the rules for every skill](../../../skills/README.md#rules-for-every
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
 alias `kvell`. Always name the org; the CLI's default org may belong to another project.
 
+**A screen written in TypeScript (`kvellMonth`, T30) is never deployed from the repository's own folders.**
+Salesforce refuses `.ts` screens and the CLI sends files from disk, so every deploy or dry run of the whole
+project goes through `deploy-copy.mjs deploy` (steps 2 and 3, and `deploy-main`): it makes a new copy of the
+folders `sfdx-project.json` lists with each such screen's `.ts` written as its `.js`, sends that, and removes it.
+Nothing is kept, so nothing is stale, and it stops sending anything if a `.ts` could be left out or doubled.
+`node salesforce/skills/deploy-to-org/deploy-copy.mjs make <new folder>` only makes the copy, to look at.
+Deploys of one folder that holds no screens (`--source-dir salesforce/force-app/...`, `--metadata-dir`) don't read
+the screens and are unchanged.
+
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
 2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
-   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --async`, once per
+   `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
+   from the repository's folder (it runs `sf project deploy start` with those options, in a fresh copy of the
+   deploy folders in which a screen written in TypeScript is its erased `.js`; see below), once per
    commit tried. It changes nothing, and prints a job id. Read it with
    `sf project deploy report --job-id <id> --target-org kvell` **no more than once every 5 minutes**:
    reading it nonstop once used up the org's daily API limit. Fix every component failure it lists,
@@ -23,7 +34,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    request's latest commit and write the result on the pull request: the commit, the job id, the
    components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
-3. **Deploy.** The same command without `--dry-run`, read the same way, at most every 5 minutes. Then run the Apex tests on their own:
+3. **Deploy.** The same command without `--dry-run` (still `deploy-copy.mjs deploy`), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
    read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
    minutes, as the deploy. A deploy once

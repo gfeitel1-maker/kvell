@@ -53,3 +53,38 @@ describe('SHOW-290 the month Coverage\'s date opens', () => {
         expect([picked.mock.calls[0][0].detail, closed.mock.calls.length]).toEqual([{ value: '2026-12-09' }, 1]);
     });
 });
+
+// T30: this screen is written in TypeScript (kvellMonth.ts), its types erased by the build step. What erasing
+// must leave alone: the `@api` fields and their defaults, the `@api` method, and `this.template` in a method.
+describe('T30 the screen written in TypeScript behaves as the one written in JavaScript', () => {
+    test('the three @api fields keep their defaults, take what is set, and can be set again', async () => {
+        const el = render({});
+        await flush();
+        expect([el.label, el.today, el.value]).toEqual(['Choose a day', '', '']);
+        expect($(el, '[role="dialog"]').getAttribute('aria-label')).toBe('Choose a day');
+        el.label = 'Pick the day off';
+        el.value = '2026-12-09';
+        await flush();
+        expect([$(el, '[role="dialog"]').getAttribute('aria-label'), days(el).value]).toEqual(['Pick the day off', '2026-12-09']);
+    });
+
+    test('focusDay (an @api method that reaches the template through this.template) puts focus on the day shown', async () => {
+        const el = render({ today: '2026-12-07', value: '2026-12-09' });
+        await flush();
+        el.focusDay();
+        await flush();
+        expect(days(el).shadowRoot.activeElement.dataset.value).toBe('2026-12-09');
+    });
+
+    test('a key that is not Escape is not said, and the month\'s pick is passed on once', async () => {
+        const el = render({ today: '2026-12-07', value: '2026-12-09' });
+        await flush();
+        const closed = jest.fn();
+        const picked = jest.fn();
+        el.addEventListener('close', closed);
+        el.addEventListener('pick', picked);
+        $(el, '[role="dialog"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        $d(el, '[data-value="2026-12-10"]').click();
+        expect([closed.mock.calls.length, picked.mock.calls.map((c) => c[0].detail)]).toEqual([0, [{ value: '2026-12-10' }]]);
+    });
+});

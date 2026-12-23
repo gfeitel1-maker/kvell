@@ -9,7 +9,7 @@ listed in [MENU.md](../MENU.md).
 | Section | The job | Skills |
 |---|---|---|
 | [use](use/README.md) | Running the day in Kvell, for an admin | `operate-kvell` |
-| [change](change/README.md) | Making Kvell do something different, in every part | `change-kvell`, `add-protocol-statement`, `update-every-part`, `type-a-screen`, `type-connecting-code` |
+| [change](change/README.md) | Making Kvell do something different, in every part | `change-kvell`, `add-protocol-statement`, `update-every-part`, `type-a-screen`, `type-connecting-code`, `write-a-screen-in-typescript` |
 | [design](design/README.md) | How Kvell looks and reads | `visual-design`, `styling-conventions` |
 | [move](move/README.md) | Backups, and moving from one place to another | `move-kvell` |
 | [test](test/README.md) | Trying Kvell the way a center would, and the screen check | `morning-test`, `screen-check` |

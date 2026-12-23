@@ -83,3 +83,21 @@ test('a Node that cannot run Kvell from its source is told so in a sentence, and
     expect(fs.readFileSync(path.join(root, 'core/build/needNode.cjs'), 'utf8')).toMatch(/Kvell needs Node 22\.18 or newer/);
     expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).engines.node).toBe('>=22.15.0');
 });
+
+// T30: a screen can be a .ts, so a test that lists a screen's files by ending must name .ts as well as .js,
+// or the screen is quietly left out of what the test holds every screen to.
+test('every test that lists the screens\' files by .js also lists .ts', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname);
+    const bad = [];
+    for (const name of fs.readdirSync(dir).filter((f) => /\.test\.js$/.test(f) && f !== 'typescript.test.js')) {
+        const lines = fs.readFileSync(path.join(dir, name), 'utf8').split('\n');
+        lines.forEach((line, i) => {
+            if (!/readdirSync/.test(line) || !/\blwc\b|\bLWC\b/.test(line + (lines[i - 1] ?? ''))) return;
+            const window = lines.slice(i, i + 4).join(' ');
+            if (/\.js\b|\(js\|/.test(window) && !/\[jt\]s|\(js\|ts\||\|ts\|/.test(window)) bad.push(`${name}:${i + 1}`);
+        });
+    }
+    expect(bad).toEqual([]);
+});

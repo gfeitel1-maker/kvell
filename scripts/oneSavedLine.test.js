@@ -168,7 +168,7 @@ function screenFiles() {
     for (const dir of fs.readdirSync(LWC)) {
         const full = path.join(LWC, dir);
         if (dir === 'kvellChangeWords' || !fs.statSync(full).isDirectory()) continue;
-        for (const f of fs.readdirSync(full)) if (f.endsWith('.js') || f.endsWith('.html')) out.push(`${dir}/${f}`);
+        for (const f of fs.readdirSync(full)) if (/\.[jt]s$/.test(f) || f.endsWith('.html')) out.push(`${dir}/${f}`);
     }
     return out;
 }

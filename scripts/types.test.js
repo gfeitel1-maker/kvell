@@ -15,13 +15,14 @@ const config = JSON.parse(read('tsconfig.json'));
 test('the checker finds every screen module by the name the screens import it by (c/…)', () => {
     const modules = fs
         .readdirSync(path.join(root, lwc))
-        .filter((n) => fs.existsSync(path.join(root, lwc, n, `${n}.js`)))
+        .map((n) => [n, ['js', 'ts'].find((ext) => fs.existsSync(path.join(root, lwc, n, `${n}.${ext}`)))])
+        .filter(([, ext]) => ext)
         .sort();
     const paths = config.compilerOptions.paths;
     const named = Object.keys(paths).filter((k) => k.startsWith('c/'));
     // c/kvellPart, the words true of one part alone (SHOW-800), is Salesforce's own component; the checker reads that one.
-    expect(named.sort()).toEqual([...modules, 'kvellPart'].sort().map((n) => `c/${n}`));
-    for (const n of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}.js`]]);
+    expect(named.sort()).toEqual([...modules.map(([n]) => n), 'kvellPart'].sort().map((n) => `c/${n}`));
+    for (const [n, ext] of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}.${ext}`]]);
     expect(paths['c/kvellPart']).toEqual(['./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js']);
     expect(paths['kvell/types']).toEqual(['./core/types/kvell.d.ts']);
 });

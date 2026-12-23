@@ -13,7 +13,11 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+/** A file's text; a `.ts` file as the JavaScript it is (types erased, T30), as that is what the scans read. */
+const read = (...p) => {
+    const text = fs.readFileSync(path.join(root, ...p), 'utf8');
+    return p[p.length - 1].endsWith('.ts') ? require('../core/build/eraseTypes.cjs').erase(text) : text;
+};
 const LWC = path.join('core', 'screens', 'lwc');
 /**
  * A part named, or one part's own way of working: everything SHOW-800 lists (Salesforce, Cloudflare, Windows,
@@ -37,7 +41,7 @@ function screenFiles(dir = LWC) {
     return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) return e.name === '__tests__' ? [] : screenFiles(p);
-        return /\.(js|html)$/.test(e.name) ? [p.split(path.sep).join('/')] : [];
+        return /\.(js|ts|html)$/.test(e.name) ? [p.split(path.sep).join('/')] : [];
     });
 }
 
@@ -142,7 +146,7 @@ function textsOf(source) {
 /** What names a part in one screen file: "file:line: text". */
 function partNamed(file) {
     const source = read(file);
-    const texts = file.endsWith('.js')
+    const texts = /\.[jt]s$/.test(file)
         ? textsOf(source)
         : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
     const allowed = NOT_SHOWN[file] ?? [];
@@ -165,12 +169,12 @@ test('MSG-800 no screen but the shared piece names a way to send that isn\'t bui
     const files = screenFiles().filter((f) => f !== SHARED_WAYS);
     const named = files.flatMap((file) => {
         const source = read(file);
-        const texts = file.endsWith('.js') ? textsOf(source) : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
+        const texts = /\.[jt]s$/.test(file) ? textsOf(source) : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
         return texts.filter((t) => WAY_WORDS.test(t.text)).map((t) => `${file}:${t.line}: ${t.text.trim()}`);
     });
     expect(named).toEqual([]);
     // Which ways the part has is read in the shared piece only; every screen asks it (canSendBy, wayLabel, notAvailableLine).
-    expect(files.filter((f) => f.endsWith('.js') && /PART\.channels/.test(read(f)))).toEqual([]);
+    expect(files.filter((f) => /\.[jt]s$/.test(f) && /PART\.channels/.test(read(f)))).toEqual([]);
     expect(read(SHARED_WAYS)).toMatch(/ALL_CHANNELS\.filter\(\(c\) => PART\.channels\.includes\(c\)\)/);
 });
 
