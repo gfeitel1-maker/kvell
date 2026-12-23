@@ -1,4 +1,3 @@
-// @ts-check
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
 import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } from 'c/kvellDateTime';
@@ -7,25 +6,38 @@ import { activeOn } from 'c/kvellRules';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
 import { SETUP_ITEMS, STARTED, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
-/** @import { Records, Center, Id, DateText } from 'kvell/types' */
+import type { Records, Center, Id, DateText } from 'kvell/types';
 
 export { setupUnfinished, allMarked, STARTED } from './setupCards';
-/** @import { Answer } from 'c/kvellSaveTracker' */
-/** @import { CardKey } from './setupCards' */
+import type { Answer } from 'c/kvellSaveTracker';
+import type { CardKey } from './setupCards';
 
-/**
- * Types: written as comments the TypeScript checker reads (`npm run types`).
- * @typedef {{ name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string }} CenterDraft
- * @typedef {{ name: string, children: string, group: string, newName: string, newRatio: string }} RoomDraft
- * @typedef {{ group: string, newName: string, newRatio: string }} GroupDraft a room's age group being chosen
- * @typedef {{ roomId: string, days: number[], start: string, end: string }} PlaceDraft
- * @typedef {{ what: string, label: string, then?: () => void }} Sent a change sent and not answered yet
- * @typedef {{ name: string, childCount: number, displayOrder: number, active: boolean, ageGroupIds?: Id[] }} NewRoom a room to add
- * @typedef {{ name?: string, openTime?: string, closeTime?: string, openWeekdays?: string, timeZone?: string }} CenterErrors
- * @typedef {{ name?: string, children?: string, group?: string }} RoomErrors
- * @typedef {{ name: string, ratio: number, roomId?: Id, room?: NewRoom }} GroupWait an age group saved, for a room to take once the records hold it
- * @typedef {HTMLElement & { read(files: File[]): void }} ImportElement kvellImport, by its @api
- */
+export type CenterDraft = { name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string };
+
+export type RoomDraft = { name: string, children: string, group: string, newName: string, newRatio: string };
+
+/** a room's age group being chosen */
+export type GroupDraft = { group: string, newName: string, newRatio: string };
+
+export type PlaceDraft = { roomId: string, days: number[], start: string, end: string };
+
+/** a change sent and not answered yet */
+export type Sent = { what: string, label: string, then?: () => void };
+
+/** a room to add */
+export type NewRoom = { name: string, childCount: number, displayOrder: number, active: boolean, ageGroupIds?: Id[] };
+
+export type CenterErrors = { name?: string, openTime?: string, closeTime?: string, openWeekdays?: string, timeZone?: string };
+
+export type RoomErrors = { name?: string, children?: string, group?: string };
+
+/** an age group saved, for a room to take once the records hold it */
+export type GroupWait = { name: string, ratio: number, roomId?: Id, room?: NewRoom };
+
+/** kvellImport, by its @api */
+export type ImportElement = HTMLElement & { read(files: File[]): void };
+
+/** Types: written in TypeScript (`npm run types`). */
 
 const NEW_GROUP = '__new';
 const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -43,12 +55,8 @@ function guessedZone() {
     }
 }
 
-/**
- * A time typed into a time field ("HH:MM"), or '' when it isn't one.
- * @param {string} v
- * @returns {string}
- */
-function timeOf(v) {
+/** A time typed into a time field ("HH:MM"), or '' when it isn't one. */
+function timeOf(v: string): string {
     const t = readTime(v);
     return typeof t === 'string' ? t : '';
 }
@@ -70,61 +78,40 @@ function timeOf(v) {
  * `location` { id } (another location, with several); `finished` once setting up is saved as finished.
  */
 export default class KvellFirstSetup extends LightningElement {
-    /** @type {DateText | undefined} */
-    @api today;
-    /** @type {{ id: Id, name: string }[]} */
-    @api locations = [];
-    /** @type {Id | undefined} */
-    @api location;
+    @api today: DateText | undefined;
+    @api locations: { id: Id, name: string }[] = [];
+    @api location: Id | undefined;
 
-    /** @type {Records | undefined} */
-    source;
-    /** @type {'hand' | 'file' | null} */
-    started = null; // how the admin left the box
+    source: Records | undefined;
+    started: 'hand' | 'file' | null = null; // how the admin left the box
     leavingBox = false; // the box fading away over setup
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    fading; // until the box has faded
+    fading: ReturnType<typeof setTimeout> | undefined; // until the box has faded
     boxFocused = false; // focus went into the box as it opened (a dialog, SETUP-170)
-    /** @type {File[] | null} */
-    toRead = null; // files chosen in the box, read once the import shows
+    toRead: File[] | null = null; // files chosen in the box, read once the import shows
     fileName = '';
-    /** @type {CardKey | null | undefined} */
-    openCard; // undefined: not chosen yet, so the first card missing something opens
-    /** @type {CenterDraft | null} */
-    centerDraft = null;
-    /** @type {CenterErrors} */
-    centerErrors = {};
-    /** @type {RoomDraft} */
-    roomDraft = { name: '', children: '', group: '', newName: '', newRatio: '' };
-    /** @type {RoomErrors} */
-    roomErrors = {};
-    /** @type {Record<Id, GroupDraft>} */
-    groupDrafts = {};
-    /** @type {{ name: string, role: string }} */
-    teacherDraft = { name: '', role: 'assistant' };
+    openCard: CardKey | null | undefined; // undefined: not chosen yet, so the first card missing something opens
+    centerDraft: CenterDraft | null = null;
+    centerErrors: CenterErrors = {};
+    roomDraft: RoomDraft = { name: '', children: '', group: '', newName: '', newRatio: '' };
+    roomErrors: RoomErrors = {};
+    groupDrafts: Record<Id, GroupDraft> = {};
+    teacherDraft: { name: string, role: string } = { name: '', role: 'assistant' };
     teacherError = '';
-    /** @type {Record<Id, PlaceDraft>} */
-    placeDrafts = {};
-    /** @type {Record<Id, string>} */
-    placeErrors = {};
-    /** @type {Record<string, Sent>} */
-    sent = {};
-    /** @type {GroupWait | null} */
-    groupWait = null;
+    placeDrafts: Record<Id, PlaceDraft> = {};
+    placeErrors: Record<Id, string> = {};
+    sent: Record<string, Sent> = {};
+    groupWait: GroupWait | null = null;
     status = '';
     failed = false;
     dropping = false;
-    /** @type {string | null} */
-    focusAfter = null;
-    /** @type {Answer | undefined} */
-    _saved;
+    focusAfter: string | null = null;
+    _saved: Answer | undefined;
 
     @api
     get data() {
         return this.source;
     }
-    /** @param {Records | undefined} value */
-    set data(value) {
+    set data(value: Records | undefined) {
         this.source = value;
         if (value?.center?.id && !this.started) this.started = 'hand';
         this.takeGroup();
@@ -135,13 +122,12 @@ export default class KvellFirstSetup extends LightningElement {
     get saved() {
         return this._saved;
     }
-    /** @param {Answer | undefined} value */
-    set saved(value) {
+    set saved(value: Answer | undefined) {
         this._saved = value;
         const sent = value?.token ? this.sent[value.token] : undefined;
         if (!sent || !value) return;
         const rest = { ...this.sent };
-        delete rest[/** @type {string} */ (value.token)];
+        delete rest[(value.token as string)];
         this.sent = rest;
         if (value.ok) {
             this.failed = false;
@@ -159,8 +145,7 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     get center() {
-        /** @type {Center} */
-        const c = this.source?.center ?? {};
+        const c: Center = this.source?.center ?? {};
         return c;
     }
 
@@ -183,18 +168,16 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     chooseFile() {
-        /** @type {HTMLInputElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input[type="file"]'))?.click();
+        ((this.template as ShadowRoot).querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
     }
 
-    /** @param {{ target: HTMLInputElement }} event */
-    filesChosen(event) {
+    filesChosen(event: { target: HTMLInputElement }) {
         const files = [...(event.target.files ?? [])];
         event.target.value = '';
         if (files.length) this.leaveBox('file', files);
     }
 
-    /** @param {DragEvent} event */
-    dragOver(event) {
+    dragOver(event: DragEvent) {
         event.preventDefault();
         this.dropping = true;
     }
@@ -203,8 +186,7 @@ export default class KvellFirstSetup extends LightningElement {
         this.dropping = false;
     }
 
-    /** @param {DragEvent} event */
-    dropped(event) {
+    dropped(event: DragEvent) {
         event.preventDefault();
         this.dropping = false;
         const files = [...(event.dataTransfer?.files ?? [])];
@@ -224,12 +206,8 @@ export default class KvellFirstSetup extends LightningElement {
         this.dispatchEvent(new CustomEvent('openfile'));
     }
 
-    /**
-     * The box fades away with setup already under it (none under reduced motion).
-     * @param {'hand' | 'file'} how
-     * @param {File[] | null} files
-     */
-    leaveBox(how, files) {
+    /** The box fades away with setup already under it (none under reduced motion). */
+    leaveBox(how: 'hand' | 'file', files: File[] | null) {
         this.started = how;
         this.toRead = files;
         this.fileName = files ? files.map((f) => f.name).join(', ') : '';
@@ -263,8 +241,7 @@ export default class KvellFirstSetup extends LightningElement {
         return (this.locations ?? []).map((l) => ({ id: l.id, name: l.name, selected: l.id === this.location }));
     }
 
-    /** @param {{ target: { value: string } }} event */
-    chooseLocation(event) {
+    chooseLocation(event: { target: { value: string } }) {
         this.dispatchEvent(new CustomEvent('location', { detail: { id: event.target.value } }));
     }
 
@@ -313,11 +290,7 @@ export default class KvellFirstSetup extends LightningElement {
         });
     }
 
-    /**
-     * @param {CardKey} key
-     * @returns {{ key: string, className: string }[]}
-     */
-    marksOf(key) {
+    marksOf(key: CardKey): { key: string, className: string }[] {
         const d = this.source ?? {};
         if (key === 'rooms') return (d.rooms ?? []).filter((r) => r.active !== false).slice(0, 24).map((r) => ({ key: r.id, className: `pic-door${groupOf(d, r) ? '' : ' pic-missing'}` }));
         if (key === 'teachers') return this.activeTeachers.slice(0, 24).map((t) => ({ key: t.id, className: 'pic-head' }));
@@ -329,8 +302,7 @@ export default class KvellFirstSetup extends LightningElement {
         return [];
     }
 
-    /** @param {{ currentTarget: { dataset: { card: CardKey } } }} event */
-    openCardPressed(event) {
+    openCardPressed(event: { currentTarget: { dataset: { card: CardKey } } }) {
         const key = event.currentTarget.dataset.card;
         this.openCard = this.shownCard === key ? null : key;
         this.status = '';
@@ -417,15 +389,13 @@ export default class KvellFirstSetup extends LightningElement {
         return list;
     }
 
-    /** @param {{ target: { dataset: { field: string }, value: string } }} event */
-    editCenter(event) {
+    editCenter(event: { target: { dataset: { field: string }, value: string } }) {
         const { field } = event.target.dataset;
         this.centerDraft = { ...this.centerForm, [field]: event.target.value };
         this.centerErrors = { ...this.centerErrors, [field]: '' };
     }
 
-    /** @param {{ currentTarget: { dataset: { day: string } } }} event */
-    toggleCenterDay(event) {
+    toggleCenterDay(event: { currentTarget: { dataset: { day: string } } }) {
         const d = Number(event.currentTarget.dataset.day);
         const days = this.centerForm.openWeekdays;
         this.centerDraft = { ...this.centerForm, openWeekdays: days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b) };
@@ -439,16 +409,15 @@ export default class KvellFirstSetup extends LightningElement {
 
     saveCenter() {
         const d = this.centerForm;
-        /** @type {CenterErrors} */
-        const errors = {};
+        const errors: CenterErrors = {};
         const name = d.name.trim();
         const openTime = timeOf(d.openTime);
         const closeTime = timeOf(d.closeTime);
         if (!name) errors.name = `Give the ${word('center', this.words)} a name.`;
         if (!openTime) errors.openTime = 'Write when it opens.';
-        else if (oneTimeWords(openTime)) errors.openTime = /** @type {string} */ (oneTimeWords(openTime));
+        else if (oneTimeWords(openTime)) errors.openTime = (oneTimeWords(openTime) as string);
         if (!closeTime) errors.closeTime = 'Write when it closes.';
-        else if (oneTimeWords(closeTime)) errors.closeTime = /** @type {string} */ (oneTimeWords(closeTime));
+        else if (oneTimeWords(closeTime)) errors.closeTime = (oneTimeWords(closeTime) as string);
         else if (openTime && checkTimes(openTime, closeTime)) errors.closeTime = 'Closing must be after opening.';
         if (!d.openWeekdays.length) errors.openWeekdays = `Choose at least one day the ${word('center', this.words)} is open.`;
         if (!d.timeZone) errors.timeZone = `Choose the ${word('center', this.words)}'s time zone.`;
@@ -476,11 +445,8 @@ export default class KvellFirstSetup extends LightningElement {
         return this.source?.ageGroups ?? [];
     }
 
-    /**
-     * The age group choices, with "New age group…" last.
-     * @param {string} chosen
-     */
-    groupChoices(chosen) {
+    /** The age group choices, with "New age group…" last. */
+    groupChoices(chosen: string) {
         const ratio = word('ratio', this.words);
         return [
             { value: '', label: `Choose ${aWord('ageGroup', this.words)}`, selected: !chosen },
@@ -524,15 +490,13 @@ export default class KvellFirstSetup extends LightningElement {
         return { ...draft, group, choices: this.groupChoices(group), isNew: group === NEW_GROUP };
     }
 
-    /** @param {{ target: { dataset: { field: string }, value: string } }} event */
-    editRoom(event) {
+    editRoom(event: { target: { dataset: { field: string }, value: string } }) {
         const { field } = event.target.dataset;
         this.roomDraft = { ...this.roomForm, [field]: event.target.value };
         this.roomErrors = { ...this.roomErrors, [field]: '' };
     }
 
-    /** @param {{ target: { dataset: { id: Id, field: string }, value: string } }} event */
-    editGroupOf(event) {
+    editGroupOf(event: { target: { dataset: { id: Id, field: string }, value: string } }) {
         const { id, field } = event.target.dataset;
         const draft = { ...{ group: '', newName: '', newRatio: '' }, ...this.groupDrafts[id], [field]: event.target.value };
         this.groupDrafts = { ...this.groupDrafts, [id]: draft };
@@ -540,11 +504,7 @@ export default class KvellFirstSetup extends LightningElement {
         if (field === 'group' && draft.group && draft.group !== NEW_GROUP) this.linkGroup(id, draft.group);
     }
 
-    /**
-     * @param {Id} roomId
-     * @param {Id} groupId
-     */
-    linkGroup(roomId, groupId) {
+    linkGroup(roomId: Id, groupId: Id) {
         const room = (this.source?.rooms ?? []).find((r) => r.id === roomId);
         this.send({ type: 'saveRecord', kind: 'room', record: { id: roomId, ageGroupIds: [groupId] } }, {
             what: room?.name ?? Word('room', this.words),
@@ -556,8 +516,8 @@ export default class KvellFirstSetup extends LightningElement {
         });
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a room's new age group, Add */
-    addGroupFor(event) {
+    /** @param event a room's new age group, Add */
+    addGroupFor(event: { currentTarget: { dataset: { id: Id } } }) {
         const id = event.currentTarget.dataset.id;
         const draft = this.groupDrafts[id] ?? { group: '', newName: '', newRatio: '' };
         const group = this.newGroupOf(draft.newName, draft.newRatio);
@@ -569,24 +529,15 @@ export default class KvellFirstSetup extends LightningElement {
         this.saveGroup(group, { roomId: id });
     }
 
-    /**
-     * A new age group typed: its name and ratio, or null when either is missing or not a number.
-     * @param {string} name
-     * @param {string} ratio
-     * @returns {{ name: string, ratio: number } | null}
-     */
-    newGroupOf(name, ratio) {
+    /** A new age group typed: its name and ratio, or null when either is missing or not a number. */
+    newGroupOf(name: string, ratio: string): { name: string, ratio: number } | null {
         const n = Number(String(ratio).trim());
         if (!name.trim() || !Number.isInteger(n) || n < 1 || n > 999) return null;
         return { name: name.trim(), ratio: n };
     }
 
-    /**
-     * Saves an age group, then the room waiting for it takes it once the records hold it.
-     * @param {{ name: string, ratio: number }} group
-     * @param {{ roomId?: Id, room?: NewRoom }} then
-     */
-    saveGroup(group, then) {
+    /** Saves an age group, then the room waiting for it takes it once the records hold it. */
+    saveGroup(group: { name: string, ratio: number }, then: { roomId?: Id, room?: NewRoom }) {
         const known = this.groups.find((g) => (g.name ?? '').trim().toLowerCase() === group.name.toLowerCase());
         if (known) {
             this.groupWait = { ...group, ...then };
@@ -616,8 +567,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     addRoom() {
         const draft = this.roomForm;
-        /** @type {RoomErrors} */
-        const errors = {};
+        const errors: RoomErrors = {};
         const name = draft.name.trim();
         const children = Number(draft.children);
         if (!name) errors.name = `Name the ${word('room', this.words)}.`;
@@ -634,8 +584,7 @@ export default class KvellFirstSetup extends LightningElement {
         else this.sendRoom({ ...room, ageGroupIds: [draft.group] });
     }
 
-    /** @param {NewRoom} room */
-    sendRoom(room) {
+    sendRoom(room: NewRoom) {
         this.send({ type: 'saveRecord', kind: 'room', record: room }, {
             what: String(room.name),
             label: `${room.name} added.`,
@@ -675,8 +624,7 @@ export default class KvellFirstSetup extends LightningElement {
         return ROLES.map((r) => ({ value: r, label: Word(r, this.words), selected: this.teacherDraft.role === r }));
     }
 
-    /** @param {{ target: { dataset: { field: string }, value: string } }} event */
-    editTeacher(event) {
+    editTeacher(event: { target: { dataset: { field: string }, value: string } }) {
         this.teacherDraft = { ...this.teacherDraft, [event.target.dataset.field]: event.target.value };
         this.teacherError = '';
     }
@@ -708,10 +656,8 @@ export default class KvellFirstSetup extends LightningElement {
     /**
      * A teacher's place form, filled in with what Kvell knows: their only room or the only one, the
      * center's open days and its hours.
-     * @param {Id} teacherId
-     * @returns {PlaceDraft}
      */
-    placeOf(teacherId) {
+    placeOf(teacherId: Id): PlaceDraft {
         const rooms = (this.source?.rooms ?? []).filter((r) => r.active !== false);
         return this.placeDrafts[teacherId] ?? {
             roomId: rooms.length === 1 ? rooms[0].id : '',
@@ -739,7 +685,7 @@ export default class KvellFirstSetup extends LightningElement {
                 name: t.name ?? '',
                 needs: missing.includes(t),
                 className: `kv-row kv-row_still place-row${missing.includes(t) ? ' place-row_missing' : ''}`,
-                room: roomIds.map((id) => names.get(/** @type {Id} */ (id)) ?? '').join(', '),
+                room: roomIds.map((id) => names.get((id as Id)) ?? '').join(', '),
                 facts: [days.map((x) => DAY_NAMES[x]?.slice(0, 3)).join(', '), times.length === 1 ? times[0] : 'times vary'].filter(Boolean).join(' · '),
                 roomChoices: [{ value: '', label: `Choose ${aWord('room', this.words)}`, selected: !draft.roomId }, ...rooms.map((r) => ({ value: r.id, label: r.name ?? '', selected: r.id === draft.roomId }))],
                 days: [1, 2, 3, 4, 5, 6, 7]
@@ -774,15 +720,13 @@ export default class KvellFirstSetup extends LightningElement {
         return others.length ? `No ${word('usualSchedule', this.words)} needed: ${others.map((t) => `${t.name ?? ''} (${word(String(t.role), this.words)})`).join(', ')}.` : '';
     }
 
-    /** @param {{ target: { dataset: { id: Id, field: string }, value: string } }} event */
-    editPlace(event) {
+    editPlace(event: { target: { dataset: { id: Id, field: string }, value: string } }) {
         const { id, field } = event.target.dataset;
         this.placeDrafts = { ...this.placeDrafts, [id]: { ...this.placeOf(id), [field]: event.target.value } };
         this.placeErrors = { ...this.placeErrors, [id]: '' };
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id, day: string } } }} event */
-    togglePlaceDay(event) {
+    togglePlaceDay(event: { currentTarget: { dataset: { id: Id, day: string } } }) {
         const { id } = event.currentTarget.dataset;
         const day = Number(event.currentTarget.dataset.day);
         const draft = this.placeOf(id);
@@ -790,8 +734,8 @@ export default class KvellFirstSetup extends LightningElement {
         this.placeDrafts = { ...this.placeDrafts, [id]: { ...draft, days } };
     }
 
-    /** @param {{ currentTarget: { dataset: { id: Id } } }} event a teacher's Save: one block a day, every week, from today */
-    place(event) {
+    /** @param event a teacher's Save: one block a day, every week, from today */
+    place(event: { currentTarget: { dataset: { id: Id } } }) {
         const { id } = event.currentTarget.dataset;
         const draft = this.placeOf(id);
         const start = timeOf(draft.start);
@@ -800,7 +744,7 @@ export default class KvellFirstSetup extends LightningElement {
         if (!draft.roomId) error = `Choose ${aWord('room', this.words)}.`;
         else if (!draft.days.length) error = 'Choose at least one day.';
         else if (!start || !end) error = 'Write the start and end times.';
-        else if (checkKeptTimes(start, end)) error = /** @type {string} */ (timeWords(checkKeptTimes(start, end)));
+        else if (checkKeptTimes(start, end)) error = (timeWords(checkKeptTimes(start, end)) as string);
         this.placeErrors = { ...this.placeErrors, [id]: error };
         if (error) return;
         const name = this.activeTeachers.find((t) => t.id === id)?.name ?? '';
@@ -833,11 +777,8 @@ export default class KvellFirstSetup extends LightningElement {
         return !this.center.id ? `Add your ${word('center', this.words)} first; then the file can be saved.` : '';
     }
 
-    /**
-     * The import's own saves go on as they are (their tokens are its own).
-     * @param {CustomEvent<{ change: unknown }>} event
-     */
-    passImportSave(event) {
+    /** The import's own saves go on as they are (their tokens are its own). */
+    passImportSave(event: CustomEvent<{ change: unknown }>) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('save', { detail: event.detail }));
     }
@@ -846,8 +787,7 @@ export default class KvellFirstSetup extends LightningElement {
         return `Close ${this.fileName}`;
     }
 
-    /** @param {KeyboardEvent} event */
-    importKey(event) {
+    importKey(event: KeyboardEvent) {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         this.closeImport();
@@ -861,9 +801,8 @@ export default class KvellFirstSetup extends LightningElement {
     /**
      * The file saved (SETUP-178): all of it, and the review closes, saying so, the next card missing
      * something opening; some not saved, and it stays, its report saying what.
-     * @param {CustomEvent<{ saved?: boolean }>} event
      */
-    importDone(event) {
+    importDone(event: CustomEvent<{ saved?: boolean }>) {
         if (!event.detail?.saved) return;
         this.closeImport();
         this.openCard = undefined;
@@ -922,7 +861,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     finish() {
         if (this.coverageDisabled) return;
-        const id = /** @type {Id} */ (this.center.id);
+        const id = (this.center.id as Id);
         this.send({ type: 'saveRecord', kind: 'center', record: { id, setupDone: [...SETUP_ITEMS] } }, {
             what: 'Setting up',
             label: 'Kvell is set up.',
@@ -932,11 +871,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     // ---------- sending ----------
 
-    /**
-     * @param {Record<string, unknown>} change
-     * @param {Sent} about
-     */
-    send(change, about) {
+    send(change: Record<string, unknown>, about: Sent) {
         const token = `firstSetup-${++tokens}`;
         this.sent = { ...this.sent, [token]: about };
         this.status = 'Saving…';
@@ -958,9 +893,9 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     renderedCallback() {
-        const root = /** @type {ShadowRoot} */ (this.template);
+        const root = (this.template as ShadowRoot);
         if (this.toRead) {
-            const importer = /** @type {ImportElement | null} */ (root.querySelector('c-kvell-import'));
+            const importer = (root.querySelector('c-kvell-import') as ImportElement | null);
             if (importer) {
                 const files = this.toRead;
                 this.toRead = null;
@@ -970,10 +905,10 @@ export default class KvellFirstSetup extends LightningElement {
         // The box is a dialog: focus starts on its one button, once.
         if (this.boxShown && !this.leavingBox && !this.boxFocused) {
             this.boxFocused = true;
-            /** @type {HTMLElement | null} */ (root.querySelector('[data-action="choose"]'))?.focus();
+            (root.querySelector('[data-action="choose"]') as HTMLElement | null)?.focus();
         }
         if (!this.focusAfter) return;
-        const target = /** @type {HTMLElement | null} */ (root.querySelector(this.focusAfter));
+        const target = (root.querySelector(this.focusAfter) as HTMLElement | null);
         this.focusAfter = null;
         target?.focus();
     }

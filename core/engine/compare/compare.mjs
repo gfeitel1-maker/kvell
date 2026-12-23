@@ -49,7 +49,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { startEngine, startEngineNow, encode, decode } from '../../screens/lwc/kvellEngine/kvellEngine.js';
+import { startEngine, startEngineNow, encode, decode } from '../../screens/lwc/kvellEngine/kvellEngine.ts';
 import { randomFrom, centerFrom, dateFrom, misshape } from './centers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
