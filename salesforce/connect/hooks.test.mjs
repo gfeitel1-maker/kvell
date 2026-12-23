@@ -7,6 +7,7 @@ import { registerHooks } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { resolve, load, screenFile } from './hooks.mjs';
 
 registerHooks({ resolve, load });
@@ -43,4 +44,15 @@ test('a screen is its .ts or its .js, and a .js beside a .ts is refused in words
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
+});
+
+test('a helper a screen imports without an ending is its .ts when only that is there (T31), and nothing outside the screens is changed', () => {
+    const folder = join(import.meta.dirname, '../../core/screens/lwc/kvellFirstSetup');
+    const parentURL = pathToFileURL(join(folder, 'kvellFirstSetup.ts')).href;
+    const next = () => ({ url: 'passed-on' });
+    assert.equal(resolve('./setupCards', { parentURL }, next).url, pathToFileURL(join(folder, 'setupCards.ts')).href);
+    // Not a helper that is a .js, a specifier with an ending, or an importer outside the screens.
+    assert.equal(resolve('./nothing', { parentURL }, next).url, 'passed-on');
+    assert.equal(resolve('./setupCards.ts', { parentURL }, next).url, 'passed-on');
+    assert.equal(resolve('./setupCards', { parentURL: pathToFileURL(join(import.meta.dirname, 'session.ts')).href }, next).url, 'passed-on');
 });
