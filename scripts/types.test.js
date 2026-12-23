@@ -58,7 +58,7 @@ test('every file marked typed is checked, strictly, and only those', () => {
     expect(screenJs.filter((f) => !/^\/\/ @ts-check$/m.test(read(f)))).toEqual([]);
     expect(notIncluded(screenJs, config.include)).toEqual([]);
     const marked = sources().filter((f) => /^\/\/ @ts-check$/m.test(read(f)) && !isScreenJs(f));
-    const checked = config.include.filter((f) => /\.m?js$/.test(f) && !f.includes('*'));
+    const checked = config.include.filter((f) => /\.m?js$/.test(f)).filter((f) => !f.includes('*'));
     expect(marked.length).toBeGreaterThan(0);
     expect(checked.sort()).toEqual(marked.sort());
     // TypeScript obeys the marker only before the first statement: one further down checks nothing.
@@ -81,7 +81,7 @@ test('every file marked typed is checked, strictly, and only those', () => {
 });
 
 test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...config.include.filter((f) => /\.m?js$/.test(f) && !f.includes('*')), ...screenSources(root).filter((f) => f.endsWith('.js') && !f.includes('__tests__')).map((f) => path.relative(root, f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
+    const files = [...config.include.filter((f) => /\.m?js$/.test(f)).filter((f) => !f.includes('*')), ...screenSources(root).filter((f) => f.endsWith('.js') && !f.includes('__tests__')).map((f) => path.relative(root, f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');

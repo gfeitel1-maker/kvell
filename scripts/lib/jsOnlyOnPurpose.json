@@ -53,5 +53,10 @@
   "file": "skills/change/type-a-screen/same-code.test.mjs",
   "text": "/\\.m?js$/.test(n)",
   "why": "the test lists the files of a copy it builds itself, all `.js`"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "[^/]+\\.js$/.test(f)",
+  "why": "a screen's own `.js` files are the ones the one pattern in `include` must cover and each must carry the marker; the `.ts` ones are held by their own guards below"
  }
 ]

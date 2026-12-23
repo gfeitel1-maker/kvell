@@ -302,7 +302,6 @@
         "core/screens/lwc/**/*.ts",
         "salesforce/force-app/main/default/lwc/**/*.ts",
         "core/screens/lwc/*/*.js",
-        "salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js",
-        "core/screens/lwc/kvellLogo/kvellLogo.ts",
+        "salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js"
     ]
 }
