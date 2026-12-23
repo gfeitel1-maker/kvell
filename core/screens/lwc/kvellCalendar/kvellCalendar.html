@@ -3,7 +3,7 @@
         <!-- D251 (SHOW-211): the week across the full width, one column a day, a line for the whole week above them;
              each day is one button opening it on Coverage's Day view. Words and numbers only: no stripes, no marks. -->
         <div lwc:if={isWeek} class="kv-card kv-surface group week-card" data-card="week" role="group" aria-label={weekName}>
-            <p class="week-summary" data-week-summary>{weekSummary}</p>
+            <p class="week-summary kv-small-strong" data-week-summary>{weekSummary}</p>
             <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
             <div class="week" style={weekStyle} onkeydown={moveInWeek}>
                 <template for:each={weekDays} for:item="day">

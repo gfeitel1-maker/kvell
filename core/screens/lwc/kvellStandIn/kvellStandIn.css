@@ -112,11 +112,6 @@
     flex-basis: 100%;
 }
 
-.option-name {
-    font-weight: var(--kv-weight-strong);
-    font-size: var(--kv-text-sm);
-}
-
 .facts {
     font-size: var(--kv-text-xs);
     margin-top: 2px;

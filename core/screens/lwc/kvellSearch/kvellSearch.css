@@ -54,12 +54,6 @@
     display: none;
 }
 
-.list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
 /* One match: its name, then what it is (Room, Teacher) quieter, the whole line pressable. */
 .option {
     display: flex;

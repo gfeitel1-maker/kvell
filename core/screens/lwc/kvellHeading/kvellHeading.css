@@ -187,8 +187,6 @@
 
 .day {
     margin: calc(-1 * var(--kv-space-2)) 0 0;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
 }
 
 .search {
@@ -198,8 +196,6 @@
 
 .note {
     margin: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
     color: var(--kv-ink);
 }
 

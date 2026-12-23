@@ -45,7 +45,7 @@
                                     <template for:each={card.marks} for:item="m"><i key={m.key} class={m.className}></i></template>
                                 </span>
                             </span>
-                            <span class="card-line" aria-hidden="true">{card.line}</span>
+                            <span class="kv-small-muted" aria-hidden="true">{card.line}</span>
                         </button>
                     </template>
                 </div>
@@ -147,7 +147,7 @@
 
                     <!-- SETUP-176: teachers. -->
                     <template lwc:if={isTeachersPanel}>
-                        <ul lwc:if={hasTeachers} class="people" aria-label="Teachers">
+                        <ul lwc:if={hasTeachers} class="people kv-plain-list" aria-label="Teachers">
                             <template for:each={teacherRows} for:item="t">
                                 <li key={t.id} class="kv-box person"><b>{t.name}</b><span class="kv-label">{t.role}</span></li>
                             </template>
@@ -216,7 +216,7 @@
                 <section lwc:if={allDone} class="kv-card kv-surface card-panel" aria-labelledby="preview-title">
                     <h2 id="preview-title" class="kv-panel-title">{previewTitle}</h2>
                     <p lwc:if={shortLine} class="kv-warning" data-short>{shortLine}</p>
-                    <ul class="preview" aria-label={previewTitle}>
+                    <ul class="preview kv-plain-list" aria-label={previewTitle}>
                         <template for:each={previewRooms} for:item="r">
                             <li key={r.id} class={r.className}>
                                 <b class="preview-name">{r.name}</b>

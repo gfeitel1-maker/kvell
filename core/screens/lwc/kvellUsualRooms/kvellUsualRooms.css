@@ -150,8 +150,6 @@ button.column-head:hover {
 }
 
 .room-name {
-    font-weight: var(--kv-weight-strong);
-    font-size: var(--kv-text-sm);
     overflow-wrap: anywhere;
 }
 
@@ -165,9 +163,6 @@ button.column-head:hover {
 .cards {
     display: grid;
     gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 /* A person: Kvell's square-cornered card (D184), picked up by dragging. */

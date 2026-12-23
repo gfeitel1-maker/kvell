@@ -79,7 +79,7 @@
                                 <tr key={row.id} class={row.className} data-id={row.id} role="row" onclick={changeAbsence}>
                                     <td class="kv-nowrap" role="cell">{row.date}</td>
                                     <td class="name" role="cell"><span lwc:if={row.locked} data-locked>{row.teacher}</span><button lwc:else class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
-                                    <td class={row.timesClass} role="cell">{row.times}<p lwc:if={row.check} class="guess" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
+                                    <td class={row.timesClass} role="cell">{row.times}<p lwc:if={row.check} class="guess kv-small-strong" data-note="one-time"><span class="guess-mark" aria-hidden="true">?</span>{row.check}</p></td>
                                     <td class="name" role="cell">{row.reason}</td>
                                 </tr>
                             </template>
@@ -158,7 +158,7 @@
                             </div>
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={detail.closeLabel} onclick={closePanel}>Close</button>
                         </div>
-                        <ul lwc:if={detail.hasErrors} class="errors kv-error-summary" role="alert">
+                        <ul lwc:if={detail.hasErrors} class="errors kv-error-summary kv-plain-list" role="alert">
                             <template for:each={detail.errors} for:item="e">
                                 <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                             </template>
@@ -190,14 +190,14 @@
 
                         <fieldset lwc:if={detail.editable} class={detail.fieldsClass}>
                             <legend>What it asks for</legend>
-                            <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
+                            <p lwc:if={detail.guessed} class="guess kv-small-strong" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
                             <!-- The same type-ahead as Record absence (U9): type part of a name, choose from the matches. -->
                             <c-kvell-teacher-picker data-field="teacherId" data-combo="request" data-chosen={detail.teacher.chosen} data-invalid={detail.teacherIdInvalid}
                                 label={detail.teacherLabel} list-label={formView.listLabel} required search={detail.teacher.search} chosen={detail.teacher.chosen}
                                 chosen-text={detail.teacher.text} options={detail.teacher.options} error={detail.teacherIdError} no-matches-text={formView.noMatchesText}
                                 ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
                             <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
-                            <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
+                            <p lwc:if={detail.scattered} class="guess kv-small-strong" data-note="scattered">{scatteredText}</p>
                             <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
                             <div class="kv-field">
                                 <label for="request-reason">{detail.reasonLabel}</label>
@@ -271,7 +271,7 @@
                             </div>
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={recordHead.closeLabel} onclick={closePanel}>Close</button>
                         </div>
-                        <ul lwc:if={formView.hasErrors} class="errors kv-error-summary" role="alert">
+                        <ul lwc:if={formView.hasErrors} class="errors kv-error-summary kv-plain-list" role="alert">
                             <template for:each={formView.errors} for:item="e">
                                 <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                             </template>

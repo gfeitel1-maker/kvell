@@ -292,8 +292,6 @@
 .leave-status {
     margin: var(--kv-space-3) 0 0;
     padding: var(--kv-space-3) var(--kv-space-4);
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
 }
 
 /* D200: what the board says after a cover, and its ways on (To send, the next room under), in the saved line after Undo (U12). */

@@ -23,8 +23,6 @@
     display: grid;
     gap: var(--kv-space-2);
     margin: var(--kv-space-3) 0 0;
-    padding: 0;
-    list-style: none;
     font-size: var(--kv-text-sm);
 }
 

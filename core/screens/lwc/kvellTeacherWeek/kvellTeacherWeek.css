@@ -147,12 +147,6 @@
     margin: 0;
 }
 
-.messages {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
 /* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */
 .seg-label {
     overflow-wrap: anywhere;

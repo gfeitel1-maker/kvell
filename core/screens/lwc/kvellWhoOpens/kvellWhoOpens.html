@@ -14,12 +14,12 @@
             <button class="kv-button kv-button_small kv-focus" data-action="open-to-everyone" onclick={openToEveryone}>{openLabel}</button>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-limited" onclick={keepLimited}>Keep</button>
         </div>
-        <fieldset lwc:if={choosing} class="kv-fieldset people" aria-label={chosenLabel}>
+        <fieldset lwc:if={choosing} class="kv-fieldset people kv-plain-list" aria-label={chosenLabel}>
             <template for:each={people} for:item="p">
                 <label key={p.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={p.id} checked={p.opens} disabled={p.fixed} onchange={choosePerson} />{p.name}<span lwc:if={p.note} class="kv-label">{p.note}</span></label>
             </template>
         </fieldset>
-        <ul lwc:else class="people">
+        <ul lwc:else class="people kv-plain-list">
             <template for:each={people} for:item="p">
                 <li key={p.id}>{p.name}<span lwc:if={p.note} class="kv-label">{p.note}</span></li>
             </template>

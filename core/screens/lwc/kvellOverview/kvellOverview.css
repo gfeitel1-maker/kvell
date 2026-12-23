@@ -5,12 +5,6 @@
     overflow: hidden;
 }
 
-.rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
 .rows > li:first-child > .row {
     border-top: 0;
 }

@@ -25,8 +25,6 @@
 
 .week-summary {
     margin: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
 }
 
 .week {
@@ -234,7 +232,6 @@
 .cell_outside {
     visibility: hidden;
 }
-
 
 /*
  * D248: paper has no hover, so a month's day is never cut short there: its cell grows to every fact, each written

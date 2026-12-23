@@ -17,7 +17,7 @@
                 <legend>Who isn't returning</legend>
                 <p class="kv-label">{leaversHint}</p>
                 <template lwc:if={hasPeople}>
-                    <ul class="people">
+                    <ul class="people kv-plain-list">
                         <template for:each={people} for:item="p">
                             <li key={p.id}>
                                 <label class="kv-check">

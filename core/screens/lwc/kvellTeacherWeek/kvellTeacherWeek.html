@@ -274,7 +274,7 @@
             <!-- TEACH-66: the week's breaks and planning time changed for one day only, each with Back to usual. -->
             <section lwc:if={hasDayChanges} class="kv-card kv-surface" data-day-changes aria-labelledby="week-day-changes">
                 <div class="kv-list-head"><h2 id="week-day-changes" class="kv-title">{view.dayChangesTitle}</h2></div>
-                <ul class="messages" aria-labelledby="week-day-changes">
+                <ul class="messages kv-plain-list" aria-labelledby="week-day-changes">
                     <template for:each={view.dayChanges} for:item="d">
                         <li key={d.key} class="kv-row day-change">
                             <span class="kv-row-what">{d.text}</span>
@@ -286,7 +286,7 @@
             <!-- Their messages about the days shown (TEACH-22), each opening in To send; nothing when there are none. -->
             <section lwc:if={hasMessages} class="kv-card kv-surface" aria-labelledby="week-messages">
                 <div class="kv-list-head"><h2 id="week-messages" class="kv-title">{messagesTitle}</h2></div>
-                <ul class="messages" aria-labelledby="week-messages">
+                <ul class="messages kv-plain-list" aria-labelledby="week-messages">
                     <template for:each={messages} for:item="m">
                         <li key={m.id}>
                             <button class="kv-row kv-focus" data-message-id={m.id} onclick={openMessage}>

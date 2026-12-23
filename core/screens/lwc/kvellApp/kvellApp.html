@@ -41,7 +41,7 @@
             <!-- D248, PRINT-5: on paper only, what the page is: the screen's name and its date. -->
             <p class="print-title" data-print-title>{printTitle}</p>
             <template lwc:if={showToolbar}>
-                <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
+                <p class="kv-card kv-surface kv-status leave-status kv-small-strong" role="status">{leaveNote}</p>
                 <!-- D194: the saved line under the title row: what was done, with Undo (R15). -->
                 <div class="saved-line">
                     <p class={frameNoteClass} data-note="frame" role="status"><span lwc:if={tickShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>{frameNote}</p>
@@ -160,7 +160,7 @@
             </div>
             <!-- What This week's room pop-up said once its save was answered, with the way to To send (SHOW-70, D236):
                  under the title row or, wider than 900px, under the top bar. -->
-            <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
+            <p class="kv-card kv-surface kv-status leave-status kv-small-strong" data-note="cover" role="status">{homeCoverStatus}</p>
             <div lwc:if={showHomeToSend} class="home-ways">
                 <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>

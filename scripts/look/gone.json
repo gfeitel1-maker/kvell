@@ -1,1 +1,114 @@
-{}
+{
+    "core/screens/lwc/kvellApp/kvellApp.css": [
+        ".leave-status { font-size: var(--kv-text-sm) }",
+        ".leave-status { font-weight: var(--kv-weight-strong) }"
+    ],
+    "core/screens/lwc/kvellCalendar/kvellCalendar.css": [
+        ".week-summary { font-size: var(--kv-text-sm) }",
+        ".week-summary { font-weight: var(--kv-weight-strong) }"
+    ],
+    "core/screens/lwc/kvellFirstSetup/kvellFirstSetup.css": [
+        ".card-line { font-size: var(--kv-text-sm) }",
+        ".card-line { color: var(--kv-muted) }",
+        ".people { list-style: none }",
+        ".people { padding: 0 }",
+        ".preview { list-style: none }",
+        ".preview { padding: 0 }"
+    ],
+    "core/screens/lwc/kvellHeading/kvellHeading.css": [
+        ".day { font-size: var(--kv-text-sm) }",
+        ".day { color: var(--kv-muted) }",
+        ".note { font-size: var(--kv-text-sm) }",
+        ".note { font-weight: var(--kv-weight-strong) }"
+    ],
+    "core/screens/lwc/kvellHistory/kvellHistory.css": [
+        ".filter-label { font-size: var(--kv-text-sm) }",
+        ".filter-label { font-weight: var(--kv-weight-strong) }",
+        ".rows { padding: 0 }",
+        ".rows { list-style: none }",
+        ".when { font-size: var(--kv-text-sm) }",
+        ".when { color: var(--kv-muted) }"
+    ],
+    "core/screens/lwc/kvellHome/kvellHome.css": [
+        ".what { font-size: var(--kv-text-sm) }",
+        ".what { color: var(--kv-muted) }",
+        ".rooms { padding: 0 }",
+        ".rooms { list-style: none }",
+        ".out-list { padding: 0 }",
+        ".out-list { list-style: none }"
+    ],
+    "core/screens/lwc/kvellLeave/kvellLeave.css": [
+        ".guess { font-size: var(--kv-text-sm) }",
+        ".guess { font-weight: var(--kv-weight-strong) }",
+        ".errors { padding: 0 }",
+        ".errors { list-style: none }"
+    ],
+    "core/screens/lwc/kvellMessageWording/kvellMessageWording.css": [
+        ".preview-subject { font-size: var(--kv-text-sm) }",
+        ".preview-subject { font-weight: var(--kv-weight-strong) }"
+    ],
+    "core/screens/lwc/kvellNewYear/kvellNewYear.css": [
+        ".people { list-style: none }",
+        ".people { padding: 0 }"
+    ],
+    "core/screens/lwc/kvellOverview/kvellOverview.css": [
+        ".rows { padding: 0 }",
+        ".rows { list-style: none }"
+    ],
+    "core/screens/lwc/kvellRoomPopup/kvellRoomPopup.css": [
+        ".fine-words { font-weight: var(--kv-weight-strong) }",
+        ".fine-words { font-size: var(--kv-text-sm) }",
+        ".covers { padding: 0 }",
+        ".covers { list-style: none }",
+        ".no-match { color: var(--kv-muted) }",
+        ".no-match { font-size: var(--kv-text-sm) }",
+        ".cards { padding: 0 }",
+        ".cards { list-style: none }",
+        ".card-name { font-weight: var(--kv-weight-strong) }",
+        ".card-name { font-size: var(--kv-text-sm) }"
+    ],
+    "core/screens/lwc/kvellSchoolYear/kvellSchoolYear.css": [
+        ".month-title { font-size: var(--kv-text-sm) }",
+        ".month-title { font-weight: var(--kv-weight-strong) }",
+        ".year-notes { padding: 0 }",
+        ".year-notes { list-style: none }",
+        ".special-list { padding: 0 }",
+        ".special-list { list-style: none }"
+    ],
+    "core/screens/lwc/kvellSearch/kvellSearch.css": [
+        ".list { padding: 0 }",
+        ".list { list-style: none }"
+    ],
+    "core/screens/lwc/kvellStandIn/kvellStandIn.css": [
+        ".option-name { font-weight: var(--kv-weight-strong) }",
+        ".option-name { font-size: var(--kv-text-sm) }"
+    ],
+    "core/screens/lwc/kvellTeacherCard/kvellTeacherCard.css": [
+        ".blocks { padding: 0 }",
+        ".blocks { list-style: none }",
+        ".chosen-dates { padding: 0 }",
+        ".chosen-dates { list-style: none }"
+    ],
+    "core/screens/lwc/kvellTeacherWeek/kvellTeacherWeek.css": [
+        ".messages { padding: 0 }",
+        ".messages { list-style: none }"
+    ],
+    "core/screens/lwc/kvellTimeOffForm/kvellTimeOffForm.css": [
+        ".lead { font-size: var(--kv-text-sm) }",
+        ".lead { color: var(--kv-muted) }"
+    ],
+    "core/screens/lwc/kvellUsualRooms/kvellUsualRooms.css": [
+        ".room-name { font-weight: var(--kv-weight-strong) }",
+        ".room-name { font-size: var(--kv-text-sm) }",
+        ".cards { padding: 0 }",
+        ".cards { list-style: none }"
+    ],
+    "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.css": [
+        ".people { padding: 0 }",
+        ".people { list-style: none }"
+    ],
+    "core/screens/lwc/kvellWriteMessage/kvellWriteMessage.css": [
+        ".preview-subject { font-size: var(--kv-text-sm) }",
+        ".preview-subject { font-weight: var(--kv-weight-strong) }"
+    ]
+}

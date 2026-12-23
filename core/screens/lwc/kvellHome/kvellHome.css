@@ -128,9 +128,7 @@
 
 .what {
     margin: 0;
-    font-size: var(--kv-text-sm);
     font-weight: var(--kv-weight-regular);
-    color: var(--kv-muted);
 }
 
 /* The arrow's words are part of the card's own button, so they are drawn as a link without being one. */
@@ -156,9 +154,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(calc(var(--kv-column) + var(--kv-space-5)), 1fr));
     gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .rooms > li {
@@ -255,9 +250,6 @@
 .out-list {
     display: grid;
     gap: var(--kv-space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .out-person {

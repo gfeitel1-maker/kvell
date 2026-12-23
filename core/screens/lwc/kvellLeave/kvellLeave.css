@@ -99,8 +99,6 @@
     display: flex;
     align-items: center;
     gap: var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
     color: var(--kv-blue);
 }
 
@@ -127,9 +125,6 @@
 .errors {
     display: grid;
     gap: var(--kv-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .name {
