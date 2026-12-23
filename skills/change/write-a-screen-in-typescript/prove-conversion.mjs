@@ -45,7 +45,6 @@ const { erase } = require('../../../core/build/eraseTypes.cjs');
 const OLD_SENTENCE = 'Types: written as comments the TypeScript checker reads (';
 const NEW_SENTENCE = 'Types: written in TypeScript (';
 
-const TYPE_TAG = /@(?:type|param|returns?|template|typedef|import|property|prop|overload|callback|satisfies)\b/;
 const LEFT_IN_COMMENT = /@(?:type|param|returns?|property|prop|satisfies)\s*\{|(?:^|\n)[ \t*]*@(?:import|template|typedef|overload|callback)\b/;
 
 // ---- reading both files the same way ------------------------------------------------------------------
@@ -224,7 +223,7 @@ function oldTypes(text, toks) {
         }
         if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) {
             const where = `${ts.SyntaxKind[n.kind]}@${at(n.name.getStart())}`;
-            let expression = null;
+            let expression;
             let optional = false;
             if (ts.isParameter(n)) {
                 const tag = ts.getJSDocParameterTags(n)[0];
@@ -416,7 +415,7 @@ function main(base = 'origin/main') {
         say(`FAIL ${f}`, ['the .js is gone and no .ts of the same name takes its place']);
     }
     for (const f of added) {
-        let old = null;
+        let old;
         try {
             old = git('show', `${from}:${f.replace(/\.ts$/, '.js')}`);
         } catch {
