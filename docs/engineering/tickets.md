@@ -1191,6 +1191,37 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   `core/door/{host,kept,rustDoor}.ts`, `cloudflare/*.ts`, `cloudflare/trial/{kept,on}.ts`,
   `scripts/{types,typescript}.test.js`, `skills/change/type-connecting-code/`.
 
+### T26. A week is trimmed as the rest of the rules trim (audit Q12)
+
+- **Issue:** `weeks_of` (`records.rs`) trimmed a week with Rust's `str::trim` (Unicode White_Space), where the rest of
+  the rules use the JavaScript space set (`value.rs` `trim`, `is_space`). A week written `"1\u{85}"` (U+0085, a control
+  character, not space to JavaScript) was read as week 1 by the engine, while `memoryDoor.js` (`/^\s*\d+\s*$/`) and
+  `KvellDoor.cls` (`isNumeric` after splitting on `[\s,;]+`) read it as not a week.
+- **Looked at first:** no case, recorded file or keeper relied on today's reading: no case file held U+0085 or U+FEFF
+  anywhere, and the screens pass the weeks text on unchanged (`kvellRecords.js` `weeksOf`). The rules split a text of
+  weeks on their own space set, commas and semicolons, but U+0085 is not in that set, so `"1\u0085,3"` reaches
+  `weeks_of` as the entry `"1\u0085"`: a text, a list entry or a lone entry all met the old trim. U+FEFF and the
+  no-break space are in the set, so a text never leaves them on an entry, and in a list entry `whole_number` trimmed
+  them anyway: those cases pin behaviour that was already so (they pass with the old code too).
+  The keepers did not agree before this change (the engine read the week, the other two did not); they agree after.
+- **Decision:** `weeks_of` uses the engine's own `trim`. A week with U+0085 at either end is now kept as text, so the
+  rules flag it (`badWeeks`, in a center whose weeks repeat) and the block applies on no day, as for `"1.0"` or `"+1"`.
+  This changes an answer only for a week that holds U+0085 at its edge; no real record is known to.
+- **Tests added:** five cases in `weeksInCycle.json` (`blockAppliesOn`: a trailing and a leading U+0085, and `"1\u0085,2"`
+  on a week 2 date, are not weeks and refuse the whole block; a leading U+FEFF and a trailing no-break space are weeks,
+  as before), the U+0085 ones fail on the old build (3 failed of 812) and all pass on the new; one shared door case
+  (190 in all, `case190` in Apex): a usual block whose `Weeks__c` is `"1\u0085"` in a two-week center doesn't stop a cover
+  in week 1 (`Weeks__c` is Text(40) and no validation rule reads it, so Salesforce can hold it); one Rust test, `a_week_is_trimmed_as_the_rules_trim`, which fails with `str::trim` put back.
+- **Regression results:** formatter, checker and every Rust test pass; 811 case tests pass (810 through the WebAssembly
+  build); the random comparison finds no difference on 3,000 centers (none of them holds U+0085, so no difference is
+  expected); the record keeper's twin run finds none in 450 runs (21,526 calls); the benchmark is unchanged within noise; lint
+  and the type check are clean.
+- **Performance effect:** none. The resource is 707 bytes smaller (458,549 against 459,256); `kvellDoor.wasm` is the same size.
+- **Not checked:** the Salesforce dry run (needs the Mac and org); `KvellDoor.cls` is unchanged and its reading of
+  U+0085 is from the code, not a run.
+- **Files:** `core/engine/rules/src/records.rs`, `core/engine/rules/cases/weeksInCycle.json`, the rebuilt
+  `kvellRules.resource` and `kvellDoor.wasm`, `rust-audit.md` (Q12), this file.
+
 ### T25. Loose ends of Erase this person (T24)
 
 - **Issue:** three loose ends left by T24 (#322). (1) On Salesforce, taking a program's day off found its covers,

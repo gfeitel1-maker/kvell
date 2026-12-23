@@ -367,13 +367,13 @@ wasm/src/lib.rs:148 `n as u32` saturates and NaN gives 0, which is never a held 
   copies every fact record (cover.rs:538); `check_usual_blocks` and `locate_teacher` clone `rec` per
   block to satisfy the borrow checker (767, 1907) (cheap `Rc`, fine).
 
-**Small correctness notes (found while reading; not fixed).**
-- Q12 records.rs:147-149 `weeks_of` uses Rust's `str::trim` (Unicode White_Space: strips U+0085, keeps
+**Small correctness notes (found while reading).**
+- Q12 (fixed in T26: `weeks_of` now uses the JS `trim`) records.rs:147-149 `weeks_of` used Rust's `str::trim` (Unicode White_Space: strips U+0085, keeps
   U+FEFF) where the rest of the rules use the JS set `is_space`. Outcomes mostly converge because
   `whole_number` re-trims later, but a week written `"1\u{85}"` becomes week 1 here while `whole_number`
-  alone would refuse it (badWeeks). Unlikely in real data; worth one case and switching to `trim()`
-  from value.rs if no case pins the current reading.
-- Q13 hours.rs:26 says "in the records' order", but the plan's teachers are in `sort_records` order (id
+  alone would refuse it (badWeeks). Unlikely in real data; no case pinned that reading, so T26 pinned the
+  intended one with cases and switched to `trim()` from value.rs.
+- Q13 (not fixed) hours.rs:26 says "in the records' order", but the plan's teachers are in `sort_records` order (id
   text, then JSON), not the order sent. Doc wording only.
 
 ---
