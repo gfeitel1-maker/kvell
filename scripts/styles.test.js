@@ -4,6 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
 const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
@@ -380,7 +381,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
         }
         // Setup is laid out by kv-split, as every screen with a side panel is, while a thing is chosen (D226, SHOW-761).
-        expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.js'), 'utf8')).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
+        expect(readSource(path.join(lwc, 'kvellSetup', 'kvellSetup.js'))).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
@@ -1074,8 +1075,8 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
     });
 
     test('SHOW-782 Coverage\'s week and This week mark today with the same class, no pill on a week of days', () => {
-        const calendar = fs.readFileSync(path.join(lwc, 'kvellCalendar', 'kvellCalendar.js'), 'utf8');
-        const round = fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8');
+        const calendar = readSource(path.join(lwc, 'kvellCalendar', 'kvellCalendar.js'));
+        const round = readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'));
         expect(calendar).toMatch(/kv-today-name/);
         expect(round).toMatch(/kv-today-name/);
         expect(homeHtml).not.toMatch(/kv-today"/);

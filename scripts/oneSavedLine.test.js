@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readSource, withoutExtension } = require('./lib/sourceFiles');
 // Babel's parser, which @babel/core (a dependency here) reads the screens with.
 const { parse } = require('@babel/parser');
 
@@ -59,9 +60,8 @@ function templateTexts(source) {
 
 /** @param {string} file a path ending .js, .ts or .html */
 function texts(file) {
-    const source = fs.readFileSync(file, 'utf8');
-    if (file.endsWith('.ts')) return scriptTexts(require('../core/build/eraseTypes.cjs').erase(source));
-    return file.endsWith('.html') ? templateTexts(source) : scriptTexts(source);
+    // A path as it was named: `.js` for a file that has since become `.ts` (sourceFiles.js), read as the JavaScript it builds to.
+    return file.endsWith('.html') ? templateTexts(fs.readFileSync(file, 'utf8')) : scriptTexts(readSource(file));
 }
 
 /** The words the saved line starts its sentences with, from describeChange's own texts, and its "Saved". */
@@ -179,7 +179,7 @@ function doubled(file, list, verbs, used = new Set()) {
     for (const t of list) {
         for (const sentence of sentences(t)) {
             if (!saysSaved(sentence, verbs)) continue;
-            const allowed = ALLOWED.findIndex(([f, start]) => f === file && sentence.trim().startsWith(start));
+            const allowed = ALLOWED.findIndex(([f, start]) => withoutExtension(f) === withoutExtension(file) && sentence.trim().startsWith(start));
             if (allowed >= 0) used.add(allowed);
             else found.push(`${file}: ${sentence.trim()}`);
         }
@@ -228,7 +228,7 @@ describe('SHOW-790 one place says a save worked: the frame\'s saved line', () =>
 
     test('SHOW-790 the saved line is the frame\'s alone: only it adds "Saved." to what was done', () => {
         const withSaved = screenFiles().filter((file) => texts(path.join(LWC, file)).some((t) => /. Saved\.$/.test(t)));
-        expect(withSaved).toEqual(['kvellApp/kvellApp.js']);
+        expect(withSaved.map(withoutExtension)).toEqual(['kvellApp/kvellApp']);
     });
 
     test('SHOW-790 the preview\'s strip over Kvell (the preview and the trial) says nothing of a save', () => {

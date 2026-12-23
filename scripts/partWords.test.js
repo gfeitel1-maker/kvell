@@ -13,11 +13,14 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+const { readSource, withoutExtension } = require('./lib/sourceFiles');
 /** A file's text; a `.ts` file as the JavaScript it is (types erased, T30), as that is what the scans read. */
 const read = (...p) => {
-    const text = fs.readFileSync(path.join(root, ...p), 'utf8');
-    return p[p.length - 1].endsWith('.ts') ? require('../core/build/eraseTypes.cjs').erase(text) : text;
+    const file = path.join(root, ...p);
+    return /\.html$|\.css$/.test(file) ? fs.readFileSync(file, 'utf8') : readSource(file);
 };
+/** The lists below name a screen file as it was, and a converted file keeps its place in them: compared without `.js` or `.ts`. */
+const same = (a, b) => withoutExtension(a) === withoutExtension(b);
 const LWC = path.join('core', 'screens', 'lwc');
 /**
  * A part named, or one part's own way of working: everything SHOW-800 lists (Salesforce, Cloudflare, Windows,
@@ -149,7 +152,7 @@ function partNamed(file) {
     const texts = /\.[jt]s$/.test(file)
         ? textsOf(source)
         : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
-    const allowed = NOT_SHOWN[file] ?? [];
+    const allowed = Object.entries(NOT_SHOWN).filter(([f]) => same(f, file)).flatMap(([, t]) => t);
     return texts.filter((t) => NAMES_A_PART.test(t.text) && !allowed.includes(t.text)).map((t) => `${file}:${t.line}: ${t.text.trim()}`);
 }
 
@@ -166,7 +169,7 @@ const WAY_WORDS = /\b(Outlook|Vonage|Microsoft Teams)\b|available now/; // the k
 const SHARED_WAYS = 'core/screens/lwc/kvellMessages/kvellMessages.js';
 
 test('MSG-800 no screen but the shared piece names a way to send that isn\'t built, says "not available now", or reads the part\'s ways itself', () => {
-    const files = screenFiles().filter((f) => f !== SHARED_WAYS);
+    const files = screenFiles().filter((f) => !same(f, SHARED_WAYS));
     const named = files.flatMap((file) => {
         const source = read(file);
         const texts = /\.[jt]s$/.test(file) ? textsOf(source) : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
