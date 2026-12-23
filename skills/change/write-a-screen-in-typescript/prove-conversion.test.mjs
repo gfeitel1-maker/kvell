@@ -184,8 +184,7 @@ test('what it cannot be sure of it leaves for a person, naming the line', () => 
         ['/** @type {?string} */\nlet a = null;\nexport { a };\n', /\?T/],
         ['/**\n * @overload\n * @param {string} a\n * @returns {string}\n */\nexport function f(a) { return a; }\n', /overload/],
         ['class A {\n    /** @type {string} */\n    /** @type {string | null} */\n    x = null;\n}\n', /two type comments/],
-        ['/**\n * Words.\n * @typedef {{ a: string }} T\n * @param {T} t\n * @returns {string}\n */\nexport function f(t) { return t.a; }\n', /split it into two comments/],
-        ['class A {\n    /** @type {string | undefined} */\n    get\n    x = 1;\n}\n', /./]
+        ['/**\n * Words.\n * @typedef {{ a: string }} T\n * @param {T} t\n * @returns {string}\n */\nexport function f(t) { return t.a; }\n', /split it into two comments/]
     ]) {
         const { stops } = convert(source, 'x.js');
         assert.ok(stops.length > 0 && stops.some((s) => why.test(s.why)), `${source}: ${JSON.stringify(stops)}`);

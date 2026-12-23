@@ -117,7 +117,7 @@ export function elides(target, type) {
 }
 
 /** A type's text with each comment-margin removed and lines kept. */
-const cleanType = (type) => type.split('\n').map((l, i) => (i === 0 ? l.trim() : l.replace(/^\s*\*?\s?/, ''))).join('\n').trim();
+const cleanType = (type) => type.split('\n').map((l, i) => (i === 0 ? l.trim() : l.replace(/^[ \t]*\*[ \t]?/, '').replace(/\s+$/, ''))).join('\n').trim();
 
 // ---- the conversion ---------------------------------------------------------------------------------
 
