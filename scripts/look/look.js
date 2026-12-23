@@ -157,7 +157,8 @@ function inCode(text) {
         if (call && /^(setProperty|removeProperty|getPropertyValue|slice|includes|match|startsWith)$/.test(prop)) continue;
         if (!prop || styles(dashed(prop), prop === 'transform' ? 'none' : '')) found.push(`code ${whole.trim()}`);
     }
-    for (const [, n] of code.matchAll(/\.setProperty\(\s*"(\d+)"/g)) if (styles(told(n))) found.push(`code setProperty ${told(n)}`);
+    // --kv-host-top is the height of the header Kvell sits under, told by the page, not a look.
+    for (const [, n] of code.matchAll(/\.setProperty\(\s*"(\d+)"/g)) if (styles(told(n)) && told(n) !== '--kv-host-top') found.push(`code setProperty ${told(n)}`);
     for (const [, n] of code.matchAll(/\.setAttribute\(\s*"(\d+)"/g)) if (told(n) === 'style' || TYPED.test(told(n))) found.push(`code setAttribute ${told(n)}`);
     for (const [, call] of code.matchAll(/\.(animate|insertRule|replaceSync|adoptedStyleSheets)\b/g)) found.push(`code .${call}`);
     // A string that is a style and nothing else, whole or its beginning.

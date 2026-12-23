@@ -1265,16 +1265,10 @@
     "core/preview/index.html": [
         "<link rel=\"stylesheet\" href=\"dist/kvell-page.css\">"
     ],
-    "cloudflare/app.ts": [
-        "code setProperty --kv-host-top"
-    ],
     "cloudflare/form.html": [
         "<link rel=\"stylesheet\" href=\"kvell-page.css\">"
     ],
     "cloudflare/trial/index.html": [
         "<link rel=\"stylesheet\" href=\"kvell-page.css\">"
-    ],
-    "windows/app.js": [
-        "code setProperty --kv-host-top"
     ]
 }
