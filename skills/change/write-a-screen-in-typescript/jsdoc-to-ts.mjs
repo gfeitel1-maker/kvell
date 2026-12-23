@@ -29,7 +29,10 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { log, error } from 'node:console';
 
-const ts = createRequire(import.meta.url)('@typescript/typescript6');
+const require = createRequire(import.meta.url);
+const ts = require('@typescript/typescript6');
+const babel = require('@babel/parser');
+const { erase } = require('../../../core/build/eraseTypes.cjs');
 
 /** The sentence every typed screen carried, now untrue: the types are no longer comments. Replaced, word for word as listed in prove-conversion.mjs. */
 export const TYPES_SENTENCES = [
@@ -149,6 +152,12 @@ export function convert(text, file = 'file.js') {
     /** An `any` in a type needs its `any:` reason within a few lines above (the guard in scripts/types.test.js reads the same). */
     const riskyAt = (type, pos) => risky(type, text.slice(Math.max(0, text.lastIndexOf('\n', Math.max(0, pos - 1) - 0) - 400), pos + 400).includes('any:'));
     let count = 0;
+    /** Where the top of the file ends: the first statement that is not an import. Declarations in comments above it are placed together, below the imports. */
+    const firstCode = sf.statements.find((st) => !ts.isImportDeclaration(st));
+    const leadingEnd = firstCode ? firstCode.getStart() : text.length;
+    const typeImports = [];
+    const topTypes = [];
+    const recs = [];
     /** The indentation of the comment being rewritten (a one-line comment that now holds two pieces becomes several lines). */
     let emitIndent = '';
 
@@ -504,8 +513,12 @@ export function convert(text, file = 'file.js') {
             const par = node.parent;
             const bare = ts.isParenthesizedExpression(par) || ts.isVariableDeclaration(par) && par.initializer === node || (ts.isReturnStatement(par) && !/[\n]|\/[/*]/.test(text.slice(node.getStart(), node.getEnd()))) || ts.isArrayLiteralExpression(par) || ts.isPropertyAssignment(par) && par.initializer === node || ts.isExpressionStatement(par) || (ts.isCallExpression(par) || ts.isNewExpression(par)) && par.expression !== node || ts.isBinaryExpression(par) && par.operatorToken.kind === ts.SyntaxKind.EqualsToken && par.right === node || ts.isJsxExpression?.(par) === true;
             if (bare && !ts.isExpressionStatement(par)) {
-                edit(open, open + 1, '');
-                edit(node.getEnd() - 1, node.getEnd(), '');
+                // Brackets that held the expression on lines of its own go with the line breaks, so no `const p = ` or lone `;` is left.
+                const gap = /^\s*/.exec(text.slice(open + 1, innerStart))[0].length;
+                const tail = /^\s*$/.test(text.slice(innerEnd, node.getEnd() - 1));
+                edit(open, open + 1 + gap, '');
+                if (tail) edit(innerEnd, node.getEnd(), '');
+                else edit(node.getEnd() - 1, node.getEnd(), '');
             }
             if (needsBrackets) {
                 edit(innerStart, innerStart, '(');
@@ -550,6 +563,8 @@ export function convert(text, file = 'file.js') {
         const indent = alone ? text.slice(lineStart, doc.pos) : '';
         const decls = [];
         const keptBlocks = [];
+        // Inside a function a type is local (`type`), at the top of the module it is exported.
+        const exported = ts.findAncestor(node.parent, (n) => ts.isFunctionLike(n) || ts.isBlock(n)) ? '' : 'export ';
         let bad = false;
         let i = 0;
         const blocks = parsed.blocks;
@@ -564,9 +579,9 @@ export function convert(text, file = 'file.js') {
                 const m = /^(\{[\s\S]*\})\s*from\s*(['"][^'"]+['"])$/.exec(body);
                 const d = /^([\w$]+)\s+from\s+(['"][^'"]+['"])$/.exec(body);
                 const ns = /^\*\s+as\s+([\w$]+)\s+from\s+(['"][^'"]+['"])$/.exec(body);
-                if (m) decls.push(`import type ${m[1].replace(/\s*\n\s*/g, ' ')} from ${m[2]};`);
-                else if (d) decls.push(`import type ${d[1]} from ${d[2]};`);
-                else if (ns) decls.push(`import type * as ${ns[1]} from ${ns[2]};`);
+                if (m) decls.push({ kind: 'import', from: m[2], names: m[1].replace(/^\{|\}$/g, '').split(',').map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean) });
+                else if (d) decls.push({ kind: 'import', from: d[2], line: `import type ${d[1]} from ${d[2]};` });
+                else if (ns) decls.push({ kind: 'import', from: ns[2], line: `import type * as ${ns[1]} from ${ns[2]};` });
                 else {
                     stop(doc.pos, `cannot read @import ${body}`);
                     bad = true;
@@ -607,8 +622,8 @@ export function convert(text, file = 'file.js') {
                 }
                 const why = riskyAt(type, doc.pos);
                 if (/^Object$/i.test(type) && props.length) {
-                    const body2 = props.map((p) => `${p.description ? `${indentLines(`/** ${p.description} */`, '    ')}\n` : ''}    ${p.name}${p.optional ? '?' : ''}: ${indentType(p.type)};`).join('\n');
-                    decls.push(`${docOf(description)}export interface ${name} {\n${body2}\n}`);
+                    const body2 = props.map((p) => `${p.description ? `    /** ${p.description.replace(/\s*\n\s*/g, ' ')} */\n` : ''}    ${p.name}${p.optional ? '?' : ''}: ${indentType(p.type)};`).join('\n');
+                    decls.push({ kind: 'type', text: `${docOf(description)}${exported}interface ${name} {\n${body2}\n}` });
                 } else if (why) {
                     stop(doc.pos, `@typedef ${name}: ${why}`);
                     bad = true;
@@ -616,7 +631,7 @@ export function convert(text, file = 'file.js') {
                     stop(doc.pos, `@typedef ${name}: properties on a type that is not {Object}`);
                     bad = true;
                 } else {
-                    decls.push(`${docOf(description)}export type ${name} = ${indentType(type)};`);
+                    decls.push({ kind: 'type', text: `${docOf(description)}${exported}type ${name} = ${indentType(type)};` });
                 }
                 continue;
             }
@@ -631,20 +646,79 @@ export function convert(text, file = 'file.js') {
         // Description words (blocks without a tag, and tags left alone) stay in a comment for what follows.
         let keep = emit(parsed, keptBlocks);
         for (const [re, to] of TYPES_SENTENCES) keep = keep.replace(re, to);
-        // The imports are one block, a blank line before the first declaration under them.
-        const spaced = decls.map((d, k) => (k && decls[k - 1].startsWith('import') && !d.startsWith('import') ? `\n${indent}${d}` : d));
-        const pieces = [...spaced, ...(keep ? [keep] : [])];
-        // A declaration straight under an import line gets a blank line between.
-        const prevLine = text.slice(0, lineStart).split('\n').slice(-2, -1)[0] ?? '';
-        const gap = alone && /^(?:import\b|\/\*\*\s*@import\b)/.test(prevLine) && decls.length && !decls[0].startsWith('import') ? '\n' : '';
-        const joined = gap + pieces.map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(decls.length && keep ? `\n\n` : '\n');
-        if (!pieces.length) {
-            if (alone) {
-                const nl = text.indexOf('\n', doc.end);
-                edit(lineStart, nl < 0 ? text.length : nl + 1, '');
-            } else edit(doc.pos, doc.end, '');
-        } else edit(doc.pos, doc.end, joined);
+        for (const d of decls) if (d.kind === 'import') typeImports.push(d);
+        const types = decls.filter((d) => d.kind === 'type').map((d) => d.text);
+        if (doc.pos < leadingEnd) {
+            // At the top: the description stays where it was, and the declarations go together below the imports (placed at the end).
+            topTypes.push(...types);
+            recs.push({ doc, keep, alone, lineStart, indent });
+        } else {
+            // Further down (a type beside the code it describes): the types stay in place, the imports go to the top.
+            const joined = [...types, ...(keep ? [keep] : [])].map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(types.length && keep ? `\n\n` : '\n');
+            if (!joined) removeComment(doc, alone, lineStart);
+            else edit(doc.pos, doc.end, joined);
+        }
         count++;
+    }
+
+    /** Removes a comment: its whole line when it is alone on it (and one of two blank lines around it). */
+    function removeComment(doc, alone, lineStart) {
+        if (!alone) {
+            const ws = /^[ \t]*/.exec(text.slice(doc.end))[0].length;
+            edit(doc.pos, doc.end + ws, '');
+            return;
+        }
+        const nl = text.indexOf('\n', doc.end);
+        let after = nl < 0 ? text.length : nl + 1;
+        const blankBefore = lineStart === 0 || text.slice(Math.max(0, lineStart - 2), lineStart) === '\n\n';
+        if (blankBefore && /^[ \t]*\r?\n/.test(text.slice(after))) after += /^[ \t]*\r?\n/.exec(text.slice(after))[0].length;
+        edit(lineStart, after, '');
+    }
+
+    /** The type imports merged by module (the names of one module on one line), then the types, as one block of lines. */
+    function declarationBlock() {
+        const byModule = new Map();
+        const lines = [];
+        for (const d of typeImports) {
+            if (d.line) lines.push(d.line);
+            else if (byModule.has(d.from)) for (const n of d.names) { if (!byModule.get(d.from).names.includes(n)) byModule.get(d.from).names.push(n); }
+            else {
+                const entry = { names: [...d.names] };
+                byModule.set(d.from, entry);
+                lines.push(entry);
+            }
+        }
+        const importLines = lines.map((l) => (typeof l === 'string' ? l : `import type { ${l.names.join(', ')} } from ${[...byModule].find(([, v]) => v === l)[0]};`));
+        return { importLines, types: topTypes };
+    }
+
+    /** Puts the collected declarations in their place: below the file's own imports, or where the last top declaration comment stood. */
+    function placeDeclarations() {
+        const { importLines, types } = declarationBlock();
+        const block = [importLines.join('\n'), types.join('\n')].filter(Boolean).join('\n\n');
+        const realImports = sf.statements.filter((st) => ts.isImportDeclaration(st) && st.getStart() < leadingEnd);
+        if (!block) {
+            for (const r of recs) if (r.keep) edit(r.doc.pos, r.doc.end, r.keep); else removeComment(r.doc, r.alone, r.lineStart);
+            return;
+        }
+        if (realImports.length) {
+            for (const r of recs) if (r.keep) edit(r.doc.pos, r.doc.end, r.keep); else removeComment(r.doc, r.alone, r.lineStart);
+            const last = realImports[realImports.length - 1];
+            const nl = text.indexOf('\n', last.getEnd());
+            if (nl < 0) return stops.push({ line: lineOf(last.getEnd()), why: 'the last import is the end of the file' });
+            const at = nl + 1;
+            const followedByBlank = /^[ \t]*\r?\n/.test(text.slice(at));
+            const lead = importLines.length ? '' : '\n';
+            edit(at, at, `${lead}${block}\n${followedByBlank ? '' : '\n'}`);
+        } else if (recs.length) {
+            const anchor = recs[recs.length - 1];
+            for (const r of recs.slice(0, -1)) if (r.keep) edit(r.doc.pos, r.doc.end, r.keep); else removeComment(r.doc, r.alone, r.lineStart);
+            const indent = anchor.indent;
+            const body = `${anchor.keep ? `${anchor.keep}\n\n${indent}` : ''}${block.split('\n').map((l, k) => (k && l ? indent + l : l)).join('\n')}`;
+            edit(anchor.doc.pos, anchor.doc.end, body);
+        } else if (typeImports.length) {
+            stops.push({ line: 1, why: 'an @import after the code, and no import above it: a person places the type imports' });
+        }
     }
 
     function docOf(description) {
@@ -655,6 +729,7 @@ export function convert(text, file = 'file.js') {
     const indentLines = (c) => c;
 
     visit(sf);
+    placeDeclarations();
 
     // `// @ts-check` is gone: every .ts is checked.
     const tsCheck = /^\/\/ @ts-check[ \t]*\r?\n/m.exec(text);
@@ -682,6 +757,14 @@ export function convert(text, file = 'file.js') {
     for (const m of out.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
         const left = /@(?:type|param|returns?|property|prop|satisfies)\s*\{|(?:^|\n)[ \t*]*@(?:import|template|typedef|overload|callback)\b/.exec(m[0].replace(/\{@link[^}]*\}/g, ''));
         if (left) stops.push({ line: out.slice(0, m.index + left.index).split('\n').length, why: `a type tag (${left[0].trim().slice(0, 20)}) would be left in the output, at line ${out.slice(0, m.index + left.index).split('\n').length} of the converted text` });
+    }
+    // The output must itself be TypeScript the build can erase and read as JavaScript: a form that isn't valid where it stands is a stop.
+    if (!stops.length) {
+        try {
+            babel.parse(erase(out), { sourceType: 'module', plugins: ['decorators'] });
+        } catch (e) {
+            stops.push({ line: 1, why: `the converted text can't be erased and read as JavaScript (${String(e.message).split('\n')[0]})` });
+        }
     }
     return { text: out, stops, count };
 }

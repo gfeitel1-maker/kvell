@@ -103,8 +103,9 @@ const bodyOf = (c) => c.value.replace(/^\*/, '').split('\n').map((l) => l.replac
 function piecesOf(c, old) {
     if (c.type === 'CommentLine') {
         const t = squash(c.value);
-        return !t || (old && t === '@ts-check') || /^by hand:/.test(t) ? [] : [t];
+        return !t || (old && t === '@ts-check') || /^by hand:/.test(t) ? [] : [{ t }];
     }
+    let typedef = null;
     let body = bodyOf(c);
     if (old) body = body.replace(OLD_SENTENCE, NEW_SENTENCE);
     // A tag starts a piece: at the start of a line, or in the middle of one when a {type} follows it.
@@ -117,47 +118,94 @@ function piecesOf(c, old) {
         if (!piece) return;
         const tag = /^@([\w-]+)\s*/.exec(piece);
         if (!tag || !old) {
-            out.push(squash(tag && tag[1] === 'return' ? piece.replace(/^@return\b/, '@returns') : piece));
+            out.push({ t: squash(tag && tag[1] === 'return' ? piece.replace(/^@return\b/, '@returns') : piece) });
             return;
         }
         const name = tag[1] === 'return' ? 'returns' : tag[1];
         let rest = piece.slice(tag[0].length).trim();
         if (['ts-check', 'import', 'overload'].includes(name)) return;
         if (!['type', 'param', 'returns', 'template', 'typedef', 'property', 'prop', 'callback', 'satisfies'].includes(name)) {
-            out.push(squash(piece));
+            out.push({ t: squash(piece) });
             return;
         }
         const typed = braces(rest);
         if (typed) rest = typed[1].trim();
-        if (name === 'type' || name === 'satisfies') out.push(squash(rest));
-        else if (name === 'returns') out.push(squash(rest && `@returns ${rest}`));
+        if (name === 'type' || name === 'satisfies') out.push({ t: squash(rest) });
+        else if (name === 'returns') out.push({ t: squash(rest && `@returns ${rest}`) });
         else if (name === 'template') {
             // `@template {C} A, B`: the names moved into the code; words after them would be prose.
             const m = /^[\w$]+(?:\s*,\s*[\w$]+)*\s*(?:-\s*)?([\s\S]*)$/.exec(rest);
-            out.push(squash(m ? m[1] : rest));
+            out.push({ t: squash(m ? m[1] : rest) });
         } else {
             const m = /^(\[[^\]]*\]|[\w$.]+)\s*(?:-\s+)?([\s\S]*)$/.exec(rest);
-            if (!m) out.push(`?? ${squash(piece)}`);
-            else if (name === 'param') out.push(squash(m[2].trim() ? `@param ${m[1].replace(/^\[|[=\]].*$/g, '')} ${m[2]}` : ''));
-            else out.push(squash(m[2]));
+            if (!m) out.push({ t: `?? ${squash(piece)}` });
+            else if (name === 'param') out.push({ t: squash(m[2].trim() ? `@param ${m[1].replace(/^\[|[=\]].*$/g, '')} ${m[2]}` : '') });
+            else if (name === 'typedef') {
+                // A type's description is anchored to the type's name, so it may move with the type.
+                typedef = m[1];
+                out.push({ t: squash(m[2]), anchor: `type:${m[1]}` });
+            } else if (name === 'property' || name === 'prop') out.push({ t: squash(m[2]), anchor: `type:${typedef}.${m[1].replace(/^\[|[=\]].*$/g, '')}` });
+            else out.push({ t: squash(m[2]) });
         }
     });
-    return out.filter(Boolean);
+    return out.filter((x) => x.t);
+}
+
+/**
+ * For the new file: where a type's own description may stand. A `/** *\/` comment directly above a type (or one of an interface's
+ * members) belongs to that type's name, and so may move with it (the old file kept it in a `@typedef` line).
+ */
+function typeAnchors(ast) {
+    const at = new Map();
+    for (const st of ast.program.body) {
+        const d = st.declaration ?? st;
+        if (d.type !== 'TSTypeAliasDeclaration' && d.type !== 'TSInterfaceDeclaration') continue;
+        at.set(st.start, `type:${d.id.name}`);
+        if (d.type === 'TSInterfaceDeclaration') for (const m of d.body.body) if (m.key) at.set(m.start, `type:${d.id.name}.${m.key.name ?? m.key.value}`);
+    }
+    return [...at].sort((x, y) => x[0] - y[0]);
 }
 
 /** Every piece of prose of a file, in order, each with the code token it stands before and whether code stood before it on its line. */
 function commentList(ast, toks, text, old) {
+    const anchors = old ? [] : typeAnchors(ast);
     return ast.comments.flatMap((c) => {
         const at = before(toks, c.start);
         const trailing = at > 0 && !text.slice(toks[at - 1].end, c.start).includes('\n');
-        return piecesOf(c, old).map((t) => ({ t, at, trailing, line: c.loc.start.line, next: toks[at]?.raw ?? 'the end' }));
+        const own = anchors.find(([pos]) => pos >= c.end && /^\s*$/.test(text.slice(c.end, pos)) && (text.slice(c.end, pos).match(/\n/g) ?? []).length <= 1);
+        return piecesOf(c, old).map(({ t, anchor }) => ({ t, anchor, alt: own?.[1], at, trailing, line: c.loc.start.line, next: toks[at]?.raw ?? 'the end' }));
     });
 }
 
 // ---- 3. the types --------------------------------------------------------------------------------------
 
-/** A type as one comparable string: no spaces, no comment margins, `;` as `,`, no comma before a closing bracket. */
-const typeText = (s) => s.replace(/\n[ \t]*\*[ \t]?/g, '\n').replace(/\s+/g, '').replace(/;/g, ',').replace(/,(?=[}\])>])/g, '');
+/**
+ * A type as one comparable string, in its tokens: spaces only where two words meet (`readonly any[]`, `typeof x`), everything inside a
+ * quote kept exactly (`'On leave'` is not `'Onleave'`), no comment margins, `;` as `,`, no comma before a closing bracket.
+ */
+const typeText = (source) => {
+    const s = source.replace(/\n[ \t]*\*[ \t]?/g, '\n');
+    let out = '';
+    let i = 0;
+    while (i < s.length) {
+        const c = s[i];
+        if (c === "'" || c === '"' || c === '`') {
+            let j = i + 1;
+            while (j < s.length && s[j] !== c) j += s[j] === '\\' ? 2 : 1;
+            out += s.slice(i, j + 1);
+            i = j + 1;
+        } else if (/\s/.test(c)) {
+            let j = i;
+            while (j < s.length && /\s/.test(s[j])) j++;
+            if (/[\w$]/.test(out[out.length - 1] ?? '') && /[\w$]/.test(s[j] ?? '')) out += ' ';
+            i = j;
+        } else {
+            out += c === ';' ? ',' : c;
+            i++;
+        }
+    }
+    return out.replace(/,(?=[}\])>])/g, '');
+};
 
 /** What a plain literal says its own type is, so a type written for it may be left out. */
 function literalType(init) {
@@ -175,7 +223,7 @@ function hostOf(n) {
     return at;
 }
 
-/** A JSDoc type expression as { type, optional }: `T=` is optional, `...T` a rest of `T[]`. */
+/** A JSDoc type expression as { type, optional, rest }: `T=` is optional, `...T` a rest of `T[]`. */
 function docType(te) {
     let s = typeText(te.type.getText());
     let rest = false;
@@ -188,112 +236,234 @@ function docType(te) {
         optional = true;
         s = s.slice(0, -1);
     }
-    return { type: rest ? `${/[|&]/.test(s) ? `(${s})` : s}[]` : s, optional };
+    return { type: rest ? `${/[|&]/.test(s) ? `(${s})` : s}[]` : s, optional, rest };
 }
 
-const MEMBER_MODIFIERS = [ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.ReadonlyKeyword, ts.SyntaxKind.AbstractKeyword, ts.SyntaxKind.OverrideKeyword, ts.SyntaxKind.AccessorKeyword];
+/** Type parameters as one string: `<T extends C = D>`, from the old `@template` tags or the new `<...>`. */
+const paramsText = (list) => (list.length ? `<${list.join(',')}>` : '');
+const oldTemplates = (tags) => tags.flatMap((t) => t.typeParameters.map((p) => `${p.name.text}${t.constraint ? ` extends ${docType(t.constraint).type}` : ''}`));
+const newTemplates = (params) => (params ?? []).map((p) => `${p.name.text}${p.constraint ? ` extends ${typeText(p.constraint.getText())}` : ''}${p.default ? `=${typeText(p.default.getText())}` : ''}`);
 
-/** The types the old file wrote in comments: [{ key, type, extra, pos }]. */
-function oldTypes(text, toks) {
+/** One signature as a string both sides write the same way: type parameters, each parameter (name, rest, optional, type) and the return. */
+const signatureText = (templates, params, returns) => `${paramsText(templates)}(${params.map((p) => `${p.rest ? '...' : ''}${p.name}${p.optional ? '?' : ''}:${p.type}`).join(',')})=>${returns}`;
+
+const MEMBER_MODIFIERS = [ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.ReadonlyKeyword, ts.SyntaxKind.AbstractKeyword, ts.SyntaxKind.OverrideKeyword, ts.SyntaxKind.AccessorKeyword, ts.SyntaxKind.DeclareKeyword];
+
+/** Every type tag a JSDoc comment of the old file holds: [{ pos, line, text }], the text being the tag as written (to the next tag). */
+function typeTagsIn(comments, text) {
+    const found = [];
+    for (const c of comments) {
+        if (c.type !== 'CommentBlock' || !c.value.startsWith('*')) continue;
+        const body = c.value;
+        for (const m of body.matchAll(/@(type|param|returns?|property|prop|typedef|template|import|overload|callback|satisfies|this|enum|extends|augments|implements)\b/g)) {
+            const lineStart = /(^|\n)[ \t]*\*?[ \t]*$/.test(body.slice(0, m.index));
+            const braced = /^\s*\{/.test(body.slice(m.index + m[0].length));
+            if (!braced && !(lineStart && ['import', 'template', 'overload'].includes(m[1]))) continue;
+            const pos = c.start + 2 + m.index;
+            const next = body.slice(m.index + 1).search(/\n[ \t]*\*?[ \t]*@[a-z]|[ \t]@(?:type|param|returns?|template)\s*\{/);
+            const raw = body.slice(m.index, next < 0 ? undefined : m.index + 1 + next);
+            found.push({ pos, line: text.slice(0, pos).split('\n').length, text: squash(raw.replace(/\n[ \t]*\*[ \t]?/g, '\n')), type: braces(raw.slice(m[0].length).trim())?.[0] });
+        }
+    }
+    return found;
+}
+
+/** Type imports of one module, in whatever number of lines, as one: the same names, in any order (the tool writes them merged). */
+function mergeImports(list) {
+    const merged = new Map();
+    const out = [];
+    for (const x of list) {
+        if (!x.key.startsWith('import@') || !x.type.startsWith('{')) {
+            out.push(x);
+        } else if (merged.has(x.key)) merged.get(x.key).names.push(...x.type.slice(1, -1).split(',').filter(Boolean));
+        else {
+            const m = { ...x, names: x.type.slice(1, -1).split(',').filter(Boolean) };
+            merged.set(x.key, m);
+            out.push(m);
+        }
+    }
+    return out.map((x) => (x.names ? { ...x, type: `{${[...new Set(x.names)].sort().join(',')}}` } : x));
+}
+
+/** The types the old file wrote in comments: { types: [{ key, type, extra, pos }], unread: the type tags no place was found for }. */
+function oldTypes(text, toks, comments) {
     const sf = ts.createSourceFile('old.js', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
     const at = (p) => before(toks, p);
     const out = [];
     const seen = new Set();
-    const put = (key, type, extra, node) => out.push({ key, type, extra: extra ?? '', pos: node.getStart() });
+    const read = new Set();
+    const put = (key, type, extra, node, tag) => {
+        out.push({ key, type, extra: extra ?? '', pos: node.getStart() });
+        if (tag) read.add(tag.getStart());
+    };
+    /** `@type {(a: A, b?: B) => R}` on a function: each parameter and the return, in the places the new file writes them. */
+    const functionType = (fn, tag) => {
+        const type = tag.typeExpression?.type;
+        if (!type || !ts.isFunctionTypeNode(type)) return false;
+        type.parameters.forEach((p, i) => {
+            const target = fn.parameters[i];
+            if (!target) return;
+            const t = typeText(p.type.getText());
+            const rest = Boolean(p.dotDotDotToken);
+            put(`Parameter@${at(target.name.getStart())}`, rest ? t : t, p.questionToken && !target.initializer ? 'optional' : '', target);
+        });
+        put(`return@${at(fn.getStart())}`, typeText(type.type.getText()), '', fn);
+        read.add(tag.getStart());
+        return true;
+    };
     const visit = (n) => {
         for (const doc of n.jsDoc ?? []) {
             if (seen.has(doc)) continue;
             seen.add(doc);
+            const templates = [];
+            const overloads = [];
             for (const tag of doc.tags ?? []) {
-                if (ts.isJSDocTypedefTag(tag)) {
+                if (ts.isJSDocTemplateTag(tag)) {
+                    templates.push(tag);
+                    read.add(tag.getStart());
+                } else if (ts.isJSDocTypedefTag(tag)) {
                     const te = tag.typeExpression;
                     if (!te) continue;
+                    const props = ts.isJSDocTypeLiteral(te) ? te.jsDocPropertyTags ?? [] : [];
                     const type = ts.isJSDocTypeLiteral(te)
-                        ? `{${(te.jsDocPropertyTags ?? []).map((p) => `${p.name.getText()}${p.isBracketed ? '?' : ''}:${p.typeExpression ? docType(p.typeExpression).type : ''}`).join(',')}}`
+                        ? `{${props.map((p) => `${p.name.getText()}${p.isBracketed ? '?' : ''}:${p.typeExpression ? docType(p.typeExpression).type : ''}`).join(',')}}`
                         : docType(te).type;
-                    put(`typedef@${tag.name?.getText()}`, type, '', n);
+                    for (const p of props) read.add(p.getStart());
+                    put(`typedef@${tag.name?.getText()}`, `${paramsText(oldTemplates(templates.splice(0)))}${type}`, '', n, tag);
                 } else if (tag.kind === ts.SyntaxKind.JSDocImportTag) {
-                    put(`import@${typeText(tag.moduleSpecifier.getText())}`, typeText(tag.importClause?.getText() ?? ''), '', n);
-                } else if (ts.isJSDocTemplateTag(tag)) {
-                    for (const p of tag.typeParameters) put(`template@${at(n.getStart())}:${p.name.text}`, tag.constraint ? docType(tag.constraint).type : '', '', n);
-                } else if (['overload', 'callback', 'this', 'satisfies', 'enum'].includes(tag.tagName.text)) {
-                    put(`by-a-person@${tag.tagName.text}@${at(n.getStart())}`, typeText(tag.getText()), '', n);
+                    put(`import@${typeText(tag.moduleSpecifier.getText())}`, typeText(tag.importClause?.getText() ?? ''), '', n, tag);
+                } else if (ts.isJSDocOverloadTag(tag)) {
+                    const sig = tag.typeExpression;
+                    const params = sig.parameters.map((p) => {
+                        const d = p.typeExpression ? docType(p.typeExpression) : { type: '(none)', optional: false, rest: false };
+                        return { name: p.name.getText(), type: d.type, optional: p.isBracketed || d.optional, rest: d.rest };
+                    });
+                    for (const p of sig.parameters) read.add(p.getStart());
+                    if (sig.type) read.add(sig.type.getStart());
+                    const ret = sig.type?.typeExpression ? docType(sig.type.typeExpression).type : '(none)';
+                    overloads.push(signatureText(oldTemplates(sig.typeParameters ?? []), params, ret));
+                    read.add(tag.getStart());
+                } else if (['callback', 'this', 'satisfies', 'enum'].includes(tag.tagName.text)) {
+                    put(`by-a-person@${tag.tagName.text}@${at(n.getStart())}`, typeText(tag.getText()), '', n, tag);
                 }
             }
+            for (const t of templates) {
+                for (const p of t.typeParameters) put(`template@${at(n.getStart())}:${p.name.text}`, t.constraint ? docType(t.constraint).type : '', '', n);
+            }
+            overloads.forEach((sig, i) => put(`overload@${at(n.getStart())}#${i}`, sig, '', n));
         }
         if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) {
             const where = `${ts.SyntaxKind[n.kind]}@${at(n.name.getStart())}`;
             let expression;
             let optional = false;
+            let tag;
             if (ts.isParameter(n)) {
-                const tag = ts.getJSDocParameterTags(n)[0];
-                expression = tag?.typeExpression ?? ts.getJSDocTypeTag(n)?.typeExpression ?? null;
-                optional = Boolean(tag?.isBracketed);
-            } else expression = ts.getJSDocTypeTag(n)?.typeExpression ?? null;
+                const ptag = ts.getJSDocParameterTags(n)[0];
+                tag = ptag?.typeExpression ? ptag : ts.getJSDocTypeTag(n);
+                expression = ptag?.typeExpression ?? ts.getJSDocTypeTag(n)?.typeExpression ?? null;
+                optional = Boolean(ptag?.isBracketed);
+            } else {
+                tag = ts.getJSDocTypeTag(n);
+                expression = tag?.typeExpression ?? null;
+            }
             if (expression) {
                 const d = docType(expression);
                 const lit = !ts.isParameter(n) && !(ts.isVariableDeclaration(n) && ts.getCombinedNodeFlags(n) & ts.NodeFlags.Const) ? literalType(n.initializer) : null;
-                if (d.type !== lit) put(where, d.type, (optional || d.optional) && !n.initializer && !n.dotDotDotToken ? 'optional' : '', n);
+                if (d.type !== lit) put(where, d.type, (optional || d.optional) && !n.initializer && !n.dotDotDotToken ? 'optional' : '', n, tag);
+                else read.add(tag.getStart());
             } else if (optional && !n.initializer) put(where, '(none)', 'optional', n);
+            if (tag) read.add(tag.getStart());
         }
         if (ts.isFunctionLike(n) && !ts.isTypeNode(n) && !ts.isCallSignatureDeclaration(n)) {
-            let expression = ts.getJSDocReturnTag(n)?.typeExpression;
-            if (!expression && ts.isGetAccessorDeclaration(n)) expression = ts.getJSDocTypeTag(n)?.typeExpression;
-            if (expression) put(`return@${at(n.getStart())}`, docType(expression).type, '', n);
+            const returnTag = ts.getJSDocReturnTag(n);
+            let expression = returnTag?.typeExpression;
+            let tag = returnTag;
+            if (!expression && ts.isGetAccessorDeclaration(n)) {
+                tag = ts.getJSDocTypeTag(n);
+                expression = tag?.typeExpression;
+            }
+            if (expression) put(`return@${at(n.getStart())}`, docType(expression).type, '', n, tag);
+            // `/** @type {(a: A) => R} */` straight above a function or method, or on an object property that holds one.
+            if (ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) for (const d of n.jsDoc ?? []) for (const t of d.tags ?? []) if (ts.isJSDocTypeTag(t)) functionType(n, t);
+        }
+        if (ts.isPropertyAssignment(n) && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))) {
+            for (const d of n.jsDoc ?? []) for (const t of d.tags ?? []) if (ts.isJSDocTypeTag(t)) functionType(n.initializer, t);
         }
         if (ts.isParenthesizedExpression(n)) {
             const tag = (n.jsDoc ?? []).flatMap((d) => d.tags ?? []).find((t) => ts.isJSDocTypeTag(t));
-            if (tag?.typeExpression) put(`cast@${at(n.expression.getStart())}-${at(n.expression.getEnd())}`, docType(tag.typeExpression).type, '', n);
+            if (tag?.typeExpression) put(`cast@${at(n.expression.getStart())}-${at(n.expression.getEnd())}`, docType(tag.typeExpression).type, '', n, tag);
         }
         ts.forEachChild(n, visit);
     };
     visit(sf);
-    return out;
+    return { types: mergeImports(out), unread: typeTagsIn(comments, text).filter((t) => !read.has(t.pos)) };
 }
 
-/** The types the new file writes: [{ key, type, extra, pos }], and its `declare` fields: [{ name, type, hasValue, pos }]. */
+/** The types the new file writes: { types: [{ key, type, extra, pos }], declared: its `declare` fields }. */
 function newTypes(text, toks) {
     const sf = ts.createSourceFile('new.ts', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
     const at = (p) => before(toks, p);
+    const lineAt = (p) => sf.getLineAndCharacterOfPosition(p).line + 1;
     const out = [];
     const declared = [];
+    const assigned = new Map();
+    const overloadCount = new Map();
     const put = (key, type, extra, node) => out.push({ key, type, extra: extra ?? '', pos: node.getStart() });
+    const form = (n, what) => put(`new form@${at(n.getStart())}`, what, '', n);
     const visit = (n) => {
+        if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(n.left) && n.left.expression.kind === ts.SyntaxKind.ThisKeyword) {
+            assigned.set(n.left.name.text, [...(assigned.get(n.left.name.text) ?? []), lineAt(n.getStart())]);
+        }
         if (ts.isPropertyDeclaration(n) && n.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)) {
             declared.push({ name: n.name.getText(), type: n.type ? typeText(n.type.getText()) : '(none)', hasValue: Boolean(n.initializer), pos: n.getStart() });
             return;
         }
         if (ts.isParameter(n) || ts.isVariableDeclaration(n) || ts.isPropertyDeclaration(n)) {
             if (n.type || n.questionToken || n.exclamationToken) put(`${ts.SyntaxKind[n.kind]}@${at(n.name.getStart())}`, n.type ? typeText(n.type.getText()) : '(none)', n.questionToken ? 'optional' : n.exclamationToken ? '!' : '', n);
-            if (ts.isParameter(n) || ts.isPropertyDeclaration(n)) for (const m of n.modifiers ?? []) if (MEMBER_MODIFIERS.includes(m.kind)) put(`new modifier@${at(n.getStart())}`, m.getText(), '', n);
         }
-        if (ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) for (const m of n.modifiers ?? []) if (MEMBER_MODIFIERS.includes(m.kind)) put(`new modifier@${at(n.getStart())}`, m.getText(), '', n);
+        // Every modifier only TypeScript has, wherever it stands (a member, a class, a statement), is new.
+        if (ts.canHaveModifiers(n)) for (const m of ts.getModifiers(n) ?? []) if (MEMBER_MODIFIERS.includes(m.kind)) put(`new modifier@${at(n.getStart())}`, m.getText(), '', n);
         if (ts.isFunctionLike(n) && !ts.isTypeNode(n) && !ts.isCallSignatureDeclaration(n)) {
-            if (n.type) put(`return@${at(n.getStart())}`, typeText(n.type.getText()), '', n);
-            if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && !n.body) put(`by-a-person@overload@${at(n.getStart())}`, typeText(n.getText()), '', n);
             const host = hostOf(n);
-            for (const p of n.typeParameters ?? []) put(`template@${at(host.getStart())}:${p.name.text}`, p.constraint ? typeText(p.constraint.getText()) : '', p.default ? `default ${typeText(p.default.getText())}` : '', n);
+            if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && !n.body) {
+                const k = at(n.getStart());
+                const i = overloadCount.get(k) ?? 0;
+                overloadCount.set(k, i + 1);
+                const params = n.parameters.map((p) => ({ name: p.name.getText(), type: p.type ? typeText(p.type.getText()) : '(none)', optional: Boolean(p.questionToken), rest: Boolean(p.dotDotDotToken) }));
+                put(`overload@${k}#${i}`, signatureText(newTemplates(n.typeParameters), params, n.type ? typeText(n.type.getText()) : '(none)'), '', n);
+            } else {
+                if (n.type) put(`return@${at(n.getStart())}`, typeText(n.type.getText()), '', n);
+                for (const p of n.typeParameters ?? []) put(`template@${at(host.getStart())}:${p.name.text}`, p.constraint ? typeText(p.constraint.getText()) : '', p.default ? `default ${typeText(p.default.getText())}` : '', n);
+            }
         }
         if (ts.isAsExpression(n)) put(`cast@${at(n.expression.getStart())}-${at(n.expression.getEnd())}`, typeText(n.type.getText()), '', n);
-        if (ts.isTypeAliasDeclaration(n)) put(`typedef@${n.name.text}`, `${typeText(n.type.getText())}${n.typeParameters ? '<generic>' : ''}`, '', n);
-        if (ts.isInterfaceDeclaration(n)) put(`typedef@${n.name.text}`, `{${n.members.map((m) => `${m.name?.getText()}${m.questionToken ? '?' : ''}:${typeText(m.type?.getText() ?? '')}`).join(',')}}`, '', n);
+        if (ts.isTypeAliasDeclaration(n)) put(`typedef@${n.name.text}`, `${paramsText(newTemplates(n.typeParameters))}${typeText(n.type.getText())}`, '', n);
+        if (ts.isInterfaceDeclaration(n)) put(`typedef@${n.name.text}`, `${paramsText(newTemplates(n.typeParameters))}${(n.heritageClauses ?? []).map((h) => typeText(h.getText())).join(',')}{${n.members.map((m) => `${m.name?.getText()}${m.questionToken ? '?' : ''}:${typeText(m.type?.getText() ?? '')}`).join(',')}}`, '', n);
         if (ts.isImportDeclaration(n) && n.importClause?.isTypeOnly) put(`import@${typeText(n.moduleSpecifier.getText())}`, typeText(n.importClause.getText().replace(/^type\s*/, '')), '', n);
+        if (ts.isExportDeclaration(n) && n.isTypeOnly) form(n, n.getText().slice(0, 80));
         if (ts.isNonNullExpression(n)) put(`new non-null mark@${at(n.getStart())}`, n.getText().slice(0, 50), '', n);
-        if (n.kind === ts.SyntaxKind.SatisfiesExpression || ts.isTypeAssertionExpression(n)) put(`new cast form@${at(n.getStart())}`, n.getText().slice(0, 50), '', n);
+        if (n.kind === ts.SyntaxKind.SatisfiesExpression || ts.isTypeAssertionExpression(n)) form(n, n.getText().slice(0, 50));
         if ((ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isExpressionWithTypeArguments(n) || ts.isTaggedTemplateExpression(n)) && n.typeArguments) put(`new type arguments@${at(n.getStart())}`, n.typeArguments.map((x) => typeText(x.getText())).join(','), '', n);
+        if (ts.isClassLike(n)) {
+            if (n.typeParameters) form(n, `type parameters on a class: ${n.typeParameters.map((p) => p.getText()).join(', ')}`);
+            if (n.heritageClauses?.some((h) => h.token === ts.SyntaxKind.ImplementsKeyword)) form(n, 'implements');
+        }
         if (ts.isEnumDeclaration(n) || ts.isModuleDeclaration(n)) put(`new declaration@${at(n.getStart())}`, n.name.getText(), '', n);
+        if (ts.isParameter(n) && n.name.getText() === 'this') form(n, 'a `this` parameter');
         if (ts.isTypeNode(n) && !ts.isExpressionWithTypeArguments(n)) return;
         ts.forEachChild(n, visit);
     };
     visit(sf);
-    return { types: out, declared };
+    return { types: mergeImports(out), declared, assigned, lineAt };
 }
 
 // ---- the proof ------------------------------------------------------------------------------------------
 
-const shownType = (x) => `${x.key.replace(/@\d+(?::[^@]*)?(?:-\d+)?$/, '')} ${x.extra} ${x.type}`.replace(/\s+/g, ' ').trim().slice(0, 150);
+/** A recorded type in words, whole: what it is on (`return`, `Parameter`...), its optional mark, and the type. */
+const shownType = (x) => `${x.key.replace(/@\d+(?::[^@]*)?(?:-\d+)?(?:#\d+)?$/, '')}${x.extra ? ` (${x.extra})` : ''} ${x.type}`.trim();
+const hasAny = (type) => /(^|[^\w$])any([^\w$]|$)/.test(type);
 
-/** Compares one file's old and new text: { fails, notes } (fails empty means proved). */
+/** Compares one file's old and new text: { fails, notes } (fails empty means proved). A note starts with the line it is about. */
 export function check(oldText, newText) {
     const fails = [];
     const notes = [];
@@ -326,7 +496,7 @@ export function check(oldText, newText) {
     const left = [...newPieces];
     const missing = [];
     for (const c of oldPieces) {
-        const i = left.findIndex((x) => x.t === c.t && x.at === c.at && x.trailing === c.trailing);
+        const i = left.findIndex((x) => x.t === c.t && (c.anchor ? x.alt === c.anchor : x.at === c.at && x.trailing === c.trailing));
         if (i >= 0) left.splice(i, 1);
         else missing.push(c);
     }
@@ -340,41 +510,88 @@ export function check(oldText, newText) {
     for (const c of left) fails.push(`COMMENT new, line ${c.line} (before ${c.next}): ${c.t.slice(0, 120)}`);
     for (const c of newTsAst.comments) if (LEFT_IN_COMMENT.test(c.type === 'CommentBlock' ? `\n${bodyOf(c)}` : c.value) && !/^\s*@[a-z]+\s*\{@link/.test(c.value)) fails.push(`COMMENT a type tag is left in a comment, line ${c.loc.start.line}: ${squash(c.value).slice(0, 80)}`);
     // 3. the types
-    const A = oldTypes(oldText, oldToks);
+    const A = oldTypes(oldText, oldToks, oldAst.comments);
     const nt = newTypes(newText, newToks);
-    const byKey = (list) => list.reduce((m, x) => m.set(x.key, [...(m.get(x.key) ?? []), x]), new Map());
-    const oldBy = byKey(A);
-    const newBy = byKey(nt.types);
-    const lineOf = (pos) => newText.slice(newText.lastIndexOf('\n', pos - 1) + 1, newText.indexOf('\n', pos) < 0 ? undefined : newText.indexOf('\n', pos));
+    const lineNo = (pos) => newText.slice(0, pos).split('\n').length;
+    const lineText = (pos) => newText.slice(newText.lastIndexOf('\n', pos - 1) + 1, newText.indexOf('\n', pos) < 0 ? undefined : newText.indexOf('\n', pos));
+    const markers = new Map(); // line -> reason, for every `// by hand: why` in the new file
+    for (const c of newTsAst.comments) if (c.type === 'CommentLine' && /^\s*by hand:/.test(c.value)) markers.set(c.loc.start.line, squash(c.value.replace(/^\s*by hand:/, '')));
+    const used = new Set();
+    const byHand = (pos) => {
+        const l = lineNo(pos);
+        if (!markers.has(l)) return null;
+        used.add(l);
+        return markers.get(l);
+    };
+    const keyed = (list) => list.reduce((m, x) => m.set(x.key, [...(m.get(x.key) ?? []), x]), new Map());
+    const oldBy = keyed(A.types);
+    const newBy = keyed(nt.types);
+    /** New types with nothing in the old file to match (or a by-hand change), kept until the old tags with no place are tried against them. */
+    const extra = [];
     for (const key of new Set([...oldBy.keys(), ...newBy.keys()])) {
         const a = oldBy.get(key) ?? [];
         const b = newBy.get(key) ?? [];
         const sig = (x) => `${x.extra}|${x.type}`;
         const rest = [...b];
-        const byHand = (y) => /\/\/ by hand: \S/.test(lineOf(y.pos));
+        const unmatchedOld = [];
         for (const x of a) {
             const i = rest.findIndex((y) => sig(y) === sig(x));
             if (i >= 0) rest.splice(i, 1);
-            else if (b.length === 1 && a.length === 1 && byHand(b[0])) {
-                notes.push(`by hand: ${shownType(x)} is written ${shownType(b[0])} (line ${newText.slice(0, b[0].pos).split('\n').length}: read it)`);
+            else unmatchedOld.push(x);
+        }
+        for (const x of unmatchedOld) {
+            const y = rest.length === 1 && unmatchedOld.length === 1 ? rest[0] : null;
+            const why = y && !/^(new |by-a-person)/.test(key) ? byHand(y.pos) : null;
+            if (why !== null) {
+                if (hasAny(y.type) && !hasAny(x.type)) fails.push(`TYPE by hand, line ${lineNo(y.pos)}: ${shownType(y)} is an any, and the old file's ${shownType(x)} was not`);
+                else notes.push(`${lineNo(y.pos)}: by hand (${why}): ${shownType(y)}; the old file wrote ${shownType(x)}`);
                 rest.length = 0;
             } else fails.push(`TYPE old: ${shownType(x)}${b.length ? `  now: ${b.map(shownType).join(' / ')}` : '  now: nothing at this place'}`);
         }
         for (const y of rest) {
             if (a.length && fails.some((f) => f.startsWith('TYPE old') && f.includes(shownType(y)))) continue;
-            if (/\/\/ by hand: \S/.test(lineOf(y.pos)) && !/^(new |by-a-person)/.test(y.key)) notes.push(`by hand: ${shownType(y)} (line ${newText.slice(0, y.pos).split('\n').length}: read it)`);
-            else if (/^by-a-person@/.test(y.key)) notes.push(`for a person to read: ${shownType(y)}`);
-            else fails.push(`TYPE new: ${shownType(y)}${a.length ? '' : ' (nothing was typed here)'}`);
+            extra.push({ y, a, key });
         }
     }
-    const overloadsOld = A.filter((x) => x.key.startsWith('by-a-person@overload')).length;
-    const overloadsNew = nt.types.filter((x) => x.key.startsWith('by-a-person@overload')).length;
-    if (overloadsOld !== overloadsNew) fails.push(`TYPE ${overloadsOld} @overload in the old file, ${overloadsNew} overload signatures in the new`);
-    for (const d of nt.declared) {
-        if (d.hasValue) fails.push(`TYPE declare ${d.name} has a value`);
-        else if (/(^|[^\w])any([^\w]|$)/.test(d.type)) fails.push(`TYPE declare ${d.name}: ${d.type} is any`);
-        else notes.push(`declared field, compare with what the old checker inferred: ${d.name}: ${d.type}`);
+    // Each type tag of the old file that no place was found for: the new file must write that same type somewhere new, or a person says so.
+    const declaredLeft = [...nt.declared];
+    for (const tag of A.unread) {
+        const wanted = typeText(tag.type ?? '');
+        const d = wanted && declaredLeft.findIndex((x) => x.type === wanted);
+        const e = wanted && extra.findIndex((x) => x.y.type === wanted && !/^(new |by-a-person)/.test(x.key));
+        if (wanted && d >= 0) {
+            const [x] = declaredLeft.splice(d, 1);
+            nt.declared.find((y) => y === x).old = tag;
+        } else if (wanted && e >= 0) {
+            const [{ y }] = extra.splice(e, 1);
+            const why = byHand(y.pos);
+            notes.push(`${lineNo(y.pos)}: ${why === null ? '' : `by hand (${why}): `}${shownType(y)}; the old file wrote it at line ${tag.line}: ${tag.text}`);
+        } else {
+            const ack = [...markers].find(([l, why]) => new RegExp(`\\bold line ${tag.line}\\b`).test(why));
+            if (ack) {
+                used.add(ack[0]);
+                notes.push(`${ack[0]}: by hand (${ack[1]}): the old file's ${tag.text} at line ${tag.line} is said to be dead or kept elsewhere; read it`);
+            } else fails.push(`TYPE old, line ${tag.line}: no place in the new file writes ${tag.text}${tag.type ? '' : ' (a tag with no type)'}. Write the same type (a declare, an annotation or a cast), or say "old line ${tag.line}" in a // by hand: comment.`);
+        }
     }
+    for (const { y, a, key } of extra) {
+        const why = /^(new |by-a-person)/.test(key) ? null : byHand(y.pos);
+        if (why !== null) {
+            if (hasAny(y.type) && !a.some((x) => hasAny(x.type))) fails.push(`TYPE by hand, line ${lineNo(y.pos)}: ${shownType(y)} is an any, and the old file had none here`);
+            else notes.push(`${lineNo(y.pos)}: by hand (${why}): ${shownType(y)}; the old file wrote ${a.length ? a.map(shownType).join(' / ') : 'nothing here'}`);
+        } else if (/^by-a-person@/.test(y.key)) notes.push(`${lineNo(y.pos)}: for a person to read: ${shownType(y)}`);
+        else fails.push(`TYPE new: ${shownType(y)}${a.length ? '' : ' (nothing was typed here)'}`);
+    }
+    for (const d of nt.declared) {
+        const why = byHand(d.pos);
+        const where = `${nt.lineAt(d.pos)}: declare ${d.name}: ${d.type}${why === null ? '' : ` (by hand: ${why})`}`;
+        const sets = nt.assigned.get(d.name);
+        const was = d.old ? `the old file wrote ${d.old.text} at line ${d.old.line}` : 'the old file wrote no type for it, the old checker inferred one';
+        if (d.hasValue) fails.push(`TYPE declare ${d.name} has a value`);
+        else if (hasAny(d.type) && !(d.old && hasAny(typeText(d.old.type ?? '')))) fails.push(`TYPE declare ${d.name}: ${d.type} is an any`);
+        else notes.push(`${where}; set at line ${sets ? sets.join(', ') : 'none'}; ${was}`);
+    }
+    for (const [l, why] of markers) if (!used.has(l)) notes.push(`${l}: a // by hand: marker with no type of its own on the line (${why})`);
     // 4. no looking away
     const silencing = /@ts-(ignore|expect-error|nocheck)/g;
     if ((newText.match(silencing) ?? []).length > (oldText.match(silencing) ?? []).length) fails.push('NO LOOKING AWAY a @ts-ignore, @ts-expect-error or @ts-nocheck is new');
@@ -390,7 +607,47 @@ function git(...args) {
 
 const isScreenCode = (f) => /^core\/screens\/lwc\/[^/]+\/[^/]+\.(?:js|ts)$/.test(f) && !f.endsWith('.d.ts');
 
-function main(base = 'origin/main') {
+/**
+ * Every other file the branch changed. A file is accepted when every line it changed is an import of a converted screen by its old
+ * `.js` name, now its `.ts` name (the lines jsdoc-to-ts.mjs prints), or when `--also <file>` names it. Anything else (core/types, an
+ * existing `.ts`, a `.d.ts`, a test) is a change the conversion did not need, and may loosen a type for every file that uses it.
+ */
+function otherChanges(from, converted, also) {
+    const names = converted.map((f) => f.replace(/^core\/screens\/lwc\//, ''));
+    const problems = [];
+    const notes = [];
+    for (const row of git('diff', '--name-status', '--no-renames', '-z', from, 'HEAD').split('\0').reduce((m, v, i, all) => (i % 2 ? m : [...m, [v, all[i + 1]]]), []).filter(([s, f]) => s && f)) {
+        const [status, file] = row;
+        if (converted.includes(file) || converted.includes(file.replace(/\.js$/, '.ts')) && status === 'A') continue;
+        if (also.includes(file)) {
+            notes.push(`also changed, named with --also: ${status} ${file}`);
+            continue;
+        }
+        let importerOnly = status === 'M';
+        if (importerOnly) {
+            const removed = [];
+            const added = [];
+            for (const line of git('diff', '-U0', '--no-renames', from, 'HEAD', '--', file).split('\n')) {
+                if (/^---|^\+\+\+/.test(line)) continue;
+                if (line.startsWith('-')) removed.push(line.slice(1));
+                else if (line.startsWith('+')) added.push(line.slice(1));
+            }
+            importerOnly = removed.length > 0 && removed.length === added.length && removed.every((r, i) => /\bimport\b/.test(r) && names.some((n) => r.includes(n) && added[i] === r.split(n).join(n.replace(/\.js$/, '.ts'))));
+            if (importerOnly) notes.push(`importer line(s) of a converted screen: ${file}`);
+        }
+        if (!importerOnly) problems.push(`${status} ${file}`);
+    }
+    return { problems, notes };
+}
+
+function main(args) {
+    const also = [];
+    const rest = [];
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--also') also.push(args[++i]);
+        else rest.push(args[i]);
+    }
+    const base = rest[0] ?? 'origin/main';
     if (git('status', '--porcelain', '--untracked-files=no').trim()) {
         log('Not run: the tree has uncommitted changes, and the proof reads the commit. Commit, then run it again.');
         process.exitCode = 1;
@@ -431,14 +688,20 @@ function main(base = 'origin/main') {
             bad++;
             say(`FAIL ${f}`, fails);
         } else say(`proved ${f}`);
-        for (const n of notes) log(`  note: ${n}`);
+        for (const n of notes) log(`  note: ${f}:${n}`);
     }
     if (!added.length && !removed.length) {
         bad++;
         log('Nothing to prove: no screen file was moved from .js to .ts between the base and HEAD.');
     }
+    const other = otherChanges(from, [...added, ...removed], also);
+    if (other.problems.length) {
+        bad++;
+        say('FAIL other files changed on the branch (name one with --also <file> if it is meant)', other.problems);
+    }
+    for (const n of other.notes) log(`  note: ${n}`);
     log(bad ? `${bad} problem(s): not proved.` : `${added.length} file(s) proved: the same code, the same prose in the same places, the same types on the same things.`);
     process.exitCode = bad ? 1 : 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv[2]);
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

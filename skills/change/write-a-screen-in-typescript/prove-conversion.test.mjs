@@ -128,14 +128,14 @@ test('a declare field passes but is told with its type, for a person to read; on
 test('a person\'s own annotation, marked "// by hand: why" on its line, is told and not failed; unmarked it fails', () => {
     const marked = GOOD.replace('const LIMIT = 5;', 'const LIMIT: number = 5; // by hand: the checker needs it');
     assert.deepEqual(check(OLD, marked).fails, []);
-    assert.ok(check(OLD, marked).notes.some((n) => n.startsWith('by hand')));
+    assert.ok(check(OLD, marked).notes.some((n) => n.includes('by hand (the checker needs it): ')));
     assert.ok(prove(OLD, GOOD.replace('const LIMIT = 5;', 'const LIMIT: number = 5;')).length > 0);
 });
 
 test('a person\'s changed type on a thing the old typed, marked "// by hand: why", is told and not failed; unmarked it fails', () => {
     const wider = GOOD.replace('@api name: string | undefined;', '@api name: string | undefined | null; // by hand: the checker read it so');
     assert.deepEqual(check(OLD, wider).fails, []);
-    assert.ok(check(OLD, wider).notes.some((n) => n.startsWith('by hand') && n.includes('is written')));
+    assert.ok(check(OLD, wider).notes.some((n) => n.includes('by hand (the checker read it so)') && n.includes('the old file wrote')));
     assert.ok(prove(OLD, GOOD.replace('@api name: string | undefined;', '@api name: string | undefined | null;')).length > 0);
 });
 
