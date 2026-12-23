@@ -62,6 +62,7 @@ export default class KvellHeading extends LightningElement {
     @api singleRow = false;
     locationsOpen = false;
     pressed = false;
+    declare onPress: (() => void) | undefined;
     focusLocation = false;
 
     /**

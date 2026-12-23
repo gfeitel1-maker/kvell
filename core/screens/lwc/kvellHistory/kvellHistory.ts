@@ -39,6 +39,7 @@ export default class KvellHistory extends LightningElement {
     @api history: History | undefined;
     chosenDay: DateText | null | undefined = null;
     area = 'all';
+    declare connected: boolean | undefined;
     _today: DateText | undefined;
 
     @api
