@@ -1023,16 +1023,19 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **Decision:**
   - **The tool** (`skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs`) reads each file with TypeScript's own parser and makes text edits only
     (never re-prints), so layout, descriptions and every other comment stay exactly as written. `@type`, `@param`, `@returns`,
-    `@template`, `@typedef` (with `@property`), `@import` and casts `/** @type {X} */ (e)` become TypeScript syntax; a cast loses its brackets where nothing needs them
-    (`x as T`, not `(x as T)`); a `@param` with no words left is dropped, one with words keeps them (`@param name words`).
-    What it can't be sure of it **stops on, naming the line**, and leaves that file as it was (`@overload`, `Object`, `Function`, `?T`, `*`,
-    `Array.<T>`, an `any` with no `any:`, a tag it can't place). On all 91 files now: 83 convert and 8 stop (14 places: `@overload` x4 files, a comment above a function or statement
-    it doesn't know x3 files, a `@type` on an object property, a `@param` for an overload's parameter).
-  - **The proof** (`prove-conversion.mjs`, and `prove-conversion.test.mjs` which holds it to its word) checks every converted file three ways: the `.ts` with
-    its types erased is the **same code** as the old `.js` (comments, layout and brackets aside, the comparison `type-a-screen/same-code.mjs` already uses); every
-    **word** of every comment is still there and none is added (the types' syntax and the one sentence that said "types written as comments" aside), which **fails when a word is dropped, reworded or added**
-    (tested); and the **types** written are the types the comments held, none lost, none new, no new `any` or silencing comment. `npm run types` is the same strictness. A `declare` field
-    (a property the JavaScript only set with `this.x =` in a method, which TypeScript needs declared) is new to the types and none to the code, so it is told in the output, not counted.
+    `@template`, `@typedef` (with `@property`), `@import` and casts `/** @type {X} */ (e)` become TypeScript syntax; a cast loses its brackets only where nothing needs them
+    (`x as T`; `(a | b) as T` keeps them, since `|`, `&` and `^` bind looser than `as`, and so does a `return (` whose value starts on the next line); a `@param` with no words left is dropped, one with words keeps them
+    (`@param name words`); a type of several lines is indented as the line it goes on. What it can't be sure of it **stops on, naming the line**, and leaves that file as it was: `@overload`, `Object`, `Function`, `?T`,
+    `*`, `Array.<T>`, an `any` with no `any:`, a tag it can't place, two type comments for one thing, one comment holding both a typedef and a `@param`, and, as a last guard, **any `@param {`, `@returns {` or `@type {`
+    that the output would still hold**. On all 91 files: **81 are written and 10 stop** (kvellDailyView, kvellDateTime, kvellFile, importPlan, kvellLeave, kvellRoundUp, kvellRules, kvellSheets, kvellStandIn, kvellUsualSchedule).
+  - **The proof** (`prove-conversion.mjs`, held to its word by `prove-conversion.test.mjs`) was rewritten after an independent review showed the first one could be fooled (it saw 34% of the comments, counted words and types for the
+    whole file without place or order, and passed swapped types, a dropped `?`, `!`, `satisfies` and call type arguments) and gave false alarms (18 on 83 files, 14 false). It now checks each converted file four ways, each anchored to a place in the code: the
+    erased `.ts` is the same code as the `.js` (the same tree and the same tokens in order); every piece of prose in the comments (taken from a real parse) is there, word for word, before the same code token, and none is new; every type the comments held is
+    written on the same parameter, field, variable, return, cast (covering the same expression), typedef, import or type parameter, with the same optional mark, and nothing new (no `?`, `!`, `satisfies`, `<T>x`, type arguments, default, member modifier,
+    overload signature or `any`); no new silencing comment. It reads the commit, refuses a dirty tree, and fails for no files, a `.ts` with no `.js` on the base, and a lost `.js`. A `declare` field (a property the JavaScript only set with `this.x =` in a method)
+    is new to the types and none to the code, so it is printed **with its type** for a person to compare, and fails when it has a value or `any`; a person's own annotation marked `// by hand: why` is printed the same way.
+  - **How it was checked:** an outside comparison written by the reviewer (not in the repository) and the proof agree on all 81 converted files (81 of 81 the same, none different); each change the reviewer planted to fool the old proof and each conversion probe is a case in
+    `prove-conversion.test.mjs`, with a deleted comment after a template literal.
   - **Imports without an ending** (51 of them, between files of one folder, as `from './screens'`) stay as they are in the `.ts`: Salesforce resolves `./x` as `x.js`, so the text the copy
     sends is unchanged. Each reader resolves `./x` to `x.ts` when that is all there is: Rollup (`tsSiblings` in `core/build/screens.mjs`), Jest (already), `tsc` (Bundler resolution: already), the connector
     (`salesforce/connect/hooks.mjs`, new, with a test), and `deploy-copy.mjs` (now takes a helper `.ts` directly in a screen's folder, as `<name>/<file>.ts`).
@@ -1054,9 +1057,13 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   - A mid-sentence tag (`... in. @param {KeyboardEvent} event` on one line) is a tag to TypeScript and a word to a reader; the tool now cuts the line there, and the proof does the same, so the words match.
   - `same-code.mjs --copy` did not know a base that already holds a `.ts` screen (it said `kvellMonth.ts` missing); fixed, so it can compare a later batch to a base that has earlier batches.
   - A cast inside a cast produced `((x as unknown) as T)`; it now writes `x as unknown as T`.
-- **Files expected to be hard (by hand, 8 files):** `kvellDateTime` and `kvellRules` and `kvellSheets` (`@overload`: write TypeScript overload signatures; `kvellDateTime` is imported by 67 files and by the preview's
-  `demoRecords.js`; `kvellSheets` by `make-examples.mjs`), `importPlan` (an overload), `kvellFile`, `kvellStandIn` and `kvellDailyView` (a `@type` above a function or statement),
-  `kvellRoundUp` (a `@type` on an object property). `kvellApp` (2,219 lines) and `kvellLeave` (2,284) are not hard but large: one batch each.
+- **Files left for a person (the 10 that stop), with the reason:** `kvellDateTime` (`@overload`; imported by 67 files and the preview's `demoRecords.js`), `kvellRules` and `kvellSheets` (`@overload`; `kvellSheets` is imported by `make-examples.mjs`),
+  `importPlan` (an `@overload`, and a comment with both `@typedef` and `@param`), `kvellLeave` (two `@type` comments on one field, line 153), `kvellUsualSchedule` (a comment with both `@typedef` and `@param`), `kvellRoundUp` (a `@type` on an object property and a comment
+  with both), `kvellFile`, `kvellStandIn` and `kvellDailyView` (a `@type` above a function or statement). `kvellApp` (2,219 lines) and `kvellLeave` (2,284) are large: one batch each.
+- **What `npm run types` shows after converting all 81 (57 errors, none a mistake in the code):** 51 properties set in a method that need `declare` (kvellApp 26, kvellSalesforceApp 9, kvellHistory 3, kvellHeading 3, kvellTeacherWeek 2, kvellRoomWeek 2, kvellPrintPlan 2,
+  kvellHome 2, kvellCalendar 2); 3 `Set<unknown>` where the JavaScript checker read `Set<any>` (kvellRoomPopup 1, kvellUsualRooms 2); 3 where a bracketed parameter with a default is `T | undefined` to the JavaScript checker (kvellPrintDay 2, kvellSalesforceApp 1). The six
+  in the last two kinds need a person's decision: the exact old type, never a looser one, no code change; the recipe says how and the proof lists each. The first run of this on the converted files found a fault in the checker's own setup instead: `npm run types` ran `tsc` from
+  `node_modules/.bin`, where the converter's TypeScript 6 package puts its own, so CI (which installs fresh) failed on files that checked clean here; the script now names the repository's `tsc` (`node node_modules/typescript/bin/tsc`).
 - **Proposed batches for the rest (by folder, none shares a file with another; each is proved by the same three commands; line counts are of the code files):**
   1. 33 small screens (about 4,900 lines): `kvellTimeOffPage` `kvellOverview` `kvellKept` `kvellChoiceKeys` `kvellLocations` `kvellDayLine` `kvellAskFirst` `kvellBar` `kvellSummary` `kvellPrintPlan` `kvellRemoveLocation`
      `kvellTypedField` `coverageHeld` `kvellCycleWeek` `kvellRelated` `kvellTimeField` `kvellFieldErrors` `kvellStandInDay` `kvellKeepFocus` `coveragePlaces` `kvellMonthDays` `kvellFormLink` `kvellSaveTracker` `kvellWords`
@@ -1076,11 +1083,11 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   changed or new type, a new `any`, a silencing comment; the tool stops on `Object`, `?T`, `@overload` and names the line); `scripts/typescript.test.js` (a screen file named by path points at something; an
   import names the file exactly); `salesforce/connect/hooks.test.mjs` (a helper imported without an ending resolves to its `.ts`); `deploy-copy.test.mjs` (a helper `.ts` in a screen's folder is taken, any other `.ts` is refused);
   `scripts/types.test.js` and the other scanning tests read through `readSource`.
-- **Regression results:** `npm run -s types` clean; lint clean; Jest on the six screens' own tests and the scanning tests (types, typescript, lists, oneSavedLine, partWords, styles, rules, skills, door, salesforce/metadata): 424 pass; the connector's
+- **Regression results:** `npm run -s types` clean; lint clean; Jest on the six screens' own tests and the scanning tests (types, typescript, lists, oneSavedLine, partWords, styles, rules, skills, door, salesforce/metadata): 424 pass at the pilot; the connector's
   hooks and deploy-copy and same-code Node tests pass; the preview builds; `--copy` against the base: 842 files the same bytes, 6 the same code. Not run here: `core/engine/wasm/engine.test.mjs` (needs the Rust
   WebAssembly build: its import of the `.ts` loads), the full Jest suite, the Salesforce dry run (no `sf` here: a stand-in was first on `PATH`). GitHub runs the full suite.
-- **Remaining risks:** the proof's "same words" ignores the order of words and compares them as a count; its "same types" compares text with spaces taken out, so `A|B` and `B|A` would count as two (it errs towards
-  failing). A `declare` field is read by a person. A screen whose Node script import is rewritten to `.ts` needs Node 22.18 or later to run that script directly (`.nvmrc` says which Node the repository uses).
+- **Remaining risks:** the proof's comparison of prose is per place, so the order of two pieces of prose that stand before the same code token is not checked (each is checked for its words); types are compared as text with spaces taken out, so `A|B` and `B|A` count as two (it errs towards
+  failing); a `// by hand:` marker excuses one type on its line, so a person's reason is read, not proved. A `declare` field is read by a person. A screen whose Node script import is rewritten to `.ts` needs Node 22.18 or later to run that script directly (`.nvmrc` says which Node the repository uses).
 
 ### T30. One screen in real TypeScript, as a trial (D294, step 2)
 

@@ -31,9 +31,15 @@ Run from the repository root, in the folder's own branch (start it from a fetche
    "Types: written in TypeScript"). A file with something it can't be sure of is left as `.js` and the tool names each line (`STOP <file>:<line>: why`);
    see "When the tool stops" below. Test files in `__tests__` stay `.js`.
 2. **Commit it,** then **prove it:** `node skills/change/write-a-screen-in-typescript/prove-conversion.mjs origin/main` (the commit the branch
-   started at, if main has moved). For each converted file it checks: the erased `.ts` is the same code as the old `.js`; every word of
-   every comment is still there and none is added; the types written are the types the comments had (none lost, none new, no new
-   `any`, no `@ts-ignore`). It must end "file(s) proved". It lists any `declare` field you added, to read.
+   started at, if main has moved). It reads the new files from the commit and refuses a tree with uncommitted changes. For each converted file it
+   checks four things, each anchored to a place in the code:
+   the erased `.ts` is the same code as the old `.js` (the same syntax tree, and the same tokens in the same order);
+   each piece of prose in the comments (a description, one tag's words, a `//` line) is there, word for word, before the same code token, and none is new
+   (comments come from a real parse, so a comment after a template literal is read too); each type the comments held is written on the same parameter, field, variable, return,
+   cast (covering the same expression), typedef, import or type parameter, with the same optional mark, and no new type, `?`, `!`, `satisfies`, type
+   argument, default, member modifier, overload signature or `any` is there; no new `@ts-ignore`. It must end "file(s) proved". It fails when no file was moved,
+   when a `.ts` has no `.js` of the same name on the base, and when a `.js` is gone with no `.ts`. It prints a note, and does not fail, for each `declare` field (with its
+   type: compare it with what the old checker read the property as) and for each type you changed or added with `// by hand: <why>` on its line (see "what `npm run types` shows").
 3. **Check it, light (this folder only):** `npm run -s types` (the checker reads the whole project: about 10 seconds) and
    `npx eslint <dir>`; `npx sfdx-lwc-jest -- --maxWorkers=2 <name>` (the folder's own tests); `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/types.test.js scripts/typescript.test.js scripts/skills.test.js scripts/lists.test.js scripts/oneSavedLine.test.js scripts/partWords.test.js`.
    On this shared Mac run heavy ones as `lockf -k <the lock file the coordinator names> <command>`. GitHub runs everything else.
@@ -59,18 +65,38 @@ Run from the repository root, in the folder's own branch (start it from a fetche
   nothing, and an `import` that still names a `.js` that has become `.ts`. A new test that names a screen file does the same.
 - Helper files (`<name>/screens.ts`, `leaveShared.ts`) are `.ts` beside the screen's own. `deploy-copy.mjs` takes a `.ts` directly in a screen folder, refuses any other `.ts`,
   and a `.js` beside a `.ts`.
-- A property set in a method (`this.x = …`) with no field is a `tsc` error in TypeScript (the JavaScript checker let it through): write `declare x: T;` in the class
-  (erased, so the code is the same), the type being what the checker says it is read as. The proof tells you each one. Don't add `?`, `!` or a default that changes the code.
+- A property set in a method needs `declare x: T;` (see "what `npm run types` shows").
+
+### What `npm run types` shows after converting (run on all 91 remaining files; 81 convert, 10 stop and stay `.js`)
+
+Expect 57 errors in the 81, in three kinds. None is a mistake in the code. `npm run types` names the repository's own `tsc`
+(`node node_modules/typescript/bin/tsc`): the converter's TypeScript 6 package also installs a `tsc` into `node_modules/.bin`, which is the wrong one.
+
+- **TS2339 / TS2551, "Property 'x' does not exist on type 'Screen'" (51: kvellApp 26, kvellSalesforceApp 9, kvellHistory 3, kvellHeading 3, kvellTeacherWeek 2, kvellRoomWeek 2,
+  kvellPrintPlan 2, kvellHome 2, kvellCalendar 2).** A property the JavaScript only set with `this.x = …` in a method. Add `declare x: T;` in the class, in the file's own words, with `T` the union of
+  the types of every value assigned to `this.x` in the class (TypeScript's rule in JavaScript files), plus `undefined` when it is read before it is set. A `declare` is erased, so the code is
+  the same. Never `x!`, a default or an initial value (they change the code or the type). The proof prints each `declare` with its type; read it against the assignments.
+- **TS2345, `Set<unknown>` is not assignable to `Set<string>` (3: kvellRoomPopup 1, kvellUsualRooms 2).** `new Set()` was `Set<any>` to the JavaScript checker and is `Set<unknown>` now.
+  Write the type on the variable the set is put in, as the exact type the code uses (here `Set<string>`: no code change, and not looser than before), and mark the line
+  `// by hand: <why>` so the proof lists it for a person instead of failing it.
+- **TS2322, `string | null | undefined` is not assignable to `string | null` (3: kvellPrintDay 2, kvellSalesforceApp 1).** A bracketed JSDoc parameter `[now=today]` is `T | undefined` to the JavaScript checker; `now: T = today` is only `T`.
+  Write the exact old type, `now: T | undefined = today` (no code change), with `// by hand: <why>` on that line.
+- Anything else is new: write it in the pull request with its file and line and do not fix it (see below).
+
+The six that need a decision (TS2345, TS2322) are each fixed by writing **the exact old type** (never a looser one: no `any`, no `unknown`, no `!`) and never by changing code. If the exact old type
+isn't clear, leave the file `.js` and write what you found in the ticket.
 
 ### When the tool stops
 
-Each `STOP` line names a file and line. Do those by hand in the same commit, then run steps 2 to 5; the proof is the same. What it leaves, and what to do:
-- `@overload` (and `@param` of a name an overload names): write TypeScript overload signatures above the implementation.
+Each `STOP` line names a file and line, and the file is left as it was (nothing half-written). Do those by hand in the same commit, then run steps 2 to 5; the proof is the same. What it leaves, and what to do:
+- `@overload` (and the `@param` of a name an overload repeats: "two type comments for one parameter"): write TypeScript overload signatures above the implementation.
+- Two `@type` comments on one field or variable ("two type comments for one parameter, field or variable"): keep the one that is the type, put the other's words in the description; or write the union by hand.
+- One comment holding `@typedef` or `@import` and also `@param`, `@returns`, `@type` or `@template` ("split it into two comments by hand"): split the comment in two, the declarations first (the words stay before the same code).
 - `Object`, `Function`, `*`, `?T`, `Array.<T>`, `function(...)` in a type: write the exact type (`Record<string, unknown>`, `(...args: never[]) => unknown`,
-  `unknown` or the real shape, `T | null`, `T[]`); if the JSDoc's meaning is unclear, ask the one who wrote the screen or leave the stop in the ticket.
-- an `any` with no `any:` reason beside it, and any other comment it can't place ("a comment with type tags that no code reaches", a `@type` above a statement it doesn't know,
-  `@type` on an object property): put the type on a variable or write a cast.
-- If the checker reports a real mistake after conversion (not a JavaScript-versus-TypeScript gap like the `declare` case above): **write it in the pull request and
+  `unknown` or the real shape, `T | null`, `T[]`); if the JSDoc's meaning is unclear, leave the stop in the ticket.
+- an `any` with no `any:` reason beside it, and any other comment it can't place ("a comment with type tags that no code reaches", a `@type` above a statement it doesn't know, `@type` on an object property,
+  "a type tag would be left in the output"): put the type on a variable or write a cast. The tool never writes a file that would still hold a `@param {`, `@returns {` or `@type {`.
+- If the checker reports a real mistake after conversion (not one of the gaps above): **write it in the pull request and
   the ticket with file and line, and do not fix it** here; this change is behaviour-neutral. If a type must be loosened for the file to pass, loosen it with an `any:` reason,
   never `@ts-ignore`, and write that down too.
 
