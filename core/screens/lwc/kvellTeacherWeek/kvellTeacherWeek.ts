@@ -160,6 +160,7 @@ export default class KvellTeacherWeek extends LightningElement {
     status = '';
     focusNext: string | string[] | null = null; // where focus goes after the next render
     asked: DateText | null = null; // the last date asked for, so each is asked for once
+    declare stopRulesBack: (() => boolean) | undefined;
     // A cover assigned or removed and a block moved or copied, each sent with its own token and
     // settled only by the answer to it (kvellSaveTracker): { what: 'remove' | 'move' | 'cover' | 'takeOut', ... }.
     saves: Saves = NO_SAVES;
