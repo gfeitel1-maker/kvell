@@ -11,6 +11,7 @@ const root = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 const lwc = path.join('core', 'screens', 'lwc');
 const config = JSON.parse(read('tsconfig.json'));
+const { notIncluded, screenTypeScript, screenSources, walk } = require('./lib/sourceFiles');
 
 test('the checker finds every screen module by the name the screens import it by (c/…)', () => {
     const modules = fs
@@ -85,6 +86,62 @@ test('every `any` in a typed file or the shared types says why, in a comment sta
         });
     }
     expect(unexplained).toEqual([]);
+});
+
+// ---------- screens written in TypeScript (T30): none may fall out of the check, or look away from it ----------
+
+test('every .ts file in any lwc folder is read by the checker: tsconfig.json names them by one pattern, and tsc lists each', () => {
+    const screens = screenTypeScript(root);
+    expect(screens).toContain('core/screens/lwc/kvellMonth/kvellMonth.ts');
+    expect(notIncluded(screens, config.include)).toEqual([]);
+    // Nothing in tsconfig.json can take a file back out.
+    expect(config.exclude).toBeUndefined();
+    expect(config.files).toBeUndefined();
+    // And the checker itself says it reads them (the pattern could be right and still miss).
+    const { execFileSync } = require('child_process');
+    const listed = execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(root, 'tsconfig.json'), '--listFilesOnly'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+        .split('\n').map((l) => path.relative(root, l.trim()).split(path.sep).join('/'));
+    expect(screens.filter((f) => !listed.includes(f))).toEqual([]);
+});
+
+test('the check that every screen .ts is included fails for one that is not (planted)', () => {
+    const planted = 'core/screens/lwc/kvellPlanted/kvellPlanted.ts';
+    expect(notIncluded([planted], config.include)).toEqual([]);
+    // Take the screens' patterns away, as removing the one line did before: the screen is reported.
+    const without = config.include.filter((p) => !/lwc/.test(p));
+    expect(notIncluded(['core/screens/lwc/kvellMonth/kvellMonth.ts', planted], without)).toEqual(['core/screens/lwc/kvellMonth/kvellMonth.ts', planted]);
+    // A pattern for one screen only does not cover another; Salesforce's own lwc folder is covered too.
+    expect(notIncluded([planted], ['core/screens/lwc/kvellMonth/kvellMonth.ts'])).toEqual([planted]);
+    expect(notIncluded(['salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts'], config.include)).toEqual([]);
+    // A folder named lwc anywhere is a screens folder: the one in a part is looked at too.
+    expect(notIncluded(['windows/lwc/a/a.ts'], config.include)).toEqual(['windows/lwc/a/a.ts']);
+});
+
+test('a screen written in TypeScript is never told to look away, and each `any` says why', () => {
+    const files = screenSources(root).filter((f) => f.endsWith('.ts'));
+    expect(files.length).toBeGreaterThan(0);
+    const silenced = files.filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(fs.readFileSync(f, 'utf8')));
+    expect(silenced.map((f) => path.relative(root, f))).toEqual([]);
+    const unexplained = files.flatMap((f) => unexplainedAny(fs.readFileSync(f, 'utf8')).map((n) => `${path.relative(root, f)}:${n}`));
+    expect(unexplained).toEqual([]);
+});
+
+test('the guards for a screen\'s .ts catch a planted `any` and each way of looking away', () => {
+    expect(unexplainedAny('export const a: any = 1;\n')).toEqual([1]);
+    for (const line of ['// @ts-ignore', '// @ts-expect-error: why', '// @ts-nocheck']) expect([line, /@ts-(ignore|expect-error|nocheck)/.test(line)]).toEqual([line, true]);
+    // The folder listing used by the guard reads a planted screen's .ts, wherever its lwc folder is.
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-screens-'));
+    try {
+        fs.mkdirSync(path.join(dir, 'part/lwc/aThing'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'part/lwc/aThing/aThing.ts'), '// @ts-ignore\nexport const a: any = 1;\n');
+        const found = screenSources(dir);
+        expect(found.map((f) => path.relative(dir, f))).toEqual(['part/lwc/aThing/aThing.ts']);
+        expect(unexplainedAny(fs.readFileSync(found[0], 'utf8'))).toEqual([2]);
+        expect(walk(dir).length).toBe(1);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
@@ -317,8 +374,7 @@ test('no new JavaScript file appears in the connecting code: it is TypeScript, o
 
 test('every TypeScript file of the connecting code is checked, and has no JavaScript beside it that could go stale', () => {
     // A `*.ts` or `**/*.ts` pattern of tsconfig.json's include, as a test of a path.
-    const patterns = [...config.include, ...JSON.parse(read('tsconfig.node.json')).include].filter((p) => p.endsWith('.ts')).map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`));
-    const unchecked = typed.map((f) => f.split(path.sep).join('/')).filter((f) => !patterns.some((re) => re.test(f)));
+    const unchecked = notIncluded(typed.map((f) => f.split(path.sep).join('/')), [...config.include, ...JSON.parse(read('tsconfig.node.json')).include].filter((p) => p.endsWith('.ts')));
     expect(unchecked).toEqual([]);
     // No build output is kept (a built file beside its source goes stale): nothing emitted, nothing beside the source.
     expect(config.compilerOptions.noEmit).toBe(true);

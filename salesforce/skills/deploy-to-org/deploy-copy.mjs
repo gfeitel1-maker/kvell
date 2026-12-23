@@ -8,9 +8,20 @@
  *
  *   node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy <sf project deploy start options>
  *       Makes a fresh copy, runs `sf project deploy start <options>` inside it, removes the copy. The
- *       options must name the org (`--target-org kvell`). This is the one way to deploy or dry-run Kvell.
+ *       options must name the org: `--target-org kvell` (or `-o kvell`, `--target-org=kvell`). Any other
+ *       org is refused unless the command says so in words with `--other-org` (a center's own org, with its
+ *       own alias). This is the one way to deploy or dry-run Kvell.
+ *   node salesforce/skills/deploy-to-org/deploy-copy.mjs report|resume|cancel|quick <sf project deploy options>
+ *       Runs `sf project deploy report` (and the others) in a small temporary project outside the repository,
+ *       with `--target-org` required in the same way. These need no copy of the screens, only a project
+ *       that is not the repository's, whose own project file the CLI refuses on purpose (NOT_HERE below).
  *   node salesforce/skills/deploy-to-org/deploy-copy.mjs make <a folder that isn't there yet>
  *       Only makes the copy (to look at it, or for a tool that wants a folder), outside the repository.
+ *
+ * The temporary folders are removed when the command ends, fails, or is interrupted (Ctrl-C, SIGTERM).
+ * This tool's own words go to stderr, so `--json` output on stdout parses. Its erased output depends on
+ * the Node that runs it, so it stops when that Node's major version isn't .nvmrc's (`--this-node-anyway` to go on).
+ * An option's path is never read from, or written to, a place the person didn't mean: see `readOptions`.
  *
  * What makes a stale or half-sent copy impossible:
  * - `deploy` makes its copy from the files as they are at that moment, in a new folder, each time.
@@ -27,7 +38,7 @@
  *   and the folder is not.)
  */
 /* global process, console */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -106,40 +117,178 @@ export function makeCopy(repo, out) {
     return made;
 }
 
+/** The Node `.nvmrc` pins, as its major number. */
+export function pinnedMajor(nvmrc) {
+    const m = /^v?(\d+)\./.exec(nvmrc.trim());
+    if (!m) throw new Error(`.nvmrc doesn't hold a Node version (${JSON.stringify(nvmrc.trim())}).`);
+    return Number(m[1]);
+}
+
+/** The sentence to stop with when this Node's major version isn't the one `.nvmrc` pins, or null. Erasing types depends on the Node that does it. */
+export function nodeProblem(nvmrc, running = process.versions.node) {
+    const want = pinnedMajor(nvmrc);
+    if (Number(running.split('.')[0]) === want) return null;
+    return `This is Node ${running}, and Kvell's own is ${nvmrc.trim()} (.nvmrc): the types are erased by the Node that runs this, and what Salesforce is sent must not depend on it. Run it again as: npx -y node@${nvmrc.trim().replace(/^v/, '')} salesforce/skills/deploy-to-org/deploy-copy.mjs <the same words>  (or add --this-node-anyway to go on with this one). Nothing was sent.`;
+}
+
+const inside = (dir, p) => p === dir || p.startsWith(`${dir}${path.sep}`);
+
+/** Options whose value is a path in the repository's own folders (the copy has the same paths): written as the repository writes them. */
+const FROM_REPOSITORY = ['--source-dir', '-d'];
+/** Options whose value is a path the person names, read from where they ran the command (never from inside the repository). */
+const READ_FROM_HERE = ['--metadata-dir', '--manifest', '-x'];
+/** Options whose value is a path the CLI writes to: made absolute from where the person ran the command, so the files land there and not in the copy that is removed. */
+const WRITTEN_TO = ['--results-dir', '--output-dir'];
+const ORG = ['--target-org', '-o'];
+
+/**
+ * The options of `sf project deploy <something>` as they are passed on, and the org named. Stops, in words, for no org or two, an org
+ * other than `kvell` without `--other-org`, and a path that points into the repository where the copy wouldn't be used
+ * (an absolute `--source-dir` there, a manifest or metadata folder there, a results folder there).
+ * `cwd` is where the person ran the command; `repo` is the repository (the copy has the same layout).
+ */
+export function readOptions(rest, { cwd = process.cwd(), repo = repoOf } = {}) {
+    const out = [];
+    const orgs = [];
+    let otherOrg = false;
+    let anyNode = false;
+    for (let i = 0; i < rest.length; i++) {
+        const arg = rest[i];
+        if (arg === '--other-org') { otherOrg = true; continue; }
+        if (arg === '--this-node-anyway') { anyNode = true; continue; }
+        const eq = /^(--?[\w-]+)=(.*)$/s.exec(arg);
+        const name = eq ? eq[1] : arg;
+        const known = [...ORG, ...FROM_REPOSITORY, ...READ_FROM_HERE, ...WRITTEN_TO].includes(name);
+        if (!known) { out.push(arg); continue; }
+        let value;
+        if (eq) value = eq[2];
+        else {
+            value = rest[i + 1];
+            if (value === undefined || (value.startsWith('-') && value !== '-')) throw new Error(`${name} needs a value. Nothing was sent.`);
+            i++;
+        }
+        if (ORG.includes(name)) {
+            orgs.push(value);
+            out.push('--target-org', value);
+        } else if (FROM_REPOSITORY.includes(name)) {
+            if (path.isAbsolute(value) && inside(repo, path.resolve(value))) throw new Error(`${name} ${value} points into the repository itself, which is not what is sent: name it as the repository writes it (${path.relative(repo, path.resolve(value))}), and it is found in the copy. Nothing was sent.`);
+            out.push(name, value);
+        } else if (READ_FROM_HERE.includes(name)) {
+            const abs = path.resolve(cwd, value);
+            if (inside(repo, abs)) throw new Error(`${name} ${value} points into the repository: use a file or folder outside it (--source-dir names the repository's own folders). Nothing was sent.`);
+            out.push(name, abs);
+        } else {
+            const abs = path.resolve(cwd, value);
+            if (inside(repo, abs)) throw new Error(`${name} ${value} points into the repository: name a folder outside it. Nothing was sent.`);
+            out.push(name, abs);
+        }
+    }
+    if (orgs.length === 0) throw new Error('Name the org: --target-org kvell ... Nothing was sent.');
+    if (new Set(orgs).size > 1 || orgs.length > 1) throw new Error(`The org is named ${orgs.length} times (${orgs.join(', ')}): name it once. Nothing was sent.`);
+    if (orgs[0].startsWith('-') || orgs[0] === '') throw new Error('Name the org: --target-org kvell ... Nothing was sent.');
+    if (orgs[0] !== 'kvell' && !otherOrg) throw new Error(`The org is ${orgs[0]}, not kvell (Kvell's own). If this is a center's own org and that is meant, say so in words: add --other-org. Nothing was sent.`);
+    return { args: out, org: orgs[0], anyNode };
+}
+
+/** The Salesforce CLI's own subcommands this tool runs, under `sf project deploy`. */
+const DEPLOY_COMMANDS = { deploy: 'start', report: 'report', resume: 'resume', cancel: 'cancel', quick: 'quick' };
+
+/** A small project that is not the repository's, to run the commands that need none of the screens (their folder is empty and real). */
+export function makeBareProject(repo, out) {
+    const { sourceApiVersion } = JSON.parse(readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
+    mkdirSync(path.join(out, 'force-app'), { recursive: true });
+    writeFileSync(path.join(out, 'sfdx-project.json'), `${JSON.stringify({ packageDirectories: [{ path: 'force-app', default: true }], sourceApiVersion }, null, 2)}\n`);
+}
+
+/** The `sf` now running, and the signal this process was told to stop with, if any. */
+let running = null;
+let interrupted = null;
+const exitFor = (signal) => 128 + (signal === 'SIGINT' ? 2 : 15);
+
+/** Runs `sf` with `args` in `cwd`, stdio as ours; resolves to its exit status. Says so if `sf` isn't there. */
+function runSf(args, cwd) {
+    return new Promise((resolve) => {
+        const child = spawn('sf', args, { cwd, stdio: 'inherit' });
+        running = child;
+        const done = (status) => {
+            running = null;
+            resolve(status);
+        };
+        child.on('error', (e) => {
+            console.error(e.code === 'ENOENT' ? "The Salesforce CLI (sf) isn't installed, or isn't on this PATH, so nothing was sent. Install it (https://developer.salesforce.com/tools/salesforcecli), then try again." : `Could not start sf: ${e.message}. Nothing was sent.`);
+            done(1);
+        });
+        child.on('close', (code, signal) => done(code ?? (signal ? exitFor(signal) : 1)));
+    });
+}
+
 function fail(words) {
     console.error(words);
     process.exit(1);
 }
 
-function main(args) {
+/**
+ * Runs `use(a path for a copy)` in a new folder that is removed however this ends: `use` finishes, throws, or the
+ * process is told to stop (Ctrl-C, SIGTERM; the signal goes on to a running `sf`, which is waited for). Resolves to
+ * what `use` gives, or to the signal's exit status.
+ */
+export async function inTemporaryFolder(use) {
+    const base = mkdtempSync(path.join(realpathSync(tmpdir()), 'kvell-deploy-'));
+    const stop = (signal) => {
+        interrupted = signal;
+        running?.kill(signal);
+    };
+    const handlers = ['SIGINT', 'SIGTERM'].map((s) => [s, () => stop(s)]);
+    for (const [s, h] of handlers) process.on(s, h);
+    try {
+        const status = await use(path.join(base, 'copy'));
+        return interrupted ? exitFor(interrupted) : status;
+    } finally {
+        for (const [s, h] of handlers) process.off(s, h);
+        rmSync(base, { recursive: true, force: true });
+    }
+}
+
+/** `makeCopy` into `out`, and `out` removed again if it can't be finished. */
+export function makeCopyOrClean(repo, out) {
+    try {
+        return makeCopy(repo, out);
+    } catch (e) {
+        rmSync(out, { recursive: true, force: true });
+        throw e;
+    }
+}
+
+async function main(args) {
     const [command, ...rest] = args;
     if (command === 'make') {
         const out = rest[0] && path.resolve(rest[0]);
-        if (!out || rest.length !== 1 || existsSync(out) || out.startsWith(`${repoOf}${path.sep}`)) fail("Name a folder that isn't there yet, outside the repository. Nothing was written.");
-        const made = makeCopy(repoOf, out);
+        if (!out || rest.length !== 1 || existsSync(out) || inside(repoOf, out)) fail("Name a folder that isn't there yet, outside the repository. Nothing was written.");
+        const made = makeCopyOrClean(repoOf, out);
         console.log(`Copy made at ${out}: ${made.map(([, to]) => to).join(', ') || 'no screen written in TypeScript'}`);
-    } else if (command === 'deploy') {
-        const org = rest.indexOf('--target-org');
-        if (org < 0 || !rest[org + 1] || rest[org + 1].startsWith('-')) fail('Name the org: deploy --target-org kvell ... Nothing was sent.');
-        const out = path.join(mkdtempSync(path.join(realpathSync(tmpdir()), 'kvell-deploy-')), 'copy');
-        let status;
-        try {
-            const made = makeCopy(repoOf, out);
-            console.log(`Sending a fresh copy of the deploy folders (${made.length} screen(s) from TypeScript: ${made.map(([, to]) => to).join(', ')}) from ${out}`);
-            status = spawnSync('sf', ['project', 'deploy', 'start', ...rest], { cwd: out, stdio: 'inherit' }).status ?? 1;
-        } finally {
-            rmSync(path.dirname(out), { recursive: true, force: true });
-        }
+    } else if (command in DEPLOY_COMMANDS) {
+        const { args: options, anyNode } = readOptions(rest);
+        const problem = anyNode ? null : nodeProblem(readFileSync(path.join(repoOf, '.nvmrc'), 'utf8'));
+        if (problem) fail(problem);
+        const status = await inTemporaryFolder(async (out) => {
+            if (command === 'deploy') {
+                const made = makeCopyOrClean(repoOf, out);
+                // Our own words go to stderr: `--json` output on stdout stays parseable.
+                console.error(`Sending a fresh copy of the deploy folders (${made.length} screen(s) from TypeScript: ${made.map(([, to]) => to).join(', ')}) from ${out}`);
+            } else {
+                makeBareProject(repoOf, out);
+                console.error(`Running sf project deploy ${DEPLOY_COMMANDS[command]} in a temporary project at ${out}, outside the repository`);
+            }
+            // Told to stop while the copy was being made (a signal is only seen between steps): nothing is sent.
+            if (interrupted) return exitFor(interrupted);
+            return runSf(['project', 'deploy', DEPLOY_COMMANDS[command], ...options], out);
+        });
         process.exitCode = status;
     } else {
-        fail('Usage: deploy-copy.mjs deploy <sf project deploy start options, with --target-org kvell>, or deploy-copy.mjs make <new folder>');
+        fail('Usage: deploy-copy.mjs deploy|report|resume|cancel|quick <sf project deploy options, with --target-org kvell>, or deploy-copy.mjs make <new folder>');
     }
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-    try {
-        main(process.argv.slice(2));
-    } catch (e) {
-        fail(e.message);
-    }
+    main(process.argv.slice(2)).catch((e) => fail(e.message));
 }

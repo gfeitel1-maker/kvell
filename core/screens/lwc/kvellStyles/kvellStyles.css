@@ -137,6 +137,8 @@
     /* More of a column to scroll to, below or above its edge (SHOW-167): a soft shadow just outside that edge. */
     --kv-shadow-more-below: 0 10px 10px -10px rgba(43, 42, 39, 0.45);
     --kv-shadow-more-above: 0 -10px 10px -10px rgba(43, 42, 39, 0.45);
+    --kv-shadow-more-above-none: 0 -10px 10px -10px rgba(43, 42, 39, 0);
+    --kv-shadow-more-below-none: 0 10px 10px -10px rgba(43, 42, 39, 0);
     --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
     /*
      * Keyboard focus (U1): a deep blue halo standing off the item with a white gap, so it never looks
@@ -1764,31 +1766,35 @@ button.day-mark[aria-pressed='true']:hover {
 }
 /*
  * Only where the browser follows a scroll with an animation: elsewhere it would play once and leave the top's shadow on for good.
- * The range ends 0.05px past the column's last scroll position, so the very bottom is still inside the animation and
- * not after it. Scrolled to the very bottom, an animation that has finished keeps its last frame (the top's shadow) when the
- * column then stops scrolling because its content shrank, and the shadow stayed over its top edge; inside the range, the column
- * no longer scrolling clears it. A column overflowing by only a few px (under about 5) then shows both shadows at its bottom.
- * Smaller won't do: the browser rounds a length to 64ths of a px, and 0.03px and less (tried in Chrome at 2x) are rounded to
- * nothing and the shadow stays; 0.04px works, 0.05px keeps a margin.
+ * The range ends 0.5px past the column's last scroll position, so the column scrolled to the very bottom is still inside the
+ * animation, never finished: a finished animation keeps its last frame (the top's shadow) when the column's content then
+ * shrinks and it stops scrolling, and the shadow stayed over its top edge. Inside the range, a column that no longer scrolls
+ * clears it. How far past the end the browser keeps it is not the same in every Chrome (0.05px worked in 156 and was rounded
+ * away in 159), so the bottom does not hang on it: the keyframes hold "above only" from 97% to 100%, and the bottom, at
+ * (overflow / (overflow + 0.5px)) of the range, lands inside that stretch. Measured in Chrome 159: a column overflowing by
+ * 20px or more shows only the top's shadow at its very bottom; at 3 to 10px it still shows the bottom's too (all, 0.88 at
+ * 10px, gone by about 16px), because 3% of so short a range is under a px; a long one drops the bottom's shadow a little
+ * early (the last 10px of 300px, the last 35px of 1000px).
  */
 @supports (animation-timeline: scroll()) {
     .kv-side,
     .kv-scrolls {
         animation: kv-more auto linear both;
         animation-timeline: scroll(self);
-        animation-range: 0 calc(100% + 0.05px);
+        animation-range: 0 calc(100% + 0.5px);
     }
 }
 @keyframes kv-more {
     0% {
-        box-shadow: var(--kv-shadow-more-below);
+        box-shadow: var(--kv-shadow-more-above-none), var(--kv-shadow-more-below);
     }
     1%,
-    99% {
+    95% {
         box-shadow: var(--kv-shadow-more-above), var(--kv-shadow-more-below);
     }
+    97%,
     100% {
-        box-shadow: var(--kv-shadow-more-above);
+        box-shadow: var(--kv-shadow-more-above), var(--kv-shadow-more-below-none);
     }
 }
 /* Inside the right column the details card scrolls with it, never on its own. */

@@ -33,6 +33,11 @@ back it up or move it, `skills/move/move-kvell`.
    something in the copy, not something wholly new made in Salesforce, such as a flow: ask whether
    they made any. Show the person, in plain words, anything there that your copy doesn't have, and ask
    whether to keep it. Deploying without asking would undo it. Commit what they keep; take back the rest.
+   **A change to a screen that is a `.ts` here
+   comes back as its `.js`:** never copy that `.js` into the repository (a `.js` beside a `.ts` stops every build). Make the same change in the
+   `.ts`, keeping its types (erasing keeps every line where it was, so a changed line of the `.js` is that line of the `.ts`), then
+   `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <folder C>` and `git diff --no-index <folder B>/core/screens/lwc/<name>/<name>.js <folder C>/core/screens/lwc/<name>/<name>.js`
+   must show nothing (the `.ts`, erased, is what Salesforce has).
 
 ## 2. Understand it
 

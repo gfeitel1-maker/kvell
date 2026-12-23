@@ -826,13 +826,21 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         // The shadows follow the column's own scroll, only where the browser can (elsewhere none at all): below
         // while more is below, above while it is scrolled down, both between; the column's own, so no card covers it.
         const supports = shared.slice(shared.indexOf('@supports (animation-timeline: scroll()) {'));
-        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);\s*animation-range: 0 calc\(100% \+ 0\.05px\);/);
-        // Its range ends just past the last scroll position, so a column scrolled to the very bottom is not "finished": a finished
-        // animation keeps its last frame (the top's shadow) when the column's content then shrinks and it stops scrolling. Seen in
-        // Chrome: scrolled to the bottom, content shrunk to fit, the shadow stayed. At 0.03px and less (Chrome, 2x) the browser rounds it away.
+        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);\s*animation-range: 0 calc\(100% \+ 0\.5px\);/);
+        // Its range ends past the last scroll position, so a column scrolled to the very bottom is not "finished": a finished
+        // animation keeps its last frame (the top's shadow) when the column's content then shrinks and it stops scrolling.
+        // How far past is rounded differently by each Chrome (0.05px worked in 156, in 159 it was rounded away and the shadow
+        // stayed: T25's fix failed), so the margin is well clear of rounding (T29) and the keyframes do not need the bottom to
+        // land on 100%: "above only" holds from 97% to 100%, the lower shadow only below it, both between.
         const extra = /animation-range: 0 calc\(100% \+ (\d*\.?\d+)px\);/.exec(supports);
-        expect(extra && Number(extra[1]) >= 0.04).toBe(true);
-        expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
+        expect(extra && Number(extra[1]) >= 0.5).toBe(true);
+        const frames = shared.slice(shared.indexOf('@keyframes kv-more {'));
+        expect(frames.slice(0, frames.indexOf('\n}\n'))).toMatch(/0% \{\s*box-shadow: var\(--kv-shadow-more-above-none\), var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*95% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*97%,\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below-none\);\s*\}/);
+        expect(shared).toMatch(/--kv-shadow-more-above-none: 0 -10px 10px -10px rgba\(43, 42, 39, 0\);/);
+        expect(shared).toMatch(/--kv-shadow-more-below-none: 0 10px 10px -10px rgba\(43, 42, 39, 0\);/);
+        // The text above can't see a browser. The screen check measures the shadows at the top, middle and bottom of a scrolling
+        // side column and after its content shrinks (skills/test/screen-check/screens.mjs, sideShadows), in its own Chrome.
+        expect(fs.readFileSync(path.join(__dirname, '..', 'skills', 'test', 'screen-check', 'screens.mjs'), 'utf8')).toMatch(/after its content shrank and it stopped scrolling/);
         expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         // Today has no column under its heading card (D207, SHOW-630): the page itself scrolls.
@@ -1140,7 +1148,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
                 expect([file, bad]).toEqual([file, []]);
                 expect(text).not.toMatch(/\.day\.chosen/);
             }
-            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js)$/.test(f))) {
+            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js|ts)$/.test(f))) {
                 expect([file, /class="[^"]*(?<![\w-])dots?(?![\w-])[^"]*"|className[^\n]*['"`]dot['"`]|(?<![\w-])dot_there|\bis-today\b|day_today|preview-text|text-block(?!_short)/.test(text.replace(/kv-dots dots\b/g, 'kv-dots'))]).toEqual([file, false]);
             }
         }
@@ -1291,7 +1299,7 @@ describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no s
     });
 
     test('no template or script builds a month of days again: the weekday table, the month arrows, or the chosen-day class string', () => {
-        for (const file of others.filter((f) => /\.(html|js)$/.test(f))) {
+        for (const file of others.filter((f) => /\.(html|js|ts)$/.test(f))) {
             const text = fs.readFileSync(file, 'utf8');
             expect([path.basename(file), /<table class="days"|class="month-head"|day kv-focus\$\{chosen/.test(text)]).toEqual([path.basename(file), false]);
         }
