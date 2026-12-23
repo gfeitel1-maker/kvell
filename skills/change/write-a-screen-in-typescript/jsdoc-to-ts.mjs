@@ -7,8 +7,8 @@
  *
  *   node skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs [--write] <file.js>...
  *       Without --write: says what it would do and which lines it stops at. With --write: `git mv`s each file
- *       that converted without a stop to `.ts`, writes it, points `tsconfig.json` at it, and names every other
- *       file in the repository that refers to the old `.js` path (those it rewrites too, listed).
+ *       that converted without a stop to `.ts`, writes it, and rewrites the few Node scripts that import it by its `.js` name
+ *       (listed). Nothing else outside the folder changes: tsconfig.json and the tests name it so that either ending works.
  *
  * What becomes what:
  *   /** @type {T} *\/ above a variable, a class field, a parameter     ->  `name: T`
@@ -678,41 +678,45 @@ function main(argv) {
             const to = f.replace(/\.js$/, '.ts');
             git('mv', f, to);
             writeFileSync(to, out);
-            pointTsconfig(f, to);
             for (const line of rewriteReferences(f, to)) log(`     ${line}`);
         }
     }
     if (stopped) process.exitCode = 1;
 }
 
-/** `tsconfig.json` names each screen file the checker reads: the `.js` becomes the `.ts`. */
-function pointTsconfig(from, to) {
-    const p = 'tsconfig.json';
-    const s = readFileSync(p, 'utf8');
-    const a = `./${from}`;
-    const b = `./${to}`;
-    let out = s.split(`"${a}"`).join(`"${b}"`);
-    out = out.split(`"${from}"`).join(`"${to}"`);
-    if (out !== s) writeFileSync(p, out);
-}
-
-/** Every other file that names the old path (a test's list, an importer in a Node script) now names the new one; docs and tickets are listed, not changed. */
+/**
+ * Other files that name the old path. A Node script that IMPORTS the screen file by its `.js` name (core/engine/compare, the
+ * rules' test, the morning test, the preview's demo records) is rewritten to `.ts`, the line printed. Tests and docs that
+ * only name it keep the name: scripts/lib/sourceFiles.js reads a `.js` path as the `.ts` that replaced it, and docs are
+ * listed here for a person to look at.
+ */
 function rewriteReferences(from, to) {
     const tail = from.replace(/^core\/screens\/lwc\//, '');
     const notes = [];
-    const candidates = git('grep', '-lF', tail, '--', '.', ':!docs/engineering/tickets.md', ':!wiki', ':!package-lock.json', ':!tsconfig.json').split('\n').filter(Boolean);
+    let candidates = [];
+    try {
+        candidates = git('grep', '-lF', tail, '--', '.', ':!docs/engineering/tickets.md', ':!wiki', ':!package-lock.json').split('\n').filter(Boolean);
+    } catch {
+        // git grep exits 1 when nothing names it.
+    }
     for (const file of candidates) {
-        if (file === from || file === to) continue;
-        const s = readFileSync(file, 'utf8');
+        if (file === from || file === to || file.startsWith('core/screens/lwc/')) continue;
         if (/\.md$/.test(file)) {
             notes.push(`names ${tail}, left for a person: ${file}`);
             continue;
         }
-        const out = s.split(tail).join(tail.replace(/\.js$/, '.ts'));
-        if (out !== s) {
-            writeFileSync(file, out);
-            notes.push(`rewrote ${tail} in ${file}`);
-        }
+        const lines = readFileSync(file, 'utf8').split('\n');
+        let changed = false;
+        const out = lines.map((line, i) => {
+            if (!line.includes(tail)) return line;
+            if (/^\s*import\b.*\bfrom\s+['"]/.test(line) || /\bimport\(\s*['"]/.test(line)) {
+                changed = true;
+                notes.push(`${file}:${i + 1}: import now names the .ts`);
+                return line.split(tail).join(tail.replace(/\.js$/, '.ts'));
+            }
+            return line;
+        });
+        if (changed) writeFileSync(file, out.join('\n'));
     }
     return notes;
 }

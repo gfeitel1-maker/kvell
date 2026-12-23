@@ -65,7 +65,7 @@ function oldWords(comment) {
     const kept = [];
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        const m = /^\s*@(\w+)\s*(.*)$/.exec(line);
+        const m = /^\s*@([\w-]+)\s*(.*)$/.exec(line);
         if (!m) {
             kept.push(line);
             continue;
@@ -115,24 +115,20 @@ function wordDiff(a, b) {
 
 // ---- 3. the types ------------------------------------------------------------------------------------
 
-const squash = (s) => s.replace(/\s+/g, '').replace(/\*(?=\s|$)/g, '');
+const squash = (s) => s.replace(/\s+/g, '');
+/** A type node's text with the comment margin (`*`) of each line taken off. */
+const typeText = (node) => squash(node.getText().split('\n').map((l, i) => (i === 0 ? l : l.replace(/^\s*\*\s?/, ''))).join(' '));
 
 /** The types the old file wrote in comments, as text, in a list. */
 function oldTypes(text, file) {
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
     const out = [];
-    const add = (typeNode, host) => {
-        let t = typeNode.getText().split('\n').map((l) => l.replace(/^\s*\*?\s?/, '')).join(' ');
-        t = squash(t);
-        out.push({ t, host });
-    };
     const visit = (node) => {
         for (const doc of node.jsDoc ?? []) {
-            const props = (doc.tags ?? []).filter((x) => x.tagName.text === 'property' || x.tagName.text === 'prop');
             for (const tag of doc.tags ?? []) {
                 const kind = tag.tagName.text;
                 if (['type', 'param', 'returns', 'return', 'property', 'prop', 'satisfies'].includes(kind) && tag.typeExpression) {
-                    let t = tag.typeExpression.type.getText();
+                    let t = tag.typeExpression.type.getText().split('\n').map((l, i) => (i === 0 ? l : l.replace(/^\s*\*\s?/, ''))).join(' ');
                     // `...T` of a rest parameter is `T[]`; `T=` (optional) is `T` with the parameter marked optional.
                     const spread = /^\.\.\./.test(t);
                     t = squash(t.replace(/^\.\.\./, '').replace(/=$/, ''));
@@ -140,11 +136,12 @@ function oldTypes(text, file) {
                     if (kind === 'type' && (ts.isPropertyDeclaration(node) || ts.isVariableStatement(node)) && fieldLiteral(node, t)) continue;
                     out.push({ t, host: node });
                 } else if (kind === 'typedef' && tag.typeExpression) {
-                    const t = squash(tag.typeExpression.type.getText());
-                    if (/^Object$/i.test(t) && props.length) continue; // an interface: its properties are the types
-                    out.push({ t, host: node });
+                    const te = tag.typeExpression;
+                    if (te.kind === ts.SyntaxKind.JSDocTypeLiteral) {
+                        for (const p of te.jsDocPropertyTags ?? []) if (p.typeExpression) out.push({ t: typeText(p.typeExpression.type), host: node });
+                    } else out.push({ t: typeText(te.type), host: node });
                 } else if (kind === 'template') {
-                    for (const p of tag.typeParameters ?? []) if (p.constraint) out.push({ t: squash(p.constraint.getText()), host: node });
+                    for (const p of tag.typeParameters ?? []) if (p.constraint) out.push({ t: typeText(p.constraint), host: node });
                 } else if (kind === 'import') {
                     // Names imported as types: compared by name below.
                     const spec = tag.importClause ? tag.getText() : '';

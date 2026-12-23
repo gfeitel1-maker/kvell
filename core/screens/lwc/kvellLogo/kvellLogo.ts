@@ -1,3 +1,4 @@
+// @ts-check
 import { LightningElement, api } from 'lwc';
 
 /**
@@ -5,8 +6,9 @@ import { LightningElement, api } from 'lwc';
  * so it needs no font or file and looks the same on every part. Named "Kvell" for screen readers.
  * Its height comes from where it is placed; its width follows.
  *
- * Types: written in TypeScript (`npm run types`).
+ * Types: written as comments the TypeScript checker reads (`npm run types`).
  */
 export default class KvellLogo extends LightningElement {
+    /** @type {boolean} */
     @api mark = false;
 }

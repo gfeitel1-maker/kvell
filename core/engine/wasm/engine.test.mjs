@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { startEngine } from '../../screens/lwc/kvellEngine/kvellEngine.ts';
+import { startEngine } from '../../screens/lwc/kvellEngine/kvellEngine.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BUILD = fs.readFileSync(path.join(here, '../target/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm'));

@@ -1,17 +1,19 @@
+// @ts-check
 import { parseWords } from 'c/kvellWords';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
-import type { Records, Id, CenterData, WeekMark, PayPeriod } from 'kvell/types';
-import type { Change, Fields } from 'c/kvellChangeWords';
+/** @import { Records, Id, CenterData, WeekMark, PayPeriod } from 'kvell/types' */
+/** @import { Change, Fields } from 'c/kvellChangeWords' */
 
-/** any: a record as the Apex loader or the door sends it, any of Kvell's objects; read field by field, and an odd value passes through as it came (see below), never checked here. */
-export type SalesforceRecord = any;
-/** the record lists by name any: each writer below takes its own field's value as the screens hold it (a list, a time, a word). */
-export type SalesforceLists = Record<string, SalesforceRecord[] | undefined>;
-/** a field's Salesforce name, and how a value is written; null: never written */
-export type FieldMap = [string] | [string, (value: any) => unknown] | null;
-/** a record an undo changed */
-export type Touched = { o: string, id: Id, op: string, after?: Record<string, unknown> };
+/**
+ * @typedef {any} SalesforceRecord any: a record as the Apex loader or the door sends it, any of Kvell's
+ *   objects; read field by field, and an odd value passes through as it came (see below), never checked here.
+ * @typedef {Record<string, SalesforceRecord[] | undefined>} SalesforceLists the record lists by name
+ * any: each writer below takes its own field's value as the screens hold it (a list, a time, a word).
+ * @typedef {[string] | [string, (value: any) => unknown] | null} FieldMap a field's Salesforce name, and how a
+ *   value is written; null: never written
+ * @typedef {{ o: string, id: Id, op: string, after?: Record<string, unknown> }} Touched a record an undo changed
+ */
 
 /**
  * Salesforce records to the center data the coverage rules take (docs/data.md, "Rules input").
@@ -26,35 +28,53 @@ export type Touched = { o: string, id: Id, op: string, after?: Record<string, un
 /**
  * A table's own entry for `key`: a value Kvell doesn't know, whatever its name (`constructor`,
  * `toString`), finds nothing, never something every object has (DATA-2, follow-up 42).
+ * @template T
+ * @param {Readonly<Record<string, T>>} table
+ * @param {string | number} key
+ * @returns {T | undefined}
  */
-function own<T>(table: Readonly<Record<string, T>>, key: string | number): T | undefined {
+function own(table, key) {
     return Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
-const WEEKDAYS: Record<string, number> = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
-const KINDS: Record<string, string> = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift', Available: 'available' };
+/** @type {Record<string, number>} */
+const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
+/** @type {Record<string, string>} */
+const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift', Available: 'available' };
 // R43, R46 (D203): what a day change changes: a break, a planning time, or the teacher's hours for the day.
-const DAY_KINDS: Record<string, string> = { Break: 'break', Planning: 'planning', Hours: 'hours' };
+/** @type {Record<string, string>} */
+const DAY_KINDS = { Break: 'break', Planning: 'planning', Hours: 'hours' };
 // R36 (D154, D163): how a usual block repeats. A block saved before D163 to repeat every 2, 3 or 4 weeks
 // is read as it was ('every2' to 'every4'), so the rules show it for the admin to change, never as every week.
-const REPEATS: Record<string, string> = { 'Every Week': 'weekly', 'On Chosen Dates': 'dates' };
-const RETIRED_REPEATS: Record<string, string> = { 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4' };
+/** @type {Record<string, string>} */
+const REPEATS = { 'Every Week': 'weekly', 'On Chosen Dates': 'dates' };
+/** @type {Record<string, string>} */
+const RETIRED_REPEATS = { 'Every 2 Weeks': 'every2', 'Every 3 Weeks': 'every3', 'Every 4 Weeks': 'every4' };
 // D163: admin is a fifth role, beside lead, assistant, float and substitute.
-const ROLES: Record<string, string> = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute', Admin: 'admin' };
-const SOURCES: Record<string, string> = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form', 'Teacher email': 'teacherEmail' };
+/** @type {Record<string, string>} */
+const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute', Admin: 'admin' };
+/** @type {Record<string, string>} */
+const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form', 'Teacher email': 'teacherEmail' };
 // A request's old kinds, from before it held one of the center's own reasons (D99). `kind` still reads
 // them for the screens not moved to `reason` yet; `reason` is the field as it is (DATA-28).
-const REQUEST_KINDS: Record<string, string> = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
-const STATUSES: Record<string, string> = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced', 'Not approved': 'notApproved' };
+/** @type {Record<string, string>} */
+const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
+/** @type {Record<string, string>} */
+const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced', 'Not approved': 'notApproved' };
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
-const CHANNELS: Record<string, string> = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
-const channelKey: (c: string) => string = (c) => own(CHANNELS, c) ?? c;
+/** @type {Record<string, string>} */
+const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
+/** @type {(c: string) => string} */
+const channelKey = (c) => own(CHANNELS, c) ?? c;
 /** D199, SETUP-500: a center's pay period, by its picklist value. */
 const PAY_PERIODS = { Weekly: 'weekly', 'Every two weeks': 'twoWeeks', 'Twice a month': 'twiceMonthly', Monthly: 'monthly' };
-const MESSAGE_STATUSES: Record<string, string> = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
-const MESSAGE_KINDS: Record<string, string> = { New: 'new', Update: 'update', Written: 'written', Room: 'room', 'Time off': 'timeOff' };
+/** @type {Record<string, string>} */
+const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
+/** @type {Record<string, string>} */
+const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written', Room: 'room', 'Time off': 'timeOff' };
 // D116: the center's wording for each kind of Kvell's drafts, and its own ready-made messages (MSG-44, MSG-46).
-const TEMPLATE_KINDS: Record<string, string> = { Change: 'change', Update: 'update', Back: 'back', Room: 'room', Own: 'own', Approved: 'approved', 'Not approved': 'notApproved' };
+/** @type {Record<string, string>} */
+const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Room: 'room', Own: 'own', Approved: 'approved', 'Not approved': 'notApproved' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -64,19 +84,22 @@ const TEMPLATE_KINDS: Record<string, string> = { Change: 'change', Update: 'upda
  * programDays, messageTemplates, calendarEvents, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * The records are one location's (DATA-39), so there is at most one center record.
- * @returns what it gives, field for field: more than Records says, as an odd value stored by
+ * @param {SalesforceLists} [raw]
+ * @returns {CenterData} what it gives, field for field: more than Records says, as an odd value stored by
  *   hand passes through as it came (a time as "HH:MM", null or that value, TimeRead)
  */
-export function toCenterData(raw: SalesforceLists = {}): CenterData {
-    const list: (key: string) => SalesforceRecord[] = (key) => raw[key] ?? [];
+export function toCenterData(raw = {}) {
+    /** @type {(key: string) => SalesforceRecord[]} */
+    const list = (key) => raw[key] ?? [];
     const center = list('centers')[0] ?? {};
-    const linked: (links: SalesforceRecord[], parentField: string, childField: string, parentId: Id) => Id[] = (links, parentField, childField, parentId) =>
+    /** @type {(links: SalesforceRecord[], parentField: string, childField: string, parentId: Id) => Id[]} */
+    const linked = (links, parentField, childField, parentId) =>
         links.filter((l) => l[parentField] === parentId).map((l) => l[childField]);
     return {
         center: {
             id: center.Id,
             name: center.Name,
-            absenceReasons: (center.Absence_Reasons__c ?? '').split('\n').map((r: string) => r.trim()).filter(Boolean),
+            absenceReasons: (center.Absence_Reasons__c ?? '').split('\n').map((/** @type {string} */ r) => r.trim()).filter(Boolean),
             openTime: wallClock(center.Open_Time__c),
             closeTime: wallClock(center.Close_Time__c),
             openWeekdays: center.Open_Weekdays__c ? center.Open_Weekdays__c.split(';').map(weekdayNumber) : undefined,
@@ -94,11 +117,11 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             // D199, SETUP-500: hours for payroll on Time off (off unless ticked), its pay period (weekly when
             // blank) and the first day of one, and whether breaks are added to the worked totals.
             payrollHours: Boolean(center.Hours_For_Payroll__c),
-            payPeriod: ((own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly') as PayPeriod),
+            payPeriod: /** @type {PayPeriod} */ (own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly'),
             payPeriodFrom: center.Pay_Period_From__c ?? null,
             breaksInTotals: Boolean(center.Breaks_In_Totals__c),
             // DATA-63 (D235, D280): the center's last ID number, kept by the door apart from the locations, read for a Kvell file only (readPart 'idLast'); none until Kvell makes one.
-            lastIdNumber: ((raw['idLast'] as unknown) as { Last__c?: number }[] | undefined)?.[0]?.Last__c ?? null,
+            lastIdNumber: /** @type {{ Last__c?: number }[] | undefined} */ (/** @type {unknown} */ (raw['idLast']))?.[0]?.Last__c ?? null,
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -111,7 +134,7 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             teachersEmail: center.Teachers_Email__c === true,
             formOff: center.Form_Off__c === true,
             weekMarks: weekMarksOf(center.Week_Marks__c),
-            setupDone: (center.Setup_Done__c ?? '').split(';').map((k: string) => k.trim()).filter(Boolean),
+            setupDone: (center.Setup_Done__c ?? '').split(';').map((/** @type {string} */ k) => k.trim()).filter(Boolean),
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -323,7 +346,7 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             kind: own(TEMPLATE_KINDS, t.Kind__c) ?? t.Kind__c,
             subject: t.Subject__c ?? '',
             body: t.Body__c ?? '',
-            fields: (t.Fields__c ?? '').split('\n').map((f: string) => f.trim()).filter(Boolean)
+            fields: (t.Fields__c ?? '').split('\n').map((/** @type {string} */ f) => f.trim()).filter(Boolean)
         })),
         // SETUP-155 (D158): the events of the school's calendar a file added days for, one per event per school
         // year, so the next version of the file shows days removed here by hand. Never shown; not read by the rules.
@@ -345,7 +368,11 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
     };
 }
 
-function weekdayNumber(value: string): number | string {
+/**
+ * @param {string} value
+ * @returns {number | string}
+ */
+function weekdayNumber(value) {
     return own(WEEKDAYS, value) ?? value;
 }
 
@@ -353,25 +380,31 @@ function weekdayNumber(value: string): number | string {
  * DATA-25, DATA-42: dates held in Salesforce as one text ("2026-12-18,2027-01-01"), split as every part
  * splits them (splitDates: commas, semicolons, spaces or line breaks). An odd entry passes through: a
  * day taken off a repeat then matches no date; a chosen date makes its block flagged, never applying.
+ * @param {unknown} value
+ * @returns {string[]}
  */
-function datesOf(value: unknown): string[] {
+function datesOf(value) {
     // Split from one text, so each entry is text.
-    return typeof value === 'string' ? (splitDates(value) as string[]) : [];
+    return typeof value === 'string' ? /** @type {string[]} */ (splitDates(value)) : [];
 }
 
 /**
  * R45, DATA-50: a block's weeks, held as one text ("1,3"), as numbers; an entry that isn't a whole
  * number passes through as typed, so the rules flag the block.
+ * @param {unknown} value
+ * @returns {(number | string)[]}
  */
-function weeksOf(value: unknown): (number | string)[] {
+function weeksOf(value) {
     return datesOf(value).map((w) => (/^\d+$/.test(w) ? Number(w) : w));
 }
 
 /**
  * R45, DATA-50: the weeks numbered on the calendar, held as one text ("2026-12-14:2,2027-01-04:1"), as
  * { date, week }; one that can't be read is left out (the rules would skip it).
+ * @param {unknown} value
+ * @returns {WeekMark[]}
  */
-function weekMarksOf(value: unknown): WeekMark[] {
+function weekMarksOf(value) {
     return datesOf(value).map((m) => m.split(':')).filter((m) => m.length === 2 && /^\d+$/.test(m[1])).map(([date, week]) => ({ date, week: Number(week) }));
 }
 
@@ -379,8 +412,10 @@ function weekMarksOf(value: unknown): WeekMark[] {
  * A Salesforce Time as "HH:MM". It may arrive as "07:30:00.000Z" (no time zone is meant: a Time
  * field has none), "07:30:00", "07:30", or milliseconds after midnight. Blank stays null. A time
  * with seconds isn't trimmed to fit: it passes through so the rules refuse it (R11).
+ * @param {string | number | null | undefined} value
+ * @returns {string | number | null}
  */
-export function wallClock(value: string | number | null | undefined): string | number | null {
+export function wallClock(value) {
     if (value === undefined || value === null || value === '') return null;
     if (typeof value === 'number') {
         if (!Number.isInteger(value) || value < 0 || value % 60000) return value;
@@ -393,7 +428,8 @@ export function wallClock(value: string | number | null | undefined): string | n
 
 // ---------- back to Salesforce ----------
 
-const API_NAMES: Record<string, string> = {
+/** @type {Record<string, string>} */
+const API_NAMES = {
     center: 'Kvell_Center__c',
     ageGroup: 'Kvell_Age_Group__c',
     room: 'Kvell_Room__c',
@@ -415,7 +451,8 @@ const API_NAMES: Record<string, string> = {
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
 
-const invert: (table: Record<string, string | number>) => Record<string, string> = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
+/** @type {(table: Record<string, string | number>) => Record<string, string>} */
+const invert = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
 const WEEKDAY_NAMES = invert(WEEKDAYS);
 const KIND_NAMES = invert(KINDS);
 const DAY_KIND_NAMES = invert(DAY_KINDS);
@@ -430,18 +467,24 @@ const PAY_PERIOD_NAMES = invert(PAY_PERIODS);
 const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
 const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
 const TEMPLATE_KIND_NAMES = invert(TEMPLATE_KINDS);
-const channelName: (c: string) => string = (c) => own(CHANNEL_NAMES, c) ?? c;
+/** @type {(c: string) => string} */
+const channelName = (c) => own(CHANNEL_NAMES, c) ?? c;
 
-/** "HH:MM" as a Salesforce Time value; blank clears it. */
-function toTime(value: unknown): string | null {
+/**
+ * "HH:MM" as a Salesforce Time value; blank clears it.
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+function toTime(value) {
     return value ? `${value}:00.000Z` : null;
 }
 
 // Each kind: its fields, from the rules' names to Salesforce's, with how a value is written.
-const FIELDS: Record<string, Record<string, FieldMap>> = {
+/** @type {Record<string, Record<string, FieldMap>>} */
+const FIELDS = {
     center: {
         name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
-        openWeekdays: ['Open_Weekdays__c', (days) => days.map((d: number) => own(WEEKDAY_NAMES, d) ?? d).join(';')],
+        openWeekdays: ['Open_Weekdays__c', (days) => days.map((/** @type {number} */ d) => own(WEEKDAY_NAMES, d) ?? d).join(';')],
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
         channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
@@ -458,7 +501,7 @@ const FIELDS: Record<string, Record<string, FieldMap>> = {
         centerContact: ['Center_Contact__c', (v) => v || null], tellTeacher: ['Tell_Teacher__c', (v) => Boolean(v)],
         teachersEmail: ['Teachers_Email__c', (v) => Boolean(v)],
         formOff: ['Form_Off__c', (v) => Boolean(v)],
-        weekMarks: ['Week_Marks__c', (list) => list.map((m: WeekMark) => `${m.date}:${m.week}`).join(',') || null]
+        weekMarks: ['Week_Marks__c', (list) => list.map((/** @type {WeekMark} */ m) => `${m.date}:${m.week}`).join(',') || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
@@ -551,43 +594,55 @@ const FIELDS: Record<string, Record<string, FieldMap>> = {
  * A record in the rules' shape as Salesforce fields, for Kvell's door: { apiName, fields },
  * with Id in fields when it already exists. Only the keys present are written; null clears a field.
  * Links (a room's ageGroupIds, a special day's roomIds) aren't fields: the door sets them (toDoorSteps).
+ * @param {string} kind
+ * @param {{ id?: unknown, [field: string]: unknown }} record
+ * @returns {{ apiName: string, fields: Record<string, unknown> }}
  */
-export function toRecordFields(kind: string, record: { id?: unknown, [field: string]: unknown }): { apiName: string, fields: Record<string, unknown> } {
+export function toRecordFields(kind, record) {
     const map = own(FIELDS, kind);
     if (!map) throw new Error(`Not a kind Kvell saves: ${kind}`);
-    const fields: Record<string, unknown> = record.id ? { Id: record.id } : {};
+    /** @type {Record<string, unknown>} */
+    const fields = record.id ? { Id: record.id } : {};
     for (const [key, value] of Object.entries(record)) {
         const target = own(map, key);
         if (!target || value === undefined) continue;
         const [name, write] = target;
         fields[name] = value === null || !write ? value : write(value);
     }
-    return { apiName: (own(API_NAMES, kind) as string), fields };
+    return { apiName: /** @type {string} */ (own(API_NAMES, kind)), fields };
 }
 
-/** The Salesforce object a kind is saved in. */
-export function apiNameOf(kind: string): string | undefined {
+/**
+ * The Salesforce object a kind is saved in.
+ * @param {string} kind
+ * @returns {string | undefined}
+ */
+export function apiNameOf(kind) {
     return own(API_NAMES, kind);
 }
 
 // ---------- Kvell's one door for changes (HIST) ----------
 
-const LINK_KINDS: Record<string, [string, string]> = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomIds', 'specialDayRooms'] };
+/** @type {Record<string, [string, string]>} */
+const LINK_KINDS = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomIds', 'specialDayRooms'] };
 
 /**
  * HIST-1: a change from a screen as steps for Kvell's door (KvellController.applyChange): a cover;
  * a record made (with a ref that later steps name as "@ref"), changed or removed, each with the
  * name a refusal uses; and a room's age groups or a special day's rooms as the links wanted, which
  * the door works out from what Salesforce holds (DATA-6). Fields are Salesforce's (toRecordFields).
+ * @param {Change | null | undefined} change
+ * @param {Records | null | undefined} data
+ * @returns {Record<string, unknown>[]}
  */
-export function toDoorSteps(change: Change | null | undefined, data: Records | null | undefined): Record<string, unknown>[] {
+export function toDoorSteps(change, data) {
     if (change?.type === 'addCover') {
         // An addCover change always carries its cover (kvellCoverSession, kvellTeacherWeek).
-        const { teacherId, roomId, programId, date, start, end } = (change.cover as Fields);
+        const { teacherId, roomId, programId, date, start, end } = /** @type {Fields} */ (change.cover);
         // ACT-67: a cover for a special program names it instead of a room.
         const cover = programId ? { op: 'cover', ref: 'cover', teacherId, programId, date, start, end } : { op: 'cover', ref: 'cover', teacherId, roomId, date, start, end };
         // ACT-83 (D195, R43): a break or planning time the admin chose to skip for the cover goes with it, in one change.
-        const dayChanges = (change.dayChanges as Change[] | undefined);
+        const dayChanges = /** @type {Change[] | undefined} */ (change.dayChanges);
         return dayChanges?.length ? [cover, ...toDoorSteps({ type: 'saveRecords', changes: dayChanges }, data)] : [cover];
     }
     if (change?.type === 'standIn') {
@@ -595,9 +650,9 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
         // piece of that teacher's day, each naming them, in one change, so it is saved and undone as one.
         // ACT-78: each carries the absent teacher's blocks the day was worked out from, so the door sees one removed since.
         // A standIn change always carries its stand-in (kvellStandIn).
-        const { teacherId, standsInFor, date, pieces, blockIds } = (change.standIn as Fields);
+        const { teacherId, standsInFor, date, pieces, blockIds } = /** @type {Fields} */ (change.standIn);
         // A stand-in's pieces are its stretches, as kvellStandIn sends them.
-        return ((pieces ?? []) as { programId?: Id, roomId?: Id, start: string, end: string }[]).map((p, i) => ({
+        return /** @type {{ programId?: Id, roomId?: Id, start: string, end: string }[]} */ (pieces ?? []).map((p, i) => ({
             op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor,
             standInBlocks: blockIds ?? []
         }));
@@ -606,7 +661,8 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
         const what = change.add ? { add: change.add.id } : change.remove ? { remove: change.remove.id } : { everyone: change.everyone };
         return [{ op: 'whoOpens', o: apiNameOf('center'), id: data?.center?.id, name: recordName({ kind: 'center' }, data), ...what }];
     }
-    const steps: Record<string, unknown>[] = [];
+    /** @type {Record<string, unknown>[]} */
+    const steps = [];
     partsOf(change).forEach((part, i) => {
         const name = recordName(part, data);
         // IMPORT-15: an imported record's file and row go with each of its steps, for the history.
@@ -617,7 +673,7 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
             return;
         }
         // Typed as before: for a kind with no links `{ [linkKey]: wanted }` takes out a field named "undefined", which no record has (the cast).
-        const [linkKey, linkKind] = ((own(LINK_KINDS, part.kind) ?? []) as [string, string]);
+        const [linkKey, linkKind] = /** @type {[string, string]} */ (own(LINK_KINDS, part.kind) ?? []);
         const { [linkKey]: wanted, ...rest } = part.record ?? {};
         const { apiName, fields } = toRecordFields(part.kind, rest);
         const { Id: id, ...values } = fields;
@@ -628,7 +684,8 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
     return steps;
 }
 
-const BACK: Record<string, [string, string]> = {
+/** @type {Record<string, [string, string]>} */
+const BACK = {
     Kvell_Cover__c: ['cover', 'covers'], Kvell_Usual_Block__c: ['usualBlock', 'usualBlocks'], Kvell_Absence__c: ['absence', 'absences'],
     Kvell_Day_Change__c: ['dayChange', 'dayChanges'], Kvell_Meeting__c: ['meeting', 'meetings']
 };
@@ -637,21 +694,25 @@ const BACK: Record<string, [string, string]> = {
  * HIST-9: what an undo did (the door's `touched`: [{ o, id, op, after }]) as a change in the
  * screens' shape, so the teachers it moves get their messages drafted as for any change (R15,
  * MSG-7). A special day is given whole from the records held after the reload.
+ * @param {Touched[] | null | undefined} touched
+ * @param {Records | null | undefined} after
+ * @returns {Change}
  */
-export function undoneAsChange(touched: Touched[] | null | undefined, after: Records | null | undefined): Change {
-    const changes: Change[] = [];
+export function undoneAsChange(touched, after) {
+    /** @type {Change[]} */
+    const changes = [];
     for (const t of touched ?? []) {
         if (t.o === 'Kvell_Special_Day__c') {
             const day = (after?.center?.specialDays ?? []).find((d) => d.id === t.id);
             // A held special day goes back as the fields a saveRecord carries.
-            changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: ((day ?? { id: t.id }) as Fields) });
+            changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: /** @type {Fields} */ (day ?? { id: t.id }) });
             continue;
         }
         const back = own(BACK, t.o);
         if (!back) continue;
         if (t.op === 'delete') changes.push({ type: 'removeRecord', kind: back[0], id: t.id });
         // back[1] names one of toCenterData's lists, which holds the one record read just here.
-        else changes.push({ type: 'saveRecord', kind: back[0], record: ((toCenterData({ [back[1]]: [{ Id: t.id, ...t.after }] }) as Record<string, unknown>)[back[1]] as Fields[])[0] });
+        else changes.push({ type: 'saveRecord', kind: back[0], record: /** @type {Fields[]} */ (/** @type {Record<string, unknown>} */ (toCenterData({ [back[1]]: [{ Id: t.id, ...t.after }] }))[back[1]])[0] });
     }
     return { type: 'saveRecords', changes };
 }

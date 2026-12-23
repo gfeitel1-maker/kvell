@@ -1,20 +1,5 @@
-import type { Engine, HeldToken, Records } from 'kvell/types';
-/** what the rules' build exports (core/engine/wasm/src/lib.rs) */
-export interface RulesExports {
-    memory: WebAssembly.Memory;
-    kvell_alloc: (len: number) => number;
-    kvell_free: (ptr: number, len: number) => void;
-    kvell_hold: (ptr: number, len: number) => number;
-    kvell_release: (id: number) => void;
-    kvell_held_count: () => number;
-    kvell_ask: (q: number, qLen: number, a: number, aLen: number) => number;
-    kvell_result_ptr: () => number;
-    kvell_result_len: () => number;
-}
-
-/** text read out of the rules' memory */
-export type Read = (ptr: number, len: number) => string;
-
+// @ts-check
+/** @import { Engine, HeldToken, Records } from 'kvell/types' */
 /**
  * The page's side of Kvell's rules built as WebAssembly (core/engine/wasm/src/lib.rs): starts the rules
  * from the build's bytes, and asks them questions by their names (scripts/coverCases/questions.js), with
@@ -51,7 +36,18 @@ export type Read = (ptr: number, len: number) => string;
  * names in the same order; the order still comes from the page's language data (ICU), which is why
  * the checks run on one pinned Node version (.github/workflows/ci.yml).
  *
- * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
+ * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
+ * @typedef {object} RulesExports what the rules' build exports (core/engine/wasm/src/lib.rs)
+ * @property {WebAssembly.Memory} memory
+ * @property {(len: number) => number} kvell_alloc
+ * @property {(ptr: number, len: number) => void} kvell_free
+ * @property {(ptr: number, len: number) => number} kvell_hold
+ * @property {(id: number) => void} kvell_release
+ * @property {() => number} kvell_held_count
+ * @property {(q: number, qLen: number, a: number, aLen: number) => number} kvell_ask
+ * @property {() => number} kvell_result_ptr
+ * @property {() => number} kvell_result_len
+ * @typedef {(ptr: number, len: number) => string} Read text read out of the rules' memory
  */
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
@@ -59,97 +55,133 @@ const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
  * R35: two names in the order a person reads them ("Room 2" before "Room 10"), a missing name read as
  * blank. The order the rules are given for names (the WebAssembly asks it), so a screen sorting a list
  * by name sorts it exactly as the rules do, without a call into the WebAssembly for every pair.
+ * @param {string | null | undefined} a
+ * @param {string | null | undefined} b
+ * @returns {number}
  */
-export function compareNames(a: string | null | undefined, b: string | null | undefined): number {
+export function compareNames(a, b) {
     return NAMES.compare(a ?? '', b ?? '');
 }
 
 /** R14: what a cover question the rules refuse throws; `kind` is the refusal (coverRefusal's answer). */
 export class CoverRefused extends Error {
-    constructor(kind: string | null, message: string = `Refused: ${kind}`) {
+    /**
+     * @param {string | null} kind
+     * @param {string} [message]
+     */
+    constructor(kind, message = `Refused: ${kind}`) {
         super(message);
         this.name = 'CoverRefused';
         this.kind = kind;
     }
 }
 
-/** A value written the case files' way: nothing is lost. */
-export function encode(value: unknown): string {
+/**
+ * A value written the case files' way: nothing is lost.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function encode(value) {
     return JSON.stringify(value === undefined ? '$undefined' : value, (k, v) => (v === undefined ? '$undefined' : typeof v === 'number' && !Number.isFinite(v) ? { $number: String(v) } : v));
 }
 
-/** A value read back the case files' way. */
-export function decode(x: unknown): unknown {
+/**
+ * A value read back the case files' way.
+ * @param {unknown} x
+ * @returns {unknown}
+ */
+export function decode(x) {
     if (x === '$undefined') return undefined;
     if (x === null || typeof x !== 'object') return x;
     // x is an object here, so its $number can be read.
-    if (typeof ((x as { $number?: unknown }).$number) === 'string') return Number((x as { $number: string }).$number);
+    if (typeof (/** @type {{ $number?: unknown }} */ (x).$number) === 'string') return Number(/** @type {{ $number: string }} */ (x).$number);
     return Array.isArray(x) ? x.map(decode) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, decode(v)]));
 }
 
 /** Marks a token; only the engine that gave it knows which records it stands for. */
 const TOKEN = Symbol('kvell held records');
 
-/** Starts the rules from the WebAssembly build: its bytes, or a module already compiled from them. */
-export async function startEngine(source: BufferSource | WebAssembly.Module): Promise<Engine> {
+/**
+ * Starts the rules from the WebAssembly build: its bytes, or a module already compiled from them.
+ * @param {BufferSource | WebAssembly.Module} source
+ * @returns {Promise<Engine>}
+ */
+export async function startEngine(source) {
     const page = pageSide();
     // instantiate answers an Instance for a module, { instance } for bytes; the line below tells them apart.
     // The BufferSource cast only picks one of instantiate's overloads: it is false when a Module is passed.
-    const started = (await WebAssembly.instantiate((source as BufferSource), page.imports) as WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource);
+    const started = /** @type {WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource} */ (await WebAssembly.instantiate(/** @type {BufferSource} */ (source), page.imports));
     return page.engine(started instanceof WebAssembly.Instance ? started : started.instance);
 }
 
 /**
  * Starts the rules at once from a module already compiled (WebAssembly.compile, or `new
  * WebAssembly.Module` where that may run at once, as in Node).
+ * @param {WebAssembly.Module} module
+ * @returns {Engine}
  */
-export function startEngineNow(module: WebAssembly.Module): Engine {
+export function startEngineNow(module) {
     const page = pageSide();
     return page.engine(new WebAssembly.Instance(module, page.imports));
 }
 
-/** What one engine's page side keeps: what the WebAssembly may call, and the engine over an instance. */
-function pageSide(): { imports: WebAssembly.Imports, engine(instance: WebAssembly.Instance): Engine } {
-    let memory: WebAssembly.Memory | null = null;
+/**
+ * What one engine's page side keeps: what the WebAssembly may call, and the engine over an instance.
+ * @returns {{ imports: WebAssembly.Imports, engine(instance: WebAssembly.Instance): Engine }}
+ */
+function pageSide() {
+    /** @type {WebAssembly.Memory | null} */
+    let memory = null;
     const decoder = new TextDecoder();
     // Only the rules call read, once started, so memory is there.
-    const read: Read = (ptr, len) => decoder.decode(new Uint8Array((memory as WebAssembly.Memory).buffer, ptr, len));
+    /** @type {Read} */
+    const read = (ptr, len) => decoder.decode(new Uint8Array(/** @type {WebAssembly.Memory} */ (memory).buffer, ptr, len));
     return {
         imports: {
             env: {
-                kvell_compare_names: (a: number, aLen: number, b: number, bLen: number) => compareNames(read(a, aLen), read(b, bLen)),
-                kvell_compare_text: (a: number, aLen: number, b: number, bLen: number) => read(a, aLen).localeCompare(read(b, bLen), 'en')
+                kvell_compare_names: (/** @type {number} */ a, /** @type {number} */ aLen, /** @type {number} */ b, /** @type {number} */ bLen) => compareNames(read(a, aLen), read(b, bLen)),
+                kvell_compare_text: (/** @type {number} */ a, /** @type {number} */ aLen, /** @type {number} */ b, /** @type {number} */ bLen) => read(a, aLen).localeCompare(read(b, bLen), 'en')
             }
         },
         engine(instance) {
             // The rules' build exports these (core/engine/wasm/src/lib.rs).
-            memory = ((instance.exports as unknown) as RulesExports).memory;
-            return engineOver(((instance.exports as unknown) as RulesExports), read);
+            memory = /** @type {RulesExports} */ (/** @type {unknown} */ (instance.exports)).memory;
+            return engineOver(/** @type {RulesExports} */ (/** @type {unknown} */ (instance.exports)), read);
         }
     };
 }
 
-/** The engine over a started instance's exports. */
-function engineOver(x: RulesExports, read: Read): Engine {
+/**
+ * The engine over a started instance's exports.
+ * @param {RulesExports} x
+ * @param {Read} read
+ * @returns {Engine}
+ */
+function engineOver(x, read) {
     const encoder = new TextEncoder();
     const memory = x.memory;
-    let broken: string | null = null;
-    const tokens: WeakMap<HeldToken, number> = new WeakMap(); // token -> the number the WebAssembly keeps the records by
-    const stopped: (cause?: unknown) => Error & { stopped: boolean } = (cause) => Object.assign(new Error(`The rules stopped working (${broken}); start them again.`, cause ? { cause } : undefined), { stopped: true });
+    /** @type {string | null} */
+    let broken = null;
+    /** @type {WeakMap<HeldToken, number>} */
+    const tokens = new WeakMap(); // token -> the number the WebAssembly keeps the records by
+    /** @type {(cause?: unknown) => Error & { stopped: boolean }} */
+    const stopped = (cause) => Object.assign(new Error(`The rules stopped working (${broken}); start them again.`, cause ? { cause } : undefined), { stopped: true });
     // Every call into the WebAssembly. A trap, or the stack running out inside it, leaves its memory
     // unknown, so the engine stops for good; anything else is that call's own and is passed on.
-    const call: <T>(run: () => T) => T = (run) => {
+    /** @type {<T>(run: () => T) => T} */
+    const call = (run) => {
         if (broken) throw stopped();
         try {
             return run();
         } catch (e) {
             if (!(e instanceof WebAssembly.RuntimeError || e instanceof RangeError)) throw e;
-            broken = (e as Error).message; // a RuntimeError or RangeError, just checked
+            broken = /** @type {Error} */ (e).message; // a RuntimeError or RangeError, just checked
             throw stopped(e);
         }
     };
     // Writes text into the rules' memory for one call, then gives the room back.
-    const withText: <T>(text: string, use: (ptr: number, len: number) => T) => T = (text, use) => {
+    /** @type {<T>(text: string, use: (ptr: number, len: number) => T) => T} */
+    const withText = (text, use) => {
         const bytes = encoder.encode(text);
         const ptr = x.kvell_alloc(bytes.length);
         if (!ptr) throw new Error('The rules had no room for the text.');
@@ -161,14 +193,18 @@ function engineOver(x: RulesExports, read: Read): Engine {
         }
     };
     const result = () => read(x.kvell_result_ptr(), x.kvell_result_len());
-    const heldBy: (token: unknown) => number = (token) => {
+    /** @type {(token: unknown) => number} */
+    const heldBy = (token) => {
         const id = token && typeof token === 'object' ? tokens.get(token) : undefined;
         if (id === undefined) throw new Error('These records are not held by these rules (released, or held by other rules).');
         return id;
     };
     return Object.freeze({
-        /** Copies a center's records across once; answers the token standing for them. */
-        hold(data: Records) {
+        /**
+         * Copies a center's records across once; answers the token standing for them.
+         * @param {Records} data
+         */
+        hold(data) {
             const text = encode(data); // outside call(): records the page can't write are the page's to fix
             const id = call(() => withText(text, (p, n) => x.kvell_hold(p, n)));
             if (!id) throw new Error('The rules could not read the records.');
@@ -176,8 +212,11 @@ function engineOver(x: RulesExports, read: Read): Engine {
             tokens.set(token, id);
             return token;
         },
-        /** Lets go of records `hold` copied across; the token is refused from then on. */
-        release(token: HeldToken) {
+        /**
+         * Lets go of records `hold` copied across; the token is refused from then on.
+         * @param {HeldToken} token
+         */
+        release(token) {
             const id = heldBy(token);
             tokens.delete(token);
             call(() => x.kvell_release(id));
@@ -186,8 +225,12 @@ function engineOver(x: RulesExports, read: Read): Engine {
         heldCount() {
             return call(() => x.kvell_held_count());
         },
-        /** Asks the rules one question, as the rules in JavaScript are asked. */
-        ask(question: string, ...args: unknown[]) {
+        /**
+         * Asks the rules one question, as the rules in JavaScript are asked.
+         * @param {string} question
+         * @param {...unknown} args
+         */
+        ask(question, ...args) {
             const sent = args.map((a) => {
                 if (a && typeof a === 'object' && (TOKEN in a || Object.hasOwn(a, '$held'))) return { $held: heldBy(a) };
                 return a;
@@ -202,7 +245,7 @@ function engineOver(x: RulesExports, read: Read): Engine {
                 const { name, kind, message } = JSON.parse(text);
                 if (name === 'CoverRefused') throw new CoverRefused(kind, message);
                 // The rules' refusal kind rides on the error.
-                const error = ((name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message)) as Error & { kind?: unknown });
+                const error = /** @type {Error & { kind?: unknown }} */ (name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message));
                 error.name = name;
                 if (kind !== null) error.kind = kind;
                 throw error;
