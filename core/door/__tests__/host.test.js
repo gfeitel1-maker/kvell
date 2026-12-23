@@ -28,7 +28,7 @@ describe('Kvell here answers the screens as Salesforce does', () => {
             'KvellController.loadHistory', 'KvellController.sendMessages', 'KvellFile.readPart', 'KvellFile.soFar',
             'KvellFormLink.readLink', 'KvellFormLink.replaceLink'
         ]);
-        const frame = require('../../../scripts/lib/sourceFiles').readSource(require('path').join(__dirname, '../../screens/lwc/kvellSalesforceApp/kvellSalesforceApp.js'));
+        const frame = require('../../../scripts/lib/sourceFiles').readSource(require('path').join(__dirname, '../../screens/lwc/kvellSalesforceApp/kvellSalesforceApp.ts'));
         const imported = [...frame.matchAll(/from '@salesforce\/apex\/(\w+\.\w+)'/g)].map((m) => m[1]).sort();
         expect(imported).toEqual([...host.names].sort());
         expect(host.changes('KvellController.applyChange') && host.changes('KvellController.sendMessages') && !host.changes('KvellController.loadCenter')).toBe(true);

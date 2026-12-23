@@ -39,7 +39,7 @@ export function emptyView() {
  * the calendar (D58). The setup needs are worked out here too (`setup`), but Today doesn't
  * list them (D155): each is shown once, on the screen where it is fixed (Rooms, Teachers or the
  * Calendar), and counted beside that screen.
- * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
+ * Plain TypeScript over the rules' plan; the rules keep each day's plan per data set, so asking
  * again is cheap. The week and the month are
  * worked out only with `calendar` (Coverage's Week and Month): they plan every day of the month, which
  * the home and the counts beside the screens don't show (S4). `weeks` and `months` move the

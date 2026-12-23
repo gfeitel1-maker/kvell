@@ -1,7 +1,7 @@
 /**
  * Kvell's places: the rooms and the special programs (D106) a day's plan holds side by side (R27).
  *
- * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
+ * Plain TypeScript with no Salesforce code, over the coverage rules, so the Windows version and the
  * connector reuse it unchanged. It is the one place screens and the connector ask what a place is
  * (its id, kind, name and where it is), the one order places are shown in (R35), and which place a
  * cover staffs (R29). The few pieces the rules' own plan needs (where a program is, the name order,

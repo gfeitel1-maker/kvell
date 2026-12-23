@@ -2,7 +2,7 @@
  * Kvell's words that are true of one part alone (SHOW-800), here Salesforce's. The shared screens
  * (core/screens/lwc) read them from `c/kvellPart` and name no part themselves. Salesforce takes this file
  * as the component c/kvellPart; every other part's build gives the same name its own file
- * (core/build/screens.mjs: windows/part.js, cloudflare/part.js, core/preview/part.js), with the same
+ * (core/build/screens.mjs: windows/part.ts, cloudflare/part.ts, core/preview/part.js), with the same
  * keys (scripts/partWords.test.js holds them to that).
  *
  * channels: the ways to send Kvell can send by here (D276); every other way is "not available now" (kvellMessages).

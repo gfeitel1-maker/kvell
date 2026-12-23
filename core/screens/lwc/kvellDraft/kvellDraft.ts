@@ -8,7 +8,7 @@
  * it in a field and redraws when it changes. Values are compared as the admin sees them: text
  * trimmed, a list in any order, blank and missing alike.
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  *   edited(values)                  -> a draft with nothing changed
  *   hasChanges(ed)                  -> the draft differs from its baseline

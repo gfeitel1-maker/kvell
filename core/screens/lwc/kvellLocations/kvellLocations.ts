@@ -2,7 +2,7 @@
  * A new location (D119, SETUP-98) as a change for Kvell's door: a center record with the name the
  * admin gave it and, to start from, the hours, open days and time zone of the one they are at.
  * And one removed while it is empty (SETUP-103).
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

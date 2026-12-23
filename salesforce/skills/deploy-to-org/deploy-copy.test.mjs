@@ -140,7 +140,7 @@ test('`make` writes a copy outside the repository, to a folder that isn\'t there
     scratch((dir) => {
         const out = join(dir, 'copy');
         assert.match(tool(['make', '--this-node-anyway', out]).stdout, /kvellMonth\.js/);
-        assert.ok(existsSync(join(out, 'core/screens/lwc/kvellMonth/kvellMonth.js')));
+        assert.ok(existsSync(join(out, 'core/screens/lwc/kvellMonth', 'kvellMonth.js')));
         assert.equal(tool(['make', '--this-node-anyway', out]).status, 1);
         assert.equal(tool(['make', '--this-node-anyway', join(repo, 'inside-the-repo')]).status, 1);
         assert.ok(!existsSync(join(repo, 'inside-the-repo')));

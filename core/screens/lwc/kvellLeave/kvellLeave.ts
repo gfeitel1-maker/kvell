@@ -151,7 +151,7 @@ export default class KvellLeave extends LightningElement {
     add: AddBox = { ...EMPTY_ADD };
     pendingText: string | null = null;
     knownIds: Id[] = [];
-    // by hand: old line 153 was a leftover type comment (Id) with no field of its own, so it is not written
+    // A leftover type comment (Id) stood here with no field of its own, so it is not written
     recordSearch: string | null = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
     focusNote = false;

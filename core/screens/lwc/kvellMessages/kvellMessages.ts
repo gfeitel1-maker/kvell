@@ -36,7 +36,7 @@ export type Writing = { subject?: string, body?: string, teacherIds?: Id[], date
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
- * moves, and what to tell them. Plain JavaScript on top of the coverage rules, with no Salesforce
+ * moves, and what to tell them. Plain TypeScript on top of the coverage rules, with no Salesforce
  * code, so the Windows version can use it too. It never sends anything: it says which drafts to
  * make or change, and the admin reviews and sends them (D30).
  *

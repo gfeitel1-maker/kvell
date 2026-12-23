@@ -4,7 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { readSource, asSource } = require('./lib/sourceFiles');
+const { readSource } = require('./lib/sourceFiles');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
 const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
@@ -59,7 +59,7 @@ describe('SHOW-1 one visual system', () => {
 
     test('SHOW-143 outside Salesforce (Cloudflare, one computer) nothing is kept clear at the top, so the columns line up with the first cards', () => {
         for (const part of ['cloudflare', 'windows']) {
-            const file = path.join(__dirname, '..', part, fs.existsSync(path.join(__dirname, '..', part, 'app.ts')) ? 'app.ts' : 'app.js'); // a part's own page code is TypeScript (T27, T28)
+            const file = path.join(__dirname, '..', part, 'app.ts'); // a part's own page code is TypeScript (T27, T28)
             const app = fs.readFileSync(file, 'utf8');
             expect([part, app]).toEqual([part, expect.stringMatching(/frame\.style\.setProperty\('--kv-host-top', '0px'\);/)]);
         }
@@ -381,7 +381,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
         }
         // Setup is laid out by kv-split, as every screen with a side panel is, while a thing is chosen (D226, SHOW-761).
-        expect(readSource(path.join(lwc, 'kvellSetup', 'kvellSetup.js'))).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
+        expect(readSource(path.join(lwc, 'kvellSetup', 'kvellSetup.ts'))).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
@@ -429,7 +429,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
         for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
-            const js = readSource(path.join(lwc, c, `${c}.js`));
+            const js = readSource(path.join(lwc, c, `${c}.ts`));
             expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
         }
     });
@@ -587,7 +587,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
         // The four screens that drag put the shared classes on what they build.
         for (const [dir, classes] of [['kvellRoomPopup', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellUsualRooms', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellTeacherWeek', ['kv-dragging']], ['kvellTeacherCard', ['kv-dragging']]]) {
-            const code = ['js', 'ts', 'html'].map((ext) => path.join(lwc, dir, `${dir}.${ext}`)).filter((f) => fs.existsSync(f)).map((f) => readSource(f)).join('\n');
+            const code = ['ts', 'html'].map((ext) => path.join(lwc, dir, `${dir}.${ext}`)).filter((f) => fs.existsSync(f)).map((f) => readSource(f)).join('\n');
             for (const c of classes) expect([dir, c, code.includes(c)]).toEqual([dir, c, true]);
         }
     });
@@ -634,7 +634,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             // or in a shared module it imports (kvellGrid, kvellRoundUp).
             const dir = path.dirname(file);
             const own = fs.readdirSync(dir).filter((f) => /\.[jt]s$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(asSource(f))).map((f) => readSource(f))].join('\n');
+            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.ts`)).filter((f) => fs.existsSync(f)).map((f) => readSource(f))].join('\n');
             const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
                 // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
                 .filter((tag) => !/tabindex="-1"/.test(tag) && !/aria-hidden="true"/.test(tag));
@@ -873,7 +873,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         });
         expect(pinned.sort()).toEqual(['kvellLeave', 'kvellMessageWording', 'kvellRoomWeek', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
         // In its template, or (Setup's Messages, split only while a wording is open) in the class its code gives.
-        const split = (c) => /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8')) || /'[^']*\bkv-split\b/.test(readSource(path.join(lwc, c, `${c}.js`)));
+        const split = (c) => /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8')) || /'[^']*\bkv-split\b/.test(readSource(path.join(lwc, c, `${c}.ts`)));
         for (const c of pinned) {
             expect([c, split(c)]).toEqual([c, true]);
         }
@@ -980,7 +980,7 @@ describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar an
         /* global document */
         const holder = document.createElement('div');
         holder.innerHTML = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
-        const js = readSource(path.join(lwc, dir, `${dir}.js`));
+        const js = readSource(path.join(lwc, dir, `${dir}.ts`));
         const outermost = (parent) => [...parent.children].flatMap((e) => (e.localName === 'template' ? outermost(e.content) : [e]));
         const found = [];
         for (const e of outermost(holder.querySelector('template').content)) {
@@ -1075,8 +1075,8 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
     });
 
     test('SHOW-782 Coverage\'s week and This week mark today with the same class, no pill on a week of days', () => {
-        const calendar = readSource(path.join(lwc, 'kvellCalendar', 'kvellCalendar.js'));
-        const round = readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'));
+        const calendar = readSource(path.join(lwc, 'kvellCalendar', 'kvellCalendar.ts'));
+        const round = readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.ts'));
         expect(calendar).toMatch(/kv-today-name/);
         expect(round).toMatch(/kv-today-name/);
         expect(homeHtml).not.toMatch(/kv-today"/);
@@ -1087,7 +1087,7 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         // The counts: no number size, weight or colour of its own, no hover lift of its own.
         expect(home).not.toMatch(/\.num\b|calc\(2 \* var\(--kv-text-lg\)\)|\.tile_count:hover/);
         // A day's "3 under" is the shared problem words, its quiet words the shared muted; Today's plan label is the shared choices' label.
-        expect(readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'))).toMatch(/'kv-problem-words'/);
+        expect(readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.ts'))).toMatch(/'kv-problem-words'/);
         expect(homeHtml).toMatch(/class="kv-choice-label"/);
         expect(home).not.toMatch(/\.plan-name|\.room-earlier|\.day-fact[^{]*kv-blue/);
     });
@@ -1340,7 +1340,7 @@ describe('A8 the location picker is one shared piece, never a copy in a screen',
         for (const [name, html] of templates) {
             expect([name, /class="kv-location[ "]/.test(html), html.includes('kv-location-button'), html.includes('kv-location-list kv-popover')]).toEqual([name, true, true, true]);
         }
-        const all = ['kvellApp', 'kvellHeading'].flatMap((name) => ['html', 'js'].map((ext) => [`${name}.${ext}`, fs.readFileSync(path.join(lwc, name, `${name}.${ext}`), 'utf8')]));
+        const all = ['kvellApp', 'kvellHeading'].flatMap((name) => ['html', 'ts'].map((ext) => [`${name}.${ext}`, fs.readFileSync(path.join(lwc, name, `${name}.${ext}`), 'utf8')]));
         for (const [file, text] of all) {
             expect([file, /(?<![\w-])location-(?:button|name|mark|list|choice)(?![\w-])/.test(text)]).toEqual([file, false]);
             expect([file, /class="location["\s]/.test(text)]).toEqual([file, false]);
@@ -1388,7 +1388,7 @@ describe('SHOW-1 D277 D284 the pop-up is one shared dialog: kv-scrim, kv-dialog,
             const css = strip(fs.readFileSync(file, 'utf8'));
             expect([path.basename(file), /\.kv-dialog[\w-]*\s*[,{]/.test(css)]).toEqual([path.basename(file), false]);
         }
-        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, readSource(path.join(lwc, c, `${c}.js`)).includes('kv-dialog_wide')]).toEqual([c, true]);
+        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, readSource(path.join(lwc, c, `${c}.ts`)).includes('kv-dialog_wide')]).toEqual([c, true]);
     });
 
     test('the dialog is in the catalogue', () => {

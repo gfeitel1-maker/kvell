@@ -4,7 +4,7 @@
  * with these, so a day refused on one is refused on the other in the same words (SETUP-6, SETUP-13,
  * D109); the special-day editor (kvellSpecialDayEditor) is their one screen.
  *
- * Plain JavaScript with no Salesforce code, over the coverage rules and Kvell's words, so the
+ * Plain TypeScript with no Salesforce code, over the coverage rules and Kvell's words, so the
  * Windows version can reuse it unchanged.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.

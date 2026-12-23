@@ -1,7 +1,6 @@
 /**
- * Kvell's types, for the TypeScript checker only (`npm run types`, tsconfig.json): the screens stay
- * JavaScript, their types written as comments the checker reads, so nothing here is built or deployed.
- * A screen names these with `/** @import { Records, DayPlan } from 'kvell/types' *\/`.
+ * Kvell's types, for the TypeScript checker only (`npm run types`, tsconfig.json): nothing here is built or deployed.
+ * A screen names these with `import type { Records, DayPlan } from 'kvell/types'`.
  *
  * The records are the rules input (docs/data.md, "Rules input"); the answers are what the rules' doorway
  * (core/screens/lwc/kvellRules) gives back. Times are "HH:MM" in the center's own wall-clock time, dates

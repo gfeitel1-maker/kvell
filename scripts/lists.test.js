@@ -73,23 +73,23 @@ describe('the kinds of record', () => {
         expect(sorted(fileApex.map(([l]) => l))).toEqual(sorted([...loaded, 'changes']));
         for (const [list, object] of fileApex) expect([list, object]).toEqual([list, list === 'changes' ? 'Kvell_Change__c' : Object.keys(listOf).find((o) => listOf[o] === list)]);
 
-        const kvellFile = read('core/screens/lwc/kvellFile/kvellFile.js');
+        const kvellFile = read('core/screens/lwc/kvellFile/kvellFile.ts');
         expect(sorted(quoted(body(kvellFile, /const READ\s*= \[([\s\S]+?)\];/, 'kvellFile.js')))).toEqual(sorted([...loaded, 'changes', 'idLast'])); // idLast: the center's last ID number, read with the file's lists (FILE-21)
     });
 
     test('the screens\' kinds name the same objects and lists: kvellRecords, the Kvell file, the change words, the preview', () => {
-        const objectOf = Object.fromEntries(pairs(body(read('core/screens/lwc/kvellRecords/kvellRecords.js'), /const API_NAMES\s*= \{([\s\S]+?)\};/, 'kvellRecords.js')));
+        const objectOf = Object.fromEntries(pairs(body(read('core/screens/lwc/kvellRecords/kvellRecords.ts'), /const API_NAMES\s*= \{([\s\S]+?)\};/, 'kvellRecords.js')));
         expect(sorted(Object.values(objectOf))).toEqual(writable.filter((o) => o !== RETIRED.object));
         const kindListOf = { ...Object.fromEntries(Object.entries(objectOf).map(([k, o]) => [k, listOf[o]])), [RETIRED.kind]: RETIRED.list };
         const agree = (where, kindToList) => {
             for (const [kind, list] of kindToList) expect([where, kind, list]).toEqual([where, kind, kindListOf[kind]]);
         };
 
-        const fileLists = [...read('core/screens/lwc/kvellFile/kvellFile.js').matchAll(/\{ list: '(\w+)', kind: '(\w+)'/g)].map((m) => [m[2], m[1]]);
+        const fileLists = [...read('core/screens/lwc/kvellFile/kvellFile.ts').matchAll(/\{ list: '(\w+)', kind: '(\w+)'/g)].map((m) => [m[2], m[1]]);
         agree('kvellFile.js LISTS', fileLists);
         expect(sorted(fileLists.map(([, l]) => l))).toEqual(sorted(Object.values(listOf).filter((l) => l !== RETIRED.list && !NOT_FILE_LISTS.includes(l))));
 
-        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
+        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.ts');
         const held = pairs(body(words, /const HELD\s*= \{([\s\S]+?)\};/, 'kvellChangeWords.js'));
         agree('kvellChangeWords.js HELD', held); // the kinds a change's words look up by list; partial by design
         // Every kind a change can save alone has its history area; the links are saved with what they link.
@@ -124,9 +124,9 @@ describe('the areas of the history', () => {
         expect(sorted(quoted(body(apex('KvellController'), /HISTORY_AREAS = new Set<String>\{([^}]+)\}/, 'KvellController.cls')))).toEqual(sorted(AREAS));
         expect(sorted(quoted(body(read('core/door/host.ts'), /const AREAS\s*= \[([^\]]+)\]/, 'host.ts')))).toEqual(sorted(AREAS));
         // The history's chips, in the field's order.
-        const chips = [...body(read('core/screens/lwc/kvellHistory/kvellHistory.js'), /const AREAS\s*= \[([\s\S]+?)\n\];/, 'kvellHistory.js').matchAll(/\['(\w+)',/g)].map((m) => m[1]);
+        const chips = [...body(read('core/screens/lwc/kvellHistory/kvellHistory.ts'), /const AREAS\s*= \[([\s\S]+?)\n\];/, 'kvellHistory.js').matchAll(/\['(\w+)',/g)].map((m) => m[1]);
         expect(chips).toEqual(AREAS);
-        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
+        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.ts');
         expect(sorted(pairs(body(words, /const AREAS\s*= \{([\s\S]+?)\};/, 'kvellChangeWords.js')).map(([, a]) => a))).toEqual(sorted(AREAS));
         // The notice of changes made elsewhere names each area's records, except Setup's, which it calls "changes to setup".
         const nouns = pairs(body(words, /const NOTICE_NOUNS\s*= \{([^}]+)\};/, 'kvellChangeWords.js')).map(([a]) => a);

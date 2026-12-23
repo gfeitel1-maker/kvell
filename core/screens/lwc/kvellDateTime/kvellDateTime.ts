@@ -4,7 +4,7 @@
  * this module reads what a person typed or a file holds into those, and writes them back out the way
  * Kvell shows them ("7:30 AM", "Tue, Dec 8", "Tuesday, December 8").
  *
- * Plain JavaScript with no Salesforce import, so the Windows version and the connector
+ * Plain TypeScript with no Salesforce import, so the Windows version and the connector
  * (salesforce/connect/hooks.mjs) use it unchanged. Its formatters are built once, here, not per call.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
@@ -24,7 +24,7 @@ export type DateKind = 'short' | 'shortYear' | 'monthDay' | 'monthYear' | 'weekd
  * The plain date and time helpers every screen, the connector and the file readers use, the same in
  * every part: "HH:MM" to minutes and back, a date's weekday, a date n days on, today in a time zone,
  * whether a start and end are times in order (R11's check of a time's shape), whether a value is a
- * date, and a list of dates as typed (R36's splitter). They are plain JavaScript and stay so: they ask
+ * date, and a list of dates as typed (R36's splitter). They are plain TypeScript and stay so: they ask
  * nothing of a center's records, every screen calls them many times while it draws (a call into the
  * rules built as WebAssembly would copy its arguments across each time), and the rules keep their own
  * private copies, as any rules in another language must (Rust has its own date arithmetic). Both copies

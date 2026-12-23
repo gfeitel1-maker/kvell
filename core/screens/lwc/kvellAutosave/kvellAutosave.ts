@@ -77,7 +77,7 @@
  *                                         draft as typed (`kept`, refused) to keep, so opening it again
  *                                         brings it back
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

@@ -13,7 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { readSource, withoutExtension } = require('./lib/sourceFiles');
+const { readSource } = require('./lib/sourceFiles');
 // Babel's parser, which @babel/core (a dependency here) reads the screens with.
 const { parse } = require('@babel/parser');
 
@@ -67,7 +67,7 @@ function texts(file) {
 /** The words the saved line starts its sentences with, from describeChange's own texts, and its "Saved". */
 function lineVerbs() {
     const verbs = new Set(['Saved']);
-    for (const t of texts(path.join(LWC, 'kvellChangeWords/kvellChangeWords.js'))) {
+    for (const t of texts(path.join(LWC, 'kvellChangeWords/kvellChangeWords.ts'))) {
         // "Removed ${…}", "Set aside …", and a verb chosen on its own ('Placed', 'Recorded').
         const m = /^([A-Z][a-z]+)(?: |\$\{\})/.exec(t) ?? /^([A-Z][a-z]+ed)$/.exec(t);
         if (m) verbs.add(m[1]);
@@ -114,52 +114,52 @@ function sentences(text) {
  */
 const ALLOWED = [
     // Saves the saved line never says, since they can't be undone (SHOW-134): said where they were made.
-    ['kvellAutosave/kvellAutosave.js', 'Saved.', "SAVED: the frame's own word, which a screen's line never shows (lineWords)"],
-    ['kvellApp/kvellApp.js', 'Saved.', "the frame's saved line itself"],
-    ['kvellWhoOpens/kvellWhoOpens.js', 'Saved.', 'SETUP-101: who may open a location is not offered to Undo, so the saved line never says it'],
-    ['kvellWhoOpens/kvellWhoOpens.js', '${} was saved.', 'SETUP-101: as above, each part of it'],
-    ['kvellImport/kvellImport.js', 'Saved.', "IMPORT: an import saves in many parts; the saved line names only its last part, the screen the whole import's outcome"],
-    ['kvellImport/kvellImport.js', 'Saved ${}, from ${}.', 'IMPORT-15: the rows of each part of an import, which the saved line never lists'],
-    ['kvellWriteMessage/kvellWriteMessage.js', 'Added ${}, ready to send.', 'MSG-49: messages written are never offered to Undo, so the saved line never says it'],
-    ['kvellToSend/kvellToSend.js', '${} sent.', 'MSG: sending is never offered to Undo, so the saved line never says it'],
-    ['kvellSave/kvellSave.js', 'The ${} were sent.', 'MSG: a send whose answer was lost, found sent; never offered to Undo'],
-    ['kvellFormLink/kvellFormLink.js', 'A new link was made.', 'LEAVE: the form link is made outside the history (needformlink), so the saved line never says it'],
-    ['kvellFormLink/kvellFormLink.js', 'The link was made.', 'LEAVE: as above'],
-    ['kvellSalesforceApp/kvellSalesforceApp.js', '${} was removed.', "ACCESS-48: a location removed takes its history with it, so there's no saved line for it"],
-    ['kvellTimeOffForm/kvellTimeOffForm.js', 'Thanks, your request was sent.', "D65: the teachers' form, with no frame and no saved line"],
+    ['kvellAutosave/kvellAutosave.ts', 'Saved.', "SAVED: the frame's own word, which a screen's line never shows (lineWords)"],
+    ['kvellApp/kvellApp.ts', 'Saved.', "the frame's saved line itself"],
+    ['kvellWhoOpens/kvellWhoOpens.ts', 'Saved.', 'SETUP-101: who may open a location is not offered to Undo, so the saved line never says it'],
+    ['kvellWhoOpens/kvellWhoOpens.ts', '${} was saved.', 'SETUP-101: as above, each part of it'],
+    ['kvellImport/kvellImport.ts', 'Saved.', "IMPORT: an import saves in many parts; the saved line names only its last part, the screen the whole import's outcome"],
+    ['kvellImport/kvellImport.ts', 'Saved ${}, from ${}.', 'IMPORT-15: the rows of each part of an import, which the saved line never lists'],
+    ['kvellWriteMessage/kvellWriteMessage.ts', 'Added ${}, ready to send.', 'MSG-49: messages written are never offered to Undo, so the saved line never says it'],
+    ['kvellToSend/kvellToSend.ts', '${} sent.', 'MSG: sending is never offered to Undo, so the saved line never says it'],
+    ['kvellSave/kvellSave.ts', 'The ${} were sent.', 'MSG: a send whose answer was lost, found sent; never offered to Undo'],
+    ['kvellFormLink/kvellFormLink.ts', 'A new link was made.', 'LEAVE: the form link is made outside the history (needformlink), so the saved line never says it'],
+    ['kvellFormLink/kvellFormLink.ts', 'The link was made.', 'LEAVE: as above'],
+    ['kvellSalesforceApp/kvellSalesforceApp.ts', '${} was removed.', "ACCESS-48: a location removed takes its history with it, so there's no saved line for it"],
+    ['kvellTimeOffForm/kvellTimeOffForm.ts', 'Thanks, your request was sent.', "D65: the teachers' form, with no frame and no saved line"],
     // The first setup stands in place of the whole frame (D190), so no saved line shows while it runs.
-    ['kvellFirstSetup/kvellFirstSetup.js', '${} saved.', 'D190: the first setup has no saved line'],
-    ['kvellFirstSetup/kvellFirstSetup.js', '${} added.', 'D190: the first setup has no saved line'],
-    ['kvellFirstSetup/kvellFirstSetup.js', '${} placed.', 'D190: the first setup has no saved line'],
+    ['kvellFirstSetup/kvellFirstSetup.ts', '${} saved.', 'D190: the first setup has no saved line'],
+    ['kvellFirstSetup/kvellFirstSetup.ts', '${} added.', 'D190: the first setup has no saved line'],
+    ['kvellFirstSetup/kvellFirstSetup.ts', '${} placed.', 'D190: the first setup has no saved line'],
     // What a save did beyond itself, which the saved line only counts or doesn't know.
-    ['kvellAcceptPlan/kvellAcceptPlan.js', 'Removed ${} (${}).', "LEAVE-27: which days a canceled earlier request's absences were on; the saved line names only the accept"],
-    ['kvellLeave/kvellLeave.js', '${} was recorded.', "LEAVE-60: an absence whose save had no answer, found in the records later; the frame said it couldn't tell"],
-    ['kvellImport/kvellImport.js', 'Skipped the sheet "${}" in ${}.', 'IMPORT: a sheet not read, nothing saved'],
-    ['kvellImport/importPlan.js', 'Row ${}: template example, skipped.', 'IMPORT: a row not read, nothing saved'],
+    ['kvellAcceptPlan/kvellAcceptPlan.ts', 'Removed ${} (${}).', "LEAVE-27: which days a canceled earlier request's absences were on; the saved line names only the accept"],
+    ['kvellLeave/kvellLeave.ts', '${} was recorded.', "LEAVE-60: an absence whose save had no answer, found in the records later; the frame said it couldn't tell"],
+    ['kvellImport/kvellImport.ts', 'Skipped the sheet "${}" in ${}.', 'IMPORT: a sheet not read, nothing saved'],
+    ['kvellImport/importPlan.ts', 'Row ${}: template example, skipped.', 'IMPORT: a row not read, nothing saved'],
     // Said inside a pop-up, which sits over the saved line while open.
-    ['kvellGrid/kvellGrid.js', 'Took ${} out of ', "ACT-77: said in the room's pop-up, open over the saved line"],
-    ['kvellGrid/kvellGrid.js', 'Removed: ${}', "ACT-18: said in the room's pop-up, open over the saved line"],
-    ['kvellStandIn/kvellStandIn.js', 'Took ${} out of ', "SHOW-161: said in the person's pop-up, open over the saved line"],
-    ['kvellStandIn/kvellStandIn.js', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
-    ['kvellStandInDay/kvellStandInDay.js', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
-    ['kvellStandInDay/kvellStandInDay.js', 'Took ${} out of ', "SHOW-161: said in the person's pop-up, open over the saved line"],
+    ['kvellGrid/kvellGrid.ts', 'Took ${} out of ', "ACT-77: said in the room's pop-up, open over the saved line"],
+    ['kvellGrid/kvellGrid.ts', 'Removed: ${}', "ACT-18: said in the room's pop-up, open over the saved line"],
+    ['kvellStandIn/kvellStandIn.ts', 'Took ${} out of ', "SHOW-161: said in the person's pop-up, open over the saved line"],
+    ['kvellStandIn/kvellStandIn.ts', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
+    ['kvellStandInDay/kvellStandInDay.ts', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
+    ['kvellStandInDay/kvellStandInDay.ts', 'Took ${} out of ', "SHOW-161: said in the person's pop-up, open over the saved line"],
     // Not a save at all: how things stand, an instruction, a hint, or a copy to the clipboard.
-    ['kvellGrid/kvellGrid.js', 'Marked fine ${}.', "SHOW-60: a room's state, read out with it"],
-    ['kvellTeacherWeek/kvellTeacherWeek.js', 'Changed for this day only.', "a block's state, in its hint"],
-    ['kvellTeacherWeek/kvellTeacherWeek.js', 'Put back on Coverage.', 'an instruction (a day switched, still to come)'],
-    ['kvellTeacherWeek/kvellTeacherWeek.js', 'Put it back on Coverage, then', 'an instruction'],
-    ['kvellTeacherWeek/kvellTeacherWeek.js', 'Put it back to usual below, then', 'an instruction'],
-    ['kvellShiftSwitch/kvellShiftSwitch.js', 'Put that switch back first.', 'an instruction'],
+    ['kvellGrid/kvellGrid.ts', 'Marked fine ${}.', "SHOW-60: a room's state, read out with it"],
+    ['kvellTeacherWeek/kvellTeacherWeek.ts', 'Changed for this day only.', "a block's state, in its hint"],
+    ['kvellTeacherWeek/kvellTeacherWeek.ts', 'Put back on Coverage.', 'an instruction (a day switched, still to come)'],
+    ['kvellTeacherWeek/kvellTeacherWeek.ts', 'Put it back on Coverage, then', 'an instruction'],
+    ['kvellTeacherWeek/kvellTeacherWeek.ts', 'Put it back to usual below, then', 'an instruction'],
+    ['kvellShiftSwitch/kvellShiftSwitch.ts', 'Put that switch back first.', 'an instruction'],
     ['kvellSetup/kvellSetup.html', 'Turned on, ', 'a hint for a setting'],
-    ['kvellSetup/kvellSetup.js', 'Turned off, Kvell starts', 'a hint for a setting'],
-    ['kvellSetup/kvellSetup.js', 'Turned on, a ${}', 'a hint for a setting'],
-    ['kvellLeave/leaveRequests.js', 'Accepted: ', "the request's own state in its panel, not a save just made"],
-    ['kvellLeave/leaveRequests.js', 'Sent with ${}', "a request's notice check, not a save"],
-    ['kvellWriteMessage/kvellWriteMessage.js', 'Added ${} from ${}${}.', 'a form helper: teachers added to the list being written, nothing saved'],
-    ['kvellFormLink/kvellFormLink.js', 'Copied.', 'copied to the clipboard, nothing saved'],
-    ['kvellLeave/kvellLeave.js', 'Copied.', 'copied to the clipboard, nothing saved'],
-    ['kvellToSend/kvellToSend.js', 'Copied.', 'copied to the clipboard, nothing saved'],
-    ['kvellHome/kvellHome.js', 'Plan copied.', 'copied to the clipboard, nothing saved']
+    ['kvellSetup/kvellSetup.ts', 'Turned off, Kvell starts', 'a hint for a setting'],
+    ['kvellSetup/kvellSetup.ts', 'Turned on, a ${}', 'a hint for a setting'],
+    ['kvellLeave/leaveRequests.ts', 'Accepted: ', "the request's own state in its panel, not a save just made"],
+    ['kvellLeave/leaveRequests.ts', 'Sent with ${}', "a request's notice check, not a save"],
+    ['kvellWriteMessage/kvellWriteMessage.ts', 'Added ${} from ${}${}.', 'a form helper: teachers added to the list being written, nothing saved'],
+    ['kvellFormLink/kvellFormLink.ts', 'Copied.', 'copied to the clipboard, nothing saved'],
+    ['kvellLeave/kvellLeave.ts', 'Copied.', 'copied to the clipboard, nothing saved'],
+    ['kvellToSend/kvellToSend.ts', 'Copied.', 'copied to the clipboard, nothing saved'],
+    ['kvellHome/kvellHome.ts', 'Plan copied.', 'copied to the clipboard, nothing saved']
 ];
 
 /** Every screen file (not tests), scripts and templates, as `folder/file`, the wording module itself left out. */
@@ -179,7 +179,7 @@ function doubled(file, list, verbs, used = new Set()) {
     for (const t of list) {
         for (const sentence of sentences(t)) {
             if (!saysSaved(sentence, verbs)) continue;
-            const allowed = ALLOWED.findIndex(([f, start]) => withoutExtension(f) === withoutExtension(file) && sentence.trim().startsWith(start));
+            const allowed = ALLOWED.findIndex(([f, start]) => f === file && sentence.trim().startsWith(start));
             if (allowed >= 0) used.add(allowed);
             else found.push(`${file}: ${sentence.trim()}`);
         }
@@ -228,7 +228,7 @@ describe('SHOW-790 one place says a save worked: the frame\'s saved line', () =>
 
     test('SHOW-790 the saved line is the frame\'s alone: only it adds "Saved." to what was done', () => {
         const withSaved = screenFiles().filter((file) => texts(path.join(LWC, file)).some((t) => /. Saved\.$/.test(t)));
-        expect(withSaved.map(withoutExtension)).toEqual(['kvellApp/kvellApp']);
+        expect(withSaved).toEqual(['kvellApp/kvellApp.ts']);
     });
 
     test('SHOW-790 the preview\'s strip over Kvell (the preview and the trial) says nothing of a save', () => {

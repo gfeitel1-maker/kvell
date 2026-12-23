@@ -1,8 +1,7 @@
 /**
- * The screens in TypeScript (the Rust plan's step 3, D172): types written as comments the TypeScript
- * checker reads, so the screens stay JavaScript and nothing new is built or deployed
- * (skills/change/type-a-screen). These hold the checker to the screens: every screen file it can be
- * asked about, every file marked typed is checked, and a type error fails a pull request.
+ * The screens and the connecting code in TypeScript (D172, D294): these hold the checker to them
+ * (skills/change/type-a-screen): every screen file it can be asked about, strict and never told to look away,
+ * and a type error fails a pull request.
  */
 const fs = require('fs');
 const path = require('path');
@@ -14,10 +13,10 @@ const config = JSON.parse(read('tsconfig.json'));
 const { notIncluded, screenTypeScript, screenSources, walk } = require('./lib/sourceFiles');
 
 test('the checker finds every screen module by the name the screens import it by (c/…)', () => {
-    // Each names the folder's file without an ending, so the checker takes its `.ts` or `.js`: converting a screen edits nothing here.
+    // Each names the folder's file without an ending: the checker takes its `.ts`.
     const modules = fs
         .readdirSync(path.join(root, lwc))
-        .filter((n) => ['js', 'ts'].some((ext) => fs.existsSync(path.join(root, lwc, n, `${n}.${ext}`))))
+        .filter((n) => fs.existsSync(path.join(root, lwc, n, `${n}.ts`)))
         .sort();
     const paths = config.compilerOptions.paths;
     const named = Object.keys(paths).filter((k) => k.startsWith('c/'));
@@ -28,60 +27,23 @@ test('the checker finds every screen module by the name the screens import it by
     expect(paths['kvell/types']).toEqual(['./core/types/kvell.d.ts']);
 });
 
-/** The comments, blank lines and the marker before a file's first statement: where TypeScript obeys `// @ts-check`. */
-function leadingComments(text) {
-    let rest = text;
-    let head = '';
-    for (;;) {
-        const m = /^(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/.exec(rest);
-        if (!m) return head;
-        head += m[0];
-        rest = rest.slice(m[0].length);
-    }
-}
-
-/** Every .js and .mjs file of Kvell's own (not packages, builds or worktrees). */
-function sources(dir = '', out = []) {
-    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) {
-            if (!['node_modules', '.git', '.claude', 'dist', 'target', 'public', '.wrangler', 'coverage', '.sf', '.sfdx'].includes(e.name)) sources(p, out);
-        } else if (/\.m?js$/.test(e.name)) out.push(p);
-    }
-    return out;
-}
-
-test('every file marked typed is checked, strictly, and only those', () => {
-    // A screen's own `.js` files are named by one pattern (so converting one edits nothing here): each must be marked, and the pattern must cover it.
-    const isScreenJs = (f) => /^core\/screens\/lwc\/[^/]+\/[^/]+\.js$/.test(f);
-    const screenJs = sources().filter(isScreenJs);
-    expect(screenJs.filter((f) => !/^\/\/ @ts-check$/m.test(read(f)))).toEqual([]);
-    expect(notIncluded(screenJs, config.include)).toEqual([]);
-    const marked = sources().filter((f) => /^\/\/ @ts-check$/m.test(read(f)) && !isScreenJs(f));
-    const checked = config.include.filter((f) => /\.m?js$/.test(f)).filter((f) => !f.includes('*'));
-    expect(marked.length).toBeGreaterThan(0);
-    expect(checked.sort()).toEqual(marked.sort());
-    // TypeScript obeys the marker only before the first statement: one further down checks nothing.
-    const late = [...marked, ...screenJs].filter((f) => !/^\/\/ @ts-check$/m.test(leadingComments(read(f))));
-    expect(late).toEqual([]);
+test('the checker is strict and looks at the shared types too', () => {
     expect(config.include).toContain('core/types/*.d.ts');
     expect(config.compilerOptions).toMatchObject({
         strict: true,
         noEmit: true,
-        allowJs: true,
-        checkJs: false,
         // The shared types are checked too: a mistake there would quietly read as `any`.
         skipLibCheck: false,
         // A misspelt field on a type that also takes other fields is caught.
         noPropertyAccessFromIndexSignature: true
     });
-    // The checker is never told to look away.
-    const silenced = [...marked, ...screenJs].filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(read(f)));
-    expect(silenced).toEqual([]);
+    // Every file is TypeScript, so the checker takes no JavaScript at all.
+    expect(config.compilerOptions.allowJs).toBeUndefined();
+    expect(config.include.filter((f) => /\.m?js$/.test(f))).toEqual([]);
 });
 
 test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...config.include.filter((f) => /\.m?js$/.test(f)).filter((f) => !f.includes('*')), ...screenSources(root).filter((f) => f.endsWith('.js') && !f.includes('__tests__')).map((f) => path.relative(root, f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
+    const files = [...screenSources(root).filter((f) => f.endsWith('.ts')).map((f) => path.relative(root, f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');

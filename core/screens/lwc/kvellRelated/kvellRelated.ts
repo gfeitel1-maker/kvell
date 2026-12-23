@@ -1,6 +1,6 @@
 /**
  * Is a leave request the same as, or a change to, one the same teacher sent before (LEAVE-25)?
- * Plain JavaScript with no Salesforce import. It only suggests: the leave screen shows what it
+ * Plain TypeScript with no Salesforce import. It only suggests: the leave screen shows what it
  * finds and the admin decides (LEAVE-26).
  *
  * Requests are in the rules' shape (kvellRecords): { id, teacherId, status, text, startDate,

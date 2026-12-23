@@ -8,7 +8,7 @@
  *
  * Inputs: `data`, `date`, `today`, `saved` (the answer to the change sent), passed on to both pieces.
  * Sends `save` { change } as they do, and `switchdone`.
- * Plain JavaScript and LWC.
+ * Plain TypeScript and LWC.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

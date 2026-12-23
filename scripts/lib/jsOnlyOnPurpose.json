@@ -1,13 +1,8 @@
 [
  {
   "file": "scripts/types.test.js",
-  "text": "/\\.m?js$/.test(e.name)",
-  "why": "finds the files that carry the `// @ts-check` marker, which only JavaScript has"
- },
- {
-  "file": "scripts/types.test.js",
   "text": "config.include.filter((f) => /\\.m?js$/.test(f))",
-  "why": "the JavaScript entries of `include` are the marked files"
+  "why": "checks that tsconfig.json names no JavaScript file: every file is TypeScript"
  },
  {
   "file": "scripts/types.test.js",
@@ -53,11 +48,6 @@
   "file": "skills/change/type-a-screen/same-code.test.mjs",
   "text": "/\\.m?js$/.test(n)",
   "why": "the test lists the files of a copy it builds itself, all `.js`"
- },
- {
-  "file": "scripts/types.test.js",
-  "text": "[^/]+\\.js$/.test(f)",
-  "why": "a screen's own `.js` files are the ones the one pattern in `include` must cover and each must carry the marker; the `.ts` ones are held by their own guards below"
  },
  {
   "file": "skills/change/write-a-screen-in-typescript/prove-conversion.mjs",

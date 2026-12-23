@@ -2,7 +2,7 @@
 
 Part of [Kvell's protocol](README.md). Teachers, their roles and qualifications (D74, D76), their usual schedules and room assignments, and one teacher's week (D42, D69).
 
-The usual-schedule rules (TEACH-8, TEACH-9, TEACH-11, TEACH-40 to TEACH-44: what saving, moving, copying or removing a block sends, its words and its refusals) have one owner, `kvellUsualSchedule`, plain JavaScript beside the coverage rules: given the records, today and what the admin wants done, `planChange` answers the one change to send and its words, or why not. The Teachers screen and one teacher's week only show its answer and send it.
+The usual-schedule rules (TEACH-8, TEACH-9, TEACH-11, TEACH-40 to TEACH-44: what saving, moving, copying or removing a block sends, its words and its refusals) have one owner, `kvellUsualSchedule`, plain TypeScript beside the coverage rules: given the records, today and what the admin wants done, `planChange` answers the one change to send and its words, or why not. The Teachers screen and one teacher's week only show its answer and send it.
 
 | ID | Statement | Status |
 | --- | --- | --- |

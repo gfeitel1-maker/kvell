@@ -1014,6 +1014,34 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T32. The last screens, the guard, and the tool taken away (D294, step 4)
+
+- **Issue:** T31 made the tool and converted a pilot; this ticket finishes D294 ("Convert them all"): the remaining screens, Salesforce's own `kvellPart`,
+  and what existed only for `.js` screens.
+- **Decision and what was done:**
+  - **All 91 remaining screen files are `.ts`:** 81 written by the tool and 10 by hand (kvellDailyView, kvellDateTime, kvellFile, importPlan, kvellLeave, kvellRoundUp,
+    kvellRules, kvellSheets, kvellStandIn, kvellUsualSchedule; each reviewed by someone who did not write it, no must-fix left). `kvellPart` (Salesforce's own part file,
+    outside the folder the proof reads) was converted by the tool: one comment, one `@param`. No `.js` source is left in any `lwc` folder (99 `.ts` files there).
+  - **A guard on GitHub** (`scripts/typescript.test.js`): a `.js` or `.mjs` source file in any `lwc` folder outside `__tests__` fails, including a stale one beside a helper's `.ts`.
+    Both cases, and a test file and a `.ts` that must pass, are planted in a temporary tree.
+  - **Removed because only `.js` screens needed it:** the `.js` patterns in `tsconfig.json` (and `allowJs`, `checkJs`); `asSource` and `withoutExtension` in `scripts/lib/sourceFiles.js`
+    (the scanning tests now name the `.ts`); the `// @ts-check` marker test in `scripts/types.test.js` (now: strict, no JavaScript in the checker, never told to look away, each `any` says why);
+    short-list entries for removed code; the typing-batch route in `CLAUDE.md` and the skills (a "Comments only." output no longer stands in for the dry run). `same-code.mjs` stays, with `--copy`
+    (the copy Salesforce is sent against the base) and its test; so do `deploy-copy.mjs` and `type-connecting-code/same-code.mjs --built`.
+  - **Words:** old `.js` names in `docs/rules.md`, `docs/protocol/import.md`, `docs/engineering/handoff.md`, the security checklist, `scripts/rules.test.js` and comments in kvellAcceptPlan, kvellSave and kvellPart; "Plain JavaScript" in screen headers is now "Plain TypeScript";
+    the `// by hand:` prefix is gone, the reason stays. History in this file is as written.
+  - **The tool and its proof are removed in the last commit of the branch, on its own:** `jsdoc-to-ts.mjs`, `prove-conversion.mjs`, their test, their CI and `.mac-checks` lines and the `@typescript/typescript6` dependency.
+    The skill `write-a-screen-in-typescript` is now how to write and change a screen in TypeScript.
+- **How it was proved:**
+  - **The proof, run one last time before it was removed** (commit `8079e4d2`, base `3dc25f33`, `--also core/screens/lwc/kvellApp/__tests__/kvellAppWide.test.js`): exit 0, 91 `proved` lines, 29 notes, last line
+    "91 file(s) proved: the same code, the same prose in the same places, the same types on the same things."
+  - `same-code.mjs --copy 3dc25f33`: "754 files the same bytes, 94 the same code ... The copy is the same as the deploy folders on the base."
+  - `npm run build:all` and `npm run trial:build` before and after: `same-code.mjs --built` says "Same code." for the preview, Windows, Cloudflare and the trial site.
+  - `npm run -s types` and `npm run lint` clean; Jest on `scripts`, `salesforce/metadata`, `core/door`, kvellApp: all pass; the Node tests of same-code, deploy-copy and the hooks pass.
+- **Mistakes found:** none in the proof's last run. (The changes after it are words, tests and `kvellPart`, whose conversion is checked by `--copy`, `--built` and the checker, not by the proof.)
+- **Not checked:** the Salesforce dry run on the builders' org (needs its sign-in; the pull request says so), the full Jest suite and `core/engine/wasm/engine.test.mjs` (GitHub runs them), opening the screens in each part,
+  and `kvellPart`'s one converted line by the proof (it is outside the folder the proof reads).
+
 ### T31. The tool that converts the screens, and a pilot of six files (D294, step 3)
 
 - **Issue:** Greg decided (D294, "Convert them all") that every screen becomes real TypeScript. T30 did one by hand

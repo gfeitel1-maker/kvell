@@ -32,7 +32,7 @@ export type NotReturning = { ok: true, change: NotReturningChange, said: string,
 /**
  * The usual-schedule rules (TEACH-8, TEACH-9, TEACH-40 to TEACH-44): given the records, today and
  * what the admin wants done to a teacher's usual blocks, the one change to send through Kvell's
- * door and its words, or why it is refused, in words. Plain JavaScript with no Salesforce code, so
+ * door and its words, or why it is refused, in words. Plain TypeScript with no Salesforce code, so
  * the Teachers screen, one teacher's week and the Windows version share it; the screens only show
  * what it says and send what it returns.
  *

@@ -292,7 +292,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /** The location shown from now on, loaded from scratch. */
-    open(id: Id, said: string = '', name: string | undefined = this.nameOf(id)) { // by hand: a location's name is undefined when the list holds none by that id
+    open(id: Id, said: string = '', name: string | undefined = this.nameOf(id)) { // a location's name is undefined when the list holds none by that id
         this.here = { id, name };
         this.location = id;
         this.visit = { key: this.visit.key + 1, moved: true };

@@ -15,8 +15,8 @@ export type RequestDraft = { teacherId: Id, reason: string, startDate: DateText,
 export type Refusal = { field: string | null, text: string };
 
 /**
- * Accepting a time-off request, worked out in plain JavaScript (no Salesforce imports), so the
- * Time off screen (kvellLeave) and the AI connector (salesforce/connect/tools.js) plan it the same way: what
+ * Accepting a time-off request, worked out in plain TypeScript (no Salesforce imports), so the
+ * Time off screen (kvellLeave) and the AI connector (salesforce/connect/tools.ts) plan it the same way: what
  * Accept, or Cancel the earlier request, will send, what it refuses and why in words, what it says
  * once done, and which dates must be loaded before it can be checked (LEAVE-10, LEAVE-11, LEAVE-22,
  * LEAVE-27, LEAVE-28, LEAVE-73). Nothing here sends, loads or changes anything.

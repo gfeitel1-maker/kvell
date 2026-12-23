@@ -1,6 +1,6 @@
 /**
  * Kvell's one save sequence, whoever saves: the screens in Salesforce (kvellSalesforceApp), the
- * connector (salesforce/connect/session.js) and the preview. A change is described in the screens' words
+ * connector (salesforce/connect/session.ts) and the preview. A change is described in the screens' words
  * (describeChange) and turned into door steps (toDoorSteps), sent to Kvell's door, the records are
  * read again whatever the door answered (tried once more when that read fails), the teachers the
  * change moved get their messages drafted (draftsFor) and saved through the door as a change of their
@@ -9,7 +9,7 @@
  * drafted against another change's records. Undo takes back this sequence's own changes, newest
  * first (R15). Nothing is sent by drafting (D30).
  *
- * Plain JavaScript with no Salesforce import, so the connector runs it in Node (salesforce/connect/hooks.mjs).
+ * Plain TypeScript with no Salesforce import, so the connector runs it in Node (salesforce/connect/hooks.mjs).
  * Where a change goes is the adapter, `door`, which the caller hands in:
  *
  *   apply(change, options) -> answer      one change through the door: { ok: true, entryId, said?,

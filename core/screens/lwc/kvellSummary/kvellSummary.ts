@@ -9,7 +9,7 @@ export type SummaryRow = { id: Id, roomId?: Id | null, ageGroupId?: Id | null, t
 
 /**
  * D155: what still needs the admin on the screen where it is fixed (SHOW-150, SHOW-151, SHOW-156), in
- * plain JavaScript over the records already held, as kvellRoundUp works out Today's. Each screen shows
+ * plain TypeScript over the records already held, as kvellRoundUp works out Today's. Each screen shows
  * only what is fixed there, and only when there is something: each setup need once (SHOW-158), never who
  * should cover (D23), and never an absence reason (D25).
  *

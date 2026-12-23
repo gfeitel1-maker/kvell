@@ -16,7 +16,7 @@ export type Touched = { o: string, id: Id, op: string, after?: Record<string, un
 /**
  * Salesforce records to the center data the coverage rules take (docs/data.md, "Rules input").
  * The one place that knows Kvell's object and field names, picklist values and how Salesforce
- * sends times. Plain JavaScript with no Apex import, so it's tested without an org; the Apex
+ * sends times. Plain TypeScript with no Apex import, so it's tested without an org; the Apex
  * loader only queries.
  *
  * Nothing is dropped or fixed here: an odd value passes through as it came, so the rules show it

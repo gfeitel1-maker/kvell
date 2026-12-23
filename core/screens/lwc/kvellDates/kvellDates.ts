@@ -22,7 +22,7 @@ export type FromLine = { line: string, sent: string[] };
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
  * center's own absence reasons it is closest to (D99), guessed from a pasted or uploaded email. Everything here is a guess for the admin to
  * check (D66); anything it can't read stays null rather than being made up. It never suggests who
- * should cover (D23). Plain JavaScript with no Salesforce import: the same text and date always
+ * should cover (D23). Plain TypeScript with no Salesforce import: the same text and date always
  * give the same answer.
  */
 

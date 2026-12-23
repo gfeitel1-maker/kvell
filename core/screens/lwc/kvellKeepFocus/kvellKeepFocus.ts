@@ -4,7 +4,7 @@
  * pop-up calls `keepTabInside` from its keydown handler with the event and its dialog, and `keepFocusIn`
  * from a focusin handler on the window: a Tab the pop-up let the browser take (from inside a screen piece it
  * can't see into) that lands focus behind the scrim is brought straight back. Escape stays the pop-up's own
- * (it closes and gives focus back to what opened it). Plain JavaScript with no Salesforce imports.
+ * (it closes and gives focus back to what opened it). Plain TypeScript with no Salesforce imports.
  *
  * Types: written in TypeScript (`npm run types`).
  */

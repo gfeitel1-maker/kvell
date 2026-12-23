@@ -31,7 +31,7 @@
  *   madeBy(list, known, match)          -> the record a save created: not in `known`, matching
  *
  * `match` is a function of `about`, or an object whose every key `about` must equal.
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

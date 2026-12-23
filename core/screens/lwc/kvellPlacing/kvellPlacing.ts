@@ -29,7 +29,7 @@ export type Planned = { ok: false, why: string, field: 'from' | 'weekdays' | 'to
  * The usual-rooms board's rules (D210, D212, D215, ROOMS-700 to ROOMS-717): given the records and today, the
  * board's columns (a room each, grouped by age group, and "Not placed") holding each teacher's usual
  * pieces as cards, what a move would do to two rooms' counts, and the one change a move sends, or why it
- * is refused, in words. Plain JavaScript with no Salesforce code, so every part's Rooms screen shares it;
+ * is refused, in words. Plain TypeScript with no Salesforce code, so every part's Rooms screen shares it;
  * the screen only shows what it says and sends what it returns. Every count comes from the rules
  * (kvellRules: planDay, usualRoomBlocks); a move is saved by the usual schedule's own save
  * (kvellUsualSchedule.planChange), with the chosen start date as the day it starts (TEACH-9).

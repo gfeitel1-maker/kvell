@@ -312,7 +312,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         expect([START_PAGE, SCREENS.find((x) => x.key === 'home').label, q(el, 'c-kvell-heading').heading, item.textContent.trim()]).toEqual(['This week', 'This week', 'This week', 'This week']);
         // Written once: no other screen file says the old or new name as a label.
         const { readSource } = require('../../../../../scripts/lib/sourceFiles');
-        const code = readSource(require('path').join(__dirname, '..', 'kvellApp.js'));
+        const code = readSource(require('path').join(__dirname, '..', 'kvellApp.ts'));
         expect(code).not.toMatch(/'This week'/);
     });
 

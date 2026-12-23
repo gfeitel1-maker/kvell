@@ -4,7 +4,7 @@
  * others don't. Nothing here reads a file or saves anything: the screen shows the plan, the admin
  * checks it, and the records it lists are what "Add N days" sends.
  *
- * Plain JavaScript with no Salesforce code, over the coverage rules and the Calendar's rules.
+ * Plain TypeScript with no Salesforce code, over the coverage rules and the Calendar's rules.
  */
 
 import { openWeekdays, specialDaysOn, specialDayDates } from 'c/kvellRules';

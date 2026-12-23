@@ -13,7 +13,7 @@ export type WhereWords = { kind: string, mark: string, label: string, text: stri
  * Where a teacher is, and why, worded once in the center's words (D3, D48): a stretch of their day
  * (planDay's segments, or the messages' stretches) or one of Assign cover's facts (coverOptions,
  * R14). A teacher's week, Assign cover, the messages to teachers and the AI connector all say it
- * from here, so they never drift apart. Plain JavaScript with no Salesforce imports.
+ * from here, so they never drift apart. Plain TypeScript with no Salesforce imports.
  *
  * `places` names the places: { name(id), isProgram(id)?, here? }. `name` gives a room's or special
  * program's name as the caller shows it; `isProgram` (optional) adds ", a special program" when a

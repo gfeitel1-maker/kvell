@@ -17,7 +17,7 @@
  *                                       always when it can't be read
  *   focusInput(field)                -> focus the box itself
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`).
  */

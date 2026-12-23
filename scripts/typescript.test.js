@@ -178,7 +178,7 @@ test('the `.js`-only guard catches every pattern the review used, and not one th
 
 // ---------- a screen file named by its path (T31): converting a folder edits nothing outside it ----------
 
-/** Every `<screen folder>/<file>.js` a text names, as [folder, file, line text]: the way tests, scripts and tools name one screen file. */
+/** Every `<screen folder>/<file>.js` a text names, as [folder, file, line text]: a screen file is `.ts`, so each is stale. */
 function screenPathsNamed(text) {
     const found = [];
     text.split('\n').forEach((line) => {
@@ -189,24 +189,21 @@ function screenPathsNamed(text) {
     return found;
 }
 
-test('every screen file a test or tool names by `.js` is there, as `.js` or as the `.ts` that replaced it; an import names the file exactly', () => {
+test('a test or tool that names a screen file names the `.ts` that is there: a `.js` name is stale, or points at nothing', () => {
     const { walk } = require('./lib/sourceFiles');
-    const files = walk(root, { keep: (n) => /\.(?:[cm]?js|ts)$/.test(n) && !/\.d\.ts$/.test(n) }).filter((f) => !f.includes(`${path.sep}core${path.sep}screens${path.sep}lwc${path.sep}`) && !f.includes(`${path.sep}.screen-check${path.sep}`));
+    const files = walk(root, { keep: (n) => /\.(?:[cm]?js|ts)$/.test(n) && !/\.d\.ts$/.test(n) }).filter((f) => !f.includes(`${path.sep}core${path.sep}screens${path.sep}lwc${path.sep}`) && !f.includes(`${path.sep}.screen-check`));
     expect(files.length).toBeGreaterThan(50);
-    const missing = [];
+    const stale = [];
     for (const f of files) {
-        for (const [folder, file, line] of screenPathsNamed(fs.readFileSync(f, 'utf8'))) {
-            const base = path.join(root, 'core/screens/lwc', folder, file);
-            const isImport = /^\s*(?:import\b.*\bfrom\b|(?:export\b.*\bfrom\b)|.*\bimport\()/.test(line);
-            const there = fs.existsSync(`${base}.js`) || (!isImport && fs.existsSync(`${base}.ts`));
-            if (!there && fs.existsSync(path.join(root, 'core/screens/lwc', folder, `${file}.ts`)) === false && !fs.existsSync(`${base}.js`)) missing.push(`${path.relative(root, f)}: ${folder}/${file}.js is in neither form`);
-            else if (!there) missing.push(`${path.relative(root, f)}: an import names ${folder}/${file}.js, which is now ${file}.ts: name the .ts`);
+        for (const [folder, file] of screenPathsNamed(fs.readFileSync(f, 'utf8'))) {
+            const there = fs.existsSync(path.join(root, 'core/screens/lwc', folder, `${file}.ts`));
+            stale.push(`${path.relative(root, f)}: ${folder}/${file}.js ${there ? `is ${file}.ts now: name the .ts` : 'is not a file'}`);
         }
     }
-    expect(missing).toEqual([]);
+    expect(stale).toEqual([]);
 });
 
-test('the guard on screen paths catches a name that points at nothing, and an import of a moved file (planted)', () => {
-    expect(screenPathsNamed("read('core/screens/lwc/kvellLogo/kvellLogo.js')").map((x) => x.slice(0, 2))).toEqual([['kvellLogo', 'kvellLogo']]);
+test('the guard on screen paths catches a `.js` name of a screen (planted)', () => {
+    expect(screenPathsNamed(`read('core/screens/lwc/kvellLogo/kvellLogo.${'js'}')`).map((x) => x.slice(0, 2))).toEqual([['kvellLogo', 'kvellLogo']]);
     expect(screenPathsNamed('see lwc/notAScreen/x.js and foo/bar.js')).toEqual([]);
 });

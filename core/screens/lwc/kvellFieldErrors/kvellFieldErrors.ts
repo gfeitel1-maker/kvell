@@ -21,7 +21,7 @@
  *                                         emoji is two, as JavaScript's .length counts it
  *   clip(text, max)                    -> the first `max` of those characters, never half an emoji
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`).
  */

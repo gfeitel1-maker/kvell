@@ -19,7 +19,7 @@ export function plain(text: unknown): string {
  * What a search finds (SHOW-65): active rooms and active teachers whose name holds what was typed
  * (any part of the name, any case, accents ignored). Rooms come first, then teachers; in each, names
  * that start with what was typed come first, then the rest, each alphabetically; at most `shown` of
- * each kind, with how many more there are. Plain JavaScript, so the Windows version can reuse it.
+ * each kind, with how many more there are. Plain TypeScript, so the Windows version can reuse it.
  */
 export function findByName({ teachers = [], rooms = [], query, shown = SHOWN }: { teachers?: readonly Named[] | null, rooms?: readonly Named[] | null, query: unknown, shown?: number }): { matches: Match[], more: { rooms: number, teachers: number } } {
     const q = plain(query);

@@ -3,7 +3,7 @@
 Part of [Kvell's protocol](README.md). Teachers are told when a change moves them (D27); Kvell drafts
 each message, and the admin reviews, changes and sends it (D30); how it goes depends on the center's
 channels (D29, D86). The coverage rules' R18 and R19 ([../rules.md](../rules.md)) are built by these
-statements. Who a change moves and what to say is worked out in plain JavaScript
+statements. Who a change moves and what to say is worked out in plain TypeScript
 (`kvellMessages`, on top of the rules' doorway `kvellRules`), so the Windows version can reuse it.
 
 A center can change the wording each kind of Kvell's drafts starts from, and keep ready-made

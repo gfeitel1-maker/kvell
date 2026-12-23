@@ -13,7 +13,7 @@
  *
  * Inputs: `data` (the center's records), `date`, `today`, `saved` { token, ok, error } (the answer to the
  * change sent). Sends `save` { change }.
- * Plain JavaScript and LWC.
+ * Plain TypeScript and LWC.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

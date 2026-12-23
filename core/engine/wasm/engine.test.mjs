@@ -1,5 +1,5 @@
 /**
- * The page's side of the rules built as WebAssembly (core/screens/lwc/kvellEngine/kvellEngine.js): its tokens, its refusals, and what it
+ * The page's side of the rules built as WebAssembly (core/screens/lwc/kvellEngine/kvellEngine.ts): its tokens, its refusals, and what it
  * does when the WebAssembly fails. Needs the release build:
  *
  *   (cd core/engine && cargo build -p kvell-engine-wasm --release --target wasm32-unknown-unknown)

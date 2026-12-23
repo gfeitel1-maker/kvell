@@ -2,7 +2,7 @@
  * Hours for payroll (D199, a center setting; LEAVE-500, LEAVE-501): a center's pay periods, each person's
  * hours over one, worked out day by day by the coverage rules (R60), and the spreadsheet of them.
  *
- * Plain JavaScript with no Salesforce code, so every part shows and downloads the same. Kvell is a double
+ * Plain TypeScript with no Salesforce code, so every part shows and downloads the same. Kvell is a double
  * check, never where pay is decided (D122): minutes only, no rates, nothing judged overtime, nothing kept
  * (ACCESS-6). The reasons of time out come from the absences here, on Time off only (D25); the rules never
  * read one.

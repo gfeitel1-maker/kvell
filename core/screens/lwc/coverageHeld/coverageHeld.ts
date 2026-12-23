@@ -1,7 +1,7 @@
 /**
  * Which dates the records held cover, and a day's plan only when they do.
  *
- * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
+ * Plain TypeScript with no Salesforce code, over the coverage rules, so the Windows version and the
  * connector reuse it unchanged. A data set may carry `range` ({ from, to }, both included): the dates
  * its dated records were read for. A day outside them would be planned with no covers or absences and
  * look fine, so it is never planned (ACT-2): every screen asks `heldDay`, never planDay directly for a

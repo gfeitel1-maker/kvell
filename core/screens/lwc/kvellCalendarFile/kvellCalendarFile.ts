@@ -6,7 +6,7 @@
  * A spreadsheet arrives here already turned into rows (kvellSheets' readSpreadsheet); this module
  * finds its columns, reads its dates and times, and guesses.
  *
- * Plain JavaScript with no Salesforce import, so the Windows version can reuse it: the same text and
+ * Plain TypeScript with no Salesforce import, so the Windows version can reuse it: the same text and
  * options always give the same answer. Dates are "YYYY-MM-DD" and times "HH:MM", in the center's own
  * time zone (the spec's local-time rule).
  */

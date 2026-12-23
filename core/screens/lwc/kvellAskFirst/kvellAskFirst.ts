@@ -12,7 +12,7 @@
  *   escapeKeeps(event)             -> true (and the key is used up, so nothing else closes) when
  *                                     it is Escape: the screen then keeps, as Keep does
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

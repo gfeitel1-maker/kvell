@@ -76,7 +76,7 @@
  *   moved(s, from, to, words?)   -> a closed record's failure follows it to its new key once made,
  *                                   in the screen's words(old) when given
  *
- * Plain JavaScript with no Salesforce import.
+ * Plain TypeScript with no Salesforce import.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */

@@ -1,6 +1,6 @@
 /**
  * Reading and writing spreadsheets in the browser, with no outside library (spec 7, D24, D44).
- * Plain JavaScript with no Salesforce import, so the Windows version can reuse it.
+ * Plain TypeScript with no Salesforce import, so the Windows version can reuse it.
  *
  * - fileBytes(file) reads a file the admin chose or dropped, as bytes.
  * - readSpreadsheet(fileName, bytes) reads an Excel workbook (.xlsx: a zip of XML parts, unzipped
