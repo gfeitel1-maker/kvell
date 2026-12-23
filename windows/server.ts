@@ -49,9 +49,9 @@ export function dataFolder(env = process.env, platform = process.platform, home 
 }
 
 /** The screens: from inside the program when it is one file, else from windows/dist. Text, or bytes for the rules and the icon. */
-function asset(name: 'kvellRules.wasm' | 'kvell.ico'): Buffer;
-function asset(name: string): string;
-function asset(name: string): string | Buffer {
+export function asset(name: 'kvellRules.wasm' | 'kvell.ico', from?: string): Buffer;
+export function asset(name: string, from?: string): string;
+export function asset(name: string, from = path.dirname(fileURLToPath(import.meta.url))): string | Buffer {
     const binary = name.endsWith('.wasm') || name.endsWith('.ico');
     try {
         const sea = typeof require === 'function' ? (require('node:sea') as Sea) : null; // a cast: Node's own module, there only in the one-file program
@@ -59,9 +59,10 @@ function asset(name: string): string | Buffer {
     } catch {
         // Not the one-file program: read from the folder below.
     }
-    const here = path.dirname(fileURLToPath(import.meta.url)); // windows/, or windows/dist/ once built into one file
+    const here = from; // windows/, or windows/dist/ once built into one file (`from` is only for the tests)
     // From source before a build, the page is the one every browser part shares (core/build/page.html).
-    // (Unbuilt, app.js is then the screens' source, which a browser can't run: build first, as before.)
+    // Unbuilt, app.js is nowhere (the screens' own source is TypeScript, which a browser can't run, and is never handed over
+    // as if it were the app): Kvell says so in words and asks for the build.
     // The rules are the static resource every part shares (core/screens/staticresources); the logo's files, core/brand's (D173).
     const shared = ({
         'index.html': [path.join(here, '..', 'core', 'build', 'page.html')],
