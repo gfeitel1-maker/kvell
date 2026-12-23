@@ -55,7 +55,7 @@ const files = [];
         files.push(path.relative(root, full).split(path.sep).join('/'));
     }
 })(root);
-const FILE = /(?<![\w/.-])((?:[\w-]+\/)*[\w-]+\.(?:js|mjs|cls|md|json|jsonc))\b/g;
+const FILE = /(?<![\w/.-])((?:[\w-]+\/)*[\w-]+\.(?:js|ts|mjs|cls|md|json|jsonc))\b/g;
 const exists = (f) => files.includes(f) || files.some((g) => g.endsWith(`/${f}`)) || fs.existsSync(path.join(folder, f));
 
 test('every protocol statement the checklist cites is a row in docs/protocol', () => {
@@ -94,7 +94,7 @@ test('every file:line the checklist cites names one file in the repository and a
     let count = 0;
     for (const row of text.split('\n')) {
         let last = null;
-        for (const m of row.matchAll(/(?<![\w/.-])((?:[\w-]+\/)*[\w-]+\.(?:cls|js|mjs|json|jsonc|md|rs)):(\d+)|(?<=, ):(\d+)/g)) {
+        for (const m of row.matchAll(/(?<![\w/.-])((?:[\w-]+\/)*[\w-]+\.(?:cls|js|ts|mjs|json|jsonc|md|rs)):(\d+)|(?<=, ):(\d+)/g)) {
             if (m[1]) last = m[1];
             const line = Number(m[2] ?? m[3]);
             const found = files.filter((f) => f === last || f.endsWith(`/${last}`));

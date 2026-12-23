@@ -593,13 +593,13 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   places should never hold what one place can't open (D232, D233, D234).
 - **Decision:** protocol first (ACCESS-3, HIST-3, HIST-10, new DATA-62), then one place per keeper.
   The delete step refuses a teacher or a room in Salesforce's words (memoryDoor's `del`, Rust's `delete`).
-  `core/door/host.js`, which both the Windows program and Cloudflare answer through, says any problem it
+  `core/door/host.ts`, which both the Windows program and Cloudflare answer through, says any problem it
   can't explain as Salesforce's door says it, with a six-character code of the same characters, and keeps
   it in fixed words (the call, the kind, a file and line of Kvell's): in the file on one computer (a
   `support` table, at most 50 a person an hour), in the Worker's log on Cloudflare. memoryDoor
   (`SALESFORCE_REFUSES`, held to the objects' rule files by a test) and Rust (`validation.rs`) refuse the
   validation rules of times and ratios on every save, Undo included, in each rule's words. A removed
-  location's history goes from both keepers and from what `core/door/kept.js` keeps. HIST-3's
+  location's history goes from both keepers and from what `core/door/kept.ts` keeps. HIST-3's
   same-second difference stays and HIST-3 says why: these keepers answer one call at a time, so a read in
   another admin's second always came after that save. Six shared cases replace nothing on purpose (only
   HIST-3's and DATA-47's `keepers` remain, both meant).
@@ -615,9 +615,9 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   on SQL's evaluation order (a CASE); `support` rows older than 30 days go when another is written (HIST-10);
   a send's "nothing was done" is Salesforce's words for a send (KvellApi), and `host.js`'s header no longer says
   a send is taken back whole.
-- **Files:** `core/door/memoryDoor.js`, `core/door/host.js`, `core/door/kept.js`, `core/engine/door/src/`
+- **Files:** `core/door/memoryDoor.js`, `core/door/host.ts`, `core/door/kept.ts`, `core/engine/door/src/`
   (`change.rs`, `validation.rs` new, `history.rs`, `access.rs`, `lib.rs`), `core/door/kvellDoor.wasm`,
-  `windows/server.mjs`, `windows/store.mjs`, `cloudflare/place.js`, the cases (`KvellDoorCases.json`, 6 cases;
+  `windows/server.mjs`, `windows/store.mjs`, `cloudflare/place.ts`, the cases (`KvellDoorCases.json`, 6 cases;
   `KvellDoorCasesTest.cls`, the count 104, then 107 with the D288 follow-up), `docs/protocol/access.md`, `history.md`, `records.md`,
   `docs/engineering/door-contract.md`, `handoff.md`, `docs/data.md`; tests that removed a room only to have
   something removed now remove an age group.
@@ -1045,6 +1045,121 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   the device's pixel ratio and window size); Windows scrollbars. The full Jest suite, `build:all` and the Rust checks are left
   to GitHub. Needs the Salesforce dry run (a shared stylesheet ships there).
 
+### T28. The connecting code in TypeScript, part 2: `windows/` and `salesforce/connect/` (D294)
+
+- **Issue:** T27 (#327) set the build step and moved `core/door` and `cloudflare`. This moves the rest of the production code outside the screens that was untyped: `windows/{server,store,apex,app,part}`, and `salesforce/connect/{cli,mcp,rules,salesforce,session,tools}`.
+- **Decision:** the same rules and build step as T27 (`skills/change/type-connecting-code`); `git mv` renames, imports named with `.ts`, types written only, no behaviour change. `hooks.mjs`, `kvell.mjs` and `kvell-mcp.mjs` stay plain JavaScript at their paths: they run before the hooks that read TypeScript exist, so on Node 22.15 to 22.17 (which only have hooks, not `.ts` support) they must be JavaScript. The one change in them: `hooks.mjs`'s `load` erases the types of the connector's own `.ts` files (`core/build/eraseTypes.cjs`), and the two entry points import `./session.ts` and the like. The sign-in is unchanged: `salesforce.ts` is the same code as before (the `sf` login's stored token is never read, kept or sent by Kvell; bodies go by standard input), shown by `same-code.mjs`.
+- **Typing:** Node's pieces Kvell uses are declared by hand in `core/types/node/node.d.ts` (Node's own type package would change how the screens are checked: its `setTimeout` gives a `Timeout`, where two screens say a `number`). `core/door/memoryDoor.d.ts` gives the in-memory door a declared interface where `windows/server.ts` imports it (the file itself stays JavaScript until the keeper in Rust replaces it). The connector reads the screens' own typed JavaScript (`c/kvellRules`, `c/kvellSave`, ...) and so is checked against it. Outside data (what `sf` prints, a JSON-RPC line, an HTTP body, SQLite rows) is `unknown`, cast where the code already counts on its shape, each with a reason. No `any`, no `@ts-` switch.
+- **Real mistakes the checker found:** none to fix here. Seams worth knowing, listed not fixed: `callTool` takes `args ?? {}` in one place and `args[k]` straight in another, so a `null` would throw at the second (no caller passes `null`: the command line gives an object, MCP gives `params?.arguments ?? {}`); `draftOf` is declared to answer `null` for no request and is used on a request that is always there; kvellSave's own declared `Records` and the `Door` answer types name fewer fields than the code reads, so `session.ts` and `tools.ts` carry casts where it reads them (listed in the diff by "a cast"); the saved line numbers in the security checklist for `windows/server.mjs` were already 10 to 25 lines out on main (they pointed at comments); all are re-pointed to the lines the sentence names.
+- **Checked:** see the pull request.
+- **Not checked:** comments in files Salesforce deploys still name the old file names, left for the next dry run (`kvellAcceptPlan.js` names `salesforce/connect/tools.js`, `kvellSave.js` names `salesforce/connect/session.js`, `kvellPart.js` names `windows/part.js` and `cloudflare/part.js`); the Node tests of `windows/` need Node 22.18 or later (they import `.ts`), as `npm run windows` does, while the connector's commands and `hooks.test.mjs` pass on 22.15.1, 22.17.1 and 22.23.5; the packed one-file Windows program (`build.sh` needs an official Node with `--build-sea`: the Homebrew Node here refuses, and 22.23.5 has no `--build-sea`; the bundle it packs, `windows/dist/server.cjs`, was started and answered a change); the connector against a real Salesforce org (nothing signed in; its tests run against the fake org).
+- **Review fixes:** (1) Node's globals (`process`, `Buffer`, `require`) were declared for every file in the one tsconfig, so a screen or the Cloudflare Worker using them by accident passed `npm run types`; now only `tsconfig.node.json` (`windows/`, `salesforce/connect/`, `core/door` and `core/types/node/`) has them, `npm run types` runs both configs, and `scripts/types.test.js` plants `process.pid` in a screen and in `place.ts` and shows the checker refusing both (TS2591). No import was added, so the emitted code is unchanged (the built Windows and Cloudflare folders compare as the same code against the build before this commit). (2) `windows/package.json` and `core/door/package.json` (`"type": "module"`, nothing else) end the MODULE_TYPELESS_PACKAGE_JSON notice at every start of `npm run windows`; Jest, rollup, the Node tests and the packed program's bundle (`server.cjs`) are not affected (all run), and neither folder is a Salesforce deploy folder (`core/door/cases` is, but only its own files are sent). (3) `hooks.mjs` compares folders with a trailing slash; `ChildProcess`'s streams are `| null` in the declarations, and `salesforce.ts` says with `!` that it asked for pipes.
+- **One behaviour changed (found by GitHub, which runs `windows/server.test.mjs` before anything is built):** `asset()` in `windows/server.ts` looked for `app.js` in `windows/dist`, then beside itself; unbuilt, the second found the screens' source `windows/app.js`, which the tests used. That file is now `app.ts`, so an unbuilt Windows server (and its tests) refuses in words, `app.js is missing: run npm run windows:build first.`, instead of handing a browser source it can't run. Kept on purpose. GitHub's checks and `.mac-checks` run `npm run -s windows:build` before the Windows tests; `asset()` is exported with a folder argument for the tests, and a test shows the refusal (even with an `app.ts` beside). Others of the kind, looked for: every name built at run time or fallback in `windows/`, `salesforce/connect/`, `core/door`, `cloudflare/` (only `asset()` is one: the rest import by fixed name), and every step of the checks job that touches these parts, run in a clean checkout with nothing built on Node 22.23.5 (lint, types, the Node tests of `cloudflare`, `trial`, `hooks`, both same-code tests, `eraseFuzz`, `build:all`): all pass unbuilt except the Windows tests, now built first. The full Jest suite was not run there (GitHub runs it before any build and passed).
+- **Why no Salesforce dry run:** no file under `salesforce/force-app`, `core/screens` (outside `__tests__`) or `core/door/cases` changes in T28; the files it does touch there are tests in `__tests__`, which `.forceignore` leaves out of every deploy. The three comments naming old file names are left, so Salesforce gets exactly the code it has.
+- **Files:** `windows/*.ts`, `salesforce/connect/*.ts`, `salesforce/connect/hooks.mjs`, `core/types/node/node.d.ts`, `core/door/memoryDoor.d.ts`, `tsconfig.json`, `eslint.config.js`, `scripts/types.test.js`, the security checklist.
+
+### T27. The connecting code in TypeScript: the build step, `core/door` and `cloudflare` (D294)
+
+- **Issue:** Greg decided (D294) on one set of code in real TypeScript with a build step that produces plain
+  JavaScript, the connecting code first. The code that runs in production outside the screens was untyped. This
+  ticket settles the build step and moves `core/door/{host,kept,rustDoor}` and all of `cloudflare/` (and
+  `cloudflare/trial`'s two files). T28 moves `windows/` and `salesforce/connect/`. `core/door/memoryDoor.js` is not
+  moved (Rust replaces it); it has a declared interface where it is imported.
+- **Decision, the build step: Node's own type stripping (`module.stripTypeScriptTypes`, mode `strip`)**, wrapped
+  once in `core/build/eraseTypes.cjs`, which serves every consumer: Rollup (a plugin, before `lwc()`), Jest (a
+  transformer that erases, then hands over to `@lwc/jest-transformer`), ESLint (a processor that erases first), Node
+  run directly (Node 22.18 and later runs `.ts` itself) and Wrangler (its own esbuild erases the same types).
+  It only erases types and puts blanks in their place, so every line and column stays where it was, and `@api`
+  decorators pass through untouched, which the later screen trial needs. Nothing is written to disk, so no emitted
+  file sits beside its source and no build output is committed. `tsconfig.json` gains `erasableSyntaxOnly`,
+  `verbatimModuleSyntax` and `allowImportingTsExtensions`: no enums, namespaces or parameter properties, types
+  imported as types, imports written with `.ts`. No dependency was added, so `scripts/audit.mjs` is unaffected
+  (not run: nothing in `package-lock.json` changed).
+- **Tried:** (1) `tsc` 7 as the emitter (`--erasableSyntaxOnly --rewriteRelativeImportExtensions`): works for
+  plain code, but lowers `@api` decorators into `__esDecorate` helpers (unusable for Salesforce's LWC compiler),
+  reformats the code and needs an output folder. (2) Babel's TypeScript preset: only present as a dependency of
+  `@lwc/jest-transformer`, not installed at top level; adding it is a new dependency for what Node does itself.
+  (3) esbuild: already inside Wrangler and used there, but not a top-level dependency for the rest. Node's
+  stripper is used by the others through one file, so there is one behaviour.
+- **Old Node (by running each):** 22.23.5 (`.nvmrc`) strips and runs `.ts` by itself. 22.17.1 has
+  `stripTypeScriptTypes` and `registerHooks` but does not run `.ts` by default. 22.14.0 has the stripper but no
+  `registerHooks`. 20.19.0 has neither. The connector's commands already need `registerHooks` (Node 22.15 and
+  later, `salesforce/connect/hooks.mjs`), so Node before 22.15 already fails there. The plan for T28: the stubs
+  `kvell.mjs` and `kvell-mcp.mjs` stay `.mjs` at the same paths, so the documented commands keep working, and
+  `hooks.mjs`'s `load` hook erases types for `.ts` on 22.15 to 22.17 (22.18 and later strip by themselves).
+- **Pure translation:** `git mv` renames, strict types written from `docs/data.md`, the protocol,
+  `core/types/kvell.d.ts` and `core/types/door.d.ts` (new, the door's shapes) and `core/types/cloudflare.d.ts`
+  (new, hand-written types for the Worker's environment, since `@cloudflare/workers-types` is not installed).
+  Outside data (HTTP bodies, SQLite rows, the WebAssembly's text) is `unknown`, narrowed only where the code
+  already checks; elsewhere a commented cast. No `any` without an `any:` comment; no `@ts-ignore`,
+  `@ts-expect-error` or `@ts-nocheck`; no check added; fields set after construction are `declare`d so nothing
+  new is made. **One deliberate difference:** the stack-frame pattern in `host.ts`'s `problemDetail` reads
+  `\.m?[jt]s` instead of `\.m?js`, because when Node runs the `.ts` file itself (the tests, `npm run windows`) a
+  frame ends in `.ts`, and HIST-10's "where in Kvell's code" would otherwise be lost; the bundled code still
+  reports `.js`. Test imports, docs and skills that named the renamed files were updated, and
+  `core/screens` / `salesforce/force-app` were left alone (see Not checked).
+- **Real mistakes the checker found:** none. Only guarded casts and non-null assertions were needed.
+- **Guards:** `scripts/types.test.js` fails on any new `.js` or `.mjs` in `core/door`, `cloudflare`, `windows`
+  or `salesforce/connect` outside a named list (memoryDoor, tests, build configurations, comparison tools, and
+  T28's files, which T28 empties), on a `.ts` file `tsconfig.json` doesn't include, on a `.ts` beside a `.js` of
+  the same name, on an import naming `.js` for a file that is `.ts`, on an `any` without a reason and on any
+  `@ts-` switch. `scripts/typescript.test.js` holds the build step: every `.ts` file erased to the same length
+  with only blanks changed, decorators kept, an enum, namespace or parameter property refused, the Rollup plugin,
+  and Node's "experimental" notice kept quiet while other warnings still print.
+  `skills/change/type-connecting-code/` has the skill and `same-code.mjs` with its test.
+- **Checked:** `npm run -s types` and `npm run lint` clean; `scripts/types.test.js` (11), `scripts/typescript.test.js`
+  (5), `scripts/skills.test.js` (40) and the other Jest files named in the pull request; the Node tests
+  (`cloudflare/cloud.test.mjs` 28, `cloudflare/trial/trial.test.mjs` 3, `windows/server.test.mjs` 14,
+  `core/door/rustDoor.test.mjs` 26) on the local Node and on the pinned 22.23.5; `npm run build:all` and
+  `trial:build`; `wrangler deploy --dry-run --outdir` (no sign-in, nothing deployed); a real run of the Windows
+  server on a temporary folder: one change made through it, kept in the file and found again after a restart.
+  `same-code.mjs` on the sources: 13 of 14 files are the same code once types are erased and the extension in
+  an import is ignored; `host.ts` differs by the one pattern above and nothing else. Bundles before and after
+  (Windows, Cloudflare, the trial, the preview, the Worker): the same code except that same pattern; the form page differs by a comment's path.
+- **Not checked:** the full Jest suite, Rust and the screen check (GitHub). No Salesforce dry run: nothing in
+  `sfdx-project.json`'s folders changed except as listed. Two comments in Salesforce-deployed files still name
+  the old file names (`salesforce/force-app/.../kvellPart.js` names `cloudflare/part.js` and
+  `core/screens/lwc/kvellKept/kvellKept.js` names `cloudflare/trial/kept.js`); fix them with the next dry run.
+  Comment-only edits in three Rust files name the renamed files (`core/engine/door-wasm/Cargo.toml`,
+  `core/engine/door-wasm/src/lib.rs`, `core/engine/door/tests/saved.rs`, `core/engine/door/src/{history,lib}.rs`),
+  which may refresh Rust's cache on GitHub. The compiled Windows program (`windows:pkg`) and the Node 22.15 to
+  22.17 paths of `hooks.mjs` are T28's.
+- **Files:** `core/build/eraseTypes.cjs`, `core/types/{door,cloudflare}.d.ts`, `tsconfig.json`, `jest.config.js`,
+  `eslint.config.js`, `core/build/screens.mjs`, the three rollup configurations, `cloudflare/wrangler.jsonc`,
+  `core/door/{host,kept,rustDoor}.ts`, `cloudflare/*.ts`, `cloudflare/trial/{kept,on}.ts`,
+  `scripts/{types,typescript}.test.js`, `skills/change/type-connecting-code/`.
+
+### T26. A week is trimmed as the rest of the rules trim (audit Q12)
+
+- **Issue:** `weeks_of` (`records.rs`) trimmed a week with Rust's `str::trim` (Unicode White_Space), where the rest of
+  the rules use the JavaScript space set (`value.rs` `trim`, `is_space`). A week written `"1\u{85}"` (U+0085, a control
+  character, not space to JavaScript) was read as week 1 by the engine, while `memoryDoor.js` (`/^\s*\d+\s*$/`) and
+  `KvellDoor.cls` (`isNumeric` after splitting on `[\s,;]+`) read it as not a week.
+- **Looked at first:** no case, recorded file or keeper relied on today's reading: no case file held U+0085 or U+FEFF
+  anywhere, and the screens pass the weeks text on unchanged (`kvellRecords.js` `weeksOf`). The rules split a text of
+  weeks on their own space set, commas and semicolons, but U+0085 is not in that set, so `"1\u0085,3"` reaches
+  `weeks_of` as the entry `"1\u0085"`: a text, a list entry or a lone entry all met the old trim. U+FEFF and the
+  no-break space are in the set, so a text never leaves them on an entry, and in a list entry `whole_number` trimmed
+  them anyway: those cases pin behaviour that was already so (they pass with the old code too).
+  The keepers did not agree before this change (the engine read the week, the other two did not); they agree after.
+- **Decision:** `weeks_of` uses the engine's own `trim`. A week with U+0085 at either end is now kept as text, so the
+  rules flag it (`badWeeks`, in a center whose weeks repeat) and the block applies on no day, as for `"1.0"` or `"+1"`.
+  This changes an answer only for a week that holds U+0085 at its edge; no real record is known to.
+- **Tests added:** five cases in `weeksInCycle.json` (`blockAppliesOn`: a trailing and a leading U+0085, and `"1\u0085,2"`
+  on a week 2 date, are not weeks and refuse the whole block; a leading U+FEFF and a trailing no-break space are weeks,
+  as before), the U+0085 ones fail on the old build (3 failed of 812) and all pass on the new; one shared door case
+  (190 in all, `case190` in Apex): a usual block whose `Weeks__c` is `"1\u0085"` in a two-week center doesn't stop a cover
+  in week 1 (`Weeks__c` is Text(40) and no validation rule reads it, so Salesforce can hold it); one Rust test, `a_week_is_trimmed_as_the_rules_trim`, which fails with `str::trim` put back.
+- **Regression results:** formatter, checker and every Rust test pass; 811 case tests pass (810 through the WebAssembly
+  build); the random comparison finds no difference on 3,000 centers (none of them holds U+0085, so no difference is
+  expected); the record keeper's twin run finds none in 450 runs (21,526 calls); the benchmark is unchanged within noise; lint
+  and the type check are clean.
+- **Performance effect:** none. The resource is 707 bytes smaller (458,549 against 459,256); `kvellDoor.wasm` is the same size.
+- **Not checked:** the Salesforce dry run (needs the Mac and org); `KvellDoor.cls` is unchanged and its reading of
+  U+0085 is from the code, not a run.
+- **Files:** `core/engine/rules/src/records.rs`, `core/engine/rules/cases/weeksInCycle.json`, the rebuilt
+  `kvellRules.resource` and `kvellDoor.wasm`, `rust-audit.md` (Q12), this file.
+
 ### T25. Loose ends of Erase this person (T24)
 
 - **Issue:** three loose ends left by T24 (#322). (1) On Salesforce, taking a program's day off found its covers,
@@ -1158,7 +1273,7 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **Files:** `docs/protocol/{access,history,records,file,desktop,cloud,teachers,api}.md`, `core/door/memoryDoor.js`,
   `core/engine/door/src/{erase,change,history,lib,undo,send,file,numbers,place,access}.rs`, `core/door/{kept,rustDoor}.js`,
   `core/door/fields.json`, `KvellDoorCases.json`, `salesforce/…/classes/KvellErase.cls` (new) and `KvellDoor`, `KvellApi`,
-  `KvellController`, `KvellFile`, `KvellIdNumbers`, `Erased__c`, `Kvell_Admin`, `windows/store.mjs`, `cloudflare/place.js`,
+  `KvellController`, `KvellFile`, `KvellIdNumbers`, `Erased__c`, `Kvell_Admin`, `windows/store.mjs`, `cloudflare/place.ts`,
   `kvellFile`, `kvellRecords`, `kvellErasePerson` (new), `kvellTeacherCard`, `kvellSave`, `kvellPart` (all four),
   `core/door/compare/twin.mjs`.
 

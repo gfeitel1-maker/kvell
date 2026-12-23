@@ -1,5 +1,5 @@
 // Kvell on one computer answers the screens' calls as Salesforce's Apex answers them (docs/protocol/desktop.md).
-import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED, CODE_CHARACTERS, newCode, problemDetail, problemIn } from '../host.js';
+import { kvellHost, deliverHere, midnightIn, NO_EMAIL, NOT_REPLACED, CODE_CHARACTERS, newCode, problemDetail, problemIn } from '../host.ts';
 import { memoryDoor } from 'kvell-door/memoryDoor';
 import { recordsOf } from 'kvell-test/asRecords';
 import { smallCenter } from 'kvell-test/testCenters';
@@ -258,6 +258,8 @@ describe('HIST-10 D233 a problem Kvell can\'t explain is said as Salesforce says
         expect((await host.call('KvellController.applyChange', { change: {} })).message).toMatch(/For support: ...-...\.$/);
         const odd = Object.assign(new Error('see a.js:1:2'), { name: 'Not a <name>', stack: 'Error: typed a.js:1:2\n    at go (/x/y/memoryDoor.js:12:5)' });
         expect(problemDetail(odd)).toBe('Error at memoryDoor.js:12:5');
+        // Run straight from its TypeScript, as Node does, Kvell's own frames are in .ts files.
+        expect(problemDetail(Object.assign(new Error('x'), { stack: 'Error: x\n    at go (file:///x/y/host.ts:12:5)' }))).toBe('Error at host.ts:12:5');
         expect(problemDetail('nothing')).toBe('Error');
     });
 

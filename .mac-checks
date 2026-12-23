@@ -7,10 +7,12 @@
 npm run lint
 npm run -s types
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
+npm run -s windows:build
 node --no-warnings --test windows/server.test.mjs
 node --no-warnings --test cloudflare/cloud.test.mjs
 node --no-warnings --test salesforce/connect/hooks.test.mjs
 node --no-warnings --test skills/tools/browser.test.mjs
+node --no-warnings --test skills/change/type-connecting-code/same-code.test.mjs
 npm run -s build:all
 cd core/engine && PATH="$HOME/.cargo/bin:$PATH" cargo fmt --all --check
 cd core/engine && PATH="$HOME/.cargo/bin:$PATH" cargo clippy --workspace --all-targets --locked -- -D warnings

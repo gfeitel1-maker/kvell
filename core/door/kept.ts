@@ -1,6 +1,6 @@
 /**
  * How Kvell keeps the one door in SQLite, wherever that SQLite is: a file on one computer
- * (windows/store.mjs) or a Kvell on Cloudflare (cloudflare/worker.js). It holds what the door holds: the
+ * (windows/store.ts) or a Kvell on Cloudflare (cloudflare/worker.ts). It holds what the door holds: the
  * records, list by list, its history, and the rest of its state (memoryDoor's `state()`). After every
  * change only what is new or different is written, in one transaction, so what is kept is always a
  * whole save, never half of one (DESK-2, CLOUD-2).
@@ -19,6 +19,8 @@
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
+import type { Door, DoorState, HistoryEntry, Problem, Row, Sql } from 'kvell/door';
+
 export const PIECE = 400000; // characters: at most 1.2 MB of UTF-8 each, under Cloudflare's 2 MB a value
 const IN_PIECES = '@pieces';
 /** HIST-10: at most this many problems a person an hour are kept, as KvellAnswers.LOGS_PER_HOUR. */
@@ -37,8 +39,8 @@ const ADD_CHANGE = 'INSERT INTO changes (seq, id, data) VALUES (?, ?, ?)';
 const KEEP = 'INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value';
 
 /** `text` cut into pieces of at most PIECE characters, never between the two halves of one letter. */
-function cut(text) {
-    const out = [];
+function cut(text: string): string[] {
+    const out: string[] = [];
     for (let at = 0; at < text.length; ) {
         let end = Math.min(at + PIECE, text.length);
         const code = text.charCodeAt(end - 1);
@@ -49,50 +51,59 @@ function cut(text) {
     return out;
 }
 
-export function keptIn(sql) {
+/** What is kept, as the door takes it. */
+export interface Kept {
+    records: Record<string, Row[]>;
+    history: HistoryEntry[];
+    state: DoorState | null;
+}
+
+export function keptIn(sql: Sql) {
     for (const statement of SHAPE) sql.run(statement);
 
     /** What goes in a row for `text`, kept under `owner`: the text itself, or the mark that it is in pieces. */
-    function stored(owner, text) {
+    function stored(owner: string, text: string): string {
         sql.run('DELETE FROM pieces WHERE owner = ?', owner);
         if (text.length <= PIECE) return text;
         cut(text).forEach((piece, n) => sql.run('INSERT INTO pieces (owner, n, data) VALUES (?, ?, ?)', owner, n, piece));
         return IN_PIECES;
     }
-    const whole = (owner, text) => (text === IN_PIECES ? sql.all('SELECT data FROM pieces WHERE owner = ? ORDER BY n', owner).map((r) => r.data).join('') : text);
-    let written = new Map(); // JSON [list, id] -> the JSON last written
+    // SQLite gives back what it was given: `data`, `value` and `list` are text, `seq` a whole number (casts below, where the code counts on it).
+    const whole = (owner: string, text: string): string => (text === IN_PIECES ? sql.all('SELECT data FROM pieces WHERE owner = ? ORDER BY n', owner).map((r) => r.data).join('') : text);
+    let written = new Map<string, string>(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
     let lastSeq = 0; // the seq of the last entry kept (entries of a removed location leave gaps)
 
-    const recall = (key) => {
+    /** What was remembered under `key`: anything JSON holds, as whatever remembered it wrote it. */
+    const recall = (key: string): unknown => {
         const row = sql.all('SELECT value FROM kept WHERE key = ?', key)[0];
-        return row ? JSON.parse(whole(`kept ${key}`, row.value)) : null;
+        return row ? JSON.parse(whole(`kept ${key}`, row.value as string)) : null;
     };
-    const remember = (key, value) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+    const remember = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
 
     /** Everything kept, as the door takes it: { records, history, state }. */
-    function read() {
-        const records = {};
+    function read(): Kept {
+        const records: Record<string, Row[]> = {};
         written = new Map();
         for (const row of sql.all('SELECT list, id, data FROM records ORDER BY rowid')) {
-            (records[row.list] ??= []).push(JSON.parse(row.data));
-            written.set(JSON.stringify([row.list, row.id]), row.data);
+            (records[row.list as string] ??= []).push(JSON.parse(row.data as string) as unknown as Row); // a cast: only this keeper writes the column, one record's text
+            written.set(JSON.stringify([row.list, row.id]), row.data as string);
         }
         const rows = sql.all('SELECT seq, data FROM changes ORDER BY seq');
-        const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data)));
+        const history = rows.map((r) => JSON.parse(whole(`change ${r.seq}`, r.data as string)) as unknown as HistoryEntry); // a cast: only this keeper writes the column, one change's text
         changesWritten = history.length;
-        lastSeq = rows.length ? Number(rows.at(-1).seq) : 0;
+        lastSeq = rows.length ? Number(rows.at(-1)!.seq) : 0; // the last row is there: rows.length was checked
         // DESK-8: a clean-up the file couldn't finish last time is tried again now.
         compactPending = recall('compactPending') === true;
         if (compactPending) compact();
-        return { records, history, state: recall('state') };
+        return { records, history, state: recall('state') as DoorState | null }; // what write() put there: `remember('state', door.state())`
     }
 
     /** ACCESS-48: the kept entries at `location` dropped, with their pieces; how many. */
-    function dropHistoryAt(location) {
+    function dropHistoryAt(location: string): number {
         // CASE keeps json_extract off the pieces marker, which isn't JSON, whatever order SQLite evaluates in.
         const plain = sql.all("SELECT seq FROM changes WHERE CASE WHEN data = ? THEN NULL ELSE json_extract(data, '$.location') END = ?", IN_PIECES, location);
-        const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => JSON.parse(whole(`change ${r.seq}`, IN_PIECES)).location === location);
+        const pieced = sql.all('SELECT seq FROM changes WHERE data = ?', IN_PIECES).filter((r) => (JSON.parse(whole(`change ${r.seq}`, IN_PIECES)) as unknown as HistoryEntry).location === location); // a cast: a change this keeper wrote
         for (const { seq } of [...plain, ...pieced]) {
             sql.run('DELETE FROM pieces WHERE owner = ?', `change ${seq}`);
             sql.run('DELETE FROM changes WHERE seq = ?', seq);
@@ -101,11 +112,11 @@ export function keptIn(sql) {
     }
 
     /** What the door holds now that isn't kept yet, written all at once or not at all. */
-    function write(door) {
+    function write(door: Door): void {
         let rewrittenNow = false;
         let markedNow = false;
         const now = new Map();
-        let added = [];
+        let added: HistoryEntry[] = [];
         let dropped = 0;
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
@@ -113,12 +124,12 @@ export function keptIn(sql) {
         sql.transaction(() => {
             for (const [key, data] of now) {
                 if (written.get(key) === data) continue;
-                const [list, id] = JSON.parse(key);
+                const [list, id] = JSON.parse(key) as unknown as [string, string]; // a cast: the key is JSON.stringify([list, id]) from above
                 sql.run(UPSERT, list, id, data);
             }
             for (const key of written.keys()) {
                 if (now.has(key)) continue;
-                const [list, id] = JSON.parse(key);
+                const [list, id] = JSON.parse(key) as unknown as [string, string]; // a cast: the key is JSON.stringify([list, id]) from when it was written
                 sql.run(DROP, list, id);
                 if (list === 'centers') dropped += dropHistoryAt(id); // ACCESS-48: as the door dropped them
             }
@@ -181,12 +192,12 @@ export function keptIn(sql) {
     }
 
     /**
-     * HIST-10 (D233): a problem kept for support under its code (host.js's `keep`: { code, at, by, doing,
+     * HIST-10 (D233): a problem kept for support under its code (host.ts's `keep`: { code, at, by, doing,
      * detail }, fixed words only), in a table of its own that nothing reads back into the door; at most
      * PROBLEMS_PER_HOUR a person an hour, none older than SUPPORT_DAYS.
      */
     let supportMade = false;
-    function note({ code, at, by, doing, detail }) {
+    function note({ code, at, by, doing, detail }: Problem): void {
         if (!supportMade) sql.run('CREATE TABLE IF NOT EXISTS support (code TEXT NOT NULL, at TEXT NOT NULL, by TEXT, doing TEXT NOT NULL, detail TEXT NOT NULL)');
         supportMade = true;
         const hourAgo = new Date(Date.parse(at) - 3600000).toISOString();

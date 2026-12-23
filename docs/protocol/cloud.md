@@ -2,13 +2,13 @@
 
 Part of [Kvell's protocol](README.md). Kvell without Salesforce, shared (D142): several admins use one
 Kvell, kept on the center's own Cloudflare account. Kvell's own screens run in each admin's browser,
-unchanged, as on one computer (DESK-6 holds here too: the same `core/door/host.js` answers every call).
+unchanged, as on one computer (DESK-6 holds here too: the same `core/door/host.ts` answers every call).
 
-Where it lives: `cloudflare/`. `worker.js` hands two parts to Cloudflare: the front (`front.js`), a Worker
-that answers the browser, and the place (`place.js`), one Durable Object that keeps the center in its
-own SQLite storage (`core/door/kept.js`, as on one computer) and answers every call through the one door
-(the record keeper in Rust, `core/door/rustDoor.js` over `core/door/kvellDoor.wasm`, CLOUD-7). `signin.js` checks who is asking; `apex.js` and `app.js` build the screens
-with their calls sent here; `form.js` builds the teacher's time-off form on its own, its one call sent by `formSend.js` (CLOUD-550); each location's form key is made and kept by the place (CLOUD-552). Build with `npm run cloudflare:build`; run on the Mac with `npm run cloudflare:dev`.
+Where it lives: `cloudflare/`. `worker.ts` hands two parts to Cloudflare: the front (`front.ts`), a Worker
+that answers the browser, and the place (`place.ts`), one Durable Object that keeps the center in its
+own SQLite storage (`core/door/kept.ts`, as on one computer) and answers every call through the one door
+(the record keeper in Rust, `core/door/rustDoor.ts` over `core/door/kvellDoor.wasm`, CLOUD-7). `signin.ts` checks who is asking; `apex.ts` and `app.ts` build the screens
+with their calls sent here; `form.ts` builds the teacher's time-off form on its own, its one call sent by `formSend.ts` (CLOUD-550); each location's form key is made and kept by the place (CLOUD-552). Build with `npm run cloudflare:build`; run on the Mac with `npm run cloudflare:dev`.
 Its tests run with `node --test cloudflare/cloud.test.mjs`.
 
 The trial site (D202), in `cloudflare/trial/`, is not Kvell on a center's account: it is the preview (`core/preview`)

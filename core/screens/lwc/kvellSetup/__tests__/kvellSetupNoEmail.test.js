@@ -1,12 +1,12 @@
 // MSG-800, MSG-801 (D276, D277): Setup's ways to send on a part that can't send email (Kvell on Cloudflare's
-// own words, cloudflare/part.js): Email listed greyed with the ways not available now, in the shared words; a
+// own words, cloudflare/part.ts): Email listed greyed with the ways not available now, in the shared words; a
 // usual way kept from before shown as it is, marked, never changed by itself.
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, resetPage } from 'kvell-test/testSupport';
 
-jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.js'));
+jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.ts'));
 
 function render(extra) {
     const data = smallCenter();

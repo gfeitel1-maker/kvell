@@ -1,10 +1,20 @@
 const js = require('@eslint/js');
 const globals = require('globals');
 const babelParser = require('@babel/eslint-parser');
+const types = require('./core/build/eraseTypes.cjs');
+
+// TypeScript files (the connecting code, T27) are linted as the JavaScript they are: their types are erased first, which
+// leaves every line and column where it was, so a message points at the right place in the .ts file.
+const typescript = {
+    preprocess: (text) => [types.erase(text)],
+    postprocess: (messages) => messages.flat(),
+    supportsAutofix: false
+};
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', 'cloudflare/trial/public/**', 'cloudflare/trial/.wrangler/**', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', 'cloudflare/trial/public/**', 'cloudflare/trial/.wrangler/**', '**/*.d.ts', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**'] },
     js.configs.recommended,
+    { files: ['**/*.ts'], processor: typescript },
     {
         files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
         languageOptions: {
@@ -21,7 +31,7 @@ module.exports = [
         languageOptions: { globals: { ...globals.jest, ...globals.node, DOMParser: 'readonly' } }
     },
     {
-        files: ['*.config.js', 'scripts/**/*.js', 'salesforce/*.test.js', 'core/engine/wasm/compiled.js'],
+        files: ['*.config.js', 'core/build/*.cjs', 'scripts/**/*.js', 'salesforce/*.test.js', 'core/engine/wasm/compiled.js'],
         languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
     },
     {
@@ -29,7 +39,7 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
+        files: ['windows/**/*.js', 'windows/**/*.ts', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.ts', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {
@@ -39,13 +49,13 @@ module.exports = [
     },
     {
         // The one door runs in the browser, in Node and in Cloudflare's Worker: only what all three have.
-        files: ['core/door/*.js'],
+        files: ['core/door/*.js', 'core/door/*.ts'],
         languageOptions: { sourceType: 'module', globals: { ...globals.es2021, console: 'readonly' } }
     },
     {
         // The keeper in Rust's JavaScript side (step 4) runs in Node and in Cloudflare's Worker, which both
         // have WebAssembly and text encoding; its test runs in Node.
-        files: ['core/door/rustDoor.js'],
+        files: ['core/door/rustDoor.ts'],
         languageOptions: { globals: { WebAssembly: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' } }
     },
     {

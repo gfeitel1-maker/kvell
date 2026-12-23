@@ -4,15 +4,16 @@
  * gives the code, and exits with 3, never 0; the person runs the same command again with
  * --confirm CODE only if they say yes (API-15).
  */
-import { TOOLS, callTool } from './tools.js';
+import { TOOLS, callTool } from './tools.ts';
+import type { KvellSession } from './session.ts';
 
 export const EXIT = { done: 0, refused: 1, asked: 3, usage: 2 };
 
 /** ['read_day', '--date', 'today'] as { name, args, confirm } or { problem }. */
-export function parseArgs(argv) {
+export function parseArgs(argv: string[]): { problem: string; name?: undefined; args?: undefined; confirm?: undefined } | { problem?: undefined; name: string; args: Record<string, string>; confirm: string | null } {
     const [name, ...rest] = argv;
-    const args = {};
-    let confirm = null;
+    const args: Record<string, string> = {};
+    let confirm: string | null = null;
     for (let i = 0; i < rest.length; i++) {
         const flag = /^--([a-z][a-z-]*)$/.exec(rest[i]);
         if (!flag || i + 1 >= rest.length) return { problem: `"${rest[i]}" isn't an input Kvell can read. Write inputs as --teacher "Ana Example".` };
@@ -33,7 +34,7 @@ export function usage() {
 }
 
 /** Runs one command; returns { out, code } (what to print, and the exit code). */
-export async function runCli(session, argv) {
+export async function runCli(session: KvellSession, argv: string[]) {
     if (!argv.length || ['help', '--help', '-h'].includes(argv[0])) return { out: usage(), code: EXIT.done };
     const parsed = parseArgs(argv);
     if (parsed.problem) return { out: parsed.problem, code: EXIT.usage };

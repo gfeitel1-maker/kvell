@@ -61,13 +61,13 @@ Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`c
 The rules (`core/engine`, shipped as `kvellRules.resource`) and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
 it are `kvellSalesforceApp` and `kvellTimeOffPage`, which call it by name, and `kvellRecords` and
 `kvellFile`, which know its field names; every part answers those names itself (MENU.md, rule 3). Moving to another means building what they talk to:
-- **Answering the screens:** `core/door/host.js` answers every call `kvellSalesforceApp` makes to
+- **Answering the screens:** `core/door/host.ts` answers every call `kvellSalesforceApp` makes to
   Salesforce, by name and in its shapes, without Salesforce (DESK-6); a new backend answers the same
   calls. Kvell on one computer and on Cloudflare run the screens unchanged that way.
 - **Reading and saving:** `core/door/memoryDoor.js` shows all of it in JavaScript, and is the one to
   follow; on one computer it is the door itself, and Cloudflare runs the same door in Rust
-  (`core/door/rustDoor.js` over `core/door/kvellDoor.wasm`). Both save to SQLite after each change
-  (`core/door/kept.js`, used by `windows/store.mjs` and `cloudflare/place.js`).
+  (`core/door/rustDoor.ts` over `core/door/kvellDoor.wasm`). Both save to SQLite after each change
+  (`core/door/kept.ts`, used by `windows/store.ts` and `cloudflare/place.ts`).
   `core/door/cases/staticresources/KvellDoorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.

@@ -27,7 +27,7 @@ Access works; that is the center's to decide (above).
 1. **Start from a checked commit:** the one to put there (`main`, or the center's own copy), with every check in
    [update-every-part](../../../skills/change/update-every-part/SKILL.md) steps 3 and 4 passing. Note
    the commit (`git rev-parse HEAD`).
-2. **Install and build.** `(cd cloudflare && npm install)` once, then `npm run cloudflare:build`.
+2. **Install and build.** Node 22.13 or newer (`.nvmrc`'s is 22.23.5); `(cd cloudflare && npm install)` once, then `npm run cloudflare:build`.
    Then, in `cloudflare/`, `npx wrangler deploy --dry-run`: it should end without an error and send
    nothing.
 3. **Sign the local tool in to the center's account,** on the center's yes: in `cloudflare/`,

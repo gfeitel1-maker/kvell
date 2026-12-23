@@ -1,6 +1,6 @@
 /**
  * Where Kvell on one computer keeps everything (D141): one SQLite file, in the person's own folder
- * (DESK-4), kept as core/door/kept.js keeps the door anywhere. After every change the server writes what
+ * (DESK-4), kept as core/door/kept.ts keeps the door anywhere. After every change the server writes what
  * is new or different, in one transaction, before it answers (DESK-2), so the file is always a whole
  * save, never half of one.
  *
@@ -8,16 +8,17 @@
  * its code (HIST-10, D233), in the same file.
  */
 import { DatabaseSync } from 'node:sqlite';
-import { keptIn } from '../core/door/kept.js';
+import type { StatementSync } from 'node:sqlite';
+import { keptIn } from '../core/door/kept.ts';
 
-export function openStore(file) {
+export function openStore(file: string) {
     const db = new DatabaseSync(file);
     // secure_delete: what is deleted or written over in a page is zeroed there, not left (DESK-8).
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON;');
-    const statements = new Map();
-    const prepared = (query) => {
+    const statements = new Map<string, StatementSync>();
+    const prepared = (query: string) => {
         if (!statements.has(query)) statements.set(query, db.prepare(query));
-        return statements.get(query);
+        return statements.get(query)!; // set just above when it was not there
     };
     const kept = keptIn({
         all: (query, ...values) => prepared(query).all(...values),

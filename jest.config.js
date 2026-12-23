@@ -2,6 +2,8 @@ const { jestConfig } = require('@salesforce/sfdx-lwc-jest/config');
 
 module.exports = {
     ...jestConfig,
+    // `.ts` (the connecting code, T27): types erased first (core/build/eraseTypes.cjs), then as every other file. First, so it is the one tried.
+    transform: { '^.+\\.ts$': '<rootDir>/core/build/eraseTypes.cjs', ...jestConfig.transform },
     // The shared style file is a style-only component; Salesforce resolves it, Jest needs a pointer.
     moduleNameMapper: {
         ...(jestConfig.moduleNameMapper ?? {}),

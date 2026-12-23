@@ -74,7 +74,7 @@ test('every file marked typed is checked, strictly, and only those', () => {
 });
 
 test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...config.include.filter((f) => /\.m?js$/.test(f)), ...fs.readdirSync(path.join(root, 'core', 'types')).map((f) => path.join('core', 'types', f))];
+    const files = [...config.include.filter((f) => /\.m?js$/.test(f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');
@@ -87,7 +87,7 @@ test('every `any` in a typed file or the shared types says why, in a comment sta
 });
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
-    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json');
+    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json && tsc -p tsconfig.node.json');
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  checks:\n'), ci.indexOf('\n  rust:\n'));
     expect(job).toMatch(/^ {4}name: Lint, tests and build$/m);
@@ -254,4 +254,153 @@ test('kvellRecords.toCenterData is typed with exactly the fields it gives, of th
     const lists = types.CenterData.filter((f) => /\[\]$/.test(f.type)).map((f) => f.name);
     expect(lists.filter((l) => !given.some((d) => d[l].length > 0))).toEqual([]);
     expect(['SpecialDayRead', 'ProgramRead', 'OverrideRead', 'CalendarEventRead', 'RoomAgeGroupLink', 'SpecialDayRoomLink'].filter((t) => !(seen[t]?.length > 0))).toEqual([]);
+});
+
+// ---------- the connecting code in TypeScript (T27, T28) ----------
+
+/** The folders whose code runs in production outside the screens, and so is TypeScript (docs/engineering/tickets.md, T27). */
+const CONNECTING = ['core/door', 'cloudflare', 'windows', path.join('salesforce', 'connect')];
+const SKIPPED = ['node_modules', 'dist', 'public', '.wrangler', 'coverage', 'target'];
+
+/** Every file of the connecting folders, by path from the root. */
+function connecting(dir, out = []) {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+            if (!SKIPPED.includes(e.name)) connecting(p, out);
+        } else out.push(p);
+    }
+    return out;
+}
+const allConnecting = CONNECTING.flatMap((d) => connecting(d));
+const scripts = allConnecting.filter((f) => /\.(m|c)?js$/.test(f));
+const typed = allConnecting.filter((f) => /\.ts$/.test(f) && !/\.d\.ts$/.test(f));
+
+/**
+ * The JavaScript left in those folders, and why each file is not TypeScript. A new `.js` or `.mjs` file here
+ * fails the test below: write it in TypeScript, or say here why it can't be.
+ */
+const STAYS_JAVASCRIPT = {
+    // The in-memory door is replaced by the keeper in Rust, so it is not moved (docs/engineering/tickets.md, T27).
+    'core/door/memoryDoor.js': 'to be replaced by the keeper in Rust',
+    // Not production code: the tests, the build's own configuration, and the tools that compare doors.
+    'cloudflare/cloud.test.mjs': 'a test',
+    'cloudflare/rollup.config.mjs': 'a build configuration',
+    'cloudflare/trial/rollup.config.mjs': 'a build configuration',
+    'cloudflare/trial/trial.test.mjs': 'a test',
+    'core/door/eraseFuzz.test.mjs': 'a test',
+    'core/door/rustDoor.test.mjs': 'a test',
+    'core/door/compare/eraseFuzz.mjs': 'a comparison tool',
+    'core/door/compare/twin.mjs': 'a comparison tool',
+    'core/door/__tests__/fields.test.js': 'a test',
+    'core/door/__tests__/host.test.js': 'a test',
+    'windows/rollup.config.mjs': 'a build configuration',
+    'windows/server.test.mjs': 'a test',
+    'salesforce/connect/hooks.test.mjs': 'a test',
+    // The connector's entry points and their hooks run before the hooks that read TypeScript exist, so on Node 22.15 to 22.17
+    // (which only have hooks) they must be plain JavaScript, at the paths the documented commands name.
+    'salesforce/connect/hooks.mjs': 'runs before the hooks that read TypeScript exist',
+    'salesforce/connect/kvell.mjs': 'an entry point (npm run kvell), plain JavaScript on every Node it runs on',
+    'salesforce/connect/kvell-mcp.mjs': 'an entry point (npm run kvell:mcp), plain JavaScript on every Node it runs on'
+};
+test('no new JavaScript file appears in the connecting code: it is TypeScript, or listed here with its reason', () => {
+    const inTests = (f) => f.split(path.sep).includes('__tests__');
+    const known = Object.keys(STAYS_JAVASCRIPT).sort();
+    expect(scripts.map((f) => f.split(path.sep).join('/')).filter((f) => !inTests(f) || STAYS_JAVASCRIPT[f]).sort()).toEqual(known);
+    // Every file named here is there: a file moved or removed is taken off the list.
+    for (const f of known) expect([f, fs.existsSync(path.join(root, f))]).toEqual([f, true]);
+    // Test files that live in __tests__ are tests, whatever they are named.
+    expect(scripts.filter(inTests).every((f) => /\.test\.js$/.test(f) || /fakeOrg\.js$/.test(f))).toBe(true);
+    expect(typed.length).toBeGreaterThan(10);
+});
+
+test('every TypeScript file of the connecting code is checked, and has no JavaScript beside it that could go stale', () => {
+    // A `*.ts` or `**/*.ts` pattern of tsconfig.json's include, as a test of a path.
+    const patterns = [...config.include, ...JSON.parse(read('tsconfig.node.json')).include].filter((p) => p.endsWith('.ts')).map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`));
+    const unchecked = typed.map((f) => f.split(path.sep).join('/')).filter((f) => !patterns.some((re) => re.test(f)));
+    expect(unchecked).toEqual([]);
+    // No build output is kept (a built file beside its source goes stale): nothing emitted, nothing beside the source.
+    expect(config.compilerOptions.noEmit).toBe(true);
+    for (const f of typed) for (const ext of ['.js', '.mjs', '.cjs']) expect([f, fs.existsSync(path.join(root, f.replace(/\.ts$/, ext)))]).toEqual([f, false]);
+    expect(read('.gitignore')).not.toMatch(/^\*\.js$/m);
+});
+
+test('the checker takes only syntax that is erased: no enums, namespaces or parameter properties; types are imported as types', () => {
+    expect(config.compilerOptions).toMatchObject({ erasableSyntaxOnly: true, verbatimModuleSyntax: true, allowImportingTsExtensions: true });
+});
+
+test('a relative import in TypeScript names its file as it is, with .ts, as Node reads it straight from the folder', () => {
+    const bad = [];
+    for (const f of typed) {
+        const code = read(f);
+        for (const m of code.matchAll(/^(?:import|export)\s[^;]*?\sfrom\s+'(\.[^']+)'/gm)) {
+            const target = path.join(path.dirname(f), m[1]);
+            if (!/\.(ts|mjs|js|json|wasm)$/.test(m[1]) || !fs.existsSync(path.join(root, target))) bad.push(`${f}: ${m[1]}`);
+            if (/\.js$/.test(m[1]) && fs.existsSync(path.join(root, target.replace(/\.js$/, '.ts')))) bad.push(`${f}: ${m[1]} (is .ts now)`);
+        }
+    }
+    expect(bad).toEqual([]);
+});
+
+/** A TypeScript text with its comments and strings emptied (line breaks kept), so what is left is code. */
+function codeOnly(text) {
+    return text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/** The line numbers where the word `any` is code (in any type: `Record<string, any>`, `=> any`, `as any`) and no comment on the line or the three above starts `any:`. */
+function unexplainedAny(text) {
+    const lines = text.split('\n');
+    const found = [];
+    codeOnly(text).split('\n').forEach((code, i) => {
+        if (/\bany\b/.test(code) && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) found.push(i + 1);
+    });
+    return found;
+}
+
+test('the connecting code is never told to look away, and each `any` says why', () => {
+    const silenced = typed.filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(read(f)));
+    expect(silenced).toEqual([]);
+    const unexplained = typed.flatMap((f) => unexplainedAny(read(f)).map((n) => `${f}:${n}`));
+    expect(unexplained).toEqual([]);
+});
+
+test('the `any` guard catches the word in every kind of type, and not in a comment or a string', () => {
+    for (const planted of ['let a: any;', 'const b = c as any;', 'let d: Record<string, any> = {};', 'let e: Map<string, any>;', 'type F = () => any;', 'let g: Array<any>;', 'let h: any[];', 'function i(x: number | any) {}']) {
+        expect([planted, unexplainedAny(`${planted}\n`)]).toEqual([planted, [1]]);
+    }
+    expect(unexplainedAny('// any thing\n/* any\n any */\nconst s = "any" + `any ${1}`;\n')).toEqual([]);
+    expect(unexplainedAny('// any: JSON.parse answers any, narrowed below\nlet a: Record<string, any> = {};\n')).toEqual([]);
+    expect(unexplainedAny('// any: why\n\n\n\n\nlet a: any;\n')).toEqual([6]);
+});
+
+describe('Node\'s globals are only for the files that run on Node', () => {
+    const { execFileSync } = require('child_process');
+    const os = require('os');
+
+    /** The checker's answer for one planted file, held to the checks of the main tsconfig.json (or tsconfig.node.json). */
+    function checkPlanted(name, code, configFile) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-planted-'));
+        try {
+            fs.writeFileSync(path.join(dir, name), code);
+            fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ extends: path.join(root, configFile), include: [path.join(dir, name), ...(configFile === 'tsconfig.node.json' ? JSON.parse(read(configFile)).include : config.include).filter((p) => p.startsWith('core/types/')).map((p) => path.join(root, p))] }));
+            execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(dir, 'tsconfig.json')], { stdio: 'pipe' });
+            return '';
+        } catch (e) {
+            return String(e.stdout);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }
+
+    test('`process` in a screen or in the Cloudflare Worker is refused by the checker (TS2591), as it was before the Windows files had it', () => {
+        for (const name of ['kvellPlantedScreen.ts', 'place.ts']) expect([name, checkPlanted(name, 'export const pid = process.pid;\n', 'tsconfig.json')]).toEqual([name, expect.stringContaining('TS2591')]);
+        expect(checkPlanted('windowsOnly.ts', 'export const pid = process.pid;\n', 'tsconfig.node.json')).toBe('');
+    });
+
+    test('only the files that run on Node are checked with Node\'s declarations', () => {
+        const node = JSON.parse(read('tsconfig.node.json'));
+        expect(node.include).toEqual(expect.arrayContaining(['core/types/node/*.d.ts', 'windows/*.ts', 'salesforce/connect/*.ts']));
+        expect(config.include.filter((p) => /node|windows|connect/.test(p))).toEqual([]);
+        expect(read('package.json')).toMatch(/"types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json"/);
+    });
 });

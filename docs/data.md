@@ -201,8 +201,8 @@ Three steps, each in one place:
 3. **`planDay(data, date)`**, asked of the rules through `kvellRules`, works out the day.
 
 Kvell on one computer holds the same Salesforce-shaped records in the in-memory door
-(`core/door/memoryDoor.js`), and Kvell on Cloudflare in the record keeper in Rust (`core/door/rustDoor.js`,
-which keeps them as memoryDoor does, CLOUD-7); `core/door/host.js` answers step 1 from either, so steps 2 and 3 are the
+(`core/door/memoryDoor.js`), and Kvell on Cloudflare in the record keeper in Rust (`core/door/rustDoor.ts`,
+which keeps them as memoryDoor does, CLOUD-7); `core/door/host.ts` answers step 1 from either, so steps 2 and 3 are the
 same code everywhere. The teacher form's keys are never among the records: on Salesforce in the Kvell Form Link
 custom setting (FORM-25); on Cloudflare in the place's own storage beside the records, under
 `formKeys`, one key per location id (CLOUD-552), read only by Setup's form link and the form's own
@@ -212,8 +212,8 @@ Saving goes the other way through one module, **`kvellSave`** (plain JavaScript,
 imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
 to the door, the records read again, and the messages it calls for drafted and saved, one change at
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
-(`salesforce/connect/session.js`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
-tests; on one computer and on Cloudflare, `kvellSalesforceApp`'s same calls reach that door through `core/door/host.js`. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
+(`salesforce/connect/session.ts`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
+tests; on one computer and on Cloudflare, `kvellSalesforceApp`'s same calls reach that door through `core/door/host.ts`. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
 table of cases (`core/door/cases/staticresources/KvellDoorCases.json`, run against both doors) checks it.
 
 ## Rules input

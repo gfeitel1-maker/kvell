@@ -16,24 +16,74 @@ import { roundUp } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { acceptPlan, alreadyAbsent, draftOf, timeErrors, shortDate, datesText, isNew } from 'c/kvellAcceptPlan';
 import { isDate, fullDate, longDate, addDays, weekdayOf, toMinutes, timeWords } from 'c/kvellDateTime';
-import { KvellAnswer } from './session.js';
-import { NoAnswer } from './salesforce.js';
+import { KvellAnswer } from './session.ts';
+import { NoAnswer } from './salesforce.ts';
+import type { Answer } from './salesforce.ts';
+import type { KvellSession, Held, Confirming } from './session.ts';
+import type { Records } from 'kvell/types';
 
-const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced', notApproved: 'Not approved' };
-const SOURCE_LABELS = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
+type Request = NonNullable<Records['requests']>[number];
+type Message = NonNullable<Records['messages']>[number];
+type CenterData = Held;
+/** The door's answer to a send: which went and which didn't (MSG-12), or Kvell's question. */
+type SendAnswer = Answer & { asked?: Answer; results: { status?: string; teacher?: string; date?: string; result?: string }[] };
+type CoverOption = ReturnType<typeof groupCoverOptions>[number]['options'][number];
+/** What the save sequence answers (see session.ts), read for what a change says. */
+type Tried = NonNullable<Awaited<ReturnType<KvellSession['save']>>>;
+
+/** What a tool is given: its inputs, each of them text once `callTool` has checked it (none is read before that). */
+export interface Args {
+    date?: unknown;
+    teacher?: unknown;
+    room?: unknown;
+    start?: unknown;
+    end?: unknown;
+    reason?: unknown;
+    show?: unknown;
+    first_day?: unknown;
+    location?: unknown;
+}
+
+/** Kvell asks first (nothing was done): what it would do, and the code the person's yes sends back. */
+export interface Ask {
+    message: string;
+    would?: string[];
+    confirm: string;
+    minutes?: number;
+}
+
+/** A tool's answer: its words (and whether they are a refusal), or Kvell's question. */
+export type Said = { text: string; error?: boolean; ask?: undefined };
+export type Asked = { ask: Ask; text?: undefined; error?: undefined };
+export type Result = Said | Asked;
+
+/** One tool, as the list below holds it. */
+export interface Tool {
+    name: string;
+    title: string;
+    description: string;
+    change?: boolean;
+    params: Record<string, { type: string; description: string }>;
+    required: string[];
+    run(session: KvellSession, args: Args, ctx: Confirming): Promise<Result>;
+}
+
+// The labels are looked up by a request's status or source, which may be missing: that finds no label, and the code says the usual one (a cast at each use).
+const STATUS_LABELS: Record<string, string | undefined> = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced', notApproved: 'Not approved' };
+const SOURCE_LABELS: Record<string, string | undefined> = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
 
 /** A refusal the connector makes before anything is sent, in plain words. */
 export class Refusal extends Error {}
 
 // ---------- words ----------
 
-const timesText = (start, end) => (!start && !end ? 'whole day' : spoken(start, end));
-const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] ?? '');
-const norm = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-const nameOf = (records, id) => (records ?? []).find((r) => r.id === id)?.name?.trim() || NO_NAME;
+const timesText = (start: string | null | undefined, end: string | null | undefined) => (!start && !end ? 'whole day' : spoken(start, end));
+const list = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] ?? '');
+const norm = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const nameOf = (records: { id: string; name?: string }[] | null | undefined, id: string | null | undefined) => (records ?? []).find((r) => r.id === id)?.name?.trim() || NO_NAME;
 
 /** API-4: every answer starts with the center and the date it is about, on the center's clock. */
-function heading(session, date) {
+function heading(session: KvellSession, date: string) {
     const center = word('center', session.data?.words);
     const name = session.data?.center?.name?.trim() || `The ${center}`;
     return `${name} · ${fullDate(date)}${date === session.today() ? ` (today at the ${center})` : ''}`;
@@ -42,7 +92,7 @@ function heading(session, date) {
 // ---------- inputs ----------
 
 /** A date given as 2026-12-08, today or tomorrow (the center's), or none: today. */
-function dateArg(session, value, required = false) {
+function dateArg(session: KvellSession, value: unknown, required = false) {
     if (value === undefined || value === null || value === '') {
         if (required) throw new Refusal('Give the date, like 2026-12-08, or say today or tomorrow.');
         return session.today();
@@ -55,71 +105,72 @@ function dateArg(session, value, required = false) {
 }
 
 /** "HH:MM" on a 24-hour clock, as Kvell's own Apex reads it. */
-function timeArg(value, what) {
+function timeArg(value: unknown, what: string) {
     if (value === undefined || value === null || value === '') return null;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw new Refusal(`"${value}" isn't a time. Use hours and minutes, like 09:30. (${what})`);
     return String(value);
 }
 
 /** The Time off screen's words for times that won't do. */
-function timeProblem(start, end) {
+function timeProblem(start: string | null, end: string | null) {
     return timeErrors(start, end)[0] ?? '';
 }
 
 /** API-5: a name in Kvell exactly (letter case and spaces aside), or refused with the names that are. */
-function findNamed(records, given, singular, plural) {
+function findNamed<R extends { name?: string }>(records: R[] | null | undefined, given: unknown, singular: string, plural: string): R & { name: string } {
     const found = (records ?? []).filter((r) => norm(r.name) === norm(given));
-    if (found.length === 1) return found[0];
+    if (found.length === 1) return found[0] as R & { name: string }; // a cast: matched by its name, so it has one
     const names = (records ?? []).map((r) => r.name?.trim() || NO_NAME).sort(compareNames);
     if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}". Please rename one in Kvell first.`);
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
-const teacherArg = (session, given) => findNamed(session.data.teachers, given, word('teacher', session.data.words), word('teachers', session.data.words));
+// The records are held (loaded) before a name is looked up: the `!` on `session.data` in this and the next function.
+const teacherArg = (session: KvellSession, given: unknown) => findNamed(session.data!.teachers, given, word('teacher', session.data!.words), word('teachers', session.data!.words));
 /**
  * API-23: where a cover goes: a room or a special program, by its name exactly (D106). Refused with
  * both lists when nothing matches, or when a room and a program share the name.
  */
-function placeArg(session, given) {
-    const data = session.data;
+function placeArg(session: KvellSession, given: unknown) {
+    const data = session.data!;
     const words = data.words;
     const rooms = (data.rooms ?? []).map((r) => ({ ...r, kind: 'room' }));
     const programs = (data.programs ?? []).map((p) => ({ ...p, kind: 'program' }));
     const found = [...rooms, ...programs].filter((r) => norm(r.name) === norm(given));
-    if (found.length === 1) return found[0];
+    if (found.length === 1) return found[0] as (typeof found)[number] & { name: string }; // a cast: matched by its name, so it has one
     if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}". Please rename one in Kvell first.`);
-    const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(compareNames).join(', ') || 'none yet';
+    const names = (list: { name?: string }[]) => list.map((r) => r.name?.trim() || NO_NAME).sort(compareNames).join(', ') || 'none yet';
     throw new Refusal(`No ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell. The ${word('rooms', words)} are: ${names(rooms)}. The ${word('programs', words)} are: ${names(programs)}.`);
 }
 
 // ---------- reads ----------
 
 /** The day as the home's round-up and the grid say it (API-19). */
-async function readDay(session, args) {
+async function readDay(session: KvellSession, args: Args): Promise<Result> {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
     const words = data.words;
-    const w = (k) => word(k, words);
+    const w = (k: string) => word(k, words);
     const plan = planDay(data, date);
     const view = roundUp({ data, today: date });
     const lines = [heading(session, date)];
     // API-21: the special programs running that day, each in one line, even on a closed day (R30).
     const programs = plan.rooms.filter((r) => r.kind === 'program');
-    const programLines = programs.map((r) => `- ${programLine(data, r.programId, { start: r.hours.open, end: r.hours.close })}`);
+    const programLines = programs.map((r) => `- ${programLine(data, r.programId, { start: r.hours!.open, end: r.hours!.close })}`); // a running program has its hours
     const programsRunning = programs.length ? ['', `${Word('programs', words)} running`, ...programLines] : [];
     const status = dayStatus(plan);
     if (status === 'programsOnly') {
         // API-22: a closed day with a special program running: the closed-day sentence, the programs,
         // and those needing a look, as Today lists them.
         lines.push(`${closedDayText(data, date, session.today())} Only the ${w('programs')} below run; nobody else is planned in.`, ...programsRunning);
-        const coverage = view.groups.find((g) => g.key === 'coverage');
+        const coverage = view.groups.find((g) => g.key === 'coverage')!; // the round-up always has its coverage group
         lines.push('', `${Word('programs', words)} needing a look ${coverage.count}`);
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('program')} is fully staffed.`);
     } else if (status === 'closed') {
         lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`, ...programsRunning);
     } else {
-        lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`, ...programsRunning);
-        const coverage = view.groups.find((g) => g.key === 'coverage');
+        lines.push(`Open ${spoken(plan.hours!.open, plan.hours!.close)}.`, ...programsRunning);
+        const coverage = view.groups.find((g) => g.key === 'coverage')!; // the round-up always has its coverage group
         lines.push('', `${Word('rooms', words)} needing a look ${coverage.count}`);
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('room')} is fully staffed.`);
@@ -142,15 +193,15 @@ async function readDay(session, args) {
 }
 
 /** Where a teacher is in a stretch, as the screens say it (kvellWhere): "In Twos 2", "On break". */
-const placeText = (seg, data) => whereWords(seg, data.words, { name: (id) => placeName(data, id) }).text;
+const placeText = (seg: Parameters<typeof whereWords>[0], data: CenterData) => whereWords(seg, data.words, { name: (id: string | null | undefined) => placeName(data, id) }).text;
 
-function weekOf(date) {
+function weekOf(date: string) {
     const monday = addDays(date, 1 - weekdayOf(date));
     return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
 
 /** One teacher's week, Monday to Sunday: where they are each day, as their week on Teachers shows it. */
-async function readTeacherWeek(session, args) {
+async function readTeacherWeek(session: KvellSession, args: Args): Promise<Result> {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
     const teacher = teacherArg(session, args.teacher);
@@ -170,7 +221,7 @@ async function readTeacherWeek(session, args) {
 }
 
 /** One room's week: what it needs, its stretches short and who is covering in it, each day. */
-async function readRoomWeek(session, args) {
+async function readRoomWeek(session: KvellSession, args: Args): Promise<Result> {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
     // API-23: a special program is read by its name too, its days it doesn't run said as such.
@@ -179,7 +230,7 @@ async function readRoomWeek(session, args) {
     const words = data.words;
     const what = word(program ? 'program' : 'room', words);
     const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${what})` : ''}`];
-    const at = (c) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
+    const at = (c: Parameters<typeof coverPlaceId>[0]) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
     for (const day of weekOf(date)) {
         const planned = planDay(data, day).rooms.find((r) => r.roomId === room.id);
         if (!planned?.hours) {
@@ -196,10 +247,10 @@ async function readRoomWeek(session, args) {
 }
 
 /** How Assign cover names the places in a teacher's facts: by name, and "this room" (or program) for the one covered. */
-const coverPlaces = (data, room) => ({ name: (id) => placeName(data, id), here: word(room.kind === 'program' ? 'program' : 'room', data.words) });
+const coverPlaces = (data: CenterData, room: { kind: string }) => ({ name: (id: string | null | undefined) => placeName(data, id), here: word(room.kind === 'program' ? 'program' : 'room', data.words) });
 
 /** What Assign cover would show for one teacher: their facts (a partial fit said part by part), then what choosing them would do. */
-function optionText(o, data, room) {
+function optionText(o: CoverOption, data: CenterData, room: { kind: string }) {
     const words = data.words;
     const partial = o.partial;
     // API-19, SHOW-159: when they can be called in that day, said as Assign cover says it, one more fact.
@@ -210,7 +261,7 @@ function optionText(o, data, room) {
 }
 
 /** Everyone who could cover a stretch, as Assign cover lists them (D23, D36). */
-async function stretchOptions(session, args) {
+async function stretchOptions(session: KvellSession, args: Args) {
     const date = dateArg(session, args.date, true);
     const start = timeArg(args.start, 'start');
     const end = timeArg(args.end, 'end');
@@ -225,7 +276,7 @@ async function stretchOptions(session, args) {
         if (!running) throw new Refusal(`${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`);
     } else if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
     // R14, R11: a stretch the rules refuse is refused in words, never listed as nobody.
-    const { refused, options } = coverFor(data, date, room.id, start, end);
+    const { refused, options } = coverFor(data, date, room.id, start as string, end as string); // casts: start and end are required inputs (callTool checks)
     if (refused) {
         throw new Refusal(timeWords(refused) ?? (room.kind === 'program'
             ? `${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`
@@ -234,7 +285,7 @@ async function stretchOptions(session, args) {
     return { date, room, start, end, data, options };
 }
 
-async function readCoverOptions(session, args) {
+async function readCoverOptions(session: KvellSession, args: Args): Promise<Result> {
     const { date, room, start, end, data, options } = await stretchOptions(session, args);
     const words = data.words;
     const here = coverPlaces(data, room).here;
@@ -249,10 +300,10 @@ async function readCoverOptions(session, args) {
     return { text: lines.join('\n') };
 }
 
-const whoOf = (r, data) => (r.teacherId ? nameOf(data.teachers, r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${word('teacher', data.words)} matched)` : `No ${word('teacher', data.words)} matched`);
-const SHOWS = { new: (r) => isNew(r), 'set aside': (r) => r.status === 'setAside', accepted: (r) => r.status === 'accepted', 'not approved': (r) => r.status === 'notApproved', all: () => true };
+const whoOf = (r: Request, data: CenterData) => (r.teacherId ? nameOf(data.teachers, r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${word('teacher', data.words)} matched)` : `No ${word('teacher', data.words)} matched`);
+const SHOWS: Record<string, (r: Request) => boolean> = { new: (r) => isNew(r), 'set aside': (r) => r.status === 'setAside', accepted: (r) => r.status === 'accepted', 'not approved': (r) => r.status === 'notApproved', all: () => true };
 
-async function readTimeOff(session, args) {
+async function readTimeOff(session: KvellSession, args: Args): Promise<Result> {
     const show = norm(args.show || 'new');
     if (!SHOWS[show]) throw new Refusal(`"${args.show}" isn't one of the lists Kvell keeps. Choose new, set aside, accepted, not approved or all.`);
     const data = await session.load();
@@ -260,14 +311,14 @@ async function readTimeOff(session, args) {
     const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || compareNames(whoOf(a, data), whoOf(b, data)));
     const lines = [heading(session, today), `Time off ${word('requests', data.words)}, ${show}: ${found.length}`];
     for (const r of found) {
-        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status] ?? 'New'}, ${SOURCE_LABELS[r.source] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
+        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status as string] ?? 'New'}, ${SOURCE_LABELS[r.source as string] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
     }
     lines.push('', `This is each ${word('request', data.words)}'s ${word('teacher', data.words)}, days, times and status. It is not the ${word('request', data.words)}'s own words or any ${word('absence', data.words)} ${word('reason', data.words)}: those stay on Kvell's Time off screen.`);
     return { text: lines.join('\n') };
 }
 
 /** How a draft would go, in To send's words: by email, why it can't, or to copy. */
-function routeOf(m, data) {
+function routeOf(m: Message, data: CenterData) {
     const teacher = (data.teachers ?? []).find((t) => t.id === m.teacherId);
     const problem = emailProblem(m, teacher, data.center, data.words);
     if (m.channel === 'email' && !problem) return { line: 'By email', canEmail: true };
@@ -275,9 +326,9 @@ function routeOf(m, data) {
     return { line: 'Copy it and send it yourself', canEmail: false };
 }
 
-const draftsOf = (data) => (data.messages ?? []).filter((m) => m.status === 'draft').sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
+const draftsOf = (data: CenterData) => (data.messages ?? []).filter((m) => m.status === 'draft').sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
 
-async function readMessages(session) {
+async function readMessages(session: KvellSession): Promise<Result> {
     const data = await session.load();
     const words = data.words;
     const drafts = draftsOf(data);
@@ -292,12 +343,12 @@ async function readMessages(session) {
     return { text: lines.join('\n') };
 }
 
-async function readHistory(session, args) {
+async function readHistory(session: KvellSession, args: Args): Promise<Result> {
     const date = dateArg(session, args.date);
     const data = await session.load();
     const answer = await session.history(date);
     const zone = data.center?.timeZone;
-    const at = (iso) => {
+    const at = (iso: string) => {
         try {
             return new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
         } catch {
@@ -305,7 +356,7 @@ async function readHistory(session, args) {
         }
     };
     const lines = [heading(session, date), `Changes: ${(answer.entries ?? []).length}`];
-    for (const e of answer.entries ?? []) lines.push(`- ${at(e.at)}, ${e.byId === answer.me ? 'You' : e.by || 'Someone'}: ${e.label}${e.undone ? ' (Undone)' : ''}`);
+    for (const e of answer.entries ?? []) lines.push(`- ${at(e.at as string)}, ${e.byId === answer.me ? 'You' : e.by || 'Someone'}: ${e.label}${e.undone ? ' (Undone)' : ''}`);
     if (answer.more) lines.push('Older entries not shown.');
     lines.push('', `This is Kvell's history of changes that day, newest first, as Setup's History lists it. It is not what each change touched, and never an ${word('absence', data.words)} ${word('reason', data.words)}.`);
     return { text: lines.join('\n') };
@@ -314,9 +365,9 @@ async function readHistory(session, args) {
 // ---------- changes ----------
 
 /** What a saved change says, then any drafted messages, then the day's rooms short (rule 1: problems shown). */
-async function afterChange(session, result, said, date) {
-    if (result.asked) return { ask: result.asked };
-    const data = session.data;
+async function afterChange(session: KvellSession, result: Tried, said: string, date: string): Promise<Result> {
+    if (result.asked) return { ask: result.asked as unknown as Ask }; // a cast: Kvell's own question (API-15), as it came
+    const data = session.data!; // the change was worked out from records held
     const words = data.words;
     if (!result.ok) {
         const lines = [heading(session, date), result.kind === 'changed' ? result.message : `Not done: ${String(result.message ?? '').trim()}`];
@@ -324,8 +375,8 @@ async function afterChange(session, result, said, date) {
         return { text: lines.join('\n'), error: true };
     }
     const lines = [heading(session, date), said];
-    for (const d of result.drafted) {
-        const name = nameOf(data.teachers, d.record.teacherId ?? data.messages.find((m) => m.id === d.record.id)?.teacherId);
+    for (const d of result.drafted!) { // a cast: a change that was done always says what it drafted (an empty list when nothing)
+        const name = nameOf(data.teachers, d.record.teacherId ?? data.messages!.find((m) => m.id === d.record.id)?.teacherId);
         lines.push(d.record.status === 'discarded' ? `The draft ${word('message', words)} to ${name} isn't needed any more, so Kvell set it aside.` : `A ${word('message', words)} to ${name} is ready to send.`);
     }
     if (result.draftProblem) lines.push(result.draftProblem);
@@ -337,7 +388,7 @@ async function afterChange(session, result, said, date) {
     return { text: lines.join('\n') };
 }
 
-async function recordAbsence(session, args, ctx) {
+async function recordAbsence(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const date = dateArg(session, args.date, true);
     const start = timeArg(args.start, 'start');
     const end = timeArg(args.end, 'end');
@@ -351,7 +402,7 @@ async function recordAbsence(session, args, ctx) {
     }
     let reason = null;
     if (args.reason) {
-        const reasons = (data.center.absenceReasons ?? []).map((r) => r.trim()).filter(Boolean);
+        const reasons = ((data.center.absenceReasons as string[] | undefined) ?? []).map((r) => r.trim()).filter(Boolean);
         reason = reasons.find((r) => norm(r) === norm(args.reason)) ?? null;
         if (!reason) throw new Refusal(`"${String(args.reason).trim()}" isn't one of the ${word('center', words)}'s ${word('reasons', words)}. ${reasons.length ? `They are: ${reasons.join(', ')}.` : `The ${word('center', words)} has none set up; leave it out.`}`);
     }
@@ -363,7 +414,7 @@ async function recordAbsence(session, args, ctx) {
     return afterChange(session, result, `Saved: ${teacher.name.trim()}, ${shortDate(date)}, ${timesText(start, end)}.`, date);
 }
 
-async function assignCover(session, args, ctx) {
+async function assignCover(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const { date, room, start, end, data, options } = await stretchOptions(session, args);
     const teacher = teacherArg(session, args.teacher);
     // As Assign cover lists them: in its group, so a partial fit is said part by part (R14).
@@ -371,13 +422,13 @@ async function assignCover(session, args, ctx) {
     if (!option) throw new Refusal(`${teacher.name.trim()} isn't one of the ${word('teachers', data.words)} Assign cover lists (only active ${word('teachers', data.words)} can cover).`);
     // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
     const place = coverPlaceFields(data, room.id);
-    const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } }, ctx);
+    const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } as unknown as { date?: string } }, ctx); // a cast: kvellSave's Change names only the cover's date, and this one carries who and where too
     const shown = `What Assign cover showed for them: ${optionText(option, data, room).slice(option.name.trim().length + 2)}.`;
     const answer = await afterChange(session, result, `${teacher.name.trim()} is now ${word('covering', data.words)} ${room.name.trim()}, ${spoken(start, end)}. ${shown}`, date);
     return answer;
 }
 
-async function removeCover(session, args, ctx) {
+async function removeCover(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const date = dateArg(session, args.date, true);
     const start = timeArg(args.start, 'start');
     const data = await session.load(date);
@@ -385,7 +436,7 @@ async function removeCover(session, args, ctx) {
     // API-24: a cover in a special program is found by the program's name too.
     const room = placeArg(session, args.room);
     const words = data.words;
-    const at = (c) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
+    const at = (c: Parameters<typeof coverPlaceId>[0]) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
     const theirs = (data.covers ?? []).filter((c) => c.date === date && c.teacherId === teacher.id && at(c) && (!start || c.start === start));
     if (theirs.length !== 1) {
         const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`);
@@ -404,8 +455,8 @@ async function removeCover(session, args, ctx) {
 }
 
 /** The request a teacher's first day names, among those not yet accepted. */
-function requestArg(session, args) {
-    const data = session.data;
+function requestArg(session: KvellSession, args: Args) {
+    const data = session.data!; // the records are held (the caller loaded them)
     const teacher = teacherArg(session, args.teacher);
     const first = dateArg(session, args.first_day, true);
     const theirs = (data.requests ?? []).filter((r) => r.teacherId === teacher.id);
@@ -413,7 +464,7 @@ function requestArg(session, args) {
     // LEAVE-81: one asked again after one not approved (or replaced) is the one meant.
     const found = all.length > 1 ? all.filter((r) => r.status !== 'notApproved' && r.status !== 'replaced') : all;
     if (found.length === 1) return { teacher, request: found[0] };
-    const known = theirs.filter((r) => r.startDate).map((r) => `${datesText(r.startDate, r.endDate)} (${STATUS_LABELS[r.status] ?? 'New'})`);
+    const known = theirs.filter((r) => r.startDate).map((r) => `${datesText(r.startDate, r.endDate)} (${STATUS_LABELS[r.status as string] ?? 'New'})`);
     if (found.length > 1 || (all.length > 1 && !found.length)) throw new Refusal(`${teacher.name.trim()} has more than one ${word('request', data.words)} starting ${shortDate(first)}, so Kvell can't tell which. Open them on Kvell's Time off screen.`);
     throw new Refusal(`Kvell has no ${word('request', data.words)} from ${teacher.name.trim()} starting ${shortDate(first)}. Theirs: ${known.length ? known.join('; ') : 'none'}.`);
 }
@@ -425,22 +476,22 @@ function requestArg(session, args) {
  * (LEAVE-27). Its form is the request as saved, its reason as Time off shows it (D99, LEAVE-73).
  * The first refusal is passed on; one about the request's teacher says where to choose another.
  */
-export function acceptChange(data, request) {
+export function acceptChange(data: Held, request: Request) {
     const name = nameOf(data.teachers, request.teacherId);
-    const w = (k) => word(k, data.words);
+    const w = (k: string) => word(k, data.words);
     if (request.replacesId) throw new Refusal(`This ${w('request')} changes an earlier one. Accept it on Kvell's Time off screen, where it shows what it will remove first.`);
-    if (request.status === 'accepted' || request.status === 'replaced' || request.status === 'notApproved') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
+    if (request.status === 'accepted' || request.status === 'replaced' || request.status === 'notApproved') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status as string]!.toLowerCase()}.`);
     // The plan treats records that don't say which days they cover as covering all of them (the screen's
     // preview); the connector never accepts days it hasn't checked, so it refuses instead.
     if (!data.range?.from || !data.range?.to) throw new Refusal("Kvell couldn't tell which days its records cover, so it can't check this request.");
-    const plan = acceptPlan(data, request, draftOf(request, data.center?.absenceReasons));
+    const plan = acceptPlan(data, request, draftOf(request, data.center?.absenceReasons as string[])!);
     const [refused] = plan.errors;
     if (refused) throw new Refusal(refused.field === 'teacherId' ? refused.text.replace(/\.$/, " on Kvell's Time off screen.") : refused.text);
     // The connector has no saved line (SHOW-790 is the screens'), so its answer says the accept too.
     return { change: { type: 'saveRecords', changes: plan.changes }, done: `Accepted ${name}'s ${w('request')}. ${plan.done}`, date: plan.date ?? plan.record.startDate };
 }
 
-async function acceptRequest(session, args, ctx) {
+async function acceptRequest(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const first = dateArg(session, args.first_day, true);
     const data = await session.load(first);
     const { request } = requestArg(session, args);
@@ -449,30 +500,30 @@ async function acceptRequest(session, args, ctx) {
     return afterChange(session, result, done, date);
 }
 
-async function setAsideRequest(session, args, ctx) {
+async function setAsideRequest(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const first = dateArg(session, args.first_day, true);
     const data = await session.load(first);
     const { teacher, request } = requestArg(session, args);
     if (!isNew(request) || request.status === 'setAside') {
-        throw new Refusal(`${teacher.name.trim()}'s ${word('request', data.words)} starting ${shortDate(first)} is ${(STATUS_LABELS[request.status] ?? 'New').toLowerCase()}, so it isn't set aside again.`);
+        throw new Refusal(`${teacher.name.trim()}'s ${word('request', data.words)} starting ${shortDate(first)} is ${(STATUS_LABELS[request.status as string] ?? 'New').toLowerCase()}, so it isn't set aside again.`);
     }
     const result = await session.save({ type: 'saveRecord', kind: 'request', record: { id: request.id, status: 'setAside' } }, ctx);
     return afterChange(session, result, 'Set aside. Find it under Set aside on Kvell\'s Time off screen.', first);
 }
 
-async function notApproveRequest(session, args, ctx) {
+async function notApproveRequest(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const first = dateArg(session, args.first_day, true);
     const data = await session.load(first);
     const { teacher, request } = requestArg(session, args);
     if (!isNew(request) && request.status !== 'setAside') {
-        throw new Refusal(`${teacher.name.trim()}'s ${word('request', data.words)} starting ${shortDate(first)} is ${(STATUS_LABELS[request.status] ?? 'New').toLowerCase()}, so it isn't marked not approved.`);
+        throw new Refusal(`${teacher.name.trim()}'s ${word('request', data.words)} starting ${shortDate(first)} is ${(STATUS_LABELS[request.status as string] ?? 'New').toLowerCase()}, so it isn't marked not approved.`);
     }
     const result = await session.save({ type: 'saveRecord', kind: 'request', record: { id: request.id, status: 'notApproved' } }, ctx);
     return afterChange(session, result, 'Marked not approved. Find it under Done on Kvell\'s Time off screen.', first);
 }
 
 /** "Email 2 messages", as To send's one main button: only the drafts that can go by email (MSG-15). */
-async function sendMessages(session, args, ctx) {
+async function sendMessages(session: KvellSession, args: Args, ctx: Confirming): Promise<Result> {
     const data = await session.load();
     const words = data.words;
     const date = args.date ? dateArg(session, args.date) : null;
@@ -483,10 +534,10 @@ async function sendMessages(session, args, ctx) {
     if (!ready.length) {
         throw new Refusal(`No ${word('messages', words)} ${chosen.length ? 'chosen ' : ''}can go by email${chosen.length ? `: ${toCopy} to copy and send yourself from To send` : ' now'}. Nothing was sent.`);
     }
-    const result = await session.send(ready.map((m) => m.id), ctx);
-    if (result.asked) return { ask: result.asked };
+    const result = (await session.send(ready.map((m) => m.id), ctx)) as SendAnswer; // a cast: the door's answer to a send (kvellSave's Answer names none of its parts), or Kvell's question
+    if (result.asked) return { ask: result.asked as unknown as Ask }; // a cast: Kvell's own question (API-15), as it came
     const today = session.today();
-    if (!result.ok) return { text: [heading(session, today), result.kind === 'problem' || /^Nothing was sent/.test(result.message) ? result.message : `Not sent: ${result.message}`].join('\n'), error: true };
+    if (!result.ok) return { text: [heading(session, today), result.kind === 'problem' || /^Nothing was sent/.test(result.message as string) ? result.message : `Not sent: ${result.message}`].join('\n'), error: true };
     const sent = result.results.filter((r) => r.status === 'Sent');
     const failed = result.results.filter((r) => r.status !== 'Sent');
     const lines = [heading(session, today), `Sent ${count(sent.length, 'message', words)}.`];
@@ -498,13 +549,13 @@ async function sendMessages(session, args, ctx) {
 // ---------- the list ----------
 
 const DATE = { type: 'string', description: 'A date like 2026-12-08, or today or tomorrow (the center\'s clock).' };
-const TIME = (what) => ({ type: 'string', description: `${what}, on a 24-hour clock like 09:30, on five-minute marks.` });
+const TIME = (what: string) => ({ type: 'string', description: `${what}, on a 24-hour clock like 09:30, on five-minute marks.` });
 const TEACHER = { type: 'string', description: 'The teacher\'s full name exactly as Kvell has it.' };
 const PLACE = { type: 'string', description: 'The room\'s or special program\'s name exactly as Kvell has it.' };
 const LOCATION = { type: 'string', description: 'Which location, by its name exactly as Kvell has it. Only when Kvell holds more than one; leave it out to be told which there are. Never guess it.' };
 const FIRST_DAY = { type: 'string', description: 'The request\'s first day, like 2026-12-08.' };
 
-const ACTIONS = [
+const ACTIONS: Tool[] = [
     {
         name: 'read_day', title: 'Read a day', params: { date: DATE }, required: [], run: readDay,
         description: 'The center\'s day: opening hours, the special programs running (on a closed day too), rooms and programs needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
@@ -575,7 +626,7 @@ export const TOOLS = ACTIONS.map((t) => ({ ...t, params: { ...t.params, location
  * One tool called with its inputs: unknown names and inputs refused (API-5, API-18), Kvell's own
  * refusals passed on word for word (API-11), and Salesforce not answering said as such (API-12).
  */
-export async function callTool(session, name, args = {}, ctx = {}) {
+export async function callTool(session: KvellSession, name: unknown, args: Record<string, unknown> = {}, ctx: Confirming = {}): Promise<Result> {
     const tool = TOOLS.find((t) => t.name === name);
     if (!tool) return { text: `Kvell has no tool called "${name}". Its tools are: ${TOOLS.map((t) => t.name).join(', ')}.`, error: true };
     const given = Object.keys(args ?? {});
@@ -599,11 +650,11 @@ export async function callTool(session, name, args = {}, ctx = {}) {
         if (e instanceof NoAnswer) {
             return { text: tool.change ? 'Salesforce didn\'t answer within 60 seconds, so Kvell can\'t tell whether it was done. Read before trying again.' : 'Salesforce didn\'t answer within 60 seconds. Nothing was changed; try again.', error: true };
         }
-        return { text: `The connector met a problem it can't explain (${e?.message ?? e}), so it can't tell whether anything was done. Read before trying again.`, error: true };
+        return { text: `The connector met a problem it can't explain (${(e as { message?: string } | null)?.message ?? e}), so it can't tell whether anything was done. Read before trying again.`, error: true };
     }
 }
 
 /** A tool's inputs as JSON Schema, for MCP. */
-export function inputSchema(tool) {
+export function inputSchema(tool: Pick<Tool, 'params' | 'required'>) {
     return { type: 'object', properties: tool.params, required: tool.required, additionalProperties: false };
 }

@@ -17,12 +17,12 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
 2. **Follow it to every part.** Go down "The four parts" in MENU.md and, for each, answer: does this
    change reach it, and is anything there out of step? The usual places:
    - A screen calling Salesforce in a new or changed way: Apex in `salesforce/force-app/main/default/classes/`,
-     and `core/door/host.js`, which answers those calls on one computer and on Cloudflare. A test fails
+     and `core/door/host.ts`, which answers those calls on one computer and on Cloudflare. A test fails
      until the host answers every call the frame makes.
    - Words or facts true of one part alone (how Email goes, which ways to send it has, whose step puts the
      form online): never in a shared screen. Each part gives them as `c/kvellPart`, with the same keys, in its own
-     file (`salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js`, `windows/part.js`,
-     `cloudflare/part.js`, `core/preview/part.js`); a new key goes in all four. `scripts/partWords.test.js`
+     file (`salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js`, `windows/part.ts`,
+     `cloudflare/part.ts`, `core/preview/part.js`); a new key goes in all four. `scripts/partWords.test.js`
      fails if a screen names a part or a part's file lacks a key (SHOW-800, MSG-800).
    - A change to what is saved: `KvellDoor` (Apex), `core/door/memoryDoor.js` and the Rust keeper
      (`core/engine/door`) together. A change to one is a change to all three. Both answer every case in `core/door/cases/staticresources/KvellDoorCases.json`

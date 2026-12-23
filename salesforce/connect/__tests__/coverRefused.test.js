@@ -1,8 +1,8 @@
 // When the rules refuse a stretch that the connector's own checks let through, the connector refuses
 // it in words, as before, and lists nobody: the rules' mockRefusal is never read as "no active teachers".
 // The rules are made to refuse here, since the connector's checks catch every mockRefusal today. Every name is invented.
-import { KvellSession } from '../session.js';
-import { callTool } from '../tools.js';
+import { KvellSession } from '../session.ts';
+import { callTool } from '../tools.ts';
 import { fakeOrg, NOW } from './fakeOrg';
 
 let mockRefusal = null;

@@ -40,18 +40,22 @@ jobs:
         working-directory: cloudflare
       - run: node --no-warnings --test scripts/audit.test.mjs
       - run: npm run lint
-      # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen).
+      # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen), and the
+      # connecting code's, which is TypeScript (skills/change/type-connecting-code).
       - run: npm run -s types
       - run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2
       # The engine's benchmark (docs/engineering/benchmarks.md): its times in the log, and a failure when a
       # call grows many times slower than planning the same days, timed in the same run (T6).
       - run: npm run -s bench
+      # The Windows server's tests open its page and screens, which are the built ones (windows/dist); unbuilt, it says to build.
+      - run: npm run -s windows:build
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
       - run: node --no-warnings --test cloudflare/trial/trial.test.mjs
       - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
       - run: node --no-warnings --test skills/tools/browser.test.mjs
       - run: node --no-warnings --test skills/change/type-a-screen/same-code.test.mjs
+      - run: node --no-warnings --test skills/change/type-connecting-code/same-code.test.mjs
       # The erasure's seeded check (core/door/compare/eraseFuzz.mjs) on memoryDoor and the keeper in Rust as built, a few fixed seeds (KVELL_FUZZ_RUST=0 leaves Rust out).
       - run: node --no-warnings --test core/door/eraseFuzz.test.mjs
       - run: npm run -s build:all
@@ -138,7 +142,7 @@ jobs:
           (cd core/engine && cargo build -p kvell-door --example twin --locked)
           node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3
       # The same twin run with the keeper as Cloudflare runs it: the WebAssembly build through
-      # core/door/rustDoor.js, records and state read as only what changed since (CLOUD-7).
+      # core/door/rustDoor.ts, records and state read as only what changed since (CLOUD-7).
       - name: The keeper as Cloudflare runs it against memoryDoor (the twin run, --wasm)
         working-directory: .
         run: node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3 --wasm

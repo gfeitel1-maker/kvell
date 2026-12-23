@@ -11,6 +11,7 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 `docs/protocol/cloud.md`. Cloudflare's local tool runs the same Worker and Durable Object as
 Cloudflare would, on this computer only; no account is needed and nothing leaves the computer.
 
+0. **Node.** Building Kvell's code needs Node 22.13 or newer (`.nvmrc` has the version it is checked with, 22.23.5); an older one says so in a sentence.
 1. **Install the local tool, once.** `(cd cloudflare && npm install)` (wrangler, about 150 MB, in
    `cloudflare/node_modules`).
 2. **Name the person here.** Make `cloudflare/.dev.vars` with two lines,

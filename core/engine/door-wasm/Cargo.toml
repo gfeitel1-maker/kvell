@@ -1,7 +1,7 @@
 [package]
 name = "kvell-door-wasm"
 version = "0.1.0"
-description = "Kvell's record keeper (kvell-door) built as WebAssembly, for Cloudflare (the JavaScript side: core/door/rustDoor.js)"
+description = "Kvell's record keeper (kvell-door) built as WebAssembly, for Cloudflare (the JavaScript side: core/door/rustDoor.ts)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
