@@ -16,7 +16,7 @@ module.exports = [
     js.configs.recommended,
     { files: ['**/*.ts'], processor: typescript },
     {
-        files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
+        files: ['salesforce/force-app/**/*.js', 'salesforce/force-app/**/*.ts', 'core/screens/**/*.js', 'core/screens/**/*.ts'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',

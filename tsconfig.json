@@ -65,7 +65,7 @@
                 "./core/screens/lwc/kvellDateField/kvellDateField.js"
             ],
             "c/kvellMonth": [
-                "./core/screens/lwc/kvellMonth/kvellMonth.js"
+                "./core/screens/lwc/kvellMonth/kvellMonth.ts"
             ],
             "c/kvellMonthDays": [
                 "./core/screens/lwc/kvellMonthDays/kvellMonthDays.js"
@@ -299,6 +299,8 @@
         "core/types/*.d.ts",
         "core/door/*.ts",
         "cloudflare/**/*.ts",
+        "core/screens/lwc/**/*.ts",
+        "salesforce/force-app/main/default/lwc/**/*.ts",
         "core/screens/lwc/kvellRules/kvellRules.js",
         "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js",
         "core/screens/lwc/kvellErasePerson/kvellErasePerson.js",
@@ -348,7 +350,6 @@
         "core/screens/lwc/kvellFirstSetup/setupCards.js",
         "core/screens/lwc/kvellFilePanel/kvellFilePanel.js",
         "core/screens/lwc/kvellDateField/kvellDateField.js",
-        "core/screens/lwc/kvellMonth/kvellMonth.js",
         "core/screens/lwc/kvellMonthDays/kvellMonthDays.js",
         "core/screens/lwc/kvellChangeWords/kvellChangeWords.js",
         "core/screens/lwc/kvellAutosave/kvellAutosave.js",

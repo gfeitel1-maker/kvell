@@ -48,7 +48,7 @@ function buttons(html) {
 const codeOf = (dir) =>
     fs
         .readdirSync(path.join(lwc, dir))
-        .filter((f) => f.endsWith('.js'))
+        .filter((f) => /\.[jt]s$/.test(f))
         .map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8'))
         .join('\n');
 
@@ -188,7 +188,7 @@ test('SHOW-182 the same job, the same button and word: Try again, Cancel and Cha
     }
     // Labels a screen's code makes: the same words.
     for (const dir of fs.readdirSync(lwc)) {
-        for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.js'))) {
+        for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.[jt]s$/.test(f))) {
             const code = fs.readFileSync(path.join(lwc, dir, file), 'utf8');
             for (const m of code.matchAll(/['"`](Go to |Fix it (?:in|on) |Retry['"`]|Create \$\{|Back to Kvell)/g)) wrong.push(`${dir}/${file}: ${m[1]}`);
         }
@@ -206,7 +206,7 @@ test('SHOW-183 the same state in the same words: Fully staffed, "No … yet.", "
     let said = 0;
     const apex = path.join(__dirname, '..', 'salesforce', 'force-app', 'main', 'default', 'classes');
     const files = [
-        ...fs.readdirSync(lwc).flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f))),
+        ...fs.readdirSync(lwc).flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|ts|html)$/.test(f)).map((f) => path.join(lwc, dir, f))),
         ...fs.readdirSync(apex).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls')).map((f) => path.join(apex, f))
     ];
     for (const file of files) {

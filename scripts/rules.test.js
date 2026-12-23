@@ -66,12 +66,9 @@ describe('the rules have one doorway', () => {
     // own. The rules in JavaScript (coverageRules) are gone (the Rust plan, step 2c): nothing names them,
     // but the script that takes them from history to check the recording again by hand (not in CI).
     const FROM_HISTORY = ['core/engine/compare/againstJavaScript.mjs'];
-    const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check'];
-    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) return SKIP.includes(e.name) ? [] : walk(full);
-        return /\.[cm]?js$/.test(e.name) ? [full] : [];
-    });
+    // Every source file, `.js` and `.ts` (a screen written in TypeScript is held to the same rules).
+    const { sourcesUnder } = require('./lib/sourceFiles');
+    const walk = (dir) => sourcesUnder(dir);
     // Any way of naming the module in code: import or export from, import(), require(), jest.mock, in any quotes.
     const NAMES_RULES = /(['"`])(?:c\/coverageRules|[^'"`]*coverageRules\/coverageRules(?:\.js)?)\1/;
     const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -82,6 +79,22 @@ describe('the rules have one doorway', () => {
         expect(reaching).toEqual(FROM_HISTORY);
         // And it takes them from history only: `git show` at one commit, never from the working tree.
         expect(fs.readFileSync(path.join(root, FROM_HISTORY[0]), 'utf8')).toMatch(/execFileSync\('git', \['show', `\$\{FROM\}:core\/screens\/lwc\/coverageRules\/coverageRules\.js`\]/);
+    });
+
+    test('the check reads a screen written in TypeScript too (planted)', () => {
+        const os = require('os');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-rules-planted-'));
+        try {
+            fs.mkdirSync(path.join(dir, 'lwc/aThing'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'lwc/aThing/aThing.ts'), "import { planDay } from 'c/coverageRules';\nexport const a = planDay;\nconst x = coverOptions(1);\n");
+            fs.writeFileSync(path.join(dir, 'lwc/aThing/aThing.d.ts'), 'export {};\n');
+            const found = walk(dir);
+            expect(found.map((f) => path.relative(dir, f))).toEqual(['lwc/aThing/aThing.ts']);
+            expect(found.filter((f) => NAMES_RULES.test(code(f)))).toHaveLength(1);
+            expect(found.filter((f) => /\b(coverOptions)\s*\(/.test(code(f)))).toHaveLength(1);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     test('the check sees every way of naming the rules', () => {
@@ -121,7 +134,7 @@ describe('the rules have one doorway', () => {
         // comparison (core/engine/compare), never by a screen.
         const PIECES = /\b(coverOptions|coverRefusal|coverGroupOf|standInOptions|standInPieces|standInCovers|standInBlockIds|absentAllDay)\s*\(/;
         const COMPARE = path.join('core', 'engine', 'compare');
-        const isTest = (f) => f.includes(`${path.sep}__tests__${path.sep}`) || /\.test\.[cm]?js$/.test(f);
+        const isTest = (f) => f.includes(`${path.sep}__tests__${path.sep}`) || /\.test\.[cm]?[jt]s$/.test(f);
         const asking = walk(root).filter((f) => !isTest(f) && !f.includes(`${path.sep}scripts${path.sep}`) && !f.includes(COMPARE) && PIECES.test(code(f)));
         expect(asking.map((f) => path.relative(root, f))).toEqual([]);
     });

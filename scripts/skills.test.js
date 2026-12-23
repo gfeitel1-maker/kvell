@@ -109,7 +109,7 @@ test('every part but Salesforce is built by build:all, and the checks run it', (
     for (const b of built) expect(scripts[b]).toBeDefined();
     expect(read('.github', 'workflows', 'ci.yml')).toMatch(/^\s*- run: npm run -s build:all$/m);
     // Salesforce is checked by its files' tests here, and in its org by deploy-to-org's dry run.
-    expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens', 'core/door/cases']);
+    expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens', 'core/door/cases', 'run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs']);
 });
 
 // The checks that decide a merge run on GitHub (D168). This reads the pull request's own copy of the
@@ -138,7 +138,7 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     // Every script under scripts/ and skills/ (subfolders too) and ci.yml; this file only names the flag.
     const unsandboxed = ['scripts', 'skills']
         .flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.join(dir, f)))
-        .filter((f) => /\.m?js$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
+        .filter((f) => /\.(m?js|ts)$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
         .concat(path.join('.github', 'workflows', 'ci.yml'))
         .filter((f) => read(f).includes('--no-sandbox'));
     expect(unsandboxed).toEqual([]);
@@ -159,7 +159,7 @@ test('every link inside the skills, the sheets and the menu leads somewhere', ()
 test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
     const lost = [];
     const PATH = /(?<![\w./-])(?:kvell\/)?(?:(?:salesforce|windows|cloudflare)\/)?skills\/[\w./-]+/g;
-    for (const f of walk(root).filter((x) => /\.(md|js|mjs|cls|apex|html|css|page|xml|json|sh)$/.test(x) && x !== __filename)) {
+    for (const f of walk(root).filter((x) => /\.(md|js|mjs|ts|cls|apex|html|css|page|xml|json|sh)$/.test(x) && x !== __filename)) {
         for (const [at] of fs.readFileSync(f, 'utf8').matchAll(PATH)) {
             const to = at.replace(/^kvell\//, '').replace(/[./]+$/, '');
             // Anthropic's own skills repository, named as a source in visual-design.

@@ -1,0 +1,57 @@
+[
+ {
+  "file": "scripts/types.test.js",
+  "text": "/\\.m?js$/.test(e.name)",
+  "why": "finds the files that carry the `// @ts-check` marker, which only JavaScript has"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "config.include.filter((f) => /\\.m?js$/.test(f))",
+  "why": "the JavaScript entries of `include` are the marked files"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "/\\.(m|c)?js$/.test(f)",
+  "why": "lists the JavaScript left in the connecting code, to hold it to its list; the .ts is `typed` beside it"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "toMatch(/^\\*\\.js$/m)",
+  "why": "the .gitignore must not hide built JavaScript"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "/\\.js$/.test(m[1]) && fs.existsSync",
+  "why": "a `.js` import of a file that is `.ts` now is the fault being looked for"
+ },
+ {
+  "file": "scripts/types.test.js",
+  "text": "/fakeOrg\\.js$/.test(f)",
+  "why": "the connecting code's fake org is a JavaScript file by rule"
+ },
+ {
+  "file": "skills/change/type-connecting-code/same-code.mjs",
+  "text": "/\\.m?js$/.test(file) && !out.some",
+  "why": "the connecting code was JavaScript: a file removed with no TypeScript in its place is what it looks for"
+ },
+ {
+  "file": "skills/change/type-a-screen/same-code.mjs",
+  "text": "else if (!/\\.m?js$/.test(f)) verdict",
+  "why": "a file that is not source is reported as changed; `.ts` screens are decided beside it"
+ },
+ {
+  "file": "skills/change/type-a-screen/same-code.mjs",
+  "text": "/\\.m?js$/.test(f) && bytesAt('HEAD'",
+  "why": "the one place where a screen that became `.ts` is recognised from its `.js` on the base"
+ },
+ {
+  "file": "salesforce/connect/hooks.mjs",
+  "text": "url.endsWith('.js')",
+  "why": "the `.js` branch, beside the `.ts` branch above it"
+ },
+ {
+  "file": "skills/change/type-a-screen/same-code.test.mjs",
+  "text": "/\\.m?js$/.test(n)",
+  "why": "the test lists the files of a copy it builds itself, all `.js`"
+ }
+]

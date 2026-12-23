@@ -9,11 +9,13 @@ import path from 'node:path';
 import types from './eraseTypes.cjs';
 
 // Each component under core/screens/lwc becomes c/<name>, pointing straight at its file
-// (no links, so it works on Windows checkouts too). Style-only components point at their CSS.
+// (no links, so it works on Windows checkouts too). A component's file is its `.js`, or its `.ts` (T30,
+// types erased by the plugin below); style-only components point at their CSS.
 const LWC_DIR = path.resolve('core/screens/lwc');
 const modules = fs.readdirSync(LWC_DIR).map((name) => {
-    const js = path.join(LWC_DIR, name, `${name}.js`);
-    return { name: `c/${name}`, path: fs.existsSync(js) ? js : path.join(LWC_DIR, name, `${name}.css`) };
+    const code = ['js', 'ts'].map((ext) => path.join(LWC_DIR, name, `${name}.${ext}`)).filter((file) => fs.existsSync(file));
+    if (code.length > 1) throw new Error(`core/screens/lwc/${name} has both ${name}.js and ${name}.ts: a screen has one source.`);
+    return { name: `c/${name}`, path: code[0] ?? path.join(LWC_DIR, name, `${name}.css`) };
 });
 
 /** `@salesforce/apex/KvellController.loadCenter` as a call to `apex` (a file); `@salesforce/user/Id` as the admin here. */

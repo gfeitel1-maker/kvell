@@ -11,13 +11,23 @@
  * file and exits 0 only when every such file is the same code. A file that isn't JavaScript (markup,
  * styles, Apex, metadata), a file added, removed or renamed, and any change to sfdx-project.json or a
  * .forceignore count as changed; so does a file that won't parse.
+ *
+ *   node skills/change/type-a-screen/same-code.mjs --copy [base]
+ *
+ * For a branch with a screen written in TypeScript (T30): Salesforce is sent a copy of the deploy folders
+ * with each such screen's `.ts` written as its `.js` (salesforce/skills/deploy-to-org/deploy-copy.mjs). This
+ * makes that copy from the files on disk and compares it, file by file, with the deploy folders on `base`
+ * (default origin/main, at the merge-base): a file is the same bytes, or (JavaScript) the same code, and
+ * nothing may be added, missing or different. Exits 0 only then.
  */
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { posix } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import process from 'node:process';
 import { log } from 'node:console';
+import { Buffer } from 'node:buffer';
 import { parseSync } from '@babel/core';
 
 const DROPPED = new Set(['start', 'end', 'loc', 'range', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments']);
@@ -104,7 +114,82 @@ export function verdicts(base = 'origin/main') {
     return out;
 }
 
+/** `file` at `ref` as bytes (null if it isn't there). */
+function bytesAt(ref, file) {
+    try {
+        return execFileSync('git', ['show', `${ref}:${file}`], { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+        return null;
+    }
+}
+
+/** Every file in the folders Salesforce deploys at `ref`, plus the two files that say what is deployed. */
+function deployedFiles(ref) {
+    const folders = deployedFolders(ref);
+    if (!folders.length) return [];
+    const listed = git('ls-tree', '-r', '-z', '--name-only', ref, '--', ...folders.map((f) => f.replace(/\/$/, ''))).split('\0').filter(Boolean);
+    return [...listed, 'sfdx-project.json', '.forceignore'];
+}
+
+/** The copy Salesforce is sent (made now, from the files on disk) against the deploy folders at `base`, one verdict a file. */
+export function copyVerdicts(makeCopy, base = 'origin/main', notHere = null) {
+    const from = git('merge-base', base, 'HEAD').trim();
+    const root = git('rev-parse', '--show-toplevel').trim();
+    const dir = mkdtempSync(join(realpathSync(tmpdir()), 'kvell-copy-'));
+    try {
+        const out = join(dir, 'copy');
+        makeCopy(root, out);
+        const results = [];
+        const wanted = new Set(deployedFiles(from));
+        const ours = new Set(deployedFiles('HEAD').map((f) => (/\/lwc\/\w+\/\w+\.ts$/.test(f) ? f.replace(/\.ts$/, '.js') : f)));
+        // What the copy holds that git doesn't list at either commit (a file not committed, or git ignores): the copy is made
+        // from the files on disk, so such a file would be sent to Salesforce without being in any commit.
+        const inCopy = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => relative(out, join(e.parentPath, e.name)).split(sep).join('/'));
+        for (const f of inCopy) if (!wanted.has(f) && !ours.has(f)) results.push({ file: f, verdict: 'only in the copy: not committed (untracked, or ignored by git), so on no commit' });
+        for (const f of new Set([...wanted, ...ours])) {
+            let before = bytesAt(from, f);
+            // The repository's project file ends with the package folder that stops a deploy from the repository; the copy is sent the file without it.
+            if (f === 'sfdx-project.json' && before && notHere) before = Buffer.from(before.toString('utf8').replace(new RegExp(`,\\s*\\{\\s*"path":\\s*"${notHere}"\\s*\\}`), ''));
+            let after = null;
+            try {
+                after = readFileSync(join(out, f));
+            } catch {
+                /* not in the copy */
+            }
+            if (before === null) results.push({ file: f, verdict: 'added' });
+            else if (after === null) results.push({ file: f, verdict: 'missing from the copy' });
+            else if (before.equals(after)) results.push({ file: f, verdict: 'same bytes' });
+            else if (/(^|\/)__tests__\//.test(f) && /^\*\*\/__tests__\/\*\*$/m.test(readFileSync(join(out, '.forceignore'), 'utf8'))) results.push({ file: f, verdict: 'same code (a test: .forceignore leaves it out of every deploy)' });
+            else if (/\.m?js$/.test(f) && bytesAt('HEAD', f.replace(/\.js$/, '.ts'))) {
+                let same = false;
+                try {
+                    same = sameCode(before.toString('utf8'), after.toString('utf8'));
+                } catch {
+                    /* won't parse: differs */
+                }
+                results.push({ file: f, verdict: same ? 'same code (erased from its .ts)' : 'code changed' });
+            } else results.push({ file: f, verdict: 'changed' });
+        }
+        return results;
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+async function copyMain(base) {
+    // Loaded only here: the rest of this script stands alone (its tests run it on its own).
+    const { makeCopy, NOT_HERE } = await import('../../../salesforce/skills/deploy-to-org/deploy-copy.mjs');
+    const found = copyVerdicts(makeCopy, base, NOT_HERE);
+    const count = (v) => found.filter((x) => x.verdict === v).length;
+    for (const { file, verdict } of found) if (verdict !== 'same bytes') log(`${verdict}: ${file}`);
+    const wrong = found.filter((x) => x.verdict !== 'same bytes' && !x.verdict.startsWith('same code'));
+    log(`${count('same bytes')} files the same bytes, ${found.filter((x) => x.verdict.startsWith('same code')).length} the same code (a screen erased from its .ts, or a test .forceignore leaves out).`);
+    log(wrong.length ? `${wrong.length} file(s) in the copy differ from ${base}'s.` : 'The copy is the same as the deploy folders on the base.');
+    process.exitCode = wrong.length ? 1 : 0;
+}
+
 function main() {
+    if (process.argv[2] === '--copy') return copyMain(process.argv[3] || 'origin/main');
     const found = verdicts(process.argv[2] || 'origin/main');
     for (const { file, verdict } of found) log(`${verdict}: ${file}`);
     const changed = found.filter((v) => v.verdict !== 'same code').length;
