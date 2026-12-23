@@ -121,6 +121,8 @@ export default class KvellSalesforceApp extends LightningElement {
     history: History | null = null; // Setup's History records: { day, area, entries, more, me, loading, error }
     saving = 0; // changes under way; nothing is looked for meanwhile
     timer: number | null = null;
+    declare onFocus: (() => void) | undefined;
+    declare looking: boolean | undefined;
     here: Here = { id: recall() ?? undefined }; // the location shown: { id } (undefined until a load says)
     location: Id | undefined; // its id, for the frame
     locations: Place[] = []; // every location the admin can open: [{ id, name }], by name
@@ -290,7 +292,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /** The location shown from now on, loaded from scratch. */
-    open(id: Id, said: string = '', name: string = this.nameOf(id)) {
+    open(id: Id, said: string = '', name: string | undefined = this.nameOf(id)) { // by hand: a location's name is undefined when the list holds none by that id
         this.here = { id, name };
         this.location = id;
         this.visit = { key: this.visit.key + 1, moved: true };

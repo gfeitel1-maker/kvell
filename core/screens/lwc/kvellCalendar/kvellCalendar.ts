@@ -76,6 +76,7 @@ export default class KvellCalendar extends LightningElement {
     asked = '';
     focusDate: DateText | null = null; // the week's or the month's one Tab stop (roving), once the admin has moved it
     focusAfter = false;
+    declare stopRulesBack: (() => boolean) | undefined;
 
     @api
     get data() {
