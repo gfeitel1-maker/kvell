@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Reading and showing dates and times, one way for every screen, the connector and the file readers
  * (SETUP-77, SETUP-45, IMPORT-10). Dates are "YYYY-MM-DD" and times "HH:MM" (24-hour) inside Kvell;
@@ -8,12 +7,16 @@
  * Plain JavaScript with no Salesforce import, so the Windows version and the connector
  * (salesforce/connect/hooks.mjs) use it unchanged. Its formatters are built once, here, not per call.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {'notATime' | 'notOnFiveMinutes' | 'endNotAfterStart'} TimeRefusal why checkTimes refuses (R11)
- * @typedef {{ am: TimeText, pm: TimeText }} AmOrPm a time read both ways, for the admin to choose (IMPORT-10)
- * @typedef {'short' | 'shortYear' | 'monthDay' | 'monthYear' | 'weekday'} DateKind one of FORMATS
+ * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
-/** @import { DateText, TimeText } from 'kvell/types' */
+import type { DateText, TimeText } from 'kvell/types';
+
+/** why checkTimes refuses (R11) */
+export type TimeRefusal = 'notATime' | 'notOnFiveMinutes' | 'endNotAfterStart';
+/** a time read both ways, for the admin to choose (IMPORT-10) */
+export type AmOrPm = { am: TimeText, pm: TimeText };
+/** one of FORMATS */
+export type DateKind = 'short' | 'shortYear' | 'monthDay' | 'monthYear' | 'weekday';
 
 // ---------- the plain date and time helpers ----------
 
@@ -32,15 +35,10 @@
 const SLOT_MINUTES = 5;
 
 // Times already read: a screen reads the same few times many times. At most 1,441 entries.
-/** @type {Map<unknown, number>} */
-const MINUTES = new Map();
+const MINUTES: Map<unknown, number> = new Map();
 
-/**
- * "HH:MM" to minutes after midnight. Throws on anything else. "24:00" is allowed as an end.
- * @param {TimeText} time
- * @returns {number}
- */
-export function toMinutes(time) {
+/** "HH:MM" to minutes after midnight. Throws on anything else. "24:00" is allowed as an end. */
+export function toMinutes(time: TimeText): number {
     const known = MINUTES.get(time);
     if (known !== undefined) return known;
     const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
@@ -51,23 +49,15 @@ export function toMinutes(time) {
     return minutes;
 }
 
-/**
- * Minutes after midnight to "HH:MM".
- * @param {number} minutes
- * @returns {TimeText}
- */
-export function toTime(minutes) {
+/** Minutes after midnight to "HH:MM". */
+export function toTime(minutes: number): TimeText {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/**
- * ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date, with no time zone involved. Throws on anything else.
- * @param {DateText} date
- * @returns {number}
- */
-export function weekdayOf(date) {
+/** ISO weekday (1 = Monday ... 7 = Sunday) of a calendar date, with no time zone involved. Throws on anything else. */
+export function weekdayOf(date: DateText): number {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
     if (!match) throw new Error(`Not a date: ${date}`);
     const when = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
@@ -77,13 +67,8 @@ export function weekdayOf(date) {
     return day === 0 ? 7 : day;
 }
 
-/**
- * The date n days after (or before) a date, with no time zone involved.
- * @param {DateText} date
- * @param {number} n
- * @returns {DateText}
- */
-export function addDays(date, n) {
+/** The date n days after (or before) a date, with no time zone involved. */
+export function addDays(date: DateText, n: number): DateText {
     weekdayOf(date); // refuses anything that isn't a real date
     const when = new Date(`${date}T00:00:00Z`);
     when.setUTCDate(when.getUTCDate() + n);
@@ -93,35 +78,26 @@ export function addDays(date, n) {
 /**
  * Today's date at the center, from the moment it is now (nowMs, as Date.now() gives it) and the
  * center's time zone.
- * @param {string | null | undefined} timeZone
- * @param {number} nowMs
- * @returns {DateText}
  */
-export function todayIn(timeZone, nowMs) {
+export function todayIn(timeZone: string | null | undefined, nowMs: number): DateText {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
         .formatToParts(new Date(nowMs));
-    /**
-     * Asked for year, month and day, the parts have each (the cast).
-     * @type {(type: string) => string}
-     */
-    const part = (type) => /** @type {Intl.DateTimeFormatPart} */ (parts.find((p) => p.type === type)).value;
+    /** Asked for year, month and day, the parts have each (the cast). */
+    const part: (type: string) => string = (type) => (parts.find((p) => p.type === type) as Intl.DateTimeFormatPart).value;
     return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /**
  * R11: times are on 5-minute marks and an end is after its start. Returns null when fine, or the
  * reason it's refused: 'notATime', 'notOnFiveMinutes' or 'endNotAfterStart'.
- * @param {TimeText | null | undefined} start
- * @param {TimeText | null | undefined} end
- * @returns {TimeRefusal | null}
  */
-export function checkTimes(start, end) {
+export function checkTimes(start: TimeText | null | undefined, end: TimeText | null | undefined): TimeRefusal | null {
     let s;
     let e;
     try {
         // A blank time, or anything else that isn't one, throws, caught below as notATime (the casts, both lines).
-        s = toMinutes(/** @type {TimeText} */ (start));
-        e = toMinutes(/** @type {TimeText} */ (end));
+        s = toMinutes(start as TimeText);
+        e = toMinutes(end as TimeText);
     } catch {
         return 'notATime';
     }
@@ -132,24 +108,19 @@ export function checkTimes(start, end) {
 /**
  * R11 for the times a record keeps (a usual block's, an absence's, a request's): as checkTimes, and an
  * end within the day, as Salesforce's time fields keep it, so "24:00" typed as an end isn't a time (FILE-4).
- * @param {TimeText | null | undefined} start
- * @param {TimeText | null | undefined} end
- * @returns {TimeRefusal | null}
  */
-export function checkKeptTimes(start, end) {
+export function checkKeptTimes(start: TimeText | null | undefined, end: TimeText | null | undefined): TimeRefusal | null {
     return end === '24:00' ? 'notATime' : checkTimes(start, end);
 }
 
 /**
  * A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). Its argument is read as text,
  * so a list holding one date, such as ['2026-01-01'], passes too.
- * @param {unknown} value
- * @returns {boolean}
  */
-export function isDate(value) {
+export function isDate(value: unknown): boolean {
     try {
         // Anything else throws, and that is the answer; its pattern reads anything as text (the cast).
-        weekdayOf(/** @type {string} */ (value));
+        weekdayOf(value as string);
         return true;
     } catch {
         return false;
@@ -160,28 +131,22 @@ export function isDate(value) {
  * R36: a list of dates however it arrives: a list, or one text with the dates separated by commas,
  * semicolons, spaces or line breaks (the one splitter for every part: kvellRecords, the doors and
  * Apex's KvellDoor split the same way). An entry that isn't a date is kept, so the rules flag it.
- * @param {unknown} value
- * @returns {unknown[]}
  */
-export function splitDates(value) {
+export function splitDates(value: unknown): unknown[] {
     if (Array.isArray(value)) return value;
     return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
 }
 
-/** @type {(n: number) => string} */
-const pad = (n) => String(n).padStart(2, '0');
+const pad: (n: number) => string = (n) => String(n).padStart(2, '0');
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY_MS = 86400000;
 
 // ---------- reading a time ----------
 
-/** @type {(h: number, m: number) => TimeText} */
-const HHMM = (h, m) => `${pad(h)}:${pad(m)}`;
-/** @type {(minutes: number) => TimeText | null} */
-const ofMinutes = (minutes) => (minutes >= 1440 ? null : HHMM(Math.floor(minutes / 60), minutes % 60));
+const HHMM: (h: number, m: number) => TimeText = (h, m) => `${pad(h)}:${pad(m)}`;
+const ofMinutes: (minutes: number) => TimeText | null = (minutes) => (minutes >= 1440 ? null : HHMM(Math.floor(minutes / 60), minutes % 60));
 // Excel's 1900 date system: January 1, 2000 to December 31, 2099, so a small number is never a date.
-/** @type {(n: number) => boolean} */
-const isSerial = (n) => n >= 36526 && n < 73052;
+const isSerial: (n: number) => boolean = (n) => n >= 36526 && n < 73052;
 // A workbook saved with Excel's 1904 date system counts from January 1, 1904: 1462 days later than 1900's.
 const DAYS_1904 = 1462;
 
@@ -205,21 +170,10 @@ const DAYS_1904 = 1462;
  *
  * Only `unsure: 'ask'` can answer { am, pm }, so the checker is told so (the overloads): a guess is a
  * time, '' or null.
- * @param {unknown} value
- * @param {{ unsure?: 'guess' | 'ask', twelveHour?: boolean, date1904?: boolean }} [options]
- * @returns {TimeText | '' | null | AmOrPm}
- *
- * @overload
- * @param {unknown} value
- * @param {{ unsure?: 'guess', twelveHour?: boolean, date1904?: boolean }} [options]
- * @returns {TimeText | '' | null}
- *
- * @overload
- * @param {unknown} value
- * @param {{ unsure?: 'guess' | 'ask', twelveHour?: boolean, date1904?: boolean }} [options]
- * @returns {TimeText | '' | null | AmOrPm}
  */
-export function readTime(value, { unsure = 'guess', twelveHour = false, date1904 = false } = {}) {
+export function readTime(value: unknown, options?: { unsure?: 'guess', twelveHour?: boolean, date1904?: boolean }): TimeText | '' | null;
+export function readTime(value: unknown, options?: { unsure?: 'guess' | 'ask', twelveHour?: boolean, date1904?: boolean }): TimeText | '' | null | AmOrPm;
+export function readTime(value: unknown, { unsure = 'guess', twelveHour = false, date1904 = false }: { unsure?: 'guess' | 'ask', twelveHour?: boolean, date1904?: boolean } = {}): TimeText | '' | null | AmOrPm {
     if (typeof value === 'number') {
         if (Number.isInteger(value)) return value >= 0 && value <= 23 ? readTime(String(value), { unsure, twelveHour }) : null;
         if (value > 0 && value < 1) return ofMinutes(Math.round(value * 1440));
@@ -250,24 +204,15 @@ export function readTime(value, { unsure = 'guess', twelveHour = false, date1904
 
 // ---------- reading a date ----------
 
-/**
- * A real calendar date from 1900 to 2200 as "YYYY-MM-DD", or null.
- * @param {number} y
- * @param {number} m
- * @param {number} d
- * @returns {DateText | null}
- */
-function dateOf(y, m, d) {
+/** A real calendar date from 1900 to 2200 as "YYYY-MM-DD", or null. */
+function dateOf(y: number, m: number, d: number): DateText | null {
     const t = new Date(Date.UTC(y, m - 1, d));
     if (!(y >= 1900 && y <= 2200) || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
     return `${y}-${pad(m)}-${pad(d)}`;
 }
 
-/**
- * Today in this computer's own calendar, as "YYYY-MM-DD", for a date field given no center's today.
- * @returns {DateText}
- */
-export function localToday() {
+/** Today in this computer's own calendar, as "YYYY-MM-DD", for a date field given no center's today. */
+export function localToday(): DateText {
     const now = new Date();
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
@@ -287,11 +232,8 @@ export function localToday() {
  * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
  * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
  * text after it.
- * @param {unknown} value
- * @param {{ today?: string | null, yearStart?: number, textAfter?: boolean, date1904?: boolean }} [options]
- * @returns {DateText | '' | null}
  */
-export function readDate(value, { today, yearStart, textAfter = false, date1904 = false } = {}) {
+export function readDate(value: unknown, { today, yearStart, textAfter = false, date1904 = false }: { today?: string | null, yearStart?: number, textAfter?: boolean, date1904?: boolean } = {}): DateText | '' | null {
     if (typeof value === 'number') {
         const serial = date1904 ? value + DAYS_1904 : value;
         return isSerial(serial) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10) : null;
@@ -304,21 +246,19 @@ export function readDate(value, { today, yearStart, textAfter = false, date1904 
     let y;
     let m;
     let d;
-    /** @type {[number | undefined, number, number] | RegExpExecArray | null} */
-    let match = textAfter ? firstDate(s) : null;
+    let match: [number | undefined, number, number] | RegExpExecArray | null = textAfter ? firstDate(s) : null;
     if (match) {
         [y, m, d] = match;
     } else if ((match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t]\d.*)?$/.exec(s))) {
         // The pattern has three groups: year, month and day (the cast).
-        return dateOf(.../** @type {[number, number, number]} */ (match.slice(1, 4).map(Number)));
+        return dateOf(...(match.slice(1, 4).map(Number) as [number, number, number]));
     } else if ((match = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:\s+\d{1,2}:\d{2}.*)?$/.exec(s))) {
         [m, d] = [Number(match[1]), Number(match[2])];
         if (match[3]) y = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
     } else {
         // Words: an optional weekday, then "Dec 8" or "8 Dec", then an optional year.
         const words = s.replace(/,/g, ' ').split(/\s+/).filter((w) => !/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/.test(w));
-        /** @type {(w: string) => number} */
-        const month = (w) => MONTHS.indexOf(w.replace(/\.$/, '').slice(0, 3)) + 1;
+        const month: (w: string) => number = (w) => MONTHS.indexOf(w.replace(/\.$/, '').slice(0, 3)) + 1;
         if (words.length < 2 || words.length > 3) return null;
         if (month(words[0]) && /^\d{1,2}$/.test(words[1])) [m, d] = [month(words[0]), Number(words[1])];
         else if (/^\d{1,2}$/.test(words[0]) && month(words[1])) [m, d] = [month(words[1]), Number(words[0])];
@@ -343,20 +283,15 @@ export function readDate(value, { today, yearStart, textAfter = false, date1904 
     return null;
 }
 
-/**
- * With `textAfter`: the [year or undefined, month, day] a cell starts with, whatever follows it; null when it starts with none.
- * @param {string} s
- * @returns {[number | undefined, number, number] | null}
- */
-function firstDate(s) {
+/** With `textAfter`: the [year or undefined, month, day] a cell starts with, whatever follows it; null when it starts with none. */
+function firstDate(s: string): [number | undefined, number, number] | null {
     let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s);
     if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
     m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{4}|\d{2}))?(?!\d)/.exec(s);
     if (m) return [m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : undefined, Number(m[1]), Number(m[2])];
     // An optional weekday first ("Monday, September 7 2026"), then "Sep 7" or "7 Sep", an optional year, then anything.
     const words = s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/, '');
-    /** @type {(w: string) => number} */
-    const month = (w) => MONTHS.indexOf(w.slice(0, 3)) + 1;
+    const month: (w: string) => number = (w) => MONTHS.indexOf(w.slice(0, 3)) + 1;
     m = /^([a-z]+)\.?\s+(\d{1,2})(?!\d),?(?:\s+(\d{4})(?!\d))?/.exec(words);
     if (m && month(m[1])) return [m[3] ? Number(m[3]) : undefined, month(m[1]), Number(m[2])];
     m = /^(\d{1,2})\s+([a-z]+)\.?,?(?:\s+(\d{4})(?!\d))?/.exec(words);
@@ -369,10 +304,8 @@ function firstDate(s) {
 /**
  * A time as every Kvell screen writes it: "07:30" (or 450, minutes after midnight) as "7:30 AM",
  * "13:05" as "1:05 PM", "00:00" and "24:00" as "12:00 AM". '' for anything that isn't a time.
- * @param {unknown} time
- * @returns {string}
  */
-export function clock(time) {
+export function clock(time: unknown): string {
     const text = typeof time === 'number' ? (Number.isInteger(time) && time >= 0 && time <= 1440 ? toTime(time) : '') : String(time ?? '');
     const m = /^(\d{1,2}):(\d{2})/.exec(text);
     if (!m) return '';
@@ -385,16 +318,12 @@ export function clock(time) {
  * A stretch of time written short, as Coverage's Week lists a room's times (D251): "8–9 AM", "8:30–9 AM",
  * "11 AM–1 PM" (the AM or PM said once when both ends share it, a whole hour without ":00"). '' when
  * either end isn't a time.
- * @param {unknown} start
- * @param {unknown} end
- * @returns {string}
  */
-export function clockSpan(start, end) {
+export function clockSpan(start: unknown, end: unknown): string {
     const a = clock(start);
     const b = clock(end);
     if (!a || !b) return '';
-    /** @type {(said: string) => [string, string]} */
-    const parts = (said) => {
+    const parts: (said: string) => [string, string] = (said) => {
         const [time, suffix] = said.split(' ');
         return [time.replace(/:00$/, ''), suffix];
     };
@@ -405,10 +334,8 @@ export function clockSpan(start, end) {
 
 // ---------- showing a date ----------
 
-/** @type {(options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat} */
-const format = (options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options });
-/** @type {Record<DateKind, Intl.DateTimeFormat>} */
-const FORMATS = {
+const format: (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat = (options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options });
+const FORMATS: Record<DateKind, Intl.DateTimeFormat> = {
     short: format({ weekday: 'short', month: 'short', day: 'numeric' }),
     shortYear: format({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
     monthDay: format({ month: 'short', day: 'numeric' }),
@@ -416,100 +343,60 @@ const FORMATS = {
     weekday: format({ weekday: 'long' })
 };
 
-/**
- * A date written with one of FORMATS; a value that isn't a date comes back as it was ('' for none).
- * @param {unknown} date
- * @param {DateKind} kind
- * @returns {string}
- */
-function said(date, kind) {
+/** A date written with one of FORMATS; a value that isn't a date comes back as it was ('' for none). */
+function said(date: unknown, kind: DateKind): string {
     return isDate(date) ? FORMATS[kind].format(new Date(`${date}T00:00:00Z`)) : String(date ?? '');
 }
 
-/**
- * The year is said when `today` is given and the date is in another year (U11).
- * @type {(date: unknown, today: unknown) => boolean}
- */
-const otherYear = (date, today) => typeof today === 'string' && today.length >= 4 && String(date).slice(0, 4) !== today.slice(0, 4);
+/** The year is said when `today` is given and the date is in another year (U11). */
+const otherYear: (date: unknown, today: unknown) => boolean = (date, today) => typeof today === 'string' && today.length >= 4 && String(date).slice(0, 4) !== today.slice(0, 4);
 
-/**
- * "Tue, Dec 8", as Kvell writes a day everywhere; "Fri, Jun 11, 2027" when `today` is given and it isn't this year.
- * @param {unknown} date
- * @param {DateText | null} [today]
- * @returns {string}
- */
-export function shortDate(date, today) {
+/** "Tue, Dec 8", as Kvell writes a day everywhere; "Fri, Jun 11, 2027" when `today` is given and it isn't this year. */
+export function shortDate(date: unknown, today?: DateText | null): string {
     return said(date, otherYear(date, today) ? 'shortYear' : 'short');
 }
 
-/**
- * "Tue, Dec 8, 2026": a short date always with its year.
- * @param {unknown} date
- * @returns {string}
- */
-export function shortDateYear(date) {
+/** "Tue, Dec 8, 2026": a short date always with its year. */
+export function shortDateYear(date: unknown): string {
     return said(date, 'shortYear');
 }
 
 /**
  * As a sentence or heading names a day. D161: dates are written short, "Mar 1" style, so this is
  * shortDate: "Tue, Dec 8"; with ", 2027" when `today` is given and it isn't this year.
- * @param {unknown} date
- * @param {DateText | null} [today]
- * @returns {string}
  */
-export function longDate(date, today) {
+export function longDate(date: unknown, today?: DateText | null): string {
     return shortDate(date, today);
 }
 
-/**
- * A day always with its year (printed plans, a calendar's days, the connector), short (D161): "Tue, Dec 8, 2026".
- * @param {unknown} date
- * @returns {string}
- */
-export function fullDate(date) {
+/** A day always with its year (printed plans, a calendar's days, the connector), short (D161): "Tue, Dec 8, 2026". */
+export function fullDate(date: unknown): string {
     return said(date, 'shortYear');
 }
 
-/**
- * "Dec 8": the month and day alone.
- * @param {unknown} date
- * @returns {string}
- */
-export function monthDay(date) {
+/** "Dec 8": the month and day alone. */
+export function monthDay(date: unknown): string {
     return said(date, 'monthDay');
 }
 
-/**
- * "December 2026": a month and its year.
- * @param {unknown} date
- * @returns {string}
- */
-export function monthYear(date) {
+/** "December 2026": a month and its year. */
+export function monthYear(date: unknown): string {
     return said(date, 'monthYear');
 }
 
-/**
- * "Tuesday".
- * @param {unknown} date
- * @returns {string}
- */
-export function weekdayName(date) {
+/** "Tuesday". */
+export function weekdayName(date: unknown): string {
     return said(date, 'weekday');
 }
 
 /**
  * A week's dates as both week views and the app's bar name them: "Dec 7 to 13, 2026"; across
  * months "Nov 30 to Dec 6, 2026"; across years both years (ROOMS-8, TEACH-13).
- * @param {DateText} first
- * @param {DateText} last
- * @returns {string}
  */
-export function weekLabel(first, last) {
+export function weekLabel(first: DateText, last: DateText): string {
     const [y1, m1] = first.split('-');
     const [y2, m2] = last.split('-');
-    /** @type {(date: DateText) => string} */
-    const day = (date) => said(date, 'monthDay');
+    const day: (date: DateText) => string = (date) => said(date, 'monthDay');
     if (y1 !== y2) return `${day(first)}, ${y1} to ${day(last)}, ${y2}`;
     if (m1 !== m2) return `${day(first)} to ${day(last)}, ${y2}`;
     return `${day(first)} to ${Number(last.slice(8))}, ${y2}`;
@@ -521,22 +408,15 @@ export function weekLabel(first, last) {
  * What checkTimes refused (R11), in the one set of words every screen and the connector use; null
  * when nothing was. `one`: a single time is being checked (a center's or room's opening, a special
  * day's closing), so the words are about one time, not a start and an end.
- * @param {string | null | undefined} refused
- * @param {{ one?: boolean }} [options]
- * @returns {string | null}
  */
-export function timeWords(refused, { one = false } = {}) {
+export function timeWords(refused: string | null | undefined, { one = false }: { one?: boolean } = {}): string | null {
     if (refused === 'notOnFiveMinutes') return one ? 'Use a time on a 5-minute mark, such as 7:30 or 7:35.' : 'Use times on 5-minute marks, such as 7:30 or 7:35.';
     if (refused === 'notATime') return one ? 'Write a time such as 7:30 AM or 2:15 PM.' : 'Write the times such as 7:30 AM or 2:15 PM.';
     if (refused === 'endNotAfterStart') return 'The end time must be after the start time.';
     return null;
 }
 
-/**
- * One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. Callers handle a blank one themselves: here it would get the "Write a time" words.
- * @param {TimeText | null | undefined} time
- * @returns {string | null}
- */
-export function oneTimeWords(time) {
+/** One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. Callers handle a blank one themselves: here it would get the "Write a time" words. */
+export function oneTimeWords(time: TimeText | null | undefined): string | null {
     return timeWords(checkTimes(time, '24:00'), { one: true });
 }
