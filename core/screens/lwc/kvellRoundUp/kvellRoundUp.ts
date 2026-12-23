@@ -591,7 +591,7 @@ function calendarOf(data: Records, today: DateText, dayOf: (date: DateText) => H
     const words = data.words;
     // R23: a repeat is each of its days' special day.
     const specials = {
-        get: (date) => {
+        get: (date: DateText): SpecialDay[] | undefined => {
             const on = specialDaysOn(data.center?.specialDays, date);
             return on.length ? on : undefined;
         }
