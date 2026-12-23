@@ -67,7 +67,6 @@ export function compareNames(a: string | null | undefined, b: string | null | un
 /** R14: what a cover question the rules refuse throws; `kind` is the refusal (coverRefusal's answer). */
 export class CoverRefused extends Error {
     declare kind: string | null;
-    declare kind: string | null;
     constructor(kind: string | null, message: string = `Refused: ${kind}`) {
         super(message);
         this.name = 'CoverRefused';
@@ -97,7 +96,7 @@ export async function startEngine(source: BufferSource | WebAssembly.Module): Pr
     const page = pageSide();
     // instantiate answers an Instance for a module, { instance } for bytes; the line below tells them apart.
     // The BufferSource cast only picks one of instantiate's overloads: it is false when a Module is passed.
-    const started = (await WebAssembly.instantiate((source as BufferSource), page.imports) as WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource);
+    const started = await WebAssembly.instantiate(source as BufferSource, page.imports) as WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource;
     return page.engine(started instanceof WebAssembly.Instance ? started : started.instance);
 }
 
@@ -125,8 +124,8 @@ function pageSide(): { imports: WebAssembly.Imports, engine(instance: WebAssembl
         },
         engine(instance) {
             // The rules' build exports these (core/engine/wasm/src/lib.rs).
-            memory = ((instance.exports as unknown) as RulesExports).memory;
-            return engineOver(((instance.exports as unknown) as RulesExports), read);
+            memory = (instance.exports as unknown as RulesExports).memory;
+            return engineOver(instance.exports as unknown as RulesExports, read);
         }
     };
 }
@@ -204,7 +203,7 @@ function engineOver(x: RulesExports, read: Read): Engine {
                 const { name, kind, message } = JSON.parse(text);
                 if (name === 'CoverRefused') throw new CoverRefused(kind, message);
                 // The rules' refusal kind rides on the error.
-                const error = ((name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message)) as Error & { kind?: unknown });
+                const error = (name === 'TypeError' ? new TypeError(`${question}: ${message}`) : new Error(message)) as Error & { kind?: unknown };
                 error.name = name;
                 if (kind !== null) error.kind = kind;
                 throw error;

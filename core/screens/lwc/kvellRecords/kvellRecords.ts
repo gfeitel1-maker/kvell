@@ -94,11 +94,11 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             // D199, SETUP-500: hours for payroll on Time off (off unless ticked), its pay period (weekly when
             // blank) and the first day of one, and whether breaks are added to the worked totals.
             payrollHours: Boolean(center.Hours_For_Payroll__c),
-            payPeriod: ((own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly') as PayPeriod),
+            payPeriod: (own(PAY_PERIODS, center.Pay_Period__c) ?? 'weekly') as PayPeriod,
             payPeriodFrom: center.Pay_Period_From__c ?? null,
             breaksInTotals: Boolean(center.Breaks_In_Totals__c),
             // DATA-63 (D235, D280): the center's last ID number, kept by the door apart from the locations, read for a Kvell file only (readPart 'idLast'); none until Kvell makes one.
-            lastIdNumber: ((raw['idLast'] as unknown) as { Last__c?: number }[] | undefined)?.[0]?.Last__c ?? null,
+            lastIdNumber: (raw['idLast'] as unknown as { Last__c?: number }[] | undefined)?.[0]?.Last__c ?? null,
             // R45, DATA-50 (D197): how many weeks the usual schedules repeat over (1, every week, when blank),
             // and the weeks numbered on the calendar.
             cycleWeeks: center.Cycle_Weeks__c ?? 1,
@@ -562,7 +562,7 @@ export function toRecordFields(kind: string, record: { id?: unknown, [field: str
         const [name, write] = target;
         fields[name] = value === null || !write ? value : write(value);
     }
-    return { apiName: (own(API_NAMES, kind) as string), fields };
+    return { apiName: own(API_NAMES, kind) as string, fields };
 }
 
 /** The Salesforce object a kind is saved in. */
@@ -583,11 +583,11 @@ const LINK_KINDS: Record<string, [string, string]> = { room: ['ageGroupIds', 'ro
 export function toDoorSteps(change: Change | null | undefined, data: Records | null | undefined): Record<string, unknown>[] {
     if (change?.type === 'addCover') {
         // An addCover change always carries its cover (kvellCoverSession, kvellTeacherWeek).
-        const { teacherId, roomId, programId, date, start, end } = (change.cover as Fields);
+        const { teacherId, roomId, programId, date, start, end } = change.cover as Fields;
         // ACT-67: a cover for a special program names it instead of a room.
         const cover = programId ? { op: 'cover', ref: 'cover', teacherId, programId, date, start, end } : { op: 'cover', ref: 'cover', teacherId, roomId, date, start, end };
         // ACT-83 (D195, R43): a break or planning time the admin chose to skip for the cover goes with it, in one change.
-        const dayChanges = (change.dayChanges as Change[] | undefined);
+        const dayChanges = change.dayChanges as Change[] | undefined;
         return dayChanges?.length ? [cover, ...toDoorSteps({ type: 'saveRecords', changes: dayChanges }, data)] : [cover];
     }
     if (change?.type === 'standIn') {
@@ -595,7 +595,7 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
         // piece of that teacher's day, each naming them, in one change, so it is saved and undone as one.
         // ACT-78: each carries the absent teacher's blocks the day was worked out from, so the door sees one removed since.
         // A standIn change always carries its stand-in (kvellStandIn).
-        const { teacherId, standsInFor, date, pieces, blockIds } = (change.standIn as Fields);
+        const { teacherId, standsInFor, date, pieces, blockIds } = change.standIn as Fields;
         // A stand-in's pieces are its stretches, as kvellStandIn sends them.
         return ((pieces ?? []) as { programId?: Id, roomId?: Id, start: string, end: string }[]).map((p, i) => ({
             op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor,
@@ -617,7 +617,7 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
             return;
         }
         // Typed as before: for a kind with no links `{ [linkKey]: wanted }` takes out a field named "undefined", which no record has (the cast).
-        const [linkKey, linkKind] = ((own(LINK_KINDS, part.kind) ?? []) as [string, string]);
+        const [linkKey, linkKind] = (own(LINK_KINDS, part.kind) ?? []) as [string, string];
         const { [linkKey]: wanted, ...rest } = part.record ?? {};
         const { apiName, fields } = toRecordFields(part.kind, rest);
         const { Id: id, ...values } = fields;
@@ -644,7 +644,7 @@ export function undoneAsChange(touched: Touched[] | null | undefined, after: Rec
         if (t.o === 'Kvell_Special_Day__c') {
             const day = (after?.center?.specialDays ?? []).find((d) => d.id === t.id);
             // A held special day goes back as the fields a saveRecord carries.
-            changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: ((day ?? { id: t.id }) as Fields) });
+            changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: (day ?? { id: t.id }) as Fields });
             continue;
         }
         const back = own(BACK, t.o);

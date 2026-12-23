@@ -207,7 +207,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** The card's own elements (its shadow root). */
     get root() {
         // The template is this component's shadow root (the cast).
-        return (this.template as ShadowRoot);
+        return this.template as ShadowRoot;
     }
     _saved: Answer | undefined;
 
@@ -231,7 +231,7 @@ export default class KvellTeacherCard extends LightningElement {
     take(s: Session) {
         // The session's editor is the teacher's, on a teacher's draft (draftOf), and its block slot's the
         // block form's, on a block's form (formOfBlock, startBlock): put there only by update (the casts).
-        this.state = { ...this.state, session: s, teacher: (s.editing as TeacherEditor | null), block: (slot(s, 'block').editing as BlockEditor | null), status: s.status };
+        this.state = { ...this.state, session: s, teacher: s.editing as TeacherEditor | null, block: slot(s, 'block').editing as BlockEditor | null, status: s.status };
         this.view = cardView(this.state);
         this.tell();
     }
@@ -315,7 +315,7 @@ export default class KvellTeacherCard extends LightningElement {
         const draft = form?.ed.draft;
         if (form?.making && draft && !draft.id && !draft.mode && !isWaiting(form)) {
             // A block form is open only on a screen drawn, which has today (hasData) (the cast).
-            const mine = currentBlocks(this.state.data, this.state.chosenId, (this.state.today as DateText));
+            const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today as DateText);
             const landed = madeFrom(form, mine, madeOf(draft));
             if (landed) {
                 letGo(blockKey(this.state.chosenId, draft));
@@ -350,7 +350,7 @@ export default class KvellTeacherCard extends LightningElement {
         this.update({ session: heard.session });
         // Every save the teacher's and block form's editors send carries what finishTeacher or finishBlock
         // give it (the cast).
-        const { settled } = (heard as { settled: SaveAnswered | null });
+        const { settled } = heard as { settled: SaveAnswered | null };
         if (!settled) this.answerAction(value);
         else if (heard.away) this.answerClosed(settled, heard.change);
         else if (heard.slot === 'block') this.answerBlockSave(settled);
@@ -387,7 +387,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** TEACH-669 (HIST-25): "Erase this person" pressed with the name typed: sent as a change of its own, with its token. */
     sendErase(event: CustomEvent<{ change: object }>) {
         event.stopPropagation();
-        const change = (event.detail.change as { token?: unknown, teacherId?: Id });
+        const change = event.detail.change as { token?: unknown, teacherId?: Id };
         if (change.teacherId) this.erasing = { token: change.token, teacherId: change.teacherId };
         this.send(event.detail.change);
     }
@@ -428,7 +428,7 @@ export default class KvellTeacherCard extends LightningElement {
      */
     rekeyLater(settled: SaveAnswered) {
         // What is kept under an editor's key is its draft, kept (keptOf) (the cast).
-        const later = (kept(settled.key) as Kept | null | undefined);
+        const later = kept(settled.key) as Kept | null | undefined;
         if (!later) return;
         if (settled.kind === 'teacher') {
             const made = madeBy(this.teachers(), settled.known, (t) => nameOf(t) === settled.draft.name.trim());
@@ -440,15 +440,15 @@ export default class KvellTeacherCard extends LightningElement {
         }
         // A block's save names its teacher and where it lands (finishBlock); answered on a screen drawn,
         // which has today (the casts).
-        const mine = currentBlocks(this.state.data, settled.teacherId, (this.state.today as DateText));
-        const landed = madeBy(mine, settled.known, (b) => sameBlock(b, (settled.lands as Fields)));
+        const mine = currentBlocks(this.state.data, settled.teacherId, this.state.today as DateText);
+        const landed = madeBy(mine, settled.known, (b) => sameBlock(b, settled.lands as Fields));
         if (!landed) return;
         letGo(settled.key);
         // What was kept is a block form's draft (the cast).
         const form = { ...(later.draft as BlockForm), id: landed.id };
         // Its teacher, named by finishBlock (the casts).
-        keep(blockKey((settled.teacherId as Id), form), { draft: form, baseline: formOfBlock(landed, form.key) });
-        this.take(moved(this.state.session, settled.key, blockKey((settled.teacherId as Id), form)));
+        keep(blockKey(settled.teacherId as Id, form), { draft: form, baseline: formOfBlock(landed, form.key) });
+        this.take(moved(this.state.session, settled.key, blockKey(settled.teacherId as Id, form)));
     }
 
     /** An editor going while its save waits hands that save to the screen, which still answers it. */
@@ -480,7 +480,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** The answer to a teacher's autosave, heard: a new one that arrived becomes the teacher being changed. */
     answerTeacher(settled: SaveAnswered) {
         // Heard for the teacher's editor, so it is open (the cast).
-        const st = (this.state.teacher as TeacherEditor);
+        const st = this.state.teacher as TeacherEditor;
         if (!settled.isNew) {
             if (settled.again) this.finishTeacher();
             return;
@@ -510,7 +510,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** The answer to a block form's autosave, heard: the form stays open, now on the block the change landed on. */
     answerBlockSave(settled: SaveAnswered) {
         // Heard for the block form's editor, so it is open (the cast).
-        const st = (this.state.block as BlockEditor);
+        const st = this.state.block as BlockEditor;
         const form = st.ed.draft;
         if (!settled.ok) {
             if (form.id && !this.blockById(form.id)) this.closeBlock('That block was changed elsewhere, so nothing was saved.');
@@ -518,8 +518,8 @@ export default class KvellTeacherCard extends LightningElement {
         }
         // A block's save says where it lands (finishBlock); its form is open on a screen drawn, which has
         // today (the casts).
-        const mine = currentBlocks(this.state.data, this.state.chosenId, (this.state.today as DateText));
-        const landed = mine.find((b) => b.id === form.id && sameBlock(b, (settled.lands as Fields))) ?? madeBy(mine, settled.known, (b) => sameBlock(b, (settled.lands as Fields)));
+        const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today as DateText);
+        const landed = mine.find((b) => b.id === form.id && sameBlock(b, settled.lands as Fields)) ?? madeBy(mine, settled.known, (b) => sameBlock(b, settled.lands as Fields));
         if (!landed) {
             // Saved, but not found where it was sent: the form closes, and the row it landed on says Saved.
             this.closeBlock(st.status, this.landedFocus(settled.lands), { justSaved: settled.lands });
@@ -534,23 +534,23 @@ export default class KvellTeacherCard extends LightningElement {
     /** The answer to an action (Move…, Copy…, a drop, Remove, Copy the first day): said in words; a Move or Copy form closes on yes. */
     answerAction(value: Answer) {
         // Every action is sent by sendAction with an Action (the cast).
-        const { saves, settled } = (settle(this.actions, value) as { saves: Saves, settled: (Settled & Action) | null });
+        const { saves, settled } = settle(this.actions, value) as { saves: Saves, settled: (Settled & Action) | null };
         if (!settled) return;
         this.actions = saves;
         // Done, the frame's saved line says what was done (SHOW-134, SHOW-790); refused, Salesforce's words (the cast).
-        const words = settled.ok ? SAVED : failedWords((settled.failed as string), value.error);
+        const words = settled.ok ? SAVED : failedWords(settled.failed as string, value.error);
         if (settled.key) {
             // That form was closed or replaced meanwhile: a refusal is still said, naming whose block (TEACH-44).
             if (this.state.block?.ed.draft.key !== settled.key) {
                 // A Move… or Copy… (with a key) is sent with what it says if refused after its form closed (the cast).
-                if (!settled.ok) this.update({ status: failedWords((settled.closedFailed as string), value.error) });
+                if (!settled.ok) this.update({ status: failedWords(settled.closedFailed as string, value.error) });
                 return;
             }
             if (settled.ok) this.closeBlock(words, this.landedFocus(settled.lands), { justSaved: settled.lands });
             // Refused once its block is gone from the records: the form, no longer drawn, closes, as a block
             // form's does (answerBlockSave), so nothing lingers to be said again (TEACH-44).
             // A Move… or Copy… form (with a key) is opened on a block (the cast).
-            else if (!this.blockById(((this.state.block as BlockEditor).ed.draft.id as Id))) this.closeBlock(words);
+            else if (!this.blockById((this.state.block as BlockEditor).ed.draft.id as Id)) this.closeBlock(words);
             else this.update({ status: words });
             return;
         }
@@ -599,8 +599,6 @@ export default class KvellTeacherCard extends LightningElement {
         if ((value || '') === this.state.from) return;
         this.update({ from: value || '', today: workingDay(value, this.state.realToday) });
     }
-
-    declare connected: boolean | undefined;
 
     declare connected: boolean | undefined;
 
@@ -655,13 +653,13 @@ export default class KvellTeacherCard extends LightningElement {
         let s = session ?? this.state.session;
         // An editor given here is the teacher's, on a teacher's draft (draftOf), or null, never left out
         // when named (the casts).
-        if ('teacher' in changes) s = { ...s, key: teacher ? teacherKey((teacher as TeacherEditor).ed.draft.id) : '', editing: (teacher as Editor | null) };
+        if ('teacher' in changes) s = { ...s, key: teacher ? teacherKey((teacher as TeacherEditor).ed.draft.id) : '', editing: teacher as Editor | null };
         if ('block' in changes) {
             // chosenId, when named, is an id or null; an editor given here is a block form's, on its form
             // (formOfBlock, startBlock), or null, never left out when named (the casts).
-            const chosenId = (('chosenId' in changes ? changes.chosenId : this.state.chosenId) as Id | null);
+            const chosenId = ('chosenId' in changes ? changes.chosenId : this.state.chosenId) as Id | null;
             const key = block && !(block as BlockEditor).ed.draft.mode ? blockKey(chosenId, (block as BlockEditor).ed.draft) : '';
-            s = inSlot(s, 'block', (v) => ({ ...v, key, editing: (block as Editor | null) }));
+            s = inSlot(s, 'block', (v) => ({ ...v, key, editing: block as Editor | null }));
         }
         // A block's "Remove it?" is asked again; anything done meanwhile resets it.
         this.state = { ...this.state, removing: NOT_ASKING, ...rest };
@@ -691,7 +689,7 @@ export default class KvellTeacherCard extends LightningElement {
             // focusNext names a field, a button or a heading in the card, or is the page's own place (focusBack),
             // each focusable (the casts).
             const next = this.focusNext;
-            const target = ((typeof next === 'function' ? next() : this.root.querySelector(next)) as HTMLElement | null | undefined);
+            const target = (typeof next === 'function' ? next() : this.root.querySelector(next)) as HTMLElement | null | undefined;
             this.focusNext = null;
             if (target) target.focus();
         }
@@ -835,7 +833,7 @@ export default class KvellTeacherCard extends LightningElement {
         }
         this.finishBlock();
         // finishBlock keeps the form open (the cast).
-        const next = (this.state.block as BlockEditor);
+        const next = this.state.block as BlockEditor;
         const making = isWaiting(next);
         this.handAway(next);
         if (!notSaved(next)) {
@@ -882,7 +880,7 @@ export default class KvellTeacherCard extends LightningElement {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
         // Its fields are shown only with the teacher's editor open (the cast).
-        this.update({ teacher: typed((this.state.teacher as TeacherEditor), field, value) });
+        this.update({ teacher: typed(this.state.teacher as TeacherEditor, field, value) });
     }
 
     /**
@@ -923,7 +921,7 @@ export default class KvellTeacherCard extends LightningElement {
         const isNew = !draft.id;
         const out = finish(st, {
             // The teacher's editor holds a draft in draftOf's shape (the cast).
-            check: (d) => this.checkTeacher((d as TeacherValues), st.ed.baseline),
+            check: (d) => this.checkTeacher(d as TeacherValues, st.ed.baseline),
             change: (record) => this.teacherChange(record),
             about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id) },
             prefix: 'teacher',
@@ -992,7 +990,7 @@ export default class KvellTeacherCard extends LightningElement {
         const { today, realToday } = this.state;
         if (!record.id || !record.inactiveFrom || today === realToday) return { type: 'saveRecord', kind: 'teacher', record };
         // The editor is open only on a screen drawn, which has today (the cast).
-        const plan = planNotReturning(this.state.data, (realToday as DateText), record.inactiveFrom, [record.id]);
+        const plan = planNotReturning(this.state.data, realToday as DateText, record.inactiveFrom, [record.id]);
         // Every change carries its kind (the cast).
         const ends = plan.ok ? plan.change.changes.filter((c) => (c as { kind?: string }).kind !== 'teacher') : [];
         if (!ends.length) return { type: 'saveRecord', kind: 'teacher', record };
@@ -1024,7 +1022,7 @@ export default class KvellTeacherCard extends LightningElement {
         // Back on their row in the list (their place on the page), or on the card's heading when the search hides the row.
         const back = this.backTo(draft.id, false);
         this.focusNext = () => back() ?? this.root.querySelector('[data-editor-title]');
-        this.update({ teacher: cancel((this.state.teacher as TeacherEditor)), status: '' });
+        this.update({ teacher: cancel(this.state.teacher as TeacherEditor), status: '' });
     }
 
     /**
@@ -1087,7 +1085,7 @@ export default class KvellTeacherCard extends LightningElement {
         const held = key && (kept(key) as Kept | null | undefined);
         if (key) letGo(key);
         // A block's key is never empty, so held is what was kept or nothing (the cast).
-        const back = key && this.takeBack(key, values, (held as Kept | null | undefined));
+        const back = key && this.takeBack(key, values, held as Kept | null | undefined);
         if (back) {
             this.focusNext = focus;
             this.update({ block: back, copying: false, justSaved: null, status: SAVING });
@@ -1097,8 +1095,8 @@ export default class KvellTeacherCard extends LightningElement {
         // what was typed after it sent as a change to it, never a second one (SHOW-134).
         // A block form opens only on a screen drawn, which has today; what is kept under a block's key is
         // its form's draft (the casts).
-        const mine = currentBlocks(this.state.data, this.state.chosenId, (this.state.today as DateText));
-        const landed = !values.id && held && madeFrom(held, mine, madeOf((held.draft as BlockForm)));
+        const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today as DateText);
+        const landed = !values.id && held && madeFrom(held, mine, madeOf(held.draft as BlockForm));
         if (landed) {
             const form = { ...held.draft, key: values.key, id: landed.id };
             this.focusNext = focus;
@@ -1127,7 +1125,7 @@ export default class KvellTeacherCard extends LightningElement {
      */
     changeBlock(event: { currentTarget: { dataset: { id: Id } } }) {
         // A row is drawn only for a block in the records (the cast).
-        const b = (this.blockById(event.currentTarget.dataset.id) as UsualBlock);
+        const b = this.blockById(event.currentTarget.dataset.id) as UsualBlock;
         if (this.state.block?.ed.draft.id === b.id) {
             this.closeBlockForm();
             return;
@@ -1144,7 +1142,7 @@ export default class KvellTeacherCard extends LightningElement {
     startMove(event: { currentTarget: { dataset: { id: Id, action: string } } }) {
         const { id, action } = event.currentTarget.dataset;
         // A row is drawn only for a block in the records (the cast).
-        const b = (this.blockById(id) as UsualBlock);
+        const b = this.blockById(id) as UsualBlock;
         const status = this.finishAndKeepBlock();
         const values: BlockForm = { ...formOfBlock(b, ++formKeys), mode: action === 'copy-block' ? 'copy' : 'move' };
         this.openBlock(values, '[data-form] [data-field="weekday"]', status || this.state.status);
@@ -1168,7 +1166,7 @@ export default class KvellTeacherCard extends LightningElement {
         const { field } = event.target.dataset;
         const groups = [['start', 'end', 'times'], ['kind', 'roomId'], ['repeats', 'dates', 'weeks']];
         // The block form's fields are shown only with it open (the cast).
-        this.update({ block: typed((this.state.block as BlockEditor), field, event.target.value, groups) });
+        this.update({ block: typed(this.state.block as BlockEditor, field, event.target.value, groups) });
     }
 
     /**
@@ -1183,7 +1181,7 @@ export default class KvellTeacherCard extends LightningElement {
         event.target.value = '';
         // Add a date is shown only with the block form open (the casts).
         const dates = [...new Set([...datesOf({ dates: (this.state.block as BlockEditor).ed.draft.dates }), date])].sort().join(',');
-        this.update({ block: typed((this.state.block as BlockEditor), 'dates', dates, [['repeats', 'dates']]) });
+        this.update({ block: typed(this.state.block as BlockEditor, 'dates', dates, [['repeats', 'dates']]) });
         this.finishBlock();
     }
 
@@ -1196,7 +1194,7 @@ export default class KvellTeacherCard extends LightningElement {
         // A chosen date's Remove is shown only with the block form open (the casts).
         const dates = datesOf({ dates: (this.state.block as BlockEditor).ed.draft.dates }).filter((d) => d !== gone).join(',');
         this.focusNext = '[data-form] [data-field="addDate"]';
-        this.update({ block: typed((this.state.block as BlockEditor), 'dates', dates, [['repeats', 'dates']]) });
+        this.update({ block: typed(this.state.block as BlockEditor, 'dates', dates, [['repeats', 'dates']]) });
         this.finishBlock();
     }
 
@@ -1215,7 +1213,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (event.target.checked) ticked.add(week);
         else ticked.delete(week);
         const weeks = ticked.size === 0 ? 'none' : all.every((w) => ticked.has(w)) ? '' : [...ticked].sort((a, b) => Number(a) - Number(b)).join(',');
-        this.update({ block: typed((this.state.block as BlockEditor), 'weeks', weeks, [['repeats', 'dates', 'weeks']]) });
+        this.update({ block: typed(this.state.block as BlockEditor, 'weeks', weeks, [['repeats', 'dates', 'weeks']]) });
         this.finishBlock();
     }
 
@@ -1268,7 +1266,7 @@ export default class KvellTeacherCard extends LightningElement {
         // Asked only with the schedule shown (the cast).
         const week = (this.view.schedule as { weeks: { shown: number } }).weeks.shown;
         // Asked only on a screen drawn, which has today, with a teacher chosen (the casts).
-        const plan = planChange(this.state.data, (this.state.today as DateText), { action: 'copyWeek', teacherId: (this.state.chosenId as Id), week }, (this.state.realToday as DateText));
+        const plan = planChange(this.state.data, this.state.today as DateText, { action: 'copyWeek', teacherId: this.state.chosenId as Id, week }, this.state.realToday as DateText);
         if (!plan.ok || !plan.change) {
             this.update({ copyingWeek: false, status: plan.ok ? 'Every week is already the same.' : plan.why });
             return;
@@ -1293,9 +1291,9 @@ export default class KvellTeacherCard extends LightningElement {
         if (!st || st.ed.draft.mode) return st;
         const form = st.ed.draft;
         // A block form is open only with a teacher chosen (the cast).
-        const teacherId = (this.state.chosenId as Id);
+        const teacherId = this.state.chosenId as Id;
         // A block form is open only on a screen drawn, which has today (the cast).
-        const today = (this.state.today as DateText);
+        const today = this.state.today as DateText;
         // Planned against the records as they are when the change goes: this screen's while it is
         // shown, else the latest the frame holds (a change sent after the screen has gone, SHOW-134).
         const records = () => (this.connected === false ? latestRecords() ?? this.state.data : this.state.data);
@@ -1308,13 +1306,13 @@ export default class KvellTeacherCard extends LightningElement {
             const mine = currentBlocks(data, teacherId, today);
             if (mine.some((b) => b.id === draft.id)) return draft;
             // Checked just above (the cast).
-            const landed = mine.find((b) => sameBlock(b, (lands as Fields)));
+            const landed = mine.find((b) => sameBlock(b, lands as Fields));
             return landed ? { ...draft, id: landed.id } : draft;
         };
         const planOf: (draft: BlockForm) => Plan = (draft) => {
             const data = records();
             // Today's too, with the screen drawn (the cast).
-            return planChange(data, today, { action: 'save', teacherId, block: target(draft, data) }, (this.state.realToday as DateText));
+            return planChange(data, today, { action: 'save', teacherId, block: target(draft, data) }, this.state.realToday as DateText);
         };
         const plan = planOf(form);
         // A refused plan lands nowhere (the cast).
@@ -1330,7 +1328,7 @@ export default class KvellTeacherCard extends LightningElement {
             // Planned from the draft given, so a change finished later and sent after the editor closed is planned again.
             check: (draft) => {
                 // The block form's editor holds a form's draft (the cast).
-                const p = sameValues(draft, form) ? plan : planOf((draft as BlockForm));
+                const p = sameValues(draft, form) ? plan : planOf(draft as BlockForm);
                 return p.ok && p.change ? { errors: {}, record: p } : { errors: p.ok ? {} : p.errors, record: null };
             },
             // The record given is the plan check gave; a refused plan lands nowhere; the records are held on a
@@ -1359,7 +1357,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** Cancel: a Move… or Copy… form closes sending nothing; a block form is put back as saved, a new one dropped. */
     cancelBlock() {
         // Cancel is shown only with the block form open (the cast).
-        const st = (this.state.block as BlockEditor);
+        const st = this.state.block as BlockEditor;
         const form = st.ed.draft;
         if (!form.mode) letGo(blockKey(this.state.chosenId, form));
         if (form.mode || !form.id) {
@@ -1415,7 +1413,7 @@ export default class KvellTeacherCard extends LightningElement {
         }
         const to = { weekday: form.weekday, start: form.start, end: form.end };
         // Move… and Copy… are open only on a screen drawn, which has today (the casts).
-        const plan = planChange(this.state.data, (this.state.today as DateText), { action: form.mode, blockId: form.id, to }, (this.state.realToday as DateText));
+        const plan = planChange(this.state.data, this.state.today as DateText, { action: form.mode, blockId: form.id, to }, this.state.realToday as DateText);
         if (!plan.ok) {
             this.focusNext = '[data-form] [aria-invalid="true"], [data-form] [data-invalid="true"]';
             // Its form is open (the cast).
@@ -1434,7 +1432,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** Move… or Copy…'s own button. */
     saveMoveForm() {
         // Move… or Copy…'s button is on its form, opened on a block (startMove) (the cast).
-        this.saveMove(((this.state.block as BlockEditor).ed.draft as BlockForm & { mode: 'move' | 'copy', id: Id }));
+        this.saveMove((this.state.block as BlockEditor).ed.draft as BlockForm & { mode: 'move' | 'copy', id: Id });
     }
 
     /**
@@ -1451,7 +1449,7 @@ export default class KvellTeacherCard extends LightningElement {
         return (isWaiting(form) && (!blockId || (form as BlockEditor).ed.draft.id === blockId))
             // A save handed here carries its kind, teacher and draft (finishTeacher, finishBlock); an action its
             // block (sendAction) (the casts).
-            || waiting(this.away, (about as (a: About) => boolean))
+            || waiting(this.away, about as (a: About) => boolean)
             || waiting(this.actions, (a) => !blockId || (a as Action | undefined)?.blockId === blockId);
     }
 
@@ -1472,7 +1470,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (event.button !== 0 || event.pointerType === 'touch' || event.target.closest('button')) return;
         const id = event.currentTarget.dataset.block;
         // A row is drawn only for a block in the records, on a screen drawn, which has today (the casts).
-        if (!canMove((this.blockById(id) as UsualBlock), (this.state.today as DateText))) return;
+        if (!canMove(this.blockById(id) as UsualBlock, this.state.today as DateText)) return;
         this.rowDrag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
         event.currentTarget.setPointerCapture?.(event.pointerId);
     }
@@ -1484,7 +1482,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
         drag.dragging = true;
         // A drag starts only on a block in the records, and a reload without it ends the drag (set data) (the cast).
-        const b = (this.blockById(drag.id) as UsualBlock);
+        const b = this.blockById(drag.id) as UsualBlock;
         const copy = event.ctrlKey || event.metaKey;
         // The template is this component's shadow root; each day's section carries its number (the casts).
         const over = [...(this.root.querySelectorAll('.day[data-day]') as NodeListOf<HTMLElement & { dataset: { day?: string } }>)].find((section) => {
@@ -1511,7 +1509,7 @@ export default class KvellTeacherCard extends LightningElement {
         const { drop } = this.state;
         if (!drop) return;
         // A drop is shown only for a block in the records: a reload without it ends the drag (set data) (the cast).
-        const b = (this.blockById(drop.id) as UsualBlock);
+        const b = this.blockById(drop.id) as UsualBlock;
         const plan = this.dropPlan(b, drop.day, drop.copy);
         if (!plan.ok) {
             this.update({ drop: null, status: `${plan.why} Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
@@ -1537,7 +1535,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** Block `b` dropped on another day, keeping its times: by the usual-schedule rules (TEACH-41, TEACH-42). */
     dropPlan(b: UsualBlock, day: number, copy: boolean): Plan {
         // Dragged only on a screen drawn, which has today (the casts).
-        return planChange(this.state.data, (this.state.today as DateText), { action: copy ? 'copy' : 'move', blockId: b.id, to: { weekday: day, start: b.start, end: b.end } }, (this.state.realToday as DateText));
+        return planChange(this.state.data, this.state.today as DateText, { action: copy ? 'copy' : 'move', blockId: b.id, to: { weekday: day, start: b.start, end: b.end } }, this.state.realToday as DateText);
     }
 
     /** Pointer lost (cancelled, or its capture lost), or Escape while dragging: nothing is moved. */
@@ -1571,7 +1569,7 @@ export default class KvellTeacherCard extends LightningElement {
     /** A Move or Copy refused after its form closed: "Ana Example's block on Tuesday (Toddlers) wasn't moved". */
     closedFailed(form: BlockForm & { id: Id }): string {
         // Asked once its Move… or Copy… is planned, which needs the block in the records (the cast).
-        const b = (this.blockById(form.id) as UsualBlock);
+        const b = this.blockById(form.id) as UsualBlock;
         const teacher = this.teachers().find((t) => t.id === this.state.chosenId);
         const day = weekdayNumber(b.weekday);
         const on = isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday";
@@ -1595,7 +1593,7 @@ export default class KvellTeacherCard extends LightningElement {
      */
     removeBlock(event: { currentTarget: { dataset: { id: Id } } }) {
         // A row is drawn only for a block in the records (the cast).
-        const b = (this.blockById(event.currentTarget.dataset.id) as UsualBlock);
+        const b = this.blockById(event.currentTarget.dataset.id) as UsualBlock;
         const open = this.state.block;
         const own = open?.ed.draft.id === b.id;
         // Its own form is open (the casts).
@@ -1608,7 +1606,7 @@ export default class KvellTeacherCard extends LightningElement {
         }
         // Asked only on a screen drawn, which has today; a removal is never refused and always sends (planRemove)
         // (the casts).
-        const plan = (planChange(this.state.data, (this.state.today as DateText), { action: 'remove', blockId: b.id }, (this.state.realToday as DateText)) as { change: object, said: string });
+        const plan = planChange(this.state.data, this.state.today as DateText, { action: 'remove', blockId: b.id }, this.state.realToday as DateText) as { change: object, said: string };
         this.sendAction(plan.change, { blockId: b.id, failed: "The block wasn't removed" });
         // The Remove button goes with the block: land on its day's add button instead.
         this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
@@ -1648,13 +1646,13 @@ export default class KvellTeacherCard extends LightningElement {
             return;
         }
         // Asked only on a screen drawn, which has today, with a teacher chosen (the casts).
-        const plan = planChange(this.state.data, (this.state.today as DateText), { action: 'copyFirstDay', teacherId: (this.state.chosenId as Id) }, (this.state.realToday as DateText));
+        const plan = planChange(this.state.data, this.state.today as DateText, { action: 'copyFirstDay', teacherId: this.state.chosenId as Id }, this.state.realToday as DateText);
         if (!plan.ok) {
             this.update({ copying: false, status: plan.why });
             return;
         }
         // A copy planned always sends (planCopyFirstDay) (the cast).
-        this.sendAction((plan.change as object), { failed: "The copy wasn't made" });
+        this.sendAction(plan.change as object, { failed: "The copy wasn't made" });
         this.update({ copying: false, status: plan.said });
     }
 
@@ -1677,7 +1675,7 @@ export default class KvellTeacherCard extends LightningElement {
  */
 function adopting(draft: Readonly<Record<string, unknown>>, made: Teacher, today: DateText | undefined): TeacherValues {
     const typed = String(draft['employeeNumber'] ?? '');
-    return ({ ...draft, id: made.id, employeeNumber: typed.trim() ? typed : draftOf(made, today).employeeNumber } as TeacherValues);
+    return { ...draft, id: made.id, employeeNumber: typed.trim() ? typed : draftOf(made, today).employeeNumber } as TeacherValues;
 }
 
 /** A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59). */
@@ -1704,7 +1702,7 @@ function blockName(form: BlockForm, day: unknown): string {
 
 export function roleLabel(role: string | null | undefined, words: CenterWords): string {
     // includes is asked of anything; a role it finds is one of the words (the casts).
-    if (ROLES.includes((role as string))) return Word((role as string), words);
+    if (ROLES.includes(role as string)) return Word(role as string, words);
     return role ? String(role) : 'No role';
 }
 
@@ -1780,8 +1778,8 @@ function glanceView(data: Records, teacherId: Id, today: DateText, realToday: Da
         const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
         if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
         // whereWords reads only the stretch's place and room (the cast).
-        const labels = shown.map((s) => whereWords((s as import('c/kvellWhere').Where), words, {
-            name: (id) => nameOf(roomsById.get((id as Id)))
+        const labels = shown.map((s) => whereWords(s as import('c/kvellWhere').Where, words, {
+            name: (id) => nameOf(roomsById.get(id as Id))
         }).label);
         const places = labels.filter((l, i) => l !== labels[i - 1]).join(', ');
         // The times are those they are there, a break or planning time included: out all day, only the word.
@@ -1825,7 +1823,7 @@ function activeHint(state: State): string {
 function foldsView(state: State) {
     const st = state.teacher;
     if (!st) return null;
-    const errors = ((st.errors ?? {}) as { email?: string, mobile?: string, name?: string, role?: string, employeeNumber?: string });
+    const errors = (st.errors ?? {}) as { email?: string, mobile?: string, name?: string, role?: string, employeeNumber?: string };
     const one: (chosen: boolean, held: boolean) => { open: boolean, held: boolean, hidden: boolean, expanded: string } = (chosen, held) => ({ open: chosen || held, held, hidden: !(chosen || held), expanded: String(chosen || held) });
     return {
         week: one(state.folds.week, false),
@@ -1878,7 +1876,7 @@ function editorView(state: State, words: CenterWords, center: Center | undefined
 function channelView(draft: TeacherValues, center: Center | undefined, words: CenterWords) {
     const set = (center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
     // includes finds only a channel the center has set up, so then it has a default (the casts).
-    const fallback = set.includes((center?.defaultChannel as string)) ? ((center as Center).defaultChannel as string) : 'copy';
+    const fallback = set.includes(center?.defaultChannel as string) ? ((center as Center).defaultChannel as string) : 'copy';
     const chosen = draft.preferredChannel ?? '';
     // Every channel is named by the shared piece (channelName, MSG-800). A teacher's own may be a value
     // outside the list where the records keep any value, kept to it only by Kvell's own paths: it shows as
@@ -1901,7 +1899,7 @@ function channelView(draft: TeacherValues, center: Center | undefined, words: Ce
 
 function scheduleView(state: State, words: CenterWords, rooms: Room[], roomsById: Map<Id, Room>) {
     // Shown only with a teacher open, chosen on a screen drawn, which has today (the cast).
-    const { data, today, chosenId, copying, drop, justSaved } = (state as State & { today: DateText, chosenId: Id });
+    const { data, today, chosenId, copying, drop, justSaved } = state as State & { today: DateText, chosenId: Id };
     const block = state.block?.ed.draft ?? null;
     const errors = state.block?.errors ?? {};
     // Block forms whose changes are kept, not saved yet (D108): marked on their row, or their day's Add.
@@ -1995,16 +1993,16 @@ function scheduleView(state: State, words: CenterWords, rooms: Room[], roomsById
         const items = withForm(dated, false);
         // A day's drop note style, add label and unsaved mark are read only with a drop note or an Add, which
         // these never have (the casts, here and below).
-        extra.push(({ key: 'day-dates', day: '', className: 'day day_dates', dropNote: '', name: 'On chosen dates', note: '', blocks: dated, items, hasItems: true, empty: '', canAdd: false } as typeof sections[number]));
+        extra.push({ key: 'day-dates', day: '', className: 'day day_dates', dropNote: '', name: 'On chosen dates', note: '', blocks: dated, items, hasItems: true, empty: '', canAdd: false } as typeof sections[number]);
     }
     const odd = mine.filter((b) => !onDates(b) && !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
     if (odd.length) {
         const items = withForm(odd, false);
-        extra.push(({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks need a day.', blocks: odd, items, hasItems: true, empty: '', canAdd: false } as typeof sections[number]));
+        extra.push({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks need a day.', blocks: odd, items, hasItems: true, empty: '', canAdd: false } as typeof sections[number]);
     }
     // Copy the first day to the others: offered with why it can't be done yet, if it can't.
     // Its plan always names the first day and the others, whether refused or not (planCopyFirstDay) (the casts).
-    const { source, targets, ok, why } = (planChange(data, today, { action: 'copyFirstDay', teacherId: chosenId }, (state.realToday as DateText)) as { source: number, targets: number[], ok: boolean, why?: string });
+    const { source, targets, ok, why } = planChange(data, today, { action: 'copyFirstDay', teacherId: chosenId }, state.realToday as DateText) as { source: number, targets: number[], ok: boolean, why?: string };
     const refused = ok ? '' : why;
     return {
         // D224: "Schedule", one word, as Week, Contact and Role are.
@@ -2012,7 +2010,7 @@ function scheduleView(state: State, words: CenterWords, rooms: Room[], roomsById
         same,
         sections: [...(same ? [] : sections), ...extra],
         // With a block's draft its form is open (the cast).
-        form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open, today), ...heldView((state.block as BlockEditor)) } : null,
+        form: block ? { ...blockForm(block, errors, words, rooms, roomsById, data, open, today), ...heldView(state.block as BlockEditor) } : null,
         // TEACH-68, TEACH-69: the week switch and "Copy week 2 to the other weeks", only with a cycle longer than a week.
         weeks: {
             any: week !== null,

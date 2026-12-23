@@ -64,7 +64,7 @@ export function allMarked(data: Records | null | undefined): boolean {
 
 /** A teacher who needs a usual week: anyone but a substitute or an admin, who are called in (TEACH-52, TEACH-61). */
 export function needsWeek(t: Teacher): boolean {
-    return !['substitute', 'admin'].includes((t.role as string));
+    return !['substitute', 'admin'].includes(t.role as string);
 }
 
 /** Each teacher's room blocks from today on that repeat every week. */
@@ -187,7 +187,7 @@ export function roomsPreview(data: Records | null | undefined, today: DateText |
             );
             const gaps: Gap[] = (planned?.staffing ?? [])
                 .filter((x) => typeof x.need === 'number' && x.have < x.need)
-                .map((x) => ({ start: x.start, end: x.end, have: x.have, need: (x.need as number) }));
+                .map((x) => ({ start: x.start, end: x.end, have: x.have, need: x.need as number }));
             const people = blocks
                 .sort((x, y) => x.b.start.localeCompare(y.b.start) || (x.t.name ?? '').localeCompare(y.t.name ?? ''))
                 .map(({ t, b }) => ({ id: `${t.id}|${b.id}`, name: t.name?.trim() || '(no name)', times: `${clock(b.start)} to ${clock(b.end)}` }));

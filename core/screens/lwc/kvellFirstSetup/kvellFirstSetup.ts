@@ -415,9 +415,9 @@ export default class KvellFirstSetup extends LightningElement {
         const closeTime = timeOf(d.closeTime);
         if (!name) errors.name = `Give the ${word('center', this.words)} a name.`;
         if (!openTime) errors.openTime = 'Write when it opens.';
-        else if (oneTimeWords(openTime)) errors.openTime = (oneTimeWords(openTime) as string);
+        else if (oneTimeWords(openTime)) errors.openTime = oneTimeWords(openTime) as string;
         if (!closeTime) errors.closeTime = 'Write when it closes.';
-        else if (oneTimeWords(closeTime)) errors.closeTime = (oneTimeWords(closeTime) as string);
+        else if (oneTimeWords(closeTime)) errors.closeTime = oneTimeWords(closeTime) as string;
         else if (openTime && checkTimes(openTime, closeTime)) errors.closeTime = 'Closing must be after opening.';
         if (!d.openWeekdays.length) errors.openWeekdays = `Choose at least one day the ${word('center', this.words)} is open.`;
         if (!d.timeZone) errors.timeZone = `Choose the ${word('center', this.words)}'s time zone.`;
@@ -685,7 +685,7 @@ export default class KvellFirstSetup extends LightningElement {
                 name: t.name ?? '',
                 needs: missing.includes(t),
                 className: `kv-row kv-row_still place-row${missing.includes(t) ? ' place-row_missing' : ''}`,
-                room: roomIds.map((id) => names.get((id as Id)) ?? '').join(', '),
+                room: roomIds.map((id) => names.get(id as Id) ?? '').join(', '),
                 facts: [days.map((x) => DAY_NAMES[x]?.slice(0, 3)).join(', '), times.length === 1 ? times[0] : 'times vary'].filter(Boolean).join(' · '),
                 roomChoices: [{ value: '', label: `Choose ${aWord('room', this.words)}`, selected: !draft.roomId }, ...rooms.map((r) => ({ value: r.id, label: r.name ?? '', selected: r.id === draft.roomId }))],
                 days: [1, 2, 3, 4, 5, 6, 7]
@@ -744,7 +744,7 @@ export default class KvellFirstSetup extends LightningElement {
         if (!draft.roomId) error = `Choose ${aWord('room', this.words)}.`;
         else if (!draft.days.length) error = 'Choose at least one day.';
         else if (!start || !end) error = 'Write the start and end times.';
-        else if (checkKeptTimes(start, end)) error = (timeWords(checkKeptTimes(start, end)) as string);
+        else if (checkKeptTimes(start, end)) error = timeWords(checkKeptTimes(start, end)) as string;
         this.placeErrors = { ...this.placeErrors, [id]: error };
         if (error) return;
         const name = this.activeTeachers.find((t) => t.id === id)?.name ?? '';
@@ -861,7 +861,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     finish() {
         if (this.coverageDisabled) return;
-        const id = (this.center.id as Id);
+        const id = this.center.id as Id;
         this.send({ type: 'saveRecord', kind: 'center', record: { id, setupDone: [...SETUP_ITEMS] } }, {
             what: 'Setting up',
             label: 'Kvell is set up.',
@@ -893,9 +893,9 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     renderedCallback() {
-        const root = (this.template as ShadowRoot);
+        const root = this.template as ShadowRoot;
         if (this.toRead) {
-            const importer = (root.querySelector('c-kvell-import') as ImportElement | null);
+            const importer = root.querySelector('c-kvell-import') as ImportElement | null;
             if (importer) {
                 const files = this.toRead;
                 this.toRead = null;
@@ -908,7 +908,7 @@ export default class KvellFirstSetup extends LightningElement {
             (root.querySelector('[data-action="choose"]') as HTMLElement | null)?.focus();
         }
         if (!this.focusAfter) return;
-        const target = (root.querySelector(this.focusAfter) as HTMLElement | null);
+        const target = root.querySelector(this.focusAfter) as HTMLElement | null;
         this.focusAfter = null;
         target?.focus();
     }
