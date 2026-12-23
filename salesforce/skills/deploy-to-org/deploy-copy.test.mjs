@@ -237,6 +237,24 @@ test('an option that points into the repository sends nothing', () => {
     assert.match(r.stderr, /points into the repository.*Nothing was sent/);
 });
 
+test('after a successful --async deploy it says, on stderr, to follow it with its own report (and not after one without --async or one that failed)', () => {
+    scratch((dir) => {
+        put(dir, 'bin/sf', '#!/bin/sh\ncase "$*" in *FAIL*) exit 1;; esac\necho started\n');
+        chmodSync(join(dir, 'bin/sf'), 0o755);
+        const bin = join(dir, 'bin');
+        const md = join(dir, 'md');
+        put(dir, 'md/package.xml', '<Package/>');
+        const run = (...more) => tool(['deploy', '--this-node-anyway', '--target-org', 'kvell', '--metadata-dir', md, ...more], { bin });
+        const asyncRun = run('--async');
+        assert.equal(asyncRun.status, 0, asyncRun.stderr);
+        assert.match(asyncRun.stderr, /deploy-copy\.mjs report --job-id <id> --target-org kvell \(the same for resume, cancel and quick\)/);
+        assert.doesNotMatch(asyncRun.stdout, /deploy-copy/);
+        assert.doesNotMatch(run().stderr, /To follow this deploy/);
+        assert.doesNotMatch(run('--async', 'FAIL').stderr, /To follow this deploy/);
+        assert.doesNotMatch(tool(['report', '--this-node-anyway', '--job-id', '0Af', '--target-org', 'kvell', '--async'], { bin }).stderr, /To follow this deploy/);
+    });
+});
+
 // ---------- report, resume, cancel, quick: in a small project outside the repository ----------
 
 test('report, resume, cancel and quick run in a small temporary project, never in the repository, which is gone afterwards', () => {

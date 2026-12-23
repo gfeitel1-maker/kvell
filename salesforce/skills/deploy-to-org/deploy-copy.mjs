@@ -322,6 +322,12 @@ async function main(args) {
         });
         // A deploy that ends in an error (a dropped connection, "fetch failed") with no job result may still have reached Salesforce.
         if (command === 'deploy' && status !== 0 && sfStarted) console.error(`The deploy ended with status ${status}. If it printed no result or job id, it may have been sent: look at the org's deploy list (Setup, Deployment Status) before running it again.`);
+        // `sf`'s own closing lines tell people to run `sf project deploy resume/report/cancel`, which this repository refuses: say what works.
+        if (command === 'deploy' && status === 0 && options.includes('--async')) {
+            const at = options.findIndex((o) => o === '--target-org' || o === '-o');
+            const org = (at >= 0 && options[at + 1]) || '<org>';
+            console.error(`To follow this deploy, run deploy-copy.mjs report --job-id <id> --target-org ${org} (the same for resume, cancel and quick), not \`sf project deploy report\`.`);
+        }
         process.exitCode = status;
     } else {
         fail('Usage: deploy-copy.mjs deploy|report|resume|cancel|quick <sf project deploy options, with --target-org kvell>, or deploy-copy.mjs make <new folder>');
