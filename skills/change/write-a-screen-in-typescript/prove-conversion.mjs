@@ -352,10 +352,14 @@ export function check(oldText, newText) {
         const b = newBy.get(key) ?? [];
         const sig = (x) => `${x.extra}|${x.type}`;
         const rest = [...b];
+        const byHand = (y) => /\/\/ by hand: \S/.test(lineOf(y.pos));
         for (const x of a) {
             const i = rest.findIndex((y) => sig(y) === sig(x));
             if (i >= 0) rest.splice(i, 1);
-            else fails.push(`TYPE old: ${shownType(x)}${b.length ? `  now: ${b.map(shownType).join(' / ')}` : '  now: nothing at this place'}`);
+            else if (b.length === 1 && a.length === 1 && byHand(b[0])) {
+                notes.push(`by hand: ${shownType(x)} is written ${shownType(b[0])} (line ${newText.slice(0, b[0].pos).split('\n').length}: read it)`);
+                rest.length = 0;
+            } else fails.push(`TYPE old: ${shownType(x)}${b.length ? `  now: ${b.map(shownType).join(' / ')}` : '  now: nothing at this place'}`);
         }
         for (const y of rest) {
             if (a.length && fails.some((f) => f.startsWith('TYPE old') && f.includes(shownType(y)))) continue;

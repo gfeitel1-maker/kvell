@@ -132,6 +132,13 @@ test('a person\'s own annotation, marked "// by hand: why" on its line, is told 
     assert.ok(prove(OLD, GOOD.replace('const LIMIT = 5;', 'const LIMIT: number = 5;')).length > 0);
 });
 
+test('a person\'s changed type on a thing the old typed, marked "// by hand: why", is told and not failed; unmarked it fails', () => {
+    const wider = GOOD.replace('@api name: string | undefined;', '@api name: string | undefined | null; // by hand: the checker read it so');
+    assert.deepEqual(check(OLD, wider).fails, []);
+    assert.ok(check(OLD, wider).notes.some((n) => n.startsWith('by hand') && n.includes('is written')));
+    assert.ok(prove(OLD, GOOD.replace('@api name: string | undefined;', '@api name: string | undefined | null;')).length > 0);
+});
+
 test('the proof reads every comment, also after template literals: a deleted comment further down a file full of them is caught', () => {
     const lines = [];
     for (let i = 0; i < 12; i++) lines.push(`// Remark ${i}.\nexport const v${i} = \`\${${i}}-x\`;`);
