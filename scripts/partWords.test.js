@@ -33,7 +33,7 @@ const NOT_SHOWN = {
     'core/screens/lwc/kvellRecords/kvellRecords.js': ['Salesforce Email']
 };
 const PARTS = {
-    salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js',
+    salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts',
     windows: 'windows/part.ts',
     cloudflare: 'cloudflare/part.ts',
     preview: 'core/preview/part.js'

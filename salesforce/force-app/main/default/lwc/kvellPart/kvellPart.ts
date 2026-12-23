@@ -1,4 +1,3 @@
-// @ts-check
 /**
  * Kvell's words that are true of one part alone (SHOW-800), here Salesforce's. The shared screens
  * (core/screens/lwc) read them from `c/kvellPart` and name no part themselves. Salesforce takes this file
@@ -19,8 +18,7 @@ export const PART = Object.freeze({
     emailHow: 'Email is sent through Salesforce, which has a daily limit.',
     otherAccess: 'Through Salesforce',
     hostCopies: "Salesforce's own backups of your org, or anything Kvell deleted that is still in Salesforce's recycle bin, which keeps it for about 15 days",
-    /** @param {string} center */
-    formNotOnline: (center) =>
+    formNotOnline: (center: string) =>
         `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step: `
         + `a Salesforce Site, whose terms your ${center} accepts. Whoever looks after your Kvell does it by the deploy-to-org skill, step 7, "Turn on the teacher's time-off form".`
 });

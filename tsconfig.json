@@ -146,7 +146,7 @@
                 "./core/screens/lwc/kvellOverview/kvellOverview"
             ],
             "c/kvellPart": [
-                "./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js"
+                "./salesforce/force-app/main/default/lwc/kvellPart/kvellPart"
             ],
             "c/kvellPayrollHours": [
                 "./core/screens/lwc/kvellPayrollHours/kvellPayrollHours"
@@ -300,8 +300,6 @@
         "core/door/*.ts",
         "cloudflare/**/*.ts",
         "core/screens/lwc/**/*.ts",
-        "salesforce/force-app/main/default/lwc/**/*.ts",
-        "core/screens/lwc/*/*.js",
-        "salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js"
+        "salesforce/force-app/main/default/lwc/**/*.ts"
     ]
 }
