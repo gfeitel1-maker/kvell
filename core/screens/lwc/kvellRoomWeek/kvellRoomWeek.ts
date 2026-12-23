@@ -48,6 +48,7 @@ export default class KvellRoomWeek extends LightningElement {
     input: Input = { data: undefined, today: undefined, roomId: undefined, weeks: 0 };
     view: View = { ready: false };
     asked: DateText | null = null;
+    declare stopRulesBack: (() => boolean) | undefined;
 
     @api
     get data() {

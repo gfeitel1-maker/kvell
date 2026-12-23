@@ -138,6 +138,14 @@ export default class KvellApp extends LightningElement {
     awaitingCover = false; // arrived with a stretch chosen: the room's pop-up is to take focus as it opens (SHOW-32)
     minute = 0; // the minute now, moved on only while today shows on Coverage or This week shows, so the now line and the gaps that ended follow the clock
     clockTimer: number | null = null;
+    declare onKey: ((event: KeyboardEvent) => void) | undefined;
+    declare onPress: (() => void) | undefined;
+    declare pressedLocations: boolean | undefined;
+    declare phoneQuery: MediaQueryList | undefined;
+    declare onPhone: ((event: MediaQueryListEvent) => void) | undefined;
+    declare narrowQuery: MediaQueryList | undefined;
+    declare onNarrow: ((event: MediaQueryListEvent) => void) | undefined;
+    declare stopRulesBack: (() => boolean) | undefined;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
     wide = false; // wider than 900px (D151): each screen's heading card in its right column, no title row
     menuOpen = false; // the phone's menu sheet is open

@@ -1,15 +1,3 @@
-// @ts-check
-/** @import { Records, Id, DateText, Absence, LeaveRequest } from 'kvell/types' */
-/** @import { Editor, Kept } from 'c/kvellAutosave' */
-/** @import { Saves, Settled, Answer, About } from 'c/kvellSaveTracker' */
-/** @import { Session } from 'c/kvellEditorSession' */
-/** @import { Values, Edited } from 'c/kvellDraft' */
-/** @import { Asking } from 'c/kvellAskFirst' */
-/** @import { FieldErrors } from 'c/kvellFieldErrors' */
-/** @import { RequestDraft } from 'c/kvellAcceptPlan' */
-/** @import { AbsenceForm } from './leaveAbsences' */
-/** @import { Tab, AddBox } from './leaveRequests' */
-/** @import { Refusal } from './leaveShared' */
 import { LightningElement, api } from 'lwc';
 import { word, Word, Plural, count } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
@@ -19,6 +7,17 @@ import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, merge, isWaiting, cancel as cancelEditor, follow, handOff, heldReason, lineWords, SAVED, SAVING, undid } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, say, sayDone, inSlot, withAway, withActions, hearAway, failedAway, forgetFailed, moved } from 'c/kvellEditorSession';
+import type { Records, Id, DateText, Absence, LeaveRequest } from 'kvell/types';
+import type { Editor, Kept } from 'c/kvellAutosave';
+import type { Saves, Settled, Answer, About } from 'c/kvellSaveTracker';
+import type { Session } from 'c/kvellEditorSession';
+import type { Values, Edited } from 'c/kvellDraft';
+import type { Asking } from 'c/kvellAskFirst';
+import type { FieldErrors } from 'c/kvellFieldErrors';
+import type { RequestDraft } from 'c/kvellAcceptPlan';
+import type { AbsenceForm } from './leaveAbsences';
+import type { Tab, AddBox } from './leaveRequests';
+import type { Refusal } from './leaveShared';
 
 // Where new absences not saved wait when Record absence opened afresh over them (SHOW-134).
 const EARLIER = 'leave:absence:earlier';
@@ -79,24 +78,33 @@ import { EMAIL_IN } from 'c/kvellMessages';
 /** Said while a pasted request saves; it goes once the request opens. */
 const ADDING = 'Adding the request…';
 
-/**
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {{ text: string, date?: DateText | null, done?: boolean }} Note what the note says, and the day it is about
- * @typedef {{ date?: DateText | null, reason?: string | null, teacherId?: Id | null }} RecordAsk Today's ask for Record absence (SHOW-92)
- * @typedef {{ from: DateText, to: DateText, earlier: boolean }} RangeAsked
- * @typedef {ReturnType<typeof acceptPlan>} Plan what an Accept (or Cancel the earlier request) will do
- * @typedef {Settled & ({ kind: 'accept', id: Id, draft: RequestDraft | null, record: object, done: string, date: DateText | null }
- *   | { kind: 'add', text: string, source: string, fileName: string } | { kind?: undefined, refusal: string })} ActionAnswer
- *   a decision answered, with the about it was sent with (sendAction): an Accept (sent only for a request chosen, so with
- *   its id), an Add request, or another decision (Decision's about, or Remove's)
- * @typedef {Settled & { id?: Id | null, prefix?: string, again?: boolean, known?: Set<Id> | null, draft?: Values, what?: string, date?: DateText }} SaveAnswer
- *   an autosave answered, with the about its finish sent (finishRequest, finishRecord)
- * @typedef {{ ok: boolean, id?: Id | null, again?: boolean, known?: Set<Id> | null, draft?: Values, date: DateText, what: string }} RecordAnswer
- *   Record absence's save answered, as read here: its about (finishRecord's) always names its day and what it was
- * @typedef {{ submit?: boolean, leaving?: boolean }} Finishing
- * @typedef {Readonly<{ teacherId?: string, date?: string, times?: string, note?: string }>} RecordErrors
- *   Record absence's errors by field, 'note' for one about no field (leaveAbsences' RecordEditor)
- */
+/** what the note says, and the day it is about */
+export type Note = { text: string, date?: DateText | null, done?: boolean };
+
+/** Today's ask for Record absence (SHOW-92) */
+export type RecordAsk = { date?: DateText | null, reason?: string | null, teacherId?: Id | null };
+
+export type RangeAsked = { from: DateText, to: DateText, earlier: boolean };
+
+/** what an Accept (or Cancel the earlier request) will do */
+export type Plan = ReturnType<typeof acceptPlan>;
+
+/** a decision answered, with the about it was sent with (sendAction): an Accept (sent only for a request chosen, so with its id), an Add request, or another decision (Decision's about, or Remove's) */
+export type ActionAnswer = Settled & ({ kind: 'accept', id: Id, draft: RequestDraft | null, record: object, done: string, date: DateText | null }
+  | { kind: 'add', text: string, source: string, fileName: string } | { kind?: undefined, refusal: string });
+
+/** an autosave answered, with the about its finish sent (finishRequest, finishRecord) */
+export type SaveAnswer = Settled & { id?: Id | null, prefix?: string, again?: boolean, known?: Set<Id> | null, draft?: Values, what?: string, date?: DateText };
+
+/** Record absence's save answered, as read here: its about (finishRecord's) always names its day and what it was */
+export type RecordAnswer = { ok: boolean, id?: Id | null, again?: boolean, known?: Set<Id> | null, draft?: Values, date: DateText, what: string };
+
+export type Finishing = { submit?: boolean, leaving?: boolean };
+
+/** Record absence's errors by field, 'note' for one about no field (leaveAbsences' RecordEditor) */
+export type RecordErrors = Readonly<{ teacherId?: string, date?: string, times?: string, note?: string }>;
+
+/** Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts. */
 
 /**
  * Time off (D84): time-off requests and absences (D65, D66, D25, D37). One switcher, New · Set aside · Done ·
@@ -134,83 +142,53 @@ const ADDING = 'Adding the request…';
  * with `date`).
  */
 export default class KvellLeave extends LightningElement {
-    /** @type {Records | undefined} */
-    _data;
-    /** @type {DateText | undefined} */
-    _today;
+    _data: Records | undefined;
+    _today: DateText | undefined;
     section = 'requests';
-    /** @type {Tab} */
-    statusFilter = 'new'; // the requests' tab: new, setAside or done (D155)
+    statusFilter: Tab = 'new'; // the requests' tab: new, setAside or done (D155)
     adding = false;
-    /** @type {Id[]} */
-    checked = [];
-    /** @type {AddBox} */
-    add = { ...EMPTY_ADD };
-    /** @type {string | null} */
-    pendingText = null;
-    /** @type {Id[]} */
-    knownIds = [];
-    /** @type {Id} */
-    /** @type {string | null} */
-    recordSearch = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
+    checked: Id[] = [];
+    add: AddBox = { ...EMPTY_ADD };
+    pendingText: string | null = null;
+    knownIds: Id[] = [];
+    // by hand: old line 153 was a leftover type comment (Id) with no field of its own, so it is not written
+    recordSearch: string | null = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
     focusNote = false;
-    /** @type {{ id: Id, action: string } | null} */
-    focusRow = null; // { id, action }: the row button to focus after its editor closes
+    focusRow: { id: Id, action: string } | null = null; // { id, action }: the row button to focus after its editor closes
     /** The button that asked "What will happen" (Accept or Cancel the earlier request), for Keep to go back to. */
     planAsker = '[data-action="accept"]';
-    /** @type {string | null} */
-    focusNext = null; // a selector for what to focus after the next render (the first field refused)
-    /** @type {Plan | null} */
-    plan = null; // what a change's Accept (or Cancel the earlier request) will do, shown before it is done (LEAVE-27)
-    /** @type {Record<Id, object>} */
-    acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
+    focusNext: string | null = null; // a selector for what to focus after the next render (the first field refused)
+    plan: Plan | null = null; // what a change's Accept (or Cancel the earlier request) will do, shown before it is done (LEAVE-27)
+    acceptedHere: Record<Id, object> = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
     reading = 0; // counts file reads and openings of Add request, so only the latest read fills the box
-    /** @type {RangeAsked | null} */
-    rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
-    /** @type {{ text: string | null | undefined, day?: DateText, value: boolean }} */
-    scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
-    /** @type {Map<string, ReturnType<typeof readFrom>>} */
-    readings = new Map(); // forwarded emails as read here, by id, day and text (LEAVE-52); emptied when records arrive
-    /** @type {Answer | null | undefined} */
-    _saved;
-    /** @type {Id | null | undefined} */
-    _requestId;
-    /** @type {Id | null} */
-    _teacherId = null;
-    /** @type {Id | null} */
-    wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
+    rangeAsked: RangeAsked | null = null; // the dates held when Earlier or Later was pressed, until other dates arrive
+    scatter: { text: string | null | undefined, day?: DateText, value: boolean } = { text: null, value: false }; // whether the chosen request's text lists separate days
+    readings: Map<string, ReturnType<typeof readFrom>> = new Map(); // forwarded emails as read here, by id, day and text (LEAVE-52); emptied when records arrive
+    _saved: Answer | null | undefined;
+    _requestId: Id | null | undefined;
+    _teacherId: Id | null = null;
+    wantedTeacherId: Id | null = null; // the teacher sent here, chosen in Record absence once the records hold them
     focusDate = false;
-    /** @type {RecordAsk | null} */
-    _recordAbsence = null;
-    /** @type {RecordAsk | null} */
-    wantedRecord = null; // Today's ask for Record absence ({ date, reason }), taken once the records are here (SHOW-92)
-    /** @type {string | null} */
-    draftSearch = null; // what is typed in the request's teacher field, or null to show the teacher chosen
-    /** @type {string | null} */
-    addressCopied = ''; // said after Copy the address
+    _recordAbsence: RecordAsk | null = null;
+    wantedRecord: RecordAsk | null = null; // Today's ask for Record absence ({ date, reason }), taken once the records are here (SHOW-92)
+    draftSearch: string | null = null; // what is typed in the request's teacher field, or null to show the teacher chosen
+    addressCopied: string | null = ''; // said after Copy the address
 
     // The editor session (kvellEditorSession, quiet: each form shows its own status): the chosen
     // request's editor, Record absence's in the slot `record` while its panel is open, the saves of
     // editors put away while they waited, the decisions sent and not yet answered, and the note's
     // words. The note never says "Saved." while a save waits or was refused and isn't dealt with
     // (SHOW-134). The fields below are read from it and set through it.
-    /** @type {Session} */
-    session = { ...NO_SESSION, quiet: true, slots: { record: { key: '', editing: null } } };
-    /** @type {Id | null} */
-    _chosenId = null;
-    /** @type {Editor | null} */
-    _req = null;
-    /** @type {Editor} */
-    _rec = start(this.emptyForm());
-    /** @type {Id | null} */
-    _editingId = null;
+    session: Session = { ...NO_SESSION, quiet: true, slots: { record: { key: '', editing: null } } };
+    _chosenId: Id | null = null;
+    _req: Editor | null = null;
+    _rec: Editor = start(this.emptyForm());
+    _editingId: Id | null = null;
     _recording = false;
-    /** @type {Kept[]} */
-    keptAbsences = []; // new absences not saved, kept when Record absence opened afresh over them: Bring it back opens the latest (SHOW-134)
+    keptAbsences: Kept[] = []; // new absences not saved, kept when Record absence opened afresh over them: Bring it back opens the latest (SHOW-134)
     closedKeys = new Set(); // records refused and put away: never back in the session until the admin opens them (SHOW-134)
-    /** @type {DateText | null} */
-    noteDay = null; // the day the note's words are about (Open … in Coverage), with the words it came with
+    noteDay: DateText | null = null; // the day the note's words are about (Open … in Coverage), with the words it came with
     noteSaid = '';
     dayNote = ''; // the words last said of an absence saved's day (tellDay), which an Undo makes stale
     focusIfDropped = false; // a decision answered, the frame's saved line saying it: focus kept from dropping to the page (LEAVE-20)
@@ -219,8 +197,7 @@ export default class KvellLeave extends LightningElement {
     get chosenId() {
         return this._chosenId;
     }
-    /** @param {Id | null} id */
-    set chosenId(id) {
+    set chosenId(id: Id | null) {
         this._chosenId = id;
         this.syncSession();
     }
@@ -229,8 +206,7 @@ export default class KvellLeave extends LightningElement {
     get req() {
         return this._req;
     }
-    /** @param {Editor | null} st */
-    set req(st) {
+    set req(st: Editor | null) {
         this._req = st;
         this.syncSession();
     }
@@ -239,8 +215,7 @@ export default class KvellLeave extends LightningElement {
     get rec() {
         return this._rec;
     }
-    /** @param {Editor} st */
-    set rec(st) {
+    set rec(st: Editor) {
         this._rec = st;
         this.syncSession();
     }
@@ -249,8 +224,7 @@ export default class KvellLeave extends LightningElement {
     get editingId() {
         return this._editingId;
     }
-    /** @param {Id | null} id */
-    set editingId(id) {
+    set editingId(id: Id | null) {
         this._editingId = id;
         this.syncSession();
     }
@@ -259,8 +233,7 @@ export default class KvellLeave extends LightningElement {
     get recording() {
         return this._recording;
     }
-    /** @param {boolean} open */
-    set recording(open) {
+    set recording(open: boolean) {
         this._recording = open;
         this.syncSession();
     }
@@ -269,8 +242,7 @@ export default class KvellLeave extends LightningElement {
     get away() {
         return this.session.away;
     }
-    /** @param {Saves} saves */
-    set away(saves) {
+    set away(saves: Saves) {
         this.session = withAway(this.session, saves);
     }
 
@@ -278,8 +250,7 @@ export default class KvellLeave extends LightningElement {
     get actions() {
         return this.session.actions ?? NO_SAVES;
     }
-    /** @param {Saves} saves */
-    set actions(saves) {
+    set actions(saves: Saves) {
         this.session = withActions(this.session, saves);
     }
 
@@ -287,16 +258,14 @@ export default class KvellLeave extends LightningElement {
      * The note: { text, date } or null. Its words are the session's line; its day goes with the words
      * it came with. Set with `done`, the words say a save was done, so they wait while another save
      * does or isn't saved (SHOW-134).
-     * @returns {Note | null}
      */
-    get note() {
+    get note(): Note | null {
         const text = this.session.status;
         // A plain "Saved." is the frame's to say, once, with Undo (SHOW-134, D200).
         if (!text || text === SAVED) return null;
         return { text, date: text === this.noteSaid ? this.noteDay : null };
     }
-    /** @param {Note | null} value */
-    set note(value) {
+    set note(value: Note | null) {
         const text = value?.text ?? '';
         this.session = value?.done ? sayDone(this.session, text) : say(this.session, text);
         // A plain "Saved." after words for a save done leaves those words (and their day) standing.
@@ -312,29 +281,20 @@ export default class KvellLeave extends LightningElement {
      * a field set on the way to another record never counts as opening it again.
      */
     syncSession() {
-        /** @type {(key: string, editing: Editor | null) => { key: string, editing: Editor | null }} */
-        const shown = (key, editing) => (key && editing && !this.closedKeys.has(key) ? { key, editing } : { key: '', editing: null });
+        const shown: (key: string, editing: Editor | null) => { key: string, editing: Editor | null } = (key, editing) => (key && editing && !this.closedKeys.has(key) ? { key, editing } : { key: '', editing: null });
         // A request's editor is open only with a request chosen.
-        const request = shown(this._req ? requestKey(/** @type {Id} */ (this._chosenId)) : '', this._req);
+        const request = shown(this._req ? requestKey(this._chosenId as Id) : '', this._req);
         const record = shown(this._recording ? recordKey(this._editingId) : '', this._rec);
         this.session = inSlot({ ...this.session, ...request }, 'record', (v) => ({ ...v, ...record }));
     }
 
-    /**
-     * The admin opens the record under `key`: a refusal of it put away is dealt with (SHOW-134).
-     * @param {string} key
-     */
-    open(key) {
+    /** The admin opens the record under `key`: a refusal of it put away is dealt with (SHOW-134). */
+    open(key: string) {
         this.closedKeys.delete(key);
     }
 
-    /**
-     * An editor refused and put away (its draft kept): until it is opened again, the note says it wasn't saved (SHOW-134).
-     * @param {Editor} st
-     * @param {string} key
-     * @param {string} name
-     */
-    refusedAway(st, key, name) {
+    /** An editor refused and put away (its draft kept): until it is opened again, the note says it wasn't saved (SHOW-134). */
+    refusedAway(st: Editor, key: string, name: string) {
         if (heldReason(st) !== 'refused' || isWaiting(st)) return;
         this.closedKeys.add(key);
         this.session = failedAway(this.session, key, `${name} wasn't saved. Open it again to finish.`);
@@ -342,13 +302,11 @@ export default class KvellLeave extends LightningElement {
 
     _query = '';
     /** D221: what is typed in the top bar's search; the Absences list shows only the teachers whose name holds it. */
-    /** @returns {string} */
     @api
-    get query() {
+    get query(): string {
         return this._query;
     }
-    /** @param {string | null | undefined} value */
-    set query(value) {
+    set query(value: string | null | undefined) {
         // Another list shown: a question asked about a row is dropped, as choosing another row drops it.
         if ((value ?? '') !== this._query) this.asking = NOT_ASKING;
         this._query = value ?? '';
@@ -356,16 +314,15 @@ export default class KvellLeave extends LightningElement {
         if (this._query.trim()) this.personId = null;
     }
 
-    /** D221 (LEAVE-15): the one teacher chosen from the top bar's search; every list shows only theirs. @type {Id | null} */
-    personId = null;
+    /** D221 (LEAVE-15): the one teacher chosen from the top bar's search; every list shows only theirs. */
+    personId: Id | null = null;
 
     /**
      * A teacher chosen from the top bar search's matches (Enter or a click): every list shows only theirs,
      * on the tab shown; Time off stays (LEAVE-15).
-     * @param {Id} id
      */
     @api
-    showPerson(id) {
+    showPerson(id: Id) {
         this.asking = NOT_ASKING;
         this.personId = id || null;
         if (!this.personId) return;
@@ -402,8 +359,7 @@ export default class KvellLeave extends LightningElement {
     get teacherId() {
         return this._teacherId;
     }
-    /** @param {Id | null | undefined} value */
-    set teacherId(value) {
+    set teacherId(value: Id | null | undefined) {
         this._teacherId = value || null;
         this.wantedTeacherId = this._teacherId;
         this.takeWantedTeacher();
@@ -438,8 +394,7 @@ export default class KvellLeave extends LightningElement {
     get recordAbsence() {
         return this._recordAbsence;
     }
-    /** @param {RecordAsk | null | undefined} value */
-    set recordAbsence(value) {
+    set recordAbsence(value: RecordAsk | null | undefined) {
         this._recordAbsence = value || null;
         this.wantedRecord = this._recordAbsence;
         this.takeWantedRecord();
@@ -457,9 +412,9 @@ export default class KvellLeave extends LightningElement {
         // A teacher found with Today's search (U8, SHOW-90): chosen when active, focus going on to the date.
         // R5: active on the day asked for (D153).
         // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
-        const found = asked.teacherId && activeTeachers(this.teachers, /** @type {DateText} */ (asked.date || this.form.date || this._today)).some((t) => t.id === asked.teacherId);
+        const found = asked.teacherId && activeTeachers(this.teachers, (asked.date || this.form.date || this._today) as DateText).some((t) => t.id === asked.teacherId);
         // `found` holds only with the teacher asked for.
-        this.keepEarlier(this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? /** @type {Id} */ (asked.teacherId) : '' }, { fresh: true }));
+        this.keepEarlier(this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? (asked.teacherId as Id) : '' }, { fresh: true }));
         this.focusNext = found ? null : '[data-panel="record"] [data-field="teacherId"]';
         this.focusDate = Boolean(found);
     }
@@ -468,8 +423,7 @@ export default class KvellLeave extends LightningElement {
     get data() {
         return this._data;
     }
-    /** @param {Records | undefined} value */
-    set data(value) {
+    set data(value: Records | undefined) {
         this._data = value;
         this.readings = new Map(); // the teachers or the center's closing time may have changed
         const requests = value?.requests ?? [];
@@ -495,7 +449,7 @@ export default class KvellLeave extends LightningElement {
         this.followRequest();
         // Record absence waiting on its day's records (LEAVE-22) saves once they are here.
         // Record absence's errors are by its fields, and 'note' for one about no field (leaveAbsences' RecordEditor).
-        if (/** @type {RecordErrors} */ (this.rec.errors).note && this.recording && this.isHeld(this.form.date)) this.finishRecord({ submit: !this.editingId });
+        if ((this.rec.errors as RecordErrors).note && this.recording && this.isHeld(this.form.date)) this.finishRecord({ submit: !this.editingId });
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
         this.takeWantedRecord();
@@ -510,7 +464,7 @@ export default class KvellLeave extends LightningElement {
     adoptMade() {
         if (this.editingId || !this.rec?.making || isWaiting(this.rec)) return;
         // A new absence's draft is Record absence's form.
-        const d = /** @type {AbsenceForm} */ (this.rec.ed.draft);
+        const d = this.rec.ed.draft as AbsenceForm;
         const made = madeFrom({ making: this.rec.making }, this._data?.absences, (a) => a.teacherId === d.teacherId && a.date === d.date);
         if (!made) return;
         letGo(this.recordKey(null));
@@ -536,18 +490,16 @@ export default class KvellLeave extends LightningElement {
     get saved() {
         return this._saved;
     }
-    /** @param {Answer | null | undefined} value */
-    set saved(value) {
+    set saved(value: Answer | null | undefined) {
         this.hearSaved(value);
         // What a refusal just put on the request's or absence's line, which the frame says too (kvellAutosave's lineWords).
         this.answerSaid = value?.ok === false ? [this.req?.status, this.rec?.status].find((w) => w && w !== SAVED && !lineWords(w, w)) ?? null : null;
     }
 
     /** What a refusal just answered put on a status line (SHOW-134), or null. */
-    answerSaid = /** @type {string | null} */ (null);
+    answerSaid = (null as string | null);
 
-    /** @param {Answer | null | undefined} value */
-    hearSaved(value) {
+    hearSaved(value: Answer | null | undefined) {
         this._saved = value;
         if (undid(value) && this.dayNote && this.note?.text === this.dayNote) this.note = null; // SHOW-134: an Undo makes what a save did to its day stale
         if (!value) return;
@@ -555,7 +507,7 @@ export default class KvellLeave extends LightningElement {
         if (done.settled) {
             this.actions = done.saves;
             // Each decision is sent by sendAction, with the about ActionAnswer names.
-            this.settleAction(/** @type {ActionAnswer} */ (done.settled));
+            this.settleAction(done.settled as ActionAnswer);
             return;
         }
         if (this.req) {
@@ -572,7 +524,7 @@ export default class KvellLeave extends LightningElement {
         if (out.settled) {
             this.rec = out.st;
             // Record absence's saves are sent by finishRecord, with its day and what it was in the about.
-            this.settleRecord(/** @type {NonNullable<typeof out.settled> & { id?: Id | null, date: DateText, what: string }} */ (out.settled));
+            this.settleRecord(out.settled as NonNullable<typeof out.settled> & { id?: Id | null, date: DateText, what: string });
             return;
         }
         this.settleAway(value);
@@ -582,39 +534,38 @@ export default class KvellLeave extends LightningElement {
      * The answer to a save of an editor put away while it waited (SHOW-134): still said, "Saved." (an
      * absence with what it does to its day, LEAVE-60), or that it wasn't saved, the draft as typed
      * kept so opening it again brings it back.
-     * @param {Answer} value
      */
-    settleAway(value) {
+    settleAway(value: Answer) {
         const back = hearAway(this.session, value);
         if (!back.settled) return;
         this.session = back.session;
         // This screen's saves put away are its editors' (finishRequest, finishRecord), sent with what SaveAnswer names.
-        const s = /** @type {SaveAnswer} */ (back.settled);
+        const s = back.settled as SaveAnswer;
         // A change finished after it, kept when its editor went: sent now that this one is saved.
         if (back.change) this.send(back.change);
         const absence = s.prefix === 'absence';
         // A new absence made after its form went: a change made to it meanwhile goes to the absence
         // made (never a second one), or stays kept when it can't be saved (SHOW-134).
         // An absence's save is finishRecord's, with its day and what it was in the about.
-        if (absence && s.ok && !s.id && this.sendLaterToMade(/** @type {SaveAnswer & { date: DateText, what: string }} */ (s))) return;
+        if (absence && s.ok && !s.id && this.sendLaterToMade(s as SaveAnswer & { date: DateText, what: string })) return;
         if (back.kept && absence && !s.id && !this.editingId && !hasChanges(this.rec.ed)) {
             // A new absence refused after its form was put away: the empty form shows it again, as typed.
             // A kept draft from hearAway has its draft and baseline: it is keptOf's whole Kept.
-            this.rec = resume(/** @type {Kept} */ (back.kept));
-        } else if (back.kept) keep(absence ? this.recordKey(s.id) : this.requestKey(/** @type {Id} */ (s.id)), /** @type {Kept} */ (back.kept));
+            this.rec = resume(back.kept as Kept);
+        } else if (back.kept) keep(absence ? this.recordKey(s.id) : this.requestKey(s.id as Id), back.kept as Kept);
         // With an answer heard, hearAway always says what it says (status).
         if (!s.ok) {
-            this.tell(/** @type {string} */ (back.status));
+            this.tell(back.status as string);
             return;
         }
         // A request's save names its request (finishRequest's about); with an answer heard, hearAway says what it says (status).
         if (back.change) {
-            if (!absence) this.markChecked(/** @type {Id} */ (s.id));
-            this.tell(/** @type {string} */ (back.status));
-        } else if (absence) this.tellDay(/** @type {DateText} */ (s.date));
+            if (!absence) this.markChecked(s.id as Id);
+            this.tell(back.status as string);
+        } else if (absence) this.tellDay(s.date as DateText);
         else {
-            this.markChecked(/** @type {Id} */ (s.id));
-            this.tell(/** @type {string} */ (back.status));
+            this.markChecked(s.id as Id);
+            this.tell(back.status as string);
         }
     }
 
@@ -622,21 +573,21 @@ export default class KvellLeave extends LightningElement {
      * The change kept after a new absence's press (its form put away before the answer), now that
      * the absence is made: sent to it as a change, or kept under it to open again. True when there
      * was one.
-     * @param {RecordAnswer} settled a new absence's save (finishRecord's about), its draft Record absence's form
+     * @param settled a new absence's save (finishRecord's about), its draft Record absence's form
      */
-    sendLaterToMade(settled) {
+    sendLaterToMade(settled: RecordAnswer) {
         const from = this.recordKey(null);
-        const later = /** @type {Kept | undefined} */ (kept(from));
-        const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === /** @type {AbsenceForm} */ (settled.draft).teacherId && a.date === /** @type {AbsenceForm} */ (settled.draft).date);
+        const later = kept(from) as Kept | undefined;
+        const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === (settled.draft as AbsenceForm).teacherId && a.date === (settled.draft as AbsenceForm).date);
         if (!later || !made) return false;
         letGo(from);
         const ed = { draft: later.draft, baseline: this.absenceValues(made) };
         // A new absence's draft is Record absence's form.
-        const f = /** @type {AbsenceForm} */ (later.draft);
+        const f = later.draft as AbsenceForm;
         const what = absenceWhat(f, this.teachers);
         const out = finish(resume(ed), {
             // Record absence's draft is its form.
-            check: (draft) => this.recordCheck(/** @type {AbsenceForm} */ (draft), made.id),
+            check: (draft) => this.recordCheck(draft as AbsenceForm, made.id),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
             about: { id: made.id, isNew: false, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence', key: this.recordKey(made.id) },
             prefix: 'absence',
@@ -656,20 +607,14 @@ export default class KvellLeave extends LightningElement {
         return true;
     }
 
-    /**
-     * An editor put away while its save waits hands that save to the screen, which still answers it.
-     * @param {Editor | null} st
-     */
-    putAway(st) {
+    /** An editor put away while its save waits hands that save to the screen, which still answers it. */
+    putAway(st: Editor | null) {
         // Only an editor whose save waits is put away (isWaiting is false for none).
-        if (isWaiting(st)) this.away = merge(this.away, /** @type {Editor} */ (st).saves);
+        if (isWaiting(st)) this.away = merge(this.away, (st as Editor).saves);
     }
 
-    /**
-     * A decision answered: said in words, a refusal with Salesforce's own words for what went wrong.
-     * @param {ActionAnswer} a
-     */
-    settleAction(a) {
+    /** A decision answered: said in words, a refusal with Salesforce's own words for what went wrong. */
+    settleAction(a: ActionAnswer) {
         const why = a.why;
         // An outcome that can't be told is said in the host's own words alone: it may have saved (SHOW-134).
         const unknown = outcomeUnknown(why);
@@ -684,7 +629,7 @@ export default class KvellLeave extends LightningElement {
             this.markChecked(a.id);
             // The form shows the request as saved, unless the admin typed more since it was sent.
             // The chosen request is held (it was just accepted), so it gives a draft.
-            if (a.id === this.chosenId && this.req?.ed.draft === a.draft) this.req = start(/** @type {RequestDraft} */ (this.draftOf(this.chosenRequest)));
+            if (a.id === this.chosenId && this.req?.ed.draft === a.draft) this.req = start(this.draftOf(this.chosenRequest) as RequestDraft);
             this.say(a.done, a.date);
             this.finishRequest(); // a change finished while the Accept saved goes now
             return;
@@ -715,21 +660,18 @@ export default class KvellLeave extends LightningElement {
     get today() {
         return this._today;
     }
-    /** @param {DateText | undefined} value */
-    set today(value) {
+    set today(value: DateText | undefined) {
         this._today = value;
         if (!this.form.date && !hasChanges(this.rec.ed)) this.rec = start({ ...this.form, date: value ?? '' });
     }
 
-    /** @type {string | null | undefined} */
-    _startTab;
+    _startTab: string | null | undefined;
     /** D256: This week's Time off pop-up opens on the absences; D252: its Requests pop-up on the New requests (SHOW-643). */
     @api
     get startTab() {
         return this._startTab;
     }
-    /** @param {string | null | undefined} value */
-    set startTab(value) {
+    set startTab(value: string | null | undefined) {
         this._startTab = value;
         if (value === 'absences') Object.assign(this, { section: 'absences', note: null });
         else if (value === 'new') Object.assign(this, { section: 'requests', statusFilter: 'new', note: null });
@@ -740,8 +682,7 @@ export default class KvellLeave extends LightningElement {
     get requestId() {
         return this._requestId;
     }
-    /** @param {Id | null | undefined} value */
-    set requestId(value) {
+    set requestId(value: Id | null | undefined) {
         this._requestId = value;
         if (!value) return;
         const held = (this._data?.requests ?? []).find((r) => r.id === value);
@@ -766,11 +707,7 @@ export default class KvellLeave extends LightningElement {
         return this._data?.teachers ?? [];
     }
 
-    /**
-     * @param {Id | null | undefined} id
-     * @returns {string}
-     */
-    teacherName(id) {
+    teacherName(id: Id | null | undefined): string {
         return teacherName(this.teachers, id);
     }
 
@@ -778,7 +715,7 @@ export default class KvellLeave extends LightningElement {
     /** R5: those active on the day being recorded, else today (D153). */
     get activeTeachers() {
         // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
-        return activeTeachers(this.teachers, /** @type {DateText} */ (this.form?.date || this._today));
+        return activeTeachers(this.teachers, (this.form?.date || this._today) as DateText);
     }
 
     // ---------- the switcher (D155) ----------
@@ -858,27 +795,23 @@ export default class KvellLeave extends LightningElement {
         return `tab-${this.statusFilter}`;
     }
 
-    /** @param {{ currentTarget: { dataset: { tab: Tab | 'absences' | 'hours' } } }} event a tab (data-tab: one of the four keys, tabs) */
-    chooseTab(event) {
+    /**
+     * @param event a tab (data-tab: one of the four keys, tabs)
+     */
+    chooseTab(event: { currentTarget: { dataset: { tab: Tab | 'absences' | 'hours' } } }) {
         const key = event.currentTarget.dataset.tab;
         if (key === 'absences' || key === 'hours') this.section = key;
         else Object.assign(this, { section: 'requests', statusFilter: key });
         this.note = null;
     }
 
-    /**
-     * LEAVE-500: the hours need records for other dates: passed on as asked.
-     * @param {CustomEvent<{ date: DateText, to?: DateText }>} event
-     */
-    passNeedData(event) {
+    /** LEAVE-500: the hours need records for other dates: passed on as asked. */
+    passNeedData(event: CustomEvent<{ date: DateText, to?: DateText }>) {
         this.dispatchEvent(new CustomEvent('needdata', { detail: event.detail }));
     }
 
-    /**
-     * D218: Time off's main actions, in the frame's top bar: Add request (solid) and Record absence.
-     * @returns {import('c/kvellBar').Bar}
-     */
-    get bar() {
+    /** D218: Time off's main actions, in the frame's top bar: Add request (solid) and Record absence. */
+    get bar(): import('c/kvellBar').Bar {
         const moves = this.isAbsences ? this.rangeMoves : null;
         // D220: on Absences, the dates held between Coverage's arrows, with its mark back to today's dates.
         const dates = moves && { label: this.rangeText, previous: moves.earlierLabel, next: moves.laterLabel, group: 'Choose the dates shown', today: moves.todayLabel, away: moves.away };
@@ -891,12 +824,9 @@ export default class KvellLeave extends LightningElement {
         };
     }
 
-    /**
-     * A press in the top bar (D218).
-     * @param {string} key
-     */
+    /** A press in the top bar (D218). */
     @api
-    barAction(key) {
+    barAction(key: string) {
         if (key === 'add') this.addFromSide();
         else if (key === 'record') this.recordFromSide();
         else if (key === 'previous') this.showEarlier();
@@ -918,11 +848,8 @@ export default class KvellLeave extends LightningElement {
         this.startRecording();
     }
 
-    /**
-     * Arrow keys (and Home and End) move along the tabs and choose the one they land on; Tab leaves the row.
-     * @param {Parameters<typeof moveAlong>[0]} event
-     */
-    moveChoice(event) {
+    /** Arrow keys (and Home and End) move along the tabs and choose the one they land on; Tab leaves the row. */
+    moveChoice(event: Parameters<typeof moveAlong>[0]) {
         moveAlong(event);
     }
 
@@ -949,11 +876,7 @@ export default class KvellLeave extends LightningElement {
      * From line, teacher, days, times and reason), and stays unchecked (D66, LEAVE-52). Once anything on
      * it is saved (a change, Accept), what is saved speaks for it.
      */
-    /**
-     * @param {LeaveRequest} r
-     * @returns {LeaveRequest}
-     */
-    withReading(r) {
+    withReading(r: LeaveRequest): LeaveRequest {
         if (!isUnread(r)) return r;
         const day = this.readingDay(r);
         const reasonNames = this.reasonNames;
@@ -963,13 +886,9 @@ export default class KvellLeave extends LightningElement {
         return { ...r, ...this.readings.get(key), ...(r.teacherId ? { teacherId: r.teacherId } : {}) };
     }
 
-    /**
-     * @param {LeaveRequest | null | undefined} r
-     * @returns {DateText}
-     */
-    readingDay(r) {
+    readingDay(r: LeaveRequest | null | undefined): DateText {
         // Requests are shown only with the records and today, which the frame gives together.
-        return readingDay(r, /** @type {DateText} */ (this._today), this._data?.center?.timeZone);
+        return readingDay(r, this._today as DateText, this._data?.center?.timeZone);
     }
 
     get chosenRequest() {
@@ -1017,37 +936,25 @@ export default class KvellLeave extends LightningElement {
         return `Time off: requests and ${word('absence', this.words)} records`;
     }
 
-    /**
-     * The chosen request's form as the admin has it (the draft of its editor).
-     * @returns {RequestDraft | null}
-     */
-    get draft() {
+    /** The chosen request's form as the admin has it (the draft of its editor). */
+    get draft(): RequestDraft | null {
         // The request's editor holds its form: it starts from draftOf, and fields typed into it.
-        return /** @type {RequestDraft | null} */ (this.req?.ed.draft ?? null);
+        return (this.req?.ed.draft ?? null) as RequestDraft | null;
     }
 
-    /**
-     * @param {LeaveRequest | null | undefined} request
-     * @returns {RequestDraft | null}
-     */
-    draftOf(request) {
+    draftOf(request: LeaveRequest | null | undefined): RequestDraft | null {
         return draftOf(request, this.reasonNames);
     }
 
-    /**
-     * @param {Id} id
-     * @returns {string}
-     */
-    requestKey(id) {
+    requestKey(id: Id): string {
         return requestKey(id);
     }
 
     /**
      * Open a request: its form as saved, or as the admin left it when it couldn't be saved yet
      * (kept while they were away, SHOW-134), which is then tried again.
-     * @param {Id} id
      */
-    choose(id) {
+    choose(id: Id) {
         this.leaveRequest();
         this.open(this.requestKey(id));
         this.chosenId = id;
@@ -1055,10 +962,10 @@ export default class KvellLeave extends LightningElement {
         this.adding = false;
         this.draftSearch = null;
         // What is kept under a request's key is its editor's keptOf.
-        const left = /** @type {Kept | undefined} */ (kept(this.requestKey(id)));
+        const left = kept(this.requestKey(id)) as Kept | undefined;
         letGo(this.requestKey(id));
         // A request not held yet (LEAVE-77) starts with no draft (null): followRequest starts it once it arrives.
-        this.req = left ? resume(left) : start(/** @type {Values} */ (/** @type {unknown} */ (this.draftOf(this.chosenRequest))));
+        this.req = left ? resume(left) : start(this.draftOf(this.chosenRequest) as unknown as Values);
         if (left) this.finishRequest({ leaving: true });
     }
 
@@ -1067,9 +974,9 @@ export default class KvellLeave extends LightningElement {
         if (!this.req || !this.chosenId) return;
         this.finishRequest({ leaving: true });
         // Still open: finishRequest leaves an editor in place of one.
-        keep(this.requestKey(this.chosenId), keptOf(/** @type {Editor} */ (this.req)));
+        keep(this.requestKey(this.chosenId), keptOf(this.req as Editor));
         this.putAway(this.req);
-        this.refusedAway(/** @type {Editor} */ (this.req), this.requestKey(this.chosenId), requestName(this.chosenRequest, this.teachers));
+        this.refusedAway(this.req as Editor, this.requestKey(this.chosenId), requestName(this.chosenRequest, this.teachers));
     }
 
     /** The records arrived: the open request's untouched fields follow them; typed ones stay. */
@@ -1079,26 +986,25 @@ export default class KvellLeave extends LightningElement {
         if (!r) return;
         // A request held gives a draft.
         if (!this.req?.ed.draft) {
-            this.req = start(/** @type {RequestDraft} */ (this.draftOf(r)));
+            this.req = start(this.draftOf(r) as RequestDraft);
             return;
         }
-        this.req = follow(this.req, /** @type {RequestDraft} */ (this.draftOf(r)), requestName(r, this.teachers));
+        this.req = follow(this.req, this.draftOf(r) as RequestDraft, requestName(r, this.teachers));
     }
 
     /**
      * A finished change to the request (a field left, a date or time picked, a teacher chosen) is
      * saved as Save changes did, marking what was read as checked (D85), unless it can't be saved
      * yet; not while its Accept saves, which sends the form as it is.
-     * @param {Finishing} [finishing]
      */
-    finishRequest({ submit = false, leaving = false } = {}) {
+    finishRequest({ submit = false, leaving = false }: Finishing = {}) {
         if (!this.req?.ed.draft || this.acceptWaiting(this.chosenId)) return;
         // A draft is there only on a request chosen.
-        const id = /** @type {Id} */ (this.chosenId);
+        const id = this.chosenId as Id;
         // finish doesn't read `leaving` (the cast lets it through); finish itself holds a change refused and unchanged since, unless byHand.
-        const out = finish(this.req, /** @type {import('c/kvellAutosave').FinishOptions} */ ({
+        const out = finish(this.req, {
             // The request's draft is its form (draft).
-            check: (draft) => requestCheck(/** @type {RequestDraft} */ (draft), id, this.words, this.draftSearch),
+            check: (draft) => requestCheck(draft as RequestDraft, id, this.words, this.draftSearch),
             change: (record) => ({ type: 'saveRecord', kind: 'request', record }),
             about: { id, prefix: 'request', key: this.requestKey(id) },
             prefix: 'request',
@@ -1107,7 +1013,7 @@ export default class KvellLeave extends LightningElement {
             // Try again (SHOW-134), which finish does itself through byHand.
             leaving,
             byHand: submit
-        }));
+        } as import('c/kvellAutosave').FinishOptions);
         this.req = out.st;
         if (out.change) this.send(out.change);
         if (submit) this.focusFirst('request', REQUEST_ORDER, this.req.errors);
@@ -1115,20 +1021,20 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * The request's autosave answered: saved, it counts as checked (D85); again when the admin finished more meanwhile.
-     * @param {SaveAnswer} settled the request's save (finishRequest's about names it)
+     * @param settled the request's save (finishRequest's about names it)
      */
-    settleRequest(settled) {
+    settleRequest(settled: SaveAnswer) {
         if (!settled.ok) return;
-        this.markChecked(/** @type {Id} */ (settled.id));
+        this.markChecked(settled.id as Id);
         if (settled.id === this.chosenId && settled.again) this.finishRequest();
     }
 
     /** Cancel: the request's form as saved again; nothing is sent. */
     cancelRequest() {
         // Cancel is offered only on a request open in its editor.
-        this.req = { ...cancelEditor(/** @type {Editor} */ (this.req)), status: '' };
+        this.req = { ...cancelEditor(this.req as Editor), status: '' };
         this.draftSearch = null;
-        letGo(this.requestKey(/** @type {Id} */ (this.chosenId)));
+        letGo(this.requestKey(this.chosenId as Id));
         this.focusNext = '[data-panel="request"] h2';
     }
 
@@ -1138,9 +1044,9 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Choosing another request saves what is finished and keeps what can't be saved yet; nothing asks (D108).
-     * @param {{ currentTarget: { dataset: { id: Id } } }} event a request's row
+     * @param event a request's row
      */
-    chooseRequest(event) {
+    chooseRequest(event: { currentTarget: { dataset: { id: Id } } }) {
         const id = event.currentTarget.dataset.id;
         if (id === this.chosenId) {
             this.adding = false;
@@ -1191,11 +1097,8 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = `.kv-row[data-id="${id}"]`;
     }
 
-    /**
-     * Escape anywhere in a panel puts it away (the teacher field's own Escape closes only its list).
-     * @param {KeyboardEvent} event
-     */
-    panelKey(event) {
+    /** Escape anywhere in a panel puts it away (the teacher field's own Escape closes only its list). */
+    panelKey(event: KeyboardEvent) {
         if (event.key !== 'Escape') return;
         // Escape on "Remove this absence?" or "What will happen" keeps things as they are, as Keep does
         // (LEAVE-17, SHOW-135, SHOW-181); otherwise the panel goes.
@@ -1206,11 +1109,11 @@ export default class KvellLeave extends LightningElement {
 
     get detail() {
         // Drawn only when showDetail: a request chosen, with its draft.
-        const r = /** @type {LeaveRequest} */ (this.chosenRequest);
-        const detail = requestDetail(r, /** @type {RequestDraft} */ (this.draft), this.requestCtx, {
-            req: /** @type {Editor} */ (this.req),
+        const r = this.chosenRequest as LeaveRequest;
+        const detail = requestDetail(r, this.draft as RequestDraft, this.requestCtx, {
+            req: this.req as Editor,
             // A plan is worked out only for the request chosen, so it names it.
-            plan: /** @type {(Plan & { id: Id }) | null} */ (this.plan),
+            plan: this.plan as (Plan & { id: Id }) | null,
             checked: this.checked,
             teacher: this.comboSource('request'),
             saving: this.acceptWaiting(r.id),
@@ -1222,27 +1125,22 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * The admin's answer to the note: set aside as a duplicate, treat as a change, or keep it separate.
-     * @param {{ currentTarget: { dataset: { action: string } } }} event one of the note's buttons (relatedView's actions)
+     * @param event one of the note's buttons (relatedView's actions)
      */
-    answerRelated(event) {
+    answerRelated(event: { currentTarget: { dataset: { action: string } } }) {
         const action = event.currentTarget.dataset.action;
         if (action === 'duplicate') {
             this.setAside();
             return;
         }
         // The note (and its Link) shows only on a request chosen, with its draft, when it has an earlier one (relatedView).
-        const earlierId = action === 'link' ? /** @type {NonNullable<ReturnType<typeof relatedRequest>>} */ (relatedRequest(this.chosenRequest, this.requests, /** @type {RequestDraft} */ (this.draft).teacherId)).request.id : undefined;
-        const { record, about } = relatedAnswer(action, /** @type {Id} */ (this.chosenId), earlierId);
+        const earlierId = action === 'link' ? (relatedRequest(this.chosenRequest, this.requests, (this.draft as RequestDraft).teacherId) as NonNullable<ReturnType<typeof relatedRequest>>).request.id : undefined;
+        const { record, about } = relatedAnswer(action, this.chosenId as Id, earlierId);
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
 
-    /**
-     * The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in.
-     * @param {string | null | undefined} text
-     * @param {DateText} day
-     * @returns {boolean}
-     */
-    listsSeparateDays(text, day) {
+    /** The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in. */
+    listsSeparateDays(text: string | null | undefined, day: DateText): boolean {
         if (this.scatter.text !== text || this.scatter.day !== day) this.scatter = { text, day, value: readRequest(text, day, []).scattered };
         return this.scatter.value;
     }
@@ -1257,27 +1155,27 @@ export default class KvellLeave extends LightningElement {
 
     get draftTimes() {
         // Read only on the request's form, drawn with its draft.
-        return !/** @type {RequestDraft} */ (this.draft).wholeDay;
+        return !(this.draft as RequestDraft).wholeDay;
     }
 
     /**
      * A field of the request picked or changed (each of them is finished as it changes): saved when it can be (SHOW-134).
-     * @param {{ target: { dataset: { field: string }, checked: boolean, value: string } }} event a field of the form (data-field)
+     * @param event a field of the form (data-field)
      */
-    editDraft(event) {
+    editDraft(event: { target: { dataset: { field: string }, checked: boolean, value: string } }) {
         this.pickDraft(event);
         this.finishRequest();
     }
 
     /**
      * A choice in a list (the reason): kept in the draft; saved once focus leaves the list, so arrow keys never save each step.
-     * @param {{ target: { dataset: { field: string }, checked: boolean, value: string } }} event a field of the form (data-field)
+     * @param event a field of the form (data-field)
      */
-    pickDraft(event) {
+    pickDraft(event: { target: { dataset: { field: string }, checked: boolean, value: string } }) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
         // The form is drawn with its editor.
-        this.req = typedIn(/** @type {Editor} */ (this.req), field, value, ERROR_GROUPS);
+        this.req = typedIn(this.req as Editor, field, value, ERROR_GROUPS);
         this.plan = null; // what a change would do depends on what is here
     }
 
@@ -1285,26 +1183,17 @@ export default class KvellLeave extends LightningElement {
         this.finishRequest();
     }
 
-    /** @param {Id} id */
-    markChecked(id) {
+    markChecked(id: Id) {
         if (!this.checked.includes(id)) this.checked = [...this.checked, id];
     }
 
-    /**
-     * An Accept of that request (of any, with no id) is still waiting for its answer.
-     * @param {Id | null} [id]
-     * @returns {boolean}
-     */
-    acceptWaiting(id) {
-        return waiting(this.actions, (/** @type {{ kind?: unknown, id?: unknown }} */ a) => a.kind === 'accept' && (id === undefined || a.id === id));
+    /** An Accept of that request (of any, with no id) is still waiting for its answer. */
+    acceptWaiting(id?: Id | null): boolean {
+        return waiting(this.actions, (a: { kind?: unknown, id?: unknown }) => a.kind === 'accept' && (id === undefined || a.id === id));
     }
 
-    /**
-     * Is this date inside the records held (all of them when the data doesn't say which).
-     * @param {DateText} date
-     * @returns {boolean}
-     */
-    isHeld(date) {
+    /** Is this date inside the records held (all of them when the data doesn't say which). */
+    isHeld(date: DateText): boolean {
         return isHeld(this._data?.range, date);
     }
 
@@ -1322,8 +1211,7 @@ export default class KvellLeave extends LightningElement {
         this.startPlan(true);
     }
 
-    /** @param {boolean} cancel */
-    startPlan(cancel) {
+    startPlan(cancel: boolean) {
         // Another request's Accept is still saving: one at a time, said in words.
         if (this.acceptWaiting()) {
             this.say('Still saving. Please try again in a moment.');
@@ -1348,7 +1236,7 @@ export default class KvellLeave extends LightningElement {
      */
     confirmPlan() {
         // Its yes is offered only with the plan shown.
-        const shown = /** @type {Plan} */ (this.plan);
+        const shown = this.plan as Plan;
         const plan = this.acceptPlan(shown.cancel);
         this.refuse(plan.errors);
         if (plan.errors.length) {
@@ -1374,21 +1262,16 @@ export default class KvellLeave extends LightningElement {
     /**
      * What Accept (or Cancel the earlier request) will do, or the problems in words (kvellAcceptPlan);
      * when it needs days not held, they are asked for (LEAVE-22).
-     * @param {boolean} cancel
-     * @returns {Plan}
      */
-    acceptPlan(cancel) {
+    acceptPlan(cancel: boolean): Plan {
         // Accept and Cancel the earlier request are on the request's form, drawn with its draft.
-        const plan = acceptPlan(this._data, this.chosenRequest, /** @type {RequestDraft} */ (this.draft), { cancel, requests: this.requests });
+        const plan = acceptPlan(this._data, this.chosenRequest, this.draft as RequestDraft, { cancel, requests: this.requests });
         if (plan.need) this.dispatchEvent(new CustomEvent('needdata', { detail: plan.need }));
         return plan;
     }
 
-    /**
-     * Send what an Accept will do as one change with its own token; said once it is answered (see `saved`).
-     * @param {Plan} plan
-     */
-    sendPlan(plan) {
+    /** Send what an Accept will do as one change with its own token; said once it is answered (see `saved`). */
+    sendPlan(plan: Plan) {
         this.say(plan.saying);
         // In the preview the answer comes at once.
         this.sendAction({ type: 'saveRecords', changes: plan.changes }, { kind: 'accept', id: plan.id, draft: this.draft, record: plan.record, done: plan.done, date: plan.date }, 'accept');
@@ -1397,11 +1280,8 @@ export default class KvellLeave extends LightningElement {
     /**
      * A decision sent with its own token (SHOW-135): once its answer is yes the frame's saved line says
      * what was done (SHOW-790); `about.refusal` starts what is said here when it is refused, with Salesforce's own words.
-     * @param {object} change
-     * @param {About} about
-     * @param {string} [prefix]
      */
-    sendAction(change, about, prefix = 'leave') {
+    sendAction(change: object, about: About, prefix: string = 'leave') {
         const out = sendTracked(this.actions, change, about, prefix);
         this.actions = out.saves;
         this.send(out.change);
@@ -1416,7 +1296,7 @@ export default class KvellLeave extends LightningElement {
     setAside() {
         if (this.acceptWaiting(this.chosenId)) return;
         // Set aside (and the note's duplicate) is on the request chosen.
-        const { record, about } = setAsideChange(/** @type {Id} */ (this.chosenId), /** @type {LeaveRequest} */ (this.chosenRequest).status);
+        const { record, about } = setAsideChange(this.chosenId as Id, (this.chosenRequest as LeaveRequest).status);
         this.plan = null;
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
@@ -1426,7 +1306,7 @@ export default class KvellLeave extends LightningElement {
      */
     notApproved() {
         if (this.acceptWaiting(this.chosenId)) return;
-        const { record, about } = notApprovedChange(/** @type {Id} */ (this.chosenId));
+        const { record, about } = notApprovedChange(this.chosenId as Id);
         this.plan = null;
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
@@ -1446,7 +1326,7 @@ export default class KvellLeave extends LightningElement {
     /** The file chooser itself is hidden; its button, styled as every other, opens it (U16). */
     openFilePicker() {
         // The template is this component's shadow root, and it always holds the hidden file chooser (the casts).
-        /** @type {HTMLInputElement} */ (/** @type {ShadowRoot} */ (this.template).querySelector('input[data-field="file"]')).click();
+        ((this.template as ShadowRoot).querySelector('input[data-field="file"]') as HTMLInputElement).click();
     }
 
     get fileName() {
@@ -1460,17 +1340,12 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = 'bar:add';
     }
 
-    /** @param {KeyboardEvent} event */
-    addKey(event) {
+    addKey(event: KeyboardEvent) {
         if (event.key === 'Escape') this.cancelAdding();
     }
 
-    /**
-     * Refuse what was added, tied to the box ('text') or the file chooser ('file'), and move focus there.
-     * @param {'text' | 'file'} field
-     * @param {string} text
-     */
-    addError(field, text) {
+    /** Refuse what was added, tied to the box ('text') or the file chooser ('file'), and move focus there. */
+    addError(field: 'text' | 'file', text: string) {
         this.add = { ...this.add, error: text, errorField: field };
         this.focusNext = '[data-panel="add"] [aria-invalid="true"]';
     }
@@ -1479,17 +1354,19 @@ export default class KvellLeave extends LightningElement {
         return addView(this.add);
     }
 
-    /** @param {{ target: { value: string } }} event the box typed or pasted in */
-    editAddText(event) {
+    /**
+     * @param event the box typed or pasted in
+     */
+    editAddText(event: { target: { value: string } }) {
         this.reading++; // what is typed or pasted wins over a file still being read
         this.add = { ...this.add, text: event.target.value, error: '' };
     }
 
     /**
      * A .txt or .eml file, read here in the browser; an email file shows only its readable part.
-     * @param {{ target: HTMLInputElement }} event the file chooser
+     * @param event the file chooser
      */
-    chooseFile(event) {
+    chooseFile(event: { target: HTMLInputElement }) {
         const file = event.target.files?.[0];
         if (!file) return;
         const problem = fileProblem(file);
@@ -1520,7 +1397,7 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         // Add request is offered only with the records and today, which the frame gives together.
-        const record = { source: this.add.source, status: 'new', text, ...readFrom(text, /** @type {DateText} */ (this._today), this._data, this.reasonNames) };
+        const record = { source: this.add.source, status: 'new', text, ...readFrom(text, this._today as DateText, this._data, this.reasonNames) };
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, { kind: 'add', text: this.add.text, source: this.add.source, fileName: this.add.fileName });
         this.leaveRequest();
         this.req = null;
@@ -1569,25 +1446,25 @@ export default class KvellLeave extends LightningElement {
     /** Ask for the dates just before those held: a load around that date ends the day before them. */
     showEarlier() {
         // The arrows are offered only with the dates held (rangeMoves).
-        const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
+        const { from, to } = (this._data as Records).range as import('kvell/types').DateRange;
         this.rangeAsked = { from, to, earlier: true };
         this.asking = NOT_ASKING;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: earlierDate(/** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range)) } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: earlierDate((this._data as Records).range as import('kvell/types').DateRange) } }));
     }
 
     /** Ask for the dates just after those held: a load around that date starts the day after them. */
     showLater() {
         // The arrows are offered only with the dates held (rangeMoves).
-        const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
+        const { from, to } = (this._data as Records).range as import('kvell/types').DateRange;
         this.rangeAsked = { from, to, earlier: false };
         this.asking = NOT_ASKING;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: laterDate(/** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range)) } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: laterDate((this._data as Records).range as import('kvell/types').DateRange) } }));
     }
 
     /** D220: back to the dates around today, from the top bar's today mark. */
     showToday() {
         // The mark is offered only with the dates held and today (rangeMoves).
-        const { from, to } = /** @type {import('kvell/types').DateRange} */ (/** @type {Records} */ (this._data).range);
+        const { from, to } = (this._data as Records).range as import('kvell/types').DateRange;
         this.rangeAsked = { from, to, earlier: false };
         this.asking = NOT_ASKING;
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: this.today } }));
@@ -1600,7 +1477,7 @@ export default class KvellLeave extends LightningElement {
 
     get askingRemove() {
         // Read only past Boolean(this.editingId).
-        return Boolean(this.editingId) && isAsked(this.asking, /** @type {Id} */ (this.editingId));
+        return Boolean(this.editingId) && isAsked(this.asking, this.editingId as Id);
     }
 
     get removeLabel() {
@@ -1614,7 +1491,7 @@ export default class KvellLeave extends LightningElement {
     // Removing still asks first (SHOW-135). The pressed button is replaced by others, so focus moves to the one now in its place.
     askRemove() {
         // Remove is offered only in the editor of a recorded absence.
-        this.asking = ask(/** @type {Id} */ (this.editingId), this.removeQuestion);
+        this.asking = ask(this.editingId as Id, this.removeQuestion);
         this.focusNext = '[data-panel="record"] [data-action="remove"]';
     }
 
@@ -1636,7 +1513,7 @@ export default class KvellLeave extends LightningElement {
         letGo(this.recordKey(id));
         this.putAway(this.rec);
         // An editor always has a baseline (start and resume give one).
-        this.rec = start(/** @type {Values} */ (this.rec.ed.baseline)); // nothing typed on it is saved or kept now
+        this.rec = start(this.rec.ed.baseline as Values); // nothing typed on it is saved or kept now
         this.stopEditing();
         this.recording = false;
         this.focusNext = 'bar:record';
@@ -1661,7 +1538,7 @@ export default class KvellLeave extends LightningElement {
         }
         // A new absence still being made comes back to its form, with what was changed after its press.
         const key = this.recordKey(null);
-        if (waiting(forget(this.away, (/** @type {{ key?: unknown }} */ about) => about.key !== key))) this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
+        if (waiting(forget(this.away, (about: { key?: unknown }) => about.key !== key))) this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
         this.recording = true;
         this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] h2';
@@ -1675,11 +1552,11 @@ export default class KvellLeave extends LightningElement {
     resumeMade() {
         const key = this.recordKey(null);
         // What is kept under Record absence's key is its editor's keptOf.
-        const left = /** @type {Kept | undefined} */ (kept(key));
-        if (!left?.making || waiting(forget(this.away, (/** @type {{ key?: unknown }} */ about) => about.key !== key))) return false;
+        const left = kept(key) as Kept | undefined;
+        if (!left?.making || waiting(forget(this.away, (about: { key?: unknown }) => about.key !== key))) return false;
         letGo(key);
         // A new absence's draft is Record absence's form.
-        const made = madeFrom(left, this._data?.absences, (a) => a.teacherId === /** @type {AbsenceForm} */ (left.draft).teacherId && a.date === /** @type {AbsenceForm} */ (left.draft).date);
+        const made = madeFrom(left, this._data?.absences, (a) => a.teacherId === (left.draft as AbsenceForm).teacherId && a.date === (left.draft as AbsenceForm).date);
         if (!made) {
             this.rec = resume({ draft: left.draft, baseline: left.baseline, refused: true });
             this.tell(`The new ${word('absence', this.words)} may not have been added. Please check before adding it again.`);
@@ -1696,11 +1573,11 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9).
-     * @param {{ currentTarget: { dataset: { id: Id } } }} event an absence's row
+     * @param event an absence's row
      */
-    changeAbsence(event) {
+    changeAbsence(event: { currentTarget: { dataset: { id: Id } } }) {
         // The rows are the absences held.
-        const a = /** @type {Absence} */ (this.absences.find((x) => x.id === event.currentTarget.dataset.id));
+        const a = this.absences.find((x) => x.id === event.currentTarget.dataset.id) as Absence;
         // TEACH-670 (HIST-29): nothing of an erased person's is opened to change.
         if (this.teachers.some((t) => t.id === a?.teacherId && t.erased)) return;
         this.leaveRecord();
@@ -1710,19 +1587,11 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = '[data-panel="record"] h2';
     }
 
-    /**
-     * @param {Absence} a
-     * @returns {AbsenceForm}
-     */
-    absenceValues(a) {
+    absenceValues(a: Absence): AbsenceForm {
         return absenceValues(a, this.reasons);
     }
 
-    /**
-     * @param {Id | null | undefined} id
-     * @returns {string}
-     */
-    recordKey(id) {
+    recordKey(id: Id | null | undefined): string {
         return recordKey(id);
     }
 
@@ -1730,12 +1599,8 @@ export default class KvellLeave extends LightningElement {
      * Open Record absence on an absence (or a new one, id null) with `values`, or as the admin left it
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
      * Opened `fresh`, a new absence kept there with changes is taken out of the form and given back, to keep.
-     * @param {Id | null} id
-     * @param {AbsenceForm} values
-     * @param {{ fresh?: boolean, takeBack?: boolean }} [options]
-     * @returns {Kept | null | undefined}
      */
-    openRecord(id, values, { fresh = false, takeBack = true } = {}) {
+    openRecord(id: Id | null, values: AbsenceForm, { fresh = false, takeBack = true }: { fresh?: boolean, takeBack?: boolean } = {}): Kept | null | undefined {
         if (takeBack) this.open(this.recordKey(id));
         this.editingId = id;
         this.recordSearch = null;
@@ -1744,24 +1609,24 @@ export default class KvellLeave extends LightningElement {
         // Its save still waiting (the form put away before the answer): opened by the admin, the form
         // takes that save back, so it is answered here and nothing is made twice; otherwise what was
         // changed after it stays kept for that answer (SHOW-134).
-        const mine = forget(this.away, (/** @type {{ key?: unknown }} */ about) => about.key !== key);
+        const mine = forget(this.away, (about: { key?: unknown }) => about.key !== key);
         if (waiting(mine)) {
             if (!takeBack) {
                 this.rec = start(values);
                 return;
             }
             // What is kept under Record absence's key is its editor's keptOf.
-            const left = /** @type {Kept | undefined} */ (kept(key));
+            const left = kept(key) as Kept | undefined;
             letGo(key);
             this.away = forget(this.away, { key });
             // mine is waiting, so it holds a save, sent by finishRecord with what Sent says (its draft).
-            const last = /** @type {import('c/kvellAutosave').Sent} */ (waitingFor(mine).at(-1));
+            const last = waitingFor(mine).at(-1) as import('c/kvellAutosave').Sent;
             this.rec = { ...start(values), ed: { draft: left?.draft ?? last.draft, baseline: last.draft }, saves: mine, again: true, status: SAVING };
             return;
         }
         // What is kept under Record absence's keys is its editor's keptOf.
-        const left = fresh ? null : /** @type {Kept | undefined} */ (kept(key));
-        const dropped = fresh ? /** @type {Kept | undefined} */ (kept(key)) : null;
+        const left = fresh ? null : (kept(key) as Kept | undefined);
+        const dropped = fresh ? (kept(key) as Kept | undefined) : null;
         letGo(key);
         this.rec = left ? resume(left) : start(values);
         if (left) this.finishRecord({ leaving: true });
@@ -1772,21 +1637,16 @@ export default class KvellLeave extends LightningElement {
      * A new absence typed and not saved, taken out of Record absence when it opened afresh for the admin
      * (a teacher sent here, Today's Record absence): kept, and said on the note until Bring it back
      * opens it again (SHOW-134, D108).
-     * @param {Kept | null | undefined} draft
      */
-    keepEarlier(draft) {
+    keepEarlier(draft: Kept | null | undefined) {
         if (!draft) return;
         this.keptAbsences = [...this.keptAbsences, draft];
         this.session = failedAway(this.session, `${EARLIER}:${this.keptAbsences.length}`, this.keptWords(draft));
     }
 
-    /**
-     * @param {Kept} draft
-     * @returns {string}
-     */
-    keptWords(draft) {
+    keptWords(draft: Kept): string {
         // A new absence's draft is Record absence's form.
-        return `${this.absenceName(/** @type {AbsenceForm} */ (draft.draft))} isn't recorded yet. Bring it back to finish it.`;
+        return `${this.absenceName(draft.draft as AbsenceForm)} isn't recorded yet. Bring it back to finish it.`;
     }
 
     get hasKeptAbsence() {
@@ -1796,7 +1656,7 @@ export default class KvellLeave extends LightningElement {
     /** Bring it back sits beside its own words only, never beside other news. */
     get bringBackShown() {
         // Read only when one is kept (hasKeptAbsence first).
-        return this.hasKeptAbsence && this.noteText === this.keptWords(/** @type {Kept} */ (this.keptAbsences.at(-1)));
+        return this.hasKeptAbsence && this.noteText === this.keptWords(this.keptAbsences.at(-1) as Kept);
     }
 
     /** A new absence in the form being recorded: Bring it back waits for its answer, so nothing is swapped out from under its save. */
@@ -1848,28 +1708,22 @@ export default class KvellLeave extends LightningElement {
         this.refusedAway(this.rec, this.recordKey(this.editingId), this.absenceName(this.form));
     }
 
-    /**
-     * Back to recording a new absence, the form empty on the same date; what was left there is kept (D108).
-     * @param {boolean} [leaving]
-     */
-    stopEditing(leaving = true) {
+    /** Back to recording a new absence, the form empty on the same date; what was left there is kept (D108). */
+    stopEditing(leaving: boolean = true) {
         if (leaving) this.leaveRecord();
         // Not opened by the admin: a new absence still being made stays with its answer.
         this.openRecord(null, { ...this.emptyForm(), date: this.form.date }, { takeBack: false });
     }
 
-    /**
-     * Record absence's form as the admin has it (the draft of its editor).
-     * @returns {AbsenceForm}
-     */
-    get form() {
+    /** Record absence's form as the admin has it (the draft of its editor). */
+    get form(): AbsenceForm {
         // Record absence's editor holds its form: it starts from emptyForm or absenceValues, and fields typed into those.
-        return /** @type {AbsenceForm} */ (this.rec.ed.draft);
+        return this.rec.ed.draft as AbsenceForm;
     }
 
     get recordSearchShown() {
         // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
-        return recordSearchShown(this.recordSearch, this.form.teacherId, this.editingId, this.teachers, /** @type {DateText} */ (this.form.date || this._today));
+        return recordSearchShown(this.recordSearch, this.form.teacherId, this.editingId, this.teachers, (this.form.date || this._today) as DateText);
     }
 
     /** The center's absence reasons, as Record absence offers them. */
@@ -1890,9 +1744,8 @@ export default class KvellLeave extends LightningElement {
     /**
      * What each teacher field holds: Record absence's ('record'), the request's "Teacher it is from"
      * ('request'). `text` is what the box shows for the one chosen.
-     * @param {'record' | 'request'} name
      */
-    comboSource(name) {
+    comboSource(name: 'record' | 'request') {
         if (name === 'record') {
             const f = this.form;
             return { search: this.recordSearchShown, chosen: f.teacherId, text: this.recordSearchShown, options: this.activeTeachers };
@@ -1904,7 +1757,7 @@ export default class KvellLeave extends LightningElement {
             const text = id ? `${this.teacherName(id)}${inactive ? ' (inactive)' : ''}` : '';
             // R5: those active on the request's first day (D153).
             // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).
-            return { search: this.draftSearch ?? text, chosen: id, text, options: activeTeachers(this.teachers, /** @type {DateText} */ (this.draft?.startDate || this._today)) };
+            return { search: this.draftSearch ?? text, chosen: id, text, options: activeTeachers(this.teachers, (this.draft?.startDate || this._today) as DateText) };
         }
         return null;
     }
@@ -1917,18 +1770,18 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * A field of Record absence picked or changed: saved when it can be (SHOW-134).
-     * @param {{ target: { dataset: { field: string }, checked: boolean, value: string } }} event a field of the form (data-field)
+     * @param event a field of the form (data-field)
      */
-    editForm(event) {
+    editForm(event: { target: { dataset: { field: string }, checked: boolean, value: string } }) {
         this.pickForm(event);
         this.finishRecord();
     }
 
     /**
      * A choice in a list (the reason): kept; saved once focus leaves the list.
-     * @param {{ target: { dataset: { field: string }, checked: boolean, value: string } }} event a field of the form (data-field)
+     * @param event a field of the form (data-field)
      */
-    pickForm(event) {
+    pickForm(event: { target: { dataset: { field: string }, checked: boolean, value: string } }) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
         this.rec = typedIn(this.rec, field, value, ERROR_GROUPS);
@@ -1942,8 +1795,10 @@ export default class KvellLeave extends LightningElement {
      * Typing in a teacher field (kvellTeacherPicker lists the matches): a name typed in full that
      * only one teacher has chooses them, anything else chooses no one (Everyone, in the filter).
      */
-    /** @param {{ currentTarget: { dataset: { combo: string } }, detail: { search: string, id: Id } }} event a teacher field (data-combo) typed in */
-    typeTeacher(event) {
+    /**
+     * @param event a teacher field (data-combo) typed in
+     */
+    typeTeacher(event: { currentTarget: { dataset: { combo: string } }, detail: { search: string, id: Id } }) {
         const name = event.currentTarget.dataset.combo;
         const { search, id } = event.detail;
         if (name === 'record') {
@@ -1958,9 +1813,9 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Leaving a field (its list closes): the filter goes back to showing who it filters by, and a teacher field saves (SHOW-134).
-     * @param {{ currentTarget: { dataset: { combo: string } } }} event a teacher field (data-combo) left
+     * @param event a teacher field (data-combo) left
      */
-    closeTeachers(event) {
+    closeTeachers(event: { currentTarget: { dataset: { combo: string } } }) {
         const name = event.currentTarget.dataset.combo;
         if (name === 'record') this.finishRecord();
         if (name === 'request') this.finishRequest();
@@ -1968,9 +1823,9 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * A teacher chosen from a field's matches (Enter or a click).
-     * @param {{ currentTarget: { dataset: { combo: string } }, detail: { id: Id } }} event a teacher field (data-combo)
+     * @param event a teacher field (data-combo)
      */
-    pickTeacher(event) {
+    pickTeacher(event: { currentTarget: { dataset: { combo: string } }, detail: { id: Id } }) {
         const name = event.currentTarget.dataset.combo;
         const { id } = event.detail;
         if (name === 'record') {
@@ -1985,32 +1840,21 @@ export default class KvellLeave extends LightningElement {
         }
     }
 
-    /**
-     * The request's teacher changed: a change saved once finished, as any other (LEAVE-12).
-     * @param {Id} id
-     */
-    setDraftTeacher(id) {
+    /** The request's teacher changed: a change saved once finished, as any other (LEAVE-12). */
+    setDraftTeacher(id: Id) {
         // The request's teacher field is drawn with its editor and draft.
-        this.req = { .../** @type {Editor} */ (this.req), errors: clearField(/** @type {Editor} */ (this.req).errors, 'teacherId') };
-        if (id === /** @type {RequestDraft} */ (this.draft).teacherId) return;
+        this.req = { ...(this.req as Editor), errors: clearField((this.req as Editor).errors, 'teacherId') };
+        if (id === (this.draft as RequestDraft).teacherId) return;
         this.req = typedIn(this.req, 'teacherId', id);
         this.plan = null;
     }
 
-    /**
-     * @param {Pick<AbsenceForm, 'teacherId' | 'date'>} f
-     * @returns {string}
-     */
-    absenceName(f) {
+    absenceName(f: Pick<AbsenceForm, 'teacherId' | 'date'>): string {
         return absenceName(f, this.teachers, this.words);
     }
 
-    /**
-     * Record absence's checks (leaveAbsences' recordCheck); a day not held is asked for.
-     * @param {AbsenceForm} f
-     * @param {Id | null} [editing]
-     */
-    recordCheck(f, editing = this.editingId) {
+    /** Record absence's checks (leaveAbsences' recordCheck); a day not held is asked for. */
+    recordCheck(f: AbsenceForm, editing: Id | null = this.editingId) {
         return recordCheck(f, editing, {
             data: this._data,
             words: this.words,
@@ -2025,20 +1869,19 @@ export default class KvellLeave extends LightningElement {
      * the admin counts as filled. Once recorded, a finished change to it saves (SHOW-134), one save at
      * a time. `submit` (and Try again) moves focus to the first field in error. A change just refused and
      * unchanged since is never sent again unless by hand (finish's byHand); `leaving` is passed on but changes nothing.
-     * @param {Finishing} [finishing]
      */
-    finishRecord({ submit = false, leaving = false } = {}) {
+    finishRecord({ submit = false, leaving = false }: Finishing = {}) {
         if (!this.recording && !submit) return;
         if (!this.editingId && !submit) return;
         let st = this.rec;
         // Record absence's editor holds its form.
-        const f = /** @type {AbsenceForm} */ (st.ed.draft);
+        const f = st.ed.draft as AbsenceForm;
         if (submit && !this.editingId && !hasChanges(st.ed)) st = { ...st, ed: { ...st.ed, baseline: {} } };
         const what = absenceWhat(f, this.teachers);
         // finish doesn't read `leaving` (the cast lets it through); finish itself holds a change refused and unchanged since, unless byHand.
-        const out = finish(st, /** @type {import('c/kvellAutosave').FinishOptions} */ ({
+        const out = finish(st, {
             // Record absence's draft is its form.
-            check: (draft) => this.recordCheck(/** @type {AbsenceForm} */ (draft)),
+            check: (draft) => this.recordCheck(draft as AbsenceForm),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
             about: { id: this.editingId, isNew: !this.editingId, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence', key: this.recordKey(this.editingId) },
             prefix: 'absence',
@@ -2047,7 +1890,7 @@ export default class KvellLeave extends LightningElement {
             // Recording a new absence is a press (LEAVE-16); Try again and Enter are presses too.
             byHand: submit,
             explicit: !this.editingId
-        }));
+        } as import('c/kvellAutosave').FinishOptions);
         // Save pressed on a form nobody changed shows what is missing, but holds nothing as "Not saved yet".
         this.rec = submit && !this.editingId && !hasChanges(this.rec.ed) && !out.change ? { ...out.st, ed: this.rec.ed, held: '' } : out.st;
         if (out.change) this.send(out.change);
@@ -2076,12 +1919,12 @@ export default class KvellLeave extends LightningElement {
      * Open Mon, Dec 7 in Coverage beside it, without taking focus from where the admin is working. A
      * new one becomes the absence the editor changes. A refusal keeps the form as typed (the status
      * line says so; the frame gives Salesforce's words).
-     * @param {RecordAnswer} settled Record absence's save (finishRecord's about), its draft the form
+     * @param settled Record absence's save (finishRecord's about), its draft the form
      */
-    settleRecord(settled) {
+    settleRecord(settled: RecordAnswer) {
         if (!settled.ok) return;
         if (!settled.id) {
-            const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === /** @type {AbsenceForm} */ (settled.draft).teacherId && a.date === /** @type {AbsenceForm} */ (settled.draft).date);
+            const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === (settled.draft as AbsenceForm).teacherId && a.date === (settled.draft as AbsenceForm).date);
             if (!made) {
                 // Saved, but not found: the editor starts afresh rather than make it a second time.
                 this.openRecord(null, { ...this.emptyForm(), date: settled.date });
@@ -2099,41 +1942,28 @@ export default class KvellLeave extends LightningElement {
     /**
      * LEAVE-60: what an absence saved does to its day, said once nothing else waits (tellDone), with its
      * Open … in Coverage; what was saved is the frame's saved line's to say (SHOW-134).
-     * @param {DateText} date
      */
-    tellDay(date) {
+    tellDay(date: DateText) {
         this.dayNote = this.dayEffect(date);
         this.tellDone(this.dayNote, date);
     }
 
-    /**
-     * @param {DateText} date
-     * @returns {string}
-     */
-    dayEffect(date) {
+    dayEffect(date: DateText): string {
         // Asked only once a save is answered, with the records here.
-        return dayEffect(/** @type {Records} */ (this._data), date, this.words);
+        return dayEffect(this._data as Records, date, this.words);
     }
 
     // ---------- shared ----------
 
-    /**
-     * Accept's refusals ({ field, text }) on the request's form, focus moving to the first field marked (LEAVE-24).
-     * @param {readonly Refusal[]} errors
-     */
-    refuse(errors) {
+    /** Accept's refusals ({ field, text }) on the request's form, focus moving to the first field marked (LEAVE-24). */
+    refuse(errors: readonly Refusal[]) {
         // Accept and Cancel the earlier request are on the request's form, drawn with its editor.
-        this.req = { .../** @type {Editor} */ (this.req), errors: errorsOf(errors) };
+        this.req = { ...(this.req as Editor), errors: errorsOf(errors) };
         this.focusFirst('request', REQUEST_ORDER, this.req.errors);
     }
 
-    /**
-     * Focus the first field in error in a form's own order; an error about no field leaves focus where it is.
-     * @param {string} panelKey
-     * @param {string[]} order
-     * @param {FieldErrors | null | undefined} errors
-     */
-    focusFirst(panelKey, order, errors) {
+    /** Focus the first field in error in a form's own order; an error about no field leaves focus where it is. */
+    focusFirst(panelKey: string, order: string[], errors: FieldErrors | null | undefined) {
         const selector = firstErrorSelector(panelKey, order, errors);
         if (selector) this.focusNext = selector;
     }
@@ -2142,30 +1972,18 @@ export default class KvellLeave extends LightningElement {
      * Say what was done, where a screen reader announces it, and move focus there: the button just
      * pressed may be gone (a request accepted, a row removed), and focus must not drop to the page.
      */
-    /**
-     * @param {string} text
-     * @param {DateText | null | undefined} [date]
-     */
-    say(text, date = null) {
+    say(text: string, date: DateText | null | undefined = null) {
         this.note = { text, date };
         this.focusNote = true;
     }
 
-    /**
-     * Said in the same place, but focus stays where the admin is working (an autosave answered).
-     * @param {string} text
-     * @param {DateText | null | undefined} [date]
-     */
-    tell(text, date = null) {
+    /** Said in the same place, but focus stays where the admin is working (an autosave answered). */
+    tell(text: string, date: DateText | null | undefined = null) {
         this.note = { text, date };
     }
 
-    /**
-     * Said as tell is, for a save done: "Saving…" or what isn't saved stands in its place until nothing is (SHOW-134).
-     * @param {string} text
-     * @param {DateText | null | undefined} [date]
-     */
-    tellDone(text, date = null) {
+    /** Said as tell is, for a save done: "Saving…" or what isn't saved stands in its place until nothing is (SHOW-134). */
+    tellDone(text: string, date: DateText | null | undefined = null) {
         this.note = { text, date, done: true };
     }
 
@@ -2188,12 +2006,12 @@ export default class KvellLeave extends LightningElement {
         this.session = arrive(this.session, 'leave:');
         for (let i = 1; kept(`${EARLIER}:${i}`); i++) {
             // Kept there by disconnectedCallback: Record absence's keptOf.
-            const d = /** @type {Kept} */ (kept(`${EARLIER}:${i}`));
+            const d = kept(`${EARLIER}:${i}`) as Kept;
             letGo(`${EARLIER}:${i}`);
             this.keepEarlier(d);
         }
         // What is kept under Record absence's key is its editor's keptOf.
-        const left = /** @type {Kept | undefined} */ (kept(this.recordKey(null)));
+        const left = kept(this.recordKey(null)) as Kept | undefined;
         // One pressed before it went comes back when Record absence opens: still being made (its
         // save taken back) or made since (resumeMade), never as a fresh form to press twice.
         if (!left || left.making) return;
@@ -2205,7 +2023,7 @@ export default class KvellLeave extends LightningElement {
     renderedCallback() {
         // The template is this component's shadow root, and the selectors name the add box, the note,
         // fields and buttons (all focusable) and the absences' rows (the casts).
-        const box = /** @type {HTMLTextAreaElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('textarea[data-field="text"]'));
+        const box = (this.template as ShadowRoot).querySelector('textarea[data-field="text"]') as HTMLTextAreaElement | null;
         if (box && box.value !== this.add.text) box.value = this.add.text;
         if (this.focusIfDropped) {
             this.focusIfDropped = false;
@@ -2213,14 +2031,14 @@ export default class KvellLeave extends LightningElement {
             // panel's heading, or the tab shown, takes focus rather than the page.
             const active = document.activeElement;
             if (!active || active === document.body) {
-                const root = /** @type {ShadowRoot} */ (this.template);
+                const root = this.template as ShadowRoot;
                 const to = ['[data-panel="request"] h2', '[data-panel="record"] h2', '[role="tab"][aria-selected="true"]'].map((sel) => root.querySelector(sel)).find(Boolean);
-                /** @type {HTMLElement | undefined} */ (to)?.focus();
+                (to as HTMLElement | undefined)?.focus();
             }
         }
         if (this.focusNote) {
             this.focusNote = false;
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('.note'))?.focus();
+            ((this.template as ShadowRoot).querySelector('.note') as HTMLElement | null)?.focus();
         }
         if (this.hasData) tellBar(this, this.bar);
         // D218: Add request and Record absence are the frame's, in the top bar.
@@ -2229,19 +2047,19 @@ export default class KvellLeave extends LightningElement {
             this.focusNext = null;
         }
         if (this.focusNext) {
-            const target = /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector(this.focusNext));
+            const target = (this.template as ShadowRoot).querySelector(this.focusNext) as HTMLElement | null;
             this.focusNext = null;
             target?.focus();
         }
         if (this.focusRow) {
             const { id, action } = this.focusRow;
             this.focusRow = null;
-            const row = [.../** @type {NodeListOf<HTMLTableRowElement & { dataset: { id?: Id } }>} */ (/** @type {ShadowRoot} */ (this.template).querySelectorAll('tr[data-id]'))].find((tr) => tr.dataset.id === id);
-            /** @type {HTMLElement | null | undefined} */ (row?.querySelector(`[data-action="${action}"]`))?.focus();
+            const row = [...((this.template as ShadowRoot).querySelectorAll('tr[data-id]') as NodeListOf<HTMLTableRowElement & { dataset: { id?: Id } }>)].find((tr) => tr.dataset.id === id);
+            (row?.querySelector(`[data-action="${action}"]`) as HTMLElement | null | undefined)?.focus();
         }
         if (this.focusDate) {
             this.focusDate = false;
-            /** @type {HTMLElement | null} */ (/** @type {ShadowRoot} */ (this.template).querySelector('[data-panel="record"] [data-field="date"]'))?.focus();
+            ((this.template as ShadowRoot).querySelector('[data-panel="record"] [data-field="date"]') as HTMLElement | null)?.focus();
         }
     }
 
@@ -2249,14 +2067,13 @@ export default class KvellLeave extends LightningElement {
      * Below 1180px a panel is a drawer over the list (the shared side-panel rule), so focus left on
      * the row chosen would sit behind it: focus moves to the drawer's heading. Beside the list (a
      * sticky panel, not a fixed one) focus stays on the row.
-     * @param {string} selector
      */
-    focusIfDrawer(selector) {
+    focusIfDrawer(selector: string) {
         // After the render this change brings (renders run first), or at once when nothing renders.
         Promise.resolve().then(() => {
             // The template is this component's shadow root, and every panel has its heading (the casts).
-            const panel = /** @type {ShadowRoot} */ (this.template).querySelector(selector);
-            if (panel && getComputedStyle(panel).position === 'fixed') /** @type {HTMLElement} */ (panel.querySelector('h2')).focus();
+            const panel = (this.template as ShadowRoot).querySelector(selector);
+            if (panel && getComputedStyle(panel).position === 'fixed') (panel.querySelector('h2') as HTMLElement).focus();
         });
     }
 
@@ -2274,11 +2091,10 @@ export default class KvellLeave extends LightningElement {
 
     openDay() {
         // Open … in Coverage is offered only beside a note about a day.
-        this.dispatchEvent(new CustomEvent('openday', { detail: { date: /** @type {Note} */ (this.note).date } }));
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: (this.note as Note).date } }));
     }
 
-    /** @param {object} change */
-    send(change) {
+    send(change: object) {
         this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 }
