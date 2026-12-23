@@ -64,8 +64,10 @@ Access works; that is the center's to decide (above).
      as the center says (CLOUD-4): each access manager's own email, in full. Never `everyone`, `*` or a
      domain such as `@example.org`: Kvell then makes nobody an access manager and writes "KVELL_ACCESS_MANAGERS must
      list admins' emails" in the Worker's log (CLOUD-8). Empty, nobody opens every location.
-     A Kvell set up before this name (D300) kept the list under another: set this one with the same emails, check
-     that an access manager still sees every location, then `npx wrangler secret list` and delete the old one.
+     A Kvell set up before this name (D300) kept the list under another, which it no longer
+     reads. Cloudflare never shows it again, so ask the center who they are and set this one before deploying. After, check that an access manager
+     still sees every location, find the old name with `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list`, and on the center's yes
+     `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete <old name>`.
    They stay when Kvell is put there again.
 8. **Check Access is in front.** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <address>`
    now says `302` and a `cloudflareaccess.com` login address; `curl -s <the certs address>` answers

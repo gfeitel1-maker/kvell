@@ -55,11 +55,11 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    holds the old set still sees every location in Salesforce's own pages. So, right after the deploy:
    1. `sf data query --target-org kvell --query "SELECT Name FROM PermissionSet WHERE Name LIKE 'Kvell\_%'"`. The set that isn't
       `Kvell_Admin`, `Kvell_Access_Manager` or `Kvell_Time_Off_Form` is the old one. If there is none, stop here.
+      If a permission set group holds the old set, a person adds the new one to that group first (Setup, **Permission Set Groups**).
    2. `sf data query --target-org kvell --query "SELECT Assignee.Username FROM PermissionSetAssignment WHERE PermissionSet.Name = '<the old one>'"`.
       Show the list to the person who decides who gives access. On their yes, give each one Kvell Access Manager (step 4's second command).
    3. Check each now holds it, with the same query and the new name. Then a person deletes the old set, and it alone: Setup, **Permission Sets**, its name,
-      **Manage Assignments**, take everyone out, back, **Delete**; then **Custom Permissions**, the old one of the same name, **Del**. If the
-      old set is in a permission set group, put the new one in the group first.
+      **Manage Assignments**, take everyone out, back, **Delete**; then **Custom Permissions**, the old one of the same name, **Del**.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Access Manager too, given the same way
