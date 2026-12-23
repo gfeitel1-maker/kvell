@@ -152,19 +152,19 @@ function inCode(text) {
     const dashed = (prop) => prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
     const told = (n) => strings[Number(n)];
     // An element's style may be used only to place it.
-    for (const [whole, prop, call] of code.matchAll(/\.style\b(?:\??\.([a-zA-Z]+)\b(\s*\()?)?/g)) {
+    for (const [whole, prop, call] of code.matchAll(/\.style\b(?:[!?]?\.([a-zA-Z]+)\b(\s*(?:\?\.)?\()?)?/g)) {
         // Reading it back, a set property (below), or a plain object's own `style` text.
         if (call && /^(setProperty|removeProperty|getPropertyValue|slice|includes|match|startsWith)$/.test(prop)) continue;
         if (!prop || styles(dashed(prop), prop === 'transform' ? 'none' : '')) found.push(`code ${whole.trim()}`);
     }
     // --kv-host-top is the height of the header Kvell sits under, told by the page, not a look.
-    for (const [, n] of code.matchAll(/\.setProperty\(\s*"(\d+)"/g)) if (styles(told(n)) && told(n) !== '--kv-host-top') found.push(`code setProperty ${told(n)}`);
-    for (const [, n] of code.matchAll(/\.setAttribute\(\s*"(\d+)"/g)) if (told(n) === 'style' || TYPED.test(told(n))) found.push(`code setAttribute ${told(n)}`);
+    for (const [, n] of code.matchAll(/\.setProperty(?:\?\.)?\(\s*"(\d+)"/g)) if (styles(told(n)) && told(n) !== '--kv-host-top') found.push(`code setProperty ${told(n)}`);
+    for (const [, n] of code.matchAll(/\.setAttribute(?:\?\.)?\(\s*"(\d+)"/g)) if (told(n) === 'style' || TYPED.test(told(n))) found.push(`code setAttribute ${told(n)}`);
     for (const [, call] of code.matchAll(/\.(animate|insertRule|replaceSync|adoptedStyleSheets)\b/g)) found.push(`code .${call}`);
     // A string that is a style and nothing else, whole or its beginning.
     for (const string of strings) {
         if (/<style\b/i.test(string)) found.push('code <style>');
-        const parts = string.replace(/\$\{[^}]*\}/g, '${}').split(';').map((part) => part.trim()).filter(Boolean);
+        const parts = string.replace(/\$\{[^}]*\}/g, '${}').split(';').map((part) => part.trim().replace(/^(\$\{\}\s*)+(?=$|[a-z-]+\s*:)/, '')).filter(Boolean);
         const read = parts.map((part) => /^(--[\w-]+|[a-z]+(?:-[a-z]+)*)\s*:\s*(.*)$/s.exec(part));
         if (parts.length && read.every(Boolean)) for (const [, prop, value] of read) if (LOOK.test(prop) && styles(prop, value) && !(prop === 'gap' && !/\d(px|r?em|%)|var\(|\$\{/.test(value)) || prop.startsWith('--')) found.push(`code "${prop}: ${value.replace(/\s+/g, ' ')}"`);
     }

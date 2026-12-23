@@ -97,10 +97,12 @@ describe('SHOW-786 no screen gains styling of its own', () => {
         for (const look of ['box.style.color = x', 'box.style.cssText = x', 'box.style["color"] = x', 'Object.assign(box.style, x)', 'const { color } = box.style', 'box.style.setProperty("padding", z)', 'box.setAttribute("style", x)',
             'box.setAttribute("fill", x)', 'box.animate([], 3)', 'sheet.insertRule(x)', 'const s = `top:${a}px;background: ${b}`', 'const s = "color:" + c', 'const s = "<style>.a{}</style>"', 'const s = "a/*"; box.style.color = "*/"',
             // As TypeScript writes them.
-            'box!.style!.color = x', '(box as HTMLElement).style.color = x', '(box.style as any).color = x', '(<HTMLElement>box).style.background = x']) {
+            'box!.style!.color = x', 'box.style.setProperty?.("color", x)', 'box.setAttribute?.("style", x)',
+            // Built from pieces: what is put in is not read, what is written is.
+            'const s = `grid-row: ${r}; color: ${c}; ${more}`', 'const s = `${base}background:${c}`', '(box as HTMLElement).style.color = x', '(box.style as any).color = x', '(<HTMLElement>box).style.background = x']) {
             expect([look, handStyling('a.js', look).length]).toEqual([look, 1]);
         }
-        expect(handStyling('a.js', 'box.style.width = y; box.style.transform = `translate(${x}px, 0)`; const s = `top:${a}px;height:${b}px`; // box.style.color = c\nsay("Saving failed; filter: none found"); say("Kvell; gap: 3 rooms"); say("gap: 08:00 to 09:00")')).toEqual([]);
+        expect(handStyling('a.js', 'box.style!.width = y; box.style.setProperty?.("width", y); const p = `${base}top:${a}px;${more}`; const w = `${name}: ${count}`; box.style.width = y; box.style.transform = `translate(${x}px, 0)`; const s = `top:${a}px;height:${b}px`; // box.style.color = c\nsay("Saving failed; filter: none found"); say("Kvell; gap: 3 rooms"); say("gap: 08:00 to 09:00")')).toEqual([]);
     });
 
     test('SHOW-786 arranging is free: where a thing sits is not styling', () => {
