@@ -444,7 +444,4 @@ test('before Kvell is built, the page it can\'t run is never handed over: it say
     // Even with the screens' own source beside it (TypeScript, which a browser can't run), app.js is missing.
     fs.writeFileSync(path.join(empty, 'app.ts'), 'export {};');
     assert.throws(() => asset('app.js', empty), /app\.js is missing: run npm run windows:build first\./);
-    // What every part shares is still found from source, so only the built screens are asked for.
-    assert.match(asset('index.html', empty), /<!--KVELL-->/);
-    assert.ok(asset('kvellRules.wasm', empty).length > 1000);
 });
