@@ -15,7 +15,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const PAGES = ['core/preview/index.html', 'cloudflare/trial/index.html', 'core/build/page.html', 'cloudflare/form.html'];
 const SALESFORCE_PAGE = 'salesforce/force-app/main/default/pages/KvellTimeOff.page';
 const SHEETS = ['core/build/page.css', 'core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.css'];
-const CODE = ['core/preview/app.js', 'windows/app.js', 'cloudflare/app.js', 'cloudflare/form.js'];
+const CODE = ['core/preview/app.js', 'windows/app.js', 'cloudflare/app.ts', 'cloudflare/form.ts'];
 
 /*
  * What may be written as it is, because it can't be a token. Anything else must be a var(--kv-…).
@@ -98,7 +98,7 @@ describe('SHOW-780 every page that holds Kvell uses the house tokens only (D254)
         expect(code).not.toMatch(/createElement\(\s*['"]style['"]|cssText|<style|insertRule|adoptedStyleSheets/);
         expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
         // Only Kvell's own property, telling the frame there is no header over it here (SHOW-143).
-        expect([...code.matchAll(/\.style\b[^;\n]*/g)].map((m) => m[0])).toEqual(file.endsWith('/app.js') && !file.startsWith('core/') ? [".style.setProperty('--kv-host-top', '0px')"] : []);
+        expect([...code.matchAll(/\.style\b[^;\n]*/g)].map((m) => m[0])).toEqual(/\/app\.[jt]s$/.test(file) && !file.startsWith('core/') ? [".style.setProperty('--kv-host-top', '0px')"] : []);
     });
 
     test('the built style sheet is the screens\' own tokens, then the page\'s rules, and has every token they use', () => {
@@ -129,9 +129,9 @@ describe('SHOW-780 every page that holds Kvell uses the house tokens only (D254)
             expect(html).not.toMatch(/kvell-page\.css"/);
             expect(html).toMatch(/<style>\n\/\* Built by core\/build\/page\.mjs[\s\S]*:root \{[\s\S]*--kv-grey:[\s\S]*<\/style>/);
         }
-        // Written in: Kvell's page allows inline style, and the form's policy (cloudflare/front.js) does too.
+        // Written in: Kvell's page allows inline style, and the form's policy (cloudflare/front.ts) does too.
         expect(read('core/build/page.html')).toMatch(/style-src 'self' 'unsafe-inline'/);
-        expect(read('cloudflare/front.js')).toMatch(/style-src 'unsafe-inline';/);
+        expect(read('cloudflare/front.ts')).toMatch(/style-src 'unsafe-inline';/);
         // Linked: the trial site's page and its headers both allow its own files.
         expect(read('cloudflare/trial/index.html')).toMatch(/style-src 'self'/);
         expect(read('cloudflare/trial/_headers')).toMatch(/style-src 'self'/);

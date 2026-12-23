@@ -13,7 +13,7 @@ it cites (`docs/protocol/history.md`, `records.md`, `actions.md`, `access.md`, `
 | --- | --- | --- | --- | --- |
 | Apex | `salesforce/force-app/main/default/classes/KvellDoor.cls` | Salesforce | `KvellDoorCasesTest.cls`, one method per case | yes |
 | Rust, native | `core/engine/door` | (tests) | `core/engine/door/tests/cases.rs` (`PENDING` empty and held at 0) | yes |
-| Rust, WebAssembly | `core/door/kvellDoor.wasm` through `core/door/rustDoor.js` | Cloudflare (`cloudflare/place.js`) | `core/door/rustDoor.test.mjs` | yes |
+| Rust, WebAssembly | `core/door/kvellDoor.wasm` through `core/door/rustDoor.ts` | Cloudflare (`cloudflare/place.ts`) | `core/door/rustDoor.test.mjs` | yes |
 | JavaScript | `core/door/memoryDoor.js` | Windows (`windows/server.mjs`), the preview, screen tests | `scripts/memoryDoor.test.js` | no (DATA-47, D177) |
 
 `salesforce/doorCases.test.js` fails in seconds if a case has no Apex method. Every runner also checks
@@ -68,7 +68,7 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
   who and when), and end "Nothing was saved."
 - `refused`: the change can't be made as it is; plain words, never a code.
 - `problem`: a failure the door can't explain, taken back whole and said with a support code (HIST-10,
-  D233): on Salesforce by `KvellDoor`, on one computer and on Cloudflare by `core/door/host.js` around
+  D233): on Salesforce by `KvellDoor`, on one computer and on Cloudflare by `core/door/host.ts` around
   memoryDoor and the Rust keeper, which throw it (kept in the file, or as a line in the Worker's log).
 - All or nothing: a refused change leaves every record, and the history, as it was (HIST-2, HIST-6),
   including records an earlier step of it made or removed (cases "HIST-2 a record made by a change that
@@ -126,7 +126,7 @@ Rust only:
   Salesforce and Cloudflare refuse, and Cloudflare some that Salesforce refuses.
 - Numbers and text: the Rust keeper reads a JSON number as JavaScript does and writes it into text as
   JavaScript does; a lone half of a UTF-16 pair is stored as U+FFFD; a failed call takes back the clock's
-  second (CLOUD-7, `core/door/rustDoor.js`).
+  second (CLOUD-7, `core/door/rustDoor.ts`).
 - Time: Salesforce uses real seconds; memoryDoor and Rust use a clock that moves one second a change.
   The Apex runner compares messages with their time taken out. So the records read in the very second
   another admin saved them (`seen: 'same'`) are refused on Salesforce and let through by memoryDoor and
@@ -154,14 +154,14 @@ Each matches Salesforce now, with shared cases where the format can say it:
   three cases, `KvellDoor.undo`, `memoryDoor` and `undo.rs`).
 - Support codes: on one computer and on Cloudflare a problem is answered as Salesforce's door answers one,
   "Something went wrong, and nothing was saved. Please try again. For support: K7Q-4MX.", by
-  `core/door/host.js` (HIST-10, D233; tested in `core/door/__tests__/host.test.js`, `windows/server.test.mjs`
+  `core/door/host.ts` (HIST-10, D233; tested in `core/door/__tests__/host.test.js`, `windows/server.test.mjs`
   and `cloudflare/cloud.test.mjs`, as the cases can't make a keeper fail).
 - Salesforce's validation rules of times and ratios (a time off the 5-minute marks, an end not after its
   start, a ratio under 1): every keeper refuses them in their own words (DATA-62, D234; `SALESFORCE_REFUSES`
   in memoryDoor, held to the objects' rule files, and `core/engine/door/src/validation.rs`; three cases).
   Salesforce's other validation rules and required fields are still Salesforce's alone (above).
 - A location removed takes its history on every keeper, as ACCESS-48 says (case "ACCESS-48 a removed
-  location's history goes with it, and nothing of another's"); `core/door/kept.js` drops the kept entries
+  location's history goes with it, and nothing of another's"); `core/door/kept.ts` drops the kept entries
   in the same write.
 - HIST-3's same-second rule: kept as a difference, now said in HIST-3 (above, under Time).
 
@@ -185,7 +185,7 @@ this over seeded made-up centers. A Kvell file may carry `Erased__c`
   HIST-31); the others have no such limit. `KvellErase.cls` is the one class that writes past the overseer's own
   permissions, and its only way in that checks the overseer is `erase`; its other (`keepErased`) only marks and
   empties teachers a Kvell file has just made.
-- Storage: `core/door/kept.js` rewrites the entries the keeper reports as rewritten (`rewrittenEntries()` and
+- Storage: `core/door/kept.ts` rewrites the entries the keeper reports as rewritten (`rewrittenEntries()` and
   `keptRewritten()` on memoryDoor and rustDoor), then asks the place to compact (`sql.compact`): the Windows file is
   vacuumed and its journal emptied, with `secure_delete` on (DESK-8); Cloudflare turns `secure_delete` on where its
   database allows and cannot compact (CLOUD-583).

@@ -22,7 +22,7 @@
  *   cd core/engine && cargo build -p kvell-door --example twin
  * and found in $CARGO_TARGET_DIR (else core/engine/target) at debug/examples/twin unless --driver or
  * KVELL_TWIN_DRIVER says where. With --wasm, the Rust side is instead the built core/door/kvellDoor.wasm
- * through core/door/rustDoor.js, as Cloudflare runs it (records and state read as only what changed since,
+ * through core/door/rustDoor.ts, as Cloudflare runs it (records and state read as only what changed since,
  * CLOUD-7): run it after `npm run door:build`.
  * Its host knows UTC and the United States' zones, and puts names in plain order, so the centers here
  * keep to those zones and to names in plain letters. Every name is invented.
@@ -33,7 +33,7 @@ import path from 'path';
 import readline from 'readline';
 import { fileURLToPath } from 'url';
 import { memoryDoor } from '../memoryDoor.js';
-import { rustDoor } from '../rustDoor.js';
+import { rustDoor } from '../rustDoor.ts';
 import { randomFrom } from '../../engine/compare/centers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -63,7 +63,7 @@ function driver(file) {
 
 /**
  * The keeper in Rust as a place runs it (`--wasm`): the built core/door/kvellDoor.wasm through
- * core/door/rustDoor.js, records and state read as only what changed since (CLOUD-7), as Cloudflare reads them.
+ * core/door/rustDoor.ts, records and state read as only what changed since (CLOUD-7), as Cloudflare reads them.
  */
 function wasmDriver() {
     const wasm = new WebAssembly.Module(fs.readFileSync(path.join(root, 'core/door/kvellDoor.wasm')));
@@ -85,7 +85,7 @@ function wasmDriver() {
 
 // ---------- the JavaScript side ----------
 
-/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as the driver gives it too. */
+/** Cloudflare's way to send (cloudflare/place.ts, CLOUD-5), as the driver gives it too. */
 const cloud = (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." });
 
 const CALLS = {

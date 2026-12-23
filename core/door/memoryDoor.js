@@ -1,6 +1,6 @@
 /**
  * Kvell's door in memory: the record keeper of Kvell on one computer (windows/) and on Cloudflare
- * (cloudflare/), reached through core/door/host.js, and of the preview and the tests (the connector's
+ * (cloudflare/), reached through core/door/host.ts, and of the preview and the tests (the connector's
  * and the save sequence's). It answers as KvellController.loadCenter, KvellDoor and sendMessages do in
  * Salesforce; windows/ and cloudflare/ keep what it holds after every change. It holds
  * Salesforce-shaped records ({ centers, rooms, covers, ... } as loadCenter returns them), takes a
@@ -34,7 +34,7 @@
  *   least 1, in their own words (SALESFORCE_REFUSES, DATA-62, D234).
  * Not modelled: field types and Salesforce's other validation rules and required fields, any other sharing
  * and field access, and the loader's date limits other than absences, covers, marked-fine rooms and day
- * changes in range. Support codes are the host's (core/door/host.js, HIST-10).
+ * changes in range. Support codes are the host's (core/door/host.ts, HIST-10).
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
  * save made earlier. Every name in any example is invented. Plain JavaScript with no import: whether a

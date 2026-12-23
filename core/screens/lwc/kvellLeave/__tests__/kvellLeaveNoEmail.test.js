@@ -1,10 +1,10 @@
-// MSG-803 (D276): Time off on a part where no email comes in (Kvell on Cloudflare's own words, cloudflare/part.js):
+// MSG-803 (D276): Time off on a part where no email comes in (Kvell on Cloudflare's own words, cloudflare/part.ts):
 // no address to forward requests to, even one kept from before.
 import { leaveCenter } from 'kvell-test/testCenters';
 import { resetPage } from 'kvell-test/testSupport';
 import { render, $ } from './leaveKit';
 
-jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.js'));
+jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.ts'));
 
 afterEach(() => resetPage());
 

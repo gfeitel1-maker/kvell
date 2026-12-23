@@ -21,7 +21,7 @@ still needs its own yes (rule 6).
 
 1. **Start from a checked commit:** `main` after the change merged, with every GitHub check passed.
    Note the commit (`git rev-parse HEAD`).
-2. **Install and build.** `(cd cloudflare && npm install)` once, then `npm run trial:build` (into
+2. **Install and build.** Node 22.13 or newer (`.nvmrc`'s is 22.23.5); `(cd cloudflare && npm install)` once, then `npm run trial:build` (into
    `cloudflare/trial/public/`) and `node --no-warnings --test cloudflare/trial/trial.test.mjs`: three
    passing.
 3. **Try it here.** `npm run trial:dev` (in the background) serves it at `http://localhost:8787`. Open

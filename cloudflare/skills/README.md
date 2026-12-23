@@ -48,8 +48,8 @@ Kvell's list of people.
 ## Where the records are kept
 
 One Durable Object, `KvellPlace`, on the center's account, with its own SQLite storage, kept as on one
-computer (`core/door/kept.js`). Every call from every admin is answered there, one at a time, through the
-one door (the record keeper in Rust, `core/door/rustDoor.js` over `core/door/kvellDoor.wasm`; a refusal leaves it open; if the
+computer (`core/door/kept.ts`). Every call from every admin is answered there, one at a time, through the
+one door (the record keeper in Rust, `core/door/rustDoor.ts` over `core/door/kvellDoor.wasm`; a refusal leaves it open; if the
 keeper itself fails, it is opened again from what is kept, CLOUD-7), and kept before it answers (CLOUD-2, CLOUD-3). One call takes at most 10 MB (a Kvell file's largest kind of
 record comes in one); a history entry or state too large for one Cloudflare value (2 MB) is kept in pieces. Cloudflare can
 reach it, as it can anything on its servers; so can anyone the center lets into its Cloudflare account.
@@ -57,7 +57,7 @@ reach it, as it can anything on its servers; so can anyone the center lets into 
 ## Email and the time-off form
 
 Email isn't built yet: no email goes out. The screens offer Email greyed, "not available now", and every
-message goes by Copy (`cloudflare/part.js`, MSG-800 to MSG-802); one kept by Email from before is shown as
+message goes by Copy (`cloudflare/part.ts`, MSG-800 to MSG-802); one kept by Email from before is shown as
 Copy, and one sent by Email anyway is marked failed, saying to copy it (CLOUD-5). Forwarded requests don't
 come in: Setup shows Kvell's email address greyed, "not available now", and Time off shows no address (MSG-803).
 

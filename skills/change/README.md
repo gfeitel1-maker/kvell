@@ -25,3 +25,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | [add-protocol-statement](add-protocol-statement/SKILL.md) | Write down what Kvell does, with the test that proves it |
 | [update-every-part](update-every-part/SKILL.md) | Carry a change to every part, and prove each still builds and passes |
 | [type-a-screen](type-a-screen/SKILL.md) | Give a screen TypeScript types, as comments the checker reads, changing nothing it does |
+| [type-connecting-code](type-connecting-code/SKILL.md) | Write or move the code that connects the parts in TypeScript, with only its types erased by the build |

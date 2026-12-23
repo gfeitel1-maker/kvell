@@ -1,12 +1,12 @@
 // MSG-800, MSG-801 (D276, D277): To send on a part that can't send email (Kvell on Cloudflare's own words,
-// cloudflare/part.js): Email offered greyed in the shared words, no "Email N", and a message kept by Email
+// cloudflare/part.ts): Email offered greyed in the shared words, no "Email N", and a message kept by Email
 // shown as Copy, said so, and saved as Copy only when the admin marks it sent.
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, saves, resetPage, watchBar, barButton } from 'kvell-test/testSupport';
 
-jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.js'));
+jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.ts'));
 
 // Every name is invented.
 const msg = (id, teacherId, extra = {}) => ({

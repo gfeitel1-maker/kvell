@@ -1,7 +1,7 @@
 /**
  * Kvell's record keeper in Rust (core/engine/door, built as WebAssembly into core/door/kvellDoor.wasm by
  * `npm run door:build`), with the same calls as the door in memory (core/door/memoryDoor.js), so
- * core/door/host.js and core/door/kept.js take either as they are (step 4 of the Rust plan, D177).
+ * core/door/host.ts and core/door/kept.ts take either as they are (step 4 of the Rust plan, D177).
  *
  * rustDoor(records, { wasm, start, me, users, overseers, left, clock, saved }) -> the door: `wasm` is
  * the compiled module (a WebAssembly.Module: Node compiles the file's bytes; Cloudflare, which compiles
@@ -15,9 +15,9 @@
  * - the order names and text are put in (R35): names as kvellEngine puts them, text by `localeCompare`,
  *   as memoryDoor does.
  *
- * Admins added to `users` or `overseers` while the door is open (cloudflare/place.js `know`, CLOUD-3),
+ * Admins added to `users` or `overseers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
  * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
- * place.js never forgets an admin, so nothing removes anyone from either list.
+ * place.ts never forgets an admin, so nothing removes anyone from either list.
  *
  * When something the keeper asks of this file throws (the clock, a zone's words, the order of names,
  * the place's way to send while writing its answer), or a call unwinds, the call fails with what was
@@ -29,30 +29,33 @@
  * as memoryDoor's does.
  *
  * A call the keeper throws on throws here with its words. A call it doesn't take yet throws "Kvell's
- * record keeper in Rust can't do this yet: …", never done half way. Plain JavaScript with no import,
- * as memoryDoor is.
+ * record keeper in Rust can't do this yet: …", never done half way. No import but the checker's types
+ * (erased before it runs), as memoryDoor has none.
  */
+
+import type { Deliver, Door, DoorState, GivenLists, HistoryEntry, HistoryFound, HistoryQuery, Loaded, Lists, Row, Saved } from 'kvell/door';
 
 /**
  * The state a door was kept with, as its first copy held, or none when it isn't in that form. Out here, so
  * nothing the door keeps holds on to what it was opened with (its history above all) once it is open.
  */
-function stateIn(saved) {
+function stateIn(saved: Saved | null | undefined): DoorState | null {
     const maps = ['touched', 'chosen', 'removed'];
-    if (!maps.every((m) => Array.isArray(saved?.[m]))) return null;
-    return { time: saved.time, n: saved.n, touched: saved.touched.slice(), chosen: saved.chosen.slice(), removed: saved.removed.slice(), idLast: saved.idLast };
+    if (!maps.every((m) => Array.isArray((saved as Record<string, unknown> | null | undefined)?.[m]))) return null;
+    // The three lists are there (checked above); `time`, `n` and `idLast` are taken as the keeper wrote them.
+    return { time: (saved as DoorState).time, n: (saved as DoorState).n, touched: (saved as DoorState).touched.slice(), chosen: (saved as DoorState).chosen.slice(), removed: (saved as DoorState).removed.slice(), idLast: (saved as DoorState).idLast };
 }
 
 const PART = 256 * 1024; // characters of history given to the keeper at once when it opens
 const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 /** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
-const compareNames = (a, b) => NAMES.compare(a, b) || a.localeCompare(b, 'en');
+const compareNames = (a: string, b: string): number => NAMES.compare(a, b) || a.localeCompare(b, 'en');
 
 /** `at` (ms) on the clock of `timeZone`, as memoryDoor's `when` writes it; null for a zone Intl doesn't know. */
-function localWords(at, timeZone) {
+function localWords(at: number, timeZone: string): string | null {
     // Only an unknown zone is none (the constructor throws); a time that can't be written throws, and
     // goes the way any failure of the place does (the call fails, the door as it was before it).
-    let dates;
+    let dates: Intl.DateTimeFormat;
     try {
         dates = new Intl.DateTimeFormat('en-CA', { timeZone });
     } catch {
@@ -64,28 +67,70 @@ function localWords(at, timeZone) {
     return `${date}\n${time}\n${day}`;
 }
 
-/**
- * @param {Record<string, unknown[]>} [records]
- * @param {{ wasm: WebAssembly.Module, clock?: (() => number) | null, [option: string]: unknown }} options
- */
-export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...options } = {}) {
+/** What the keeper takes, once its own (`wasm`, `clock`, `whole`) are set aside: as memoryDoor takes them. */
+interface Options {
+    start?: number;
+    me?: string | null;
+    users?: Record<string, string>;
+    overseers?: string[];
+    left?: string[];
+    saved?: Saved;
+}
+
+/** What the keeper's instance exports (core/engine/door-wasm). */
+interface Keeper {
+    memory: WebAssembly.Memory;
+    kvell_alloc(length: number): number;
+    kvell_free(ptr: number, length: number): void;
+    kvell_result_ptr(): number;
+    kvell_result_len(): number;
+    door_open(...texts: number[]): number;
+    door_call(...texts: number[]): number;
+    door_back(): number;
+}
+
+/** `records.since` (Lists::since in Rust): the records whole, or per list the rows that follow, each `[row]` a new one or `[from, to]` a run of those held. */
+interface RecordsAnswer {
+    full?: Lists;
+    patch: Record<string, ([unknown] | [number, number])[]>;
+}
+
+/** One change to an ordered map (Ordered::edits in Rust): an operation 0 to 3, then what it takes. */
+type Edit = unknown[];
+
+/** `state.since`: the state whole, or each map's edits. */
+interface StateAnswer {
+    full?: DoorState;
+    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[] };
+}
+
+/** What a call to the place's own answers threw (`place`), or what unwound through the keeper. */
+interface Failure {
+    error: unknown;
+    place?: boolean;
+}
+
+/** The door, with what only the keeper in Rust adds (`broken`, `historyFind`, `form`, …). */
+export type RustDoor = Door & Required<Pick<Door, 'historyFind' | 'historySince' | 'rewrittenEntries' | 'keptRewritten' | 'form'>> & { readonly broken: boolean };
+
+// `wasm` is optional here only because a door given none is refused just below, in words.
+export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole = false, ...options }: Options & { wasm?: WebAssembly.Module; clock?: (() => number) | null; whole?: boolean } = {}): RustDoor {
     if (!(wasm instanceof WebAssembly.Module)) throw new Error("Kvell's record keeper in Rust was given no WebAssembly module.");
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
-    /** @type {any} */
-    let k = null; // the instance's exports
-    let deliver = null; // the `deliver` of the send under way (MSG-12), for the keeper to ask
-    let delivered = null; // its last answer, as bytes, until the keeper takes it
-    let threw = null; // what it threw, to throw once the keeper's call is over
-    const bytes = (ptr, len) => new Uint8Array(k.memory.buffer, ptr, len);
-    const read = (ptr, len) => decoder.decode(bytes(ptr, len));
+    let k = null as unknown as Keeper; // the instance's exports, set below before any call
+    let deliver: Deliver | null = null; // the `deliver` of the send under way (MSG-12), for the keeper to ask
+    let delivered: Uint8Array | null = null; // its last answer, as bytes, until the keeper takes it
+    let threw: { error: unknown } | null = null; // what it threw, to throw once the keeper's call is over
+    const bytes = (ptr: number, len: number) => new Uint8Array(k.memory.buffer, ptr, len);
+    const read = (ptr: number, len: number) => decoder.decode(bytes(ptr, len));
     // Nothing the keeper asks throws into it: what an answer throws is kept (the first), the keeper gets
     // `otherwise`, and once its call is over the door is put back as it was before it and that is thrown.
-    let failed = null;
+    let failed = null as Failure | null;
     // The keeper itself failed (CLOUD-7): a call unwound through it (a trap) or it couldn't go back. Its
     // door is in doubt and answers nothing again; a place opens another from what is kept.
     let broken = false;
-    const guarded = (otherwise, answer) => (...args) => {
+    const guarded = <R>(otherwise: R, answer: (...args: number[]) => R) => (...args: number[]): R => {
         try {
             return answer(...args);
         } catch (e) {
@@ -123,16 +168,16 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
                 }
             }),
             kvell_deliver_take: guarded(undefined, (out) => {
-                bytes(out, delivered.length).set(delivered);
+                bytes(out, (delivered as Uint8Array).length).set(delivered as Uint8Array); // set by kvell_deliver, which the keeper asks first
                 delivered = null;
             })
         }
     });
-    k = instance.exports;
+    k = instance.exports as unknown as Keeper; // the exports core/engine/door-wasm gives, named in Keeper
 
     /** Text written into the instance's memory for one call, given back after it. */
-    function withText(texts, use) {
-        const held = texts.map((t) => {
+    function withText<T>(texts: string[], use: (held: number[]) => T): T {
+        const held = texts.map((t): [number, number] => {
             const b = encoder.encode(t);
             const ptr = k.kvell_alloc(b.length);
             bytes(ptr, b.length).set(b);
@@ -151,12 +196,12 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     const kept = Array.isArray(options.saved?.history) ? options.saved.history : null;
     const first = kept ? { ...options, saved: { ...options.saved, history: [] } } : options;
     const opened = withText([JSON.stringify(records), JSON.stringify(first)], (args) => k.door_open(...args));
-    if (failed) throw failed.error;
+    if (failed) throw (failed as Failure).error; // set while the keeper ran, which the checker can't follow
     if (opened !== 0) throw new Error(result());
 
     // `records` is read from the keeper only once after each call that may change it. The history is
     // never held here (CLOUD-7): each read of it asks the keeper.
-    let records_ = null;
+    let records_: Lists | null = null;
     // The records and state as last read, which the keeper sends only what changed since (unless
     // `whole`, which reads all of them every time, as the tests compare); dropped after a failed call.
     // The records the door was opened with are the first copy held (the keeper remembers them as given),
@@ -165,23 +210,24 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     // it can tell apart from what it was given, so the first read is of all of them.
     // An erased teacher stays with none (DATA-67), so isn't numbered.
     const unnumbered = Array.isArray(records?.teachers) && records.teachers.some((t) => !t?.Erased__c && String(t?.Employee_Number__c ?? '').trim() === '');
-    let recordsHeld = !whole && !unnumbered && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
+    let recordsHeld: GivenLists | null = !whole && !unnumbered && records && typeof records === 'object' && !Array.isArray(records) ? { ...records } : null;
     // Likewise the state it was kept with: the keeper writes down its changes from now on when that state
     // was in its own form, and otherwise answers the first read whole, which replaces this.
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
-    const BUSY = (name) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
+    const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
     const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
-    function ask(name, args = {}) {
+    // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
+    function ask<T = unknown>(name: string, args: unknown = {}): T {
         // Nothing the keeper asks (the place's way to send) may ask the door back while it answers.
         if (busy) throw new Error(BUSY(name));
         if (broken) throw new Error("Kvell's record keeper in Rust failed and can't answer again.");
         if (!READS.has(name)) records_ = null;
         busy = true;
         failed = null;
-        let status;
+        let status: number | undefined;
         try {
             status = withText([name, JSON.stringify(args)], (a) => k.door_call(...a));
         } catch (e) {
@@ -191,7 +237,7 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
             busy = false;
         }
         if (failed) {
-            const { error, place } = failed;
+            const { error, place } = failed as Failure; // set while the keeper ran, which the checker can't follow
             failed = null;
             let back = 1;
             try {
@@ -209,12 +255,12 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         }
         if (status === 3) throw new Error(BUSY(name));
         const text = result();
-        if (status === 0) return JSON.parse(text);
+        if (status === 0) return JSON.parse(text) as unknown as T; // a cast: what the caller named; the keeper's own answer, as text
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
     }
 
     // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since (or renamed)
-    // is told too. Removals aren't followed: nothing removes an admin (place.js never forgets one).
+    // is told too. Removals aren't followed: nothing removes an admin (place.ts never forgets one).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
     const overseers = Array.isArray(options.overseers) ? options.overseers : null;
     const told = { ...users };
@@ -231,12 +277,12 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
             for (; toldOverseers < overseers.length; toldOverseers += 1) ask('oversee', { id: overseers[toldOverseers] });
         }
     }
-    function call(name, args) {
+    function call<T = unknown>(name: string, args?: unknown): T {
         tell();
-        return ask(name, args);
+        return ask<T>(name, args);
     }
 
-    for (let at = 0, part = [], size = 0; kept && at <= kept.length; at++) {
+    for (let at = 0, part: HistoryEntry[] = [], size = 0; kept && at <= kept.length; at++) {
         if (at === kept.length || size > PART) {
             if (part.length) ask('history.add', { entries: part });
             [part, size] = [[], 0];
@@ -248,46 +294,48 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
     }
 
     /** The records: those held, with what changed since made again on them (Lists::since in Rust). */
-    function readRecords() {
-        if (whole) return call('records');
-        const got = call('records.since', { since: recordsHeld !== null });
+    function readRecords(): Lists {
+        if (whole) return call<Lists>('records');
+        const got = call<RecordsAnswer>('records.since', { since: recordsHeld !== null });
         if (got.full) return (recordsHeld = got.full);
         const out = { ...recordsHeld };
         for (const [list, parts] of Object.entries(got.patch)) {
-            const was = recordsHeld[list];
-            const rows = [];
+            const was = (recordsHeld as GivenLists)[list] as unknown[]; // a patch is only asked for once there are records held, and only names lists held
+            const rows: unknown[] = [];
             for (const part of parts) {
                 if (part.length === 1) rows.push(part[0]);
                 else for (let i = part[0]; i < part[1]; i++) rows.push(was[i]);
             }
-            out[list] = rows;
+            out[list] = rows as Row[];
         }
-        return (recordsHeld = out);
+        return (recordsHeld = out as Lists);
     }
 
     /** `state()`: the one held, with each map's changes since made again on it (Ordered::edits in Rust). */
-    function readState() {
-        if (whole) return call('state');
-        const got = call('state.since', { since: stateHeld !== null });
+    function readState(): DoorState {
+        if (whole) return call<DoorState>('state');
+        const got = call<StateAnswer>('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
             const { time, n, idLast, touched, chosen, removed } = got.patch;
-            const replay = (items, edits, keysOnly) => {
+            // Each edit is [operation, index or key, …] as Ordered::edits writes it, read here by the operation.
+            const replay = (items: unknown[], edits: Edit[], keysOnly: boolean) => {
                 for (const e of edits) {
                     const item = keysOnly ? e[e[0] === 3 ? 2 : 1] : e[0] === 3 ? [e[2], e[3]] : [e[1], e[2]];
                     if (e[0] === 0) {
-                        if (!keysOnly) items[e[1]] = [items[e[1]][0], e[2]];
+                        if (!keysOnly) items[e[1] as number] = [(items[e[1] as number] as unknown[])[0], e[2]];
                     } else if (e[0] === 1) items.push(item);
-                    else if (e[0] === 2) items.splice(e[1], 1);
-                    else items.splice(e[1], 0, item);
+                    else if (e[0] === 2) items.splice(e[1] as number, 1);
+                    else items.splice(e[1] as number, 0, item);
                 }
             };
-            replay(stateHeld.touched, touched, false);
-            replay(stateHeld.chosen, chosen, true);
-            replay(stateHeld.removed, removed, false);
-            Object.assign(stateHeld, { time, n, idLast });
+            // `stateHeld` is held whenever a patch (not the whole) comes: it is asked for only then.
+            replay((stateHeld as DoorState).touched, touched, false);
+            replay((stateHeld as DoorState).chosen, chosen, true);
+            replay((stateHeld as DoorState).removed, removed, false);
+            Object.assign(stateHeld as DoorState, { time, n, idLast });
         }
-        const { time, n, touched, chosen, removed, idLast } = stateHeld;
+        const { time, n, touched, chosen, removed, idLast } = stateHeld as DoorState; // held, by one way or the other, just above
         return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast };
     }
 
@@ -303,27 +351,27 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
         },
         /** The history, oldest first, as memoryDoor's `history`: read whole from the keeper each time. */
         get history() {
-            return ask('history');
+            return ask<HistoryEntry[]>('history');
         },
-        /** The entries host.js shows, found by the keeper (see host.js `findHistory`). */
-        historyFind: (query) => call('history.find', query),
-        /** The entries from `from` on, read from the keeper without holding the rest (kept.js asks this). */
-        historySince: (from) => call('history', { from }) ?? [],
+        /** The entries host.ts shows, found by the keeper (see host.ts `findHistory`). */
+        historyFind: (query: HistoryQuery) => call<HistoryFound>('history.find', query),
+        /** The entries from `from` on, read from the keeper without holding the rest (kept.ts asks this). */
+        historySince: (from: number) => call<HistoryEntry[] | null>('history', { from }) ?? [],
         /** HIST-27: the history entries an erasure rewrote and the keeper hasn't kept yet, whole; `keptRewritten()` says they are. */
-        rewrittenEntries: () => call('history.rewritten'),
+        rewrittenEntries: () => call<HistoryEntry[]>('history.rewritten'),
         keptRewritten() {
             call('history.keptRewritten');
         },
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
-        now: () => call('now'),
+        now: () => call<string>('now'),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
         state: () => readState(),
         /** Moves the clock on (ms), as time passes between a read and a change. */
-        wait(ms) {
+        wait(ms: number) {
             call('wait', { ms });
         },
         /** HIST-3, as KvellController.loadCenter answers (memoryDoor's `load`). */
-        load: (from, to, location, firstDay = null, { by } = {}) => call('load', { from, to, location, firstDay, by }),
+        load: (from, to, location, firstDay = null, { by } = {}) => call<Loaded>('load', { from, to, location, firstDay, by }),
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
         apply: (change, { by } = {}) => call('apply', { change, by }),
         /** MSG-12, as KvellController.sendMessages (memoryDoor's `send`). */
@@ -333,10 +381,10 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
             deliver = each ?? null;
             threw = null;
             try {
-                return call('send', { ids, label, by, deliver: Boolean(each) });
+                return call<ReturnType<Door['send']>>('send', { ids, label, by, deliver: Boolean(each) });
             } catch (e) {
                 // The place's way threw: what it threw, as memoryDoor throws it.
-                if (threw) throw threw.error;
+                if (threw) throw (threw as { error: unknown }).error; // set while the keeper ran, which the checker can't follow
                 throw e;
             } finally {
                 deliver = null;
@@ -347,7 +395,7 @@ export function rustDoor(records = {}, { wasm, clock = null, whole = false, ...o
          * The teacher's time-off form on Cloudflare (CLOUD-550): one request, with KvellTimeOffForm.send's
          * parameters by name, from no admin: { answer: { outcome, errors, message }, saved }.
          */
-        form: (request) => call('form', { request }),
+        form: (request) => call<{ answer: unknown; saved: boolean }>('form', { request }),
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */

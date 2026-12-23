@@ -1,14 +1,15 @@
 /**
  * The front of Kvell on Cloudflare (CLOUD-1): it answers the browser. It lets in only someone Cloudflare
- * Access signed in (signin.js), gives them Kvell's screens, and passes each call their screens make to
- * the place (place.js), with who is asking. Two addresses alone are answered before that, to anyone: the
+ * Access signed in (signin.ts), gives them Kvell's screens, and passes each call their screens make to
+ * the place (place.ts), with who is asking. Two addresses alone are answered before that, to anyone: the
  * teacher's time-off form (`/form/<key>`) and its one call (`/form/<key>/send`), which read no sign-in and
  * reach no admin's data (CLOUD-550). The key is a location's own, made and kept by Kvell (D241, D269,
  * CLOUD-551, CLOUD-552), and the place alone says whether it opens a form: without one that does, the
  * form's addresses are answered as any other unknown address. `/robots.txt` asks search engines to list nothing.
  */
-import { whoIs } from './signin.js';
-import { keyShaped } from './place.js';
+import type { Env, Person } from 'kvell/cloudflare';
+import { whoIs } from './signin.ts';
+import { keyShaped } from './place.ts';
 
 const LIMIT = 10 * 1024 * 1024; // a Kvell file's largest part comes in one call; the place has 128 MB to read it in
 const HEADERS = {
@@ -53,11 +54,19 @@ const REPORT_LIMIT = 8 * 1024;
  * directive broken (from a fixed shape, at most 40 characters): never the page, the blocked address, a
  * sample of the script or who sent it. The answer is empty, whatever came.
  */
-async function cspReport(request) {
+/** What a browser reports of a policy violation: one report in a list, or one by itself (the two ways browsers send it). */
+interface Violation {
+    effectiveDirective?: unknown;
+    'effective-directive'?: unknown;
+    'violated-directive'?: unknown;
+}
+type Report = { body?: Violation }[] | { 'csp-report'?: Violation } | null | undefined;
+
+async function cspReport(request: Request): Promise<Response> {
     const text = await bodyUpTo(request, REPORT_LIMIT);
     let directive = 'unknown';
     try {
-        const sent = JSON.parse(text ?? '');
+        const sent = JSON.parse(text ?? '') as Report; // anything: each part is read with ?. and checked below
         const one = Array.isArray(sent) ? sent[0]?.body : sent?.['csp-report'];
         const named = one?.effectiveDirective ?? one?.['effective-directive'] ?? one?.['violated-directive'];
         if (typeof named === 'string' && /^[a-z-]{1,40}$/.test(named.split(' ')[0])) directive = named.split(' ')[0];
@@ -73,19 +82,19 @@ async function cspReport(request) {
  * email, an address, a token or a query. Any path holding "form", in any case or shape (/Form/<key>,
  * //form/<key>, /forms/<key>), is logged as /form/…, so no key, right or guessed, is kept.
  */
-export function logRefusal(reason, pathname) {
+export function logRefusal(reason: string, pathname: string): void {
     const path = /form/i.test(pathname) ? '/form/…' : pathname;
     console.warn(`Kvell refused (403): ${reason} at ${path}`);
 }
 
 const SIGN_IN = 'Sign in to Kvell to go on. If you did, ask whoever looks after your Kvell to let you in.';
 
-function reply(status, type, body) {
+function reply(status: number, type: string, body: BodyInit | null): Response {
     return new Response(body, { status, headers: { 'Content-Type': type, ...HEADERS } });
 }
 
 /** An admin as Kvell knows them: an id made from their email that never changes, and a first name. */
-export async function personOf(email) {
+export async function personOf(email: string): Promise<Person> {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)));
     const id = `cf-${[...digest.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
     const first = email.split('@')[0].split(/[._+-]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
@@ -101,11 +110,11 @@ const OUTCOMES = new Set(['sent', 'check', 'tooMany', 'full', 'closed', 'refused
 const ERROR_KEYS = ['email', 'kind', 'firstDay', 'lastDay', 'times', 'note'];
 
 /** The body, or null when it is more than `limit` bytes (counted as it comes, whatever the request says). */
-async function bodyUpTo(request, limit) {
+async function bodyUpTo(request: Request, limit: number): Promise<string | null> {
     if (Number(request.headers.get('Content-Length') ?? 0) > limit) return null;
     if (!request.body) return '';
     const reader = request.body.getReader();
-    const parts = [];
+    const parts: Uint8Array[] = [];
     let size = 0;
     for (;;) {
         const { done, value } = await reader.read();
@@ -126,18 +135,18 @@ async function bodyUpTo(request, limit) {
     return new TextDecoder().decode(all);
 }
 
-const placeOf = (env) => env.KVELL.get(env.KVELL.idFromName('kvell'));
+const placeOf = (env: Env) => env.KVELL.get(env.KVELL.idFromName('kvell'));
 
 /**
  * CLOUD-551: the form's address it is, { kind: 'page' or 'send', key }, when its key opens a location's form
  * (the place compares it, CLOUD-552); otherwise null. A path not shaped as a key never reaches the place.
  */
-async function formAddress(pathname, env) {
+async function formAddress(pathname: string, env: Env): Promise<{ kind: 'page' | 'send'; key: string } | null> {
     const m = /^\/form\/([^/]+)(\/send)?$/.exec(pathname);
     if (!m || !keyShaped(m[1])) return null;
-    let got;
+    let got: { ok?: boolean; value?: unknown } | undefined;
     try {
-        got = await (await placeOf(env).fetch('https://kvell/formKey', { method: 'POST', body: JSON.stringify({ key: m[1] }) })).json();
+        got = (await (await placeOf(env).fetch('https://kvell/formKey', { method: 'POST', body: JSON.stringify({ key: m[1] }) })).json()) as typeof got; // the place's own answer (cloudflare/place.ts)
     } catch {
         return null;
     }
@@ -146,16 +155,16 @@ async function formAddress(pathname, env) {
 
 const ROBOTS = 'User-agent: *\nDisallow: /\n';
 
-let formMade = null; // the form's page and its policy, made once for each copy of the Worker
+let formMade: { html: string; policy: string } | null = null; // the form's page and its policy, made once for each copy of the Worker
 
 /** CLOUD-550, FORM-2: the page holding only the form, its script written into it and allowed by its hash alone. */
-async function formPage(url, env) {
+async function formPage(url: URL, env: Env): Promise<Response> {
     formMade ??= await makeFormPage(url, env);
     if (!formMade) return reply(404, 'text/plain; charset=utf-8', 'Not here.');
     return new Response(formMade.html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS, 'Content-Security-Policy': formMade.policy } });
 }
 
-async function makeFormPage(url, env) {
+async function makeFormPage(url: URL, env: Env): Promise<{ html: string; policy: string } | null> {
     const [page, script] = await Promise.all(['/form.html', '/form.js'].map((f) => env.ASSETS.fetch(new Request(new URL(f, url)))));
     if (!page.ok || !script.ok) return null;
     // A script can't end its own tag early: "</script" inside it is written "<\/script", which reads the same.
@@ -172,14 +181,28 @@ async function makeFormPage(url, env) {
  * CLOUD-550: one request from the form, sent on to the place with only the form's fields, and answered
  * with only an outcome, the fields to fix, or a refusal's words. Only POST, only JSON, at most FORM_LIMIT.
  */
-async function sendForm(request, env, key) {
+/** What the form sends: only the bot checks are read by name (FORM-7, FORM-8); the rest goes on by FORM_FIELDS. */
+interface FormBody {
+    extra?: unknown;
+    elapsedMs?: unknown;
+    [field: string]: unknown;
+}
+
+/** What the place answers a form's request with (CLOUD-550). */
+interface FormAnswer {
+    outcome?: string;
+    errors?: Record<string, unknown>;
+    message?: unknown;
+}
+
+async function sendForm(request: Request, env: Env, key: string): Promise<Response> {
     const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
     if (type !== 'application/json') return reply(415, 'text/plain; charset=utf-8', 'Not here.');
     const text = await bodyUpTo(request, FORM_LIMIT);
     if (text === null) return reply(413, 'text/plain; charset=utf-8', 'Not here.');
-    let sent;
+    let sent: FormBody | null;
     try {
-        sent = JSON.parse(text);
+        sent = JSON.parse(text) as FormBody | null; // anything: checked for an object just below
     } catch {
         return reply(400, 'text/plain; charset=utf-8', 'Not here.');
     }
@@ -189,21 +212,21 @@ async function sendForm(request, env, key) {
     const bot = (typeof sent.extra === 'string' && sent.extra !== '') || typeof sent.elapsedMs !== 'number' || !(sent.elapsedMs >= 3000);
     if (bot) return reply(200, 'application/json', JSON.stringify({ outcome: 'sent', errors: {}, message: null }));
     const fields = Object.fromEntries(FORM_FIELDS.map((f) => [f, Object.hasOwn(sent, f) ? sent[f] : null]));
-    let got;
+    let got: { ok?: boolean; value?: FormAnswer } | null;
     try {
-        got = await (await placeOf(env).fetch('https://kvell/form', { method: 'POST', body: JSON.stringify({ key, fields }) })).json();
+        got = (await (await placeOf(env).fetch('https://kvell/form', { method: 'POST', body: JSON.stringify({ key, fields }) })).json()) as typeof got; // the place's own answer (cloudflare/place.ts), its outcome checked below
     } catch {
         got = null;
     }
     const answer = got?.ok ? got.value : null;
-    if (!answer || !OUTCOMES.has(answer.outcome)) return reply(503, 'text/plain; charset=utf-8', 'Not sent.');
-    const errors = Object.fromEntries(ERROR_KEYS.filter((k) => typeof answer.errors?.[k] === 'string').map((k) => [k, answer.errors[k]]));
+    if (!answer || !OUTCOMES.has(answer.outcome as string)) return reply(503, 'text/plain; charset=utf-8', 'Not sent.');
+    const errors = Object.fromEntries(ERROR_KEYS.filter((k) => typeof answer.errors?.[k] === 'string').map((k) => [k, (answer.errors as Record<string, unknown>)[k]])); // the keys whose value is text, by the filter just above
     const message = answer.outcome === 'refused' && typeof answer.message === 'string' ? answer.message : null;
     return reply(200, 'application/json', JSON.stringify({ outcome: answer.outcome, errors, message }));
 }
 
 export const front = {
-    async fetch(request, env, ctx, options) {
+    async fetch(request: Request, env: Env, ctx: unknown, options?: { signIn?: typeof whoIs }): Promise<Response> {
         const answer = await answerOf(request, env, ctx, options);
         // CLOUD-10: the answer's own headers may be fixed (the place's), so it is copied before they are set.
         const sure = new Response(answer.body, answer);
@@ -212,7 +235,7 @@ export const front = {
     }
 };
 
-async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
+async function answerOf(request: Request, env: Env, ctx: unknown, { signIn = whoIs }: { signIn?: typeof whoIs } = {}): Promise<Response> {
     const url = new URL(request.url);
     // CLOUD-551: search engines are asked to list nothing, by anyone who asks.
     if (url.pathname === '/robots.txt' && request.method === 'GET') return reply(200, 'text/plain; charset=utf-8', ROBOTS);
@@ -248,7 +271,7 @@ async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
         return reply(rules.status, 'application/wasm', rules.body);
     }
     // The browser's tab shows Kvell's mark (D173).
-    const icon = { '/kvell-mark.svg': ['/kvell-mark.svg', 'image/svg+xml'], '/favicon.ico': ['/kvell.ico', 'image/x-icon'] }[url.pathname];
+    const icon = ({ '/kvell-mark.svg': ['/kvell-mark.svg', 'image/svg+xml'], '/favicon.ico': ['/kvell.ico', 'image/x-icon'] } as Record<string, [string, string] | undefined>)[url.pathname];
     if (request.method === 'GET' && icon) {
         const file = await env.ASSETS.fetch(new Request(new URL(icon[0], url)));
         return reply(file.status, icon[1], file.body);
@@ -267,7 +290,7 @@ async function answerOf(request, env, ctx, { signIn = whoIs } = {}) {
 }
 
 /** CLOUD-11: an /apex answer with APEX's headers set, its body and status as they were. */
-function apexAnswer(answer) {
+function apexAnswer(answer: Response): Response {
     const sure = new Response(answer.body, answer);
     for (const [name, value] of Object.entries(APEX)) sure.headers.set(name, value);
     return sure;

@@ -1,22 +1,25 @@
 /**
  * The place (CLOUD-2, CLOUD-3): the one keeper of a center on Cloudflare. Every call from every admin
- * is answered here, one at a time, by the one door (the record keeper in Rust, core/door/rustDoor.js over
- * core/door/kvellDoor.wasm, CLOUD-7, through core/door/host.js), so
+ * is answered here, one at a time, by the one door (the record keeper in Rust, core/door/rustDoor.ts over
+ * core/door/kvellDoor.wasm, CLOUD-7, through core/door/host.ts), so
  * two admins' changes never overwrite each other, and every change is written to the place's own SQLite
- * storage (core/door/kept.js) before it answers. cloudflare/worker.js runs it as a Durable Object; it takes
+ * storage (core/door/kept.ts) before it answers. cloudflare/worker.ts runs it as a Durable Object; it takes
  * Cloudflare's `ctx.storage` (sql, transactionSync), so the tests can give it SQLite on this computer, and
  * the keeper's compiled WebAssembly (`wasm`: Cloudflare imports the file; Node compiles its bytes).
  */
-import { rustDoor } from '../core/door/rustDoor.js';
-import { kvellHost, problemIn } from '../core/door/host.js';
-import { keptIn } from '../core/door/kept.js';
+import type { DurableObjectState, Env, Person } from 'kvell/cloudflare';
+import type { MessageRow, Problem, Refusal } from 'kvell/door';
+import { rustDoor } from '../core/door/rustDoor.ts';
+import type { RustDoor } from '../core/door/rustDoor.ts';
+import { kvellHost, problemIn } from '../core/door/host.ts';
+import { keptIn } from '../core/door/kept.ts';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
 /** CLOUD-551 (D241, D269): the shortest a location's form key may be, and the shape it must have. */
 export const FORM_KEY_MIN = 32;
 const FORM_KEY = /^[A-Za-z0-9_-]+$/;
-export const keyShaped = (key) => typeof key === 'string' && key.length >= FORM_KEY_MIN && FORM_KEY.test(key);
+export const keyShaped = (key: unknown): key is string => typeof key === 'string' && key.length >= FORM_KEY_MIN && FORM_KEY.test(key);
 
 /** CLOUD-552 (D269): said in Setup under the link, since only whoever runs this Kvell can do it. */
 export const PAST_ACCESS = 'Teachers can open the link only once whoever runs your Kvell on Cloudflare lets the form\'s address past Cloudflare Access (the put-kvell-on-cloudflare skill, "The teacher form", step B).';
@@ -27,7 +30,7 @@ export function newFormKey() {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function digestOf(text) {
+async function digestOf(text: string): Promise<Uint8Array> {
     return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
 
@@ -40,10 +43,10 @@ export const SHARED_KEY = 'Kvell: two locations share a teacher form key, so nei
  * neither length nor where it first differs shows in the time taken), and every location's is compared.
  * A key two locations share opens neither, and the log says so in words that hold neither.
  */
-export async function locationOfKey(given, keys, log = console.error) {
+export async function locationOfKey(given: unknown, keys: Record<string, unknown> | null | undefined, log: (words: string) => void = console.error): Promise<string | null> {
     if (!keyShaped(given)) return null;
     const mine = await digestOf(given);
-    const found = [];
+    const found: string[] = [];
     for (const [location, key] of Object.entries(keys ?? {})) {
         if (!keyShaped(key)) continue;
         const theirs = await digestOf(key);
@@ -60,7 +63,7 @@ export async function locationOfKey(given, keys, log = console.error) {
 
 /** CLOUD-5: no email from here yet. An email is marked failed, saying how to send it; one copied is sent. */
 export const NO_EMAIL = "This Kvell can't send email yet. Open the message, choose Copy, send it your own way, then mark it as sent.";
-export function deliverCloud(message) {
+export function deliverCloud(message: MessageRow): { status: string; result: string } {
     if (message.Channel__c === 'Copy') return { status: 'Sent', result: 'Copied and sent by the admin.' };
     return { status: 'Failed', result: NO_EMAIL };
 }
@@ -72,7 +75,7 @@ export function deliverCloud(message) {
  * everywhere; when it names nobody, or the setting was lost, nobody oversees too.
  */
 const NAMED_EMAIL = /^[^\s@,*?]+@[^\s@,*?]+\.[^\s@,*?]+$/;
-export function overseersOf(setting, log = console.error) {
+export function overseersOf(setting: unknown, log: (words: string) => void = console.error): Set<string> {
     const named = String(setting ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
     const wrong = named.filter((e) => !NAMED_EMAIL.test(e));
     if (wrong.length) {
@@ -82,22 +85,45 @@ export function overseersOf(setting, log = console.error) {
     return new Set(named);
 }
 
-function overseerTest(env) {
+function overseerTest(env: Env): (email: unknown) => boolean {
     const named = overseersOf(env.KVELL_OVERSEERS);
-    return (email) => named.has(String(email ?? '').trim().toLowerCase());
+    return (email: unknown) => named.has(String(email ?? '').trim().toLowerCase());
 }
+
+/** What a call's parameters are: whatever the screens sent; only `change` is read here. */
+interface Params {
+    change?: unknown;
+    [field: string]: unknown;
+}
+
+/** One step of a change, as the door's contract says (docs/engineering/door-contract.md); only what is read here. */
+interface Step {
+    op?: unknown;
+    o?: unknown;
+    id?: unknown;
+    fields?: { Form_Off__c?: unknown };
+}
+
+/** A change: its steps. */
+interface Change {
+    steps?: Step[];
+}
+
+/** What the door answers that this reads: whether a change was done, and the locations a read gives. */
+type Answered = { ok?: boolean; records?: { centers?: { Form_Off__c?: unknown }[] } } | null | undefined;
 
 /**
  * CLOUD-550: a location made by a change (a new one, or one opened from a Kvell file, which carries
  * Salesforce's "on") starts with its form off here; only Setup's switch, changing it, turns it on.
  */
-function formStartsOff(name, params) {
+function formStartsOff(name: string, params: Params): Params {
     if (name !== 'KvellController.applyChange') return params;
     const text = typeof params?.change === 'string';
-    let change = params?.change;
+    // A change is text or an object, as the screens send it: parsed below when it is text (a cast: `text` says which).
+    let change = params?.change as Change | undefined;
     if (text) {
         try {
-            change = JSON.parse(change);
+            change = JSON.parse(change as unknown as string) as unknown as Change; // a cast: a change as the screens send it
         } catch {
             return params; // the door answers it as it answers any change it can't read
         }
@@ -110,19 +136,19 @@ function formStartsOff(name, params) {
         }
     }
     if (!dropped) return params;
-    for (const step of change.steps) {
+    for (const step of (change as Change).steps as Step[]) { // there are steps: one was found above
         if (step?.op === 'create' && step.o === 'Kvell_Center__c' && step.fields && typeof step.fields === 'object') delete step.fields.Form_Off__c;
     }
     return { ...params, change: text ? JSON.stringify(change) : change };
 }
 
 /** The location a change removes (ACCESS-48), or null. */
-function removedLocation(name, params) {
+function removedLocation(name: string, params: Params): string | null {
     if (name !== 'KvellController.applyChange') return null;
-    let change = params?.change;
+    let change = params?.change as Change | undefined; // text or an object: parsed below when text (a cast: the check below is for text)
     if (typeof change === 'string') {
         try {
-            change = JSON.parse(change);
+            change = JSON.parse(change) as unknown as Change; // a cast: a change as the screens send it
         } catch {
             return null;
         }
@@ -136,22 +162,34 @@ function removedLocation(name, params) {
  * Kvell, as one line of fixed words: its code, the call, its kind and where in Kvell's code; never who, nor
  * what was sent.
  */
-export function keepInLog(problem, log = console.error) {
+export function keepInLog(problem: Problem, log: (words: string) => void = console.error): void {
     log(`Kvell support ${problem.code}: ${problem.doing}, ${problem.detail}.`);
 }
 
-const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+const answered = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 export class Place {
-    constructor(ctx, env, { clock = Date.now, wasm } = {}) {
+    // Declared only, so nothing is made of them before the constructor and `open` set them (`declare` is erased).
+    declare wasm: WebAssembly.Module | undefined;
+    declare kept: ReturnType<typeof keptIn>;
+    declare overseer: (email: unknown) => boolean;
+    declare clock: () => number;
+    // The door is none until `open` makes it; every use below follows an `open()`, which is why it is read with `!`.
+    declare door: RustDoor | null;
+    declare keys: Record<string, string> | null;
+    declare people: Record<string, { email: string; name: string }>;
+    declare users: Record<string, string>;
+    declare overseers: string[];
+
+    constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm }: { clock?: () => number; wasm?: WebAssembly.Module } = {}) {
         this.wasm = wasm;
         const sql = ctx.storage.sql;
         this.kept = keptIn({
-            all: (query, ...values) => sql.exec(query, ...values).toArray(),
-            run: (query, ...values) => {
+            all: (query: string, ...values: unknown[]) => sql.exec(query, ...values).toArray(),
+            run: (query: string, ...values: unknown[]) => {
                 sql.exec(query, ...values);
             },
-            transaction: (fn) => ctx.storage.transactionSync(fn)
+            transaction: (fn: () => void) => ctx.storage.transactionSync(fn)
         });
         // CLOUD-583: what is deleted or written over is zeroed where it was, where Cloudflare's database allows it.
         try {
@@ -166,8 +204,8 @@ export class Place {
     }
 
     /** CLOUD-552 (D269): each location's form key, kept beside the records, never in them: { location id: key }. */
-    formKeys() {
-        this.keys ??= this.kept.recall('formKeys') ?? {};
+    formKeys(): Record<string, string> {
+        this.keys ??= (this.kept.recall('formKeys') as Record<string, string> | null) ?? {}; // as `remember('formKeys', …)` kept it
         return this.keys;
     }
 
@@ -176,12 +214,12 @@ export class Place {
      * or a new key made and kept before it is answered, so the old link stops at once. A key that can't be
      * kept changes nothing.
      */
-    formLinks(origin) {
-        const linkOf = (key) => (keyShaped(key) ? `${origin}/form/${key}` : null);
+    formLinks(origin: string) {
+        const linkOf = (key: unknown) => (keyShaped(key) ? `${origin}/form/${key}` : null);
         return {
             note: PAST_ACCESS,
-            read: (location) => linkOf(this.formKeys()[location]),
-            replace: (location) => {
+            read: (location: string) => linkOf(this.formKeys()[location]),
+            replace: (location: string) => {
                 const next = { ...this.formKeys(), [location]: newFormKey() };
                 this.kept.remember('formKeys', next);
                 this.keys = next;
@@ -191,10 +229,10 @@ export class Place {
     }
 
     /** The door, from what is kept, when this place has none in memory (first call, or after a failed write). */
-    open() {
+    open(): void {
         if (this.door) return;
         const kept = this.kept.read();
-        this.people = this.kept.recall('people') ?? {}; // id -> { email, name }
+        this.people = (this.kept.recall('people') as typeof this.people | null) ?? {}; // id -> { email, name }, as `remember('people', …)` kept it
         this.users = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.name]));
         this.overseers = Object.entries(this.people).filter(([, p]) => this.overseer(p.email)).map(([id]) => id);
         const saved = kept.state ? { ...kept.state, history: kept.history } : { history: kept.history };
@@ -202,7 +240,7 @@ export class Place {
     }
 
     /** CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name. */
-    know(person) {
+    know(person: Person): void {
         const known = this.people[person.id];
         if (known && known.name === person.name && known.email === person.email) return;
         this.people[person.id] = { email: person.email, name: person.name };
@@ -211,7 +249,7 @@ export class Place {
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
     }
 
-    async answer(name, params_, person, origin = '') {
+    async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {
         const params = formStartsOff(name, params_);
         try {
             this.open(); // tried again on every call until it reads
@@ -221,10 +259,10 @@ export class Place {
         this.know(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), keep: (p) => keepInLog(p) });
-        let value;
+        const host = kvellHost(this.door!, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), keep: (p) => keepInLog(p) });
+        let value: Answered;
         try {
-            value = await host.call(name, params);
+            value = (await host.call(name, params)) as Answered; // as the door answers it: only what is read below
             // A problem the keeper itself failed in is answered with its code (HIST-10); the door is opened
             // again from what is kept before the next call, and nothing of it is written (CLOUD-7).
             if (this.door?.broken) {
@@ -240,7 +278,7 @@ export class Place {
         }
         if (host.changes(name)) {
             try {
-                this.kept.write(this.door);
+                this.kept.write(this.door!);
             } catch {
                 // CLOUD-2: never said saved when it isn't: the door goes back to what is kept.
                 this.door = null;
@@ -268,7 +306,7 @@ export class Place {
      * CLOUD-551: the location whose form key this is, or null. Read only here, by the form's own calls,
      * which never answer it: the front is told only whether the key opens a form.
      */
-    async keyOpens(key) {
+    async keyOpens(key: string): Promise<string | null> {
         const location = await locationOfKey(key, this.formKeys());
         if (!location) return null;
         try {
@@ -277,11 +315,11 @@ export class Place {
             return null; // nothing read, nothing opened
         }
         // A key left for a location that is gone opens nothing (CLOUD-552).
-        return this.door.records.centers.some((c) => c.Id === location) ? location : null;
+        return this.door!.records.centers.some((c) => c.Id === location) ? location : null;
     }
 
     /** CLOUD-552: a removed location's key goes with it, kept only once the removal is. */
-    dropKeyOf(location) {
+    dropKeyOf(location: string): void {
         const keys = this.formKeys();
         if (!Object.hasOwn(keys, location)) return;
         const next = Object.fromEntries(Object.entries(keys).filter(([id]) => id !== location));
@@ -299,13 +337,13 @@ export class Place {
      * (CLOUD-2): { outcome, errors, message }. A key that opens no location now (made new since the page
      * opened) answers as a form not turned on (FORM-24).
      */
-    async formAt(key, fields) {
+    async formAt(key: string, fields: Record<string, unknown>) {
         const location = await this.keyOpens(key);
         if (!location) return { outcome: 'closed', errors: {}, message: null };
         return this.form({ ...fields, location });
     }
 
-    form(params) {
+    form(params: unknown) {
         try {
             this.open();
         } catch {
@@ -313,14 +351,14 @@ export class Place {
         }
         let value;
         try {
-            value = this.door.form(params);
+            value = this.door!.form(params);
         } catch (e) {
             if (this.door?.broken) this.door = null;
             throw e;
         }
         if (value.saved) {
             try {
-                this.kept.write(this.door);
+                this.kept.write(this.door!);
             } catch {
                 this.door = null;
                 try {
@@ -334,25 +372,25 @@ export class Place {
         return value.answer;
     }
 
-    async fetch(request) {
+    async fetch(request: Request): Promise<Response> {
         // CLOUD-550, CLOUD-551: the form's calls, which name nobody and reach nothing else: whether a key opens a
         // form (the page), and one request at the location its key names. Neither answers the location or a key.
         const path = new URL(request.url).pathname;
         if (path === '/formKey' || path === '/form') {
             try {
-                const { key, fields } = JSON.parse(await request.text());
+                const { key, fields } = JSON.parse(await request.text()) as unknown as { key: string; fields: Record<string, unknown> }; // a cast: the front sends these two; the keyOpens answer says what a wrong one opens (nothing)
                 if (path === '/formKey') return answered({ ok: true, value: Boolean(await this.keyOpens(key)) });
                 return answered({ ok: true, value: await this.formAt(key, fields) });
             } catch {
                 return answered({ ok: false });
             }
         }
-        const person = JSON.parse(decodeURIComponent(request.headers.get('X-Kvell-Person')));
+        const person = JSON.parse(decodeURIComponent(request.headers.get('X-Kvell-Person') as string)) as Person; // always sent by the front (cloudflare/front.ts)
         const origin = request.headers.get('X-Kvell-Origin') ?? '';
         const name = new URL(request.url).pathname.slice(1);
-        let params;
+        let params: Params;
         try {
-            params = JSON.parse((await request.text()) || '{}');
+            params = JSON.parse((await request.text()) || '{}') as Params; // anything: each call reads and checks its own
         } catch {
             return answered({ ok: false, error: { message: "That didn't go through. Please reload the page and try again." } });
         }
@@ -360,7 +398,7 @@ export class Place {
             const value = await this.answer(name, params, person, origin);
             return answered({ ok: true, value: value ?? null });
         } catch (e) {
-            return answered({ ok: false, error: { message: e.body?.message ?? problemIn(name, e, { keep: (p) => keepInLog(p) }).message } });
+            return answered({ ok: false, error: { message: (e as Partial<Refusal>).body?.message ?? problemIn(name, e, { keep: (p) => keepInLog(p) }).message } });
         }
     }
 }
