@@ -1014,6 +1014,37 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T29. The side column's shadow: end the range well past the last scroll position, and give the keyframes a plateau
+
+- **Issue:** T25's fix for the shadow staying over the top of the side column (scrolled to the very bottom, content
+  shrinks so it stops scrolling) failed in Chrome 159. It ended the scroll animation 0.05 px past the last scroll
+  position, a margin that worked in Chrome 156 and that Chrome 159 rounds away: at the bottom the animation is
+  "finished" (progress 1) and keeps its last frame, so the shadow stayed after the shrink. Tried on the real Teachers
+  screen (Ellis Gorsemoor's card, Contact folded open, scrolled to the bottom, then folded) at scales 1, 1.25, 1.5 and 2
+  and at 90% and 110% zoom: every one failed, the same as with no range at all. The guard test passed, since it only
+  read the stylesheet's text.
+- **Decision:** the range ends 0.5 px past the last scroll position (`animation-range: 0 calc(100% + 0.5px)`; 0.1 px
+  and more worked in every measurement, 0.05 px at none), and the keyframes no longer need the bottom to land on 100%:
+  0% lower shadow only, 1% to 95% both, 97% to 100% upper only. The edges that are not wanted are the same shadow with
+  no ink (`--kv-shadow-more-above-none`, `--kv-shadow-more-below-none`), so every keyframe lists the same two shadows and
+  the browser fades between them. No plainer way was found: the shadow has to follow the column's own scroll, which only a
+  scroll-driven animation does. A container query on the column's scroll state was not tried.
+- **Measured** (Chrome 159.0.8154.113; the upper and lower shadow's strength, 1 = full, at the column's top, middle,
+  bottom and after the shrink; the same at every scale and zoom): overflow 3 px: bottom 1 / 1; 6 px: 1 / 1; 10 px: 1 / 0.88;
+  16 px: 1 / 0.02; 20 px, 300 px, 1000 px: 1 / 0. Fractional overflows (card heights of 6.3, 20.4, 20.7, 300.7 px) behave as
+  the whole ones (the browser rounds the scroll distance to a whole px). In a long column the lower shadow is gone a
+  little before the end: with 300 px it is full 20 px from the end, 0.24 at 10 px, 0 at 5 px; with 1000 px it is 0.52 at
+  40 px from the end, 0.02 at 30 px. Top: lower only, middle: both, no overflow: none, after the shrink: none, in all 60
+  runs (6 scales and zooms, 10 overflows each).
+- **Files:** `core/screens/lwc/kvellStyles/kvellStyles.css`, `skills/design/styling-conventions/SKILL.md` (the two new
+  tokens), `scripts/styles.test.js`, `docs/protocol/screens.md` (SHOW-167 now says the lower shadow may go a few px early
+  in a long column and may stay at the end of a very short overflow), `skills/test/screen-check/screens.mjs` (the Teachers
+  card's side column is measured at its top, middle, bottom and after a shrink; run against main's stylesheet it fails with
+  "above 1.00, below 0.00 (wanted 0,0)", against this one it passes, and all 11 pictures of that screen are unchanged).
+- **Not checked:** Safari, Firefox, older Chrome (none was cached); Chrome's own zoom (scale and zoom were emulated with
+  the device's pixel ratio and window size); Windows scrollbars. The full Jest suite, `build:all` and the Rust checks are left
+  to GitHub. Needs the Salesforce dry run (a shared stylesheet ships there).
+
 ### T25. Loose ends of Erase this person (T24)
 
 - **Issue:** three loose ends left by T24 (#322). (1) On Salesforce, taking a program's day off found its covers,
