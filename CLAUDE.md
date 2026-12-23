@@ -52,10 +52,7 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   (D168, `.github/workflows/ci.yml`: lint, the screens' type check (`npm run -s types`, `skills/change/type-a-screen`), the full Jest suite, the Node tests, the benchmark's ratio guard (`npm run -s bench`), `npm run build:all`, Rust's
   formatter, checker and tests of `core/engine`, and the screen check on GitHub's Linux machine, `skills/test/screen-check`). A pull request that changes anything
   Salesforce deploys (the folders in `sfdx-project.json`, it or a `.forceignore`) also needs the Salesforce dry run on this Mac
-  (`salesforce/skills/deploy-to-org`, step 2: one async job per head commit, read at most every 5 minutes with `deploy-copy.mjs report`; always through `deploy-copy.mjs deploy`, which sends a screen written in TypeScript as its erased `.js`: `skills/change/write-a-screen-in-typescript`), its result written on the pull request, unless it is
-  a typing batch whose `node skills/change/type-a-screen/same-code.mjs` output, run on its latest commit
-  against a freshly fetched main, ends "Comments only." and is written there instead (the dry run
-  before any deploy still covers it). Merge only when
+  (`salesforce/skills/deploy-to-org`, step 2: one async job per head commit, read at most every 5 minutes with `deploy-copy.mjs report`; always through `deploy-copy.mjs deploy`, which sends a screen written in TypeScript as its erased `.js`: `skills/change/write-a-screen-in-typescript`), its result written on the pull request. Merge only when
   every GitHub check has passed on the pull request's latest commit and an independent review is done,
   with `--match-head-commit` on that commit.
 - The coverage rules live in `core/engine/rules` (Rust), built as WebAssembly into the static resource
@@ -75,8 +72,8 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
-- The code that connects the parts (`core/door`, `cloudflare`, `windows`, `salesforce/connect`) is TypeScript with
-  only erasable syntax (`skills/change/type-connecting-code`); the screens stay JavaScript with types as comments.
+- The code that connects the parts (`core/door`, `cloudflare`, `windows`, `salesforce/connect`) and every screen are TypeScript with
+  only erasable syntax (`skills/change/type-connecting-code`, `skills/change/write-a-screen-in-typescript`; D294). A `.js` source file in any `lwc` folder fails a test.
   One build step, `core/build/eraseTypes.cjs`, only erases the types, for Rollup, Jest, Node run directly and the
   linter. `scripts/types.test.js` lists the few `.js` files allowed there and fails on a new one.
 - Rust (`core/engine`): run `cargo` from that folder, so its pinned Rust and two-job limit apply.

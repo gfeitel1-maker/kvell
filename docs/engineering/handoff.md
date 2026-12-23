@@ -45,7 +45,7 @@ One repository in four parts (D145, `MENU.md`):
 
 | Part | Holds |
 |---|---|
-| `core/` | Everything that is the same everywhere: the screens (`core/screens/lwc/`, Lightning Web Components, 88 folders), the coverage rules in Rust (`core/engine/`), built as WebAssembly into `core/screens/staticresources/kvellRules.resource`; the one door and the host that answers the screens outside Salesforce (`core/door/`); the shared browser build (`core/build/`); TypeScript types read only by the checker (`core/types/`); the preview with made-up centers (`core/preview/`); the logo (`core/brand/`) |
+| `core/` | Everything that is the same everywhere: the screens (`core/screens/lwc/`, Lightning Web Components, 91 folders), the coverage rules in Rust (`core/engine/`), built as WebAssembly into `core/screens/staticresources/kvellRules.resource`; the one door and the host that answers the screens outside Salesforce (`core/door/`); the shared browser build (`core/build/`); TypeScript types read only by the checker (`core/types/`); the preview with made-up centers (`core/preview/`); the logo (`core/brand/`) |
 | `salesforce/` | Kvell in a center's Salesforce org: objects, Apex, permission sets, email service and the time-off form (`salesforce/force-app/`), the AI connector (`salesforce/connect/`), the example-center loader (`salesforce/load-demo.mjs`) |
 | `windows/` | Kvell on one computer: a Node server (`windows/server.ts`) that keeps the records in one SQLite file (`windows/store.ts`) and opens the screens in the browser; packed as `Kvell.exe` |
 | `cloudflare/` | Kvell for several admins on the center's own Cloudflare account: a Worker front (`front.ts`), one Durable Object keeping the records (`place.ts`), Cloudflare Access sign-in (`signin.ts`). Separately, the trial site (`cloudflare/trial/`, D202): the preview, open to anyone with the link, keeping nothing |
@@ -76,7 +76,7 @@ How a day gets on screen (`docs/data.md`, "From records to the rules"):
    (the door's steps) are the only code that writes them.
 3. `planDay(data, date)`, asked through `kvellRules`, works out the day.
 
-Saving goes back through one module, `kvellSave` (plain JavaScript): the change is described in plain
+Saving goes back through one module, `kvellSave` (plain TypeScript): the change is described in plain
 words (`kvellChangeWords`), turned into door steps, sent to the door, the records read again, and the
 messages the change calls for drafted. The adapter is Aura in Salesforce, REST in the connector
 (`salesforce/connect/session.ts`), and the in-memory door in the preview and tests; on one computer
@@ -299,7 +299,7 @@ Only decisions the repository itself cites, with the reason as it states it. The
 | D92 | Daily child counts retired; a day with fewer children is the admin's override | Ratio judged by set count only (`docs/rules.md`) |
 | D106 | Special programs as places beside rooms, days as lookups | A program a day or cover names can't be deleted from under it (`docs/data.md`) |
 | D119, D128 | A location is a center record; master-detail so sharing follows it; a person at two locations is two records, never linked | Salesforce itself decides who sees what (`docs/data.md`, DATA-40) |
-| D122, D199 | Hours for payroll optional, minutes only, never kept | Never where pay is decided (`hours.rs`, `kvellHours.js`) |
+| D122, D199 | Hours for payroll optional, minutes only, never kept | Never where pay is decided (`hours.rs`, `kvellHours.ts`) |
 | D138 | The Kvell file: one location in one vendor-neutral file | Backup, and moving between Kvells (`docs/protocol/file.md`) |
 | D141, D142 | Kvell on one computer; Kvell on Cloudflare | Kvell without Salesforce, single and shared (`docs/protocol/desktop.md`, `cloud.md`) |
 | D145 | One repository, four parts | `MENU.md`; core once, parts hold only their own |
@@ -330,7 +330,7 @@ Commands (`package.json`):
 | Command | Does |
 |---|---|
 | `npm run lint` | ESLint |
-| `npm run -s types` | TypeScript check of the screens' comment types (`skills/change/type-a-screen`) |
+| `npm run -s types` | TypeScript check of the screens and the connecting code (`skills/change/type-a-screen`) |
 | `npm test` / `npx sfdx-lwc-jest -- --maxWorkers=2` | Jest, always with limited workers |
 | `npm run rules:build` | `cargo build -j 2 -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked` in `core/engine`, copied to `core/screens/staticresources/kvellRules.resource`; commit it |
 | `npm run door:build` | Same for `kvell-door-wasm`, copied to `core/door/kvellDoor.wasm`; commit it |
@@ -355,8 +355,7 @@ with `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> 
 run the Apex tests on their own; assign `Kvell_Admin` (and `Kvell_Overseer`); email address set up by a
 person; link-key backfill; open the real screens; the time-off form only on the owner's yes. Older orgs
 may first need `private-locations` or `add-locations`; `load-demo-center` fills an empty org. A pull
-request changing anything Salesforce deploys needs the dry run result written on it (or, for a typing
-batch, the `same-code.mjs` "Comments only." output) (`CLAUDE.md`).
+request changing anything Salesforce deploys needs the dry run result written on it (`CLAUDE.md`).
 
 **Windows:** `windows/skills/build-windows-program` (Kvell.exe), `run-kvell-here`. **Cloudflare:**
 `cloudflare/skills/put-kvell-on-cloudflare`, `run-kvell-cloud-here`, `put-trial-online`. **A center's
@@ -419,7 +418,7 @@ Saved records outlive code, so the readers keep old shapes:
 - **Retired data:** daily counts stay in Salesforce unread (DATA-26). An old request reason value reads
   as it came (DATA-28).
 - **Kvell file format:** JSON with `"kvellFile": 1` (`VERSION = 1` in
-  `core/screens/lwc/kvellFile/kvellFile.js`); a shape an older Kvell couldn't read gets the next number,
+  `core/screens/lwc/kvellFile/kvellFile.ts`); a shape an older Kvell couldn't read gets the next number,
   and a file from a newer Kvell is refused (FILE-4). New fields have been added compatibly: an older
   file without day changes, meetings, cycle weeks or other later fields opens with none or defaults
   (FILE-12 to FILE-20). A file opens as a new location through the door, checked whole first, resumable

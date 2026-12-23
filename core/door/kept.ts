@@ -7,7 +7,7 @@
  *
  * keptIn(sql) -> { read(), write(door), recall(key), remember(key, value), note(problem) }, where `sql` is
  * { all(query, ...values) -> rows, run(query, ...values), transaction(fn) }: `transaction` runs `fn`
- * all or nothing, and throws when it can't. Plain JavaScript, no imports.
+ * all or nothing, and throws when it can't. Plain TypeScript with only type imports (erased).
  *
  * A location removed takes its history with it (ACCESS-48): when a center the last write kept is gone, the
  * entries kept at it are dropped in the same transaction, as the door dropped them.

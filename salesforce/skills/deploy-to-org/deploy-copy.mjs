@@ -25,8 +25,8 @@
  *
  * What makes a stale or half-sent copy impossible:
  * - `deploy` makes its copy from the files as they are at that moment, in a new folder, each time.
- * - A `.ts` file anywhere in a package folder except a screen's own file (<name>/<name>.ts under an lwc
- *   folder) stops the copy, and so does a `.js` beside a `.ts` (two sources for one screen).
+ * - A `.ts` file anywhere in a package folder except one directly in a screen's folder (lwc/<name>/<file>.ts, its
+ *   own or a helper beside it) stops the copy, and so does a `.js` beside a `.ts` (two sources for one screen).
  * - After copying, every file of every package folder is looked for in the copy (its `.ts` as its `.js`);
  *   any missing, or any extra, stops it. Nothing is deployed from a copy that didn't pass.
  * - The repository's own sfdx-project.json ends with a package folder that isn't there (NOT_HERE below, its
@@ -56,12 +56,12 @@ function filesUnder(dir, from = '') {
     });
 }
 
-/** The folder a package folder's file lands at in the copy: its `.ts` is a `.js`, and only a screen's own file may be a `.ts`. */
+/** The path a package folder's file lands at in the copy: its `.ts` is a `.js`, and only a file directly in a screen's folder (its own, or a helper beside it) may be a `.ts`. */
 function landing(folder, rel) {
     if (!rel.endsWith('.ts')) return rel;
     const m = /(?:^|\/)lwc\/(\w+)\/(\w+)\.ts$/.exec(rel);
-    if (!m || m[1] !== m[2]) {
-        throw new Error(`${folder}/${rel} is TypeScript, and only a screen's own file (lwc/<name>/<name>.ts) is turned into JavaScript for Salesforce. Nothing was copied.`);
+    if (!m) {
+        throw new Error(`${folder}/${rel} is TypeScript, and only a file directly in a screen's folder (lwc/<name>/<file>.ts) is turned into JavaScript for Salesforce. Nothing was copied.`);
     }
     return rel.replace(/\.ts$/, '.js');
 }
@@ -322,6 +322,12 @@ async function main(args) {
         });
         // A deploy that ends in an error (a dropped connection, "fetch failed") with no job result may still have reached Salesforce.
         if (command === 'deploy' && status !== 0 && sfStarted) console.error(`The deploy ended with status ${status}. If it printed no result or job id, it may have been sent: look at the org's deploy list (Setup, Deployment Status) before running it again.`);
+        // `sf`'s own closing lines tell people to run `sf project deploy resume/report/cancel`, which this repository refuses: say what works.
+        if (command === 'deploy' && status === 0 && options.includes('--async')) {
+            const at = options.findIndex((o) => o === '--target-org' || o === '-o');
+            const org = (at >= 0 && options[at + 1]) || '<org>';
+            console.error(`To follow this deploy, run deploy-copy.mjs report --job-id <id> --target-org ${org} (the same for resume, cancel and quick), not \`sf project deploy report\`.`);
+        }
         process.exitCode = status;
     } else {
         fail('Usage: deploy-copy.mjs deploy|report|resume|cancel|quick <sf project deploy options, with --target-org kvell>, or deploy-copy.mjs make <new folder>');

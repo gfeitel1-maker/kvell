@@ -654,7 +654,7 @@ describe('Salesforce files', () => {
     test('ACCESS-4 the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
         const tab = parse(path.join(root, 'tabs/Kvell.tab-meta.xml'));
         const component = text(tab, 'lwcComponent');
-        expect(fs.existsSync(path.join(screensDir, component, `${component}.js`))).toBe(true);
+        expect(['js', 'ts'].some((ext) => fs.existsSync(path.join(screensDir, component, `${component}.${ext}`)))).toBe(true);
         const tabs = [...permissionSet.getElementsByTagName('tabSettings')].map((t) => [text(t, 'tab'), text(t, 'visibility')]);
         expect(tabs).toEqual([['Kvell', 'Visible']]);
     });

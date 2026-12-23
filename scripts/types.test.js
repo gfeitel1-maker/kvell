@@ -1,8 +1,7 @@
 /**
- * The screens in TypeScript (the Rust plan's step 3, D172): types written as comments the TypeScript
- * checker reads, so the screens stay JavaScript and nothing new is built or deployed
- * (skills/change/type-a-screen). These hold the checker to the screens: every screen file it can be
- * asked about, every file marked typed is checked, and a type error fails a pull request.
+ * The screens and the connecting code in TypeScript (D172, D294): these hold the checker to them
+ * (skills/change/type-a-screen): every screen file it can be asked about, strict and never told to look away,
+ * and a type error fails a pull request.
  */
 const fs = require('fs');
 const path = require('path');
@@ -14,74 +13,44 @@ const config = JSON.parse(read('tsconfig.json'));
 const { notIncluded, screenTypeScript, screenSources, walk } = require('./lib/sourceFiles');
 
 test('the checker finds every screen module by the name the screens import it by (c/…)', () => {
+    // Each names the folder's file without an ending: the checker takes its `.ts`.
     const modules = fs
         .readdirSync(path.join(root, lwc))
-        .map((n) => [n, ['js', 'ts'].find((ext) => fs.existsSync(path.join(root, lwc, n, `${n}.${ext}`)))])
-        .filter(([, ext]) => ext)
+        .filter((n) => fs.existsSync(path.join(root, lwc, n, `${n}.ts`)))
         .sort();
     const paths = config.compilerOptions.paths;
     const named = Object.keys(paths).filter((k) => k.startsWith('c/'));
     // c/kvellPart, the words true of one part alone (SHOW-800), is Salesforce's own component; the checker reads that one.
-    expect(named.sort()).toEqual([...modules.map(([n]) => n), 'kvellPart'].sort().map((n) => `c/${n}`));
-    for (const [n, ext] of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}.${ext}`]]);
-    expect(paths['c/kvellPart']).toEqual(['./salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js']);
+    expect(named.sort()).toEqual([...modules, 'kvellPart'].sort().map((n) => `c/${n}`));
+    for (const n of modules) expect([n, paths[`c/${n}`]]).toEqual([n, [`./${lwc}/${n}/${n}`]]);
+    expect(paths['c/kvellPart']).toEqual(['./salesforce/force-app/main/default/lwc/kvellPart/kvellPart']);
     expect(paths['kvell/types']).toEqual(['./core/types/kvell.d.ts']);
 });
 
-/** The comments, blank lines and the marker before a file's first statement: where TypeScript obeys `// @ts-check`. */
-function leadingComments(text) {
-    let rest = text;
-    let head = '';
-    for (;;) {
-        const m = /^(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/.exec(rest);
-        if (!m) return head;
-        head += m[0];
-        rest = rest.slice(m[0].length);
-    }
-}
-
-/** Every .js and .mjs file of Kvell's own (not packages, builds or worktrees). */
-function sources(dir = '', out = []) {
-    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) {
-            if (!['node_modules', '.git', '.claude', 'dist', 'target', 'public', '.wrangler', 'coverage', '.sf', '.sfdx'].includes(e.name)) sources(p, out);
-        } else if (/\.m?js$/.test(e.name)) out.push(p);
-    }
-    return out;
-}
-
-test('every file marked typed is checked, strictly, and only those', () => {
-    const marked = sources().filter((f) => /^\/\/ @ts-check$/m.test(read(f)));
-    const checked = config.include.filter((f) => /\.m?js$/.test(f));
-    expect(marked.length).toBeGreaterThan(0);
-    expect(checked.sort()).toEqual(marked.sort());
-    // TypeScript obeys the marker only before the first statement: one further down checks nothing.
-    const late = marked.filter((f) => !/^\/\/ @ts-check$/m.test(leadingComments(read(f))));
-    expect(late).toEqual([]);
+test('the checker is strict and looks at the shared types too', () => {
     expect(config.include).toContain('core/types/*.d.ts');
     expect(config.compilerOptions).toMatchObject({
         strict: true,
         noEmit: true,
-        allowJs: true,
-        checkJs: false,
         // The shared types are checked too: a mistake there would quietly read as `any`.
         skipLibCheck: false,
         // A misspelt field on a type that also takes other fields is caught.
         noPropertyAccessFromIndexSignature: true
     });
-    // The checker is never told to look away.
-    const silenced = marked.filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(read(f)));
-    expect(silenced).toEqual([]);
+    // Every file is TypeScript, so the checker takes no JavaScript at all.
+    expect(config.compilerOptions.allowJs).toBeUndefined();
+    expect(config.include.filter((f) => /\.m?js$/.test(f))).toEqual([]);
 });
 
-test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...config.include.filter((f) => /\.m?js$/.test(f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
+test('every `any` in the shared types says why, in a comment starting "any:"', () => {
+    // (A screen's own `any` is held to the same by the test below, which reads it as TypeScript.)
+    const files = fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f));
+    expect(files.length).toBeGreaterThan(0);
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');
         lines.forEach((line, i) => {
-            const typed = /\{[^}]*\bany\b[^}]*\}/.test(line) || (f.endsWith('.d.ts') && /:\s*any\b|\bany\[\]|<any>/.test(line));
+            const typed = /:\s*any\b|\bany\[\]|<any>/.test(line);
             if (typed && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) unexplained.push(`${f}:${i + 1}`);
         });
     }
@@ -145,7 +114,9 @@ test('the guards for a screen\'s .ts catch a planted `any` and each way of looki
 });
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
-    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json && tsc -p tsconfig.node.json');
+    expect(JSON.parse(read('package.json')).scripts.types).toBe('node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.node.json');
+    // The repository's own tsc, by its path, never whichever `tsc` another package puts into node_modules/.bin (one did once, and failed CI).
+    expect(JSON.parse(read('package.json')).scripts.types).not.toMatch(/(^|&& )tsc /);
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  checks:\n'), ci.indexOf('\n  rust:\n'));
     expect(job).toMatch(/^ {4}name: Lint, tests and build$/m);
@@ -458,6 +429,6 @@ describe('Node\'s globals are only for the files that run on Node', () => {
         const node = JSON.parse(read('tsconfig.node.json'));
         expect(node.include).toEqual(expect.arrayContaining(['core/types/node/*.d.ts', 'windows/*.ts', 'salesforce/connect/*.ts']));
         expect(config.include.filter((p) => /node|windows|connect/.test(p))).toEqual([]);
-        expect(read('package.json')).toMatch(/"types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json"/);
+        expect(read('package.json')).toMatch(/"types": "node node_modules\/typescript\/bin\/tsc -p tsconfig.json && node node_modules\/typescript\/bin\/tsc -p tsconfig.node.json"/);
     });
 });

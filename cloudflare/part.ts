@@ -1,7 +1,7 @@
 /**
  * Kvell's words that are true of Kvell on Cloudflare alone (SHOW-800), given to the shared screens as
  * `c/kvellPart` (cloudflare/rollup.config.mjs, core/build/screens.mjs). Same keys as Salesforce's
- * (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js, which says what each is).
+ * (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts, which says what each is).
  */
 export const PART = Object.freeze({
     // D276: Copy only until email is built here (CLOUD-5).

@@ -13,10 +13,11 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+const { readSource } = require('./lib/sourceFiles');
 /** A file's text; a `.ts` file as the JavaScript it is (types erased, T30), as that is what the scans read. */
 const read = (...p) => {
-    const text = fs.readFileSync(path.join(root, ...p), 'utf8');
-    return p[p.length - 1].endsWith('.ts') ? require('../core/build/eraseTypes.cjs').erase(text) : text;
+    const file = path.join(root, ...p);
+    return /\.html$|\.css$/.test(file) ? fs.readFileSync(file, 'utf8') : readSource(file);
 };
 const LWC = path.join('core', 'screens', 'lwc');
 /**
@@ -27,10 +28,10 @@ const NAMES_A_PART = /salesforce|cloudflare|windows|one computer|this computer|m
 /** Text that names a part but is never shown: each with why. */
 const NOT_SHOWN = {
     // The value Salesforce keeps for the Email channel, read from and written to the records.
-    'core/screens/lwc/kvellRecords/kvellRecords.js': ['Salesforce Email']
+    'core/screens/lwc/kvellRecords/kvellRecords.ts': ['Salesforce Email']
 };
 const PARTS = {
-    salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js',
+    salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts',
     windows: 'windows/part.ts',
     cloudflare: 'cloudflare/part.ts',
     preview: 'core/preview/part.js'
@@ -149,7 +150,7 @@ function partNamed(file) {
     const texts = /\.[jt]s$/.test(file)
         ? textsOf(source)
         : source.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, '')).split('\n').map((text, i) => ({ line: i + 1, text }));
-    const allowed = NOT_SHOWN[file] ?? [];
+    const allowed = Object.entries(NOT_SHOWN).filter(([f]) => f === file).flatMap(([, t]) => t);
     return texts.filter((t) => NAMES_A_PART.test(t.text) && !allowed.includes(t.text)).map((t) => `${file}:${t.line}: ${t.text.trim()}`);
 }
 
@@ -163,7 +164,7 @@ test('SHOW-800 no shared screen names a part or says one part\'s own way of work
 
 /** The ways to send no part has yet, and the words for a way not available here: said by the shared piece alone. */
 const WAY_WORDS = /\b(Outlook|Vonage|Microsoft Teams)\b|available now/; // the keys (outlook, vonage, teams) are names in code, never shown
-const SHARED_WAYS = 'core/screens/lwc/kvellMessages/kvellMessages.js';
+const SHARED_WAYS = 'core/screens/lwc/kvellMessages/kvellMessages.ts';
 
 test('MSG-800 no screen but the shared piece names a way to send that isn\'t built, says "not available now", or reads the part\'s ways itself', () => {
     const files = screenFiles().filter((f) => f !== SHARED_WAYS);
@@ -183,7 +184,7 @@ test('SHOW-800 the guard catches a part named in a script or a template', () => 
     expect(said("import x from '@salesforce/apex/A.b';\n// Salesforce\nconst a = `sent through ${b ? 'Cloudflare' : `${c}`}.`;"))
         .toEqual([[3, 'sent through '], [3, 'Cloudflare'], [3, ''], [3, ''], [3, '.']]);
     expect(said("/** Salesforce\n */ const a = x / 2 / y, r = /it's \\/[/]/g.test(\"Windows\");")).toEqual([[2, 'Windows']]);
-    expect(partNamed('core/screens/lwc/kvellSetup/kvellSetup.js')).toEqual([]);
+    expect(partNamed('core/screens/lwc/kvellSetup/kvellSetup.ts')).toEqual([]);
     for (const words of ['Kvell on one computer', 'Sign in with Microsoft 365', 'Use the deploy-to-org skill', 'Kvell on Cloudflare', 'Windows only']) expect([words, NAMES_A_PART.test(words)]).toEqual([words, true]);
 });
 

@@ -45,8 +45,8 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellRules` | The rules' one doorway: every screen and the connector ask the rules through it, and wait for `rulesReady()` before the first screen draws. It runs the rules in Rust, built as WebAssembly (the static resource `kvellRules`, in `core/screens/staticresources/`). Its questions about a center's records are a few large calls (`planDay`, `coverFor`, `standInFor`, …); the rest are small, given one record. Plain date and time helpers are `kvellDateTime`'s own |
 | `kvellEngine` | The page's side of the rules as WebAssembly: starts them and passes questions and answers across. Only `kvellRules` uses it |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
-| `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
-| `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, the room's pop-up; its screens described once in `screens.js` |
+| `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain TypeScript, no field names |
+| `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, the room's pop-up; its screens described once in `screens.ts` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
 | `kvellHome` | This week, the start page Kvell opens on (D207, D214): the week's four counts (Coverage, Time off with who is out, Messages and Requests, the last two opening To send's and Time off's own lists in a pop-up there, D237), the school week's days, the rooms short on the chosen day right under them (each opening its pop-up there, D236), and the day's plan to print, email or text |
 | `kvellDailyView` | The grid: rooms across, time down |
@@ -60,7 +60,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellMeetings` | On the Calendar, the center's meetings: each one's name, day or weekday, times and people, who are out of their rooms for its time (D195, R44) |
 | `kvellStandInDay` | Who is in an absent teacher's place on This week: one stand-in for the day or, when nobody can take the whole day, one for each shift (R40) |
 | `kvellCoverSession` | Putting in a cover, as a conversation without a screen: the change sent, what each answer says, what is offered next (the board and This week's phone sheet) |
-| `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `kvellRules`, reused by the Windows version |
+| `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain TypeScript on top of `kvellRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |
 | `kvellWords`, `kvellStyles` | The center's words (with its plurals and counts: "3 teachers"), and the one visual system |

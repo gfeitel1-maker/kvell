@@ -40,8 +40,7 @@ jobs:
         working-directory: cloudflare
       - run: node --no-warnings --test scripts/audit.test.mjs
       - run: npm run lint
-      # The screens' types, written as comments the TypeScript checker reads (skills/change/type-a-screen), and the
-      # connecting code's, which is TypeScript (skills/change/type-connecting-code).
+      # The types of the screens (skills/change/write-a-screen-in-typescript) and of the connecting code (skills/change/type-connecting-code), both TypeScript.
       - run: npm run -s types
       - run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2
       # The engine's benchmark (docs/engineering/benchmarks.md): its times in the log, and a failure when a

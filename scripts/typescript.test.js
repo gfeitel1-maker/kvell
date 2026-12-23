@@ -84,6 +84,35 @@ test('a Node that cannot run Kvell from its source is told so in a sentence, and
     expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).engines.node).toBe('>=22.15.0');
 });
 
+// D294: every screen is TypeScript. A `.js` source file in any lwc folder (outside its __tests__) is a screen left unconverted, or a stale one beside the
+// `.ts` that replaced it (two sources for one screen, which deploy-copy.mjs refuses too).
+test('no screen file or helper in any lwc folder is JavaScript', () => {
+    expect(require('./lib/sourceFiles').screenJavaScript(root)).toEqual([]);
+});
+
+test('the guard sees a lone .js, a stale .js beside a helper\'s .ts, and an .mjs, and leaves a test and a .ts alone (planted)', () => {
+    const { screenJavaScript } = require('./lib/sourceFiles');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-lwc-'));
+    try {
+        const put = (rel, text = 'export const a = 1;\n') => {
+            fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+            fs.writeFileSync(path.join(dir, rel), text);
+        };
+        put('app/lwc/lone/lone.js');
+        put('app/lwc/y/y.ts');
+        put('app/lwc/y/helper.ts');
+        put('app/lwc/y/helper.js');
+        put('app/lwc/y/tool.mjs');
+        put('app/lwc/y/__tests__/y.test.js');
+        put('app/lwc/z/z.ts');
+        for (const hidden of ['public', 'dist', 'target', 'coverage', '.screen-check']) put(`app/lwc/z/${hidden}/${hidden.replace('.', '')}.js`);
+        put('app/other/not-a-screen.js');
+        expect(screenJavaScript(dir)).toEqual(['app/lwc/lone/lone.js', 'app/lwc/y/helper.js', 'app/lwc/y/tool.mjs', 'app/lwc/z/.screen-check/screen-check.js', 'app/lwc/z/coverage/coverage.js', 'app/lwc/z/dist/dist.js', 'app/lwc/z/public/public.js', 'app/lwc/z/target/target.js']);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // T30: a screen can be a .ts, so a test or tool that lists source files by ending must name .ts as well as .js,
 // or the screen is quietly left out of what is held to every screen. The way to list them is scripts/lib/sourceFiles.js;
 // a hand-written pattern that names `.js` alone is refused below unless it is on the short list with its reason.
@@ -146,4 +175,85 @@ test('the `.js`-only guard catches every pattern the review used, and not one th
     expect(jsOnlyPatterns("f.endsWith('.js') ||\n f.endsWith('.ts')")).toEqual([]);
     expect(jsOnlyPatterns(`const a = 1;\n${EXAMPLES.caught[0]}\n`)).toEqual([2]);
     expect(jsOnlyPatterns('')).toEqual([]);
+});
+
+// ---------- a screen file named by its path (T31): every screen file is `.ts`, so a `.js` name of one is stale ----------
+
+/**
+ * The `.js` names in a text that point at a file now written `.ts`, as [name, line text]. A name with a folder in it (`kvellImport/importPlan` and `cloudflare/trial/kept`, each with its old ending) is stale when no such `.js` is there from the root or from an `lwc` folder and the `.ts` is; a bare name
+ * (`screens`, with its old ending) is stale when no `.js` of that name is anywhere in Kvell and a `.ts` of it is in an `lwc` folder.
+ */
+function staleJsNames(text, { root: base, lwcs, allJs, lwcBases }) {
+    const found = [];
+    text.split('\n').forEach((line) => {
+        for (const m of line.matchAll(/(?<![\w./-])((?:[\w.-]+\/)*[\w.-]+)\.js(?![\w-])/g)) {
+            const name = m[1];
+            const stale = name.includes('/')
+                ? ![base, ...lwcs].some((dir) => allJs.has(path.relative(base, path.join(dir, `${name}.js`)).split(path.sep).join('/')))
+                    && [base, ...lwcs].some((dir) => fs.existsSync(path.join(dir, `${name}.ts`)))
+                : !allJs.has(`${name}.js`) && lwcBases.has(name);
+            if (stale) found.push([`${name}.js`, line]);
+        }
+    });
+    return found;
+}
+
+function staleContext() {
+    const { walk, screenTypeScript, lwcFolders } = require('./lib/sourceFiles');
+    const allJs = new Set();
+    for (const f of walk(root, { keep: (n) => /\.[cm]?js$/.test(n) })) {
+        const rel = path.relative(root, f).split(path.sep).join('/');
+        allJs.add(rel);
+        allJs.add(path.basename(rel));
+    }
+    const lwcBases = new Set(screenTypeScript(root).map((f) => path.basename(f, '.ts')));
+    return { root, lwcs: lwcFolders(root), allJs, lwcBases };
+}
+
+test('no file of Kvell (screens and Salesforce\'s kvellPart included, history in tickets.md left out) names a screen file by its old `.js`', () => {
+    const { walk } = require('./lib/sourceFiles');
+    const context = staleContext();
+    const files = walk(root, { keep: (n) => /\.(?:[cm]?js|ts|md|json|ya?ml)$/.test(n) && !/\.d\.ts$/.test(n) && n !== 'package-lock.json' })
+        .filter((f) => !f.includes(`${path.sep}.screen-check`) && path.relative(root, f).split(path.sep).join('/') !== 'docs/engineering/tickets.md');
+    expect(files.length).toBeGreaterThan(300);
+    const stale = [];
+    for (const f of files) {
+        for (const [name, line] of staleJsNames(fs.readFileSync(f, 'utf8'), context)) stale.push(`${path.relative(root, f)}: ${name}: ${line.trim().slice(0, 90)}`);
+    }
+    expect(stale).toEqual([]);
+});
+
+test('the guard on old names catches each kind a review found, and leaves a name that is still a `.js` alone (planted)', () => {
+    const js = '.js';
+    const context = {
+        root: '/r', lwcs: ['/r/core/screens/lwc'],
+        allJs: new Set(['core/preview/part.js', 'part.js', 'core/screens/lwc/kvellApp/__tests__/kvellApp.test.js', 'kvellApp.test.js']),
+        lwcBases: new Set(['screens', 'kvellPart', 'programs', 'leaveRequests'])
+    };
+    const fake = (text) => staleJsNames(text, { ...context, root: '/nonexistent-root-for-the-test' }).map((x) => x[0]);
+    // A bare helper name, from a comment in a screen.
+    expect(fake(`// the navigation fields (screens${js})`)).toEqual([`screens${js}`]);
+    expect(fake(`// \`programs${js}\` and \`leaveRequests${js}\``)).toEqual([`programs${js}`, `leaveRequests${js}`]);
+    // A bare name that is a real `.js` somewhere, a test, and a name that is no screen's.
+    expect(fake(`core/preview/part${js}, kvellApp.test${js}, rollup.config${js}`)).toEqual([]);
+}
+);
+
+test('a name with a folder in it is stale only when the `.ts` is there and the `.js` is not (planted, on disk)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-names-'));
+    try {
+        const put = (rel) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), 'x\n'); };
+        put('salesforce/lwc/kvellPart/kvellPart.ts');
+        put('cloudflare/trial/kept.ts');
+        put('core/screens/lwc/kvellImport/importPlan.ts');
+        put('core/preview/part.js');
+        const js = '.js';
+        const context = { root: dir, lwcs: [path.join(dir, 'core/screens/lwc'), path.join(dir, 'salesforce/lwc')], allJs: new Set(['core/preview/part.js', 'part.js']), lwcBases: new Set(['kvellPart', 'importPlan']) };
+        const names = (text) => staleJsNames(text, context).map((x) => x[0]);
+        expect(names(`salesforce/lwc/kvellPart/kvellPart${js} and kvellPart/kvellPart${js}`)).toEqual([`salesforce/lwc/kvellPart/kvellPart${js}`, `kvellPart/kvellPart${js}`]);
+        expect(names(`cloudflare/trial/kept${js} and kvellImport/importPlan${js}`)).toEqual([`cloudflare/trial/kept${js}`, `kvellImport/importPlan${js}`]);
+        expect(names(`core/preview/part${js} and lwc/notAScreen/x${js}`)).toEqual([]);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const root = path.join(__dirname, '..');
 const rulesDoc = fs.readFileSync(path.join(root, 'docs/rules.md'), 'utf8');
@@ -53,8 +54,8 @@ describe('every problem kind is explained', () => {
 describe('the page\'s side of the rules stands alone', () => {
     // Plain Node (the comparison, the engine's own tests) loads it by its path, where `c/...` names mean
     // nothing: so it imports nothing at all.
-    test('kvellEngine.js has no import or require', () => {
-        const source = fs.readFileSync(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.js'), 'utf8');
+    test('kvellEngine.ts has no import or require', () => {
+        const source = readSource(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.ts'));
         const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
         expect(code.match(/^\s*import\b.*$|\bimport\s*\(|\brequire\s*\(|^\s*export\s.*\bfrom\s/gm)).toBeNull();
     });
@@ -104,7 +105,7 @@ describe('the rules have one doorway', () => {
         expect(NAMES_RULES.test("import { planDay } from 'c/kvellRules';")).toBe(false);
     });
 
-    // The doorway's calls (kvellRules.js says what each copies): a few large ones given the records,
+    // The doorway's calls (kvellRules.ts says what each copies): a few large ones given the records,
     // and small ones given one record, a center's settings or an answer's fields. A call added here is
     // a call into the rules built as WebAssembly: give a screen's whole question one large call.
     const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualHours', 'usualHoursOf', 'requestChecks', 'dayHours', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];

@@ -7,6 +7,7 @@
  * already compiled (core/engine/wasm/compiled.js), as in Jest, so the rules' doorway answers at once.
  * The connector's own files are TypeScript (T28): `load` erases their types (core/build/eraseTypes.cjs) itself, so they run on
  * every Node that has module.registerHooks (22.15 and later), including 22.15 to 22.17, which don't run `.ts` by themselves.
+ * A helper that a screen imports without an ending (`./leaveShared`, which is how Salesforce reads it) is its `.ts` when only that is there (T31).
  * This file and the two entry points stay plain JavaScript: they run before the hooks exist.
  * Registered with Node's module.registerHooks by the entry points.
  */
@@ -39,6 +40,11 @@ export function resolve(specifier, context, next) {
         // A screen's file is its .js, or its .ts (T30): the one that is there.
         const file = screenFile(folder, component[1]);
         return { url: pathToFileURL(file).href, shortCircuit: true };
+    }
+    // A helper beside a screen is imported without an ending (`./leaveShared`, as Salesforce resolves it): its `.ts` when it is one (T31).
+    if (/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier) && context.parentURL && MODULES.some((m) => context.parentURL.startsWith(m))) {
+        const base = path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier);
+        if (!existsSync(`${base}.js`) && existsSync(`${base}.ts`)) return { url: pathToFileURL(`${base}.ts`).href, shortCircuit: true };
     }
     if (specifier === '@salesforce/resourceUrl/kvellRules') return { url: RULES, shortCircuit: true };
     return next(specifier, context);

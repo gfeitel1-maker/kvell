@@ -75,7 +75,8 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
             const js = readFileSync(join(out, to), 'utf8');
             assert.ok(!/:\s*string\b|\bas ShadowRoot\b/.test(js), `${to} has its types erased`);
             // A decorator and a class field stay as the source wrote them: Salesforce's compiler reads them.
-            if (/@api/.test(readFileSync(join(repo, from), 'utf8'))) assert.match(js, /@api\s+\w+\s*=/);
+            const decorators = (text) => (text.match(/@(?:api|track|wire)\b/g) || []).length;
+            assert.equal(decorators(js), decorators(readFileSync(join(repo, from), 'utf8')), `${to} keeps every decorator`);
         }
         assert.equal(readFileSync(join(out, '.forceignore'), 'utf8'), readFileSync(join(repo, '.forceignore'), 'utf8'));
         // The project file the CLI is sent: the repository's, without the folder that stops a deploy from the repository.
@@ -87,15 +88,16 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
     });
 });
 
-test('a .ts that is not a screen\'s own file stops the copy', () => {
+test('a .ts directly in a screen\'s folder (its own or a helper) is erased; a .ts anywhere else stops the copy', () => {
     scratch((dir) => {
         put(dir, 'repo/pkg/main/default/lwc/aThing/aThing.ts', 'export default 1;');
         put(dir, 'repo/pkg/main/default/lwc/aThing/helper.ts', 'export const x: number = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo'), 'pkg', join(dir, 'out')), /helper\.ts is TypeScript/);
-        put(dir, 'repo2/pkg/classes/Thing.ts', 'export const x = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo2'), 'pkg', join(dir, 'out2')), /Thing\.ts is TypeScript/);
-        put(dir, 'repo3/pkg/lwc/a/b.ts', 'export const x = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo3'), 'pkg', join(dir, 'out3')), /is TypeScript/);
+        const made = copyFolder(join(dir, 'repo'), 'pkg', join(dir, 'out'));
+        assert.deepEqual(made.map(([, to]) => to).sort(), ['pkg/main/default/lwc/aThing/aThing.js', 'pkg/main/default/lwc/aThing/helper.js']);
+        for (const [file, words] of [['repo2/pkg/classes/Thing.ts', /Thing\.ts is TypeScript/], ['repo3/pkg/lwc/a/sub/b.ts', /b\.ts is TypeScript/], ['repo4/pkg/lwc/a/b.d.ts', /b\.d\.ts is TypeScript/], ['repo5/pkg/lwc/a/__tests__/t.ts', /t\.ts is TypeScript/], ['repo6/pkg/lwc/x.ts', /x\.ts is TypeScript/]]) {
+            put(dir, file, 'export const x = 1;');
+            assert.throws(() => copyFolder(join(dir, file.split('/')[0]), 'pkg', join(dir, `out-${file.split('/')[0]}`)), words, file);
+        }
     });
 });
 
@@ -139,7 +141,7 @@ test('`make` writes a copy outside the repository, to a folder that isn\'t there
     scratch((dir) => {
         const out = join(dir, 'copy');
         assert.match(tool(['make', '--this-node-anyway', out]).stdout, /kvellMonth\.js/);
-        assert.ok(existsSync(join(out, 'core/screens/lwc/kvellMonth/kvellMonth.js')));
+        assert.ok(existsSync(join(out, 'core/screens/lwc/kvellMonth', `${'kvellMonth'}.js`)));
         assert.equal(tool(['make', '--this-node-anyway', out]).status, 1);
         assert.equal(tool(['make', '--this-node-anyway', join(repo, 'inside-the-repo')]).status, 1);
         assert.ok(!existsSync(join(repo, 'inside-the-repo')));
@@ -234,6 +236,24 @@ test('an option that points into the repository sends nothing', () => {
     const r = tool(['deploy', '--this-node-anyway', '-o', 'kvell', '--results-dir', join(repo, 'results')]);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /points into the repository.*Nothing was sent/);
+});
+
+test('after a successful --async deploy it says, on stderr, to follow it with its own report (and not after one without --async or one that failed)', () => {
+    scratch((dir) => {
+        put(dir, 'bin/sf', '#!/bin/sh\ncase "$*" in *FAIL*) exit 1;; esac\necho started\n');
+        chmodSync(join(dir, 'bin/sf'), 0o755);
+        const bin = join(dir, 'bin');
+        const md = join(dir, 'md');
+        put(dir, 'md/package.xml', '<Package/>');
+        const run = (...more) => tool(['deploy', '--this-node-anyway', '--target-org', 'kvell', '--metadata-dir', md, ...more], { bin });
+        const asyncRun = run('--async');
+        assert.equal(asyncRun.status, 0, asyncRun.stderr);
+        assert.match(asyncRun.stderr, /deploy-copy\.mjs report --job-id <id> --target-org kvell \(the same for resume, cancel and quick\)/);
+        assert.doesNotMatch(asyncRun.stdout, /deploy-copy/);
+        assert.doesNotMatch(run().stderr, /To follow this deploy/);
+        assert.doesNotMatch(run('--async', 'FAIL').stderr, /To follow this deploy/);
+        assert.doesNotMatch(tool(['report', '--this-node-anyway', '--job-id', '0Af', '--target-org', 'kvell', '--async'], { bin }).stderr, /To follow this deploy/);
+    });
 });
 
 // ---------- report, resume, cancel, quick: in a small project outside the repository ----------

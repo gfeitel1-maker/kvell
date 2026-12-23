@@ -19,8 +19,7 @@ Run from the kvell folder, one heavy job at a time on a shared computer.
    A check still running, or one that passed on an older commit, isn't a pass.
 2. **An independent review is done** on that same commit, by someone (or another AI tool) who didn't
    make the change, with what it found settled. A pull request that changes what Salesforce deploys
-   also has its dry run written on it (`salesforce/skills/deploy-to-org`, step 2), or, for a typing
-   batch, `same-code.mjs` ending "Comments only." ([type-a-screen](../../change/type-a-screen/SKILL.md), step 6).
+   also has its dry run written on it (`salesforce/skills/deploy-to-org`, step 2).
 3. **Behind main?** Update the branch by merging main into it (`git merge origin/main`, then push),
    never by rebasing and force-pushing. The new commit needs its checks again: back to step 1.
 4. **Merge on that exact commit:** `gh pr merge <number> --squash --match-head-commit <the head's hash>`,
