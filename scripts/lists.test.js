@@ -13,9 +13,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const root = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const read = (file) => readSource(path.join(root, file));
 const apex = (name) => read(`salesforce/force-app/main/default/classes/${name}.cls`);
 const sorted = (list) => [...new Set(list)].sort();
 

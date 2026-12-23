@@ -51,4 +51,20 @@ const includePattern = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$
 /** The files (paths from the root) that no entry of `include` names: the ones the type check would never read. */
 const notIncluded = (files, include) => files.filter((f) => !include.some((p) => includePattern(p).test(f)));
 
-module.exports = { SKIPPED, isSource, walk, sourcesUnder, lwcFolders, screenSources, screenTypeScript, includePattern, notIncluded };
+/**
+ * A path as it is today: a `.js` path whose file has moved to `.ts` (T31) is read as the `.ts`. Tests and scripts that name one
+ * screen file keep the name they always had, so converting a folder edits nothing outside it.
+ */
+const asSource = (file) => (file.endsWith('.js') && !fs.existsSync(file) && fs.existsSync(`${file.slice(0, -3)}.ts`) ? `${file.slice(0, -3)}.ts` : file);
+
+/** The JavaScript of a source file named by its `.js` or `.ts` path: a `.ts` with its types erased (the build's own step), so a scan reads what ships. */
+const readSource = (file) => {
+    const real = asSource(file);
+    const text = fs.readFileSync(real, 'utf8');
+    return real.endsWith('.ts') ? require('../../core/build/eraseTypes.cjs').erase(text) : text;
+};
+
+/** A path without its `.js` or `.ts` ending: the name a file keeps when it changes from one to the other. */
+const withoutExtension = (file) => file.replace(/\.(?:js|ts)$/, '');
+
+module.exports = { asSource, readSource, withoutExtension, SKIPPED, isSource, walk, sourcesUnder, lwcFolders, screenSources, screenTypeScript, includePattern, notIncluded };

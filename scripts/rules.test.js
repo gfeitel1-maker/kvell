@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const root = path.join(__dirname, '..');
 const rulesDoc = fs.readFileSync(path.join(root, 'docs/rules.md'), 'utf8');
@@ -54,7 +55,7 @@ describe('the page\'s side of the rules stands alone', () => {
     // Plain Node (the comparison, the engine's own tests) loads it by its path, where `c/...` names mean
     // nothing: so it imports nothing at all.
     test('kvellEngine.js has no import or require', () => {
-        const source = fs.readFileSync(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.js'), 'utf8');
+        const source = readSource(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.js'));
         const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
         expect(code.match(/^\s*import\b.*$|\bimport\s*\(|\brequire\s*\(|^\s*export\s.*\bfrom\s/gm)).toBeNull();
     });
