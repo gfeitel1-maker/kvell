@@ -18,7 +18,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 4. **Build the place they chose,** with its part's skill from MENU.md section 1, using the center's own
    org, account or computer, never the builders':
    - Salesforce: [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), with the center's
-     alias. Email is its step 4a; the time-off form is its step 7, on the center's yes (it ships
+     alias (`deploy-copy.mjs` takes an alias other than `kvell` only with `--other-org` added, in words). Email is its step 4a; the time-off form is its step 7, on the center's yes (it ships
      turned off).
    - One computer: [build-windows-program](../../../windows/skills/build-windows-program/SKILL.md).
    - Cloudflare: [put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md).

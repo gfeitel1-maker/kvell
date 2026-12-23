@@ -4,6 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const lwc = path.join(__dirname, '..', 'core/screens/lwc');
 const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
@@ -58,7 +59,7 @@ describe('SHOW-1 one visual system', () => {
 
     test('SHOW-143 outside Salesforce (Cloudflare, one computer) nothing is kept clear at the top, so the columns line up with the first cards', () => {
         for (const part of ['cloudflare', 'windows']) {
-            const file = path.join(__dirname, '..', part, fs.existsSync(path.join(__dirname, '..', part, 'app.ts')) ? 'app.ts' : 'app.js'); // a part's own page code is TypeScript (T27, T28)
+            const file = path.join(__dirname, '..', part, 'app.ts'); // a part's own page code is TypeScript (T27, T28)
             const app = fs.readFileSync(file, 'utf8');
             expect([part, app]).toEqual([part, expect.stringMatching(/frame\.style\.setProperty\('--kv-host-top', '0px'\);/)]);
         }
@@ -81,7 +82,7 @@ describe('SHOW-1 one visual system', () => {
     test('no component sets a colour in its code or markup either', () => {
         const files = fs
             .readdirSync(lwc)
-            .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+            .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|ts|html)$/.test(f)).map((f) => path.join(lwc, dir, f)));
         const named = NAMED_VALUE;
         for (const file of files) {
             const source = fs.readFileSync(file, 'utf8');
@@ -224,7 +225,7 @@ const htmlFiles = fs
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => path.join(lwc, dir, f)));
 const sourceFiles = fs
     .readdirSync(lwc)
-    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|ts|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
 
 describe('SHOW-80 one pattern for one job, from the shared file', () => {
     const shared = fs.readFileSync(SHARED, 'utf8');
@@ -380,7 +381,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             expect([c, /kv-box kv-form editor/.test(html(c)), html(c).includes('class="kv-choices'), html(c).includes('class="checks')]).toEqual([c, true, true, false]);
         }
         // Setup is laid out by kv-split, as every screen with a side panel is, while a thing is chosen (D226, SHOW-761).
-        expect(fs.readFileSync(path.join(lwc, 'kvellSetup', 'kvellSetup.js'), 'utf8')).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
+        expect(readSource(path.join(lwc, 'kvellSetup', 'kvellSetup.ts'))).toMatch(/`setup kv-enter\$\{this\.hasPanel \? ' kv-split' : ''\}`/);
         // The public form's pair, choices and actions are the shared ones.
         expect(html('kvellTimeOffForm')).toMatch(/class="kv-pair pair_stack"[\s\S]*class="kv-actions"/);
         expect(html('kvellTimeOffForm')).toMatch(/<fieldset class="kv-fieldset"[\s\S]*class="kv-choices"/);
@@ -428,7 +429,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
         // A failure in a status line: the warning's look, by each screen's status class.
         for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
-            const js = fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8');
+            const js = readSource(path.join(lwc, c, `${c}.ts`));
             expect([c, js.includes("'kv-status kv-warning'")]).toEqual([c, true]);
         }
     });
@@ -437,7 +438,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         for (const dir of fs.readdirSync(lwc)) {
             const files = fs.readdirSync(path.join(lwc, dir));
             const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
-            const js = files.filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const js = files.filter((f) => /\.[jt]s$/.test(f)).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
             for (const tag of html.match(/<[^>]*role="tab"[^>]*>/g) ?? []) {
                 const literal = /class="([^"]*)"/.exec(tag)?.[1];
                 // A class from code: the tab's className in the same component is kv-tab.
@@ -586,7 +587,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
         // The four screens that drag put the shared classes on what they build.
         for (const [dir, classes] of [['kvellRoomPopup', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellUsualRooms', ['kv-drag-ghost', 'kv-drag-layer']], ['kvellTeacherWeek', ['kv-dragging']], ['kvellTeacherCard', ['kv-dragging']]]) {
-            const code = ['js', 'html'].map((ext) => path.join(lwc, dir, `${dir}.${ext}`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            const code = ['ts', 'html'].map((ext) => path.join(lwc, dir, `${dir}.${ext}`)).filter((f) => fs.existsSync(f)).map((f) => readSource(f)).join('\n');
             for (const c of classes) expect([dir, c, code.includes(c)]).toEqual([dir, c, true]);
         }
     });
@@ -632,8 +633,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             // A class from code may be built in a module beside the component (kvellLeave's leaveRequests)
             // or in a shared module it imports (kvellGrid, kvellRoundUp).
             const dir = path.dirname(file);
-            const own = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+            const own = fs.readdirSync(dir).filter((f) => /\.[jt]s$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.ts`)).filter((f) => fs.existsSync(f)).map((f) => readSource(f))].join('\n');
             const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
                 // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
                 .filter((tag) => !/tabindex="-1"/.test(tag) && !/aria-hidden="true"/.test(tag));
@@ -672,7 +673,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
             const tag = `<c-${dir.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
             const holders = [...templates.keys()].filter((d) => d !== dir && templateOf(d).includes(tag));
             const into = holders.flatMap(testsOf).map((f) => fs.readFileSync(f, 'utf8')).filter((text) => text.includes('withCard('));
-            const code = [...[...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
+            const code = [...[...files.filter((f) => /\.[jt]s$/.test(f)).map((f) => path.join(lwc, dir, f)), ...testsOf(dir)]
                 .map((f) => fs.readFileSync(f, 'utf8')), ...into].join('\n');
             const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
             for (const name of new Set(used)) {
@@ -826,13 +827,21 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         // The shadows follow the column's own scroll, only where the browser can (elsewhere none at all): below
         // while more is below, above while it is scrolled down, both between; the column's own, so no card covers it.
         const supports = shared.slice(shared.indexOf('@supports (animation-timeline: scroll()) {'));
-        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);\s*animation-range: 0 calc\(100% \+ 0\.05px\);/);
-        // Its range ends just past the last scroll position, so a column scrolled to the very bottom is not "finished": a finished
-        // animation keeps its last frame (the top's shadow) when the column's content then shrinks and it stops scrolling. Seen in
-        // Chrome: scrolled to the bottom, content shrunk to fit, the shadow stayed. At 0.03px and less (Chrome, 2x) the browser rounds it away.
+        expect(supports.slice(0, supports.indexOf('\n}\n'))).toMatch(/\.kv-side,\s*\.kv-scrolls \{\s*animation: kv-more auto linear both;\s*animation-timeline: scroll\(self\);\s*animation-range: 0 calc\(100% \+ 0\.5px\);/);
+        // Its range ends past the last scroll position, so a column scrolled to the very bottom is not "finished": a finished
+        // animation keeps its last frame (the top's shadow) when the column's content then shrinks and it stops scrolling.
+        // How far past is rounded differently by each Chrome (0.05px worked in 156, in 159 it was rounded away and the shadow
+        // stayed: T25's fix failed), so the margin is well clear of rounding (T29) and the keyframes do not need the bottom to
+        // land on 100%: "above only" holds from 97% to 100%, the lower shadow only below it, both between.
         const extra = /animation-range: 0 calc\(100% \+ (\d*\.?\d+)px\);/.exec(supports);
-        expect(extra && Number(extra[1]) >= 0.04).toBe(true);
-        expect(shared).toMatch(/@keyframes kv-more \{\s*0% \{\s*box-shadow: var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*99% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\);/);
+        expect(extra && Number(extra[1]) >= 0.5).toBe(true);
+        const frames = shared.slice(shared.indexOf('@keyframes kv-more {'));
+        expect(frames.slice(0, frames.indexOf('\n}\n'))).toMatch(/0% \{\s*box-shadow: var\(--kv-shadow-more-above-none\), var\(--kv-shadow-more-below\);\s*\}\s*1%,\s*95% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below\);\s*\}\s*97%,\s*100% \{\s*box-shadow: var\(--kv-shadow-more-above\), var\(--kv-shadow-more-below-none\);\s*\}/);
+        expect(shared).toMatch(/--kv-shadow-more-above-none: 0 -10px 10px -10px rgba\(43, 42, 39, 0\);/);
+        expect(shared).toMatch(/--kv-shadow-more-below-none: 0 10px 10px -10px rgba\(43, 42, 39, 0\);/);
+        // The text above can't see a browser. The screen check measures the shadows at the top, middle and bottom of a scrolling
+        // side column and after its content shrinks (skills/test/screen-check/screens.mjs, sideShadows), in its own Chrome.
+        expect(fs.readFileSync(path.join(__dirname, '..', 'skills', 'test', 'screen-check', 'screens.mjs'), 'utf8')).toMatch(/after its content shrank and it stopped scrolling/);
         expect(shared).toMatch(/--kv-shadow-more-below: 0 10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         expect(shared).toMatch(/--kv-shadow-more-above: 0 -10px 10px -10px rgba\(43, 42, 39, 0\.45\);/);
         // Today has no column under its heading card (D207, SHOW-630): the page itself scrolls.
@@ -864,7 +873,7 @@ describe('SHOW-167 the column under the heading card scrolls on its own', () => 
         });
         expect(pinned.sort()).toEqual(['kvellLeave', 'kvellMessageWording', 'kvellRoomWeek', 'kvellRooms', 'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
         // In its template, or (Setup's Messages, split only while a wording is open) in the class its code gives.
-        const split = (c) => /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8')) || /'[^']*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8'));
+        const split = (c) => /class="[^"]*\bkv-split\b/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8')) || /'[^']*\bkv-split\b/.test(readSource(path.join(lwc, c, `${c}.ts`)));
         for (const c of pinned) {
             expect([c, split(c)]).toEqual([c, true]);
         }
@@ -971,7 +980,7 @@ describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar an
         /* global document */
         const holder = document.createElement('div');
         holder.innerHTML = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
-        const js = fs.readFileSync(path.join(lwc, dir, `${dir}.js`), 'utf8');
+        const js = readSource(path.join(lwc, dir, `${dir}.ts`));
         const outermost = (parent) => [...parent.children].flatMap((e) => (e.localName === 'template' ? outermost(e.content) : [e]));
         const found = [];
         for (const e of outermost(holder.querySelector('template').content)) {
@@ -1066,8 +1075,8 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
     });
 
     test('SHOW-782 Coverage\'s week and This week mark today with the same class, no pill on a week of days', () => {
-        const calendar = fs.readFileSync(path.join(lwc, 'kvellCalendar', 'kvellCalendar.js'), 'utf8');
-        const round = fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8');
+        const calendar = readSource(path.join(lwc, 'kvellCalendar', 'kvellCalendar.ts'));
+        const round = readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.ts'));
         expect(calendar).toMatch(/kv-today-name/);
         expect(round).toMatch(/kv-today-name/);
         expect(homeHtml).not.toMatch(/kv-today"/);
@@ -1078,7 +1087,7 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         // The counts: no number size, weight or colour of its own, no hover lift of its own.
         expect(home).not.toMatch(/\.num\b|calc\(2 \* var\(--kv-text-lg\)\)|\.tile_count:hover/);
         // A day's "3 under" is the shared problem words, its quiet words the shared muted; Today's plan label is the shared choices' label.
-        expect(fs.readFileSync(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.js'), 'utf8')).toMatch(/'kv-problem-words'/);
+        expect(readSource(path.join(lwc, 'kvellRoundUp', 'kvellRoundUp.ts'))).toMatch(/'kv-problem-words'/);
         expect(homeHtml).toMatch(/class="kv-choice-label"/);
         expect(home).not.toMatch(/\.plan-name|\.room-earlier|\.day-fact[^{]*kv-blue/);
     });
@@ -1126,7 +1135,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
     const rulesOf = (file) => [...strip(fs.readFileSync(file, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .map((m) => [path.basename(file), m[1].replace(/@import[^;]*;/g, '').trim().replace(/\s+/g, ' '), m[2]]);
     const definedOnce = (name) => shared.split(new RegExp(`\\.${name} \\{`)).length - 1;
-    const sourcesOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|js|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(lwc, dir, f), 'utf8')]);
+    const sourcesOf = (dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|js|ts|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(lwc, dir, f), 'utf8')]);
 
     test('SHOW-781 staffing dots, today among a month\'s numbers, a popover under its field and a message\'s text are each defined once, in the shared file, and no screen draws them again', () => {
         for (const name of ['kv-dots', 'kv-dot', 'kv-dot_there', 'kv-message-text', 'kv-popover_below']) expect([name, definedOnce(name)]).toEqual([name, 1]);
@@ -1140,7 +1149,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
                 expect([file, bad]).toEqual([file, []]);
                 expect(text).not.toMatch(/\.day\.chosen/);
             }
-            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js)$/.test(f))) {
+            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js|ts)$/.test(f))) {
                 expect([file, /class="[^"]*(?<![\w-])dots?(?![\w-])[^"]*"|className[^\n]*['"`]dot['"`]|(?<![\w-])dot_there|\bis-today\b|day_today|preview-text|text-block(?!_short)/.test(text.replace(/kv-dots dots\b/g, 'kv-dots'))]).toEqual([file, false]);
             }
         }
@@ -1291,7 +1300,7 @@ describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no s
     });
 
     test('no template or script builds a month of days again: the weekday table, the month arrows, or the chosen-day class string', () => {
-        for (const file of others.filter((f) => /\.(html|js)$/.test(f))) {
+        for (const file of others.filter((f) => /\.(html|js|ts)$/.test(f))) {
             const text = fs.readFileSync(file, 'utf8');
             expect([path.basename(file), /<table class="days"|class="month-head"|day kv-focus\$\{chosen/.test(text)]).toEqual([path.basename(file), false]);
         }
@@ -1331,7 +1340,7 @@ describe('A8 the location picker is one shared piece, never a copy in a screen',
         for (const [name, html] of templates) {
             expect([name, /class="kv-location[ "]/.test(html), html.includes('kv-location-button'), html.includes('kv-location-list kv-popover')]).toEqual([name, true, true, true]);
         }
-        const all = ['kvellApp', 'kvellHeading'].flatMap((name) => ['html', 'js'].map((ext) => [`${name}.${ext}`, fs.readFileSync(path.join(lwc, name, `${name}.${ext}`), 'utf8')]));
+        const all = ['kvellApp', 'kvellHeading'].flatMap((name) => ['html', 'ts'].map((ext) => [`${name}.${ext}`, fs.readFileSync(path.join(lwc, name, `${name}.${ext}`), 'utf8')]));
         for (const [file, text] of all) {
             expect([file, /(?<![\w-])location-(?:button|name|mark|list|choice)(?![\w-])/.test(text)]).toEqual([file, false]);
             expect([file, /class="location["\s]/.test(text)]).toEqual([file, false]);
@@ -1379,7 +1388,7 @@ describe('SHOW-1 D277 D284 the pop-up is one shared dialog: kv-scrim, kv-dialog,
             const css = strip(fs.readFileSync(file, 'utf8'));
             expect([path.basename(file), /\.kv-dialog[\w-]*\s*[,{]/.test(css)]).toEqual([path.basename(file), false]);
         }
-        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, fs.readFileSync(path.join(lwc, c, `${c}.js`), 'utf8').includes('kv-dialog_wide')]).toEqual([c, true]);
+        for (const c of ['kvellHome', 'kvellRoomPopup']) expect([c, readSource(path.join(lwc, c, `${c}.ts`)).includes('kv-dialog_wide')]).toEqual([c, true]);
     });
 
     test('the dialog is in the catalogue', () => {

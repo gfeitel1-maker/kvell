@@ -13,9 +13,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const root = path.join(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const read = (file) => readSource(path.join(root, file));
 const apex = (name) => read(`salesforce/force-app/main/default/classes/${name}.cls`);
 const sorted = (list) => [...new Set(list)].sort();
 
@@ -37,7 +38,7 @@ const SETTINGS = ['Kvell_Form_Link__c', 'Kvell_Id_Series__c'];
 const objects = fs.readdirSync(path.join(root, 'salesforce/force-app/main/default/objects')).filter((o) => o.startsWith('Kvell_') && !SETTINGS.includes(o));
 const writable = sorted(objects.filter((o) => !DOOR_ONLY.includes(o)));
 const memoryDoor = read('core/door/memoryDoor.js');
-const listOf = Object.fromEntries(pairs(body(memoryDoor, /const LISTS = \{([\s\S]+?)\};/, 'memoryDoor.js')));
+const listOf = Object.fromEntries(pairs(body(memoryDoor, /const LISTS\s*= \{([\s\S]+?)\};/, 'memoryDoor.js')));
 
 // Daily counts (once R6's) are still a kind the door keeps, but nothing reads or writes them since
 // ratio is judged by each room's set child count (R26, D92): no loader, no file, no screen names them.
@@ -58,7 +59,7 @@ describe('the kinds of record', () => {
         const paths = pairs(body(apex('KvellLocations'), /PATHS = new Map<String, String>\{([\s\S]+?)\};/, 'KvellLocations.cls'));
         expect(sorted(paths.map(([o]) => o))).toEqual(sorted([...writable, 'Kvell_Change__c']));
         // The records that say their location themselves, in both doors.
-        const own = sorted(quoted(body(memoryDoor, /const OWN = new Set\(\[([^\]]+)\]\)/, 'memoryDoor.js')));
+        const own = sorted(quoted(body(memoryDoor, /const OWN\s*= new Set\(\[([^\]]+)\]\)/, 'memoryDoor.js')));
         expect(sorted(paths.filter(([o, p]) => p === 'Center__c' && o !== 'Kvell_Change__c').map(([o]) => listOf[o]))).toEqual(own);
     });
 
@@ -72,41 +73,41 @@ describe('the kinds of record', () => {
         expect(sorted(fileApex.map(([l]) => l))).toEqual(sorted([...loaded, 'changes']));
         for (const [list, object] of fileApex) expect([list, object]).toEqual([list, list === 'changes' ? 'Kvell_Change__c' : Object.keys(listOf).find((o) => listOf[o] === list)]);
 
-        const kvellFile = read('core/screens/lwc/kvellFile/kvellFile.js');
-        expect(sorted(quoted(body(kvellFile, /const READ = \[([\s\S]+?)\];/, 'kvellFile.js')))).toEqual(sorted([...loaded, 'changes', 'idLast'])); // idLast: the center's last ID number, read with the file's lists (FILE-21)
+        const kvellFile = read('core/screens/lwc/kvellFile/kvellFile.ts');
+        expect(sorted(quoted(body(kvellFile, /const READ\s*= \[([\s\S]+?)\];/, 'kvellFile.ts')))).toEqual(sorted([...loaded, 'changes', 'idLast'])); // idLast: the center's last ID number, read with the file's lists (FILE-21)
     });
 
     test('the screens\' kinds name the same objects and lists: kvellRecords, the Kvell file, the change words, the preview', () => {
-        const objectOf = Object.fromEntries(pairs(body(read('core/screens/lwc/kvellRecords/kvellRecords.js'), /const API_NAMES = \{([\s\S]+?)\};/, 'kvellRecords.js')));
+        const objectOf = Object.fromEntries(pairs(body(read('core/screens/lwc/kvellRecords/kvellRecords.ts'), /const API_NAMES\s*= \{([\s\S]+?)\};/, 'kvellRecords.ts')));
         expect(sorted(Object.values(objectOf))).toEqual(writable.filter((o) => o !== RETIRED.object));
         const kindListOf = { ...Object.fromEntries(Object.entries(objectOf).map(([k, o]) => [k, listOf[o]])), [RETIRED.kind]: RETIRED.list };
         const agree = (where, kindToList) => {
             for (const [kind, list] of kindToList) expect([where, kind, list]).toEqual([where, kind, kindListOf[kind]]);
         };
 
-        const fileLists = [...read('core/screens/lwc/kvellFile/kvellFile.js').matchAll(/\{ list: '(\w+)', kind: '(\w+)'/g)].map((m) => [m[2], m[1]]);
-        agree('kvellFile.js LISTS', fileLists);
+        const fileLists = [...read('core/screens/lwc/kvellFile/kvellFile.ts').matchAll(/\{ list: '(\w+)', kind: '(\w+)'/g)].map((m) => [m[2], m[1]]);
+        agree('kvellFile.ts LISTS', fileLists);
         expect(sorted(fileLists.map(([, l]) => l))).toEqual(sorted(Object.values(listOf).filter((l) => l !== RETIRED.list && !NOT_FILE_LISTS.includes(l))));
 
-        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
-        const held = pairs(body(words, /const HELD = \{([\s\S]+?)\};/, 'kvellChangeWords.js'));
-        agree('kvellChangeWords.js HELD', held); // the kinds a change's words look up by list; partial by design
+        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.ts');
+        const held = pairs(body(words, /const HELD\s*= \{([\s\S]+?)\};/, 'kvellChangeWords.ts'));
+        agree('kvellChangeWords.ts HELD', held); // the kinds a change's words look up by list; partial by design
         // Every kind a change can save alone has its history area; the links are saved with what they link.
-        const areaKinds = pairs(body(words, /const AREAS = \{([\s\S]+?)\};/, 'kvellChangeWords.js')).map(([k]) => k);
+        const areaKinds = pairs(body(words, /const AREAS\s*= \{([\s\S]+?)\};/, 'kvellChangeWords.ts')).map(([k]) => k);
         expect(sorted(areaKinds)).toEqual(sorted(Object.keys(kindListOf).filter((k) => !['roomAgeGroup', 'specialDayRoom'].includes(k))));
 
         // The preview's and the demo's tables hold only the kinds they write; they must pair them as the door does.
-        agree('core/preview/asRecords.js', pairs(body(read('core/preview/asRecords.js'), /const LISTS = \{([\s\S]+?)\};/, 'asRecords.js')).map(([l, k]) => [k, l]));
-        for (const [object, list] of pairs(body(read('core/preview/testRecords.js'), /const LISTS = \{([\s\S]+?)\};/, 'testRecords.js'))) {
+        agree('core/preview/asRecords.js', pairs(body(read('core/preview/asRecords.js'), /const LISTS\s*= \{([\s\S]+?)\};/, 'asRecords.js')).map(([l, k]) => [k, l]));
+        for (const [object, list] of pairs(body(read('core/preview/testRecords.js'), /const LISTS\s*= \{([\s\S]+?)\};/, 'testRecords.js'))) {
             expect(['testRecords.js', object, list]).toEqual(['testRecords.js', object, listOf[object]]);
         }
         const demo = read('core/preview/demoRecords.js');
-        const loads = [...body(demo, /const LOAD_ORDER = \[([\s\S]+?)\n\];/, 'demoRecords.js').matchAll(/\['(\w+)', '(\w+)'\]/g)].map((m) => [m[2], m[1]]);
+        const loads = [...body(demo, /const LOAD_ORDER\s*= \[([\s\S]+?)\n\];/, 'demoRecords.js').matchAll(/\['(\w+)', '(\w+)'\]/g)].map((m) => [m[2], m[1]]);
         expect(loads.length).toBeGreaterThan(10);
         agree('core/preview/demoRecords.js LOAD_ORDER', loads);
         // Of what the demo loads, those that say their location themselves, as the door's OWN says.
-        const own = quoted(body(memoryDoor, /const OWN = new Set\(\[([^\]]+)\]\)/, 'memoryDoor.js'));
-        expect(sorted(quoted(body(demo, /const AT_A_LOCATION = \[([^\]]+)\]/, 'demoRecords.js')))).toEqual(sorted(loads.map(([, l]) => l).filter((l) => own.includes(l))));
+        const own = quoted(body(memoryDoor, /const OWN\s*= new Set\(\[([^\]]+)\]\)/, 'memoryDoor.js'));
+        expect(sorted(quoted(body(demo, /const AT_A_LOCATION\s*= \[([^\]]+)\]/, 'demoRecords.js')))).toEqual(sorted(loads.map(([, l]) => l).filter((l) => own.includes(l))));
     });
 });
 
@@ -121,14 +122,14 @@ describe('the areas of the history', () => {
     test('both doors, the history\'s loader, the history screen and the change words name the same areas', () => {
         expect(sorted(quoted(body(apex('KvellDoor'), /AREAS = new Set<String>\{([^}]+)\}/, 'KvellDoor.cls')))).toEqual(sorted(AREAS));
         expect(sorted(quoted(body(apex('KvellController'), /HISTORY_AREAS = new Set<String>\{([^}]+)\}/, 'KvellController.cls')))).toEqual(sorted(AREAS));
-        expect(sorted(quoted(body(read('core/door/host.ts'), /const AREAS = \[([^\]]+)\]/, 'host.ts')))).toEqual(sorted(AREAS));
+        expect(sorted(quoted(body(read('core/door/host.ts'), /const AREAS\s*= \[([^\]]+)\]/, 'host.ts')))).toEqual(sorted(AREAS));
         // The history's chips, in the field's order.
-        const chips = [...body(read('core/screens/lwc/kvellHistory/kvellHistory.js'), /const AREAS = \[([\s\S]+?)\n\];/, 'kvellHistory.js').matchAll(/\['(\w+)',/g)].map((m) => m[1]);
+        const chips = [...body(read('core/screens/lwc/kvellHistory/kvellHistory.ts'), /const AREAS\s*= \[([\s\S]+?)\n\];/, 'kvellHistory.ts').matchAll(/\['(\w+)',/g)].map((m) => m[1]);
         expect(chips).toEqual(AREAS);
-        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.js');
-        expect(sorted(pairs(body(words, /const AREAS = \{([\s\S]+?)\};/, 'kvellChangeWords.js')).map(([, a]) => a))).toEqual(sorted(AREAS));
+        const words = read('core/screens/lwc/kvellChangeWords/kvellChangeWords.ts');
+        expect(sorted(pairs(body(words, /const AREAS\s*= \{([\s\S]+?)\};/, 'kvellChangeWords.ts')).map(([, a]) => a))).toEqual(sorted(AREAS));
         // The notice of changes made elsewhere names each area's records, except Setup's, which it calls "changes to setup".
-        const nouns = pairs(body(words, /const NOTICE_NOUNS = \{([^}]+)\};/, 'kvellChangeWords.js')).map(([a]) => a);
+        const nouns = pairs(body(words, /const NOTICE_NOUNS\s*= \{([^}]+)\};/, 'kvellChangeWords.ts')).map(([a]) => a);
         expect(sorted(nouns)).toEqual(sorted(AREAS.filter((a) => a !== 'Setup')));
     });
 });

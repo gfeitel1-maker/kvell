@@ -5,9 +5,9 @@ import { resolve, load } from './hooks.mjs';
 import process from 'node:process';
 
 registerHooks({ resolve, load });
-const { salesforce } = await import('./salesforce.js');
-const { KvellSession } = await import('./session.js');
-const { runCli } = await import('./cli.js');
+const { salesforce } = await import('./salesforce.ts');
+const { KvellSession } = await import('./session.ts');
+const { runCli } = await import('./cli.ts');
 
 const { out, code } = await runCli(new KvellSession(salesforce({ alias: process.env.KVELL_ORG || 'kvell' })), process.argv.slice(2));
 process.stdout.write(`${out}\n`);

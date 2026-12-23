@@ -4,7 +4,7 @@ import { SCREENS } from '../screens';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, openToday } from 'kvell-test/testSupport';
 
-// The screens are described once (screens.js): what each is called, and the navigation fields it
+// The screens are described once (screens.ts): what each is called, and the navigation fields it
 // takes. A field a screen takes that never reaches it would be dropped without a word.
 
 const q = (el, s) => el.shadowRoot.querySelector(s);

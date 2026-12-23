@@ -21,7 +21,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      until the host answers every call the frame makes.
    - Words or facts true of one part alone (how Email goes, which ways to send it has, whose step puts the
      form online): never in a shared screen. Each part gives them as `c/kvellPart`, with the same keys, in its own
-     file (`salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js`, `windows/part.js`,
+     file (`salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts`, `windows/part.ts`,
      `cloudflare/part.ts`, `core/preview/part.js`); a new key goes in all four. `scripts/partWords.test.js`
      fails if a screen names a part or a part's file lacks a key (SHOW-800, MSG-800).
    - A change to what is saved: `KvellDoor` (Apex), `core/door/memoryDoor.js` and the Rust keeper
@@ -84,9 +84,9 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    Write what you opened and what you saw on the pull request; a part not opened is said as not opened.
 6. **Check Salesforce itself** when anything Salesforce deploys changed (the folders in `sfdx-project.json`, it or a `.forceignore`):
    [deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md) step 2, the dry run, against the
-   builders' org. It needs that org's sign-in; if it can't be run, say so. A typing batch shows it is
-   comments only with [type-a-screen](../type-a-screen/SKILL.md)'s `same-code.mjs` instead (step 6
-   there: on the latest commit, against a freshly fetched main).
+   builders' org. It needs that org's sign-in; if it can't be run, say so. A change that only moves types
+   also shows Salesforce is sent the same code with [type-a-screen](../type-a-screen/SKILL.md)'s
+   `same-code.mjs --copy` (on the latest commit, against a freshly fetched main), written beside the dry run.
 7. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
    carried yet, written in its sheet". Say which checks ran and which didn't. A check not run is never
    called a pass.

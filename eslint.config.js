@@ -16,7 +16,7 @@ module.exports = [
     js.configs.recommended,
     { files: ['**/*.ts'], processor: typescript },
     {
-        files: ['salesforce/force-app/**/*.js', 'core/screens/**/*.js'],
+        files: ['salesforce/force-app/**/*.js', 'salesforce/force-app/**/*.ts', 'core/screens/**/*.js', 'core/screens/**/*.ts'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',
@@ -39,7 +39,7 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.ts', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
+        files: ['windows/**/*.js', 'windows/**/*.ts', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.ts', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {

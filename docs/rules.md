@@ -8,7 +8,7 @@ at least one test that names its number (`scripts/protocol.test.js`).
 
 Code: `core/engine/rules` (Rust), built as WebAssembly into the static resource
 `core/screens/staticresources/kvellRules.resource` (`npm run rules:build`), which every part's screens ask through one
-doorway, `core/screens/lwc/kvellRules/kvellRules.js`. They were first written in JavaScript; step 2c of the
+doorway, `core/screens/lwc/kvellRules/kvellRules.ts`. They were first written in JavaScript; step 2c of the
 Rust plan removed that copy, and the rules in Rust stay held to what it answered (below).
 Tests: `core/screens/lwc/kvellRules/__tests__/`, asking the rules through `core/preview/testRules.js`
 Cases: `core/engine/rules/cases/`, the questions the rules answer and today's answers, each listing the
@@ -173,7 +173,7 @@ later. The crate's doc comment (`core/engine/rules/src/lib.rs`) says where each 
   is `absentAllDay`, `standInCovers`, `standInPieces`, `standInBlockIds` and `standInOptions`, which
   the rules' cases ask by name.
 - **A day is planned only when its records are held, asked in one place** (architecture round,
-  2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
+  2026-12-07). `coverageHeld`, plain TypeScript beside these rules, answers `heldDay(data, date)`:
   { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
   rules can't plan it, as when the center's opening hours aren't times), so no screen plans a day it
   doesn't hold as if nobody were out (ACT-2). An unworkable day is kept per data set and date, so it
@@ -206,7 +206,7 @@ later. The crate's doc comment (`core/engine/rules/src/lib.rs`) says where each 
   themselves: `dayStatus(plan)`, `openWeekdays(center)`, `whyClosed(center, date)`,
   `isOpenOn(center, date)` and `nextOpenDay(data, date)` in the rules say it (R34). What a place
   is, where a program is, the order places are shown in and the place a cover staffs come from
-  `coveragePlaces` beside the rules (R35), plain JavaScript over them. The pieces the rules' own plan
+  `coveragePlaces` beside the rules (R35), plain TypeScript over them. The pieces the rules' own plan
   needs (where a program is, the name order, a cover's place) are the rules' own, and coveragePlaces
   hands them on. "Next … under" names and
   opens the same place (`nextPlaceUnder`). Special days that each narrow the hours but together
@@ -214,7 +214,7 @@ later. The crate's doc comment (`core/engine/rules/src/lib.rs`) says where each 
   ask whether the center opens (Time off counting closed days) don't see that rare case.
 - **The Calendar's rules out of its screen** (architecture round, 2026-12-07). What a special day or
   a special program may be before it is saved, and how a special day is said and sent, live in
-  `kvellCalendarRules` (plain JavaScript over these rules); Setup and the Calendar both use it and
+  `kvellCalendarRules` (plain TypeScript over these rules); Setup and the Calendar both use it and
   show its one editor, `kvellSpecialDayEditor` (D109). Which days a school calendar dropped in would
   add is planned in `kvellCalendarPlan`, beside the file reader `kvellCalendarFile`.
 - **Schedules the center defines** (D154, D163, R36, R37). A usual schedule repeats every week; a block

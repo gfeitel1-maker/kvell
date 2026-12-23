@@ -9,11 +9,29 @@ import path from 'node:path';
 import types from './eraseTypes.cjs';
 
 // Each component under core/screens/lwc becomes c/<name>, pointing straight at its file
-// (no links, so it works on Windows checkouts too). Style-only components point at their CSS.
+// (no links, so it works on Windows checkouts too). A component's file is its `.js`, or its `.ts` (T30,
+// types erased by the plugin below); style-only components point at their CSS.
 const LWC_DIR = path.resolve('core/screens/lwc');
 const modules = fs.readdirSync(LWC_DIR).map((name) => {
-    const js = path.join(LWC_DIR, name, `${name}.js`);
-    return { name: `c/${name}`, path: fs.existsSync(js) ? js : path.join(LWC_DIR, name, `${name}.css`) };
+    const code = ['js', 'ts'].map((ext) => path.join(LWC_DIR, name, `${name}.${ext}`)).filter((file) => fs.existsSync(file));
+    if (code.length > 1) throw new Error(`core/screens/lwc/${name} has both ${name}.js and ${name}.ts: a screen has one source.`);
+    return { name: `c/${name}`, path: code[0] ?? path.join(LWC_DIR, name, `${name}.css`) };
+});
+
+/**
+ * A screen's own files import each other without an extension (`from './leaveShared'`, as Salesforce reads them:
+ * the copy it is sent keeps those words). The LWC plugin takes every such import for a `.js`, so one whose file is a
+ * `.ts` (T31) is pointed at it here, before the plugin looks.
+ */
+const tsSiblings = () => ({
+    name: 'kvell-ts-siblings',
+    resolveId(source, importer) {
+        if (!importer || !source.startsWith('.') || /\.\w+$/.test(source)) return null;
+        const from = importer.split('?')[0];
+        if (!from.startsWith(`${LWC_DIR}${path.sep}`)) return null;
+        const base = path.resolve(path.dirname(from), source);
+        return !fs.existsSync(`${base}.js`) && fs.existsSync(`${base}.ts`) ? `${base}.ts` : null;
+    }
 });
 
 /** `@salesforce/apex/KvellController.loadCenter` as a call to `apex` (a file); `@salesforce/user/Id` as the admin here. */
@@ -78,6 +96,7 @@ export const screens = (input, file, { apex, part, mode = 'production', first = 
             ...(apex ? [salesforce(apex)] : []),
             replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
             // TypeScript files (the parts' own, T27) lose their types before LWC reads them; the rest pass through.
+            tsSiblings(),
             types.eraseTypes(),
             lwc({ modules }),
             resolve()

@@ -148,9 +148,9 @@ pub fn weeks_of(block: &Value) -> Vec<Value> {
         .map(|w| match &w {
             // Only plain digits are a week, as every keeper reads them ("1.0" or "+1" are not).
             Value::String(s)
-                if !s.trim().is_empty() && s.trim().bytes().all(|c| c.is_ascii_digit()) =>
+                if !trim(s).is_empty() && trim(s).bytes().all(|c| c.is_ascii_digit()) =>
             {
-                s.trim()
+                trim(s)
                     .parse::<f64>()
                     .map(Value::Number)
                     .unwrap_or(w.clone())
@@ -974,6 +974,30 @@ mod tests {
         let weekly = Block::read(&val(r#"{"weekday":1,"weeks":[3]}"#));
         assert_eq!(weekly.weeks_refusal(2), Some("badWeeks"));
         assert_eq!(weekly.weeks_refusal(1), None);
+    }
+
+    /// R45: a week is trimmed as the rest of the rules trim (the JavaScript space set), as every keeper reads
+    /// it: U+0085 is not space, so "1\u{85}" is not a week (the block is refused); U+FEFF and the no-break
+    /// space are, so they are trimmed off.
+    #[test]
+    fn a_week_is_trimmed_as_the_rules_trim() {
+        // Each week as the number it is read as, or None where it stays text (and so is refused).
+        let weeks = |json: &str| -> Vec<Option<f64>> {
+            weeks_of(&val(json))
+                .iter()
+                .map(|w| match whole_number(w) {
+                    Value::Number(n) => Some(n),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(weeks(r#"{"weeks":["\u00851","1\u0085"]}"#), [None, None]);
+        assert_eq!(
+            weeks(r#"{"weeks":["\ufeff1","1\u00a0"]}"#),
+            [Some(1.0), Some(1.0)]
+        );
+        let odd = Block::read(&val(r#"{"weekday":1,"weeks":"1\u0085"}"#));
+        assert_eq!(odd.weeks_refusal(2), Some("badWeeks"));
     }
 
     /// A block made inside the rules for one day holds only what it was given, is weekly, has no weekday

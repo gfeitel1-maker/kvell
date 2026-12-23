@@ -208,11 +208,11 @@ custom setting (FORM-25); on Cloudflare in the place's own storage beside the re
 `formKeys`, one key per location id (CLOUD-552), read only by Setup's form link and the form's own
 check; in the preview and the trial only in the page's memory (FORM-30).
 
-Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce
+Saving goes the other way through one module, **`kvellSave`** (plain TypeScript, no Salesforce
 imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
 to the door, the records read again, and the messages it calls for drafted and saved, one change at
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
-(`salesforce/connect/session.js`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
+(`salesforce/connect/session.ts`), and the in-memory door (`core/door/memoryDoor.js`) in the preview and the
 tests; on one computer and on Cloudflare, `kvellSalesforceApp`'s same calls reach that door through `core/door/host.ts`. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
 table of cases (`core/door/cases/staticresources/KvellDoorCases.json`, run against both doors) checks it.
 

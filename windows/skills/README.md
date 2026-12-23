@@ -32,7 +32,7 @@ after every change (DESK-2). Anyone who can open that folder on the computer can
 
 ## Email and the time-off form
 
-Not built yet: no email goes out. The screens offer Email greyed, "not available now", and every message goes by Copy (`windows/part.js`, MSG-800 to MSG-802); one sent by Email anyway is marked failed, saying to copy it (DESK-5); Kvell's email address is greyed, "not available now" (MSG-803), forwarded
+Not built yet: no email goes out. The screens offer Email greyed, "not available now", and every message goes by Copy (`windows/part.ts`, MSG-800 to MSG-802); one sent by Email anyway is marked failed, saying to copy it (DESK-5); Kvell's email address is greyed, "not available now" (MSG-803), forwarded
 requests don't come in, and there is no form online.
 
 ## Backups, and leaving

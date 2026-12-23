@@ -10,29 +10,66 @@ First read [the rules for every skill](../../../skills/README.md#rules-for-every
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
 alias `kvell`. Always name the org; the CLI's default org may belong to another project.
 
+**The screens are written in TypeScript (D294) and are never deployed from the repository's own folders.**
+Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
+`this.template` and `this.dispatchEvent`, 2026-12-14; whether it would take a `.ts` screen that uses neither is not
+known) and the CLI sends files from disk, so **every deploy or dry run from the repository goes through
+`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the Apex-only dry run, and
+`deploy-main`; `--source-dir` paths are those of the repository). It makes a new copy of the folders
+`sfdx-project.json` lists with each TypeScript screen's `.ts` written as its `.js`, sends that, and removes it
+(also when it fails or is stopped with Ctrl-C). Nothing is kept, so nothing is stale, and it stops sending anything if a
+`.ts` could be left out or doubled. `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <new folder>` only makes the copy, to look at.
+
+**The same command reads a job and ends one:** `deploy-copy.mjs report`, `resume`, `cancel` and `quick`, each with the options of
+`sf project deploy report` (`resume`, `cancel`, `quick`) and `--target-org` named, run in a small temporary project outside the repository
+(whether the CLI would take those commands in the repository, with its project file, was never tried). Never run
+`sf project deploy report`, `resume`, `cancel` or `quick` in the repository itself.
+
+**If a deploy ends in an error with no result ("fetch failed", a dropped connection), it may still have been sent:** `deploy-copy.mjs` says so on stderr. Look at the org's deploy list (Setup, Deployment Status) before running it again, and read a job id you find there with `deploy-copy.mjs report`.
+
+**Its rules:** `--target-org kvell` (also `-o kvell`, `--target-org=kvell`), named once; any other alias (a center's own org,
+[build-to-order](../../../skills/deliver/build-to-order/SKILL.md)) is refused unless the command says `--other-org` in words. A path
+option that points into the repository where the copy isn't used (an absolute `--source-dir` there; `--metadata-dir`, `--manifest`,
+`--results-dir` or `--output-dir` there) is refused: name the repository's own folders as the repository writes them
+(`--source-dir core/screens`), and keep any other folder outside it (a `--results-dir` is made absolute from where you ran the command, so
+it is not lost with the copy). It stops, saying so, when the Node that runs it has another major version than `.nvmrc`'s (the copy's
+types are erased by that Node; this Mac's own is newer): run it as `npx -y node@<the version in .nvmrc> salesforce/skills/deploy-to-org/deploy-copy.mjs ...`
+(`--this-node-anyway` goes on with this Node). That check, and the copy, are only for what erases types: a `deploy` without `--metadata-dir`, `make`, and `add-locations/lookup-variant.mjs --whole`; `report`, `resume`, `cancel`, `quick` and a `--metadata-dir` deploy need neither. Options are written apart from their value (`-o kvell`, not `-okvell`), and a path is compared as it really is (links and `..` resolved). Its own lines are on stderr, so `--json` output can be read. If `sf` isn't installed
+it says so.
+
+**A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
+`sfdx-project.json` ends with a package folder that is never there
+(`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and
+names that folder (the copy gets the real file, without it). Jest reads that file by that name, so it can't be
+removed. The CLI's refusal is its own and is tried on the Mac (`sf project deploy start --target-org kvell --dry-run`
+in the repository must end in an error naming that folder, with nothing sent); if it ever deploys, stop and report.
+
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
 2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
-   `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --async`, once per
+   `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
+   from the repository's folder (it runs `sf project deploy start` with those options, in a fresh copy of the
+   deploy folders in which a screen written in TypeScript is its erased `.js`, as the top of this page says), once per
    commit tried. It changes nothing, and prints a job id. Read it with
-   `sf project deploy report --job-id <id> --target-org kvell` **no more than once every 5 minutes**:
-   reading it nonstop once used up the org's daily API limit. Fix every component failure it lists,
+   `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell` **no more than once every 5 minutes**:
+   reading it nonstop once used up the org's daily API limit. The final `report` prints about 20 "returned from org, but not found in the local
+   project" warnings, because it runs in an empty temporary project: they are harmless. Fix every component failure it lists,
    then repeat. For a pull request (one that changes what Salesforce deploys), run it on the pull
    request's latest commit and write the result on the pull request: the commit, the job id, the
    components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
-3. **Deploy.** The same command without `--dry-run`, read the same way, at most every 5 minutes. Then run the Apex tests on their own:
+3. **Deploy.** The same command without `--dry-run` (still `deploy-copy.mjs deploy`), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
    read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
    minutes, as the deploy. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
    Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
-   with all their tests (`sf project deploy start --target-org kvell --dry-run --source-dir
+   with all their tests (`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --source-dir
    salesforce/force-app/main/default/classes --test-level RunLocalTests --async`, read with
-   `sf project deploy report` at most every 5 minutes): Apex can't be run
+   `deploy-copy.mjs report` at most every 5 minutes): Apex can't be run
    locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
    a few test classes no longer covers them all.
 3a. **Number the teachers already there (D235, D280, DATA-66).** After a deploy that brings the ID number to an
@@ -130,8 +167,8 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       with both `REPLACE_WITH_ADMIN_USERNAME` set to the admin's username from
       `sf org display --target-org kvell`) and a `package.xml` listing `Kvell_Time_Off` as a
       `CustomSite` (version 62.0). Never commit the username: the repository is public (D87). Run
-      `sf project deploy start --target-org kvell --metadata-dir <that folder> --dry-run --async`,
-      then the same without `--dry-run`, each read with `sf project deploy report --job-id <id>
+      `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --metadata-dir <that folder> --dry-run --async`,
+      then the same without `--dry-run`, each read with `deploy-copy.mjs report --job-id <id>
       --target-org kvell` at most every 5 minutes. The site exists but is not active.
    2. *The org's owner: give the site's guest user the form's permission set.* In Salesforce, Setup (the gear,
       top right), type **Sites** in Quick Find and open **Sites**. Click the label **Kvell Time Off**.
@@ -186,9 +223,10 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    - It had Kvell before D163 (`sf data query --target-org kvell --use-tooling-api --query "SELECT Id FROM
      ValidationRule WHERE ValidationName = 'First_Date_Needed'"` finds one): that old rule still asks a block
      repeating every 2, 3 or 4 weeks for a First date, so a usual schedule or a Kvell file from before D163 is
-     refused. Remove the rule alone, never the field: `sf project deploy start --target-org kvell --metadata-dir
-     salesforce/skills/deploy-to-org/retire-first-date --dry-run --async`, then the same without `--dry-run`, each
-     read with `sf project deploy report --job-id <id> --target-org kvell` at most every 5 minutes.
+     refused. Remove the rule alone, never the field: copy `salesforce/skills/deploy-to-org/retire-first-date` to a folder
+     outside the repository (your scratchpad; `deploy-copy.mjs` refuses a folder inside it), then
+     `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --metadata-dir <that copy> --dry-run --async`, then the same without `--dry-run`, each
+     read with `deploy-copy.mjs report --job-id <id> --target-org kvell` at most every 5 minutes.
      It deletes only the rule (`destructiveChanges.xml`); the First Date field and what it holds stay in the
      org, unused, because deleting them deletes data, which is the org owner's call. Once the query finds no rule,
      skip this. Done in kvell's own org on 2026-12-13.
@@ -203,7 +241,7 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   and the deploy fail in KvellAccessTest with "sObject type '…' is not supported" (its test admins get
   the permission sets as the org holds them). In an org that already has Kvell, deploy
   `salesforce/force-app/main/default/objects` and `salesforce/force-app/main/default/permissionsets` first
-  (`--source-dir` each, `--target-org kvell`), then the dry run and the full deploy with tests. That
+  (`--source-dir` each, `--target-org kvell`, through `deploy-copy.mjs deploy`), then the dry run and the full deploy with tests. That
   first deploy holds no Apex, so it runs no tests, but it is real: it leaves the new objects, empty, in
   the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
   otherwise (not tried yet) adding them with more `--source-dir` makes that deploy run the tests, which

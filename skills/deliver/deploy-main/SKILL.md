@@ -9,7 +9,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 
 For the builders' own places only: the Salesforce org with CLI alias `kvell`, Kvell on Cloudflare
 (the Worker `kvell`) and the trial site (the Worker `kvell-try`), both on the builders' own Cloudflare
-account. A center's own org, account or computer is [build-to-order](../build-to-order/SKILL.md)'s.
+account. A center's own org, account or computer is [build-to-order](../build-to-order/SKILL.md)'s (there, its alias replaces `kvell` and every `deploy-copy.mjs` command gets `--other-org`: it refuses any alias but `kvell` without it).
 Run from the kvell folder, one heavy job at a time on a shared computer.
 
 ## 1. Merge
@@ -19,8 +19,7 @@ Run from the kvell folder, one heavy job at a time on a shared computer.
    A check still running, or one that passed on an older commit, isn't a pass.
 2. **An independent review is done** on that same commit, by someone (or another AI tool) who didn't
    make the change, with what it found settled. A pull request that changes what Salesforce deploys
-   also has its dry run written on it (`salesforce/skills/deploy-to-org`, step 2), or, for a typing
-   batch, `same-code.mjs` ending "Comments only." ([type-a-screen](../../change/type-a-screen/SKILL.md), step 6).
+   also has its dry run written on it (`salesforce/skills/deploy-to-org`, step 2).
 3. **Behind main?** Update the branch by merging main into it (`git merge origin/main`, then push),
    never by rebasing and force-pushing. The new commit needs its checks again: back to step 1.
 4. **Merge on that exact commit:** `gh pr merge <number> --squash --match-head-commit <the head's hash>`,
@@ -39,9 +38,10 @@ core/screens core/door/cases sfdx-project.json .forceignore`. Deploy when that l
 the last deployed commit isn't known; otherwise say "Salesforce unchanged since <commit>". From a clean
 checkout of main's head:
 
-1. **Deploy as one async job:** `sf project deploy start --target-org kvell --test-level RunLocalTests --async`.
+1. **Deploy as one async job:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`
+   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself, which its project file stops; on a Node of another major version than `.nvmrc`'s it stops and prints the command, `npx -y node@<.nvmrc's version> salesforce/skills/deploy-to-org/deploy-copy.mjs ...`).
    Note the job id it prints.
-2. **Read it no more than once every 5 minutes:** `sf project deploy report --job-id <id> --target-org kvell`.
+2. **Read it no more than once every 5 minutes:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell` (never `sf project deploy report` in the checkout itself).
    Reading it nonstop once used up the org's daily API limit. Done means `Status: Succeeded`, with the
    components and tests counted; a failure is reported as it stands, never retried blindly.
 3. **Run the Apex tests on their own** ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md),

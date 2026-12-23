@@ -10,7 +10,7 @@
  */
 import { DEMO_DATE } from './syntheticCenter.js';
 import { recordsOf } from './asRecords.js';
-import { addDays } from '../screens/lwc/kvellDateTime/kvellDateTime.js';
+import { addDays } from '../screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { apiNameOf } from 'c/kvellRecords';
 
 /** What the demo loads, parents first: recordsOf's list and kvellRecords' kind for each. */

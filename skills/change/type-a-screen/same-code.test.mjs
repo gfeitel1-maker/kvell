@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sameCode } from './same-code.mjs';
+import process from 'node:process';
+import { copyVerdicts, sameCode } from './same-code.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -49,7 +50,7 @@ test('brackets around the left side of = are code: they change the name a functi
 });
 
 test('every JavaScript file Salesforce deploys parses, so none falls outside the check', () => {
-    const folders = JSON.parse(readFileSync(join(root, 'sfdx-project.json'), 'utf8')).packageDirectories.map((d) => d.path);
+    const folders = JSON.parse(readFileSync(join(root, 'sfdx-project.json'), 'utf8')).packageDirectories.map((d) => d.path).filter((p) => existsSync(join(root, p))); // all but the folder that is never there (deploy-copy.mjs)
     const walk = (dir) =>
         readdirSync(dir).flatMap((n) => {
             const p = join(dir, n);
@@ -116,6 +117,49 @@ test('run from a folder with a space: comments pass; a rename, an odd file name 
         assert.equal(r.status, 1, r.stdout);
         assert.match(r.stdout, /changed \(what Salesforce deploys\): \.forceignore/);
     } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('--copy: a file that is only in the copy (untracked, so on no commit) fails it; the project file without its stop-folder entry does not', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'same-code-copy-'));
+    const was = process.cwd();
+    try {
+        const repo = join(dir, 'repo');
+        const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: repo, stdio: 'pipe' });
+        mkdirSync(join(repo, 'pkg', 'lwc', 'a'), { recursive: true });
+        writeFileSync(join(repo, 'sfdx-project.json'), '{"packageDirectories":[{"path":"pkg"}]}');
+        writeFileSync(join(repo, '.forceignore'), '');
+        writeFileSync(join(repo, 'pkg', 'lwc', 'a', 'a.js'), 'export const a = 1;\n');
+        g('init', '-q', '-b', 'base');
+        g('add', '-A');
+        g('commit', '-q', '-m', 'base');
+        // The project file as the repository has it later: with the folder that stops a deploy from it.
+        writeFileSync(join(repo, 'sfdx-project.json'), '{"packageDirectories":[{"path":"pkg"}, { "path": "not-here" }]}');
+        g('add', '-A');
+        g('commit', '-q', '-m', 'the stop');
+        g('branch', 'base2');
+        g('checkout', '-q', '-b', 'work');
+        // What deploy-copy.mjs does, in its plainest form: what is on disk, the project file without the stop entry.
+        const makeCopy = (from, out) => {
+            cpSync(join(from, 'pkg'), join(out, 'pkg'), { recursive: true });
+            writeFileSync(join(out, 'sfdx-project.json'), '{"packageDirectories":[{"path":"pkg"}]}');
+            copyFileSync(join(from, '.forceignore'), join(out, '.forceignore'));
+        };
+        process.chdir(repo);
+        // Same as the base (the project file differs by the stop entry alone).
+        let found = copyVerdicts(makeCopy, 'base2', 'not-here');
+        assert.deepEqual(found.filter((f) => f.verdict !== 'same bytes'), [], 'nothing but the same bytes');
+        // Without being told about the entry, the project file reads as changed.
+        assert.ok(copyVerdicts(makeCopy, 'base2').some((f) => f.file === 'sfdx-project.json' && f.verdict === 'changed'));
+        // A file only on disk, never added: it would be sent, and is on no commit.
+        writeFileSync(join(repo, 'pkg', 'lwc', 'a', 'secret.js'), 'export const s = 1;\n');
+        found = copyVerdicts(makeCopy, 'base2', 'not-here');
+        assert.deepEqual(found.filter((f) => f.verdict !== 'same bytes'), [{ file: 'pkg/lwc/a/secret.js', verdict: 'only in the copy: not committed (untracked, or ignored by git), so on no commit' }]);
+        // The command ends with a failure for it, in the tool itself (the verdicts that are not "same" fail it).
+        assert.ok(found.some((f) => f.verdict !== 'same bytes' && !f.verdict.startsWith('same code')));
+    } finally {
+        process.chdir(was);
         rmSync(dir, { recursive: true, force: true });
     }
 });

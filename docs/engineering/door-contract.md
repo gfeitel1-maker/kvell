@@ -14,7 +14,7 @@ it cites (`docs/protocol/history.md`, `records.md`, `actions.md`, `access.md`, `
 | Apex | `salesforce/force-app/main/default/classes/KvellDoor.cls` | Salesforce | `KvellDoorCasesTest.cls`, one method per case | yes |
 | Rust, native | `core/engine/door` | (tests) | `core/engine/door/tests/cases.rs` (`PENDING` empty and held at 0) | yes |
 | Rust, WebAssembly | `core/door/kvellDoor.wasm` through `core/door/rustDoor.ts` | Cloudflare (`cloudflare/place.ts`) | `core/door/rustDoor.test.mjs` | yes |
-| JavaScript | `core/door/memoryDoor.js` | Windows (`windows/server.mjs`), the preview, screen tests | `scripts/memoryDoor.test.js` | no (DATA-47, D177) |
+| JavaScript | `core/door/memoryDoor.js` | Windows (`windows/server.ts`), the preview, screen tests | `scripts/memoryDoor.test.js` | no (DATA-47, D177) |
 
 `salesforce/doorCases.test.js` fails in seconds if a case has no Apex method. Every runner also checks
 that a refused change leaves no history entry (HIST-6). Beyond the table, memoryDoor and the Rust keeper

@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { readSource } = require('./lib/sourceFiles');
 
 const root = path.join(__dirname, '..');
 const rulesDoc = fs.readFileSync(path.join(root, 'docs/rules.md'), 'utf8');
@@ -53,8 +54,8 @@ describe('every problem kind is explained', () => {
 describe('the page\'s side of the rules stands alone', () => {
     // Plain Node (the comparison, the engine's own tests) loads it by its path, where `c/...` names mean
     // nothing: so it imports nothing at all.
-    test('kvellEngine.js has no import or require', () => {
-        const source = fs.readFileSync(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.js'), 'utf8');
+    test('kvellEngine.ts has no import or require', () => {
+        const source = readSource(path.join(root, 'core/screens/lwc/kvellEngine/kvellEngine.ts'));
         const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
         expect(code.match(/^\s*import\b.*$|\bimport\s*\(|\brequire\s*\(|^\s*export\s.*\bfrom\s/gm)).toBeNull();
     });
@@ -66,12 +67,9 @@ describe('the rules have one doorway', () => {
     // own. The rules in JavaScript (coverageRules) are gone (the Rust plan, step 2c): nothing names them,
     // but the script that takes them from history to check the recording again by hand (not in CI).
     const FROM_HISTORY = ['core/engine/compare/againstJavaScript.mjs'];
-    const SKIP = ['node_modules', '.git', '.claude', '.sf', '.sfdx', 'coverage', 'dist', 'public', '.wrangler', '.screen-check'];
-    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) return SKIP.includes(e.name) ? [] : walk(full);
-        return /\.[cm]?js$/.test(e.name) ? [full] : [];
-    });
+    // Every source file, `.js` and `.ts` (a screen written in TypeScript is held to the same rules).
+    const { sourcesUnder } = require('./lib/sourceFiles');
+    const walk = (dir) => sourcesUnder(dir);
     // Any way of naming the module in code: import or export from, import(), require(), jest.mock, in any quotes.
     const NAMES_RULES = /(['"`])(?:c\/coverageRules|[^'"`]*coverageRules\/coverageRules(?:\.js)?)\1/;
     const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -84,6 +82,22 @@ describe('the rules have one doorway', () => {
         expect(fs.readFileSync(path.join(root, FROM_HISTORY[0]), 'utf8')).toMatch(/execFileSync\('git', \['show', `\$\{FROM\}:core\/screens\/lwc\/coverageRules\/coverageRules\.js`\]/);
     });
 
+    test('the check reads a screen written in TypeScript too (planted)', () => {
+        const os = require('os');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-rules-planted-'));
+        try {
+            fs.mkdirSync(path.join(dir, 'lwc/aThing'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'lwc/aThing/aThing.ts'), "import { planDay } from 'c/coverageRules';\nexport const a = planDay;\nconst x = coverOptions(1);\n");
+            fs.writeFileSync(path.join(dir, 'lwc/aThing/aThing.d.ts'), 'export {};\n');
+            const found = walk(dir);
+            expect(found.map((f) => path.relative(dir, f))).toEqual(['lwc/aThing/aThing.ts']);
+            expect(found.filter((f) => NAMES_RULES.test(code(f)))).toHaveLength(1);
+            expect(found.filter((f) => /\b(coverOptions)\s*\(/.test(code(f)))).toHaveLength(1);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     test('the check sees every way of naming the rules', () => {
         for (const line of ["import { planDay } from 'c/coverageRules';", 'import { planDay } from "c/coverageRules";', "const r = await import('c/coverageRules');", "const r = require('../core/screens/lwc/coverageRules/coverageRules');", "export { planDay } from '../coverageRules/coverageRules.js';"]) {
             expect([line, NAMES_RULES.test(line)]).toEqual([line, true]);
@@ -91,7 +105,7 @@ describe('the rules have one doorway', () => {
         expect(NAMES_RULES.test("import { planDay } from 'c/kvellRules';")).toBe(false);
     });
 
-    // The doorway's calls (kvellRules.js says what each copies): a few large ones given the records,
+    // The doorway's calls (kvellRules.ts says what each copies): a few large ones given the records,
     // and small ones given one record, a center's settings or an answer's fields. A call added here is
     // a call into the rules built as WebAssembly: give a screen's whole question one large call.
     const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualHours', 'usualHoursOf', 'requestChecks', 'dayHours', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
@@ -121,7 +135,7 @@ describe('the rules have one doorway', () => {
         // comparison (core/engine/compare), never by a screen.
         const PIECES = /\b(coverOptions|coverRefusal|coverGroupOf|standInOptions|standInPieces|standInCovers|standInBlockIds|absentAllDay)\s*\(/;
         const COMPARE = path.join('core', 'engine', 'compare');
-        const isTest = (f) => f.includes(`${path.sep}__tests__${path.sep}`) || /\.test\.[cm]?js$/.test(f);
+        const isTest = (f) => f.includes(`${path.sep}__tests__${path.sep}`) || /\.test\.[cm]?[jt]s$/.test(f);
         const asking = walk(root).filter((f) => !isTest(f) && !f.includes(`${path.sep}scripts${path.sep}`) && !f.includes(COMPARE) && PIECES.test(code(f)));
         expect(asking.map((f) => path.relative(root, f))).toEqual([]);
     });

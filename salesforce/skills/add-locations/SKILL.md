@@ -36,7 +36,8 @@ the records keeping their location. What can't be undone is a record deleted, so
       untick **Active**, **Save**. The teacher's form, if it is on: **Sites**, **Edit** beside Kvell Time
       Off, untick **Active**, **Save**. Leave both off until step 5 is done.
 1. **Add the fields as lookups.** The Kvell already there goes on working.
-   1. `node salesforce/skills/add-locations/lookup-variant.mjs <folder>`. It says it wrote 9 lookup fields.
+   1. `node salesforce/skills/add-locations/lookup-variant.mjs <folder>`. It says it wrote 9 lookup fields. (Its `--whole` variant
+      takes each package folder as `deploy-to-org/deploy-copy.mjs` does, a TypeScript screen as its `.js`; on a Node of another major version than `.nvmrc`'s it stops and prints the `npx -y node@<.nvmrc's version> ...` command to use. For a center's own org, use its alias in place of `kvell` and add `--other-org` to every `deploy-copy.mjs` command (it refuses any alias but `kvell` without it).)
    2. In `<folder>`: `sf project deploy start --target-org kvell --source-dir salesforce/force-app --dry-run --wait 20`,
       then the same without `--dry-run`. It adds nine fields and one permission set, Kvell Add
       Locations, which lets whoever runs step 2 fill them in.

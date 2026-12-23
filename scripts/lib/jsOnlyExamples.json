@@ -1,0 +1,24 @@
+{
+ "caught": [
+  "return /\\.[cm]?js$/.test(e.name) ? [full] : [];",
+  "const SCREENS = path.join(root, 'core/screens/lwc');\nfor (const f of fs.readdirSync(SCREENS)) if (f.endsWith('.js')) out.push(f);",
+  "files.filter((f) => /\\.m?js$/.test(f))",
+  "files.filter((f) => /\\.(js|html)$/.test(f))",
+  "glob('core/screens/lwc/**/*.js')",
+  "files.filter((f) => path.extname(f) === '.js')",
+  "files.filter((f) => f.slice(-3) === '.js')",
+  "files.filter((f) => f.split('.').pop() === 'js')",
+  "files.filter((f) => /\\.js/.test(f))",
+  "const a = 1;\nconst b = names.filter((n) => n.endsWith('.js'));\n"
+ ],
+ "passed": [
+  "/\\.[jt]s$/.test(f)",
+  "/\\.(js|ts|html)$/.test(f)",
+  "f.endsWith('.js') || f.endsWith('.ts')",
+  "// /\\.js$/ in a comment",
+  "const { sourcesUnder } = require('./lib/sourceFiles');",
+  "files.filter((f) => path.extname(f) === '.js' || path.extname(f) === '.ts')",
+  "files.filter((f) => /\\.js/.test(f) || /\\.ts/.test(f))",
+  "const n = f.split('.').pop(); // js or ts"
+ ]
+}
