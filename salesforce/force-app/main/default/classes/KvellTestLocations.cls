@@ -35,6 +35,13 @@ public without sharing class KvellTestLocations {
         return c.Id;
     }
 
+    /** A day soon that these locations open (three days on, or the Monday after), so no test depends on the day it runs. */
+    public static Date openDay() {
+        Date day = Date.today().addDays(3);
+        while (KvellTimeOffForm.weekday(day) > 5) day = day.addDays(1);
+        return day;
+    }
+
     private static Time at(Integer h) {
         return Time.newInstance(h, 0, 0, 0);
     }
