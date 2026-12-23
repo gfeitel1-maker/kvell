@@ -117,10 +117,12 @@ one, and the super admins who count are then one person. It is null otherwise.
 
 Beside what the question asks of it:
 
-- **Show whoever decides** who asked and for whom; for someone not in `users` yet, "the same person as Dana Example" or "someone new, not another sign-in of anyone here", never filling in the decision's `sameAs` without
-  showing it. Whoever asks and whoever decides must be able to see and name everyone here for this, those removed or turned off too, or one person could be added as a second; for someone removed, that they were, and when; and for a move,
-  everyone it would open the part to.
-- **Show it again** instead of saving a yes, when what the request would open, or to whom, isn't what was shown: a part may have been moved under another since.
+- **Show whoever decides** who asked and for whom; for someone not in `users` yet, "the same person as Dana Example" or "someone new, not another sign-in of anyone here"; for someone removed, whether by their old sign-in or a
+  new one said to be theirs, that they were, and when; and for a move, everyone it would open the part to. Never fill in the decision's `sameAs` without showing it.
+- **Let whoever asks and whoever decides see and name everyone here** for "the same person as", those removed or turned off too, and those whose details were erased in some way they can be told by. Otherwise one person could be
+  added as a second.
+- **Show it again** instead of saving a yes, when what the request would open, or to whom, isn't what was shown: a part may have been moved under another since. The same when the request is for someone new and anyone was
+  added since it was made: they may be the same person.
 - **Show `warn` before saving,** and save only on a yes to it.
 - **Give every let-in it makes itself an `Id`** no other has. One without can only be taken away by removing its user.
 - **Hand over whoever is being removed as they are stored,** for a `remove`: every entry with the `Person` of the user named, turned off or not, and everyone else whose sign-in is turned off as removed, as always. Otherwise someone turned
