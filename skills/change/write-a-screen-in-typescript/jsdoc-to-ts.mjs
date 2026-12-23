@@ -1,0 +1,717 @@
+/**
+ * Turns a screen's JSDoc types (the comments `npm run types` reads) into TypeScript syntax, for T31 (D294:
+ * every screen in `.ts`). It reads each file with TypeScript's own parser (`@typescript/typescript6`, the
+ * compiler's JavaScript interface), makes text edits and touches nothing else: layout, every description and
+ * every other comment stay as written. It never guesses: anything it can't convert with certainty it stops on,
+ * names the line, and leaves for a person (the file is then not written).
+ *
+ *   node skills/change/write-a-screen-in-typescript/jsdoc-to-ts.mjs [--write] <file.js>...
+ *       Without --write: says what it would do and which lines it stops at. With --write: `git mv`s each file
+ *       that converted without a stop to `.ts`, writes it, points `tsconfig.json` at it, and names every other
+ *       file in the repository that refers to the old `.js` path (those it rewrites too, listed).
+ *
+ * What becomes what:
+ *   /** @type {T} *\/ above a variable, a class field, a parameter     ->  `name: T`
+ *   /** @type {T} *\/ (expression)                                     ->  `(expression as T)`
+ *   @param {T} name description / @returns {T} description / @template ->  types in the signature; the tag keeps
+ *                                                                          its words (`@param name description`)
+ *   @typedef {{...}} Name / {Object} Name with @property                ->  `export type Name = ...` / `export interface Name`
+ *   @import { A } from 'x'                                              ->  `import type { A } from 'x';`
+ *   // @ts-check                                                        ->  gone (every .ts is checked)
+ *
+ * The proof that nothing else changed is prove-conversion.mjs, and skills/change/type-connecting-code/same-code.mjs.
+ */
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import process from 'node:process';
+import { log, error } from 'node:console';
+
+const ts = createRequire(import.meta.url)('@typescript/typescript6');
+
+/** The sentence every typed screen carried, now untrue: the types are no longer comments. Replaced, word for word as listed in prove-conversion.mjs. */
+export const TYPES_SENTENCES = [
+    [/Types: written as comments the TypeScript checker reads \(`npm run types`\), from core\/types\/kvell\.d\.ts\./, 'Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.'],
+    [/Types: written as comments the TypeScript checker reads \(`npm run types`\)\./, 'Types: written in TypeScript (`npm run types`).']
+];
+
+// ---- a JSDoc comment, as lines of words -------------------------------------------------------------
+
+/** A comment `/** ... *\/` as { lines: [{ prefix, text }], blocks }: blocks[0] is the description, each later one starts with an @tag. */
+function parseComment(raw) {
+    const inner = raw.slice(3, -2);
+    const parts = inner.split('\n');
+    const lines = parts.map((line, i) => {
+        if (parts.length === 1) return { prefix: '', text: line.trim() };
+        if (i === 0) return { prefix: '', text: line.trim() };
+        if (i === parts.length - 1 && line.trim() === '') return { prefix: line, text: '' , last: true };
+        const m = /^(\s*\*?[ \t]?)(.*)$/.exec(line);
+        return { prefix: m[1], text: m[2].replace(/\s+$/, '') };
+    });
+    const oneLine = parts.length === 1;
+    const body = oneLine ? lines : lines.filter((l) => !l.last);
+    const blocks = [];
+    let current = { tag: null, lines: [] };
+    blocks.push(current);
+    body.forEach((l, i) => {
+        if (/^@\w/.test(l.text)) {
+            current = { tag: /^@(\w+)/.exec(l.text)[1], lines: [] };
+            blocks.push(current);
+        }
+        if (!(i === 0 && !oneLine && l.text === '')) current.lines.push(l);
+    });
+    return { oneLine, blocks, indent: oneLine ? '' : (lines.find((l) => l.prefix && !l.last)?.prefix ?? ' * ') };
+}
+
+/** The text of a block, lines joined by newlines (tag line first). */
+const blockText = (b) => b.lines.map((l) => l.text).join('\n');
+
+/** Takes `{...}` (balanced) from the start of `s` (after spaces): { type, rest } or null. */
+function takeBraces(s) {
+    const m = /^\s*\{/.exec(s);
+    if (!m) return null;
+    let depth = 0;
+    for (let i = m[0].length - 1; i < s.length; i++) {
+        if (s[i] === '{') depth++;
+        else if (s[i] === '}' && --depth === 0) return { type: s.slice(m[0].length, i), rest: s.slice(i + 1) };
+    }
+    return null;
+}
+
+/** Why a JSDoc type can't be turned into a TypeScript one without a person looking (or null). */
+function risky(type, anyExplained = true) {
+    const t = type.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, "''");
+    if (/(^|[^\w.$])Object(?![\w$])/.test(t)) return '`Object` means any value in JSDoc and the Object type in TypeScript';
+    if (/(^|[^\w.$])Function(?![\w$])/.test(t)) return '`Function` means any function in JSDoc';
+    if (/\.</.test(t)) return 'the `Array.<T>` form';
+    if (/(^|[(<,|&:\s])\?[\w({]|\w\?(?=\s*[|,)>}]|$)/.test(t) && !/\?\s*:/.test(t) && /(^|[(<,|&:\s])\?[\w({]/.test(t)) return 'the `?T` form (nullable) of JSDoc';
+    if (/(^|[^\w])\*(?![\w/])/.test(t) && /(^|[(<,|\s])\*($|[)>,|\s])/.test(t)) return 'the `*` (any) of JSDoc';
+    if (/(^|[^\w.$])function\s*\(/.test(t)) return 'the `function(...)` form';
+    if (/\bany\b/.test(t) && !anyExplained) return '`any` with no `any:` reason beside it';
+    return null;
+}
+
+/**
+ * Is `: T` redundant on this declaration? A class field or a `let` set to a plain string, number or boolean says
+ * the same type itself (a `const` keeps the literal, so it needs the words). The tool leaves those words out, as a person would,
+ * and prove-conversion.mjs expects exactly this.
+ */
+export function elides(target, type) {
+    const init = target.initializer;
+    if (!init) return false;
+    if (ts.isPropertyDeclaration(target)) {
+        if (target.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword || m.kind === ts.SyntaxKind.DeclareKeyword)) return false;
+    } else if (ts.isVariableDeclaration(target)) {
+        if (!(target.parent.flags & ts.NodeFlags.Let)) return false;
+    } else return false;
+    const t = type.trim();
+    const bare = ts.isPrefixUnaryExpression(init) && init.operator === ts.SyntaxKind.MinusToken ? init.operand : init;
+    if (t === 'string') return ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init);
+    if (t === 'number') return ts.isNumericLiteral(bare);
+    if (t === 'boolean') return init.kind === ts.SyntaxKind.TrueKeyword || init.kind === ts.SyntaxKind.FalseKeyword;
+    return false;
+}
+
+/** A type's text with each comment-margin removed and lines kept. */
+const cleanType = (type) => type.split('\n').map((l, i) => (i === 0 ? l.trim() : l.replace(/^\s*\*?\s?/, ''))).join('\n').trim();
+
+// ---- the conversion ---------------------------------------------------------------------------------
+
+/**
+ * `text` (a `.js` screen file) as TypeScript. Returns { text, stops: [{ line, why }], count }. When `stops` has anything the text is
+ * not to be written.
+ */
+export function convert(text, file = 'file.js') {
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+    const edits = [];
+    const stops = [];
+    const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+    const stop = (pos, why) => stops.push({ line: lineOf(pos), why });
+    const edit = (start, end, replacement) => edits.push({ start, end, text: replacement });
+    const done = new Set();
+    /** An `any` in a type needs its `any:` reason within a few lines above (the guard in scripts/types.test.js reads the same). */
+    const riskyAt = (type, pos) => risky(type, text.slice(Math.max(0, text.lastIndexOf('\n', Math.max(0, pos - 1) - 0) - 400), pos + 400).includes('any:'));
+    let count = 0;
+
+    /** Replaces comment `doc` by the rewritten pieces (declarations to put before it, and what is left of it). */
+    function rewrite(doc, build) {
+        done.add(doc);
+        const raw = text.slice(doc.pos, doc.end);
+        const parsed = parseComment(raw);
+        const out = build(parsed);
+        if (out === null) return;
+        // The leading whitespace of the comment's line stays; the comment (and a line it alone filled) is replaced.
+        const lineStart = text.lastIndexOf('\n', doc.pos - 1) + 1;
+        const alone = /^[ \t]*$/.test(text.slice(lineStart, doc.pos));
+        const indent = alone ? text.slice(lineStart, doc.pos) : '';
+        let end = doc.end;
+        const pieces = [...out.before, ...(out.keep ? [out.keep] : [])];
+        if (!pieces.length) {
+            // Nothing left: remove the comment, and its line when it is alone on it.
+            if (alone) {
+                const nl = text.indexOf('\n', end);
+                const after = nl < 0 ? text.length : nl + 1;
+                if (/^[ \t]*$/.test(text.slice(end, nl < 0 ? text.length : nl))) {
+                    edit(lineStart, after, '');
+                    count++;
+                    return;
+                }
+            }
+            const ws = /^[ \t]*/.exec(text.slice(end))[0].length;
+            edit(doc.pos, end + ws, '');
+            count++;
+            return;
+        }
+        edit(doc.pos, end, pieces.join(`\n${indent}`));
+        count++;
+    }
+
+    /** The comment's lines as a JSDoc comment again (description lines, and the tag blocks given). */
+    function emit(parsed, blocks) {
+        const lines = blocks.flatMap((b) => b.lines);
+        if (!lines.length || lines.every((l) => l.text === '')) return '';
+        if (parsed.oneLine || (lines.length === 1)) return `/** ${lines[0].text} */`;
+        const indentPrefix = parsed.indent.replace(/[ \t]*$/, ' ').replace(/^(\s*)\*?.*$/, (m, sp) => `${sp}* `);
+        return `/**\n${lines.map((l) => (l.text === '' ? indentPrefix.replace(/\s+$/, '') : `${indentPrefix}${l.text}`)).join('\n')}\n${indentPrefix.replace(/\*\s*$/, '')}*/`;
+    }
+
+    // ---- signatures ----------------------------------------------------------------------------
+
+    /** `name: T` for a parameter, from the @param tags of the host's comments. */
+    function annotateSignature(fn, tags, host) {
+        const params = fn.parameters;
+        const paramTags = tags.filter((t) => t.kind === 'param');
+        const returns = tags.find((t) => t.kind === 'returns');
+        const templates = tags.filter((t) => t.kind === 'template');
+        paramTags.forEach((t, i) => {
+            let param = params.find((p) => ts.isIdentifier(p.name) && p.name.text === t.name);
+            if (!param && params[i] && !ts.isIdentifier(params[i].name)) param = params[i];
+            if (!param) {
+                stop(host.getStart(), `@param ${t.name} names no parameter`);
+                return;
+            }
+            let type = t.type;
+            let rest = false;
+            if (type.startsWith('...')) {
+                rest = true;
+                type = type.slice(3);
+            }
+            let optional = t.optional;
+            if (/=$/.test(type)) {
+                optional = true;
+                type = type.slice(0, -1);
+            }
+            const why = riskyAt(type, param.getStart());
+            if (why) return stop(param.getStart(), `@param ${t.name}: ${why}`);
+            if (param.type) return;
+            const wrapNeeded = ts.isArrowFunction(fn) && fn.parameters.length === 1 && fn.getText().trimStart()[0] !== '(' && !(fn.modifiers?.length) && !ts.isParenthesizedExpression(fn.parent) && sf.text[fn.parameters.pos - 1] !== '(' && sf.text[param.getStart() - 1] !== '(';
+            const typed = `${optional && !param.initializer && !rest ? '?' : ''}: ${rest ? `${/[|&]/.test(type) ? `(${type})` : type}[]` : type}`;
+            if (wrapNeeded) {
+                edit(param.getStart(), param.getEnd(), `(${param.name.getText()}${typed})`);
+            } else {
+                edit(param.name.getEnd(), param.name.getEnd(), typed);
+            }
+        });
+        if (returns) {
+            const why = riskyAt(returns.type, host.getStart());
+            if (why) stop(host.getStart(), `@returns: ${why}`);
+            else if (!fn.type) {
+                if (ts.isSetAccessorDeclaration(fn) || ts.isConstructorDeclaration(fn)) stop(host.getStart(), '@returns on a setter or constructor');
+                else {
+                    const closeParen = findCloseParen(fn);
+                    if (closeParen < 0) stop(host.getStart(), 'cannot find the parameter list end');
+                    else edit(closeParen + 1, closeParen + 1, `: ${returns.type}`);
+                }
+            }
+        }
+        if (templates.length) {
+            const decls = templates.flatMap((t) => t.params);
+            const at = fn.name ? fn.name.getEnd() : ts.isArrowFunction(fn) ? fn.getStart() : fn.getStart() + 'function'.length;
+            if (ts.isArrowFunction(fn) && fn.getText().trimStart()[0] !== '(') stop(host.getStart(), '@template on an arrow function without brackets');
+            else edit(at, at, `<${decls.join(', ')}>`);
+        }
+        // Any @param the function doesn't take, or a typed parameter with no tag, is left as is (an untyped parameter is the checker's to refuse).
+    }
+
+    function findCloseParen(fn) {
+        let pos = fn.parameters.end;
+        if (fn.parameters.length === 0) pos = fn.parameters.pos;
+        const scanner = ts.createScanner(ts.ScriptTarget.ES2022, true, ts.LanguageVariant.Standard, text, undefined, pos);
+        for (let t = scanner.scan(); t !== ts.SyntaxKind.EndOfFileToken; t = scanner.scan()) {
+            if (t === ts.SyntaxKind.CloseParenToken) return scanner.getTokenStart();
+            if (t === ts.SyntaxKind.EqualsGreaterThanToken || t === ts.SyntaxKind.OpenBraceToken) return -1;
+        }
+        return -1;
+    }
+
+    // ---- tags ----------------------------------------------------------------------------------
+
+    /** The typed tags of a comment's blocks, as { kind, type, name, ..., block }. Untyped ones are plain words. */
+    function readTags(parsed, host) {
+        const tags = [];
+        for (const b of parsed.blocks) {
+            if (!b.tag) continue;
+            const body = blockText(b).replace(/^@\w+\s*/, '');
+            if (b.tag === 'type' || b.tag === 'param' || b.tag === 'returns' || b.tag === 'return' || b.tag === 'property' || b.tag === 'prop' || b.tag === 'typedef' || b.tag === 'template' || b.tag === 'import' || b.tag === 'overload' || b.tag === 'callback' || b.tag === 'satisfies' || b.tag === 'this' || b.tag === 'enum' || b.tag === 'extends' || b.tag === 'augments' || b.tag === 'implements') {
+                const kind = b.tag === 'return' ? 'returns' : b.tag === 'prop' ? 'property' : b.tag;
+                if (['overload', 'callback', 'satisfies', 'this', 'enum', 'extends', 'augments', 'implements'].includes(kind)) {
+                    stop(host.getStart(), `@${b.tag} is left to a person`);
+                    continue;
+                }
+                const tag = { kind, block: b, body };
+                if (kind === 'template') {
+                    const c = takeBraces(body);
+                    const m = /^\s*([\w$, ]+?)(?:\s+(?:-\s*)?(\S[\s\S]*))?\s*$/.exec(c ? c.rest : body);
+                    if (!m) stop(host.getStart(), `cannot read @template ${body}`);
+                    else if (m[2]) stop(host.getStart(), '@template with a description');
+                    else {
+                        const names = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+                        tag.params = names.map((n) => (c ? `${n} extends ${cleanType(c.type)}` : n));
+                    }
+                } else if (kind === 'import') {
+                    tag.text = body.trim();
+                } else {
+                    const t = takeBraces(body);
+                    if (!t) {
+                        stop(host.getStart(), `@${b.tag} has no {type}`);
+                        continue;
+                    }
+                    tag.type = cleanType(t.type);
+                    tag.rest = t.rest;
+                    if (kind === 'param' || kind === 'property' || kind === 'typedef') {
+                        const nm = kind === 'typedef' ? /^\s*([\w$]+)(?:\s+(?:-\s*)?([\s\S]*))?$/.exec(t.rest) : /^\s*(\[\s*([\w$.]+)\s*(?:=\s*[^\]]*)?\]|[\w$.]+)(?:\s+(?:-\s*)?([\s\S]*))?$/.exec(t.rest);
+                        if (!nm) {
+                            stop(host.getStart(), `cannot read the name in @${b.tag}`);
+                            continue;
+                        }
+                        if (kind === 'typedef') {
+                            tag.name = nm[1];
+                            tag.description = (nm[2] ?? '').trim();
+                        } else {
+                            tag.optional = nm[1].startsWith('[');
+                            tag.defaulted = /=/.test(nm[1]);
+                            tag.name = nm[2] ?? nm[1];
+                            tag.description = (nm[3] ?? '').trim();
+                            if (tag.name.includes('.')) {
+                                stop(host.getStart(), `@${b.tag} ${tag.name}: a nested property`);
+                                continue;
+                            }
+                        }
+                    } else {
+                        tag.description = t.rest.trim();
+                    }
+                }
+                tags.push(tag);
+            }
+        }
+        return tags;
+    }
+
+    /** The comment's tags a given function/variable/field/cast host uses, then the comment rewritten without those tags' types. */
+    function typeOnly(host, doc, handle) {
+        if (done.has(doc)) return;
+        rewrite(doc, (parsed) => {
+            const tags = readTags(parsed, host);
+            if (tags.some((t) => t.kind === 'typedef' || t.kind === 'import' || t.kind === 'property')) {
+                // Declarations travel with their own handler (below): this comment holds some, so it is handled there.
+                return null;
+            }
+            const used = handle(tags);
+            if (used === false) return null;
+            return { before: [], keep: emit(parsed, rebuild(parsed, tags, used)) };
+        });
+    }
+
+    /** The blocks that remain after the types moved into the code: typed tags keep their words, and drop when no word is left. */
+    function rebuild(parsed, tags, used = new Set(tags)) {
+        const kept = [];
+        for (const b of parsed.blocks) {
+            const tag = tags.find((t) => t.block === b);
+            if (!tag || !used.has(tag)) {
+                kept.push(b);
+                continue;
+            }
+            if (tag.kind === 'type') {
+                const rest = (tag.rest ?? '').trim();
+                if (rest) kept.push({ tag: null, lines: [{ prefix: b.lines[0].prefix, text: rest }, ...b.lines.slice(1)] });
+            } else if (tag.kind === 'param') {
+                if (tag.description) kept.push({ tag: 'param', lines: [{ prefix: b.lines[0].prefix, text: `@param ${tag.name} ${tag.description.split('\n')[0]}` }, ...tag.description.split('\n').slice(1).map((t, i) => ({ prefix: (b.lines[i + 1] ?? b.lines[0]).prefix, text: t }))] });
+            } else if (tag.kind === 'returns') {
+                const rest = (tag.rest ?? '').trim();
+                if (rest) kept.push({ tag: 'returns', lines: [{ prefix: b.lines[0].prefix, text: `@returns ${rest.split('\n')[0]}` }, ...rest.split('\n').slice(1).map((t, i) => ({ prefix: (b.lines[i + 1] ?? b.lines[0]).prefix, text: t }))] });
+            } else if (tag.kind === 'template') {
+                // The names are in the code now; the tag has no words of its own.
+            }
+        }
+        return kept;
+    }
+
+    // ---- hosts ---------------------------------------------------------------------------------
+
+    function functionOf(node) {
+        if (ts.isFunctionLike(node)) return node;
+        // `this.onKey = (event) => {...}`: the function on the right of an assignment statement.
+        const assigned = ts.isExpressionStatement(node) && ts.isBinaryExpression(node.expression) && node.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken ? node.expression.right : null;
+        if (assigned && (ts.isArrowFunction(assigned) || ts.isFunctionExpression(assigned))) return assigned;
+        const init = node.initializer ?? node.declarationList?.declarations?.[0]?.initializer;
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return init;
+        return null;
+    }
+
+    function visit(node) {
+        const docs = node.jsDoc ?? [];
+        for (const doc of docs) {
+            if (done.has(doc)) continue;
+            handleDoc(node, doc);
+        }
+        ts.forEachChild(node, visit);
+    }
+
+    function handleDoc(node, doc) {
+        const raw = text.slice(doc.pos, doc.end);
+        if (!/@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\b/.test(raw) && !TYPES_SENTENCES.some(([re]) => re.test(raw))) return;
+        const parsed = parseComment(raw);
+        const hasDecl = parsed.blocks.some((b) => ['typedef', 'import', 'property', 'prop', 'callback'].includes(b.tag));
+        if (hasDecl) return handleDeclarations(node, doc);
+        const hasTyped = parsed.blocks.some((b) => ['type', 'param', 'returns', 'return', 'template', 'overload'].includes(b.tag));
+        if (!hasTyped) return handleWordsOnly(doc);
+        // A comment with a type tag belongs to its host.
+        if (ts.isParenthesizedExpression(node)) return handleCast(node, doc);
+        if (ts.isParameter(node)) return handleParameter(node, doc);
+        const fn = functionOf(node);
+        if (parsed.blocks.some((b) => ['param', 'returns', 'return', 'template', 'overload'].includes(b.tag))) {
+            if (!fn) return stop(doc.pos, 'a @param/@returns/@template comment with no function after it');
+            if (ts.isVariableStatement(node) && node.declarationList.declarations.length !== 1) return stop(node.getStart(), 'several declarations after one comment');
+            return typeOnly(node, doc, (tags) => {
+                if (tags.some((t) => t.kind === 'type')) {
+                    stop(node.getStart(), '@type together with @param/@returns');
+                    return false;
+                }
+                annotateSignature(fn, tags, node);
+                return new Set(tags);
+            });
+        }
+        // @type
+        if (ts.isVariableStatement(node)) {
+            if (node.declarationList.declarations.length !== 1) return stop(node.getStart(), '@type before several declarations');
+            const d = node.declarationList.declarations[0];
+            return typeOnly(node, doc, (tags) => annotateTarget(d, d.name, tags, node));
+        }
+        if (ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node)) return typeOnly(node, doc, (tags) => annotateTarget(node, node.name, tags, node));
+        if (ts.isGetAccessorDeclaration(node)) {
+            return typeOnly(node, doc, (tags) => {
+                const t = tags.find((x) => x.kind === 'type');
+                const why = t && riskyAt(t.type, node.getStart());
+                if (why) {
+                    stop(node.getStart(), `@type: ${why}`);
+                    return false;
+                }
+                const p = findCloseParen(node);
+                if (t && !node.type && p >= 0) edit(p + 1, p + 1, `: ${t.type}`);
+                return new Set(tags);
+            });
+        }
+        return stop(node.getStart(), `a @type comment above a ${ts.SyntaxKind[node.kind]}, which this tool doesn't know`);
+    }
+
+    /** `: T` after a variable's or field's name. */
+    function annotateTarget(target, nameNode, tags, host) {
+        const t = tags.find((x) => x.kind === 'type');
+        if (!t || tags.length !== 1) {
+            stop(host.getStart(), 'a @type comment with other tags');
+            return false;
+        }
+        const why = riskyAt(t.type, host.getStart());
+        if (why) {
+            stop(host.getStart(), `@type: ${why}`);
+            return false;
+        }
+        if (target.type || elides(target, t.type)) return new Set(tags);
+        if (ts.isPropertyAssignment(target)) {
+            stop(host.getStart(), '@type on an object property (needs a cast or a typed variable, by a person)');
+            return false;
+        }
+        edit(nameNode.getEnd(), nameNode.getEnd(), `: ${t.type}`);
+        return new Set(tags);
+    }
+
+    function handleParameter(node, doc) {
+        typeOnly(node, doc, (tags) => {
+            const t = tags.find((x) => x.kind === 'type');
+            if (!t || tags.length !== 1) {
+                stop(node.getStart(), 'a @type comment with other tags on a parameter');
+                return false;
+            }
+            const why = riskyAt(t.type, node.getStart());
+            if (why) {
+                stop(node.getStart(), `@type: ${why}`);
+                return false;
+            }
+            const fn = node.parent;
+            const bare = ts.isArrowFunction(fn) && fn.parameters.length === 1 && text[fn.getStart()] !== '(' && !text.slice(fn.getStart(), node.getStart()).includes('(');
+            // `/** @type {T} */ e => ...` has no brackets to hold `: T`.
+            if (bare) edit(node.getStart(), node.getEnd(), `(${node.name.getText()}: ${t.type})`);
+            else edit(node.name.getEnd(), node.name.getEnd(), `: ${t.type}`);
+            return new Set(tags);
+        });
+    }
+
+    function handleCast(node, doc) {
+        rewrite(doc, (parsed) => {
+            const tags = readTags(parsed, node);
+            const t = tags.find((x) => x.kind === 'type');
+            if (!t || tags.length !== 1 || parsed.blocks.some((b) => !b.tag && b.lines.some((l) => l.text)) || (t.rest ?? '').trim()) {
+                stop(node.getStart(), 'a cast comment with words besides the type');
+                return null;
+            }
+            const why = riskyAt(t.type, node.getStart());
+            if (why) {
+                stop(node.getStart(), `cast: ${why}`);
+                return null;
+            }
+            const inner = node.expression;
+            const needsBrackets = !isTight(inner);
+            const open = node.getStart();
+            const innerStart = inner.getStart();
+            const innerEnd = inner.getEnd();
+            // `/** @type {T} */ (x)` -> `(x as T)`: the comment is replaced by nothing here; the type goes before the closing bracket.
+            edit(doc.pos, open, '');
+            if (needsBrackets) {
+                edit(innerStart, innerStart, '(');
+                edit(innerEnd, innerEnd, `) as ${t.type}`);
+            } else {
+                edit(innerEnd, innerEnd, ` as ${t.type}`);
+            }
+            return null;
+        });
+    }
+
+    /** Can `as` follow this expression without brackets (nothing in it binds looser than `as`)? */
+    function isTight(e) {
+        if (ts.isParenthesizedExpression(e) || ts.isIdentifier(e) || ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e) || ts.isCallExpression(e) || ts.isNewExpression(e) || ts.isLiteralExpression(e) || ts.isArrayLiteralExpression(e) || ts.isObjectLiteralExpression(e) || ts.isTemplateExpression(e) || ts.isNonNullExpression(e) || ts.isAsExpression(e) || ts.isRegularExpressionLiteral(e)) return !ts.isAsExpression(e);
+        if (e.kind === ts.SyntaxKind.ThisKeyword || e.kind === ts.SyntaxKind.NullKeyword || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword) return true;
+        if (ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e) || ts.isTypeOfExpression(e) || ts.isVoidExpression(e) || ts.isAwaitExpression(e) || ts.isDeleteExpression(e)) return true;
+        if (ts.isBinaryExpression(e)) {
+            const k = e.operatorToken.kind;
+            // Binds tighter than `as` (which sits with the relational operators): arithmetic, shifts.
+            return [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken, ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken, ts.SyntaxKind.LessThanLessThanToken, ts.SyntaxKind.GreaterThanGreaterThanToken, ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken, ts.SyntaxKind.AmpersandToken, ts.SyntaxKind.BarToken, ts.SyntaxKind.CaretToken].includes(k);
+        }
+        return false;
+    }
+
+    /** A comment holding words only (nothing typed), apart from the sentence that said the types were comments. */
+    function handleWordsOnly(doc) {
+        const raw = text.slice(doc.pos, doc.end);
+        let out = raw;
+        for (const [re, to] of TYPES_SENTENCES) out = out.replace(re, to);
+        if (out !== raw) edit(doc.pos, doc.end, out);
+        done.add(doc);
+    }
+
+    /** A comment holding @typedef, @property, @import: declarations before whatever description remains. */
+    function handleDeclarations(node, doc) {
+        done.add(doc);
+        const raw = text.slice(doc.pos, doc.end);
+        const parsed = parseComment(raw);
+        const lineStart = text.lastIndexOf('\n', doc.pos - 1) + 1;
+        const alone = /^[ \t]*$/.test(text.slice(lineStart, doc.pos));
+        const indent = alone ? text.slice(lineStart, doc.pos) : '';
+        const decls = [];
+        const keptBlocks = [];
+        let bad = false;
+        let i = 0;
+        const blocks = parsed.blocks;
+        for (; i < blocks.length; i++) {
+            const b = blocks[i];
+            if (!b.tag) {
+                keptBlocks.push(b);
+                continue;
+            }
+            if (b.tag === 'import') {
+                const body = blockText(b).replace(/^@import\s*/, '').trim();
+                const m = /^(\{[\s\S]*\})\s*from\s*(['"][^'"]+['"])$/.exec(body);
+                const d = /^([\w$]+)\s+from\s+(['"][^'"]+['"])$/.exec(body);
+                const ns = /^\*\s+as\s+([\w$]+)\s+from\s+(['"][^'"]+['"])$/.exec(body);
+                if (m) decls.push(`import type ${m[1].replace(/\s*\n\s*/g, ' ')} from ${m[2]};`);
+                else if (d) decls.push(`import type ${d[1]} from ${d[2]};`);
+                else if (ns) decls.push(`import type * as ${ns[1]} from ${ns[2]};`);
+                else {
+                    stop(doc.pos, `cannot read @import ${body}`);
+                    bad = true;
+                }
+                continue;
+            }
+            if (b.tag === 'typedef') {
+                const body = blockText(b).replace(/^@typedef\s*/, '');
+                const t = takeBraces(body);
+                const nm = t && /^\s*([\w$]+)(?:\s+(?:-\s*)?([\s\S]*))?$/.exec(t.rest);
+                if (!t || !nm) {
+                    stop(doc.pos, 'cannot read a @typedef');
+                    bad = true;
+                    continue;
+                }
+                const type = cleanType(t.type);
+                const name = nm[1];
+                const description = (nm[2] ?? '').trim();
+                const props = [];
+                while (blocks[i + 1] && (blocks[i + 1].tag === 'property' || blocks[i + 1].tag === 'prop')) {
+                    i++;
+                    const pb = blocks[i];
+                    const pbody = blockText(pb).replace(/^@(?:property|prop)\s*/, '');
+                    const pt = takeBraces(pbody);
+                    const pn = pt && /^\s*(\[\s*([\w$]+)\s*\]|([\w$]+))(?:\s+(?:-\s*)?([\s\S]*))?$/.exec(pt.rest);
+                    if (!pt || !pn) {
+                        stop(doc.pos, `cannot read a @property of ${name}`);
+                        bad = true;
+                        continue;
+                    }
+                    const ptype = cleanType(pt.type);
+                    const pwhy = riskyAt(ptype, doc.pos);
+                    if (pwhy) {
+                        stop(doc.pos, `@property ${pn[2] ?? pn[3]} of ${name}: ${pwhy}`);
+                        bad = true;
+                    }
+                    props.push({ name: pn[2] ?? pn[3], optional: Boolean(pn[2]), type: ptype, description: (pn[4] ?? '').trim() });
+                }
+                const why = riskyAt(type, doc.pos);
+                if (/^Object$/i.test(type) && props.length) {
+                    const body2 = props.map((p) => `${p.description ? `${indentLines(`/** ${p.description} */`, '    ')}\n` : ''}    ${p.name}${p.optional ? '?' : ''}: ${indentType(p.type)};`).join('\n');
+                    decls.push(`${docOf(description)}export interface ${name} {\n${body2}\n}`);
+                } else if (why) {
+                    stop(doc.pos, `@typedef ${name}: ${why}`);
+                    bad = true;
+                } else if (props.length) {
+                    stop(doc.pos, `@typedef ${name}: properties on a type that is not {Object}`);
+                    bad = true;
+                } else {
+                    decls.push(`${docOf(description)}export type ${name} = ${indentType(type)};`);
+                }
+                continue;
+            }
+            if (b.tag === 'property' || b.tag === 'prop') {
+                stop(doc.pos, '@property with no @typedef before it');
+                bad = true;
+                continue;
+            }
+            keptBlocks.push(b);
+        }
+        if (bad) return;
+        // Description words (blocks without a tag, and tags left alone) stay in a comment for what follows.
+        let keep = emit(parsed, keptBlocks);
+        for (const [re, to] of TYPES_SENTENCES) keep = keep.replace(re, to);
+        const pieces = [...decls, ...(keep ? [keep] : [])];
+        const joined = pieces.map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(decls.length && keep ? `\n\n` : '\n');
+        if (!pieces.length) {
+            if (alone) {
+                const nl = text.indexOf('\n', doc.end);
+                edit(lineStart, nl < 0 ? text.length : nl + 1, '');
+            } else edit(doc.pos, doc.end, '');
+        } else edit(doc.pos, doc.end, joined);
+        count++;
+    }
+
+    function docOf(description) {
+        return description ? `/** ${description.replace(/\s*\n\s*/g, ' ')} */\n` : '';
+    }
+
+    const indentType = (t) => t;
+    const indentLines = (s) => s;
+
+    visit(sf);
+
+    // `// @ts-check` is gone: every .ts is checked.
+    const tsCheck = /^\/\/ @ts-check[ \t]*\r?\n/m.exec(text);
+    if (tsCheck) edit(tsCheck.index, tsCheck.index + tsCheck[0].length, '');
+
+    // Comments with typed tags the walk never reached.
+    const covered = new Set(done);
+    for (const m of text.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
+        if (/@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\s*\{|@(import|template)\b/.test(m[0]) && ![...covered].some((d) => d.pos === m.index)) {
+            // A comment that is only prose which mentions a tag (a `{@link}` or "@param" in words) isn't typed: only a tag at a line start counts.
+            if (/(^|\n)\s*(\/\*\*|\*)?\s*@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\b/.test(m[0])) stop(m.index, 'a comment with type tags that no code reaches (a person must place it)');
+        }
+    }
+
+    // Apply the edits, last first; two edits at one place are applied in the order they were made.
+    const ordered = edits.map((e, i) => ({ ...e, i })).sort((a, b) => b.start - a.start || b.i - a.i);
+    for (let k = 1; k < ordered.length; k++) {
+        const a = ordered[k - 1];
+        const b = ordered[k];
+        if (b.end > a.start && !(b.start === b.end && b.end <= a.start)) stops.push({ line: lineOf(a.start), why: 'two edits overlap' });
+    }
+    let out = text;
+    for (const e of ordered) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+    return { text: out, stops, count };
+}
+
+// ---- the command ------------------------------------------------------------------------------------
+
+function git(...args) {
+    return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+}
+
+function main(argv) {
+    const write = argv.includes('--write');
+    const files = argv.filter((a) => !a.startsWith('--'));
+    if (!files.length) {
+        error('Name the .js files to convert.');
+        process.exitCode = 2;
+        return;
+    }
+    let stopped = 0;
+    for (const f of files) {
+        const text = readFileSync(f, 'utf8');
+        const { text: out, stops, count } = convert(text, f);
+        if (stops.length) {
+            stopped++;
+            log(`STOP ${f}: ${stops.length} place(s) left for a person`);
+            for (const s of stops) log(`  ${f}:${s.line}: ${s.why}`);
+            continue;
+        }
+        log(`ok   ${f}: ${count} comment(s) turned into types`);
+        if (write) {
+            const to = f.replace(/\.js$/, '.ts');
+            git('mv', f, to);
+            writeFileSync(to, out);
+            pointTsconfig(f, to);
+            for (const line of rewriteReferences(f, to)) log(`     ${line}`);
+        }
+    }
+    if (stopped) process.exitCode = 1;
+}
+
+/** `tsconfig.json` names each screen file the checker reads: the `.js` becomes the `.ts`. */
+function pointTsconfig(from, to) {
+    const p = 'tsconfig.json';
+    const s = readFileSync(p, 'utf8');
+    const a = `./${from}`;
+    const b = `./${to}`;
+    let out = s.split(`"${a}"`).join(`"${b}"`);
+    out = out.split(`"${from}"`).join(`"${to}"`);
+    if (out !== s) writeFileSync(p, out);
+}
+
+/** Every other file that names the old path (a test's list, an importer in a Node script) now names the new one; docs and tickets are listed, not changed. */
+function rewriteReferences(from, to) {
+    const tail = from.replace(/^core\/screens\/lwc\//, '');
+    const notes = [];
+    const candidates = git('grep', '-lF', tail, '--', '.', ':!docs/engineering/tickets.md', ':!wiki', ':!package-lock.json', ':!tsconfig.json').split('\n').filter(Boolean);
+    for (const file of candidates) {
+        if (file === from || file === to) continue;
+        const s = readFileSync(file, 'utf8');
+        if (/\.md$/.test(file)) {
+            notes.push(`names ${tail}, left for a person: ${file}`);
+            continue;
+        }
+        const out = s.split(tail).join(tail.replace(/\.js$/, '.ts'));
+        if (out !== s) {
+            writeFileSync(file, out);
+            notes.push(`rewrote ${tail} in ${file}`);
+        }
+    }
+    return notes;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

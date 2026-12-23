@@ -14,8 +14,8 @@
  *
  * What makes a stale or half-sent copy impossible:
  * - `deploy` makes its copy from the files as they are at that moment, in a new folder, each time.
- * - A `.ts` file anywhere in a package folder except a screen's own file (<name>/<name>.ts under an lwc
- *   folder) stops the copy, and so does a `.js` beside a `.ts` (two sources for one screen).
+ * - A `.ts` file anywhere in a package folder except one directly in a screen's folder (lwc/<name>/<file>.ts, its
+ *   own or a helper beside it) stops the copy, and so does a `.js` beside a `.ts` (two sources for one screen).
  * - After copying, every file of every package folder is looked for in the copy (its `.ts` as its `.js`);
  *   any missing, or any extra, stops it. Nothing is deployed from a copy that didn't pass.
  * - The repository's own sfdx-project.json ends with a package folder that isn't there (NOT_HERE below, its
@@ -45,12 +45,12 @@ function filesUnder(dir, from = '') {
     });
 }
 
-/** The folder a package folder's file lands at in the copy: its `.ts` is a `.js`, and only a screen's own file may be a `.ts`. */
+/** The path a package folder's file lands at in the copy: its `.ts` is a `.js`, and only a file directly in a screen's folder (its own, or a helper beside it) may be a `.ts`. */
 function landing(folder, rel) {
     if (!rel.endsWith('.ts')) return rel;
     const m = /(?:^|\/)lwc\/(\w+)\/(\w+)\.ts$/.exec(rel);
-    if (!m || m[1] !== m[2]) {
-        throw new Error(`${folder}/${rel} is TypeScript, and only a screen's own file (lwc/<name>/<name>.ts) is turned into JavaScript for Salesforce. Nothing was copied.`);
+    if (!m) {
+        throw new Error(`${folder}/${rel} is TypeScript, and only a file directly in a screen's folder (lwc/<name>/<file>.ts) is turned into JavaScript for Salesforce. Nothing was copied.`);
     }
     return rel.replace(/\.ts$/, '.js');
 }

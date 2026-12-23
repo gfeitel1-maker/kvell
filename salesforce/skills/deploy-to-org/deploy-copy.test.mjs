@@ -57,15 +57,16 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
     });
 });
 
-test('a .ts that is not a screen\'s own file stops the copy', () => {
+test('a .ts directly in a screen\'s folder (its own or a helper) is erased; a .ts anywhere else stops the copy', () => {
     scratch((dir) => {
         put(dir, 'repo/pkg/main/default/lwc/aThing/aThing.ts', 'export default 1;');
         put(dir, 'repo/pkg/main/default/lwc/aThing/helper.ts', 'export const x: number = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo'), 'pkg', join(dir, 'out')), /helper\.ts is TypeScript/);
-        put(dir, 'repo2/pkg/classes/Thing.ts', 'export const x = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo2'), 'pkg', join(dir, 'out2')), /Thing\.ts is TypeScript/);
-        put(dir, 'repo3/pkg/lwc/a/b.ts', 'export const x = 1;');
-        assert.throws(() => copyFolder(join(dir, 'repo3'), 'pkg', join(dir, 'out3')), /is TypeScript/);
+        const made = copyFolder(join(dir, 'repo'), 'pkg', join(dir, 'out'));
+        assert.deepEqual(made.map(([, to]) => to).sort(), ['pkg/main/default/lwc/aThing/aThing.js', 'pkg/main/default/lwc/aThing/helper.js']);
+        for (const [file, words] of [['repo2/pkg/classes/Thing.ts', /Thing\.ts is TypeScript/], ['repo3/pkg/lwc/a/sub/b.ts', /b\.ts is TypeScript/], ['repo4/pkg/lwc/a/b.d.ts', /b\.d\.ts is TypeScript/], ['repo5/pkg/lwc/a/__tests__/t.ts', /t\.ts is TypeScript/], ['repo6/pkg/lwc/x.ts', /x\.ts is TypeScript/]]) {
+            put(dir, file, 'export const x = 1;');
+            assert.throws(() => copyFolder(join(dir, file.split('/')[0]), 'pkg', join(dir, `out-${file.split('/')[0]}`)), words, file);
+        }
     });
 });
 

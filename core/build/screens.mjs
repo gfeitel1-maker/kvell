@@ -18,6 +18,22 @@ const modules = fs.readdirSync(LWC_DIR).map((name) => {
     return { name: `c/${name}`, path: code[0] ?? path.join(LWC_DIR, name, `${name}.css`) };
 });
 
+/**
+ * A screen's own files import each other without an extension (`from './leaveShared'`, as Salesforce reads them:
+ * the copy it is sent keeps those words). The LWC plugin takes every such import for a `.js`, so one whose file is a
+ * `.ts` (T31) is pointed at it here, before the plugin looks.
+ */
+const tsSiblings = () => ({
+    name: 'kvell-ts-siblings',
+    resolveId(source, importer) {
+        if (!importer || !source.startsWith('.') || /\.\w+$/.test(source)) return null;
+        const from = importer.split('?')[0];
+        if (!from.startsWith(`${LWC_DIR}${path.sep}`)) return null;
+        const base = path.resolve(path.dirname(from), source);
+        return !fs.existsSync(`${base}.js`) && fs.existsSync(`${base}.ts`) ? `${base}.ts` : null;
+    }
+});
+
 /** `@salesforce/apex/KvellController.loadCenter` as a call to `apex` (a file); `@salesforce/user/Id` as the admin here. */
 const salesforce = (apex) => ({
     name: 'kvell-salesforce',
@@ -80,6 +96,7 @@ export const screens = (input, file, { apex, part, mode = 'production', first = 
             ...(apex ? [salesforce(apex)] : []),
             replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
             // TypeScript files (the parts' own, T27) lose their types before LWC reads them; the rest pass through.
+            tsSiblings(),
             types.eraseTypes(),
             lwc({ modules }),
             resolve()
