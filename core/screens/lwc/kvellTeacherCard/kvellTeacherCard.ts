@@ -600,6 +600,10 @@ export default class KvellTeacherCard extends LightningElement {
         this.update({ from: value || '', today: workingDay(value, this.state.realToday) });
     }
 
+    declare connected: boolean | undefined;
+
+    declare connected: boolean | undefined;
+
     /** Saves handed to the frame when this screen last went, still waiting: back here (SHOW-134). */
     connectedCallback() {
         this.connected = true;

@@ -66,6 +66,8 @@ export function compareNames(a: string | null | undefined, b: string | null | un
 
 /** R14: what a cover question the rules refuse throws; `kind` is the refusal (coverRefusal's answer). */
 export class CoverRefused extends Error {
+    declare kind: string | null;
+    declare kind: string | null;
     constructor(kind: string | null, message: string = `Refused: ${kind}`) {
         super(message);
         this.name = 'CoverRefused';

@@ -18,7 +18,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { startChrome, sleep } from '../../tools/browser.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startEngine } from '../../../core/screens/lwc/kvellEngine/kvellEngine.ts';
+import { startEngine } from '../../../core/screens/lwc/kvellEngine/kvellEngine.js';
 import { exampleCenter } from '../../../core/preview/centers/index.js';
 import { LOCATIONS_KEY, exampleLocations } from '../../../core/preview/centers/locations.js';
 
