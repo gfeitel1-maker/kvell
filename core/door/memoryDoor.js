@@ -1321,6 +1321,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!programId || !first) return [];
         const still = after && after.Program__c === programId ? after : null;
         const last = before.Repeat_Until__c ?? first;
+        const repeats = repeatsOn(before);
         const others = records.programDays.filter((d) => d.Program__c === programId && d.Id !== before.Id);
         const out = [];
         const sets = new Set();
@@ -1328,7 +1329,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         for (const c of records.covers.filter((x) => x.Program__c === programId && x.Date__c >= first && x.Date__c <= last)) {
             const day = c.Date__c;
             if (!runsOn(before, day) || runsOn(still, day) || others.some((d) => runsOn(d, day))) continue;
-            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId, repeats)); // HIST-35
             const [y, m, d] = day.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${label} on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1339,7 +1340,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         // ACT-75, ACT-79 (D163): a stand-in's piece taken off takes the rest of that stand-in's day with it.
         for (const c of records.covers.filter((x) => x.Stands_In_For__c && sets.has(`${x.Teacher__c}:${x.Stands_In_For__c}:${x.Date__c}`) && !takenOff.has(x.Id))) {
-            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId, repeats)); // HIST-35
             const [y, m, d] = c.Date__c.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${nameOf('Kvell_Teacher__c', c.Stands_In_For__c)}'s place on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1388,21 +1389,28 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** True when `r` is a record that belongs to, or stands in for, someone erased. */
     const ofErased = (r, gone) => gone.has(r.Id) || gone.has(r.Teacher__c) || gone.has(r.Stands_In_For__c);
 
-    /** HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing in for them. */
-    const pastCoversErased = (programId) =>
-        `${nameOf('Kvell_Program__c', programId)} has past ${word('cover', 'cover')}s by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved.`;
+    /** Whether a placed day repeats: it has a last date that is not its first. */
+    const repeatsOn = (d) => !!d.Repeat_Until__c && d.Repeat_Until__c !== d.Date__c;
+
+    /**
+     * HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing
+     * in for them. "End its repeat instead." is said only when the placed day taken off (as it was before the change) repeats.
+     */
+    const pastCoversErased = (programId, repeats) =>
+        `${nameOf('Kvell_Program__c', programId)} has past ${word('cover', 'cover')}s by a person whose details were erased, so those days can't be taken off.${repeats ? ' End its repeat instead.' : ''} Nothing was saved.`;
 
     /**
      * HIST-35: the program whose day the change takes off on `c`'s date, when `c` is a program's cover and a step of
-     * `steps` removes or changes a day of that program that runs on that date; else null.
+     * `steps` removes or changes a day of that program that runs on that date, and whether that day repeats; else null.
      */
     const dayTakenOffWith = (c, steps) => {
         if (!c.Program__c) return null;
         const days = steps.filter((st) => (st.op === 'delete' || st.op === 'update') && st.o === 'Kvell_Program_Day__c');
-        return days.some((st) => {
+        for (const st of days) {
             const d = records.programDays.find((x) => x.Id === st.id);
-            return d && d.Program__c === c.Program__c && runsOn(d, c.Date__c);
-        }) ? c.Program__c : null;
+            if (d && d.Program__c === c.Program__c && runsOn(d, c.Date__c)) return { programId: c.Program__c, repeats: repeatsOn(d) };
+        }
+        return null;
     };
 
     /** DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused. */
@@ -1423,8 +1431,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const r = records[list].find((x) => x.Id === id && ofErased(x, gone));
                 if (!r) continue;
                 // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
-                const programId = list === 'covers' && Array.isArray(named) ? dayTakenOffWith(r, named) : null;
-                throw refused(programId ? pastCoversErased(programId) : NOT_FOR_ERASED);
+                const taken = list === 'covers' && Array.isArray(named) ? dayTakenOffWith(r, named) : null;
+                throw refused(taken ? pastCoversErased(taken.programId, taken.repeats) : NOT_FOR_ERASED);
             }
         }
     }

@@ -55,6 +55,12 @@ pub(crate) fn runs_on(d: &Value, day: &Value) -> bool {
         && (day_number(day) - day_number(&first)) % 7.0 == 0.0
 }
 
+/// Whether a placed day repeats: it has a last date that is not its first (HIST-35's words).
+pub(crate) fn repeats_on(d: &Value) -> bool {
+    let until = d.get("Repeat_Until__c");
+    until.truthy() && !until.same(&d.get("Date__c"))
+}
+
 impl<H: Host> Door<H> {
     /// ACT-68: never a special program a cover staffs; its days go with it.
     pub(crate) fn program_removed(&mut self, id: &Value, label: &Value) -> Step<Vec<Object>> {
@@ -142,6 +148,7 @@ impl<H: Host> Door<H> {
             .cloned()
             .unwrap_or(Value::Null);
         let last = before.get("Repeat_Until__c").or_else(first.clone());
+        let repeats = repeats_on(before);
         let others: Vec<Value> = self
             .kept
             .records
@@ -174,7 +181,7 @@ impl<H: Host> Door<H> {
                 continue;
             }
             if of_erased(&c, &gone) {
-                return refused(self.past_covers_erased(&program)); // HIST-35
+                return refused(self.past_covers_erased(&program, repeats)); // HIST-35
             }
             let cover_label = format!(
                 "{}'s {} in {} on {}",
@@ -213,7 +220,7 @@ impl<H: Host> Door<H> {
             .collect();
         for c in rest {
             if of_erased(&c, &gone) {
-                return refused(self.past_covers_erased(&program)); // HIST-35
+                return refused(self.past_covers_erased(&program, repeats)); // HIST-35
             }
             let cover_label = format!(
                 "{}'s {} in {}'s place on {}",

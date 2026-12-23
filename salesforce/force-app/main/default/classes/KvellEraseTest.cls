@@ -578,6 +578,42 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-35 (the teachers of the covers a program's day takes off are locked first, as an erasure locks them: one held
+    // elsewhere is met in Kvell's words, with nothing saved)
+    @IsTest
+    static void aProgramDayTakenOffMeetingATeacherHeldElsewhereIsAskedToTryAgain() {
+        User admin = person('Jordan', false);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c cara = new Kvell_Teacher__c(Center__c = center, Name = 'Cara Float', Role__c = 'Float', Active__c = true);
+        insert cara;
+        Kvell_Program__c gym = new Kvell_Program__c(
+            Center__c = center, Name = 'Saturday Family Gym', Active__c = true, Place__c = 'Gym',
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0), Staff_Needed__c = 1
+        );
+        insert gym;
+        Kvell_Program_Day__c day = new Kvell_Program_Day__c(Center__c = center, Program__c = gym.Id, Date__c = Date.newInstance(2020, 1, 4));
+        insert day;
+        insert new Kvell_Cover__c(
+            Teacher__c = cara.Id, Program__c = gym.Id, Date__c = Date.newInstance(2020, 1, 4),
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)
+        );
+        KvellDoor.teachersBusyInTest = true;
+        Map<String, Object> taken;
+        Test.startTest();
+        System.runAs(admin) {
+            taken = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
+                'label' => 'Took Saturday Family Gym off', 'area' => 'Programs', 'action' => 'Removed', 'seen' => fresh(), 'location' => center,
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym' } }
+            }));
+        }
+        Test.stopTest();
+        Assert.areEqual('refused', taken.get('kind'), String.valueOf(taken));
+        Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was saved.', taken.get('message'), String.valueOf(taken));
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c]);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
     // HIST-31 (a row another change holds past Salesforce's wait, met during the erasure: in Kvell's words, nothing erased)
     @IsTest
     static void anErasureMeetingARowHeldElsewhereIsAskedToTryAgainWithNothingErased() {

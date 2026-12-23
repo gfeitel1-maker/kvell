@@ -1014,6 +1014,45 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   it stands first, which refuses them already. The programs are now read before the special days are known to
   be usable: only the work differs, not the answer. Week marks are still sorted for each date.
 
+### T25. Loose ends of Erase this person (T24)
+
+- **Issue:** three loose ends left by T24 (#322). (1) On Salesforce, taking a program's day off found its covers,
+  locked them and read whether their teachers were erased without locking the teachers, so an erasure running at that
+  moment could commit between. (2) HIST-35's refusal always ended "End its repeat instead.", advice that means nothing
+  for a program day that does not repeat. (3) The shared side column kept the shadow over its top edge when it had been
+  scrolled to the very bottom and its content then shrank so that it no longer scrolled.
+- **Decision:** (1) `KvellDoor.coversTakenOff` first reads, without a lock, the teachers (and stand-ins) of the covers
+  that would be taken off (only those: the day runs there before, not after, and no other placed day runs), locks them
+  with `erasedLocked(..., 'Nothing was saved.')` and only then runs the locking covers query, so teachers are locked
+  before covers as `KvellErase` locks them (the teacher's row first, other rows at its writes: no deadlock). A cover the
+  locking query finds that names a teacher not among those locked is refused with Kvell's "Someone is changing that
+  teacher right now" words, nothing saved. `standInsWith` decides from the same answer (the rest of a stand-in's day
+  names the same two people as a cover taken off). Two more queries a call, none in a loop, none for teachers when no
+  cover is taken off. (2) "End its repeat instead." is said only when the placed day taken off, as it was before the
+  change, repeats (a last date that is not its first); otherwise the refusal is "Story Hour has past covers by a person
+  whose details were erased, so those days can't be taken off. Nothing was saved." (HIST-35), in `memoryDoor.js`, the
+  Rust keeper (`erase.rs`, `cascade.rs`; `kvellDoor.wasm` rebuilt) and `KvellDoor.cls` alike, for the cover the door
+  finds, the rest of a stand-in's day and the cover named in the same change. (3) Reproduced in Chrome 156 with a
+  throwaway page: scrolled to the bottom, the column's scroll animation is "finished" and keeps its last frame (the top
+  shadow) when the content then shrinks; scrolled anywhere else it clears. The shared style's animation now ends
+  0.1 px past the last scroll position (`animation-range`), so the bottom is still inside it. Checked in the browser on
+  the shared stylesheet: before, the animation stayed finished after the shrink; after, it is cleared.
+- **Checked:** `scripts/memoryDoor.test.js`, `scripts/doorSaved.test.js`, `salesforce/doorCases.test.js`,
+  `scripts/protocol.test.js` (1,490 tests) and `scripts/styles.test.js` (87); three new shared cases (189 in all, one
+  more `caseNN` method each) answered alike by `memoryDoor` and the Rust keeper (`cargo test` of `kvell-door`, pending
+  list still 0); `cargo fmt --check`, `clippy -D warnings`; the twin run with `--wasm`, seeds 1,2,3, 150 runs (450 runs,
+  21,526 calls, no difference) and a short `eraseFuzz` run (160 runs, no fault); lint and the type check.
+- **Not checked:** the Apex has not been run, compiled or dry-run (it needs the Salesforce dry run on this Mac and the
+  tests in the org): the locking change, `KvellDoor`'s new wording and
+  `KvellEraseTest.aProgramDayTakenOffMeetingATeacherHeldElsewhereIsAskedToTryAgain` are unrun, and the query counts are
+  arithmetic. A race with a real concurrent erasure is untested (Apex runs one transaction at a time; `teachersBusyInTest`
+  stands in for it). The shadow was reproduced and the fix tried in Chrome only (not Safari or Firefox), against a
+  throwaway page and the shared stylesheet, not the real screens; the guard test reads the stylesheet's text, it
+  doesn't scroll. The full Jest suite, the screen check, the Rust engine comparison and `build:all` are left to GitHub.
+- **Files:** `core/door/memoryDoor.js`, `core/engine/door/src/{erase,cascade}.rs`, `core/door/kvellDoor.wasm`,
+  `salesforce/…/classes/{KvellDoor,KvellDoorCasesTest,KvellEraseTest}.cls`, `KvellDoorCases.json`,
+  `docs/protocol/history.md` (HIST-35), `core/screens/lwc/kvellStyles/kvellStyles.css`, `scripts/styles.test.js`.
+
 ### T24. Erase this person (D282, D291)
 
 - **Issue:** a center must be able to take a person's details out of Kvell (a teacher who left and asks, or a legal
