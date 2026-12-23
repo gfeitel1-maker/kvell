@@ -817,7 +817,7 @@ private class KvellAccessTest {
         // FORM-25: Maple's own link, its key made up here.
         insert new Kvell_Form_Link__c(Name = 'Maple', Location__c = mapleId, Key__c = 'madeUpFormKeyForTests_mapleExample');
         System.runAs(who('Blake')) { // Kvell Admin grants what the form's guest may create; only the location is out of reach
-            Assert.areEqual('sent', KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(Date.today().addDays(3)), '', true, null, null, '', '', 9000, 'madeUpFormKeyForTests_mapleExample').outcome);
+            Assert.areEqual('sent', KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(KvellTestLocations.openDay()), '', true, null, null, '', '', 9000, 'madeUpFormKeyForTests_mapleExample').outcome);
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form' WITH USER_MODE], 'and reads none of it back');
         }
         Kvell_Request__c r = [SELECT Center__c, Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Form'];
