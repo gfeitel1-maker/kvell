@@ -30,7 +30,7 @@ const ARRANGES = new RegExp(`^(${['display', 'position', 'top', 'right', 'bottom
     'break-.+', 'page(-break-.+)?', 'size', 'orphans', 'widows', 'print-color-adjust', '-webkit-print-color-adjust', 'font-variant-numeric', 'forced-color-adjust', 'transform-origin'].join('|')})$`);
 /** Whether a declaration styles. Pushing or centring with margins of auto and 0, and moving (not scaling) a thing, are arranging. */
 const styles = (prop, value = '') => !ARRANGES.test(prop)
-    && !(/^margin(-.+)?$/.test(prop) && /^(auto|0)( (auto|0))*$/.test(value))
+    && !(/^margin(-.+)?$/.test(prop) && /^(auto|0)( (auto|0))*( ?!important)?$/.test(value))
     && !(prop === 'transform' && /^(none|translate[XY]?\(.*\))$/.test(value) && !/scale|rotate|skew|matrix/.test(value));
 // In a script a string with a colon may be words, so there only what plainly styles counts.
 const LOOK = /^(-webkit-.+|color|fill|stroke.*|background.*|border.*|outline.*|box-shadow|text-shadow|filter|opacity|mask.*|font.*|line-height|letter-spacing|text-transform|text-decoration.*|padding.*|margin.*|gap|row-gap|column-gap|animation.*|transition.*|zoom)$/;
@@ -122,7 +122,10 @@ function inMarkup(text) {
     const markup = text.replace(/<!--[\s\S]*?-->/g, '').replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, css) => {
         found.push(...handStyling('page.css', css));
         return '';
-    }).replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+    }).replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, code) => {
+        found.push(...inCode(code));
+        return '';
+    });
     for (const [tag, name] of markup.matchAll(/<([a-z][\w:-]*)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)) {
         if (/^link$/i.test(name) && /stylesheet/i.test(tag)) found.push(tag.replace(/\s+/g, ' '));
         for (const [, prop, , quoted, bare] of tag.slice(name.length + 1).matchAll(/\s([a-z][\w:-]*)\s*=\s*(?:(["'])([\s\S]*?)\2|(\{[^}]*\}|[^\s>]+))/gi)) {
@@ -162,7 +165,7 @@ function inCode(text) {
         if (/<style\b/i.test(string)) found.push('code <style>');
         const parts = string.replace(/\$\{[^}]*\}/g, '${}').split(';').map((part) => part.trim()).filter(Boolean);
         const read = parts.map((part) => /^(--[\w-]+|[a-z]+(?:-[a-z]+)*)\s*:\s*(.*)$/s.exec(part));
-        if (parts.length && read.every(Boolean)) for (const [, prop, value] of read) if (LOOK.test(prop) && styles(prop, value) || prop.startsWith('--')) found.push(`code "${prop}: ${value.replace(/\s+/g, ' ')}"`);
+        if (parts.length && read.every(Boolean)) for (const [, prop, value] of read) if (LOOK.test(prop) && styles(prop, value) && !(prop === 'gap' && !/\d(px|r?em|%)|var\(|\$\{/.test(value)) || prop.startsWith('--')) found.push(`code "${prop}: ${value.replace(/\s+/g, ' ')}"`);
     }
     return found;
 }
@@ -207,7 +210,7 @@ if (require.main === module) {
         }
         write('gone.json', gone);
         console.log(`Taken out: ${count}. Still styled by hand: ${Object.values(allowedStyling()).flat().length}.`);
-    } else if (job === 'approve' && /^D\d+$/.test(decision ?? '') && why) {
+    } else if (job === 'approve' && /^D\d+$/.test(decision ?? '') && /\w+ \w+/.test(why ?? '')) {
         const changed = differences(approvedLook(), sharedLook());
         write('changes.json', [...list('changes.json'), ...changed.map((c) => ({ ...c, decision, why }))]);
         console.log(`Written under ${decision}: ${changed.length}. The review checks that ${decision} is the owner's and says this.`);

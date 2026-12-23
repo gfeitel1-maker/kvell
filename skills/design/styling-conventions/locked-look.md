@@ -13,7 +13,10 @@ The colours, type, spacing and shared pieces are locked (D302, SHOW-785, SHOW-78
   out, run `node scripts/look/look.js strike`, which records it in `scripts/look/gone.json`, so it can't come back.
 
 Changing or renaming a rule on that list counts as new styling: move that look to a shared piece instead. A file that is only renamed or
-moved is the one exception: change its name in `screens.json` and that file's hash in the test, and say so for the review.
+moved is the one exception: change its name in `screens.json` and in `gone.json`, and the hash of `screens.json` in the test,
+and say so for the review.
 
 The test can't tell whether a decision named in `changes.json` is the owner's and says this, or whether a line was taken out of
 `gone.json` or `changes.json`, or a hash changed. The review checks those.
+
+In code, any use of `.style` but to place a thing is flagged, on a plain object too: call that property something else.

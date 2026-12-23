@@ -89,7 +89,7 @@ describe('SHOW-786 no screen gains styling of its own', () => {
     test('SHOW-786 the check finds a look in markup and in a drawing', () => {
         expect(handStyling('a.html', '<div class="a" style="color: var(--kv-blue); top: 0"></div><svg width="20" class="b"><path stroke-width="1.7" d="M0 0"></path></svg><b STYLE = "font-size: 3em">'))
             .toEqual(['<div style> { color: var(--kv-blue) }', '<svg> width="20"', '<path> stroke-width="1.7"', '<b style> { font-size: 3em }']);
-        expect(handStyling('a.html', '<i style=color:red></i><path fill=red></path><font color=red></font><STYLE>.a{color:red}</STYLE><link rel="stylesheet" href="a.css">')).toHaveLength(5);
+        expect(handStyling('a.html', '<i style=color:red></i><path fill=red></path><font color=red></font><STYLE>.a{color:red}</STYLE><link rel="stylesheet" href="a.css"><script>box.style.color = x</script>')).toHaveLength(6);
         expect(handStyling('a.html', '<div class="a" style={place} title="color: red" onclick={go}></div><!-- <i style="color:red"> -->')).toEqual([]);
     });
 
@@ -98,11 +98,11 @@ describe('SHOW-786 no screen gains styling of its own', () => {
             'box.setAttribute("fill", x)', 'box.animate([], 3)', 'sheet.insertRule(x)', 'const s = `top:${a}px;background: ${b}`', 'const s = "color:" + c', 'const s = "<style>.a{}</style>"', 'const s = "a/*"; box.style.color = "*/"']) {
             expect([look, handStyling('a.js', look).length]).toEqual([look, 1]);
         }
-        expect(handStyling('a.js', 'box.style.width = y; box.style.transform = `translate(${x}px, 0)`; const s = `top:${a}px;height:${b}px`; // box.style.color = c\nsay("Saving failed; filter: none found"); say("Kvell; gap: 3 rooms")')).toEqual([]);
+        expect(handStyling('a.js', 'box.style.width = y; box.style.transform = `translate(${x}px, 0)`; const s = `top:${a}px;height:${b}px`; // box.style.color = c\nsay("Saving failed; filter: none found"); say("Kvell; gap: 3 rooms"); say("gap: 08:00 to 09:00")')).toEqual([]);
     });
 
     test('SHOW-786 arranging is free: where a thing sits is not styling', () => {
-        expect(handStyling('a.css', '.a { display: flex; flex: 1; grid-template-columns: 1fr 1fr; position: sticky; top: 0; width: var(--kv-field); order: 2; align-items: center; overflow: auto; margin-left: auto; margin: 0 auto; transform: translateX(-50%) }')).toEqual([]);
+        expect(handStyling('a.css', '.a { display: flex; flex: 1; grid-template-columns: 1fr 1fr; position: sticky; top: 0; width: var(--kv-field); order: 2; align-items: center; overflow: auto; margin-left: auto; margin: 0 auto; margin-right: auto !important; transform: translateX(-50%) }')).toEqual([]);
     });
 
     test('SHOW-786 every part\'s screens and pages are read, a new file with them', () => {
