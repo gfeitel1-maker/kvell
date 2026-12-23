@@ -10,7 +10,7 @@
             <span lwc:if={kind} class="kv-label kind">{kind}</span>
             <slot name="start"></slot>
         </div>
-        <p lwc:if={showDay} class="day" aria-live="polite">{day}</p>
+        <p lwc:if={showDay} class="day kv-small-muted" aria-live="polite">{day}</p>
         <!-- The screen's own ways through its days (Coverage's date between its arrows, D193). -->
         <div lwc:if={bar} class="middle"><slot></slot></div>
         <!-- The location and the search: under the title in the card, at the bar's right end (D193). -->
@@ -38,7 +38,7 @@
          or what Undo did, whose changes just arrived, an import still saving (HIST-9, HIST-11, SHOW-35). -->
     <div class={lineClass}>
         <span lwc:if={tickShown} class="kv-icon kv-icon_tick saved-mark" aria-hidden="true"></span>
-        <p class="kv-status kv-label note" role="status" data-note="frame">{note}<span lwc:if={refusal} class="kv-warning refusal">{refusalText}</span></p>
+        <p class="kv-status kv-label note kv-small-strong" role="status" data-note="frame">{note}<span lwc:if={refusal} class="kv-warning refusal">{refusalText}</span></p>
         <button lwc:if={undoShown} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
         <!-- D200: on Coverage, after Undo, the board's ways on (To send, the next room under). -->
         <slot name="ways"></slot>

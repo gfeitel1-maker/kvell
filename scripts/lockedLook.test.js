@@ -116,6 +116,39 @@ describe('SHOW-786 no screen gains styling of its own', () => {
         expect(files.filter((f) => /node_modules|\/dist\/|\/public\/|__tests__|\.test\./.test(f))).toEqual([]);
     });
 
+    test('SHOW-786 a look moved to a shared class goes with its element everywhere, where code writes the class too', () => {
+        // Each shared piece, and the lines a screen struck off when its class took that piece (gone.json).
+        const MOVED = {
+            'kv-plain-list': ['list-style: none', 'padding: 0'],
+            'kv-small-strong': ['font-size: var(--kv-text-sm)', 'font-weight: var(--kv-weight-strong)'],
+            'kv-small-muted': ['font-size: var(--kv-text-sm)', 'color: var(--kv-muted)']
+        };
+        const left = (html, code, gone = []) => {
+            const lists = [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
+            // A class list in code: a string with a shared class in it, or any on a line that speaks of a class.
+            const strings = (text) => [...text.matchAll(/'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+            lists.push(...strings(code).filter((s) => /\bkv-/.test(s)), ...code.split('\n').filter((line) => /class/i.test(line) && !/^\s*(\*|\/[/*])/.test(line)).flatMap(strings));
+            const words = [...new Set(lists)].map((l) => l.replace(/\$\{[^}]*\}/g, ' ').trim().split(/\s+/)).filter((w) => w.every((c) => /^[a-z][\w-]*$/.test(c))); // a sentence isn't one
+            return Object.entries(MOVED).flatMap(([moved, lines]) => {
+                const struck = gone.map((g) => /^\.([\w-]+) \{/.exec(g)?.[1]).filter((c) => c && lines.every((l) => gone.includes(`.${c} { ${l} }`)));
+                const own = new Set([...struck, ...words.filter((w) => w.includes(moved)).flat().filter((c) => !c.startsWith('kv-'))]);
+                return words.filter((w) => !w.includes(moved) && w.some((c) => own.has(c))).map((w) => `${w.join(' ')} (without ${moved})`);
+            });
+        };
+        expect(left('<p class="a"></p>', '', ['.a { list-style: none }', '.a { padding: 0 }'])).toEqual(['a (without kv-plain-list)']);
+        expect(left('<p class="a kv-small-strong"></p>', "const x = { className: on ? 'a on' : 'b' };")).toEqual(['a on (without kv-small-strong)']);
+        expect(left('<p class="a kv-small-strong"></p><p class="a"></p>', '')).toEqual(['a (without kv-small-strong)']);
+        expect(left('<p class="a kv-small-strong"></p>', 'return `kv-card a${x ? \' kv-b\' : \'\'}`;')).toEqual(['kv-card a (without kv-small-strong)']);
+        expect(left('<p class="a kv-small-strong"></p>', "const x = { className: 'a' };\nsay('a word');")).toEqual(['a (without kv-small-strong)']);
+        const found = {};
+        for (const file of styledFiles().filter((f) => f.includes('/lwc/') && f.endsWith('.html'))) {
+            const code = styledFiles().filter((f) => f.endsWith('.ts') && f.startsWith(file.slice(0, file.lastIndexOf('/') + 1))).map(read).join('\n');
+            const missing = left(read(file), code, list('gone.json')[file.replace(/html$/, 'css')]);
+            if (missing.length) found[file] = missing;
+        }
+        expect(found).toEqual({});
+    });
+
     test('SHOW-786 a line written twice counts twice, and a new screen starts with nothing', () => {
         expect(beyond(['a', 'a'], ['a'])).toEqual(['a']);
         expect(beyond(['a'], [])).toEqual(['a']);

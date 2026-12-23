@@ -1,1 +1,26 @@
-[]
+[
+    {
+        "what": "order",
+        "to": "d19daec931196080",
+        "decision": "D302",
+        "why": "Small looks many screens wrote by hand become shared pieces, looking the same"
+    },
+    {
+        "what": "rule .kv-plain-list",
+        "to": "margin: 0; padding: 0; list-style: none",
+        "decision": "D302",
+        "why": "Small looks many screens wrote by hand become shared pieces, looking the same"
+    },
+    {
+        "what": "rule .kv-small-strong",
+        "to": "font-size: var(--kv-text-sm); font-weight: var(--kv-weight-strong)",
+        "decision": "D302",
+        "why": "Small looks many screens wrote by hand become shared pieces, looking the same"
+    },
+    {
+        "what": "rule .kv-small-muted",
+        "to": "font-size: var(--kv-text-sm); color: var(--kv-muted)",
+        "decision": "D302",
+        "why": "Small looks many screens wrote by hand become shared pieces, looking the same"
+    }
+]

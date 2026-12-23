@@ -2259,3 +2259,23 @@ button.day-mark[aria-pressed='true']:hover {
 .kv-dragging {
     opacity: var(--kv-faded);
 }
+
+/*
+ * Three small looks that many screens wrote for themselves (D302, D309): a list with no bullets or space of its
+ * own, small strong words (a name, a small heading) and small quiet words. A screen sets only the gap or margin.
+ */
+.kv-plain-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.kv-small-strong {
+    font-size: var(--kv-text-sm);
+    font-weight: var(--kv-weight-strong);
+}
+
+.kv-small-muted {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}

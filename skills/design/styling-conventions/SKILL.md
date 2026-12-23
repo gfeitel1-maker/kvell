@@ -187,7 +187,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 | `kv-title` | `--kv-text-md`, 600, margin 0 | card titles, list heads, group heads (h2/h3) |
 | `kv-panel-title` | `--kv-text-lg`, 600, line-height 1.25, wraps anywhere | the title of a side panel |
 | `kv-label` | `--kv-text-xs`, muted | quiet lines: hints, counts, kind lines, dates beside a title, "Not saved yet", table and fact labels |
-| `kv-muted` | muted colour only, size unchanged | a muted line at the size it already has (facts in Assign cover, a count beside a title) |
+| `kv-muted` | muted colour only, size unchanged | a muted line at the size it already has (facts in Assign cover, a count beside a title). With `--kv-text-sm` as well: `kv-small-muted`, and `kv-small-strong` (600) for a name or small heading in a card. A list without bullets: `kv-plain-list` |
 | `kv-warning` | blue 600 with the drawn warning icon before it (`--kv-icon-warning`) | one calm line saying a consequence or warning: what choosing a teacher would do, "It didn't send" |
 | `kv-error` | `--kv-text-xs`, 600, blue; takes no room while empty | a field's error under it, and items in an error summary |
 | `kv-today` | white pill, thin blue outline, blue 600 xs words: a tag, never solid like a button, since it can't be pressed (SHOW-187) | "Today", wherever a day is named in a week, month or grid. Among a month's numbers (the Calendar's year, the date picker, Coverage's month) today is a bold blue number instead: `kv-today-number` (blue 600, no fill or pill; on a day button or cell, with any chosen or disabled state its own class beside it; never built by hand). The grid's now-time pill has the same look. |
@@ -266,7 +266,7 @@ The hatch only ever means under. Every mark also carries words: a visible count 
 - A field whose hints or tags must not join the control's name is a `<div class="kv-field">` holding `<label for="…">Words</label>`, the control with that `id`, then the hints and error (Rooms, Setup, Calendar). A wrapping `<label class="kv-field">` reads everything inside it as the name.
 - Don't nest `kv-field` inside `kv-field`, and don't put `kv-field` on a `<legend>` (use `kv-fieldset`).
 - A required field says "(required)" in its label and has `aria-required="true"`.
-- One error summary (SHOW-190): right under the form's head, `<p class="kv-error kv-error-summary">` (or Time off's `<ul class="errors kv-error-summary">` of `kv-error` items) with the shared words (`kvellFieldErrors`: "One thing to fix before saving."), announced as the form's own statements say. A side panel's one status line sits at its top, over its card.
+- One error summary (SHOW-190): right under the form's head, `<p class="kv-error kv-error-summary">` (or Time off's `<ul class="errors kv-error-summary kv-plain-list">` of `kv-error` items) with the shared words (`kvellFieldErrors`: "One thing to fix before saving."), announced as the form's own statements say. A side panel's one status line sits at its top, over its card.
 
 ### Tables
 **`kv-table`**: flat rows on a card. The head is xs, 600 and muted, with a line under it; cells have faint lines between them; rows tint grey on hover; a chosen row (`tr.kv-selected`) is shaded with its outline drawn on the cells. Give it a `<caption class="sr">` and a last actions column headed `<span class="sr">Actions</span>`. Wrap it in a `div` with `overflow-x: auto` (Leave's `.table-wrap`) so a narrow window scrolls it.
@@ -373,7 +373,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 - Optional group heads: **`kv-group-head`**, a line above, an h3 `kv-title` and the count as a `kv-label` (number `aria-hidden`, words in `.sr` or the heading's `aria-label`), padding 12px 16px 8px.
 - Then `kv-row`s, or `kv-empty` when there are none.
 
-**Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`.filter-label`, sm 600). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
+**Filters that narrow a list** (History's areas). Each filter is a row with its label in view (`kv-small-strong`). Its choices are a `role="radiogroup"` of `kv-chip`s that use `role="radio"`, `aria-checked` and roving tabindex. The chosen one shows the drawn tick from `aria-checked`; no tick is written in the template. Filters never open a panel, and they never look like tabs.
 
 **Forms.**
 - Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, `minmax(var(--kv-column), 1fr)`). A field that spans the row is `.wide`. A form's parts one under another, 12px apart: `kv-form`.

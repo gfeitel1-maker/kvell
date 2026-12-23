@@ -156,8 +156,8 @@ describe('SHOW-1 one visual system', () => {
         // Classes kept only as hooks for tests and code, with nothing to style (the day's board, `view`, since its
         // outer space is the frame's, D239).
         const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'day', 'nav-label', 'print-plan', 'view',
-            // Small quiet lines that are the shared kv-label and keep their name only for tests to find (D277).
-            'person-sub', 'card-fact']);
+            // Words whose look is a shared class and that keep their name only for tests to find (D277, D309).
+            'person-sub', 'card-fact', 'card-name']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellRoomPopup']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
@@ -426,7 +426,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
         // Time off's three panels: the summary is the first thing after the panel's head.
         const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
-        expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary'], ['formView', 'errors kv-error-summary']]);
+        expect(afterHead).toEqual([['addView', 'kv-error kv-error-summary'], ['detail', 'errors kv-error-summary kv-plain-list'], ['formView', 'errors kv-error-summary kv-plain-list']]);
         // A failure in a status line: the warning's look, by each screen's status class.
         for (const c of ['kvellHome', 'kvellFirstSetup', 'kvellStandIn', 'kvellToSend']) {
             const js = readSource(path.join(lwc, c, `${c}.ts`));

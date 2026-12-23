@@ -47,8 +47,6 @@
 
 .preview-subject {
     margin: 0 0 var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
 }
 
 /* Its buttons and their note under the form, in the card's own flow (not To send's sticky foot). */

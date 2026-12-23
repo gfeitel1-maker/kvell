@@ -217,8 +217,6 @@
 
 .fine-words {
     margin: 0;
-    font-weight: var(--kv-weight-strong);
-    font-size: var(--kv-text-sm);
 }
 
 .mark-fine {
@@ -232,9 +230,6 @@
 .covers {
     display: grid;
     gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .cover-row {
@@ -246,17 +241,12 @@
 
 .no-match {
     margin: 0;
-    color: var(--kv-muted);
-    font-size: var(--kv-text-sm);
 }
 
 .cards {
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 /* A person: Kvell's square-cornered card (D184), picked up by dragging or chosen by a tap. */
@@ -287,11 +277,6 @@
     border-color: var(--kv-blue);
     background: var(--kv-blue-50);
     box-shadow: inset 0 0 0 1px var(--kv-blue);
-}
-
-.card-name {
-    font-weight: var(--kv-weight-strong);
-    font-size: var(--kv-text-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {

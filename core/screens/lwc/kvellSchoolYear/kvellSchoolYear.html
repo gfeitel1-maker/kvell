@@ -16,7 +16,7 @@
                     <div class="months" onkeydown={moveInYear}>
                         <template for:each={months} for:item="m">
                             <div key={m.key} class="month" data-month={m.key}>
-                                <h3 class="month-title">{m.title}</h3>
+                                <h3 class="month-title kv-small-strong">{m.title}</h3>
                                 <div class="month-grid" role="group" aria-label={m.title}>
                                     <template for:each={letters} for:item="l">
                                         <abbr key={l.key} class="letter kv-label" title={l.name} aria-hidden="true">{l.letter}</abbr>
@@ -60,7 +60,7 @@
                      SETUP-40 (D264): each special day's date is a link opening its first day in the panel. -->
                 <section class="kv-card kv-surface year-notes-card year-notes-narrow" aria-labelledby="year-notes-narrow-title">
                     <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
-                    <ul lwc:if={hasYearNotes} class="year-notes">
+                    <ul lwc:if={hasYearNotes} class="year-notes kv-plain-list">
                         <template for:each={yearNotes} for:item="n">
                             <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                         </template>
@@ -68,7 +68,7 @@
                     <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
                     <template lwc:if={hasYearProgramNotes}>
                         <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
-                        <ul class="year-notes program-notes">
+                        <ul class="year-notes program-notes kv-plain-list">
                             <template for:each={yearProgramNotes} for:item="n">
                                 <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
                             </template>
@@ -103,7 +103,7 @@
             <!-- U13, SHOW-156: with no day chosen, the right column lists the year's special days and programs: the Calendar's summary (D151). -->
             <section lwc:if={yearNotesShown} class="kv-card kv-surface kv-panel-card year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
-                <ul lwc:if={hasYearNotes} class="year-notes">
+                <ul lwc:if={hasYearNotes} class="year-notes kv-plain-list">
                     <template for:each={yearNotes} for:item="n">
                         <li key={n.key} class="note note_link"><button class="kv-link kv-focus note-date" data-date={n.first} aria-label={n.open} onclick={chooseDay}>{n.date}</button> <span class="note-text">{n.text}</span></li>
                     </template>
@@ -111,7 +111,7 @@
                 <p lwc:else class="kv-label year-notes-none">No special days yet.</p>
                 <template lwc:if={hasYearProgramNotes}>
                     <h3 class="kv-title year-programs-title">{yearProgramsTitle}</h3>
-                    <ul class="year-notes program-notes">
+                    <ul class="year-notes program-notes kv-plain-list">
                         <template for:each={yearProgramNotes} for:item="n">
                             <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
                         </template>
@@ -135,7 +135,7 @@
                     <p lwc:if={chosenClosedText} class="closed-note">{chosenClosedText}</p>
 
                     <h3 lwc:if={showSpecialDaysTitle} class="kv-title special-days-title">Special days</h3>
-                    <ul lwc:if={hasChosenDays} class="special-list">
+                    <ul lwc:if={hasChosenDays} class="special-list kv-plain-list">
                         <template for:each={chosenDays} for:item="d">
                             <li key={d.id} class={d.className} data-id={d.id}>
                                 <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span></span>
@@ -164,7 +164,7 @@
                     <!-- SETUP-90, SETUP-91: the special programs placed on this day. -->
                     <template lwc:if={hasChosenPrograms}>
                         <h3 class="kv-title day-programs-title">{programsTitle}</h3>
-                        <ul class="special-list program-day-list">
+                        <ul class="special-list program-day-list kv-plain-list">
                             <template for:each={chosenPrograms} for:item="p">
                                 <li key={p.id} class={p.className} data-placed={p.id}>
                                     <span class="kv-row-what"><b>{p.name}</b><span>{p.facts}</span></span>

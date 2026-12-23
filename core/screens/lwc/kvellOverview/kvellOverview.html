@@ -1,6 +1,6 @@
 <template>
     <section class="overview kv-card kv-surface kv-enter" aria-label={label}>
-        <ul class="rows">
+        <ul class="rows kv-plain-list">
             <template for:each={shown} for:item="r">
                 <li key={r.id}>
                     <button class="kv-row kv-focus row" data-id={r.id} onclick={choose}>

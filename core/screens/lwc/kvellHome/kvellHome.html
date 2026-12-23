@@ -5,23 +5,23 @@
         <div class="tiles" data-panel="tiles">
             <button class="kv-card tile kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
                 <span class={counts.coverage.numberClass} aria-hidden="true">{counts.coverage.number}</span>
-                <span class="what" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}>&nbsp;· <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
+                <span class="what kv-small-muted" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}>&nbsp;· <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.coverage.go}</span>
             </button>
             <!-- D252, D256: Time off is a count like the others, one button opening its pop-up of who is out this week. -->
             <button class="kv-card tile kv-focus" data-count="timeOff" data-sheet="out" aria-label={counts.timeOff.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.timeOff.numberClass} aria-hidden="true">{counts.timeOff.number}</span>
-                <span class="what" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}>&nbsp;· <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
+                <span class="what kv-small-muted" aria-hidden="true">{counts.timeOff.words}<template lwc:if={counts.timeOff.also}>&nbsp;· <span class="kv-problem-words">{counts.timeOff.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.timeOff.go}</span>
             </button>
             <button class="kv-card tile kv-focus" data-count="messages" data-sheet="messages" aria-label={counts.messages.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.messages.numberClass} aria-hidden="true">{counts.messages.number}</span>
-                <span class="what" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}>&nbsp;· <span class="kv-problem-words">{counts.messages.also}</span></template></span>
+                <span class="what kv-small-muted" aria-hidden="true">{counts.messages.words}<template lwc:if={counts.messages.also}>&nbsp;· <span class="kv-problem-words">{counts.messages.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.messages.go}</span>
             </button>
             <button class="kv-card tile kv-focus" data-count="requests" data-sheet="requests" aria-label={counts.requests.label} aria-haspopup="dialog" onclick={openSheet}>
                 <span class={counts.requests.numberClass} aria-hidden="true">{counts.requests.number}</span>
-                <span class="what" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}>&nbsp;· <span class="kv-problem-words">{counts.requests.also}</span></template></span>
+                <span class="what kv-small-muted" aria-hidden="true">{counts.requests.words}<template lwc:if={counts.requests.also}>&nbsp;· <span class="kv-problem-words">{counts.requests.also}</span></template></span>
                 <span class="go kv-link kv-link_forward kv-screen-only" aria-hidden="true">{counts.requests.go}</span>
             </button>
         </div>
@@ -64,7 +64,7 @@
         <section lwc:if={start.open} class="kv-card kv-surface school" data-panel="rooms" aria-labelledby="rooms-title">
             <h2 id="rooms-title" class="kv-title kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
             <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
-            <ul lwc:elseif={hasShort} class="rooms" role="list">
+            <ul lwc:elseif={hasShort} class="rooms kv-plain-list" role="list">
                 <template for:each={start.short} for:item="s">
                     <li key={s.id}><button class={s.className} data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}><span class="room-name" aria-hidden="true">{s.name}</span><span class="kv-label" aria-hidden="true">Short on coverage</span></button></li>
                 </template>
@@ -151,7 +151,7 @@
                     <!-- D256: who is out in the week shown, in name order, each with the days and times they are out, never why (D25);
                          a name opens their pop-up (SHOW-633). -->
                     <template lwc:if={outOpen}>
-                        <ul lwc:if={week.hasOut} class="out-list" role="list" data-list="out">
+                        <ul lwc:if={week.hasOut} class="out-list kv-plain-list" role="list" data-list="out">
                             <template for:each={week.out} for:item="p">
                                 <li key={p.id} class="out-person">
                                     <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} aria-haspopup="dialog" onclick={openPerson}>{p.name}</button>

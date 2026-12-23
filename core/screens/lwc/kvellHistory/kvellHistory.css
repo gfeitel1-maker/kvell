@@ -37,23 +37,12 @@
     padding: 0 var(--kv-space-4) var(--kv-space-3);
 }
 
-.filter-label {
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
-}
-
 .chips {
     display: flex;
     flex: 1;
     flex-wrap: wrap;
     min-width: 0;
     gap: var(--kv-space-2);
-}
-
-.rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 /*
@@ -64,8 +53,6 @@
     display: grid;
     flex: none;
     width: var(--kv-field-short);
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
 }
 
 .time {

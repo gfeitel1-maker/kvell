@@ -262,7 +262,7 @@ describe('SHOW-162 SHOW-163 the "Not returning" question and button (D161, D163)
         expect(css).toMatch(/\.people > li \{[^}]*break-inside: avoid;/);
         // One list, in name order, never a grid that reorders it.
         const html = fs.readFileSync(path.join(__dirname, '..', 'kvellNewYear.html'), 'utf8');
-        expect((html.match(/<ul class="people">/g) || []).length).toBe(1);
+        expect((html.match(/<ul class="people kv-plain-list">/g) || []).length).toBe(1);
     });
 
     test('SHOW-163 the question writes its dates short: never "Monday, January 4, 2027"', async () => {

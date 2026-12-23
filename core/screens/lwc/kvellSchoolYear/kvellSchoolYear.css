@@ -38,8 +38,6 @@
 
 .month-title {
     margin: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: var(--kv-weight-strong);
 }
 
 .month-grid {
@@ -168,9 +166,6 @@ button.day.kv-selected {
 .year-notes {
     display: grid;
     gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
     font-size: var(--kv-text-sm);
     line-height: var(--kv-leading-tight);
 }
@@ -226,8 +221,6 @@ button.day.kv-selected {
 .special-list {
     display: grid;
     margin: 0 calc(-1 * var(--kv-space-4));
-    padding: 0;
-    list-style: none;
 }
 
 .special-list .kv-row {

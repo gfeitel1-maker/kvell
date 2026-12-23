@@ -118,10 +118,6 @@
     margin-left: auto;
     font-variant-numeric: tabular-nums;
 }
-.card-line {
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
 /* The pictures: the center's open days, a door for each room, a head for each teacher, a line for each week. */
 .card-pic {
     display: block;
@@ -250,9 +246,6 @@
     flex: 0 1 var(--kv-field-short);
 }
 .people {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
     gap: var(--kv-space-2);
@@ -268,9 +261,6 @@
 
 /* ---------- who is where, before Coverage (SETUP-179) ---------- */
 .preview {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--kv-column), 1fr));
     gap: var(--kv-space-2);

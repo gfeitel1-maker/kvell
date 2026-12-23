@@ -17,7 +17,7 @@
             </div>
             <!-- One filter row, its label in view: one choice of the shared filter chips (U5, D73). -->
             <div class="filter-row">
-                <span id="history-area" class="filter-label">Show</span>
+                <span id="history-area" class="kv-small-strong">Show</span>
                 <div class="chips" role="radiogroup" aria-labelledby="history-area" onkeydown={moveChoice}>
                     <template for:each={chips} for:item="c">
                         <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} onclick={chooseArea}>{c.label}</button>
@@ -29,10 +29,10 @@
             <p lwc:if={isLoading} class="kv-empty" role="status">Loading…</p>
             <p lwc:elseif={error} class="kv-empty kv-warning" role="alert">{error}</p>
             <template lwc:elseif={hasRows}>
-                <ol class="rows" aria-labelledby="history-title">
+                <ol class="rows kv-plain-list" aria-labelledby="history-title">
                     <template for:each={rows} for:item="row">
                         <li key={row.id} class="kv-row kv-row_still" data-id={row.id}>
-                            <span class="when"><span class="time">{row.time}</span><span class="who">{row.who}</span></span>
+                            <span class="when kv-small-muted"><span class="time">{row.time}</span><span class="who">{row.who}</span></span>
                             <span class="kv-row-what"><b>{row.head}</b><span lwc:if={row.detail} class="detail">{row.detail}</span><span lwc:if={row.from} class="detail from">{row.from}</span></span>
                             <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                         </li>

@@ -799,7 +799,7 @@ export default class KvellApp extends LightningElement {
 
     /** The saved line under the title row: a refusal in the warning's look (SHOW-134). */
     get frameNoteClass() {
-        return `kv-card kv-surface kv-status leave-status${this.noteRefused ? ' kv-warning' : ''}`;
+        return `kv-card kv-surface kv-status leave-status kv-small-strong${this.noteRefused ? ' kv-warning' : ''}`;
     }
 
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */

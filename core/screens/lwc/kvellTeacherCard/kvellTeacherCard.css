@@ -89,9 +89,6 @@
 .blocks {
     display: grid;
     gap: var(--kv-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 /*
@@ -235,9 +232,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
 
 .chosen-date {

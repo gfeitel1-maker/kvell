@@ -60,7 +60,7 @@
                             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="by-day"
                                 aria-label={view.schedule.same.changeLabel} onclick={showByDay}>Change</button>
                         </div>
-                        <ul class="blocks">
+                        <ul class="blocks kv-plain-list">
                             <template for:each={view.schedule.same.rows} for:item="row">
                                 <li key={row.key} class="block">
                                     <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
@@ -81,7 +81,7 @@
                             <h4 class="kv-part day-name">{section.name}</h4>
                             <p lwc:if={section.dropNote} class={section.dropNoteClass} aria-hidden="true">{section.dropNote}</p>
                             <p lwc:if={section.note} class="kv-label">{section.note}</p>
-                            <ul lwc:if={section.hasItems} class="blocks">
+                            <ul lwc:if={section.hasItems} class="blocks kv-plain-list">
                                 <template for:each={section.items} for:item="row">
                                     <template lwc:if={row.isForm}>
                                         <li key={row.key} class="kv-box block-form" data-form onkeydown={blockFormKey}>
@@ -148,7 +148,7 @@
                                                     <span lwc:if={view.schedule.form.weeksError} id={view.schedule.form.weeksErrorId} class="kv-error">{view.schedule.form.weeksError}</span>
                                                 </fieldset>
                                                 <div lwc:if={view.schedule.form.showDates} class="block-dates" data-dates>
-                                                    <ul lwc:if={view.schedule.form.hasChosenDates} class="chosen-dates" aria-label="Dates chosen">
+                                                    <ul lwc:if={view.schedule.form.hasChosenDates} class="chosen-dates kv-plain-list" aria-label="Dates chosen">
                                                         <template for:each={view.schedule.form.chosenDates} for:item="d">
                                                             <li key={d.key} class="kv-tag chosen-date">{d.label}
                                                                 <button class="kv-button kv-button_text kv-focus kv-button_small" data-action="remove-date" data-date={d.value}

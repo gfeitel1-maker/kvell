@@ -39,9 +39,7 @@
 
 .lead {
     margin: 0;
-    font-size: var(--kv-text-sm);
     line-height: var(--kv-leading);
-    color: var(--kv-muted);
 }
 
 .fields {
