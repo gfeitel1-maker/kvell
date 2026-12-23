@@ -88,7 +88,7 @@ describe('FORM-1 the form asks only what a request needs', () => {
         await flush();
         expect($$(el, 'input[name="kind"]').map((r) => r.value)).toEqual(['sick', 'vacation', 'other']);
         // Its only inputs from a host are how to send, the center's words and today: nothing that holds reasons.
-        const source = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTimeOffForm.js'), 'utf8');
+        const source = require('../../../../../scripts/lib/sourceFiles').readSource(require('path').join(__dirname, '..', 'kvellTimeOffForm.ts'));
         expect([...source.matchAll(/@api\s+(\w+)/g)].map((m) => m[1])).toEqual(['sendRequest', 'words', 'today']);
         expect(source).not.toMatch(/@salesforce\/apex|absenceReasons/);
     });

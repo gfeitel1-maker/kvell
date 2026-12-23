@@ -44,10 +44,11 @@ const screenSources = (root) => lwcFolders(root).flatMap((dir) => sourcesUnder(d
 
 /**
  * The JavaScript source files in any `lwc` folder, outside its `__tests__` (as paths from `root` with `/`): a screen, or a helper beside one, is
- * TypeScript (D294), so each is a mistake: a screen left unconverted, or a stale `.js` kept beside the `.ts` that replaced it.
+ * TypeScript (D294), so each is a mistake: a screen left unconverted, or a stale `.js` kept beside the `.ts` that replaced it. Inside an `lwc` folder
+ * nothing is skipped but `__tests__` (and packages and git): a folder there named `public`, `dist`, `target`, `coverage` or `.screen-check` is searched too.
  */
 const screenJavaScript = (root) => lwcFolders(root)
-    .flatMap((dir) => walk(dir, { keep: (name) => /\.[cm]?js$/.test(name), skip: [...SKIPPED, '__tests__'] }))
+    .flatMap((dir) => walk(dir, { keep: (name) => /\.[cm]?js$/.test(name), skip: ['node_modules', '.git', '__tests__'] }))
     .map((f) => path.relative(root, f).split(path.sep).join('/'));
 
 /** The `.ts` files under any `lwc` folder, as paths from `root` with `/`. */

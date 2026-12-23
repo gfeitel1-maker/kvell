@@ -1,7 +1,7 @@
 /**
  * Kvell's words for the preview and the trial site built from it (SHOW-800), given to the shared screens
  * as `c/kvellPart` (core/preview/rollup.config.mjs, cloudflare/trial/rollup.config.mjs). Same keys as
- * Salesforce's (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js, which says what each is).
+ * Salesforce's (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts, which says what each is).
  */
 export const PART = Object.freeze({
     // D276: the preview and the trial imitate Kvell where it does the most (Salesforce, the Full part): Email and

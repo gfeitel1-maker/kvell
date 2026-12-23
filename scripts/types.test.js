@@ -42,13 +42,15 @@ test('the checker is strict and looks at the shared types too', () => {
     expect(config.include.filter((f) => /\.m?js$/.test(f))).toEqual([]);
 });
 
-test('every `any` in a typed file or the shared types says why, in a comment starting "any:"', () => {
-    const files = [...screenSources(root).filter((f) => f.endsWith('.ts')).map((f) => path.relative(root, f)), ...fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f))];
+test('every `any` in the shared types says why, in a comment starting "any:"', () => {
+    // (A screen's own `any` is held to the same by the test below, which reads it as TypeScript.)
+    const files = fs.readdirSync(path.join(root, 'core', 'types'), { recursive: true }).filter((f) => f.endsWith('.d.ts')).map((f) => path.join('core', 'types', f));
+    expect(files.length).toBeGreaterThan(0);
     const unexplained = [];
     for (const f of files) {
         const lines = read(f).split('\n');
         lines.forEach((line, i) => {
-            const typed = /\{[^}]*\bany\b[^}]*\}/.test(line) || (f.endsWith('.d.ts') && /:\s*any\b|\bany\[\]|<any>/.test(line));
+            const typed = /:\s*any\b|\bany\[\]|<any>/.test(line);
             if (typed && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) unexplained.push(`${f}:${i + 1}`);
         });
     }
@@ -113,7 +115,7 @@ test('the guards for a screen\'s .ts catch a planted `any` and each way of looki
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
     expect(JSON.parse(read('package.json')).scripts.types).toBe('node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.node.json');
-    // The repository's own tsc, by its path: the converter's TypeScript 6 package puts another `tsc` into node_modules/.bin (it failed CI).
+    // The repository's own tsc, by its path, never whichever `tsc` another package puts into node_modules/.bin (one did once, and failed CI).
     expect(JSON.parse(read('package.json')).scripts.types).not.toMatch(/(^|&& )tsc /);
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  checks:\n'), ci.indexOf('\n  rust:\n'));

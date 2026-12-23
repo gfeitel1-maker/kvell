@@ -10,7 +10,7 @@ import { LightningElement, api } from 'lwc';
  * Events: `pick` { value }, `close`.
  * Method: `focusDay()` puts focus on the day shown.
  *
- * The one screen written in TypeScript (T30, the trial of D294): this file is the only source, and each
+ * Written in TypeScript (D294): this file is the only source, and each
  * part gets it with its types erased (core/build/eraseTypes.cjs); Salesforce gets the erased `.js` from
  * a copy made at deploy time (salesforce/skills/deploy-to-org/deploy-copy.mjs).
  */

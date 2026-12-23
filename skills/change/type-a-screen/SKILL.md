@@ -21,4 +21,5 @@ shared between them and the check that compares code.
    or (JavaScript) the same code with comments, layout and brackets dropped, and nothing may be added, missing or different. It prints one line
    a file and exits 0 only when all match. Run it on the latest commit, the base freshly fetched, with a stand-in `sf` first on `PATH`.
    Without `--copy` it compares the files the branch changes in the deploy folders with the base's, and ends "Comments only." when only
-   comments changed. Either is written on the pull request and does not replace the dry run when behaviour changed.
+   comments changed. Either is written on the pull request, and neither replaces the Salesforce dry run, which every pull request that
+   changes what Salesforce deploys needs (`CLAUDE.md`).

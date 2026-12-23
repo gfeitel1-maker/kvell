@@ -105,7 +105,7 @@ function markOf(days: SpecialDay[]) {
  * screen passes on, and leaves for it to settle), and puts its words in this screen's one status line.
  *
  * Special programs (D106) are set up here and placed on days: their views and checks are worked out
- * by plain functions beside it, `programs.js` (the list and a program's editor) and `placing.js`
+ * by plain functions beside it, `programs.ts` (the list and a program's editor) and `placing.ts`
  * (placing one on days, and the covers a change takes with it); this screen holds their editors.
  *
  * The year needs no dates loaded of its own (SETUP-49): special days and programs' days are all
@@ -542,7 +542,7 @@ export default class KvellSchoolYear extends LightningElement {
         return this.source?.programDays ?? [];
     }
 
-    /** SETUP-88: the special programs placed in the school year shown, by date (placing.js). */
+    /** SETUP-88: the special programs placed in the school year shown, by date (placing.ts). */
     get programsByDate() {
         return programsByDate(this.source, this.from, this.to);
     }
@@ -1153,7 +1153,7 @@ export default class KvellSchoolYear extends LightningElement {
         return programsEmpty(this.words);
     }
 
-    /** SETUP-82: the center's special programs, active first, then by name (programs.js). */
+    /** SETUP-82: the center's special programs, active first, then by name (programs.ts). */
     get programRows() {
         // Drawn only with today (hasData).
         return programRows({ data: this.source, from: this.from, to: this.to, today: this.today as DateText, chosenId: this.programId });
@@ -1598,7 +1598,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     // ---------- placing a special program on days (SETUP-86, SETUP-87, SETUP-90, SETUP-91) ----------
 
-    /** SETUP-90: the special programs running on the chosen day, each with where, its hours, what it needs and how it repeats (placing.js). */
+    /** SETUP-90: the special programs running on the chosen day, each with where, its hours, what it needs and how it repeats (placing.ts). */
     get chosenPrograms() {
         if (!this.chosen) return [];
         return chosenProgramRows({

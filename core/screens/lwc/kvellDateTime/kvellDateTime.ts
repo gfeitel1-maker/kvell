@@ -24,7 +24,7 @@ export type DateKind = 'short' | 'shortYear' | 'monthDay' | 'monthYear' | 'weekd
  * The plain date and time helpers every screen, the connector and the file readers use, the same in
  * every part: "HH:MM" to minutes and back, a date's weekday, a date n days on, today in a time zone,
  * whether a start and end are times in order (R11's check of a time's shape), whether a value is a
- * date, and a list of dates as typed (R36's splitter). They are plain TypeScript and stay so: they ask
+ * date, and a list of dates as typed (R36's splitter). They are plain code, not the rules built as WebAssembly, and stay so: they ask
  * nothing of a center's records, every screen calls them many times while it draws (a call into the
  * rules built as WebAssembly would copy its arguments across each time), and the rules keep their own
  * private copies, as any rules in another language must (Rust has its own date arithmetic). Both copies

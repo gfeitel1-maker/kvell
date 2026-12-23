@@ -118,8 +118,8 @@ export type RecordErrors = Readonly<{ teacherId?: string, date?: string, times?:
  * Kvell never suggests who should cover (D23).
  *
  * This class holds the screen's state and decides what happens; what each part shows and checks
- * is worked out by plain functions beside it: `leaveRequests.js` (requests and Add request),
- * `leaveAbsences.js` (absence records and Record absence) and `leaveShared.js` (what both use).
+ * is worked out by plain functions beside it: `leaveRequests.ts` (requests and Add request),
+ * `leaveAbsences.ts` (absence records and Record absence) and `leaveShared.ts` (what both use).
  *
  * Changes save themselves as the admin works (D108, SHOW-134): a request's teacher, days, times and
  * reason, and an absence once recorded, each sent when a field is finished (left, ticked or picked),
@@ -151,7 +151,6 @@ export default class KvellLeave extends LightningElement {
     add: AddBox = { ...EMPTY_ADD };
     pendingText: string | null = null;
     knownIds: Id[] = [];
-    // A leftover type comment (Id) stood here with no field of its own, so it is not written
     recordSearch: string | null = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
     focusNote = false;
@@ -853,7 +852,7 @@ export default class KvellLeave extends LightningElement {
         moveAlong(event);
     }
 
-    // ---------- requests (their views and checks: leaveRequests.js) ----------
+    // ---------- requests (their views and checks: leaveRequests.ts) ----------
 
     /** What the requests' views read: { teachers, words, reasonNames, requests, timeZone, data }. */
     get requestCtx() {
@@ -1408,7 +1407,7 @@ export default class KvellLeave extends LightningElement {
         this.say(ADDING);
     }
 
-    // ---------- absences (their views and checks: leaveAbsences.js) ----------
+    // ---------- absences (their views and checks: leaveAbsences.ts) ----------
 
     get absences() {
         return this._data?.absences ?? [];

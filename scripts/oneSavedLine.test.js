@@ -58,9 +58,8 @@ function templateTexts(source) {
         .filter(Boolean);
 }
 
-/** @param {string} file a path ending .js, .ts or .html */
+/** @param {string} file a path ending .ts or .html (a `.ts` is read as the JavaScript it builds to) */
 function texts(file) {
-    // A path as it was named: `.js` for a file that has since become `.ts` (sourceFiles.js), read as the JavaScript it builds to.
     return file.endsWith('.html') ? templateTexts(fs.readFileSync(file, 'utf8')) : scriptTexts(readSource(file));
 }
 

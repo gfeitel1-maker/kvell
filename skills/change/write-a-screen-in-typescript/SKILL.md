@@ -15,8 +15,9 @@ Each part gets the same code with the types erased by the one build step (`core/
 every line and column): the preview, Windows, Cloudflare and the trial site through `core/build/screens.mjs`, Jest, ESLint, the connector's
 hooks. The checker (`npm run -s types`) reads the `.ts` itself.
 
-1. **Write the file in TypeScript** in its folder, `core/screens/lwc/<name>/<name>.ts`. `tsconfig.json` takes every `.ts` of an `lwc` folder by
-   one pattern, so nothing is added to a list. Types every screen shares are in `core/types/kvell.d.ts`, written from `docs/data.md` and what the
+1. **Write the files** of a screen in its folder, `core/screens/lwc/<name>/`: `<name>.ts`, `<name>.html`, `<name>.css` (when it has styles) and
+   `<name>.js-meta.xml`. `tsconfig.json` takes every `.ts` of an `lwc` folder by one pattern, but a new screen also needs its own
+   `"c/<name>": ["./core/screens/lwc/<name>/<name>"]` line in `tsconfig.json`'s `paths` (no ending); `scripts/types.test.js` fails without it. Types every screen shares are in `core/types/kvell.d.ts`, written from `docs/data.md` and what the
    rules answer, never guessed.
 2. **Only types that erase.** No `enum`, `namespace` or constructor parameter properties (`erasableSyntaxOnly`). A type-only import is
    `import type`.
@@ -34,7 +35,7 @@ hooks. The checker (`npm run -s types`) reads the `.ts` itself.
    and a `.js` beside a `.ts`. After a successful `deploy --async` it names the `report` command to follow the job.
 8. **Show the copy is what was deployed before:** with a stand-in `sf` first on `PATH` (a one-line script that prints a warning and exits 99,
    so a deploy can't start by accident), `node skills/change/type-a-screen/same-code.mjs --copy origin/main` must end "The copy is the same as
-   the deploy folders on the base." A change that does more than move types needs the Salesforce dry run
-   ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), step 2) as well.
+   the deploy folders on the base." That shows the copy is unchanged; it never replaces the Salesforce dry run
+   ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), step 2), which every pull request that changes what Salesforce deploys needs (`CLAUDE.md`).
 9. **Carry it to every part** ([update-every-part](../update-every-part/SKILL.md)), opening the real screens. Report part by part: "changed
    and checked", "not affected", or "not carried yet, written in its sheet". A check not run is never called a pass.

@@ -53,5 +53,10 @@
   "file": "scripts/lib/sourceFiles.js",
   "text": "keep: (name) => /\\.[cm]?js$/.test(name)",
   "why": "finds the JavaScript that must not be in a screen folder: it is the fault being looked for"
+ },
+ {
+  "file": "scripts/typescript.test.js",
+  "text": "keep: (n) => /\\.[cm]?js$/.test(n) })) {",
+  "why": "lists every JavaScript file, to know which names are still real files: the old names are what is being looked for"
  }
 ]

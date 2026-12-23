@@ -2,7 +2,7 @@
  * Kvell's server side without Salesforce (D141): every call Kvell's screens make to Salesforce's Apex
  * (kvellSalesforceApp's imports), answered by the one door in memory (core/door/memoryDoor.js) as
  * KvellController, KvellAccess and KvellFile answer it. It knows nothing of where the records are
- * kept: windows/server.ts keeps them in SQLite after every change. Plain TypeScript, no imports, so
+ * kept: windows/server.ts keeps them in SQLite after every change. Plain TypeScript with only type imports (erased), so
  * another backend can use it as it is.
  *
  * kvellHost(door, { me, deliver, formLink, formLinks, keep }) -> { call(name, params), changes(name) }: every call is answered as `me`,

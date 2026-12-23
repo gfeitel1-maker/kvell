@@ -10,7 +10,7 @@ First read [the rules for every skill](../../../skills/README.md#rules-for-every
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
 alias `kvell`. Always name the org; the CLI's default org may belong to another project.
 
-**A screen written in TypeScript (`kvellMonth`, T30) is never deployed from the repository's own folders.**
+**The screens are written in TypeScript (D294) and are never deployed from the repository's own folders.**
 Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
 `this.template` and `this.dispatchEvent`, 2026-12-14; whether it would take a `.ts` screen that uses neither is not
 known) and the CLI sends files from disk, so **every deploy or dry run from the repository goes through

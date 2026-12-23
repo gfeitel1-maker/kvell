@@ -114,7 +114,7 @@ function onThePage(): boolean {
 const SETUP_WIDTH_SETTLE = 150;
 
 export default class KvellApp extends LightningElement {
-    // target: the navigation fields the screen shown takes (screens.js), e.g. { roomId, ageGroupId } on Rooms.
+    // target: the navigation fields the screen shown takes (screens.ts), e.g. { roomId, ageGroupId } on Rooms.
     state: State = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
     plan: ReturnType<typeof heldDay>['plan'] | undefined;
     dayCovers: (Cover & { roomId: Id | null })[] = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
@@ -1029,7 +1029,7 @@ export default class KvellApp extends LightningElement {
         return this.state.screen;
     }
 
-    /** The navigation fields the screen shown takes (screens.js): its room, teacher, request, … */
+    /** The navigation fields the screen shown takes (screens.ts): its room, teacher, request, … */
     get target() {
         return this.state.target;
     }
@@ -1674,7 +1674,7 @@ export default class KvellApp extends LightningElement {
         this.lineUndo = false;
         this.monthOpen = false;
         this.leavingTo = null;
-        // Each screen is given the navigation fields it takes (screens.js), and only those.
+        // Each screen is given the navigation fields it takes (screens.ts), and only those.
         this.update({ screen, request: null, focusRoom: null, target: targetOf(shown, detail) });
         // D155: the search starts empty on every screen shown, so no list opens narrowed.
         this.forgetSearch();

@@ -3,7 +3,7 @@
  * value under a key, read back the next time. Where the browser's storage can't be used (Salesforce's
  * Locker, a private window) nothing is kept and nothing is read, so the caller falls back to its default.
  * The trial site (D202, CLOUD-581) keeps nothing at all: its build swaps this file for one that never
- * touches storage (cloudflare/trial/kept.js).
+ * touches storage (cloudflare/trial/kept.ts).
  */
 
 /** The value kept under `key`, or null when there is none or it can't be read. */

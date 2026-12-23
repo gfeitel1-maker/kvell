@@ -204,7 +204,6 @@ const isMoment: (v: unknown) => boolean = (v) => {
  * A text's length as Salesforce counts it: an emoji as two (an 80-character name holds 40 emoji,
  * confirmed on the org).
  */
-// A type comment stood here for lengthOf, which is imported with its own type
 const joined: (list: unknown[]) => number = (list) => lengthOf(list.join(',')); // as saved: one character between each
 function fitsLimit(v: unknown, { kind, max = Infinity, digits = 0, of = [] }: FieldLimit): boolean {
     if (kind === 'text') return typeof v === 'string' && lengthOf(v) <= max;
