@@ -54,15 +54,15 @@ the access record as "one super admin". It never throws, whatever it is given: a
 | `{ "do": "decideSuper", "askedBy", "forPerson" }` | The same, with `askSuper` in place of `ask` |
 | `{ "do": "runAccess" }` | They are a super admin |
 | `{ "do": "erase" }` | They are a super admin |
-| `{ "do": "remove", "user" }` | They are a super admin, `user` is a user who counts, and that user is not the last super admin. It removes the person: every sign-in of theirs |
-| `{ "do": "stepDown" }` | They are a super admin and not the last one. Only for themselves, every sign-in of theirs |
+| `{ "do": "remove", "user" }` | They are a super admin, `user` is a user who counts, and some super admin has another `Person` than `user` has. It removes the person: every sign-in of theirs |
+| `{ "do": "stepDown" }` | They are a super admin, and some super admin has another `Person` than they have. Only for themselves, every sign-in of theirs |
 
 Any other action is a no. A field not named here changes nothing.
 
 - **The only super admin** is counted by person: no other entry in `users` might be someone else who is a super admin.
   For this count alone, an entry is gone only when its `Removed` is exactly true; its `Super` stands unless it is false, null or
   missing; and a `Person` that can't be read is someone else. So doubt never lets anyone decide alone.
-- **The last super admin** is counted by person too: a super admin, when no super admin has another `Person`.
+- So the last super admin, counted by person too, can't be removed or step down, whichever of their sign-ins is named.
 - Being a super admin opens no part, and neither does a person's job: jobs aren't in these records at all.
 
 ## What whoever asks it must do
