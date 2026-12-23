@@ -75,6 +75,10 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
+- The code that connects the parts (`core/door`, `cloudflare`, `windows`, `salesforce/connect`) is TypeScript with
+  only erasable syntax (`skills/change/type-connecting-code`); the screens stay JavaScript with types as comments.
+  One build step, `core/build/eraseTypes.cjs`, only erases the types, for Rollup, Jest, Node run directly and the
+  linter. `scripts/types.test.js` lists the few `.js` files allowed there and fails on a new one.
 - Rust (`core/engine`): run `cargo` from that folder, so its pinned Rust and two-job limit apply.
 - How to deploy to the `kvell` org: `salesforce/skills/deploy-to-org/SKILL.md`.
 - Kvell is one repository in four parts (D145): `core/` (the same everywhere: screens, rules, the

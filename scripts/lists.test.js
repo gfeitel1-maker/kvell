@@ -121,7 +121,7 @@ describe('the areas of the history', () => {
     test('both doors, the history\'s loader, the history screen and the change words name the same areas', () => {
         expect(sorted(quoted(body(apex('KvellDoor'), /AREAS = new Set<String>\{([^}]+)\}/, 'KvellDoor.cls')))).toEqual(sorted(AREAS));
         expect(sorted(quoted(body(apex('KvellController'), /HISTORY_AREAS = new Set<String>\{([^}]+)\}/, 'KvellController.cls')))).toEqual(sorted(AREAS));
-        expect(sorted(quoted(body(read('core/door/host.js'), /const AREAS = \[([^\]]+)\]/, 'host.js')))).toEqual(sorted(AREAS));
+        expect(sorted(quoted(body(read('core/door/host.ts'), /const AREAS = \[([^\]]+)\]/, 'host.ts')))).toEqual(sorted(AREAS));
         // The history's chips, in the field's order.
         const chips = [...body(read('core/screens/lwc/kvellHistory/kvellHistory.js'), /const AREAS = \[([\s\S]+?)\n\];/, 'kvellHistory.js').matchAll(/\['(\w+)',/g)].map((m) => m[1]);
         expect(chips).toEqual(AREAS);

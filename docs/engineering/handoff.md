@@ -54,22 +54,22 @@ Rules for every part (`MENU.md`): what is the same everywhere lives in `core/` o
 into a part; the coverage rules carry no part's code; the screens call Salesforce by its own names
 (`@salesforce/apex/...`) and read its records in four known places (`kvellSalesforceApp`,
 `kvellTimeOffPage`, `kvellRecords`, `kvellFile`); the other parts answer those same names themselves
-(`core/build/screens.mjs`, `core/door/host.js`), so the screens stay one copy.
+(`core/build/screens.mjs`, `core/door/host.ts`), so the screens stay one copy.
 
 ```
 Screens (core/screens/lwc, one copy for every part)
  |-- rules:   kvellRules (doorway) -> kvellEngine -> kvellRules.resource (core/engine/rules + wasm)
  '-- records: the Apex names (@salesforce/apex/KvellController...), answered by
        Salesforce:  KvellController (Apex) loads, KvellDoor (Apex) saves, into Salesforce objects
-       Windows:     core/door/host.js -> memoryDoor.js (JavaScript) -> SQLite file (kept.js)
-       Cloudflare:  core/door/host.js -> rustDoor.js over kvellDoor.wasm (core/engine/door)
-                    -> Durable Object SQLite (kept.js)
+       Windows:     core/door/host.ts -> memoryDoor.js (JavaScript) -> SQLite file (kept.ts)
+       Cloudflare:  core/door/host.ts -> rustDoor.ts over kvellDoor.wasm (core/engine/door)
+                    -> Durable Object SQLite (kept.ts)
 ```
 
 How a day gets on screen (`docs/data.md`, "From records to the rules"):
 
 1. `KvellController.loadCenter(fromDate, toDate, locationId, firstDay)` (Apex) queries one location's
-   records as the signed-in admin (user mode). Outside Salesforce, `core/door/host.js` answers the same
+   records as the signed-in admin (user mode). Outside Salesforce, `core/door/host.ts` answers the same
    call from the door it holds.
 2. `kvellRecords.toCenterData(records)` turns Salesforce-shaped records into the rules' input. It is the
    only code that knows object and field names; its writing half (`toRecordFields`) and `toDoorSteps`
@@ -80,7 +80,7 @@ Saving goes back through one module, `kvellSave` (plain JavaScript): the change 
 words (`kvellChangeWords`), turned into door steps, sent to the door, the records read again, and the
 messages the change calls for drafted. The adapter is Aura in Salesforce, REST in the connector
 (`salesforce/connect/session.js`), and the in-memory door in the preview and tests; on one computer
-and on Cloudflare the same calls reach that part's door through `core/door/host.js` (`docs/data.md`).
+and on Cloudflare the same calls reach that part's door through `core/door/host.ts` (`docs/data.md`).
 
 The module table in `README.md` ("How the code fits together") lists every main screen module and what it
 does; read it before touching a screen.
@@ -195,8 +195,8 @@ invariants, and measure before and after any speed change.
 | | Salesforce | One computer (Windows) | Cloudflare |
 |---|---|---|---|
 | Level (`MENU.md`) | Full | Part | Part |
-| Record keeping (the door) | `KvellDoor` (Apex) into Salesforce objects | The JavaScript keeper `core/door/memoryDoor.js` (run by `windows/server.mjs`), written to the SQLite file `kvell.db` (`windows/store.mjs`, `core/door/kept.js`) before each change is answered | The Rust keeper `core/engine/door` as `core/door/kvellDoor.wasm` via `core/door/rustDoor.js` (run by `cloudflare/place.js`), in one Durable Object's SQLite (`core/door/kept.js`). Cloudflare is the only part that runs the Rust keeper |
-| Loading | `KvellController.loadCenter` | `core/door/host.js` | `core/door/host.js` |
+| Record keeping (the door) | `KvellDoor` (Apex) into Salesforce objects | The JavaScript keeper `core/door/memoryDoor.js` (run by `windows/server.mjs`), written to the SQLite file `kvell.db` (`windows/store.mjs`, `core/door/kept.ts`) before each change is answered | The Rust keeper `core/engine/door` as `core/door/kvellDoor.wasm` via `core/door/rustDoor.ts` (run by `cloudflare/place.ts`), in one Durable Object's SQLite (`core/door/kept.ts`). Cloudflare is the only part that runs the Rust keeper |
+| Loading | `KvellController.loadCenter` | `core/door/host.ts` | `core/door/host.ts` |
 | Sign-in | Salesforce's; Kvell Admin and Kvell Overseer permission sets | None: whoever uses the computer is the one admin; only that computer can reach it (DESK-1) | Cloudflare Access; overseers from the `KVELL_OVERSEERS` setting (CLOUD-1, CLOUD-4) |
 | Several admins / private locations | Built | Not built | Built |
 | Email to teachers | Salesforce email, within the org's daily limit | Not built (message marked failed, copy and send, DESK-5) | Not built (CLOUD-5) |
@@ -212,7 +212,7 @@ before touching the part.
 step at a time (R15), and never written over a change another admin made unseen (the `seen` check, D93).
 The door answers `{ ok: true, entryId, ids, said?, touched? }` or
 `{ ok: false, kind: 'refused' | 'changed' | 'problem', message, code? }` (`problem` with its support code everywhere: on Salesforce from the door, on one computer and on Cloudflare from
-`core/door/host.js`, HIST-10, D233).
+`core/door/host.ts`, HIST-10, D233).
 
 **The door's contract** is written down in one place: `docs/engineering/door-contract.md` (who keeps
 records where, the change and answer shapes, every step kind, what the shared table can't express
@@ -520,7 +520,7 @@ everyone's usual hours more than 10 times one usual day (T6).
 5. `docs/rules.md` (rules, decisions while building, problem kinds).
 6. `core/engine/rules/cases/README.md` and `core/engine/rules/src/lib.rs`, then
    `docs/engineering/tickets.md` and `docs/engineering/rust-audit.md` before engine work.
-7. `docs/engineering/door-contract.md`, then `core/door/memoryDoor.js` header, `core/door/host.js`,
+7. `docs/engineering/door-contract.md`, then `core/door/memoryDoor.js` header, `core/door/host.ts`,
    `core/door/fields.json`.
 8. `.github/workflows/ci.yml` and `skills/change/update-every-part/SKILL.md` before your first pull request.
 9. The sheet of the part you are touching (`<part>/skills/README.md`).

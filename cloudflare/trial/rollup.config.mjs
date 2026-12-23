@@ -1,13 +1,13 @@
 // Builds the trial site (D202): the preview with its example centers (core/preview/app.js), with
 // core/preview/trial.js swapped for on.js wherever it is imported, so every tool for builders is left out
-// of the build, and c/kvellKept for kept.js, so nothing is kept in the visitor's browser (CLOUD-581). Run from the kvell folder, as every build is (`npm run trial:build`).
+// of the build, and c/kvellKept for kept.ts, so nothing is kept in the visitor's browser (CLOUD-581). Run from the kvell folder, as every build is (`npm run trial:build`).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screens } from '../../core/build/screens.mjs';
 
 const TRIAL = fileURLToPath(new URL('../../core/preview/trial.js', import.meta.url));
-const ON = fileURLToPath(new URL('on.js', import.meta.url));
-const KEPT = fileURLToPath(new URL('kept.js', import.meta.url));
+const ON = fileURLToPath(new URL('on.ts', import.meta.url));
+const KEPT = fileURLToPath(new URL('kept.ts', import.meta.url));
 const swap = {
     name: 'kvell-trial',
     resolveId(id, importer) {

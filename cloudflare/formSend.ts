@@ -4,7 +4,7 @@
  * and no cookie: its answer is { outcome, errors, message }, as Salesforce's. Anything else throws, and
  * the form says it didn't send (FORM-12).
  */
-export async function call(name, params) {
+export async function call(name: string, params?: unknown): Promise<unknown> {
     if (name !== 'KvellTimeOffForm.send') throw new Error('Not here.');
     const response = await fetch(`${window.location.pathname.replace(/\/+$/, '')}/send`, {
         method: 'POST',

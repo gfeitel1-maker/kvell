@@ -397,7 +397,7 @@ test('DESK-8 an erasure the file could not finish clearing is said so, and clear
 // DESK-8: a stop between the erasure's save and its clean-up (the computer loses power, the program is closed) is cleaned at the next open.
 test('DESK-8 a sudden stop between an erasure being saved and the file being cleaned is cleaned at the next open', async () => {
     const { DatabaseSync } = await import('node:sqlite');
-    const { keptIn } = await import('../core/door/kept.js');
+    const { keptIn } = await import('../core/door/kept.ts');
     const where = folder();
     const file = path.join(where, 'stop.db');
     let db = new DatabaseSync(file);

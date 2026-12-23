@@ -21,14 +21,14 @@
  *   node core/door/compare/eraseFuzz.mjs [--seeds 1,2,3] [--runs 100] [--seed S --run R --show] [--no-rust] [--door file.js]
  *
  * memoryDoor always (or the memoryDoor in --door, such as an older copy kept outside the repository); the keeper in Rust
- * as built (core/door/kvellDoor.wasm, through core/door/rustDoor.js) too, unless KVELL_FUZZ_RUST=0 (or --no-rust).
+ * as built (core/door/kvellDoor.wasm, through core/door/rustDoor.ts) too, unless KVELL_FUZZ_RUST=0 (or --no-rust).
  * Nothing here comes from a keeper but the door itself. Every name is invented.
  */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { memoryDoor } from '../memoryDoor.js';
-import { rustDoor } from '../rustDoor.js';
+import { rustDoor } from '../rustDoor.ts';
 import { randomFrom } from '../../engine/compare/centers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

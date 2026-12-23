@@ -8,25 +8,41 @@
  *
  * whoIs(request, env, { fetch, now }) -> { email } or null
  */
+import type { Env } from 'kvell/cloudflare';
+
+/** One of the team's keys (a JSON Web Key), named by `kid`. */
+type Key = JsonWebKey & { kid?: string };
+
+/** The claims of a signed note, each read where it is checked below. */
+interface Claims {
+    alg?: unknown;
+    kid?: unknown;
+    iss?: unknown;
+    aud?: unknown;
+    exp?: unknown;
+    nbf?: unknown;
+    email?: unknown;
+}
+
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
-let certs = { from: null, at: 0, keys: [], next: 0 }; // the team's keys, kept an hour
+let certs: { from: string | null; at: number; keys: Key[]; next: number } = { from: null, at: 0, keys: [], next: 0 }; // the team's keys, kept an hour
 
-const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
-const json = (text) => JSON.parse(new TextDecoder().decode(fromBase64url(text)));
+const fromBase64url = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
+const json = (text: string): Claims => JSON.parse(new TextDecoder().decode(fromBase64url(text))); // anything: each claim is checked where it is read
 
-async function keysOf(team, fetchFn, now, fresh) {
+async function keysOf(team: string, fetchFn: typeof fetch, now: number, fresh: boolean): Promise<Key[]> {
     const stale = fresh || certs.from !== team || now - certs.at > 3600000;
     // Asked at most every 5 minutes, so notes naming made-up keys, or Access being down, can't send
     // Kvell to Access on every request.
     if (stale && now >= certs.next) {
         certs.next = now + 300000;
         const answer = await fetchFn(`${team}/cdn-cgi/access/certs`);
-        if (answer.ok) certs = { from: team, at: now, keys: (await answer.json()).keys ?? [], next: now + 300000 };
+        if (answer.ok) certs = { from: team, at: now, keys: ((await answer.json()) as { keys?: Key[] }).keys ?? [], next: now + 300000 };
     }
     return certs.from === team ? certs.keys : [];
 }
 
-export async function whoIs(request, env, { fetch: fetchFn = fetch, now = Date.now() } = {}) {
+export async function whoIs(request: Request, env: Env, { fetch: fetchFn = fetch, now = Date.now() }: { fetch?: typeof fetch; now?: number } = {}): Promise<{ email: string } | null> {
     const local = env.KVELL_LOCAL_PERSON;
     if (local && LOCAL.has(new URL(request.url).hostname)) return { email: String(local).toLowerCase() };
 
@@ -47,8 +63,9 @@ export async function whoIs(request, env, { fetch: fetchFn = fetch, now = Date.n
         const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
         if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromBase64url(parts[2]), signed))) return null;
         const seconds = now / 1000;
+        // exp and nbf are numbers in a note Access signed; one that isn't compares false, so the note is refused.
         const auds = Array.isArray(body.aud) ? body.aud : [body.aud];
-        if (body.iss !== team || !auds.includes(aud) || !(body.exp > seconds) || (body.nbf && body.nbf > seconds + 60)) return null;
+        if (body.iss !== team || !auds.includes(aud) || !((body.exp as number) > seconds) || (body.nbf && (body.nbf as number) > seconds + 60)) return null;
         if (typeof body.email !== 'string' || !body.email.includes('@')) return null;
         return { email: body.email.toLowerCase() };
     } catch {

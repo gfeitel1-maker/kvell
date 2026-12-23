@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { kvellHost, problemIn } from '../core/door/host.js';
+import { kvellHost, problemIn } from '../core/door/host.ts';
 import { openStore } from './store.mjs';
 
 const PORT = 47110; // one port, so the browser keeps what it remembers (the location last shown) between days

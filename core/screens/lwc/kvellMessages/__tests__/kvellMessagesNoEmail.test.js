@@ -1,8 +1,8 @@
 // MSG-800 to MSG-802 (D276, D277): the one shared piece for the ways to send, on a part that can't send email
-// (Kvell on Cloudflare's own words, cloudflare/part.js).
+// (Kvell on Cloudflare's own words, cloudflare/part.ts).
 import { BUILT_CHANNELS, canSendBy, channelFor, emailProblem, notAvailableLine, shownChannel, wayLabel, wayNote } from 'c/kvellMessages';
 
-jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.js'));
+jest.mock('c/kvellPart', () => require('../../../../../cloudflare/part.ts'));
 
 test('MSG-800 the ways available are the part\'s own; every other is said in one set of words', () => {
     expect(BUILT_CHANNELS).toEqual(['copy']);

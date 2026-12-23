@@ -4,14 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { front, personOf, ALWAYS, APEX } from './front.js';
-import { Place, deliverCloud, NO_EMAIL, overseersOf, locationOfKey, newFormKey, keyShaped, SHARED_KEY, PAST_ACCESS } from './place.js';
-import { NOT_REPLACED } from '../core/door/host.js';
-import { PIECE, keptIn } from '../core/door/kept.js';
+import { front, personOf, ALWAYS, APEX } from './front.ts';
+import { Place, deliverCloud, NO_EMAIL, overseersOf, locationOfKey, newFormKey, keyShaped, SHARED_KEY, PAST_ACCESS } from './place.ts';
+import { NOT_REPLACED } from '../core/door/host.ts';
+import { PIECE, keptIn } from '../core/door/kept.ts';
 import fs from 'node:fs';
-import { whoIs, forgetKeys } from './signin.js';
+import { whoIs, forgetKeys } from './signin.ts';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { kvellHost } from '../core/door/host.js';
+import { kvellHost } from '../core/door/host.ts';
 
 // The record keeper in Rust, as Cloudflare hands it to the place (CLOUD-7).
 const KEEPER = new WebAssembly.Module(fs.readFileSync(new URL('../core/door/kvellDoor.wasm', import.meta.url)));
@@ -376,7 +376,7 @@ function saidWithCode({ value: failed, lines }) {
     const code = /^Something went wrong, and nothing was saved\. Please try again\. For support: ([34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3})\.$/.exec(message)?.[1];
     assert.ok(code, message);
     assert.equal(lines.length, 1, lines.join('\n'));
-    assert.match(lines[0], new RegExp(`^Kvell support ${code}: KvellController\\.applyChange, [A-Za-z]+( at [A-Za-z0-9_.-]+\\.m?js:\\d+:\\d+)?\\.$`));
+    assert.match(lines[0], new RegExp(`^Kvell support ${code}: KvellController\\.applyChange, [A-Za-z]+( at [A-Za-z0-9_.-]+\\.m?[jt]s:\\d+:\\d+)?\\.$`));
     assert.doesNotMatch(lines[0], /Ana|Dana|dana|@/);
 }
 
@@ -511,7 +511,7 @@ test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, o
     const skill = fs.readFileSync(new URL('../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md', here), 'utf8');
     // Every setting Kvell reads on Cloudflare is set by the skill, kept in Cloudflare, never in a file.
     const read = new Set();
-    for (const file of fs.readdirSync(here).filter((f) => f.endsWith('.js'))) {
+    for (const file of fs.readdirSync(here).filter((f) => f.endsWith('.ts'))) {
         for (const m of fs.readFileSync(new URL(file, here), 'utf8').matchAll(/env\.([A-Z_]+)/g)) read.add(m[1]);
     }
     read.delete('KVELL_LOCAL_PERSON'); // only on the builder's own computer (CLOUD-1)
@@ -651,7 +651,7 @@ test('CLOUD-551 FORM-25 the form is reached only by a location\'s own link; any 
         assert.equal(await locationOfKey(given, keys), null, String(given));
     }
     for (const stored of ['', 'short', 'x'.repeat(31), 'has spaces in it and is long enough too']) assert.equal(await locationOfKey(stored, { a: stored }), null, stored);
-    assert.match(fs.readFileSync(new URL('place.js', import.meta.url), 'utf8'), /differ \|= mine\[i\] \^ theirs\[i\]/);
+    assert.match(fs.readFileSync(new URL('place.ts', import.meta.url), 'utf8'), /differ \|= mine\[i\] \^ theirs\[i\]/);
     // A key two locations share opens neither, and the log says so with neither the key nor a location.
     const said = [];
     assert.equal(await locationOfKey(NO_ONES_KEY, { a: NO_ONES_KEY, b: NO_ONES_KEY }, (m) => said.push(m)), null);
@@ -665,10 +665,10 @@ test('CLOUD-551 FORM-25 the form is reached only by a location\'s own link; any 
     assert.equal((await outcome(k, asked(), FORM).catch(() => 'not answered')), 'not answered');
     assert.equal((await outcome(k, asked(), next)).outcome, 'sent');
     // The call goes back to the address the page came from, so the key is never written into the script.
-    const send = fs.readFileSync(new URL('formSend.js', import.meta.url), 'utf8');
+    const send = fs.readFileSync(new URL('formSend.ts', import.meta.url), 'utf8');
     assert.match(send, /fetch\(`\$\{window\.location\.pathname\.replace\(\/\\\/\+\$\/, ''\)\}\/send`/);
     // No form setting is read any more (D269): the keys are Kvell's own.
-    for (const file of ['front.js', 'place.js', 'worker.js', 'wrangler.jsonc']) assert.doesNotMatch(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), /KVELL_FORM_KEY/, file);
+    for (const file of ['front.ts', 'place.ts', 'worker.ts', 'wrangler.jsonc']) assert.doesNotMatch(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), /KVELL_FORM_KEY/, file);
 });
 
 test('CLOUD-551 CLOUD-552 a removed location\'s link opens nothing, and its key goes with it', async () => {
@@ -764,7 +764,7 @@ test('CLOUD-552 FORM-26 FORM-27 Kvell makes and keeps each location\'s key itsel
         assert.match(key, /^[A-Za-z0-9_-]{43}$/);
         assert.ok(keyShaped(key));
         assert.notEqual(newFormKey(), newFormKey());
-        assert.match(fs.readFileSync(new URL('place.js', import.meta.url), 'utf8'), /crypto\.getRandomValues\(new Uint8Array\(32\)\)/);
+        assert.match(fs.readFileSync(new URL('place.ts', import.meta.url), 'utf8'), /crypto\.getRandomValues\(new Uint8Array\(32\)\)/);
         // Read again, by any admin who can open the location, it is the same link; kept, it survives a restart.
         assert.equal((await k.call(SAM, 'KvellFormLink.readLink', { locationId: here })).body.value.link, made.link);
         k.restart();

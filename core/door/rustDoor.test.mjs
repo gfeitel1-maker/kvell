@@ -1,5 +1,5 @@
 /**
- * The record keeper in Rust, as built (core/door/kvellDoor.wasm), answers through core/door/rustDoor.js as
+ * The record keeper in Rust, as built (core/door/kvellDoor.wasm), answers through core/door/rustDoor.ts as
  * the door in memory does: every door case (core/door/cases/staticresources/KvellDoorCases.json) played as
  * scripts/memoryDoor.test.js plays it, save those core/engine/door/tests/cases.rs still lists as pending,
  * which may fail only by the keeper saying it can't do that yet. Run with
@@ -9,9 +9,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { rustDoor } from './rustDoor.js';
+import { rustDoor } from './rustDoor.ts';
 import { memoryDoor } from './memoryDoor.js';
-import { kvellHost } from './host.js';
+import { kvellHost } from './host.ts';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const wasm = new WebAssembly.Module(fs.readFileSync(here('./kvellDoor.wasm')));
@@ -199,7 +199,7 @@ test('HIST-27 the entries an erasure rewrote are said whole, as memoryDoor says 
 test('CLOUD-3 an admin added to `users` and `overseers` while the door is open is known from the next call, as memoryDoor knows them', () => {
     const records = twoLocations();
     for (const c of records.centers) if (c.Id === 'c2') Object.assign(c, { Only_People_Chosen__c: true, OwnerId: 'u1' });
-    // As cloudflare/place.js opens its door, then adds to the same objects as admins sign in (`know`).
+    // As cloudflare/place.ts opens its door, then adds to the same objects as admins sign in (`know`).
     const open = (make, extra) => {
         const users = { u1: 'Dana' };
         const overseers = ['u1'];
@@ -240,7 +240,7 @@ test('the history read through rustDoor stays what the keeper holds, as memoryDo
     assert.deepEqual(clone(again.history), clone(mem.history));
 });
 
-/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it. */
+/** Cloudflare's way to send (cloudflare/place.ts, CLOUD-5), as scripts/doorSaved.test.js gives it. */
 const DELIVER = { cloud: (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." }) };
 /** One call as scripts/doorSaved.test.js made it. */
 const SAVED_CALL = {
@@ -530,7 +530,7 @@ test('CLOUD-7 a removal put back in its place, when a later step of its change i
     assert.deepEqual(door.chosen, ['c1 u2', 'c1 u3', 'c1 u4']);
 });
 
-test('CLOUD-7 what host.js shows of the history is found by the keeper, never read whole, and is what memoryDoor shows', async () => {
+test('CLOUD-7 what host.ts shows of the history is found by the keeper, never read whole, and is what memoryDoor shows', async () => {
     let now = Date.UTC(2026, 11, 7, 14);
     const clock = () => now;
     const doors = [memoryDoor(twoLocations(), { me: 'u1', users: table.users, clock }), rustDoor(twoLocations(), { wasm, me: 'u1', users: table.users, clock })];
@@ -548,7 +548,7 @@ test('CLOUD-7 what host.js shows of the history is found by the keeper, never re
         }
     }
     const rust = doors[1];
-    Object.defineProperty(rust, 'history', { get: () => assert.fail('host.js read the history whole') });
+    Object.defineProperty(rust, 'history', { get: () => assert.fail('host.ts read the history whole') });
     const hosts = doors.map((d) => kvellHost(d, { me: 'u1' }));
     const asks = [
         ['KvellController.changesSince', { since: '2026-12-07T14:00:00.000Z', locationId: 'c1' }],

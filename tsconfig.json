@@ -7,6 +7,9 @@
         "checkJs": false,
         "strict": true,
         "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "erasableSyntaxOnly": true,
+        "verbatimModuleSyntax": true,
         "skipLibCheck": false,
         "types": [],
         "paths": {
@@ -285,12 +288,17 @@
             ],
             "kvell/types": [
                 "./core/types/kvell.d.ts"
+            ],
+            "kvell/door": [
+                "./core/types/door.d.ts"
             ]
         },
         "noPropertyAccessFromIndexSignature": true
     },
     "include": [
         "core/types/*.d.ts",
+        "core/door/*.ts",
+        "cloudflare/**/*.ts",
         "core/screens/lwc/kvellRules/kvellRules.js",
         "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js",
         "core/screens/lwc/kvellErasePerson/kvellErasePerson.js",
