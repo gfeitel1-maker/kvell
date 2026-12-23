@@ -73,3 +73,57 @@ describe('DATA-47 the field cases each have their Apex test method, and pin only
         expect(unknown).toEqual(['Shoe_Size__c', 'Center__c']); // a made-up field, and a location on a record with none
     });
 });
+
+describe('a case never asks Salesforce for a record it would refuse for a missing required field', () => {
+    const objects = path.join(repo, 'salesforce/force-app/main/default/objects');
+    /** The fields an object requires of every record made (required, no default), by name. */
+    const requiredOf = (o) => {
+        const dir = path.join(objects, o, 'fields');
+        if (!fs.existsSync(dir)) return [];
+        return fs.readdirSync(dir).filter((f) => {
+            const xml = fs.readFileSync(path.join(dir, f), 'utf8');
+            return /<required>true<\/required>/.test(xml) && !/<defaultValue>/.test(xml) && !/<type>Checkbox<\/type>/.test(xml);
+        }).map((f) => f.replace('.field-meta.xml', ''));
+    };
+    /** Every record a case's steps make: [object, fields, where]. */
+    const made = (c, i) => {
+        const out = [];
+        const steps = (change, where) => {
+            for (const s of change?.steps ?? []) {
+                if (s.op === 'create') out.push([s.o, s.fields ?? {}, `${where} create ${s.ref ?? ''}`]);
+                if (s.op === 'fill') for (const r of s.records ?? []) out.push([s.o, r.fields ?? {}, `${where} fill ${r.ref ?? ''}`]);
+            }
+        };
+        (c.earlier ?? []).forEach((e, j) => steps(e.change, `earlier ${j}`));
+        if (c.answer?.ok !== false) steps(c.change, 'change'); // a refused change makes nothing
+        return out.map(([o, f, w]) => [`case ${i + 1} (${c.name.slice(0, 50)}) ${w} ${o}`, o, f]);
+    };
+    test('every record a case or field case creates carries each field its object requires', () => {
+        const missing = [];
+        [...cases, ...fieldCases].forEach((c, i) => {
+            if (!c.name) return;
+            for (const [where, o, fields] of made(c, i)) {
+                // Salesforce's own names are filled for an auto-numbered name field; a Name is only required when it is text.
+                for (const f of requiredOf(o)) if (fields[f] === undefined || fields[f] === null || fields[f] === '') missing.push(`${where} lacks ${f}`);
+            }
+        });
+        expect(missing).toEqual([]);
+    });
+
+    test('ACCESS-9 every record a case removes is of a kind Kvell Admin may delete, or its earlier change runs as a remover (asRemover)', () => {
+        const admin = fs.readFileSync(path.join(repo, 'salesforce/force-app/main/default/permissionsets/Kvell_Admin.permissionset-meta.xml'), 'utf8');
+        const deletable = new Set([...admin.matchAll(/<objectPermissions>([\s\S]*?)<\/objectPermissions>/g)]
+            .filter(([, p]) => /<allowDelete>true<\/allowDelete>/.test(p))
+            .map(([, p]) => /<object>([^<]+)<\/object>/.exec(p)[1]));
+        expect(deletable.size).toBeGreaterThan(0);
+        const refused = [];
+        cases.forEach((c, i) => {
+            const removes = (change, where, remover) => {
+                for (const s of change?.steps ?? []) if (s.op === 'delete' && !remover && !deletable.has(s.o)) refused.push(`case ${i + 1} ${where} deletes ${s.o}`);
+            };
+            (c.earlier ?? []).forEach((e, j) => removes(e.change, `earlier ${j}`, e.asRemover === true));
+            if (c.answer?.ok !== false) removes(c.change, 'change', false);
+        });
+        expect(refused).toEqual([]);
+    });
+});

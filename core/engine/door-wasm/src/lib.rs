@@ -354,6 +354,13 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             Ok(Value::Null)
         }
         "history.find" => Ok(door.history_find(args)),
+        // HIST-27: the entries an erasure rewrote, whole, for the place to write over where it keeps them,
+        // and that it has.
+        "history.rewritten" => Ok(door.rewritten_entries()),
+        "history.keptRewritten" => {
+            door.kept_rewritten();
+            Ok(Value::Undefined)
+        }
         "state" => Ok(door.state()),
         "now" => door.now().map(Value::from),
         "wait" => {

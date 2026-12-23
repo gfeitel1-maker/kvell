@@ -130,8 +130,8 @@ describe('Salesforce files', () => {
             expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
         }
         for (const p of permissionSet.getElementsByTagName('fieldPermissions')) {
-            // ACCESS-43: who may open a location is read, never changed.
-            const changed = String(!['Kvell_Center__c.Only_People_Chosen__c', 'Kvell_Id_Series__c.Last__c'].includes(text(p, 'field')));
+            // ACCESS-43: who may open a location is read, never changed; nor whether a person was erased (ACCESS-53).
+            const changed = String(!['Kvell_Center__c.Only_People_Chosen__c', 'Kvell_Id_Series__c.Last__c', 'Kvell_Teacher__c.Erased__c'].includes(text(p, 'field')));
             expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', changed]);
         }
         for (const o of objects) {
@@ -544,6 +544,46 @@ describe('Salesforce files', () => {
             const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g));
             expect([api, grants]).toEqual([api, ['true', 'true', 'false', 'false', 'false', 'false']]);
         }
+    });
+
+    test('ACCESS-53 erasing widens no permission set: no set edits or deletes the history or the support log, Erased__c is read-only, and only KvellErase writes it', () => {
+        const dir = path.join(root, 'permissionsets');
+        for (const file of fs.readdirSync(dir)) {
+            const doc = parse(path.join(dir, file));
+            for (const p of doc.getElementsByTagName('objectPermissions')) {
+                if (!READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue;
+                expect([file, text(p, 'object'), ['allowEdit', 'allowDelete', 'modifyAllRecords'].map((g) => text(p, g))]).toEqual([file, text(p, 'object'), ['false', 'false', 'false']]);
+            }
+            for (const p of doc.getElementsByTagName('fieldPermissions')) {
+                if (text(p, 'field') === 'Kvell_Teacher__c.Erased__c') expect([file, text(p, 'editable')]).toEqual([file, 'false']);
+            }
+        }
+        const admin = [...permissionSet.getElementsByTagName('fieldPermissions')].find((p) => text(p, 'field') === 'Kvell_Teacher__c.Erased__c');
+        expect([text(admin, 'readable'), text(admin, 'editable')]).toEqual(['true', 'false']);
+        // Comments, text and inline queries left out: what is left sets Erased__c only by assigning it or putting it.
+        const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/\[\s*SELECT\b[^\]]*\]/gi, ' ');
+        const classes = path.join(root, 'classes');
+        const writers = fs.readdirSync(classes).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls') && f !== 'KvellTestLocations.cls')
+            .filter((f) => /Erased__c\s*=(?!=)|put\(\s*'Erased__c'/i.test(code(fs.readFileSync(path.join(classes, f), 'utf8'))));
+        expect(writers).toEqual(['KvellErase.cls']);
+        // Its only writes are in system mode, inside its one class without sharing, after the overseer is checked.
+        const erase = fs.readFileSync(path.join(classes, 'KvellErase.cls'), 'utf8');
+        expect(erase).toMatch(/public with sharing class KvellErase/);
+        expect(erase.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Eraser']);
+        const [outside, inside] = erase.split('without sharing class Eraser');
+        expect(outside).not.toMatch(/SYSTEM_MODE|\bas system\b|^\s*(insert|update|upsert|delete|merge)\b/m);
+        for (const [q] of outside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH USER_MODE/.test(q)]).toEqual([q, true]);
+        for (const [q] of inside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        expect(inside).not.toMatch(/\b(insert|delete|upsert|merge)\b/);
+        for (const m of inside.matchAll(/^\s*(?:if \([^)]*\)\s*)?update\b(.*)/gm)) expect(m[1]).toMatch(/^ as system\b/);
+        // The erasing's way in checks the overseer first; the only other (a file's erased people) marks only teachers just made, and empties them.
+        const body = outside.slice(outside.indexOf('public static Map<String, Object> erase('));
+        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
+        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
+        expect(outside.slice(outside.indexOf('public static void keepErased(')).split('\n    }')[0]).toMatch(/CreatedById == me/);
+        // The support lines whose detail holds what came from outside are the ones KvellRequestEmail writes.
+        const where = (src) => /SUSPICIOUS_WHERE = '([^']+)'/.exec(src)[1];
+        expect(where(erase)).toBe(where(fs.readFileSync(path.join(classes, 'KvellRequestEmail.cls'), 'utf8')));
     });
 
     test('ACCESS-5 HIST-1 Kvell\'s door reads and saves only as the signed-in person, with sharing, and writes only Kvell\'s objects', () => {

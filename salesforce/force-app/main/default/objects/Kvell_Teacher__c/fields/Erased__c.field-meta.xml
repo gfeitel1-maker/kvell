@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Erased__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>This person's details were erased (HIST-25, D282). Set only by Kvell's erase code (KvellErase), never by a Kvell admin: the name reads "Former teacher" and nothing can be changed for them again.</description>
+    <inlineHelpText>Set by Kvell when a person's details are erased. It can't be changed here.</inlineHelpText>
+    <label>Erased</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

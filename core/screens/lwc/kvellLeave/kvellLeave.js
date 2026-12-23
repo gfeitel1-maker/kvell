@@ -1701,6 +1701,8 @@ export default class KvellLeave extends LightningElement {
     changeAbsence(event) {
         // The rows are the absences held.
         const a = /** @type {Absence} */ (this.absences.find((x) => x.id === event.currentTarget.dataset.id));
+        // TEACH-670 (HIST-29): nothing of an erased person's is opened to change.
+        if (this.teachers.some((t) => t.id === a?.teacherId && t.erased)) return;
         this.leaveRecord();
         this.recording = true;
         this.asking = NOT_ASKING;

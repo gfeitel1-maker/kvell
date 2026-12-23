@@ -1,0 +1,29 @@
+<template>
+    <!-- TEACH-668, TEACH-669 (D282): erasing a person's details, apart from everything else on their card. The card holds
+         it only for an inactive person not erased (TEACH-670 says an erased one in its own line). -->
+    <template lwc:if={hasBlocks}>
+        <template for:each={blocks} for:item="b">
+            <p key={b.key} class="kv-label" data-in-the-way>{b.text}</p>
+        </template>
+    </template>
+    <template lwc:if={offered}>
+        <button lwc:if={showStart} class="kv-button kv-button_secondary kv-focus" data-action="erase" onclick={start}>Erase this person</button>
+        <div lwc:else class="kv-ask" role="group" aria-label="Erase this person" onkeydown={keys}>
+            <p data-part="goes">{goes}</p>
+            <p data-part="stays">{stays}</p>
+            <p data-part="unreached">{unreached}</p>
+            <p data-part="may-remain">{mayRemain}</p>
+            <p data-part="undone"><strong>This can't be undone.</strong></p>
+            <p data-part="hours">{hoursFirst}</p>
+            <p lwc:if={notice} class="kv-warning" data-part="name-left">{notice}</p>
+            <p lwc:if={places} class="kv-warning" data-part="places">{places}</p>
+            <label class="kv-field erase-name">
+                <span>{typeLabel}</span>
+                <input class="kv-input" data-field="erase-name" autocomplete="off" value={typed} oninput={type} onkeydown={nameKey} />
+            </label>
+            <button class="kv-button kv-button_small kv-focus" data-action="erase-yes" disabled={yesDisabled} onclick={erase}>{yesLabel}</button>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="erase-keep" disabled={sent} onclick={keep}>Keep</button>
+        </div>
+    </template>
+    <p class="kv-label kv-status kv-focus" role="status" tabindex="-1" data-erase-status>{status}</p>
+</template>

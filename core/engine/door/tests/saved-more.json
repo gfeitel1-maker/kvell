@@ -815,6 +815,7 @@
             "removable": true
           }
         ],
+        "canErase": false,
         "noneToOpen": false,
         "records": {
           "centers": [

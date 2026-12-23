@@ -183,6 +183,12 @@ export default class KvellStandIn extends LightningElement {
         return this.current.length > 0;
     }
 
+    /** TEACH-670 (HIST-29): Take out only when neither the absent teacher nor the one in their place was erased. */
+    get canTakeOut() {
+        const erased = new Set((this.data?.teachers ?? []).filter((t) => t.erased).map((t) => t.id));
+        return !erased.has(/** @type {Id} */ (this.teacherId)) && !this.current.some((c) => erased.has(c.teacherId));
+    }
+
     /** "Sam Example is in for Ana Example: Pre-K 1, 7:30 AM to 12:00 PM and 12:30 PM to 5:30 PM." */
     get standInText() {
         const c = this.current;

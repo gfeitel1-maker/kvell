@@ -32,6 +32,7 @@ export {
     groupCoverOptions,
     groupStandInOptions,
     activeOn,
+    choosable,
     blockAppliesOn,
     isAvailability,
     blocksMeet,

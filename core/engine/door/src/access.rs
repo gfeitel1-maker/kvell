@@ -13,7 +13,7 @@ impl<H: Host> Door<H> {
         text(&format!("{} {}", location.to_text(), person.to_text()))
     }
 
-    fn is_overseer(&self, person: &Value) -> bool {
+    pub(crate) fn is_overseer(&self, person: &Value) -> bool {
         self.overseers.iter().any(|o| o.same_zero(person))
     }
 

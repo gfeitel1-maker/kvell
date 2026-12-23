@@ -246,6 +246,321 @@ const OUTER = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
 const numberText = (v) => (v === null || v === undefined ? '' : String(v).replace(OUTER, ''));
 /** DATA-65: ID numbers are the same when they are the same text ignoring letter case ("007" is not "7"). */
 const sameNumber = (a, b) => numberText(a).toLowerCase() === numberText(b).toLowerCase();
+// ---------- erasing a person's details (HIST-25 to HIST-31, D282, D291) ----------
+/** What an erased person is called everywhere. */
+export const FORMER = 'Former teacher';
+const ERASED = 'Erased__c';
+/** HIST-25: the line the history gains, with no name in it; its group marks the entry no Undo may touch. */
+export const ERASE_LABEL = "Erased a person's details";
+export const ERASE_GROUP = 'erase';
+const NOTHING_ERASED = 'Nothing was erased.';
+/** Taken out of the person's own record (the one the person is, DATA-67). */
+const PERSON_FIELDS = ['Name', 'Email__c', 'Mobile__c', NUMBER, 'Preferred_Channel__c'];
+/** HIST-26: what the person's own records hold of them, taken out whole, by field name (never by searching text). */
+const OWNED_TEXT = {
+    Kvell_Absence__c: ['Reason__c'],
+    Kvell_Request__c: ['Text__c', 'From__c'],
+    Kvell_Message__c: ['Subject__c', 'Body__c', 'Kvell_Text__c', 'Before__c', 'Result__c']
+};
+/**
+ * HIST-30: the only fields, record by record, where a person's name, address or mobile is looked for in what anyone
+ * typed or a message was made of: never an id, a date, a choice, a number or another teacher's own record.
+ */
+const NAMED_IN = {
+    Kvell_Message__c: ['Subject__c', 'Body__c', 'Kvell_Text__c', 'Before__c', 'Result__c'],
+    Kvell_Message_Template__c: ['Name', 'Subject__c', 'Body__c'],
+    Kvell_Override__c: ['Note__c'],
+    Kvell_Program__c: ['Name', 'Place__c'],
+    Kvell_Special_Day__c: ['Name', 'From_Calendar__c'],
+    Kvell_Room__c: ['Name'],
+    Kvell_Age_Group__c: ['Name'],
+    Kvell_Meeting__c: ['Label__c'],
+    Kvell_Absence__c: ['Reason__c'],
+    Kvell_Request__c: ['Text__c', 'From__c', 'Kind__c'],
+    Kvell_Daily_Count__c: ['Source__c'],
+    Kvell_Calendar_Event__c: ['Name'],
+    Kvell_Center__c: ['Center_Contact__c']
+};
+/** HIST-32: what an address or a mobile taken out of text is written as. */
+export const REMOVED = '(removed)';
+const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A person's name as it is compared: spaces squeezed, letter case ignored. */
+export const sameName = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+/** HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019). */
+const APOSTROPHES = "'\u2018\u2019";
+/** The character (a whole code point) at `i` in `s`, or undefined past its end. */
+const pointAt = (s, i) => (i >= 0 && i < s.length ? String.fromCodePoint(s.codePointAt(i)) : undefined);
+/** The character (a whole code point) ending just before `i` in `s`, or undefined at its start. */
+function pointBefore(s, i) {
+    if (i <= 0) return undefined;
+    const low = s.charCodeAt(i - 1);
+    const high = i >= 2 ? s.charCodeAt(i - 2) : 0;
+    return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? s.slice(i - 2, i) : s[i - 1];
+}
+/** HIST-30: a letter, a digit or a mark joined to a letter: what makes a word longer. */
+const wordy = (ch) => ch !== undefined && /[\p{L}\p{N}\p{M}]/u.test(ch);
+const apostrophe = (ch) => ch !== undefined && APOSTROPHES.includes(ch);
+/** HIST-30: the words of a name, split at any spaces (the same spaces every keeper trims, SPACE). */
+const nameWords = (name) => numberText(name).split(new RegExp(`${SPACE}+`)).filter(Boolean);
+/** HIST-30: a name as a pattern: its words with any spaces between them, any kind of apostrophe, letter case ignored. */
+const namePattern = (name) => new RegExp(nameWords(name).map((w) => escaped(w).replace(/['\u2018\u2019]/g, "['\\u2018\\u2019]")).join(`${SPACE}+`), 'giu');
+/**
+ * HIST-30: whether a name found at text[start, end) stands whole: no letter, digit or hyphen touches either end, nor an
+ * apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other names); "'s" or a bare apostrophe
+ * after it is its possessive ("Kim Sample's", "Kim Sample'"), and quotes about it ('Kim Sample') don't join.
+ */
+function standsWhole(text, start, end) {
+    const before = pointBefore(text, start);
+    if (wordy(before) || before === '-') return false;
+    if (apostrophe(before) && wordy(pointBefore(text, start - 1))) return false;
+    const after = pointAt(text, end);
+    if (wordy(after) || after === '-') return false;
+    if (!apostrophe(after) || !wordy(pointAt(text, end + 1))) return true;
+    const possessive = /^[sS]$/.test(pointAt(text, end + 1)) && !wordy(pointAt(text, end + 2)) && pointAt(text, end + 2) !== '-';
+    return possessive;
+}
+/** HIST-30: where `name` stands whole in `text`, as [start, end) pairs, first to last. */
+export function wholeNameAt(text, name) {
+    const found = [];
+    if (typeof text !== 'string' || !nameWords(name).length) return found;
+    const pattern = namePattern(name);
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+        if (standsWhole(text, m.index, m.index + m[0].length)) found.push([m.index, m.index + m[0].length]);
+        else pattern.lastIndex = m.index + (text.codePointAt(m.index) > 0xffff ? 2 : 1); // a whole one may start inside one that wasn't
+    }
+    return found;
+}
+/** HIST-30: two names are the same name: the one is the other whole, by the same matching. */
+export function namesEqual(a, b) {
+    const whole = numberText(b);
+    return wholeNameAt(whole, a).some(([start, end]) => start === 0 && end === whole.length);
+}
+/** HIST-30: a longer name that holds `name` whole ("Kim Sample Jones" holds "Kim Sample"; "Mary-Kim Sample" doesn't). */
+const holds = (longer, name) => !namesEqual(name, longer) && wholeNameAt(numberText(longer), name).length > 0;
+/** HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's, program's or age group's. */
+const nameUsable = (name, others) => nameWords(name).length > 1 && !others.some((o) => namesEqual(name, o));
+/** HIST-32: an address character, which joined to an address makes it part of a longer one. */
+const addressy = (ch) => ch !== undefined && /[\p{L}\p{N}._%+@-]/u.test(ch);
+/**
+ * HIST-32: where `address` is written whole in `text`, letter case ignored: no address character touches either end
+ * (a full stop after it ends a sentence unless a letter or digit follows it: "kim@example.com.au" is another address).
+ */
+export function addressAt(text, address) {
+    const found = [];
+    const a = numberText(address);
+    if (typeof text !== 'string' || !a) return found;
+    const pattern = new RegExp(escaped(a), 'giu');
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+        const end = m.index + m[0].length;
+        const after = pointAt(text, end);
+        const joined = addressy(pointBefore(text, m.index)) || (after === '.' ? wordy(pointAt(text, end + 1)) : addressy(after));
+        if (!joined) found.push([m.index, end]);
+        else pattern.lastIndex = m.index + (text.codePointAt(m.index) > 0xffff ? 2 : 1);
+    }
+    return found;
+}
+/** HIST-32: a mobile is looked for only with 7 digits or more, so a short or odd one ("12", "-") never touches dates, times or names. */
+export const mobileUsable = (mobile) => (numberText(mobile).match(/\p{Nd}/gu) ?? []).length >= 7;
+/** HIST-32: where `mobile` is written in `text`, exactly as typed, with no digit touching either end. */
+export function mobileAt(text, mobile) {
+    const found = [];
+    const m = numberText(mobile);
+    if (typeof text !== 'string' || !m) return found;
+    const digit = (ch) => ch !== undefined && /\p{Nd}/u.test(ch);
+    for (let at = text.indexOf(m); at >= 0; at = text.indexOf(m, at + 1)) {
+        if (!digit(pointBefore(text, at)) && !digit(pointAt(text, at + m.length))) found.push([at, at + m.length]);
+    }
+    return found;
+}
+/**
+ * HIST-26, HIST-32: the whole address a request came from: the one inside <...> when the sender has one, else the whole
+ * sender, spaces at either end left out, in small letters ('' for none).
+ */
+export function senderAddress(from) {
+    const text = numberText(from);
+    const inside = /<([^<>]*)>/.exec(text);
+    return numberText(inside ? inside[1] : text).toLowerCase();
+}
+/**
+ * HIST-30, HIST-32: `text` with what `look` says is the person's written over, left to right, never inside another's:
+ * each of their names (`names`, each { name, shields }) where it stands whole and not within one of its shields (a longer
+ * name holding it, written whole there) as "Former teacher"; each address (`addresses`) and mobile (`mobiles`) where
+ * written whole as "(removed)". Text anyone typed only; the same in every keeper.
+ */
+export function takeOut(text, { names = [], addresses = [], mobiles = [] }) {
+    if (typeof text !== 'string' || !text) return text;
+    const found = [];
+    for (const { name, shields } of names) {
+        const guarded = shields.flatMap((s) => wholeNameAt(text, s));
+        for (const [start, end] of wholeNameAt(text, name)) if (!guarded.some(([s, e]) => start < e && end > s)) found.push([start, end, FORMER]);
+    }
+    for (const a of addresses) for (const [start, end] of addressAt(text, a)) found.push([start, end, REMOVED]);
+    for (const m of mobiles) for (const [start, end] of mobileAt(text, m)) found.push([start, end, REMOVED]);
+    found.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+    let out = '';
+    let at = 0;
+    for (const [start, end, put] of found) {
+        if (start < at) continue; // within one already written over
+        out += text.slice(at, start) + put;
+        at = end;
+    }
+    return out + text.slice(at);
+}
+/** HIST-28: the ids an entry's record names: its own, and every lookup in its values before and after. */
+function idsNamed(r) {
+    const ids = new Set([r.id]);
+    for (const values of [r.before, r.after]) {
+        for (const [field, v] of Object.entries(values && typeof values === 'object' ? values : {})) if (NAMES_ONE.has(field) && typeof v === 'string') ids.add(v);
+    }
+    return ids;
+}
+/** HIST-30, HIST-32: every value a teacher's record held of `field`: `now`, then each before and after in `entries` (that location's history), trimmed, none blank. */
+function heldBy(teacherId, field, now, entries) {
+    const values = [now];
+    for (const e of entries) for (const r of e.records) if (r.o === 'Kvell_Teacher__c' && r.id === teacherId) values.push(r.before?.[field], r.after?.[field]);
+    return [...new Set(values.filter((v) => typeof v === 'string' || typeof v === 'number').map(numberText).filter(Boolean))];
+}
+/** HIST-30: why a person's name isn't looked for, in the answer's words, or '' when it is. */
+function nameLeftBecause(name, { otherNow, otherBefore, placesNow, placesBefore }) {
+    if (nameWords(name).length < 2) return "Kvell can't tell a name of one word from other people's";
+    if (otherNow.some((o) => namesEqual(name, o))) return 'another teacher here has the same name';
+    if (otherBefore.some((o) => namesEqual(name, o))) return 'another teacher here had the same name';
+    if (placesNow.some((p) => namesEqual(name, p))) return 'a room, program or age group here has the same name';
+    if (placesBefore.some((p) => namesEqual(name, p))) return 'a room, program or age group here had the same name';
+    return '';
+}
+/** HIST-34: the records whose name may hold a person's (rooms, programs, age groups), in the order the answer names them: list, object, the word for one. */
+export const PLACES = [
+    ['rooms', 'Kvell_Room__c', 'room'],
+    ['programs', 'Kvell_Program__c', 'program'],
+    ['ageGroups', 'Kvell_Age_Group__c', 'ageGroup']
+];
+/** HIST-30: every name a room, program or age group had in `entries` (that location's history): each Name before and after, trimmed, none blank. */
+function placeNamesBefore(entries) {
+    const values = [];
+    for (const e of entries) for (const r of e.records) if (PLACES.some(([, o]) => o === r.o)) values.push(r.before?.Name, r.after?.Name);
+    return [...new Set(values.filter((v) => typeof v === 'string' || typeof v === 'number').map(numberText).filter(Boolean))];
+}
+/**
+ * HIST-30, HIST-32, HIST-34: what an erasure looks for in other text (takeOut's `look`), from the person's record, its
+ * history and the location's other teachers (now and before, `others`), rooms, programs and age groups (now, `places`,
+ * each { kind, name } in PLACES order; before, from `entries`): each of their full names used (nameUsable) with the longer
+ * names that hold it as its shields; their addresses and mobiles (mobileUsable) that no other teacher here has or had.
+ * `left` is why their name now isn't used ('' when it is); `stillIn`, the places whose name now holds a name used; `kept`,
+ * what is knowingly left: an earlier name of theirs not used, an earlier place name holding a name used, an address or
+ * mobile of theirs another teacher here has or had.
+ */
+export function lookFor(person, { others, places, entries }) {
+    const otherNow = others.map((o) => numberText(o.Name)).filter(Boolean);
+    const otherBefore = others.flatMap((o) => heldBy(o.Id, 'Name', null, entries));
+    const placesNow = places.map((p) => p.name);
+    const placesBefore = placeNamesBefore(entries);
+    const theirs = [...otherNow, ...otherBefore, ...placesNow, ...placesBefore];
+    const own = heldBy(person.Id, 'Name', person.Name, entries);
+    const names = own.filter((n) => nameUsable(n, theirs)).map((name) => ({ name, shields: theirs.filter((s) => holds(s, name)) }));
+    const holdsOne = (placeName) => names.some(({ name }) => holds(placeName, name));
+    const otherAddresses = new Set(others.flatMap((o) => heldBy(o.Id, 'Email__c', o.Email__c, entries)).map((a) => a.toLowerCase()));
+    const allAddresses = heldBy(person.Id, 'Email__c', person.Email__c, entries);
+    const addresses = allAddresses.filter((a) => !otherAddresses.has(a.toLowerCase()));
+    const otherMobiles = new Set(others.flatMap((o) => heldBy(o.Id, 'Mobile__c', o.Mobile__c, entries)));
+    const allMobiles = heldBy(person.Id, 'Mobile__c', person.Mobile__c, entries).filter(mobileUsable);
+    const mobiles = allMobiles.filter((m) => !otherMobiles.has(m));
+    const current = numberText(person.Name);
+    const kept = {
+        earlierName: own.some((n) => !namesEqual(n, current) && !nameUsable(n, theirs)),
+        earlierPlace: placesBefore.some((p) => holdsOne(p) && !placesNow.some((x) => namesEqual(p, x))),
+        shared: addresses.length < allAddresses.length || mobiles.length < allMobiles.length
+    };
+    const stillIn = places.filter((p) => holdsOne(p.name));
+    return { names, addresses, mobiles, left: nameLeftBecause(current, { otherNow, otherBefore, placesNow, placesBefore }), stillIn, kept };
+}
+/** HIST-34: the digits 0 to 9 of `text`, all else left out. */
+const digitsOf = (text) => String(text ?? '').replace(/[^0-9]/g, '');
+/**
+ * HIST-34: whether `text`, after the erasure, still holds one of `mobiles` (those looked for) written another way: its
+ * digits 0 to 9, all else left out, hold the mobile's digits (7 or more).
+ */
+export function writtenAnotherWay(text, mobiles) {
+    if (typeof text !== 'string' || !text) return false;
+    const all = digitsOf(text);
+    return mobiles.some((m) => digitsOf(m).length >= 7 && all.includes(digitsOf(m)));
+}
+/** HIST-34: what an erasure knowingly leaves, in the answer's words and this order (the one sentence that says them). */
+export const KEPT = [
+    ['earlierName', 'a name they had before'],
+    ['earlierPlace', 'their name in what a room, program or age group was called before'],
+    ['shared', 'an email address or mobile another teacher also has'],
+    ['unknownSender', "requests from senders Kvell can't link to them"],
+    ['otherForm', 'their mobile written another way']
+];
+/** "a", "a and b", "a, b and c". */
+const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+/** HIST-34: how many places the answer names before counting the rest. */
+const NAMED_PLACES = 3;
+/**
+ * HIST-30, HIST-34: an erasure's answer: "Erased a person's details.", then why their name was left (`left`), the rooms,
+ * programs and age groups whose name still holds it (`stillIn`, three named in the center's words, then "and N more"),
+ * with the screen each is renamed in (rooms and age groups in Rooms, in the center's word; programs in Calendar), and one
+ * sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is the center's word for a key.
+ */
+export function erasedSaid({ left, stillIn, kept }, word) {
+    const said = [`${ERASE_LABEL}.`];
+    if (left) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
+    if (stillIn.length) {
+        const kindWord = { room: word('room', 'room'), program: word('program', 'special program'), ageGroup: word('ageGroup', 'age group') };
+        const named = stillIn.slice(0, NAMED_PLACES).map((p) => `the ${kindWord[p.kind]} ${p.name}`);
+        if (stillIn.length > NAMED_PLACES) named.push(`${stillIn.length - NAMED_PLACES} more`);
+        const rooms = word('rooms', 'rooms');
+        const screens = [];
+        if (stillIn.some((p) => p.kind !== 'program')) screens.push(rooms.charAt(0).toUpperCase() + rooms.slice(1));
+        if (stillIn.some((p) => p.kind === 'program')) screens.push('Calendar');
+        said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}. ${stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
+    }
+    const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => words);
+    if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
+    return said.join(' ');
+}
+/** HIST-26: a request linked to nobody is the person's when its sender's whole address is one of theirs (`addresses`, as lookFor gives them). */
+const sentByThem = (values, addresses) => Boolean(values) && !values.Teacher__c && addresses.some((a) => a.toLowerCase() === senderAddress(values.From__c));
+/**
+ * HIST-26, HIST-27: the teacher a removed record belonged to last, as its history says (the last Teacher__c any of its
+ * values gave it, before then after, entry by entry; null when none ever named one: linked to nobody), and whether it
+ * was then a request linked to nobody whose last sender (From__c, found the same way) is the person; undefined when the
+ * history never holds the record.
+ */
+function lastHeld(o, recordId, entries, addresses) {
+    let found = false;
+    let teacher = null;
+    let from = null;
+    for (const e of entries) {
+        for (const r of e.records) {
+            if (r.o !== o || r.id !== recordId) continue;
+            found = true;
+            for (const values of [r.before, r.after]) {
+                if (!values || typeof values !== 'object') continue;
+                if ('Teacher__c' in values) teacher = values.Teacher__c ?? null;
+                if ('From__c' in values) from = values.From__c ?? null;
+            }
+        }
+    }
+    return found ? { teacher, theirs: o === 'Kvell_Request__c' && sentByThem({ Teacher__c: teacher, From__c: from }, addresses) } : undefined;
+}
+/** `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of them; the same object when none changes. */
+function rewrite(values, fields, put) {
+    if (!values || typeof values !== 'object') return values;
+    let next = values;
+    for (const f of fields) {
+        if (!(f in values)) continue;
+        const v = put(values[f]);
+        if (v !== values[f]) next = { ...next, [f]: v };
+    }
+    return next;
+}
+/** HIST-26: a message not yet sent (neither Sent nor Discarded) is set aside, so nothing of an erased person waits in "To send". */
+const unsent = (m) => m.Status__c !== 'Sent' && m.Status__c !== 'Discarded';
+const NOT_FOR_ERASED = "That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved.";
+const NOT_UNDONE_ERASED = "That change belongs to a person whose details were erased, so it can't be undone. Nothing was undone.";
+const NOT_UNDONE_ERASING = "Erasing a person's details can't be undone. Nothing was undone.";
 const REMOVED_SINCE = 'That was removed by someone else. Nothing was saved.'; // ACT-7, D170: as KvellAnswers.REMOVED_SINCE
 const changed = (message) => new Answer('changed', message);
 
@@ -303,7 +618,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     // kept), each the next number after the center's last.
     {
         let last = idLast;
-        const waiting = records.teachers.filter((t) => !numberText(t[NUMBER]));
+        const waiting = records.teachers.filter((t) => !numberText(t[NUMBER]) && !t[ERASED]); // DATA-67: never an erased person
         if (waiting.length) {
             const taken = new Set(records.teachers.map((t) => numberText(t[NUMBER]).toLowerCase()));
             for (const t of waiting) {
@@ -320,6 +635,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     let time = Math.floor((saved?.time ?? start) / 1000) * 1000;
     let n = saved?.n ?? 0;
     const touchedAt = new Map(saved?.touched ?? []); // record id -> { at (ms), by }
+    const rewritten = new Set(); // ids of entries the erasure rewrote since the keeper last kept them (HIST-27)
+    let rollbackErase = null; // puts back what the erasure under way changed besides the lists
     const history = saved?.history ?? []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
     // HIST-21: record id -> the location it was at, for every record removed (through the door, or
     // outside it as `saved.removed` says), as Salesforce's recycle bin keeps them. A door kept before
@@ -497,6 +814,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return entry('Kvell_Center__c', step.id, 'whoOpens', step.name || 'It', before, after);
     }
 
+    /** DATA-67: that a person is erased is only ever set by erasing them, or by a file that says so. */
+    const notErasedByHand = (o, field, nothing = 'Nothing was saved.') => {
+        if (o === 'Kvell_Teacher__c' && field === ERASED) throw refused(`That can't be set here. ${nothing}`);
+    };
+
     const notWhoOpens = (o, field, nothing = 'Nothing was saved.') => {
         if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
     };
@@ -625,6 +947,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
         else mayBegin(change.location);
         stay(steps);
+        forNobodyErased(steps);
         standInsWhole(steps);
         if (change.group?.startsWith('file:') && !steps.every((s) => s.op === 'fill' || (s.op === 'create' && s.o === 'Kvell_Center__c'))) {
             throw refused('That change couldn\'t be made. Nothing was saved.'); // FILE-10, as KvellDoor.onlyOpening
@@ -815,6 +1138,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         for (const [field, value] of Object.entries(step.fields ?? {})) {
             if (field === 'Id') continue;
             notWhoOpens(o, field);
+            notErasedByHand(o, field);
             fields[field] = resolve(value, made);
         }
         // ACCESS-44: one added while another exists is kept to the people chosen; its adder owns it.
@@ -866,20 +1190,25 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         // FILE-21: a teacher's number the file holds is kept unless a teacher (or an earlier row of the file) holds it. Those
         // kept are held first, then the rest (none given, or held) are given the next numbers, in the file's order.
         let numbers = [];
+        const erasedGiven = o === 'Kvell_Teacher__c' ? given.map(({ fields }) => fields?.[ERASED] === true) : [];
         if (o === 'Kvell_Teacher__c') {
             const kept = new Set();
-            numbers = given.map(({ fields }) => {
+            numbers = given.map(({ fields }, i) => {
                 const typed = numberText(fields?.[NUMBER]);
+                if (erasedGiven[i]) return null; // DATA-67: an erased person stays with no number
                 if (!typed || holderOf(typed, null) || kept.has(typed.toLowerCase())) return null;
                 kept.add(typed.toLowerCase());
                 return typed;
             });
-            numbers = numbers.map((number) => number ?? nextNumber(kept));
+            numbers = numbers.map((number, i) => (erasedGiven[i] ? null : number ?? nextNumber(kept)));
         }
         return given.map(({ ref, name, fields }, i) => {
             // As KvellDoor.fill: never the record's Id or location from the file; Salesforce gives the Id.
             const own = Object.fromEntries(Object.entries(fields ?? {}).filter(([field]) => field !== 'Id' && field !== 'Center__c'));
             if (o === 'Kvell_Teacher__c') own[NUMBER] = numbers[i];
+            if (o === 'Kvell_Teacher__c' && !erasedGiven[i]) delete own[ERASED];
+            // FILE-22: whatever a file says of an erased person, they come in with no details.
+            if (erasedGiven[i]) Object.assign(own, Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), { Name: FORMER, Active__c: Boolean(own.Active__c && own.Inactive_From__c), [ERASED]: true }); // still counted in past weeks only by a date they left on
             const r = insert(o, { ...own, ...(ownsField(o) ? { Center__c: here } : {}) });
             made[ref] = r.Id;
             return { ...entry(o, r.Id, 'create', name || o, null, null), from: ref };
@@ -897,6 +1226,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         for (const [field, value] of Object.entries(step.fields ?? {})) {
             if (field === 'Id' || field === 'Center__c') continue;
             notWhoOpens(o, field);
+            notErasedByHand(o, field);
             before[field] = current[field] ?? null;
             after[field] = resolve(value, made);
             if (o === 'Kvell_Teacher__c' && field === NUMBER) after[field] = numberSet(after[field], step.id, current[field]);
@@ -994,9 +1324,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const others = records.programDays.filter((d) => d.Program__c === programId && d.Id !== before.Id);
         const out = [];
         const sets = new Set();
+        const gone = erasedIds();
         for (const c of records.covers.filter((x) => x.Program__c === programId && x.Date__c >= first && x.Date__c <= last)) {
             const day = c.Date__c;
             if (!runsOn(before, day) || runsOn(still, day) || others.some((d) => runsOn(d, day))) continue;
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
             const [y, m, d] = day.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${label} on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1007,6 +1339,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         // ACT-75, ACT-79 (D163): a stand-in's piece taken off takes the rest of that stand-in's day with it.
         for (const c of records.covers.filter((x) => x.Stands_In_For__c && sets.has(`${x.Teacher__c}:${x.Stands_In_For__c}:${x.Date__c}`) && !takenOff.has(x.Id))) {
+            if (ofErased(c, gone)) throw refused(pastCoversErased(programId)); // HIST-35
             const [y, m, d] = c.Date__c.split('-').map(Number);
             const coverLabel = `${nameOf('Kvell_Teacher__c', c.Teacher__c)}'s ${word('cover', 'cover')} in ${nameOf('Kvell_Teacher__c', c.Stands_In_For__c)}'s place on ${m}/${d}/${y}`;
             if (modified(c) > seen) throw changed(changedText(c, coverLabel));
@@ -1047,6 +1380,185 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     // ---------- undo (R15, HIST-8) ----------
 
+    // ---------- erasing a person's details (HIST-25 to HIST-31) ----------
+
+    /** The teachers of the location asked for that are erased. */
+    const erasedIds = () => new Set(records.teachers.filter((t) => t[ERASED]).map((t) => t.Id));
+
+    /** True when `r` is a record that belongs to, or stands in for, someone erased. */
+    const ofErased = (r, gone) => gone.has(r.Id) || gone.has(r.Teacher__c) || gone.has(r.Stands_In_For__c);
+
+    /** HIST-35: why a program's days can't be taken off when that would take off a cover of an erased person's, or one standing in for them. */
+    const pastCoversErased = (programId) =>
+        `${nameOf('Kvell_Program__c', programId)} has past ${word('cover', 'cover')}s by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved.`;
+
+    /**
+     * HIST-35: the program whose day the change takes off on `c`'s date, when `c` is a program's cover and a step of
+     * `steps` removes or changes a day of that program that runs on that date; else null.
+     */
+    const dayTakenOffWith = (c, steps) => {
+        if (!c.Program__c) return null;
+        const days = steps.filter((st) => (st.op === 'delete' || st.op === 'update') && st.o === 'Kvell_Program_Day__c');
+        return days.some((st) => {
+            const d = records.programDays.find((x) => x.Id === st.id);
+            return d && d.Program__c === c.Program__c && runsOn(d, c.Date__c);
+        }) ? c.Program__c : null;
+    };
+
+    /** DATA-67, HIST-29: a change that names a person erased, or a record of theirs, is refused. */
+    function forNobodyErased(named) {
+        const gone = erasedIds();
+        if (!gone.size) return;
+        const ids = new Set();
+        const gather = (v, key) => {
+            if (typeof v === 'string') {
+                if (NAMES_ONE.has(key) && v) ids.add(v);
+            } else if (Array.isArray(v)) v.forEach((x) => (NAMES_MANY.has(key) ? gather(x, 'id') : gather(x)));
+            else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => gather(x, k));
+        };
+        gather(named);
+        for (const id of ids) {
+            if (gone.has(id)) throw refused(NOT_FOR_ERASED);
+            for (const list of Object.values(LISTS)) {
+                const r = records[list].find((x) => x.Id === id && ofErased(x, gone));
+                if (!r) continue;
+                // HIST-35: a cover of theirs named alongside its program's day taken off gets that day's words.
+                const programId = list === 'covers' && Array.isArray(named) ? dayTakenOffWith(r, named) : null;
+                throw refused(programId ? pastCoversErased(programId) : NOT_FOR_ERASED);
+            }
+        }
+    }
+
+    /** What is planned for `t` from `today` on, in words ("2 covers from today on and a one-day change"), or ''. */
+    function planned(t, today) {
+        const upTo = (r) => !r.Effective_Until__c || r.Effective_Until__c >= today;
+        const found = [
+            [records.covers.filter((c) => (c.Teacher__c === t.Id || c.Stands_In_For__c === t.Id) && c.Date__c >= today).length, 'a cover from today on', 'covers from today on'],
+            [records.usualBlocks.filter((b) => b.Teacher__c === t.Id && upTo(b)).length, 'a usual schedule block', 'usual schedule blocks'],
+            [records.requests.filter((r) => r.Teacher__c === t.Id && r.Status__c === 'New').length, 'an open time-off request', 'open time-off requests'],
+            [records.meetings.filter((m) => m.Teacher__c === t.Id && upTo(m)).length, 'a meeting place', 'meeting places'],
+            [records.dayChanges.filter((d) => d.Teacher__c === t.Id && d.Date__c >= today).length, 'a one-day change', 'one-day changes']
+        ].filter(([n]) => n > 0).map(([n, one, many]) => (n === 1 ? one : `${n} ${many}`));
+        return found.length < 2 ? found.join('') : `${found.slice(0, -1).join(', ')} and ${found.at(-1)}`;
+    }
+
+    /**
+     * HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Only a Kvell overseer, only of someone
+     * already inactive with nothing planned from today on, and only with their name typed. Their record, what they wrote or
+     * were written, their name in other text, and every stored label and value of the history are cleaned; the history keeps
+     * its entries, dates and makers, and gains one line without a name. Never undone.
+     */
+    function erase(change, seen) {
+        arrive(change.location, NOTHING_ERASED);
+        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
+        const id = change.erase;
+        stay([{ id }], NOTHING_ERASED);
+        const t = find('Kvell_Teacher__c', id);
+        if (!t) throw refused(`That person isn't here any more. ${NOTHING_ERASED}`);
+        if (t[ERASED]) throw refused(`This person's details were already erased. ${NOTHING_ERASED}`);
+        if (modified(t) > seen) throw changed(changedText(t, t.Name, NOTHING_ERASED));
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(new Date(time));
+        if (t.Active__c && !(t.Inactive_From__c && t.Inactive_From__c <= today)) throw refused(`${t.Name} is still active. Make them inactive first. ${NOTHING_ERASED}`);
+        const ahead = planned(t, today);
+        if (ahead) throw refused(`${t.Name} still has ${ahead}. Take those off first. ${NOTHING_ERASED}`);
+        if (typeof change.name !== 'string' || !sameName(change.name, t.Name)) throw refused(`The name typed doesn't match. ${NOTHING_ERASED}`);
+
+        // Everything is worked out first; nothing is written until all of it is.
+        const atHere = (list, r) => records.centers.length < 2 || locationOf(list, r) === here;
+        const entriesHere = history.filter((e) => e.location === here);
+        const others = records.teachers.filter((o) => o.Id !== id && atHere('teachers', o));
+        const places = PLACES.flatMap(([list, , kind]) => records[list].filter((r) => atHere(list, r)).map((r) => ({ kind, name: numberText(r.Name) }))).filter((p) => p.name);
+        const look = lookFor(t, { others, places, entries: entriesHere });
+        // HIST-34: what is knowingly left besides what lookFor tells: a request from a sender not theirs that named them, their mobile written another way.
+        const kept = { ...look.kept, unknownSender: false, otherForm: false };
+        const take = (text) => {
+            if (typeof text !== 'string') return text;
+            const out = takeOut(text, look);
+            if (writtenAnotherWay(out, look.mobiles)) kept.otherForm = true;
+            return out;
+        };
+        const none = () => null;
+        // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
+        const isTheirs = (o, r) => r.Teacher__c === id || (o === 'Kvell_Request__c' && sentByThem(r, look.addresses));
+        const theirsGone = new Map();
+        const ownedInHistory = (o, recordId) => {
+            if (!OWNED_TEXT[o]) return false;
+            const live = find(o, recordId);
+            if (live) return isTheirs(o, live);
+            if (!theirsGone.has(`${o} ${recordId}`)) {
+                const last = lastHeld(o, recordId, entriesHere, look.addresses);
+                theirsGone.set(`${o} ${recordId}`, Boolean(last) && (last.teacher === id || last.theirs));
+            }
+            return theirsGone.get(`${o} ${recordId}`);
+        };
+        // HIST-34: a request linked to nobody (now, or last in its history when removed), whose text an erasure changes but doesn't take whole.
+        const linkedToNobody = (o, recordId) => {
+            if (o !== 'Kvell_Request__c') return false;
+            const live = find(o, recordId);
+            return live ? !live.Teacher__c : !lastHeld(o, recordId, entriesHere, look.addresses)?.teacher;
+        };
+        const cleaned = {};
+        for (const [o, list] of Object.entries(LISTS)) {
+            if (o === 'Kvell_Teacher__c') continue;
+            cleaned[list] = records[list].map((r) => {
+                if (!atHere(list, r)) return r;
+                const mine = OWNED_TEXT[o] && isTheirs(o, r);
+                let next = mine ? rewrite(r, OWNED_TEXT[o], none) : r;
+                if (mine && o === 'Kvell_Message__c' && unsent(next)) next = { ...next, Status__c: 'Discarded' };
+                const out = rewrite(next, NAMED_IN[o] ?? [], take);
+                if (out !== next && !mine && linkedToNobody(o, r.Id)) kept.unknownSender = true;
+                return out;
+            });
+        }
+        const person = { ...t, ...Object.fromEntries(PERSON_FIELDS.map((f) => [f, null])), Name: FORMER, [ERASED]: true }; // Active and the day they left are kept: past weeks and ratios still count them (HIST-26)
+        const entries = history.map((e) => {
+            if (e.location !== here) return e;
+            const records2 = e.records.map((r) => {
+                // HIST-27: by field name: the person's own record and their records' own text; then the listed text of every other record.
+                const self = r.o === 'Kvell_Teacher__c' && r.id === id;
+                const owned = !self && ownedInHistory(r.o, r.id);
+                const wipe = self ? PERSON_FIELDS : owned ? OWNED_TEXT[r.o] : [];
+                const texts = NAMED_IN[r.o] ?? [];
+                const values = (v) => {
+                    const wiped = rewrite(v, wipe, none);
+                    const out = rewrite(wiped, texts, take);
+                    if (out !== wiped && !owned && linkedToNobody(r.o, r.id)) kept.unknownSender = true;
+                    return out;
+                };
+                return { ...r, name: self ? FORMER : take(r.name), before: values(r.before), after: values(r.after) };
+            });
+            const next = { ...e, label: take(e.label), from: take(e.from), records: records2 };
+            return JSON.stringify(next) === JSON.stringify(e) ? e : next;
+        });
+
+        // Written all at once from here.
+        const before = { history: history.slice(), rewritten: new Set(rewritten), person: t, records: Object.fromEntries(Object.keys(cleaned).map((l) => [l, records[l]])) };
+        rollbackErase = () => {
+            history.length = 0;
+            history.push(...before.history);
+            rewritten.clear();
+            for (const x of before.rewritten) rewritten.add(x);
+            for (const [l, v] of Object.entries(before.records)) records[l] = v;
+            records.teachers = records.teachers.map((x) => (x.Id === id ? before.person : x));
+        };
+        for (const [l, v] of Object.entries(cleaned)) {
+            records[l] = v;
+            const was = new Set(before.records[l]);
+            for (const r of v) if (!was.has(r)) stamp(r);
+        }
+        records.teachers = records.teachers.map((x) => (x.Id === id ? person : x));
+        stamp(person);
+        entries.forEach((e, i) => {
+            if (e === history[i]) return;
+            history[i] = e;
+            rewritten.add(e.id);
+        });
+        keepLast();
+        const entryId = log(ERASE_LABEL, 'Teachers', 'Removed', ERASE_GROUP, [entry('Kvell_Teacher__c', id, 'erase', FORMER, null, null)], null);
+        const said = erasedSaid({ left: look.left, stillIn: look.stillIn, kept }, word);
+        return { ok: true, entryId, ids: {}, said };
+    }
+
     function undo(doneId, location) {
         arrive(location, 'Nothing was undone.');
         const done = history.find((e) => e.id === doneId);
@@ -1057,6 +1569,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.undoes) throw refused('An undo can\'t be undone.');
         if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
+        if (done.group === ERASE_GROUP) throw refused(NOT_UNDONE_ERASING); // HIST-28
+        {
+            const gone = erasedIds();
+            if (gone.size && done.records.some((r) => [...idsNamed(r)].some((v) => gone.has(v)) || records[LISTS[r.o] ?? 'teachers'].some((x) => x.Id === r.id && ofErased(x, gone)))) throw refused(NOT_UNDONE_ERASED);
+        }
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
         const added = (o) => done.records.some((r) => r.o === o && r.op === 'create');
         if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(ADDED_BOTH); // HIST-8 (D288)
@@ -1119,6 +1636,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const entries = history.length;
         const last = idLast; // the center's last ID number, put back too
         for (const [k, v] of Object.entries(copies)) records[k] = v;
+        rollbackErase = null;
         try {
             return work();
         } catch (e) {
@@ -1131,6 +1649,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             removed.clear();
             for (const [k, v] of gone) removed.set(k, v);
             history.length = entries;
+            if (rollbackErase) rollbackErase();
             if (e instanceof Answer) return { ok: false, kind: e.kind, message: e.message };
             throw e;
         }
@@ -1145,6 +1664,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         state() {
             return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed], idLast };
         },
+        /** HIST-27: the history entries an erasure rewrote and the keeper hasn't kept yet, whole; `keptRewritten()` says they are. */
+        rewrittenEntries: () => history.filter((e) => rewritten.has(e.id)),
+        keptRewritten: () => rewritten.clear(),
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
             time += ms;
@@ -1167,7 +1689,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, noneToOpen: !locations.length && records.centers.length > 0, records: out };
+                return { now: at, me: by, location: mine, locations, canErase: overseers.includes(by), noneToOpen: !locations.length && records.centers.length > 0, records: out };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
@@ -1215,6 +1737,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 if (parsed.undo) return undo(parsed.undo, parsed.location);
                 const seen = Date.parse(parsed.seen ?? '');
                 if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
+                if (parsed.erase) return erase(parsed, Math.floor(seen / 1000) * 1000);
                 return run(parsed, Math.floor(seen / 1000) * 1000);
             }));
         },
@@ -1229,6 +1752,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
                 if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
                 here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);
+                const gone = erasedIds();
+                if (ids.some((id) => gone.has(find('Kvell_Message__c', id)?.Teacher__c))) {
+                    return { ok: false, kind: 'refused', message: `Nothing was sent: ${ids.length === 1 ? `that ${word('message', 'message')} is` : `a ${word('message', 'message')} is`} for a person whose details were erased.` };
+                }
                 const results = [];
                 for (const id of ids) {
                     const m = find('Kvell_Message__c', id);

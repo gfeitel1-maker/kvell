@@ -21,7 +21,8 @@
  * - an earlier or final `send` is KvellController.sendMessages, its refusal read as the door's;
  * - `seen: 'same'` is the second the last earlier change saved its first record in;
  * - `history` is read from Kvell_Change__c, oldest first; `keepers.salesforce`, when a case gives
- *   it, replaces what this keeper must answer.
+ *   it, replaces what this keeper must answer;
+ * - `absent` is text no Kvell record holds after the case, in any text field, ignoring letter case (HIST-26).
  * The table's field cases (fieldNN plays field case NN - 1) are played the same way: Salesforce's own
  * field checks answer Kvell's field contract (core/door/fields.json, DATA-47).
  */
@@ -38,7 +39,9 @@ private class KvellDoorCasesTest {
         'programDays' => 'Kvell_Program_Day__c', 'specialDays' => 'Kvell_Special_Day__c', 'specialDayRooms' => 'Kvell_Special_Day_Room__c',
         'usualBlocks' => 'Kvell_Usual_Block__c', 'absences' => 'Kvell_Absence__c', 'covers' => 'Kvell_Cover__c',
         'requests' => 'Kvell_Request__c', 'messages' => 'Kvell_Message__c', 'overrides' => 'Kvell_Override__c',
-        'dayChanges' => 'Kvell_Day_Change__c', 'meetings' => 'Kvell_Meeting__c'
+        'dayChanges' => 'Kvell_Day_Change__c', 'meetings' => 'Kvell_Meeting__c',
+        // Made only by a case's changes, never by the table, and read back in `fields`.
+        'calendarEvents' => 'Kvell_Calendar_Event__c', 'messageTemplates' => 'Kvell_Message_Template__c', 'dailyCounts' => 'Kvell_Daily_Count__c'
     };
     /** The lists whose records belong to a location by their own Center__c. */
     private static final Set<String> AT_LOCATION = new Set<String>{ 'ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays' };
@@ -97,6 +100,55 @@ private class KvellDoorCasesTest {
         return u;
     }
 
+    /**
+     * ACCESS-9: an admin like `firstName`'s, who also holds a permission set made for this test alone that may delete the
+     * records `deleted` names (objects), for an earlier change marked `asRemover`: Kvell Admin has no delete right for
+     * them, and is never widened. Made, as every user, outside the main transaction (MIXED_DML).
+     */
+    private static User remover(String firstName, Set<String> deleted) {
+        User u = admin(firstName, false);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet removes = new PermissionSet(Name = 'Kvell_Test_Remover_' + Math.abs(Crypto.getRandomInteger()), Label = 'Kvell test remover');
+            insert removes;
+            List<ObjectPermissions> rights = new List<ObjectPermissions>();
+            for (String o : deleted) {
+                rights.add(new ObjectPermissions(ParentId = removes.Id, SobjectType = o, PermissionsRead = true, PermissionsEdit = true, PermissionsDelete = true));
+            }
+            // A detail's rights need its master's read (a request's location) in the same set, once each.
+            Set<String> masters = new Set<String>();
+            for (String o : deleted) {
+                for (Schema.SObjectField f : Schema.getGlobalDescribe().get(o).getDescribe().fields.getMap().values()) {
+                    Schema.DescribeFieldResult d = f.getDescribe();
+                    if (d.getRelationshipOrder() == null) continue;
+                    for (Schema.SObjectType master : d.getReferenceTo()) {
+                        String m = String.valueOf(master);
+                        if (!deleted.contains(m)) masters.add(m);
+                    }
+                }
+            }
+            for (String m : masters) rights.add(new ObjectPermissions(ParentId = removes.Id, SobjectType = m, PermissionsRead = true));
+            insert rights;
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = removes.Id);
+        }
+        return u;
+    }
+
+    /** The objects the `earlier` changes marked `asRemover` delete. */
+    private static Set<String> removedBy(List<Object> earlier) {
+        Set<String> deleted = new Set<String>();
+        for (Object raw : earlier) {
+            Map<String, Object> e = (Map<String, Object>) raw;
+            if (e.get('asRemover') != true || !(e.get('change') instanceof Map<String, Object>)) continue;
+            Object steps = ((Map<String, Object>) e.get('change')).get('steps');
+            if (!(steps instanceof List<Object>)) continue;
+            for (Object step : (List<Object>) steps) {
+                Map<String, Object> st = (Map<String, Object>) step;
+                if (st.get('op') == 'delete') deleted.add((String) st.get('o'));
+            }
+        }
+        return deleted;
+    }
+
     /** The table's records, and the second location's when `also`, each list in one save. */
     private static void makeRecords(Boolean also, Object edits) {
         for (String name : LISTS) {
@@ -131,7 +183,8 @@ private class KvellDoorCasesTest {
             // Every location opens to every admin, as in the in-memory door; Salesforce keeps a second
             // location to the people chosen as it is made (ACCESS-44), so it is opened after.
             if (name == 'centers') {
-                for (SObject center : records) center.put('Only_People_Chosen__c', false);
+                // A location the case `set` keeps to the people chosen stays so (ACCESS-52).
+                for (SObject center : records) if (center.get('Only_People_Chosen__c') != true) center.put('Only_People_Chosen__c', false);
                 update records;
             }
             for (Integer i = 0; i < records.size(); i++) ids.put(tableIds[i], records[i].Id);
@@ -215,6 +268,12 @@ private class KvellDoorCasesTest {
             return Decimal.valueOf(String.valueOf(value)).stripTrailingZeros().toPlainString();
         }
         if (value instanceof Id) value = String.valueOf(value);
+        // A date is the text the cases use ("2026-12-07"), a time likewise ("09:00:00"); other comparisons are unchanged.
+        if (value instanceof Date) return String.valueOf((Date) value);
+        if (value instanceof Time) {
+            Time t = (Time) value;
+            return String.valueOf(1000 + t.hour()).substring(1) + ':' + String.valueOf(1000 + t.minute()).substring(1) + ':' + String.valueOf(1000 + t.second()).substring(1);
+        }
         if (value instanceof String) {
             List<String> parts = new List<String>();
             for (String part : ((String) value).split(':')) {
@@ -286,6 +345,10 @@ private class KvellDoorCasesTest {
             for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
         }
         Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
+        List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
+        // ACCESS-9: an earlier change that removes what Kvell Admin can't is sent by Dana's double, who also may.
+        Set<String> deleted = removedBy(earlier);
+        if (!deleted.isEmpty()) users.put('remover', remover('Dana', deleted));
         if (c.get('empty') != true) makeRecords(c.get('also') == true, c.get('set'));
         // The center's last ID number (DATA-64): `startLast`, else the table's `last` (`alsoLast` with a second location); none is kept for an empty case.
         Object startLast = c.get('startLast') != null ? c.get('startLast') : c.get('empty') == true ? 0 : c.get('also') == true ? table().get('alsoLast') : table().get('last');
@@ -293,7 +356,6 @@ private class KvellDoorCasesTest {
             insert new Kvell_Id_Series__c(Name = 'Center', Key__c = 'center', Last__c = Decimal.valueOf(String.valueOf(startLast)));
         }
         removeGone(c.get('gone'), c.get('also') == true);
-        List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // What this keeper must answer: the case's own, or what it names for Salesforce on purpose.
         Map<String, Object> expected = new Map<String, Object>(c);
         Map<String, Object> keepers = (Map<String, Object>) c.get('keepers');
@@ -310,7 +372,8 @@ private class KvellDoorCasesTest {
             Map<String, Object> e = (Map<String, Object>) raw;
             Map<String, Object> change = (Map<String, Object>) translate(e.get('change'), null, null);
             if (change.get('undo') == null) changes++;
-            Map<String, Object> done = call(change, stamp(Datetime.now().addMinutes(1)), entries, users.get((String) e.get('by')));
+            User sender = e.get('asRemover') == true ? users.get('remover') : users.get((String) e.get('by'));
+            Map<String, Object> done = call(change, stamp(Datetime.now().addMinutes(1)), entries, sender);
             Assert.areEqual(true, done.get('ok'), name + ': an earlier change: ' + done);
             entries.add((String) done.get('entryId'));
             if (done.get('ids') instanceof Map<String, Object>) {
@@ -387,6 +450,7 @@ private class KvellDoorCasesTest {
                 }
             }
         }
+        if (expected.get('absent') != null) noneHolds((List<Object>) expected.get('absent'), name);
         if (c.get('madeAt') != null) {
             Id at = ids.get((String) c.get('madeAt'));
             Assert.areEqual(at, [SELECT Center__c FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Center__c, name + ': the history entry\'s location');
@@ -398,9 +462,38 @@ private class KvellDoorCasesTest {
         }
     }
 
+    private static final Set<Schema.DisplayType> TEXT_TYPES = new Set<Schema.DisplayType>{
+        Schema.DisplayType.STRING, Schema.DisplayType.TEXTAREA, Schema.DisplayType.EMAIL, Schema.DisplayType.PHONE,
+        Schema.DisplayType.PICKLIST, Schema.DisplayType.MULTIPICKLIST, Schema.DisplayType.URL, Schema.DisplayType.COMBOBOX
+    };
+
+    /** `absent`: no text field of any Kvell record (the history and the support log too) holds any of `texts`. */
+    private static void noneHolds(List<Object> texts, String name) {
+        for (Schema.SObjectType kind : Schema.getGlobalDescribe().values()) {
+            String o = String.valueOf(kind);
+            if (!o.startsWithIgnoreCase('Kvell_') || !o.endsWithIgnoreCase('__c')) continue;
+            Schema.DescribeSObjectResult d = kind.getDescribe();
+            if (d.isCustomSetting() || !d.isQueryable()) continue;
+            List<String> fields = new List<String>();
+            for (Schema.SObjectField f : d.fields.getMap().values()) {
+                if (TEXT_TYPES.contains(f.getDescribe().getType())) fields.add(f.getDescribe().getName());
+            }
+            if (fields.isEmpty()) continue;
+            for (SObject r : Database.query('SELECT ' + String.join(fields, ', ') + ' FROM ' + o)) {
+                for (String f : fields) {
+                    String value = r.get(f) == null ? null : String.valueOf(r.get(f));
+                    if (value == null) continue;
+                    for (Object text : texts) {
+                        if (value.containsIgnoreCase((String) text)) Assert.fail(name + ': ' + o + '.' + f + ' still holds "' + text + '": ' + value);
+                    }
+                }
+            }
+        }
+    }
+
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(134, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(186, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1143,6 +1236,318 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case134() {
         play(133);
+    }
+
+    // HIST-25 HIST-26 HIST-27 HIST-30 DATA-67 ACCESS-52
+    @IsTest
+    static void case135() {
+        play(134);
+    }
+
+    // ACCESS-52
+    @IsTest
+    static void case136() {
+        play(135);
+    }
+
+    // ACCESS-52
+    @IsTest
+    static void case137() {
+        play(136);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case138() {
+        play(137);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case139() {
+        play(138);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case140() {
+        play(139);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case141() {
+        play(140);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case142() {
+        play(141);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case143() {
+        play(142);
+    }
+
+    // HIST-25
+    @IsTest
+    static void case144() {
+        play(143);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case145() {
+        play(144);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case146() {
+        play(145);
+    }
+
+    // HIST-28
+    @IsTest
+    static void case147() {
+        play(146);
+    }
+
+    // HIST-29 DATA-67
+    @IsTest
+    static void case148() {
+        play(147);
+    }
+
+    // HIST-29
+    @IsTest
+    static void case149() {
+        play(148);
+    }
+
+    // HIST-29
+    @IsTest
+    static void case150() {
+        play(149);
+    }
+
+    // DATA-67 ACCESS-52
+    @IsTest
+    static void case151() {
+        play(150);
+    }
+
+    // DATA-67
+    @IsTest
+    static void case152() {
+        play(151);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case153() {
+        play(152);
+    }
+
+    // DATA-67 HIST-29
+    @IsTest
+    static void case154() {
+        play(153);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case155() {
+        play(154);
+    }
+
+    // HIST-26
+    @IsTest
+    static void case156() {
+        play(155);
+    }
+
+    // HIST-30 HIST-27 HIST-28
+    @IsTest
+    static void case157() {
+        play(156);
+    }
+
+    // HIST-27 HIST-32 HIST-28
+    @IsTest
+    static void case158() {
+        play(157);
+    }
+
+    // HIST-32
+    @IsTest
+    static void case159() {
+        play(158);
+    }
+
+    // HIST-26 HIST-32
+    @IsTest
+    static void case160() {
+        play(159);
+    }
+
+    // HIST-26 HIST-27
+    @IsTest
+    static void case161() {
+        play(160);
+    }
+
+    // HIST-26 HIST-27 HIST-30 HIST-32
+    @IsTest
+    static void case162() {
+        play(161);
+    }
+
+    // HIST-30 HIST-33
+    @IsTest
+    static void case163() {
+        play(162);
+    }
+
+    // HIST-30 HIST-32
+    @IsTest
+    static void case164() {
+        play(163);
+    }
+
+    // HIST-30 HIST-32
+    @IsTest
+    static void case165() {
+        play(164);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case166() {
+        play(165);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case167() {
+        play(166);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case168() {
+        play(167);
+    }
+
+    // HIST-26
+    @IsTest
+    static void case169() {
+        play(168);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case170() {
+        play(169);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case171() {
+        play(170);
+    }
+
+    // HIST-32
+    @IsTest
+    static void case172() {
+        play(171);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case173() {
+        play(172);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case174() {
+        play(173);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case175() {
+        play(174);
+    }
+
+    // HIST-30 HIST-34
+    @IsTest
+    static void case176() {
+        play(175);
+    }
+
+    // HIST-28 HIST-30
+    @IsTest
+    static void case177() {
+        play(176);
+    }
+
+    // HIST-30
+    @IsTest
+    static void case178() {
+        play(177);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case179() {
+        play(178);
+    }
+
+    // HIST-34
+    @IsTest
+    static void case180() {
+        play(179);
+    }
+
+    // HIST-26 HIST-27 HIST-34
+    @IsTest
+    static void case181() {
+        play(180);
+    }
+
+    // HIST-35
+    @IsTest
+    static void case182() {
+        play(181);
+    }
+
+    // HIST-35
+    @IsTest
+    static void case183() {
+        play(182);
+    }
+
+    // HIST-35 ACT-75
+    @IsTest
+    static void case184() {
+        play(183);
+    }
+
+    // HIST-35
+    @IsTest
+    static void case185() {
+        play(184);
+    }
+
+    // HIST-35
+    @IsTest
+    static void case186() {
+        play(185);
     }
 
     // DATA-47

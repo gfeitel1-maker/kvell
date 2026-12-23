@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { Records, Id, DateText, TimeText, UsualBlock } from 'kvell/types' */
 /** @import { CenterWords } from 'c/kvellWords' */
-import { activeOn, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
+import { choosable, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
 import { weekDays, spoken } from 'c/kvellGrid';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
@@ -77,7 +77,7 @@ function onBoard(b) {
  */
 export function boardOf(data, today) {
     const words = data?.words;
-    const teachers = (data?.teachers ?? []).filter((t) => activeOn(t, today));
+    const teachers = (data?.teachers ?? []).filter((t) => choosable(t, today));
     const byTeacher = new Map(teachers.map((t) => [t.id, t]));
     const rooms = sortPlaces(data?.rooms ?? []);
     const roomIds = new Set(rooms.map((r) => r.id));

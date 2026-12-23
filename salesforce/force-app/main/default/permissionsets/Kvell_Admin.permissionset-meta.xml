@@ -501,6 +501,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>Kvell_Teacher__c.Erased__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Teacher__c.Qualified_As_Lead__c</field>
         <readable>true</readable>

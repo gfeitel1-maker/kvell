@@ -160,7 +160,9 @@ export function hoursFor(data, period) {
     }
     /** @type {(a: { name: string }, b: { name: string }) => number} */
     const byName = (a, b) => compareNames(a.name, b.name);
-    const totals = [...byPerson.values()].sort((a, b) => byName(a, b) || a.employeeNumber.localeCompare(b.employeeNumber));
+    // TEACH-671: people are kept apart by who they are, never by name: two people erased, both "Former teacher" with no ID
+    // number, keep a row each, in one order every time.
+    const totals = [...byPerson.values()].sort((a, b) => byName(a, b) || a.employeeNumber.localeCompare(b.employeeNumber) || String(a.teacherId).localeCompare(String(b.teacherId)));
     const order = new Map(totals.map((t, i) => [t.teacherId, i]));
     days.sort((a, b) => (order.get(a.teacherId) ?? 0) - (order.get(b.teacherId) ?? 0) || a.date.localeCompare(b.date));
     // The center's own reasons in its order, then any other an absence gives, then none given.

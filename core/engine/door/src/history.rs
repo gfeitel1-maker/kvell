@@ -44,20 +44,78 @@ impl Entry {
 }
 
 /// The history, oldest first.
+///
+/// While a mark is open (`mark`), every entry written over in place (HIST-27: an erasure rewrites the
+/// entries it cleans) is kept in `journal` as it was, so going back to the mark puts it back; the journal
+/// is let go when the last mark is.
 #[derive(Clone, Default)]
 pub struct History {
     entries: Vec<Entry>,
     /// The text of the fields entries are found by, one copy of each (a location, who, a group).
     shared: HashSet<Rc<str>>,
+    /// Each entry written over since the oldest open mark, with its place, as it was.
+    journal: Vec<(usize, Entry)>,
+    marks: usize,
+}
+
+/// Where the history was, to go back to: how many entries, its place in the journal, and how many marks
+/// were open before it.
+pub struct HistoryMark {
+    len: usize,
+    journal: usize,
+    depth: usize,
 }
 
 impl History {
-    pub fn len(&self) -> usize {
-        self.entries.len()
+    /// A mark to go back to, at a cost that doesn't grow with the history. Every mark is either gone back
+    /// to (`back`) or let go (`release`), the last made first.
+    pub fn mark(&mut self) -> HistoryMark {
+        self.marks += 1;
+        HistoryMark {
+            len: self.entries.len(),
+            journal: self.journal.len(),
+            depth: self.marks - 1,
+        }
     }
 
-    pub fn truncate(&mut self, len: usize) {
-        self.entries.truncate(len);
+    /// The history as it was at `mark`: each entry written over since put back, last first, and those
+    /// added since gone.
+    pub fn back(&mut self, mark: HistoryMark) {
+        while self.journal.len() > mark.journal {
+            let Some((at, was)) = self.journal.pop() else {
+                break;
+            };
+            if let Some(slot) = self.entries.get_mut(at) {
+                *slot = was;
+            }
+        }
+        self.entries.truncate(mark.len);
+        self.release(mark);
+    }
+
+    /// `mark` let go (and any made after it): the journal with it, once no mark is open.
+    pub fn release(&mut self, mark: HistoryMark) {
+        self.marks = mark.depth;
+        if self.marks == 0 {
+            self.journal.clear();
+        }
+    }
+
+    /// The entry at `at` written over by `entry` (HIST-27), its fields found by read again; the one it
+    /// replaces kept while a mark is open.
+    pub fn replace(&mut self, at: usize, entry: &Value) {
+        let new = self.entry_of(entry);
+        if let Some(slot) = self.entries.get_mut(at) {
+            let was = std::mem::replace(slot, new);
+            if self.marks > 0 {
+                self.journal.push((at, was));
+            }
+        }
+    }
+
+    /// The JSON text entry `at` is kept as.
+    pub fn text_at(&self, at: usize) -> Option<&str> {
+        self.entries.get(at).map(|e| &*e.text)
     }
 
     /// ACCESS-48: every entry at `location` gone, as a removed location's history goes with it.
@@ -71,6 +129,12 @@ impl History {
 
     /// `entry` added last: written down as JSON keeps it.
     pub fn push(&mut self, entry: &Value) {
+        let e = self.entry_of(entry);
+        self.entries.push(e);
+    }
+
+    /// `entry` as it is kept: its JSON text, and the fields it is found by read out.
+    fn entry_of(&mut self, entry: &Value) -> Entry {
         let text: Rc<str> = Rc::from(stringify(entry).unwrap_or_else(|| "null".into()));
         let id = entry.get("id");
         let location = self.share(entry.get("location"));
@@ -78,7 +142,7 @@ impl History {
         let by_id = self.share(entry.get("byId"));
         let at = entry.get("at");
         let undoes = entry.get("undoes");
-        self.entries.push(Entry {
+        Entry {
             id,
             location,
             group,
@@ -86,7 +150,7 @@ impl History {
             at,
             undoes,
             text,
-        });
+        }
     }
 
     fn share(&mut self, v: Value) -> Value {

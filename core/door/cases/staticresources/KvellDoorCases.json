@@ -1,5 +1,5 @@
 {
-    "about": "One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds, 'fields' the values the records must then hold, by list and id (an id may be '$made.<ref>', a record the change or an earlier one made for that ref), and 'set' fields of the table's records changed before the case, list by list and id by id (a null takes the field away). '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. The center's last ID number (DATA-63, D235, D280) is kept outside the location records: a case starts with the table's 'last' ('alsoLast' with 'also'), or its own 'startLast', and 'last' says what it must be after the case. A step opening a Kvell file may carry 'idLast', the file's last number. Every name is invented.",
+    "about": "An `earlier` entry may say `asRemover: true`: its steps delete records Kvell Admin has no delete right for (ACCESS-3), so the Salesforce runner makes that change as a test user who also holds a test-only permission set allowing the delete, the door and its history entry as ever; the other runners ignore it. One table of cases for Kvell's door, that every record keeper must answer alike: run in Jest against the in-memory door (core/door/memoryDoor.js) by scripts/memoryDoor.test.js, and in Salesforce against KvellDoor by the Apex test KvellDoorCasesTest, which reads this file as the static resource KvellDoorCases. Each case: changes made first by another admin or by you ('earlier', each { by, change }), then 'change', sent with when the records were read ('seen': 'start' is before the earlier changes, otherwise after them). 'gone' lists the table's records removed outside Kvell before the case (Kvell itself never removes a teacher or a room, ACCESS-3): each must be one of the table's records, and none of the table's records may point at it, so what hangs off a removed record never comes into it. An id no record has (such as 't9') is one that is nowhere: never made, never removed. 'answer' is what the door must answer (the keys given), 'also': true adds the second location's records, 'madeAt' the location the last record made and its history entry belong to, 'counts' how many records each list then holds, 'fields' the values the records must then hold, by list and id (an id may be '$made.<ref>', a record the change or an earlier one made for that ref), and 'set' fields of the table's records changed before the case, list by list and id by id (a null takes the field away). '$last' in an undo names the entry the last earlier change made, '$first' the entry the first one made, and '$<n>' the entry the nth one made ('$3' the third); '$made.<ref>' names the record an earlier change made for that step's ref. 'fieldCases' hold every keeper to Kvell's field contract (core/door/fields.json, DATA-47): each is played as a case is, its answer pinned on 'ok' and 'kind' only, since each keeper words a refusal its own way; Salesforce's door and the Rust keeper answer them, the in-memory door doesn't (D177). An earlier change may be an Undo ({ undo: '$<n>' }), and an earlier change or 'change' a Send ({ send: [message ids], label }: the door's send, KvellController.sendMessages on Salesforce). 'history' is the whole history after the case, oldest first, each entry holding the keys given: 'label', 'area', 'action', 'by' (the admin's first name), 'undoes' ('$<n>', or null) and 'records' (each { op, name }, and its 'before' and 'after' values where given, each whole, as Salesforce's runner compares them). 'overseers' lists the admins who look after every location (Kvell Overseer); none unless given. 'seen': 'same' is the very second the last earlier change saved its records in (HIST-3). 'empty': true starts with no records at all, not even the center. 'keepers' names what one keeper ('memoryDoor', 'rust', 'salesforce') answers instead, on purpose, with 'why': its 'answer', 'counts', 'fields' or 'history' replace the case's for that keeper alone; used only where docs/engineering/door-contract.md lists the difference as meant. The center's last ID number (DATA-63, D235, D280) is kept outside the location records: a case starts with the table's 'last' ('alsoLast' with 'also'), or its own 'startLast', and 'last' says what it must be after the case. A step opening a Kvell file may carry 'idLast', the file's last number. A change may be an erasure ({ erase: teacher id, name, location }: HIST-25 to HIST-31, which needs the table's 'overseers'); 'absent' lists text that nothing a keeper holds, in any record or history entry (compared ignoring letter case), may still contain after the case, and a case's 'last' may then be checked as for any change (T24). Every name is invented.",
     "users": { "u1": "Dana", "u2": "Jordan" },
     "records": {
         "centers": [{ "Id": "c1", "Name": "Birch Test Center", "Time_Zone__c": "America/New_York", "Open_Time__c": "07:00:00.000Z", "Close_Time__c": "18:00:00.000Z", "Open_Weekdays__c": "Monday;Tuesday;Wednesday;Thursday;Friday;Saturday", "Only_People_Chosen__c": false }],
@@ -1093,6 +1093,492 @@
             "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Employee_Number__c": "  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA " }}]},
             "answer": { "ok": true},
             "fields": { "teachers": { "t1": { "Employee_Number__c": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }}}
+        },
+        {
+            "name": "HIST-25 HIST-26 HIST-27 HIST-30 DATA-67 ACCESS-52 erasing a person takes their details from their record, what they wrote, other text and every stored label and value, and keeps the history's entries",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Recorded Ana Example out on Mon, Jan 6", "area": "Absences", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Absence__c", "ref": "a0", "name": "Ana Example out Jan 6", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-06", "Reason__c": "Flu"}}]}}, {"by": "u1", "change": {"label": "Added a time-off request from Ana Example", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q0", "name": "Ana Example's request", "fields": {"Source__c": "Paste", "Teacher__c": "t1", "Status__c": "Accepted", "Start_Date__c": "2020-01-06", "End_Date__c": "2020-01-06", "Text__c": "I am ill, call Ana Example on 555-0142", "From__c": "ana@example.com"}}]}}, {"by": "u1", "change": {"label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Subject__c": "Cover for Ana Example", "Body__c": "Hello Ana Example, you are out.", "Kvell_Text__c": "Hello Ana Example", "Before__c": "Ana Example works 9 to 5"}}]}}, {"by": "u1", "change": {"label": "Wrote a message to Cara Float", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m1", "name": "A message to Cara Float", "fields": {"Teacher__c": "t2", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Body__c": "Ana Example is out; ana  example too; Ana will return"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Ana Example asked for this"}}]}}, {"by": "u1", "change": {"label": "Changed Ana Example's contact details", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": {"Mobile__c": "555-0199", "Employee_Number__c": "ID-7421"}}]}}, {"by": "u1", "change": {"label": "Moved Story Hour to the library with Ana Example", "area": "Setup", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Program__c", "id": "p2", "name": "Story Hour", "fields": {"Place__c": "Library with Ana Example"}}]}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details."},
+            "absent": ["Ana Example", "ana@example.com", "555-0142", "555-0199", "ID-7421", "Flu", "ana  example"],
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null, "Mobile__c": null, "Employee_Number__c": null, "Preferred_Channel__c": null, "Active__c": false, "Erased__c": true, "Role__c": "Lead"}, "t2": {"Name": "Cara Float"}}, "absences": {"$made.a0": {"Reason__c": null, "Date__c": "2020-01-06", "Teacher__c": "t1"}}, "requests": {"$made.q0": {"Text__c": null, "From__c": null, "Status__c": "Accepted", "Start_Date__c": "2020-01-06"}}, "messages": {"$made.m0": {"Subject__c": null, "Body__c": null, "Kvell_Text__c": null, "Before__c": null, "Status__c": "Discarded"}, "$made.m1": {"Body__c": "Former teacher is out; Former teacher too; Ana will return"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher asked for this"}}, "programs": {"p2": {"Name": "Story Hour", "Place__c": "Library with Former teacher"}}, "covers": {"cv1": {"Teacher__c": "t1", "Date__c": "2020-01-01"}}},
+            "last": 3,
+            "counts": {"teachers": 3, "absences": 1, "requests": 1, "messages": 2, "overrides": 1, "covers": 2},
+            "history": [{"label": "Recorded Former teacher out on Mon, Jan 6", "area": "Absences", "action": "Added", "by": "Dana", "records": [{"op": "create", "name": "Former teacher out Jan 6"}]}, {"label": "Added a time-off request from Former teacher", "area": "Requests", "action": "Added", "by": "Dana"}, {"label": "Wrote a message to Former teacher", "area": "Messages", "action": "Added", "by": "Dana", "records": [{"op": "create", "name": "A message to Former teacher"}]}, {"label": "Wrote a message to Cara Float", "area": "Messages", "action": "Added", "by": "Dana"}, {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "by": "Dana"}, {"label": "Changed Former teacher's contact details", "area": "Teachers", "action": "Changed", "by": "Dana", "records": [{"op": "update", "name": "Former teacher"}]}, {"label": "Moved Story Hour to the library with Former teacher", "area": "Setup", "action": "Changed", "by": "Dana", "records": [{"op": "update", "name": "Story Hour", "before": {"Place__c": "Library"}, "after": {"Place__c": "Library with Former teacher"}}]}, {"label": "Erased a person's details", "area": "Teachers", "action": "Removed", "by": "Dana", "undoes": null, "records": [{"op": "erase", "name": "Former teacher"}]}]
+        },
+        {
+            "name": "ACCESS-52 only a Kvell overseer erases a person's details: another admin is refused, and nothing is erased",
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "Only a Kvell overseer can erase a person's details. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example", "Email__c": "ana@example.com"}}},
+            "counts": {"teachers": 3},
+            "history": []
+        },
+        {
+            "name": "ACCESS-52 someone who can't open the location is told nothing of it, overseer or not",
+            "also": true,
+            "set": {"centers": {"c1": {"Only_People_Chosen__c": true}}, "teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "That location isn't available. Please reload the page. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example"}}},
+            "history": []
+        },
+        {
+            "name": "HIST-25 someone still active is refused, with nothing erased",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": true, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "Ana Example is still active. Make them inactive first. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example", "Email__c": "ana@example.com"}}},
+            "history": []
+        },
+        {
+            "name": "HIST-25 a cover from today on is in the way, said in words",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2099-01-05"}}},
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "Ana Example still has a cover from today on. Take those off first. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example"}}},
+            "history": []
+        },
+        {
+            "name": "HIST-25 a usual block, an open request and a one-day change are in the way too, each said",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Added a block", "area": "Schedules", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Usual_Block__c", "ref": "b9", "name": "Block", "fields": {"Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Repeats__c": "On Chosen Dates", "Dates__c": "2099-01-05", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z"}}]}}, {"by": "u1", "change": {"label": "Added a request", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q9", "name": "Request", "fields": {"Source__c": "Paste", "Teacher__c": "t1", "Status__c": "New", "Start_Date__c": "2099-01-05", "End_Date__c": "2099-01-05", "Text__c": "Please"}}]}}, {"by": "u1", "change": {"label": "Added a change", "area": "Schedules", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Day_Change__c", "ref": "d9", "name": "Change", "fields": {"Teacher__c": "t1", "Date__c": "2099-01-05", "Kind__c": "Break", "Usual_Start_Time__c": "12:30:00.000Z", "Usual_End_Time__c": "13:00:00.000Z", "Start_Time__c": null, "End_Time__c": null}}]}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "Ana Example still has a usual schedule block, an open time-off request and a one-day change. Take those off first. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example"}}}
+        },
+        {
+            "name": "HIST-25 the name must be typed, and a name that isn't theirs is refused",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Ana", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "The name typed doesn't match. Nothing was erased."},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example", "Email__c": "ana@example.com"}}},
+            "history": []
+        },
+        {
+            "name": "HIST-25 the name typed matches ignoring letter case and extra spaces",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "  ana   EXAMPLE ", "location": "c1"},
+            "answer": {"ok": true},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Erased__c": true}}}
+        },
+        {
+            "name": "HIST-25 a person changed since the admin read them is not erased",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "seen": "start",
+            "earlier": [{"by": "u2", "change": {"label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": {"Qualified_As_Lead__c": true}}]}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "changed"},
+            "fields": {"teachers": {"t1": {"Name": "Ana Example"}}}
+        },
+        {
+            "name": "HIST-25 a person already erased is refused",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": false, "kind": "refused", "message": "This person's details were already erased. Nothing was erased."}
+        },
+        {
+            "name": "HIST-28 the erasure can't be undone",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"undo": "$1"},
+            "answer": {"ok": false, "kind": "refused", "message": "Erasing a person's details can't be undone. Nothing was undone."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Erased__c": true}}}
+        },
+        {
+            "name": "HIST-28 an earlier change to the person can't be undone, or it would bring their details back",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Ana Example's contact details", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": {"Mobile__c": "555-0199", "Employee_Number__c": "ID-7421"}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"undo": "$1"},
+            "answer": {"ok": false, "kind": "refused", "message": "That change belongs to a person whose details were erased, so it can't be undone. Nothing was undone."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Mobile__c": null}}},
+            "absent": ["555-0199", "ID-7421"]
+        },
+        {
+            "name": "HIST-28 a change that doesn't belong to the person can still be undone after an erasure",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Toddlers 1", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1", "fields": {"Child_Count__c": 9}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"undo": "$1"},
+            "answer": {"ok": true},
+            "fields": {"rooms": {"r1": {"Child_Count__c": 8}}}
+        },
+        {
+            "name": "HIST-29 DATA-67 nothing can be changed for an erased person: not their record, a record of theirs, nor a cover",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Changed a teacher", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Former teacher", "fields": {"Active__c": true}}]},
+            "answer": {"ok": false, "kind": "refused", "message": "That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved."},
+            "fields": {"teachers": {"t1": {"Active__c": false, "Name": "Former teacher"}}}
+        },
+        {
+            "name": "HIST-29 a cover can't be made for an erased person",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Added a cover", "steps": [{"op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2099-01-05", "start": "09:00", "end": "10:00"}]},
+            "answer": {"ok": false, "kind": "refused", "message": "That is for a person whose details were erased, so nothing can be changed for them. Nothing was saved."},
+            "counts": {"covers": 2}
+        },
+        {
+            "name": "HIST-29 a message for an erased person can't be sent",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Subject__c": "Cover for Ana Example", "Body__c": "Hello Ana Example, you are out.", "Kvell_Text__c": "Hello Ana Example", "Before__c": "Ana Example works 9 to 5"}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"send": ["$made.m0"], "label": "Sent 1 message"},
+            "answer": {"ok": false, "kind": "refused", "message": "Nothing was sent: that message is for a person whose details were erased."},
+            "fields": {"messages": {"$only": {"Status__c": "Discarded"}}}
+        },
+        {
+            "name": "DATA-67 a number Kvell made is never made again: a teacher made after an erasure is numbered past the center's last, whatever number the erased person typed",
+            "overseers": ["u1"],
+            "startLast": 3,
+            "last": 4,
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy", "Employee_Number__c": "88231"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Added a teacher", "steps": [{"op": "create", "o": "Kvell_Teacher__c", "ref": "n0", "name": "New Person", "fields": {"Name": "New Person", "Role__c": "Lead", "Active__c": true}}]},
+            "answer": {"ok": true},
+            "absent": ["88231"],
+            "fields": {"teachers": {"$made.n0": {"Employee_Number__c": "4"}, "t1": {"Employee_Number__c": null, "Erased__c": true}}}
+        },
+        {
+            "name": "DATA-67 a number the center typed may be used again once the person is erased",
+            "overseers": ["u1"],
+            "startLast": 3,
+            "last": 3,
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy", "Employee_Number__c": "88231"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Added a teacher", "steps": [{"op": "create", "o": "Kvell_Teacher__c", "ref": "n0", "name": "New Person", "fields": {"Name": "New Person", "Role__c": "Lead", "Active__c": true, "Employee_Number__c": "88231"}}]},
+            "answer": {"ok": true},
+            "fields": {"teachers": {"$made.n0": {"Employee_Number__c": "88231"}}}
+        },
+        {
+            "name": "HIST-30 another teacher with the same name keeps their name in other text, and the answer says so",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}, "t3": {"Name": "Ana Example"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Subject__c": "Cover for Ana Example", "Body__c": "Hello Ana Example, you are out.", "Kvell_Text__c": "Hello Ana Example", "Before__c": "Ana Example works 9 to 5"}}]}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here has the same name."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Erased__c": true}, "t3": {"Name": "Ana Example"}}, "messages": {"$made.m0": {"Body__c": null, "Subject__c": null}}},
+            "history": [{"label": "Wrote a message to Ana Example"}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "DATA-67 a plain change can't set that a person is erased",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"label": "Changed a teacher", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Cara Float", "fields": {"Erased__c": true}}]},
+            "answer": {"ok": false, "kind": "refused"},
+            "fields": {"teachers": {"t2": {"Name": "Cara Float"}}}
+        },
+        {
+            "name": "HIST-30 a name is replaced only whole: never inside a longer word, and a first name alone is left",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Wrote a message to Cara Float", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m1", "name": "A message to Cara Float", "fields": {"Teacher__c": "t2", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Body__c": "Ana Examples stay, Mana Example stays, (Ana Example), ANA EXAMPLE's."}}]}}],
+            "change": {"erase": "t1", "name": "Ana Example", "location": "c1"},
+            "answer": {"ok": true},
+            "fields": {"messages": {"$made.m1": {"Body__c": "Ana Examples stay, Mana Example stays, (Former teacher), Former teacher's."}}}
+        },
+        {"name": "HIST-26 a person who left on a day stays counted in the weeks before it: erasing leaves their active and the day they left as they were", "overseers": ["u1"], "set": {"teachers": {"t1": {"Active__c": true, "Inactive_From__c": "2020-01-01", "Email__c": "ana@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}}, "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}, "answer": {"ok": true, "said": "Erased a person's details."}, "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null, "Mobile__c": null, "Active__c": true, "Inactive_From__c": "2020-01-01", "Erased__c": true}}}},
+        {
+            "name": "HIST-30 HIST-27 HIST-28 a longer name holding the person's name stays whole, another teacher's now or before, in the records, the history and an Undo after the erasure",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}, "t2": {"Name": "Kim Sample Jones"}, "t3": {"Name": "Mary-Kim Sample"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Kim Sample Jones", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Kim Sample Jones", "fields": {"Name": "Kim Sample Smith"}}]}}, {"by": "u1", "change": {"label": "Added Kim Sample-Lee", "area": "Teachers", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Teacher__c", "ref": "k4", "name": "Kim Sample-Lee", "fields": {"Name": "Kim Sample-Lee", "Role__c": "Lead", "Active__c": true}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Note by Kim Sample Smith", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample Smith, Kim Sample Jones, Mary-Kim Sample, Kim Sample-Lee and Kim Sample were in"}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"}}],
+            "change": {"undo": "$1"},
+            "answer": {"ok": true},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Erased__c": true}, "t2": {"Name": "Kim Sample Jones"}, "t3": {"Name": "Mary-Kim Sample"}, "$made.k4": {"Name": "Kim Sample-Lee"}}, "overrides": {"$made.o0": {"Note__c": "Kim Sample Smith, Kim Sample Jones, Mary-Kim Sample, Kim Sample-Lee and Former teacher were in"}}},
+            "history": [{"label": "Changed Kim Sample Jones", "records": [{"op": "update", "name": "Kim Sample Jones", "before": {"Name": "Kim Sample Jones"}, "after": {"Name": "Kim Sample Smith"}}]}, {"label": "Added Kim Sample-Lee", "records": [{"op": "create", "name": "Kim Sample-Lee"}]}, {"label": "Noted a room on Mon, Jan 6", "records": [{"op": "create", "name": "Note by Kim Sample Smith"}]}, {"label": "Erased a person's details"}, {"label": "Undid: changed Kim Sample Jones", "undoes": "$1", "records": [{"op": "update", "name": "Kim Sample Jones", "before": {"Name": "Kim Sample Smith"}, "after": {"Name": "Kim Sample Jones"}}]}]
+        },
+        {
+            "name": "HIST-27 HIST-32 HIST-28 another teacher's own address and mobile in the history are never changed, nor taken out where they still use or used them, and an Undo of their change after the erasure puts their own back",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Cara Float", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Cara Float", "fields": {"Email__c": "kim@example.com", "Mobile__c": "555-0142"}}]}}, {"by": "u1", "change": {"label": "Changed Cara Float again", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Cara Float", "fields": {"Email__c": "cara@example.com", "Mobile__c": "555-0177"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample: call 555-0142 or write kim@example.com"}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"}}],
+            "change": {"undo": "$2"},
+            "answer": {"ok": true},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null, "Mobile__c": null}, "t2": {"Name": "Cara Float", "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher: call 555-0142 or write kim@example.com"}}},
+            "history": [{"label": "Changed Cara Float", "records": [{"op": "update", "before": {"Email__c": null, "Mobile__c": null}, "after": {"Email__c": "kim@example.com", "Mobile__c": "555-0142"}}]}, {"label": "Changed Cara Float again", "records": [{"op": "update", "before": {"Email__c": "kim@example.com", "Mobile__c": "555-0142"}, "after": {"Email__c": "cara@example.com", "Mobile__c": "555-0177"}}]}, {"label": "Noted a room on Mon, Jan 6"}, {"label": "Erased a person's details"}, {"label": "Undid: changed Cara Float again", "undoes": "$2"}]
+        },
+        {
+            "name": "HIST-32 a mobile is taken out only with 7 digits or more and no digit touching it: shorter ones, now or before, never touch dates, times or room names",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "-"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Kim Sample", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Kim Sample", "fields": {"Mobile__c": "5550142"}}]}}, {"by": "u1", "change": {"label": "Changed Kim Sample again", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Kim Sample", "fields": {"Mobile__c": "12"}}]}}, {"by": "u1", "change": {"label": "Changed Toddlers 1 on Dec 12, 9:12 AM", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r1", "name": "Toddlers 1", "fields": {"Name": "Toddlers 12"}}]}}, {"by": "u1", "change": {"label": "Noted Toddlers 12 on 2020-12-12", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 12 note on 2020-12-12", "fields": {"Room__c": "r1", "Date__c": "2020-12-12", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "9:00 - 10:00 in Toddlers 12 on 2020-12-12 at 12:12; call 5550142, not 15550142 or 55501420"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: their mobile written another way."},
+            "fields": {"rooms": {"r1": {"Name": "Toddlers 12"}}, "overrides": {"$made.o0": {"Note__c": "9:00 - 10:00 in Toddlers 12 on 2020-12-12 at 12:12; call (removed), not 15550142 or 55501420"}}, "teachers": {"t1": {"Mobile__c": null}}},
+            "history": [{"label": "Changed Former teacher", "records": [{"name": "Former teacher", "before": {"Mobile__c": null}, "after": {"Mobile__c": null}}]}, {"label": "Changed Former teacher again", "records": [{"name": "Former teacher", "before": {"Mobile__c": null}, "after": {"Mobile__c": null}}]}, {"label": "Changed Toddlers 1 on Dec 12, 9:12 AM", "records": [{"name": "Toddlers 1", "before": {"Name": "Toddlers 1"}, "after": {"Name": "Toddlers 12"}}]}, {"label": "Noted Toddlers 12 on 2020-12-12", "records": [{"name": "Toddlers 12 note on 2020-12-12"}]}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-26 HIST-32 a request linked to nobody is the person's only when its sender's whole address is theirs; an address that holds theirs is someone else's, as is a request of another teacher",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "an@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Added requests", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Teacher__c": "t3", "Status__c": "Accepted", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "Jean <jean@example.com>", "Text__c": "Jean needs Friday off"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q2", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "jean@example.com", "Text__c": "Jean again"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q3", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "Kim S <AN@Example.com>", "Text__c": "I need Monday off"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q4", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": " an@example.com ", "Text__c": "Me again"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q5", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "an@example.com.au", "Text__c": "Someone else"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "absent": ["I need Monday off", "Me again", "Kim S <"],
+            "fields": {"requests": {"$made.q1": {"Teacher__c": "t3", "From__c": "Jean <jean@example.com>", "Text__c": "Jean needs Friday off"}, "$made.q2": {"From__c": "jean@example.com", "Text__c": "Jean again"}, "$made.q3": {"From__c": null, "Text__c": null}, "$made.q4": {"From__c": null, "Text__c": null}, "$made.q5": {"From__c": "an@example.com.au", "Text__c": "Someone else"}}}
+        },
+        {
+            "name": "HIST-26 HIST-27 a record belongs to whoever it names now: a request given to another teacher keeps its text, and one removed belongs to the person its history names",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Added a request", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Teacher__c": "t1", "Status__c": "Accepted", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "lee@example.com", "Text__c": "Lee needs Monday off"}}]}}, {"by": "u1", "change": {"label": "Gave a request to Lee Example", "area": "Requests", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Request__c", "id": "$made.q1", "name": "A request", "fields": {"Teacher__c": "t3"}}]}}, {"by": "u1", "change": {"label": "Added another request", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q2", "name": "A request", "fields": {"Source__c": "Paste", "Teacher__c": "t1", "Status__c": "Accepted", "Start_Date__c": "2020-01-12", "End_Date__c": "2020-01-12", "From__c": "help@example.com", "Text__c": "my surgery"}}]}}, {"by": "u1", "asRemover": true, "change": {"label": "Removed a request", "area": "Requests", "action": "Removed", "steps": [{"op": "delete", "o": "Kvell_Request__c", "id": "$made.q2", "name": "A request"}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "absent": ["my surgery", "help@example.com"],
+            "counts": {"requests": 1},
+            "fields": {"requests": {"$made.q1": {"Teacher__c": "t3", "From__c": "lee@example.com", "Text__c": "Lee needs Monday off"}}},
+            "history": [{"label": "Added a request"}, {"label": "Gave a request to Lee Example"}, {"label": "Added another request"}, {"label": "Removed a request"}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-26 HIST-27 HIST-30 HIST-32 a person's earlier name, address and mobile go too, from the records and the history",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Maiden", "Active__c": false, "Email__c": "old@example.com", "Mobile__c": "555-0111"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Recorded Kim Maiden out on Tue, Dec 1", "area": "Absences", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Absence__c", "ref": "a0", "name": "Kim Maiden out Dec 1", "fields": {"Teacher__c": "t1", "Date__c": "2020-12-01", "Reason__c": "Sick"}}]}}, {"by": "u1", "change": {"label": "Wrote a message to Cara Float", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m1", "name": "A message to Cara Float", "fields": {"Teacher__c": "t2", "Date__c": "2020-12-01", "Status__c": "Sent", "Channel__c": "Copy", "Body__c": "Kim Maiden (555-0111) covers; write old@example.com"}}]}}, {"by": "u1", "change": {"label": "Added a request", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-12-01", "End_Date__c": "2020-12-01", "From__c": "old@example.com", "Text__c": "my surgery"}}]}}, {"by": "u1", "change": {"label": "Changed Kim Maiden", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Kim Maiden", "fields": {"Name": "Kim Sample", "Mobile__c": "555-0122", "Email__c": "new@example.com"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample, once Kim Maiden: 555-0122, new@example.com"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details."},
+            "absent": ["Kim Maiden", "555-0111", "old@example.com", "my surgery", "Kim Sample", "555-0122", "new@example.com", "Sick"],
+            "fields": {"messages": {"$made.m1": {"Body__c": "Former teacher ((removed)) covers; write (removed)", "Status__c": "Sent"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher, once Former teacher: (removed), (removed)"}}, "requests": {"$made.q1": {"From__c": null, "Text__c": null}}},
+            "history": [{"label": "Recorded Former teacher out on Tue, Dec 1", "records": [{"name": "Former teacher out Dec 1"}]}, {"label": "Wrote a message to Cara Float"}, {"label": "Added a request"}, {"label": "Changed Former teacher", "records": [{"name": "Former teacher", "before": {"Name": null, "Mobile__c": null, "Email__c": null}, "after": {"Name": null, "Mobile__c": null, "Email__c": null}}]}, {"label": "Noted a room on Mon, Jan 6"}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-30 HIST-33 a name at the start or end of a line is found as anywhere else, a line break being a space like any other",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Wrote a message to Cara Float", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m1", "name": "A message to Cara Float", "fields": {"Teacher__c": "t2", "Date__c": "2020-01-06", "Status__c": "Sent", "Channel__c": "Copy", "Subject__c": "Kim\nSample is out", "Body__c": "Hello,\nKim Sample is out.\nCall Kim Sample\nKim Sample\n555-0142\nThanks"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "absent": ["Kim Sample", "Kim\nSample", "555-0142"],
+            "fields": {"messages": {"$made.m1": {"Subject__c": "Former teacher is out", "Body__c": "Hello,\nFormer teacher is out.\nCall Former teacher\nFormer teacher\n(removed)\nThanks"}}}
+        },
+        {
+            "name": "HIST-30 HIST-32 the name, address and mobile go from calendar events, message wording, the center's contact and a special day's calendar too",
+            "overseers": ["u1"],
+            "set": {"centers": {"c1": {"Center_Contact__c": "Kim Sample, 555-0142"}}, "specialDays": {"s1": {"From_Calendar__c": "Kim Sample farewell"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Added Kim Sample's farewell", "area": "Setup", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Calendar_Event__c", "ref": "ce0", "name": "Kim Sample's farewell", "fields": {"Name": "Kim Sample's farewell", "First_Day__c": "2020-01-10", "Last_Day__c": "2020-01-10"}}, {"op": "create", "o": "Kvell_Message_Template__c", "ref": "mt0", "name": "About Kim Sample", "fields": {"Name": "About Kim Sample", "Subject__c": "For Kim Sample", "Body__c": "Dear Kim Sample, write kim@example.com", "Kind__c": "Own"}}, {"op": "create", "o": "Kvell_Meeting__c", "ref": "mg0", "name": "Meet Kim Sample", "fields": {"Meeting_Key__c": "k1", "Teacher__c": "t2", "Label__c": "Meet Kim Sample", "Weekday__c": "Monday", "Repeats__c": "Every Week", "Start_Time__c": "13:00:00.000Z", "End_Time__c": "13:30:00.000Z"}}, {"op": "create", "o": "Kvell_Daily_Count__c", "ref": "dc0", "name": "A count", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Count__c": 5, "Source__c": "Kim Sample"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details."},
+            "absent": ["Kim Sample", "555-0142", "kim@example.com"],
+            "fields": {"centers": {"c1": {"Center_Contact__c": "Former teacher, (removed)"}}, "specialDays": {"s1": {"From_Calendar__c": "Former teacher farewell"}}, "calendarEvents": {"$made.ce0": {"Name": "Former teacher's farewell", "First_Day__c": "2020-01-10"}}, "messageTemplates": {"$made.mt0": {"Name": "About Former teacher", "Subject__c": "For Former teacher", "Body__c": "Dear Former teacher, write (removed)"}}, "meetings": {"$made.mg0": {"Label__c": "Meet Former teacher", "Teacher__c": "t2"}}, "dailyCounts": {"$made.dc0": {"Source__c": "Former teacher", "Count__c": 5}}},
+            "history": [{"label": "Added Former teacher's farewell", "records": [{"name": "Former teacher's farewell"}, {"name": "About Former teacher"}, {"name": "Meet Former teacher"}, {"name": "A count"}]}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-30 HIST-32 an address or mobile another teacher here also has is left where it is written, and the person's name still goes",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}, "t2": {"Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample: 555-0142, kim@example.com"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "kim@example.com", "Text__c": "Who sent this?"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: an email address or mobile another teacher also has."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null, "Mobile__c": null}, "t2": {"Name": "Cara Float", "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher: 555-0142, kim@example.com"}}, "requests": {"$made.q1": {"From__c": "kim@example.com", "Text__c": "Who sent this?"}}}
+        },
+        {
+            "name": "HIST-30 a name that is also a room's here is left in other text, and the answer says so",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted Kim Sample on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Kim Sample note", "fields": {"Room__c": "r2", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9, kim@example.com"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: a room, program or age group here has the same name."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher"}}, "rooms": {"r2": {"Name": "Kim Sample"}}, "overrides": {"$made.o0": {"Note__c": "Kim Sample at 9, (removed)"}}},
+            "history": [{"label": "Noted Kim Sample on Mon, Jan 6", "records": [{"name": "Kim Sample note"}]}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-30 a name another teacher here had before is left in other text, and the answer says so",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}, "t2": {"Name": "Kim Sample"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Kim Sample", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Kim Sample", "fields": {"Name": "Cara Float"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher"}, "t2": {"Name": "Cara Float"}}, "overrides": {"$made.o0": {"Note__c": "Kim Sample at 9"}}},
+            "history": [{"label": "Changed Kim Sample", "records": [{"name": "Kim Sample", "before": {"Name": "Kim Sample"}, "after": {"Name": "Cara Float"}}]}, {"label": "Noted a room on Mon, Jan 6"}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-30 a room's or program's name that holds the person's name is theirs, left whole there and wherever it is written",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "programs": {"p2": {"Name": "Story Hour with Kim Sample"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted Kim Sample Room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Kim Sample Room note", "fields": {"Room__c": "r2", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample read in Kim Sample Room at Story Hour with Kim Sample"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name is still in the room Kim Sample Room and the special program Story Hour with Kim Sample. Rename them in Rooms and Calendar. Messages and history that mention them keep the old names."},
+            "fields": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "programs": {"p2": {"Name": "Story Hour with Kim Sample"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher read in Kim Sample Room at Story Hour with Kim Sample"}}},
+            "history": [{"label": "Noted Kim Sample Room on Mon, Jan 6", "records": [{"name": "Kim Sample Room note"}]}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-26 a message to the person not yet sent is set aside, so nothing of theirs waits to be sent; one sent stays sent",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Wrote messages to Kim Sample", "area": "Messages", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Kim Sample", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Body__c": "You cover"}}, {"op": "create", "o": "Kvell_Message__c", "ref": "m1", "name": "A message to Kim Sample", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-07", "Status__c": "Failed", "Channel__c": "Salesforce Email", "Body__c": "You cover again", "Result__c": "This teacher has no email address."}}, {"op": "create", "o": "Kvell_Message__c", "ref": "m2", "name": "A message to Kim Sample", "fields": {"Teacher__c": "t1", "Date__c": "2020-01-05", "Status__c": "Sent", "Channel__c": "Copy", "Body__c": "You covered"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "absent": ["You cover"],
+            "fields": {"messages": {"$made.m0": {"Status__c": "Discarded", "Body__c": null}, "$made.m1": {"Status__c": "Discarded", "Body__c": null, "Result__c": null}, "$made.m2": {"Status__c": "Sent", "Body__c": null}}}
+        },
+        {
+            "name": "HIST-30 a name matches ignoring letter case, the spaces between its words and the kind of apostrophe, but never with a letter, hyphen or apostrophe joined to it",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim O\u2019Neil", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "kim o'neil, KIM   O\u2019NEIL, Kim O\u2018Neil's, Kim\u00a0O'Neil, 'Kim O'Neil', Kim O'Neils, Kim O'Neil-Smith, O'Kim O'Neil"}}]}}],
+            "change": {"erase": "t1", "name": "Kim O\u2019Neil", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details."},
+            "fields": {"overrides": {"$made.o0": {"Note__c": "Former teacher, Former teacher, Former teacher's, Former teacher, 'Former teacher', Kim O'Neils, Kim O'Neil-Smith, O'Kim O'Neil"}}}
+        },
+        {
+            "name": "HIST-30 a hyphen joined to the name makes it another name, left as it is",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Mary-Kim Sample, Kim Sample-Lee, Kim Sample."}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "fields": {"overrides": {"$made.o0": {"Note__c": "Mary-Kim Sample, Kim Sample-Lee, Former teacher."}}}
+        },
+        {
+            "name": "HIST-32 an address is taken out only whole, ignoring letter case, and never as part of a longer one",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Write kim@example.com. Not akim@example.com, a.kim@example.com, kim@example.com.au or kim@example.community; <KIM@EXAMPLE.COM> is"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true},
+            "fields": {"overrides": {"$made.o0": {"Note__c": "Write (removed). Not akim@example.com, a.kim@example.com, kim@example.com.au or kim@example.community; <(removed)> is"}}}
+        },
+        {
+            "name": "HIST-34 a room, special program or age group whose name still holds the person's name is named in the answer, with the screen to rename it in",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "programs": {"p2": {"Name": "Story Hour with Kim Sample"}}, "ageGroups": {"g2": {"Name": "Kim Sample's Twos"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name is still in the room Kim Sample Room, the special program Story Hour with Kim Sample and the age group Kim Sample's Twos. Rename them in Rooms and Calendar. Messages and history that mention them keep the old names."},
+            "fields": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "programs": {"p2": {"Name": "Story Hour with Kim Sample"}}, "ageGroups": {"g2": {"Name": "Kim Sample's Twos"}}, "teachers": {"t1": {"Name": "Former teacher"}}}
+        },
+        {
+            "name": "HIST-34 more than three such names: three are named, in the center's words, rooms first, then special programs and age groups, each in their order, and the rest counted",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r1": {"Name": "Kim Sample Room"}, "r2": {"Name": "Kim Sample Annex"}}, "programs": {"p2": {"Name": "Story Hour with Kim Sample"}}, "ageGroups": {"g1": {"Name": "Kim Sample's Toddlers"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1", "words": {"room": "classroom", "rooms": "classrooms", "program": "event", "ageGroup": "class"}},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name is still in the classroom Kim Sample Room, the classroom Kim Sample Annex, the event Story Hour with Kim Sample and 1 more. Rename them in Classrooms and Calendar. Messages and history that mention them keep the old names."}
+        },
+        {
+            "name": "HIST-34 one age group whose name holds the person's name is named alone, renamed in Rooms",
+            "overseers": ["u1"],
+            "set": {"ageGroups": {"g2": {"Name": "Kim Sample's Twos"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name is still in the age group Kim Sample's Twos. Rename it in Rooms. Messages and history that mention it keep the old name."}
+        },
+        {
+            "name": "HIST-30 HIST-34 a room's earlier name holding the person's name stays whole, in other text and the history, and the answer says such a name may remain",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Renamed Kim Sample Room to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample Room", "fields": {"Name": "Twos 2"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample read in Kim Sample Room"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: their name in what a room, program or age group was called before."},
+            "fields": {"rooms": {"r2": {"Name": "Twos 2"}}, "overrides": {"$made.o0": {"Note__c": "Former teacher read in Kim Sample Room"}}},
+            "history": [{"label": "Renamed Kim Sample Room to Twos 2", "records": [{"name": "Kim Sample Room", "before": {"Name": "Kim Sample Room"}, "after": {"Name": "Twos 2"}}]}, {"label": "Noted a room on Mon, Jan 6"}, {"label": "Erased a person's details"}]
+        },
+        {
+            "name": "HIST-28 HIST-30 an Undo after an erasure of a room's rename puts its earlier name back whole, never \"Former teacher Room\"",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Renamed Kim Sample Room to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample Room", "fields": {"Name": "Twos 2"}}]}}, {"by": "u1", "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"}}],
+            "change": {"undo": "$1"},
+            "answer": {"ok": true},
+            "fields": {"rooms": {"r2": {"Name": "Kim Sample Room"}}}
+        },
+        {
+            "name": "HIST-30 a name that a room here had before is left in other text, and the answer says so",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample"}}, "teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Renamed Kim Sample to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample", "fields": {"Name": "Twos 2"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: a room, program or age group here had the same name."},
+            "fields": {"rooms": {"r2": {"Name": "Twos 2"}}, "overrides": {"$made.o0": {"Note__c": "Kim Sample at 9"}}}
+        },
+        {
+            "name": "HIST-34 what an erasure knowingly leaves is said in one sentence: an earlier name not looked for, an earlier room name, an address another teacher has, a request from a sender not theirs that named them, and their mobile written another way",
+            "overseers": ["u1"],
+            "set": {"rooms": {"r2": {"Name": "Kim Sample Room"}}, "teachers": {"t1": {"Name": "Kim", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}, "t2": {"Email__c": "kim@example.com"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Changed Kim", "area": "Teachers", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Kim", "fields": {"Name": "Kim Sample"}}]}}, {"by": "u1", "change": {"label": "Renamed Kim Sample Room to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{"op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample Room", "fields": {"Name": "Twos 2"}}]}}, {"by": "u1", "change": {"label": "Added a request", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "Jean <jean@example.com>", "Text__c": "Jean covers for Kim Sample"}}]}}, {"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Call Kim Sample on 555 0142 or 555-0142"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: a name they had before, their name in what a room, program or age group was called before, an email address or mobile another teacher also has, requests from senders Kvell can't link to them and their mobile written another way."},
+            "fields": {"teachers": {"t1": {"Name": "Former teacher", "Email__c": null}, "t2": {"Email__c": "kim@example.com"}}, "requests": {"$made.q1": {"From__c": "Jean <jean@example.com>", "Text__c": "Jean covers for Former teacher"}}, "overrides": {"$made.o0": {"Note__c": "Call Former teacher on 555 0142 or (removed)"}}}
+        },
+        {
+            "name": "HIST-34 a mobile of the person's written another way is left, and the answer says so; one only written their way is not said",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "555-0142 / 1 555 0142 / 15550142"}}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: their mobile written another way."},
+            "fields": {"overrides": {"$made.o0": {"Note__c": "(removed) / 1 555 0142 / 15550142"}}}
+        },
+        {
+            "name": "HIST-26 HIST-27 HIST-34 a removed request saved with no teacher at all is the person's when its sender's whole address is theirs; one from another sender keeps its text and is said",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Added requests", "area": "Requests", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Request__c", "ref": "q1", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "kim@example.com", "Text__c": "my surgery"}}, {"op": "create", "o": "Kvell_Request__c", "ref": "q2", "name": "A request", "fields": {"Source__c": "Paste", "Status__c": "Set aside", "Start_Date__c": "2020-01-10", "End_Date__c": "2020-01-10", "From__c": "Jean <jean@example.com>", "Text__c": "Jean asks about Kim Sample"}}]}}, {"by": "u1", "asRemover": true, "change": {"label": "Removed requests", "area": "Requests", "action": "Removed", "steps": [{"op": "delete", "o": "Kvell_Request__c", "id": "$made.q1", "name": "A request"}, {"op": "delete", "o": "Kvell_Request__c", "id": "$made.q2", "name": "A request"}]}}],
+            "change": {"erase": "t1", "name": "Kim Sample", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details. Some of their details may still be in other text: requests from senders Kvell can't link to them."},
+            "absent": ["my surgery", "kim@example.com", "Kim Sample"],
+            "counts": {"requests": 0}
+        },
+        {
+            "name": "HIST-35 a later start to a program's repeat that would take off an erased person's past cover is refused whole, nothing saved",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Date__c": "2020-01-04"}, "cv2": {"Date__c": "2020-01-18"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Changed when Saturday Family Gym is placed", "steps": [{"op": "update", "o": "Kvell_Program_Day__c", "id": "pd1", "fields": {"Date__c": "2020-01-11"}, "name": "Saturday Family Gym"}]},
+            "answer": {"ok": false, "kind": "refused", "message": "Saturday Family Gym has past covers by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved."},
+            "counts": {"covers": 2, "programDays": 2},
+            "fields": {"programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Date__c": "2020-01-04"}}}
+        },
+        {
+            "name": "HIST-35 taking a date off a program's repeat that would take off a cover standing in for an erased person is refused whole, nothing saved",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}, "cv2": {"Date__c": "2020-01-11", "Stands_In_For__c": "t1"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Took Sat, Jan 11 off Saturday Family Gym", "steps": [{"op": "update", "o": "Kvell_Program_Day__c", "id": "pd1", "fields": {"Skipped_Dates__c": "2020-01-11"}, "name": "Saturday Family Gym"}]},
+            "answer": {"ok": false, "kind": "refused", "message": "Saturday Family Gym has past covers by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved."},
+            "counts": {"covers": 2, "programDays": 2},
+            "fields": {"programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv2": {"Teacher__c": "t2", "Stands_In_For__c": "t1", "Date__c": "2020-01-11"}}}
+        },
+        {
+            "name": "HIST-35 ACT-75 ending the program's repeat instead still works: the erased person's past cover stays and a later one of another teacher's goes",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Date__c": "2020-01-04"}, "cv2": {"Date__c": "2020-01-18"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Changed when Saturday Family Gym is placed", "steps": [{"op": "update", "o": "Kvell_Program_Day__c", "id": "pd1", "fields": {"Repeat_Until__c": "2020-01-11"}, "name": "Saturday Family Gym"}]},
+            "answer": {"ok": true},
+            "counts": {"covers": 1, "programDays": 2},
+            "fields": {"programDays": {"pd1": {"Repeat_Until__c": "2020-01-11"}}, "covers": {"cv1": {"Teacher__c": "t1", "Date__c": "2020-01-04"}}}
+        },
+        {
+            "name": "HIST-35 a program day removed is refused whole when it would take off an erased person's past cover: another teacher's cover taken off first stays, nothing saved",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Teacher__c": "t2", "Date__c": "2020-01-04"}, "cv2": {"Teacher__c": "t1", "Date__c": "2020-01-11"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Took Saturday Family Gym off", "steps": [{"op": "delete", "o": "Kvell_Program_Day__c", "id": "pd1", "name": "Saturday Family Gym"}]},
+            "answer": {"ok": false, "kind": "refused", "message": "Saturday Family Gym has past covers by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved."},
+            "counts": {"covers": 2, "programDays": 2},
+            "fields": {"covers": {"cv1": {"Teacher__c": "t2", "Date__c": "2020-01-04"}, "cv2": {"Teacher__c": "t1", "Date__c": "2020-01-11"}}}
+        },
+        {
+            "name": "HIST-35 a program day removed with the erased person's past cover named in the same change is refused in the same words, nothing saved",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-25"}}, "covers": {"cv1": {"Date__c": "2020-01-04"}, "cv2": {"Date__c": "2020-01-11"}}},
+            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
+            "change": {"label": "Took Saturday Family Gym off", "steps": [{"op": "delete", "o": "Kvell_Cover__c", "id": "cv1", "name": "Former teacher's cover"}, {"op": "delete", "o": "Kvell_Program_Day__c", "id": "pd1", "name": "Saturday Family Gym"}]},
+            "answer": {"ok": false, "kind": "refused", "message": "Saturday Family Gym has past covers by a person whose details were erased, so those days can't be taken off. End its repeat instead. Nothing was saved."},
+            "counts": {"covers": 2, "programDays": 2}
         }
     ],
     "fieldCases": [

@@ -153,12 +153,15 @@
                             <span class="card-name">{row.name}</span>
                             <span lwc:if={row.place} class="card-fact kv-label" data-fact="stand-in">{row.place}</span>
                             <span class="card-fact kv-label">{row.times}</span>
-                            <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
-                                <p>{row.question}</p>
-                                <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={remove}>{row.button}</button>
-                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={keep}>Keep</button>
-                            </div>
-                            <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>{row.button}</button>
+                            <!-- TEACH-670: a cover of an erased person's, or in their place, has nothing to remove. -->
+                            <template lwc:if={row.removable}>
+                                <div lwc:if={row.confirming} class="kv-ask" role="group" aria-label={row.question}>
+                                    <p>{row.question}</p>
+                                    <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={remove}>{row.button}</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={keep}>Keep</button>
+                                </div>
+                                <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>{row.button}</button>
+                            </template>
                         </li>
                     </template>
                 </ul>

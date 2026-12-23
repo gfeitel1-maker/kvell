@@ -7,12 +7,15 @@
         <template lwc:if={hasStandIn}>
             <p class="kv-label" data-note="stand-in">{standInText}</p>
             <p lwc:if={uncoveredText} class="kv-label kv-warning" data-note="uncovered">{uncoveredText}</p>
-            <div class="kv-actions" lwc:if={confirming}>
-                <span class="kv-label">{question}</span>
-                <button class="kv-button kv-button_small kv-focus" data-action="take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleTakeOut}>Take out</button>
-                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" onclick={handleKeep}>Keep</button>
-            </div>
-            <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleAskTakeOut}>Take out</button>
+            <!-- TEACH-670 (HIST-29): nobody is taken out of an erased person's place, nor an erased person out of anyone's. -->
+            <template lwc:if={canTakeOut}>
+                <div class="kv-actions" lwc:if={confirming}>
+                    <span class="kv-label">{question}</span>
+                    <button class="kv-button kv-button_small kv-focus" data-action="take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleTakeOut}>Take out</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" onclick={handleKeep}>Keep</button>
+                </div>
+                <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-take-out" aria-label={takeOutLabel} disabled={busy} onclick={handleAskTakeOut}>Take out</button>
+            </template>
         </template>
         <template lwc:else>
             <p class="kv-label" data-note="day">{dayText}</p>

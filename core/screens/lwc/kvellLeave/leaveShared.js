@@ -8,7 +8,7 @@ import { compareNames } from 'c/coveragePlaces';
 import { Word, aWord } from 'c/kvellWords';
 import { NOT_SAVED_YET, heldReason } from 'c/kvellAutosave';
 import { firstInError, summaryWords } from 'c/kvellFieldErrors';
-import { activeOn } from 'c/kvellRules';
+import { choosable } from 'c/kvellRules';
 
 /**
  * What Time off's two parts (requests, and absence records) share: the request statuses, the
@@ -73,7 +73,7 @@ export function teacherName(teachers, id) {
  */
 export function activeTeachers(teachers, date) {
     return teachers
-        .filter((t) => activeOn(t, date))
+        .filter((t) => choosable(t, date))
         .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
         .sort((a, b) => compareNames(a.name, b.name));
 }

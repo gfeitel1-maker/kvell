@@ -186,10 +186,10 @@ test('SHOW-800 the guard catches a part named in a script or a template', () => 
 test('SHOW-800 every part gives c/kvellPart the same words, and every build hands the screens its own', () => {
     const parts = Object.fromEntries(Object.entries(PARTS).map(([name, file]) => [name, require(path.join(root, file)).PART]));
     for (const [name, part] of Object.entries(parts)) {
-        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'otherAccess']]);
+        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'hostCopies', 'otherAccess']]);
         // D276: Copy is everywhere; a way no part has built is in none.
         expect([name, part.channels.includes('copy'), part.channels.every((c) => ['email', 'copy'].includes(c))]).toEqual([name, true, true]);
-        expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op')]).toEqual([name, 'string', 'string', 'string']);
+        expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op'), typeof part.hostCopies]).toEqual([name, 'string', 'string', 'string', 'string']);
         expect(part.formNotOnline('co-op')).toContain("your co-op's own step");
     }
     // What each part says of Email (Setup's ways to send).

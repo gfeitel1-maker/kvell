@@ -23,7 +23,7 @@
  * @typedef {{ key: string, usualStart: TimeText, usualEnd: TimeText, people: { teacherId: Id, name: string, dayChange: DayChange | null }[] }} Line
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, blockAppliesOn, specialDaysOn, usualRoomBlocks, onRulesBack } from 'c/kvellRules';
+import { choosable, blockAppliesOn, specialDaysOn, usualRoomBlocks, onRulesBack } from 'c/kvellRules';
 import { specialDayLine, nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { plural, Plural } from 'c/kvellWords';
@@ -68,7 +68,7 @@ export function breakLines(data, date) {
     const lines = new Map();
     const who = touched(data, date);
     for (const t of data?.teachers ?? []) {
-        if (!activeOn(t, date) || (who && !who.has(t.id))) continue;
+        if (!choosable(t, date) || (who && !who.has(t.id))) continue;
         const blocks = /** @type {UsualBlock[]} */ (data?.usualBlocks ?? []).filter((b) => b.teacherId === t.id && b.kind === 'break' && blockAppliesOn(b, date, data?.center) && !checkTimes(b.start, b.end));
         for (const b of blocks) {
             const key = `${b.start}-${b.end}`;

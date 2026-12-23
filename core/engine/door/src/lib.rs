@@ -12,17 +12,20 @@
 //! update, delete, links (HIST-5) and `load`; Undo (HIST-8), who can open a location (ACCESS-42 to
 //! ACCESS-48), removing one, opening a Kvell file (FILE-5, FILE-10) and its reads, and `send` (MSG-12);
 //! covers and stand-ins (ACT-7, ACT-76 to ACT-82, HIST-4, HIST-16) and what a removal or change takes
-//! with it (ACT-68, ACT-75, ROOMS-47). The case runner (tests/cases.rs) holds it to every door case.
+//! with it (ACT-68, ACT-75, ROOMS-47); erasing a person's details (HIST-25 to HIST-31, DATA-67, FILE-22,
+//! erase.rs). The case runner (tests/cases.rs) holds it to every door case.
 
 mod access;
 mod cascade;
 mod change;
 mod cover;
+mod erase;
 mod fields;
 mod file;
 mod form;
 mod history;
 mod kept;
+mod letters;
 mod numbers;
 mod place;
 mod send;
@@ -35,7 +38,7 @@ use kvell_rules::TextOrder;
 use kvell_rules::Value;
 use kvell_rules::value::{Object, list, number, record, text};
 
-use history::History;
+use history::{History, HistoryMark};
 use kept::{Kept, Lists, Ordered};
 pub use send::Deliver;
 
@@ -87,7 +90,8 @@ pub const START: f64 = 1_796_652_000_000.0;
 /// Where a door was before a call (`Door::mark`).
 pub struct DoorMark {
     kept: kept::KeptMark,
-    history: usize,
+    history: HistoryMark,
+    rewritten: Vec<Value>,
     time: f64,
     n: f64,
     id_last: f64,
@@ -102,6 +106,8 @@ pub struct Door<H: Host> {
     host: H,
     kept: Kept,
     history: History,
+    /// HIST-27: the ids of the history entries an erasure rewrote since the place last kept them.
+    rewritten: Vec<Value>,
     /// Whether what was removed is learned from the history as it comes (kept before it was kept).
     learn_removed: bool,
     time: f64,
@@ -164,6 +170,7 @@ impl<H: Host> Door<H> {
             host,
             kept,
             history: History::default(),
+            rewritten: Vec::new(),
             learn_removed,
             // Whole seconds, as Salesforce keeps its times, whatever `start` is given (as memoryDoor).
             time: (saved.get("time").or_else(start).to_number() / 1000.0).floor() * 1000.0,
@@ -308,7 +315,8 @@ impl<H: Host> Door<H> {
     pub fn mark(&mut self) -> DoorMark {
         DoorMark {
             kept: self.kept.mark(),
-            history: self.history.len(),
+            history: self.history.mark(),
+            rewritten: self.rewritten.clone(),
             time: self.time,
             n: self.n,
             id_last: self.id_last,
@@ -324,7 +332,8 @@ impl<H: Host> Door<H> {
     /// them when a call throws.
     pub fn back(&mut self, mark: DoorMark) {
         self.kept.back(mark.kept);
-        self.history.truncate(mark.history);
+        self.history.back(mark.history);
+        self.rewritten = mark.rewritten;
         self.time = mark.time;
         self.n = mark.n;
         self.id_last = mark.id_last;
@@ -337,6 +346,27 @@ impl<H: Host> Door<H> {
     /// `mark` let go: the call it was made for is done.
     pub fn release(&mut self, mark: DoorMark) {
         self.kept.release(mark.kept);
+        self.history.release(mark.history);
+    }
+
+    /// HIST-27: the history entries an erasure rewrote and the place hasn't kept yet, whole, oldest first
+    /// (memoryDoor's `rewrittenEntries()`); `kept_rewritten` says they are kept.
+    pub fn rewritten_entries(&self) -> Value {
+        if self.rewritten.is_empty() {
+            return list(vec![]);
+        }
+        list(
+            self.history
+                .iter()
+                .filter(|e| self.rewritten.iter().any(|id| id.same_zero(&e.get("id"))))
+                .map(history::Entry::whole)
+                .collect(),
+        )
+    }
+
+    /// HIST-27: the rewritten entries kept by the place (memoryDoor's `keptRewritten()`).
+    pub fn kept_rewritten(&mut self) {
+        self.rewritten.clear();
     }
 
     /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.

@@ -459,6 +459,65 @@ function late(c) {
 }
 
 /**
+ * Erasing a person's details (HIST-25 to HIST-34, D282): a teacher is made inactive and given an email address and a
+ * mobile, a note names them (and longer names holding theirs), another teacher shares their mobile or address or a
+ * request linked to nobody comes from it, a room, program or age group is named after them (and sometimes renamed
+ * again), a request from someone else names them and their mobile written another way, a request linked to nobody may
+ * be removed, then they are erased by whoever it is (an overseer, or not), and the erased person is
+ * changed, undone and written to after it, each of which both doors must refuse alike.
+ */
+function erasing(c) {
+    const { r } = c;
+    const here = c.here;
+    // Mostly someone who may erase here (an overseer who can open the location), sometimes anyone.
+    const may = Object.keys(USERS).filter((u) => {
+        try {
+            return c.door.load(null, null, here, null, { by: u }).canErase === true;
+        } catch {
+            return false;
+        }
+    });
+    const by = may.length && r.chance(0.85) ? r.pick(may) : c.by();
+    const twin = r.chance(0.5) ? 'Erin Twin' : 'Kim Sample';
+    // A teacher made for it has nothing planned; Kim Sample may be a teacher of the table, with plans or another of the same name.
+    const mine = (d) => d.door.records.teachers.filter((t) => t.Name === twin).at(-1);
+    const nameOf = (d) => mine(d)?.Name ?? twin;
+    const send = (d, steps, seen) => ({ call: 'apply', by, args: [{ seen: seen ?? d.door.now(), location: here, label: 'Changed a teacher', area: 'Teachers', action: 'Changed', steps }] });
+    // HIST-30, HIST-34: a room, program or age group here, named after them now or before.
+    let place = { o: 'Kvell_Room__c', id: 'r9' };
+    const placeHere = (d) => {
+        const [list, o] = r.pick([['rooms', 'Kvell_Room__c'], ['programs', 'Kvell_Program__c'], ['ageGroups', 'Kvell_Age_Group__c']]);
+        const p = d.door.records[list].find((x) => (x.Center__c ?? here) === here);
+        return p ? { o, id: p.Id } : place;
+    };
+    const request = (d, from, text) => send(d, [{ op: 'create', o: 'Kvell_Request__c', ref: 'q', name: 'A request', fields: { Status__c: 'Set aside', Start_Date__c: '2020-03-01', End_Date__c: '2020-03-01', From__c: from, Text__c: text } }]);
+    c.queue.push(
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: mine(d)?.Id ?? 't9', fields: { Email__c: 'kim.erase@example.com', Mobile__c: '555-0100', Active__c: false } }]),
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Override__c', id: 'o1', fields: { Note__c: `Call ${nameOf(d)} on 555-0100 or kim.erase@example.com; ${nameOf(d)} Jones, Mary-${nameOf(d)}, ${nameOf(d).toUpperCase()}'s, kim.erase@example.com.au` } }]),
+        // HIST-26, HIST-32: another teacher here with the same mobile or address (left where written), or a request linked to nobody from theirs.
+        (d) => (r.chance(0.4)
+            ? send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: d.door.records.teachers.find((t) => t.Id !== mine(d)?.Id && (t.Center__c ?? here) === here)?.Id ?? 't2', fields: r.chance(0.5) ? { Mobile__c: '555-0100' } : { Email__c: 'kim.erase@example.com' } }])
+            : request(d, `${nameOf(d)} <KIM.ERASE@example.com>`, `From ${nameOf(d)}`)),
+        (d) => {
+            place = placeHere(d);
+            return send(d, [{ op: 'update', o: place.o, id: place.id, fields: { Name: `${nameOf(d)} Room` } }]);
+        },
+        (d) => (r.chance(0.5)
+            ? send(d, [{ op: 'update', o: place.o, id: place.id, fields: { Name: `Sunny ${r.int(1, 99)}` } }])
+            : request(d, 'Pat <pat@example.com>', `About ${nameOf(d)}: call 555 0100 or 1-555-0100`)),
+        (d) => {
+            const q = d.door.records.requests.filter((x) => !x.Teacher__c).at(-1);
+            return q && r.chance(0.5) ? send(d, [{ op: 'delete', o: 'Kvell_Request__c', id: q.Id }]) : { call: 'wait', args: [60000] };
+        },
+        (d) => ({ call: 'apply', by, args: [{ erase: mine(d)?.Id ?? 't9', name: r.chance(0.9) ? nameOf(d) : r.pick(NAMES), seen: r.chance(0.9) ? d.door.now() : d.seen(), location: here }] }),
+        (d) => send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: mine(d)?.Id ?? 't9', fields: { Name: 'Lee Test' } }]),
+        (d) => ({ call: 'apply', by, args: [{ undo: d.entries().at(r.int(0, Math.max(0, d.entries().length - 1))) ?? 'e999', location: here }] }),
+        null
+    );
+    return send(c, [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: twin, Role__c: 'Lead', Active__c: true } }], c.door.now());
+}
+
+/**
  * A whole file opening, in order (FILE-5, FILE-10): one admin makes a location as group `file:…`, then
  * fills it two or three times with records that point only inside it (what the earlier fills made), and
  * reads what is there so far; now and then another call comes between, as another admin may.
@@ -669,7 +728,8 @@ const MAKERS = [
     [6, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: Array.from({ length: c.r.int(1, 2) }, () => coverStep(c)) })] })],
     [2, (c) => ({ call: 'apply', by: c.by(), args: [change(c, { steps: [coverStep(c, { standsInFor: c.idIn('teachers'), ...(c.r.chance(0.5) ? { standInBlocks: [] } : {}) })] })] })],
     [3, standIn],
-    [3, placedDays]
+    [3, placedDays],
+    [3, erasing]
 ];
 const TOTAL = MAKERS.reduce((n, [w]) => n + w, 0);
 

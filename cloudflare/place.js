@@ -153,6 +153,12 @@ export class Place {
             },
             transaction: (fn) => ctx.storage.transactionSync(fn)
         });
+        // CLOUD-583: what is deleted or written over is zeroed where it was, where Cloudflare's database allows it.
+        try {
+            sql.exec('PRAGMA secure_delete = ON');
+        } catch {
+            // not allowed there: Kvell says in its warning that it can't reach what the storage keeps
+        }
         this.overseer = overseerTest(env);
         this.clock = clock;
         this.door = null;

@@ -164,6 +164,8 @@ global with sharing class KvellApi {
         if (!(body.get('change') instanceof Map<String, Object>)) return refused('Kvell couldn\'t read that change, so nothing was done.');
         Map<String, Object> change = (Map<String, Object>) body.get('change');
         if (change.get('undo') != null) return refused('Please use Undo in Kvell itself.');
+        // API-501: the warning and the typed name are on Kvell's screen only.
+        if (change.containsKey('erase')) return refused('Please erase a person\'s details in Kvell itself. Nothing was erased.');
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         Id here = locationOf(body.get('location') != null ? body.get('location') : change.get('location'));
         change.put('location', here);

@@ -163,6 +163,8 @@ export function absenceRows(absences, teachers, { query = '', personId = null, e
     const typed = plain(query.trim());
     // R5: "(inactive)" as of the absence's own day (D153).
     const inactiveOn = (/** @type {Id} */ id, /** @type {DateText} */ date) => teachers.some((t) => t.id === id && !activeOn(t, date));
+    // TEACH-670 (HIST-29): an erased person's absences are read, never opened to change.
+    const erased = new Set(teachers.filter((t) => t.erased).map((t) => t.id));
     return absences
         .map((a) => ({ a, name: teacherName(teachers, a.teacherId) }))
         .filter(({ a, name }) => (personId ? a.teacherId === personId : !typed || plain(name).includes(typed)))
@@ -180,6 +182,7 @@ export function absenceRows(absences, teachers, { query = '', personId = null, e
                 timesClass: check ? 'times' : 'kv-nowrap',
                 reason: a.reason?.trim() || '—',
                 changeLabel: `Change ${name}'s ${word('absence', words)} on ${when}`,
+                locked: erased.has(/** @type {Id} */ (a.teacherId)),
                 editing: String(editingId === a.id),
                 className: editingId === a.id ? 'kv-selected' : ''
             };

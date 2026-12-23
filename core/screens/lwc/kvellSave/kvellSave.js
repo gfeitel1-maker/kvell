@@ -58,7 +58,7 @@ export const NOTHING_TO_UNDO = 'Nothing to undo.';
  * undefined is in the type so `includes(change?.type)` can ask with no change, or one with no type: it is never listed.
  * @type {readonly (string | undefined)[]}
  */
-const CHANGES = ['addCover', 'standIn', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
+const CHANGES = ['addCover', 'standIn', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo', 'erase'];
 
 /** @type {number} */
 let groups = 0; // each action's own group id, so its history entries read together
@@ -141,6 +141,10 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             // An Undo with nothing to undo returned above, so the stack has one.
             undoing = /** @type {Undoable} */ (undoStack.at(-1));
             answer = await door.apply({ undo: undoing.entryId, words }, options);
+        } else if (change.type === 'erase') {
+            // HIST-25 (D282, D291): a person's details erased, the door's own change { erase, name, seen } (the adapter
+            // adds the location); never offered to Undo (HIST-28), and nothing to draft, since no one's day moves.
+            answer = await door.apply({ erase: change['teacherId'], name: change['name'], seen: await seenFor(seen, held) }, options);
         } else {
             let steps;
             try {
@@ -188,8 +192,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 : `Your change is saved, but no ${word('messages', words)} were drafted. Please reload the page to see the latest.${support}`;
             return result(answer, ok, { drafts: [], problem, entryId: null });
         }
-        // D115: days added from a calendar file draft no messages, nor does undoing them.
-        if (undoing ? undoing.fromFile : change.fromFile === true) return result(answer, ok, { drafts: [], problem: '', entryId: null });
+        // D115: days added from a calendar file draft no messages, nor does undoing them; nor does erasing a person (HIST-25).
+        if (change.type === 'erase' || (undoing ? undoing.fromFile : change.fromFile === true)) return result(answer, ok, { drafts: [], problem: '', entryId: null });
         const told = undoing ? undoneAsChange(answer.touched, after) : change;
         return result(answer, ok, await draftMessages(before, after, told));
     }

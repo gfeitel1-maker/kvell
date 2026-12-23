@@ -75,7 +75,7 @@ fn fields_of(step: &Value) -> Vec<(String, Value)> {
         .unwrap_or_default()
 }
 
-const TYPE_ERROR: &str = "Kvell's door was given a step that isn't one.";
+pub(crate) const TYPE_ERROR: &str = "Kvell's door was given a step that isn't one.";
 
 impl<H: Host> Door<H> {
     /// One change through the door, as KvellDoor.apply answers it; `by` is who it is from (CLOUD-3).
@@ -107,6 +107,10 @@ impl<H: Host> Door<H> {
                 let seen = crate::time::parse(&parsed.get("seen").or_else(text("")).to_text());
                 match seen {
                     None => refused(RELOAD),
+                    // HIST-25: erasing a person's details is a change of its own.
+                    Some(seen) if parsed.get("erase").truthy() => {
+                        door.erase(&parsed, (seen / 1000.0).floor() * 1000.0)
+                    }
                     Some(seen) => door.run(&parsed, (seen / 1000.0).floor() * 1000.0),
                 }
             })
@@ -120,15 +124,18 @@ impl<H: Host> Door<H> {
         work: impl FnOnce(&mut Self) -> Step<Value>,
     ) -> Result<Value, String> {
         let kept = self.kept.mark();
-        let entries = self.history.len();
+        let entries = self.history.mark(); // and the entries an erasure rewrote (HIST-27)
+        let rewritten = self.rewritten.clone();
         let last = self.id_last; // the center's last ID number, put back too
         let out = work(self);
         if out.is_err() {
             self.id_last = last;
             self.kept.back(kept);
-            self.history.truncate(entries);
+            self.history.back(entries);
+            self.rewritten = rewritten;
         } else {
             self.kept.release(kept);
+            self.history.release(entries);
         }
         match out {
             Ok(v) => Ok(v),
@@ -157,6 +164,7 @@ impl<H: Host> Door<H> {
         }
         let all = list(steps.clone());
         self.stay(&all, NOTHING)?;
+        self.for_nobody_erased(&all)?; // DATA-67, HIST-29
         if steps.iter().any(Value::is_nullish) {
             return Err(Stop::Fault(TYPE_ERROR.into()));
         }
@@ -303,7 +311,7 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    fn stamp(&mut self, id: Value) {
+    pub(crate) fn stamp(&mut self, id: Value) {
         let at = record(vec![("at", number(self.time)), ("by", self.actor.clone())]);
         self.kept.touched.set(id, at);
     }
@@ -393,6 +401,7 @@ impl<H: Host> Door<H> {
                 continue;
             }
             self.not_who_opens(o, &field, NOTHING)?;
+            crate::erase::not_erased_by_hand(o, &field, NOTHING)?;
             let value = Self::resolve(&value, made)?;
             // Set by the keeper, whatever the change says (DATA-47); a record with no location field is
             // refused it, as Salesforce refuses a field it doesn't have.
@@ -490,6 +499,7 @@ impl<H: Host> Door<H> {
                 continue;
             }
             self.not_who_opens(o, &field, NOTHING)?;
+            crate::erase::not_erased_by_hand(o, &field, NOTHING)?;
             before.set(&field, current.get(&field).or_else(Value::Null));
             let value = Self::resolve(&value, made)?;
             let mut value = self.checked(o, &field, &value);

@@ -63,6 +63,9 @@ function person() {
  * Starts Kvell: { url, port, key, folder, door(), stop() }. `port` 0 takes any free one, and `open` another
  * store, for the tests.
  */
+/** DESK-8: said with an erasure the file couldn't finish clearing. */
+export const STILL_CLEARING = "Kvell couldn't finish clearing the old copy of this file, because another program is using it. Close that program; Kvell will try again the next time it saves or opens.";
+
 export async function startKvell({ folder = dataFolder(), port = PORT, me = person(), clock = Date.now, open = openStore } = {}) {
     fs.mkdirSync(folder, { recursive: true });
     const store = open(path.join(folder, 'kvell.db'));
@@ -101,6 +104,11 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
                 const message = "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed.";
                 if (name === 'KvellController.applyChange') return { ok: false, kind: 'refused', message };
                 throw Object.assign(new Error(message), { body: { message } });
+            }
+            // DESK-8: an erasure is saved, but the file's old bytes are only cleared once no other program holds the
+            // file; until then the answer says so, and Kvell tries again at the next change and the next open.
+            if (name === 'KvellController.applyChange' && value?.ok && store.unfinished?.()) {
+                return { ...value, said: `${value.said ? `${value.said} ` : ''}${STILL_CLEARING}` };
             }
         }
         return value;

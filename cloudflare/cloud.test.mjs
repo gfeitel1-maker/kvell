@@ -1024,3 +1024,59 @@ test('CLOUD-12 the Worker\'s own answers keep their window apart and report what
     assert.deepEqual(lines, ['Kvell page policy blocked: script-src-elem', 'Kvell page policy blocked: img-src', 'Kvell page policy blocked: unknown', 'Kvell page policy blocked: unknown']);
     for (const line of lines) for (const secret of [DANA, SAM, 'evil', FORM.split('/').pop(), 'example']) assert.ok(!line.includes(secret), line);
 });
+
+// CLOUD-583 HIST-27 HIST-31: an erasure is kept as any change is, and leaves nothing of the person in what is kept.
+test("CLOUD-583 HIST-27 HIST-31 an erasure is kept, and nothing the place keeps has the person's name, email, mobile, number or reason", async () => {
+    const store = storage();
+    const k = kvell({ store });
+    const NAME = 'Ellis Gorsemoor';
+    const SECRETS = [NAME, 'ellis.gorsemoor@example.org', '555-0147-2288', '7340159', 'Migraine clinic visit', 'Gorsemoor'];
+    const holds = () => {
+        const out = [];
+        for (const { name } of store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+            const rows = JSON.stringify(store.db.prepare(`SELECT * FROM ${name}`).all().map((r) => ({ ...r }))).toLowerCase();
+            for (const s of SECRETS) if (rows.includes(s.toLowerCase())) out.push(`${name} holds ${s}`);
+        }
+        return out;
+    };
+    const location = (await addCenter(k, DANA)).body.value.ids?.center ?? k.place().door.records.centers[0].Id;
+    const go = async (label, area, steps, action = 'Added') => {
+        const answer = await k.call(DANA, 'KvellController.applyChange', { change: { label, area, action, seen: await seen(k, DANA), location, steps } });
+        assert.equal(answer.body.value.ok, true, JSON.stringify(answer.body));
+        return answer.body.value;
+    };
+    await go(`Added ${NAME}`, 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', fields: { Name: NAME, Role__c: 'Lead', Email__c: SECRETS[1], Mobile__c: SECRETS[2], Employee_Number__c: SECRETS[3], Active__c: true } }]);
+    const ellis = k.place().door.records.teachers[0];
+    await go(`Added an absence for ${NAME}`, 'Time off', [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: ellis.Id, Date__c: '2020-01-06', Reason__c: SECRETS[4] } }]);
+    await go(`Made ${NAME} inactive`, 'Teachers', [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, name: NAME, fields: { Active__c: false } }], 'Changed');
+    assert.ok(holds().length > 0, 'what is kept holds them before the erasure, so the search below means something');
+    const before = k.place().door.history.length;
+    const erased = await k.call(DANA, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location, seen: await seen(k, DANA) } });
+    assert.equal(erased.body.value.ok, true, JSON.stringify(erased.body));
+    assert.deepEqual(holds(), []);
+    assert.equal(k.place().door.history.length, before + 1);
+    // Kept: another place opened from the same storage has the person erased, and the entries as they were rewritten.
+    const again = kvell({ store });
+    const read = await again.call(SAM, 'KvellController.changesSince', { since: null, locationId: location });
+    assert.equal(read.body.ok, true, JSON.stringify(read.body));
+    assert.equal(again.place().door.records.teachers[0].Name, 'Former teacher');
+    assert.equal(again.place().door.records.teachers[0].Erased__c, true);
+    assert.deepEqual(again.place().door.history.map((e) => e.label), ['Added Birch Example', 'Added Former teacher', 'Added an absence for Former teacher', 'Made Former teacher inactive', "Erased a person's details"]);
+    assert.deepEqual(holds(), []);
+});
+
+// CLOUD-583: a write that fails leaves the erasure undone, as any change (CLOUD-2).
+test('CLOUD-583 CLOUD-2 an erasure that could not be kept is said so, and nothing is erased', async () => {
+    const store = storage();
+    const k = kvell({ store });
+    const location = (await addCenter(k, DANA)).body.value.ids?.center ?? k.place().door.records.centers[0].Id;
+    const added = await k.call(DANA, 'KvellController.applyChange', { change: { label: 'Added Ellis Gorsemoor', area: 'Teachers', action: 'Added', seen: await seen(k, DANA), location, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Ellis Gorsemoor', Role__c: 'Lead', Active__c: false } }] } });
+    assert.equal(added.body.value.ok, true, JSON.stringify(added.body));
+    const ellis = k.place().door.records.teachers[0];
+    store.failing('writes');
+    const erased = await k.call(DANA, 'KvellController.applyChange', { change: { erase: ellis.Id, name: 'Ellis Gorsemoor', location, seen: await seen(k, DANA) } });
+    assert.equal(erased.body.value.ok, false);
+    store.failing(false);
+    assert.equal(k.place().door.records.teachers[0].Name, 'Ellis Gorsemoor');
+    assert.equal(JSON.stringify(store.db.prepare('SELECT data FROM changes').all().map((r) => ({ ...r }))).includes('Erased a person'), false);
+});

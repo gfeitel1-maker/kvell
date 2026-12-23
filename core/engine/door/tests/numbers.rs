@@ -123,3 +123,92 @@ fn numbers_made_one_change_after_another_never_repeat() {
     }
     assert_eq!(numbers(&d), ["1", "2", "3"]);
 }
+
+// DATA-66 DATA-67: an erased person is never numbered as the door opens what it kept.
+#[test]
+fn an_erased_person_is_never_numbered_as_the_door_opens() {
+    let records = format!(
+        r#"{{"centers":{CENTERS},"teachers":[{{"Id":"a","Name":"Former teacher","Center__c":"c1","Erased__c":true,"Employee_Number__c":null}},{{"Id":"b","Name":"Lee Example","Center__c":"c1"}}]}}"#
+    );
+    let d = door(&records, r#"["u1"]"#);
+    assert_eq!(numbers(&d), ["null", "1"]);
+    assert_eq!(d.state().get("idLast").to_number(), 1.0);
+}
+
+// FILE-22 DATA-67: an erased person comes in with a file for any admin, erased and with no number; a
+// plain add can't say so (as scripts/memoryDoor.test.js holds memoryDoor to it).
+#[test]
+fn an_erased_person_comes_in_with_a_file_erased_and_with_no_number() {
+    let mut d = door(
+        r#"{"centers":[{"Id":"c1","Name":"Birch","Time_Zone__c":"UTC"}],"teachers":[{"Id":"t1","Name":"Ana Example","Center__c":"c1","Employee_Number__c":"1"}]}"#,
+        "[]",
+    );
+    let opened = change(
+        &mut d,
+        r#"{"label":"Opened a Kvell file","group":"file:f2","steps":[{"op":"create","o":"Kvell_Center__c","fields":{"Name":"Cedar Test Center"}}]}"#,
+    );
+    assert!(opened.get("ok").truthy());
+    let cedar = d
+        .records()
+        .get("centers")
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c.get("Name").is("Cedar Test Center"))
+        .unwrap()
+        .get("Id");
+    let seen = d.now().unwrap();
+    let fill = parse(r#"{"label":"Opened a Kvell file","group":"file:f2","steps":[{"op":"fill","o":"Kvell_Teacher__c","records":[
+        {"ref":"x1","name":"Former teacher","fields":{"Name":"Former teacher","Role__c":"Lead","Active__c":false,"Erased__c":true}},
+        {"ref":"x2","name":"Former teacher","fields":{"Name":"Former teacher","Role__c":"Lead","Active__c":false,"Erased__c":true}},
+        {"ref":"x3","name":"Ben Test","fields":{"Name":"Ben Test","Role__c":"Lead","Active__c":true,"Erased__c":true,"Email__c":"ben@example.com"}},
+        {"ref":"x4","name":"Pat Test","fields":{"Name":"Pat Test","Role__c":"Lead","Active__c":true,"Erased__c":false}}
+    ]}]}"#)
+    .unwrap()
+    .with("seen", text(&seen))
+    .with("location", cedar.clone());
+    let filled = d.apply(&fill, Some(&text("u1"))).unwrap();
+    assert!(
+        filled.get("ok").truthy(),
+        "{}",
+        filled.get("message").to_text()
+    );
+    let made: Vec<Value> = d
+        .records()
+        .get("teachers")
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t.get("Center__c").same(&cedar))
+        .cloned()
+        .collect();
+    let seen: Vec<(String, String, String, String)> = made
+        .iter()
+        .map(|t| {
+            (
+                t.get("Name").to_text(),
+                t.get("Erased__c").to_text(),
+                t.get("Employee_Number__c").to_text(),
+                t.get("Email__c").to_text(),
+            )
+        })
+        .collect();
+    let row = |a: &str, b: &str, c: &str, d: &str| (a.into(), b.into(), c.into(), d.into());
+    assert_eq!(
+        seen,
+        vec![
+            row("Former teacher", "true", "null", "null"),
+            row("Former teacher", "true", "null", "null"),
+            row("Former teacher", "true", "null", "null"),
+            row("Pat Test", "undefined", "2", "undefined"),
+        ]
+    );
+    let added = change(
+        &mut d,
+        r#"{"label":"Added a teacher","steps":[{"op":"create","o":"Kvell_Teacher__c","fields":{"Name":"Pat Test","Role__c":"Lead","Erased__c":true}}]}"#,
+    );
+    assert_eq!(
+        added.get("message").to_text(),
+        "That can't be set here. Nothing was saved."
+    );
+}

@@ -298,3 +298,143 @@ test('ACCESS-48 DESK-3 a removed location\'s history goes from the file with it,
         await kvell.stop();
     }
 });
+
+// DESK-8 HIST-27 HIST-31: erasing a person's details leaves no trace of them in the file, its journal or what it holds.
+test("DESK-8 HIST-27 HIST-31 after an erasure nothing the file holds, not even its free space or its journal, has the person's name, email, mobile, number or reason", async () => {
+    const where = folder();
+    const NAME = 'Ellis Gorsemoor';
+    const SECRETS = [NAME, 'ellis.gorsemoor@example.org', '555-0147-2288', '7340159', 'Migraine clinic visit', 'Gorsemoor'];
+    const holds = () => {
+        const out = [];
+        for (const f of ['kvell.db', 'kvell.db-wal', 'kvell.db-shm']) {
+            const file = path.join(where, f);
+            if (!fs.existsSync(file)) continue;
+            const text = fs.readFileSync(file).toString('latin1').toLowerCase();
+            for (const s of SECRETS) if (text.includes(s.toLowerCase())) out.push(`${f} holds ${s}`);
+        }
+        return out;
+    };
+    let kvell = await start(where);
+    try {
+        await addCenter(kvell);
+        const center = kvell.door().records.centers[0].Id;
+        const make = (label, area, steps) => call(kvell, 'KvellController.applyChange', { change: { label, area, action: 'Added', location: center, seen: kvell.door().now(), steps } });
+        assert.equal((await make(`Added ${NAME}`, 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: NAME, Role__c: 'Lead', Email__c: SECRETS[1], Mobile__c: SECRETS[2], Employee_Number__c: SECRETS[3], Active__c: true } }])).body.value.ok, true);
+        const ellis = kvell.door().records.teachers[0];
+        assert.equal((await make(`Added an absence for ${NAME}`, 'Time off', [{ op: 'create', o: 'Kvell_Absence__c', fields: { Teacher__c: ellis.Id, Date__c: '2020-01-06', Reason__c: SECRETS[4] } }])).body.value.ok, true);
+        assert.equal((await call(kvell, 'KvellController.applyChange', { change: { label: `Made ${NAME} inactive`, area: 'Teachers', action: 'Changed', location: center, seen: kvell.door().now(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, name: NAME, fields: { Active__c: false } }] } })).body.value.ok, true);
+        assert.ok(holds().length > 0, 'the file holds them before the erasure, so the search below means something');
+        const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location: center, seen: kvell.door().now() } })).body.value;
+        assert.equal(erased.ok, true, JSON.stringify(erased));
+        assert.deepEqual(holds(), []);
+        // The same in what the file holds as rows, and the entries keep their dates and makers.
+        const { DatabaseSync } = await import('node:sqlite');
+        const db = new DatabaseSync(path.join(where, 'kvell.db'));
+        try {
+            for (const { name: table } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+                const rows = JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all().map((r) => ({ ...r }))).toLowerCase();
+                for (const s of SECRETS) assert.ok(!rows.includes(s.toLowerCase()), `${table} holds ${s}`);
+            }
+            assert.equal(db.prepare('SELECT COUNT(*) AS n FROM changes').get().n, 5);
+        } finally {
+            db.close();
+        }
+    } finally {
+        await kvell.stop();
+    }
+    assert.deepEqual(holds(), []);
+    kvell = await start(where);
+    try {
+        assert.equal(kvell.door().records.teachers[0].Name, 'Former teacher');
+        assert.equal(kvell.door().records.teachers[0].Erased__c, true);
+        assert.deepEqual(kvell.door().history.map((e) => e.label), ['Added Birch Example', 'Added Former teacher', 'Added an absence for Former teacher', 'Made Former teacher inactive', "Erased a person's details"]);
+    } finally {
+        await kvell.stop();
+    }
+});
+
+// DESK-8: when another program holds the file open, the erasure is saved and Kvell says the clean-up isn't finished, then finishes it.
+test('DESK-8 an erasure the file could not finish clearing is said so, and cleared at the next save', async () => {
+    const where = folder();
+    const NAME = 'Ellis Gorsemoor';
+    const { DatabaseSync } = await import('node:sqlite');
+    const { STILL_CLEARING } = await import('./server.mjs');
+    const kvell = await start(where);
+    let blocker;
+    try {
+        await addCenter(kvell);
+        const center = kvell.door().records.centers[0].Id;
+        const make = (label, steps, area = 'Teachers') => call(kvell, 'KvellController.applyChange', { change: { label, area, action: 'Changed', location: center, seen: kvell.door().now(), steps } });
+        await make(`Added ${NAME}`, [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: NAME, Role__c: 'Lead', Email__c: 'ellis.gorsemoor@example.org', Active__c: false } }]);
+        const ellis = kvell.door().records.teachers[0];
+        blocker = new DatabaseSync(path.join(where, 'kvell.db'), { readOnly: true });
+        blocker.exec('BEGIN');
+        blocker.prepare('SELECT count(*) FROM changes').get();
+        const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location: center, seen: kvell.door().now() } })).body.value;
+        assert.equal(erased.ok, true, JSON.stringify(erased));
+        assert.ok(erased.said.includes(STILL_CLEARING), erased.said);
+        // DESK-8: the "still to clean" mark was saved with the erasure itself, so a sudden stop is cleaned at the next open.
+        const peek = new DatabaseSync(path.join(where, 'kvell.db'), { readOnly: true });
+        const mark = peek.prepare("SELECT value FROM kept WHERE key = 'compactPending'").get();
+        peek.close();
+        assert.ok(mark && String(mark.value).includes('true'), JSON.stringify(mark));
+        blocker.exec('COMMIT');
+        blocker.close();
+        blocker = null;
+        const next = (await make('Added Fay Larkin', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Fay Larkin', Role__c: 'Lead' } }])).body.value;
+        assert.equal(next.ok, true);
+        assert.ok(!(next.said ?? '').includes(STILL_CLEARING));
+        for (const f of ['kvell.db', 'kvell.db-wal']) {
+            const file = path.join(where, f);
+            if (fs.existsSync(file)) assert.ok(!fs.readFileSync(file).toString('latin1').toLowerCase().includes('gorsemoor'), f);
+        }
+    } finally {
+        blocker?.close();
+        await kvell.stop();
+    }
+});
+
+// DESK-8: a stop between the erasure's save and its clean-up (the computer loses power, the program is closed) is cleaned at the next open.
+test('DESK-8 a sudden stop between an erasure being saved and the file being cleaned is cleaned at the next open', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { keptIn } = await import('../core/door/kept.js');
+    const where = folder();
+    const file = path.join(where, 'stop.db');
+    let db = new DatabaseSync(file);
+    let stopped = false;
+    let compacts = 0;
+    const over = (db0, { cutAtCompact }) => ({
+        all: (q, ...v) => (stopped ? (() => { throw new Error('stopped'); })() : db0.prepare(q).all(...v)),
+        run: (q, ...v) => (stopped ? (() => { throw new Error('stopped'); })() : db0.prepare(q).run(...v)),
+        transaction(fn) {
+            db0.exec('BEGIN IMMEDIATE');
+            try {
+                fn();
+                db0.exec('COMMIT');
+            } catch (e) {
+                if (db0.isTransaction) db0.exec('ROLLBACK');
+                throw e;
+            }
+        },
+        compact() {
+            compacts += 1;
+            if (cutAtCompact) {
+                stopped = true; // nothing more is written after this point, as after a power cut
+                throw new Error('stopped');
+            }
+        }
+    });
+    const first = keptIn(over(db, { cutAtCompact: true }));
+    first.read();
+    const door = { records: {}, history: [{ id: 'e1', group: 'erase', label: 'Erased a person\'s details' }], state: () => ({}), rewrittenEntries: () => [], keptRewritten() {} };
+    first.write(door);
+    assert.equal(compacts, 1);
+    db.close();
+    stopped = false;
+    db = new DatabaseSync(file);
+    const second = keptIn(over(db, { cutAtCompact: false }));
+    second.read();
+    assert.equal(compacts, 2, 'the clean-up was done again at the next open');
+    assert.equal(second.unfinished(), false);
+    db.close();
+});

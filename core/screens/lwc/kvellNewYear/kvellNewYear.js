@@ -3,7 +3,7 @@
 /** @import { Saves, Answer, Settled } from 'c/kvellSaveTracker' */
 /** @import { NotReturning } from 'c/kvellUsualSchedule' */
 import { LightningElement, api } from 'lwc';
-import { activeOn } from 'c/kvellRules';
+import { choosable } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
 import { longDate, monthDay, addDays, isDate } from 'c/kvellDateTime';
 import { compareNames, nameOf } from 'c/coveragePlaces';
@@ -179,7 +179,7 @@ export default class KvellNewYear extends LightningElement {
         const data = this.data;
         const schedule = word('usualSchedule', this.words);
         return (data?.teachers ?? [])
-            .filter((t) => activeOn(t, this.today))
+            .filter((t) => choosable(t, this.today))
             .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
             .map((t) => {
                 // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.

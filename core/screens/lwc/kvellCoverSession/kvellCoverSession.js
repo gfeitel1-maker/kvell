@@ -42,13 +42,22 @@ import { notSavedWords } from 'c/kvellSaveTracker';
  * @typedef {{ roomId: Id, start: TimeText, end: TimeText, assign?: boolean }} CoverRequest
  * @typedef {{ token: string, ok?: boolean, error?: unknown }} Saved an answer to a change
  */
+/**
+ * TEACH-670: whether `id` is a person whose details were erased.
+ * @param {Records | null | undefined} data
+ * @param {Id | null | undefined} id
+ * @returns {boolean}
+ */
+const erasedIn = (data, id) => Boolean(id) && (data?.teachers ?? []).some((t) => t.id === id && t.erased);
+
 /** @type {Readonly<Session>} */
 export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '', board: '', next: null, also: null });
 
 /**
  * What Assign cover is given for `request` ({ roomId, start, end, assign? }): the teachers to choose
  * from (`options`; none when the stretch was opened only for its covers, assign false), who is
- * covering the room that day (`covers`: [{ id, name, start, end }], ACT-18: the room's pop-up shows its
+ * covering the room that day (`covers`: [{ id, name, start, end, standIn?, locked? }], ACT-18; `locked`: an erased
+ * person's cover, or one in their place, shown with nothing to remove, TEACH-670: the room's pop-up shows its
  * whole day and moves on from one short time to the next, D191) and where the stretch
  * stands (`staffing`: { have, need }, SHOW-32), and the mark that makes it fine as the plan has it
  * now (`fine`: the override, or null; ACT-60, ACT-61), so a reload or an arrival from another screen
@@ -72,7 +81,15 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
     const fine = (at?.overrideId && room?.overrides?.find((o) => o.overrideId === at.overrideId)) || null;
     const covers = dayCovers
         .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string')
-        .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end, ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}) }))
+        .map((c) => ({
+            id: c.id,
+            name: teacherName(data, c.teacherId),
+            start: c.start,
+            end: c.end,
+            ...(c.standsInFor ? { standIn: teacherName(data, c.standsInFor) } : {}),
+            // TEACH-670 (HIST-29): a cover of an erased person's, or in their place, is shown, never removed.
+            ...(erasedIn(data, c.teacherId) || erasedIn(data, c.standsInFor) ? { locked: true } : {})
+        }))
         .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
     if (request.assign === false) return { options: [], covers, staffing, fine, refused: false };
     const { refused, options } = coverFor(data, date, request.roomId, request.start, request.end);

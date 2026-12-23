@@ -53,6 +53,11 @@ pub fn names_one(key: &str) -> bool {
     NAMES_ONE.contains(&key)
 }
 
+/// Where a step names several records, each as an `id`.
+pub fn names_many(key: &str) -> bool {
+    NAMES_MANY.contains(&key)
+}
+
 const NONE: &str = "You don't have access to Kvell. Please ask whoever manages it at your center.";
 
 impl<H: Host> Door<H> {
@@ -345,6 +350,7 @@ impl<H: Host> Door<H> {
                 out.set(&name, list(rows));
             }
             let none_to_open = locations.is_empty() && !door.centers().is_empty();
+            let can_erase = door.is_overseer(&by);
             Ok(record(vec![
                 ("now", text(&at)),
                 ("me", by),
@@ -358,6 +364,8 @@ impl<H: Host> Door<H> {
                             .collect(),
                     ),
                 ),
+                // HIST-25, ACCESS-52: whether this admin may erase a person's details.
+                ("canErase", Value::Bool(can_erase)),
                 ("noneToOpen", Value::Bool(none_to_open)),
                 ("records", Value::Object(std::rc::Rc::new(out))),
             ]))
@@ -376,7 +384,7 @@ fn gather(v: &Value, key: Option<&str>, said: &mut HashSet<String>, naming: &mut
             }
         }
         Value::Array(items) => {
-            let many = key.is_some_and(|k| NAMES_MANY.contains(&k));
+            let many = key.is_some_and(names_many);
             for x in items.iter() {
                 gather(x, if many { Some("id") } else { None }, said, naming);
             }

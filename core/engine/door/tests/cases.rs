@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use kvell_door::Door;
 use kvell_rules::Value;
-use kvell_rules::json::encode;
+use kvell_rules::json::{encode, stringify};
 use kvell_rules::value::{Object, list, number, record, text};
 use support::{TestHost, matches, obj, read};
 
@@ -322,6 +322,16 @@ fn play(table: &Value, c: &Value) -> Result<(), String> {
             encode(&door.state().get("idLast"))
         ));
     }
+    // HIST-27: after an erasure, nothing the keeper holds, in any record or history entry, still says
+    // what was erased (letter case ignored).
+    let kept = stringify(&list(vec![all.clone(), door.history()]))
+        .unwrap_or_default()
+        .to_lowercase();
+    for gone in want.get("absent").as_array().unwrap_or(&[]) {
+        if kept.contains(&gone.to_text().to_lowercase()) {
+            wrong.push(format!("{} is still kept", gone.to_text()));
+        }
+    }
     for (name, by_id) in want
         .get("fields")
         .as_object()
@@ -403,6 +413,7 @@ impl True for Value {
     }
 }
 
+// ACCESS-52 HIST-25 HIST-26 HIST-27 HIST-28 HIST-29 HIST-30 HIST-34 DATA-67
 // CLOUD-7 ACT-7 ACT-76 ACT-79 HIST-2 HIST-3 HIST-5 HIST-8 HIST-19 HIST-21 HIST-22 ROOMS-47
 #[test]
 fn the_keeper_in_rust_answers_the_door_cases_as_memory_door_does_save_those_pending() {
