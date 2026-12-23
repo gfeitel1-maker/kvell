@@ -481,8 +481,14 @@ export function convert(text, file = 'file.js') {
             const open = node.getStart();
             const innerStart = inner.getStart();
             const innerEnd = inner.getEnd();
-            // `/** @type {T} */ (x)` -> `(x as T)`: the comment is replaced by nothing here; the type goes before the closing bracket.
+            // `/** @type {T} */ (x)` -> `x as T` where nothing around it needs brackets, else `(x as T)`.
             edit(doc.pos, open, '');
+            const par = node.parent;
+            const bare = ts.isParenthesizedExpression(par) || ts.isVariableDeclaration(par) && par.initializer === node || ts.isReturnStatement(par) || ts.isArrayLiteralExpression(par) || ts.isPropertyAssignment(par) && par.initializer === node || ts.isExpressionStatement(par) || (ts.isCallExpression(par) || ts.isNewExpression(par)) && par.expression !== node || ts.isBinaryExpression(par) && par.operatorToken.kind === ts.SyntaxKind.EqualsToken && par.right === node || ts.isJsxExpression?.(par) === true;
+            if (bare && !ts.isExpressionStatement(par)) {
+                edit(open, open + 1, '');
+                edit(node.getEnd() - 1, node.getEnd(), '');
+            }
             if (needsBrackets) {
                 edit(innerStart, innerStart, '(');
                 edit(innerEnd, innerEnd, `) as ${t.type}`);
@@ -640,11 +646,11 @@ export function convert(text, file = 'file.js') {
     }
 
     // Apply the edits, last first; two edits at one place are applied in the order they were made.
-    const ordered = edits.map((e, i) => ({ ...e, i })).sort((a, b) => b.start - a.start || b.i - a.i);
+    const ordered = edits.map((e, i) => ({ ...e, i })).sort((a, b) => b.start - a.start || (b.end - b.start > 0) - (a.end - a.start > 0) || b.i - a.i);
     for (let k = 1; k < ordered.length; k++) {
         const a = ordered[k - 1];
         const b = ordered[k];
-        if (b.end > a.start && !(b.start === b.end && b.end <= a.start)) stops.push({ line: lineOf(a.start), why: 'two edits overlap' });
+        if (b.end > a.start && !(b.start === b.end) && !(a.start === a.end)) stops.push({ line: lineOf(a.start), why: 'two edits overlap' });
     }
     let out = text;
     for (const e of ordered) out = out.slice(0, e.start) + e.text + out.slice(e.end);

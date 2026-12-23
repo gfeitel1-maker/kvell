@@ -171,6 +171,8 @@ function newTypes(text, file) {
     const out = [];
     const add = (n) => n && out.push(squash(n.getText()));
     const visit = (node) => {
+        // A `declare` field says what the JavaScript only did by assigning `this.x =` in a method: new to the types, none to the code (erased), so it is told, not counted.
+        if (ts.isPropertyDeclaration(node) && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)) return;
         if (ts.isParameter(node) || ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) add(node.type);
         else if (ts.isFunctionLike(node) && !ts.isConstructorTypeNode(node) && !ts.isFunctionTypeNode(node) && !ts.isCallSignatureDeclaration(node)) add(node.type);
         else if (ts.isAsExpression(node)) add(node.type);
@@ -222,6 +224,12 @@ export function prove(oldText, newText, file = 'file') {
     return fails;
 }
 
+/** The `declare` fields a file adds, as words for the report. */
+const declared = (text) => {
+    const names = [...text.matchAll(/^\s*declare (\w+):/gm)].map((m) => m[1]);
+    return names.length ? ` (declared fields, for a person to read: ${names.join(', ')})` : '';
+};
+
 function git(...args) {
     return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 }
@@ -244,7 +252,7 @@ function main(base = 'origin/main') {
             bad++;
             log(`FAIL ${f}`);
             for (const x of fails) log(`  ${x}`);
-        } else log(`proved ${f}`);
+        } else log(`proved ${f}${declared(readFileSync(f, 'utf8'))}`);
     }
     log(bad ? `${bad} file(s) not proved.` : `${added.length} file(s) proved: the same code, the same words, the same types.`);
     process.exitCode = bad ? 1 : 0;
