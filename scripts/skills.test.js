@@ -159,7 +159,7 @@ test('every link inside the skills, the sheets and the menu leads somewhere', ()
 test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
     const lost = [];
     const PATH = /(?<![\w./-])(?:kvell\/)?(?:(?:salesforce|windows|cloudflare)\/)?skills\/[\w./-]+/g;
-    for (const f of walk(root).filter((x) => /\.(md|js|mjs|cls|apex|html|css|page|xml|json|sh)$/.test(x) && x !== __filename)) {
+    for (const f of walk(root).filter((x) => /\.(md|js|mjs|ts|cls|apex|html|css|page|xml|json|sh)$/.test(x) && x !== __filename)) {
         for (const [at] of fs.readFileSync(f, 'utf8').matchAll(PATH)) {
             const to = at.replace(/^kvell\//, '').replace(/[./]+$/, '');
             // Anthropic's own skills repository, named as a source in visual-design.

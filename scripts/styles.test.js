@@ -1148,7 +1148,7 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
                 expect([file, bad]).toEqual([file, []]);
                 expect(text).not.toMatch(/\.day\.chosen/);
             }
-            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js)$/.test(f))) {
+            for (const [file, text] of sourcesOf(dir).filter(([f]) => /\.(html|js|ts)$/.test(f))) {
                 expect([file, /class="[^"]*(?<![\w-])dots?(?![\w-])[^"]*"|className[^\n]*['"`]dot['"`]|(?<![\w-])dot_there|\bis-today\b|day_today|preview-text|text-block(?!_short)/.test(text.replace(/kv-dots dots\b/g, 'kv-dots'))]).toEqual([file, false]);
             }
         }
@@ -1299,7 +1299,7 @@ describe('SHOW-781 D277 the month of days is one component, kvellMonthDays; no s
     });
 
     test('no template or script builds a month of days again: the weekday table, the month arrows, or the chosen-day class string', () => {
-        for (const file of others.filter((f) => /\.(html|js)$/.test(f))) {
+        for (const file of others.filter((f) => /\.(html|js|ts)$/.test(f))) {
             const text = fs.readFileSync(file, 'utf8');
             expect([path.basename(file), /<table class="days"|class="month-head"|day kv-focus\$\{chosen/.test(text)]).toEqual([path.basename(file), false]);
         }

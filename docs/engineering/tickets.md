@@ -1035,22 +1035,24 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   for the 39-line file, 8 lines of JSDoc type comments gone); in the shared pieces, `core/build/screens.mjs`
   (finds `<name>.ts` as well as `.js`, and fails if both exist), `salesforce/connect/hooks.mjs` (the same, for the
   connector's Node), `eslint.config.js` (one pattern: `.ts` screens get the decorator parser), `tsconfig.json` (the
-  screen's `paths` and `include` lines name the `.ts`), `scripts/types.test.js` (the `c/` mapping test takes either
-  extension). Jest needed nothing (its transform for `.ts` was in T27); Windows, Cloudflare, the trial site and the
-  preview needed nothing beyond `screens.mjs`. For Salesforce: `deploy-copy.mjs` (new, 128 lines) and its test (9
-  tests), `lookup-variant.mjs` (its `--whole` variant takes each folder through the same copy), `same-code.mjs`
+  screen's `paths` line names the `.ts`; its `include` is one pattern for every `.ts` under an `lwc` folder, so a later
+  screen needs no line), `scripts/types.test.js` (the `c/` mapping test takes either extension). Jest needed nothing (its transform for `.ts` was in T27); Windows, Cloudflare, the trial site and the
+  preview needed nothing beyond `screens.mjs`. For Salesforce: `deploy-copy.mjs` (new; 128 lines first, 294 after review) and its test (9
+  tests first, 21 after review), `lookup-variant.mjs` (its `--whole` variant takes each folder through the same copy), `same-code.mjs`
   (new `--copy` mode), the `deploy-to-org`, `deploy-main` and `add-locations` skills, `handoff.md`, `CLAUDE.md`, the new
   skill `skills/change/write-a-screen-in-typescript`, `ci.yml` and `.mac-checks`. And **tests that list a screen's
-  files by `.js` quietly left the screen out** (in `consistency`, `styles`, `oneSavedLine` and `partWords`: 12 places): they
-  now take `.ts` too, with a guard (`scripts/typescript.test.js`) that fails one that doesn't. That was the most
+  files by `.js` quietly left the screen out** (in `consistency`, `styles`, `oneSavedLine` and `partWords`: 19 changed
+  lines; the review found two more in `styles`, one in `skills.test.js`, and the walker of `rules.test.js`, which read
+  `.js` alone and so never looked at a `.ts` for the forbidden imports): they now take `.ts` too, with a guard
+  (`scripts/typescript.test.js`) that fails one that doesn't. That was the most
   surprising cost: nothing failed, the screen was just no longer checked.
-- **What the other 97 would need (counts from the code):** 98 screen files hold code (90 component folders, 23 of
-  them classes of `LightningElement`, 48 files with `@api`); 97 are still JavaScript, all marked `// @ts-check` (52,410
+- **What the other 97 would need (counts from the code):** 98 screen files hold code (90 component folders; 49 of
+  the 97 JavaScript files are classes of `LightningElement`, 48 have `@api`); 97 are still JavaScript, all marked `// @ts-check` (52,410
   lines). Their types today are 7,957 JSDoc tags (3,290 `@type`, 2,914 `@param`, 997 `@returns`, 504 `@typedef`,
-  225 `@import`, 27 `@template`) on about 7,670 lines, and 1,698 casts written `/** @type {X} */ (value)`. Each would be
+  225 `@import`, 27 `@template`) on 7,554 lines, and 1,698 casts written `/** @type {X} */ (value)`. Each would be
   rewritten by hand or by a script into TypeScript syntax, then checked to be the same code (the `--built` and
-  `--copy` comparisons). Also not exercised by this trial: 51 relative imports between files of one screen folder are
-  written without an extension (`from './screens'`); Rollup's LWC resolver and Salesforce read those as `.js`, so each
+  `--copy` comparisons). Also not exercised by this trial: 26 relative imports between files of one screen folder are
+  written without an extension (15 in code, 11 in JSDoc comments, such as `from './screens'`); Rollup's LWC resolver and Salesforce read those as `.js`, so each
   helper module that became `.ts` would need either an extension in the import or a resolver change. `kvellMonth` has none,
   so this is unknown, not tested. Class fields set later (not `@api`) would need `declare`.
 - **What real `.ts` gives over today's JSDoc types:** the same checker, `tsc` strict, already checks every one of the 97
@@ -1066,16 +1068,19 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
     again here (no `sf`), and the dry run below includes the check.
   - The Salesforce editor tools (VS Code's "Deploy this source file", the CLI's one-file deploys of `core/screens`)
     do not work on a `.ts` screen. Retrieving the screen from an org writes a `kvellMonth.js` beside the `.ts`, and the
-    next build then stops, in words, until it is deleted.
+    next build then stops, in words, until it is deleted (`change-kvell` step 4 says how the change goes back into the `.ts`).
   - **Error line numbers are kept:** types are blanked out, not removed, so a line and column in Jest, in the browser
     and in what Salesforce is sent are the line and column of the `.ts` (the built files carry no source maps either way).
   - Nothing lost in behaviour: the preview, Windows, Cloudflare, trial site and Jest bundles are the same code as
     before by the comparison (`same-code.mjs --built`), and the real preview was driven (open the month, `focusDay`,
     arrow key, Escape, pick a day).
   - One more place to remember: a tool that lists a screen's files by `.js` (seen here: tests in four files) silently skips
-    a `.ts` until it is told; the guard catches the tests, not a future script.
+    a `.ts` until it is told. After review the guard reads every test and tool under `scripts/`, `salesforce/`, `core/`,
+    `skills/`, `windows/` and `cloudflare/` and fails a `.js`-only file pattern that is not on its short list with a reason;
+    the way to list files is `scripts/lib/sourceFiles.js`.
   - Nothing is installed or added: no dependency, no new Node floor beyond T27's (22.13 to build; `.ts` run by Node
-    itself needs 22.18).
+    itself needs 22.18). But the copy erases types with the Node that runs it, so `deploy-copy.mjs` stops unless that Node
+    has `.nvmrc`'s major version (this Mac's own is 26; the command is `npx -y node@22.23.5 ...`, or `--this-node-anyway`).
 - **Greg's decision (D294, 2026-12-23), in place of my verdict:** after reading the result and my recommendation to stop
   at the connecting code, Greg decided: "Convert them all". The question is closed; how to do it safely is T31. The
   counts and costs above stand: the checker already checked the 97 as strictly, so what `.ts` gives is how the code reads,
@@ -1100,18 +1105,54 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   (their skills say so). **Not provable without `sf`:** that the CLI refuses a project with a missing package folder (it does,
   to my knowledge, naming the folder; `deploy-copy.test.mjs` holds only that the entry is there and the folder is not). To try:
   from the repository's folder, `sf project deploy start --target-org kvell --dry-run` (and once with `--source-dir core/screens/lwc/kvellMonth`)
-  must end in an error naming that folder, with no job id; if either starts a job, stop and tell me.
+  must end in an error naming that folder, with no job id; if either starts a job, stop and tell me. **`sf project deploy report`,
+  `resume`, `cancel` and `quick` are not left to that:** whether they, run in the repository, are refused too was not known, so
+  `deploy-copy.mjs` runs them as well (`report`, `resume`, `cancel`, `quick`), in a small temporary project outside the
+  repository, with `--target-org` required.
 - **Not checked:** the screen check (pixel comparison, GitHub's Linux machine): the bundle is the same code, so no change
-  is expected. The full Jest suite (GitHub runs it). The 51 extensionless imports (T31).
+  is expected. The full Jest suite (GitHub runs it). The 26 extensionless imports (T31).
 - **For the Salesforce dry run of the latest head** (a clean checkout; no other `sf` deploy at the same time):
-  `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
-  from the repository's folder. It prints `Sending a fresh copy of the deploy folders (1 screen(s) from TypeScript: core/screens/lwc/kvellMonth/kvellMonth.js) from <a folder under the system temp folder>`
-  and then the CLI's job id; the folder is gone when it ends. Read it with `sf project deploy report --job-id <id> --target-org kvell`
+  `npx -y node@22.23.5 salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
+  from the repository's folder (`npx -y node@<the version in .nvmrc>`: on another major version of Node it stops and says so). It prints
+  `Sending a fresh copy of the deploy folders (1 screen(s) from TypeScript: core/screens/lwc/kvellMonth/kvellMonth.js) from <a folder under the system temp folder>`
+  on stderr and then the CLI's job id; the folder is gone when it ends, or when it is stopped. Read it with
+  `npx -y node@22.23.5 salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell`
   at most every 5 minutes; it should end `Succeeded` with 394 components and 493 tests, as at `cbf5485a`.
+- **Review of the pull request, and what was done (T30, round 2):**
+  1. A `.ts` screen could fall out of the type check unnoticed (its `include` line removed, `const planted: number = "x"` in it:
+     `tsc` and the test both passed). `tsconfig.json` now includes `core/screens/lwc/**/*.ts` and Salesforce's own `lwc` folder by
+     pattern, and `scripts/types.test.js` fails for any `.ts` under any `lwc` folder that no entry names or that `tsc --listFilesOnly`
+     doesn't list. Tried: with the pattern removed and the planted line in, `tsc` passes and the test fails; with it in, `tsc` reports TS2322.
+  2. Seen on the real CLI by the coordinating session (clean checkout of `5a5a853d`): `sf project deploy report --job-id <a finished job> --target-org kvell`
+     run in the repository exits 1 with `MissingPackageDirectoryError`, even for a finished job; from another folder with a normal
+     `sfdx-project.json` it works (`sf data query` and `sf apex get test` work from the repository; `cancel`, `resume` and `quick` were not tried).
+     So `report`, `resume`, `cancel` and `quick` go through `deploy-copy.mjs` in a temporary project (see above); the skills (`deploy-to-org`,
+     `deploy-main`), `handoff.md` and this ticket name them that way.
+  3. `scripts/types.test.js` holds a `.ts` screen to no `any` without `any:`, no `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`;
+     `scripts/rules.test.js`'s walker (which read `.js` alone) reads `.ts` too, so the forbidden import of the rules in JavaScript and
+     the rules asked in pieces are refused in a screen's `.ts`. Each has a planted case.
+  4. One shared helper, `scripts/lib/sourceFiles.js`, lists source files (`.js` and `.ts`); the guard in `scripts/typescript.test.js`
+     reads the tests and tools of `scripts/`, `salesforce/`, `core/`, `skills/`, `windows/`, `cloudflare/` and fails on a `.js`-only pattern
+     unless it is on a short list with a reason. Planted: a recursive walker `/\.[cm]?js$/.test(e.name)`, and a folder held in a variable.
+     It found three more places that left `.ts` out (`styles.test.js` twice, `skills.test.js` once), now fixed.
+  5. `deploy-copy.mjs`: removes the copy when interrupted (SIGINT, SIGTERM; the signal goes on to `sf`, which is waited for) and when
+     making it fails; its own line is on stderr, so `--json` parses; says so when `sf` isn't found; takes `-o kvell` and `--target-org=kvell`;
+     refuses an org other than `kvell` unless `--other-org` is given (a center's own org has its own alias: `deploy-to-org` and
+     `build-to-order` use `deploy-copy.mjs` for it with that flag); refuses, in words, a path that points into the repository
+     where the copy isn't used, and makes `--results-dir` and `--output-dir` land where the command was run.
+  6. `same-code.mjs --copy` fails for a file that is only in the copy (untracked, so on no commit), and no longer reads the project
+     file as changed once the repository's own `sfdx-project.json` (with its stop entry) is the base.
+  7. The Node: the copy refuses a Node whose major version isn't `.nvmrc`'s. Both versions erased every one of the 26 `.ts` files of the
+     repository (not `.d.ts`) byte for byte alike: Node 26.11.1 and Node 22.23.5 (`npx -y node@22.23.5`) give the same SHA-256 for each.
+     The refusal is for what a later Node might change, not for a difference found.
+  8. The stale words in the skills after D294 ("Convert them all"), "see below" in `deploy-to-org`, `change-kvell` step 4 (how a
+     change retrieved as `.js` goes back into the `.ts`), these numbers, the header of `salesforce/connect/hooks.mjs`, and a test that
+     a `.js` beside a `.ts` is refused there.
+  Left to T31: helper `.ts` files inside a screen's folder, imports without an extension, tools that import a screen by its `.js` name.
 - **Files:** `core/screens/lwc/kvellMonth/kvellMonth.ts` (and its test), `core/build/screens.mjs`, `salesforce/connect/hooks.mjs`,
   `salesforce/skills/deploy-to-org/deploy-copy.mjs` and its test, `salesforce/skills/add-locations/lookup-variant.mjs`,
-  `skills/change/type-a-screen/same-code.mjs`, `skills/change/write-a-screen-in-typescript/`, `eslint.config.js`, `tsconfig.json`,
-  `scripts/{types,typescript,consistency,styles,oneSavedLine,partWords}.test.js`, the skills and docs named above, `ci.yml`, `.mac-checks`.
+  `skills/change/type-a-screen/same-code.mjs` and its test, `skills/change/write-a-screen-in-typescript/`, `eslint.config.js`, `tsconfig.json`,
+  `scripts/lib/sourceFiles.js`, `scripts/{types,typescript,rules,skills,consistency,styles,oneSavedLine,partWords}.test.js`, the skills and docs named above, `ci.yml`, `.mac-checks`.
 
 ### T29. The side column's shadow: end the range well past the last scroll position, and give the keyframes a plateau
 

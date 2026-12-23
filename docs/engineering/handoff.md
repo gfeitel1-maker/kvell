@@ -350,8 +350,8 @@ in `.nvmrc` (22.23.5); the recorders refuse any other Node, because name order d
 **Salesforce:** `salesforce/skills/deploy-to-org` (package folders in `sfdx-project.json`:
 `salesforce/force-app`, `core/screens`, `core/door/cases`; API 62.0). Always name the org
 (`--target-org <alias>`); never the CLI default. Steps: log in; dry run
-(`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org <alias> --dry-run --test-level RunLocalTests --async`, which sends a fresh copy with the TypeScript screen as its `.js`, read
-with `sf project deploy report` at most every 5 minutes); deploy;
+(`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`, which sends a fresh copy with the TypeScript screen as its `.js`; a center's own org adds `--other-org`; read
+with `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell` at most every 5 minutes, the same tool also runs `resume`, `cancel` and `quick`; on a Node of another major version than `.nvmrc`'s it prints the `npx -y node@...` command to use); deploy;
 run the Apex tests on their own; assign `Kvell_Admin` (and `Kvell_Overseer`); email address set up by a
 person; link-key backfill; open the real screens; the time-off form only on the owner's yes. Older orgs
 may first need `private-locations` or `add-locations`; `load-demo-center` fills an empty org. A pull

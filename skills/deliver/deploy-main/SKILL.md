@@ -40,9 +40,9 @@ the last deployed commit isn't known; otherwise say "Salesforce unchanged since 
 checkout of main's head:
 
 1. **Deploy as one async job:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`
-   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself, which its project file stops).
+   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself, which its project file stops; on a Node of another major version than `.nvmrc`'s it stops and prints the command, `npx -y node@<.nvmrc's version> salesforce/skills/deploy-to-org/deploy-copy.mjs ...`).
    Note the job id it prints.
-2. **Read it no more than once every 5 minutes:** `sf project deploy report --job-id <id> --target-org kvell`.
+2. **Read it no more than once every 5 minutes:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs report --job-id <id> --target-org kvell` (never `sf project deploy report` in the checkout itself).
    Reading it nonstop once used up the org's daily API limit. Done means `Status: Succeeded`, with the
    components and tests counted; a failure is reported as it stands, never retried blindly.
 3. **Run the Apex tests on their own** ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md),
