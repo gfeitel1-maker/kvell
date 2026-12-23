@@ -138,7 +138,7 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     // Every script under scripts/ and skills/ (subfolders too) and ci.yml; this file only names the flag.
     const unsandboxed = ['scripts', 'skills']
         .flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.join(dir, f)))
-        .filter((f) => /\.m?js$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
+        .filter((f) => /\.(m?js|ts)$/.test(f) && f !== path.join('scripts', 'skills.test.js'))
         .concat(path.join('.github', 'workflows', 'ci.yml'))
         .filter((f) => read(f).includes('--no-sandbox'));
     expect(unsandboxed).toEqual([]);

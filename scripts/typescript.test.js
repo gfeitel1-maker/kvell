@@ -89,7 +89,10 @@ test('a Node that cannot run Kvell from its source is told so in a sentence, and
 // a hand-written pattern that names `.js` alone is refused below unless it is on the short list with its reason.
 
 /** The `.js`-only file patterns a line can hold: a regex ending in js (`/\.js$/`, `/\.[cm]?js$/`, `/\.(js|html)$/`), `.endsWith('.js')`, a glob `*.js`. */
-const JS_ONLY = [/(?<!test)\\\.(?:\[cm\]\?|\[mc\]\?|m\?|\(m\|c\)\?|\(\?:m\|c\)\?|c?m?\??)js\)?\$/, /(?<!test)\\\.\((?:\?:)?(?:\w+\|)*js(?:\|\w+)*\)\$/, /\.endsWith\(\s*(['"`])\.[cm]?js\1\s*\)/, /\*\.(?:\{[\w,]*\}|[cm]?js)\b/];
+const JS_ONLY = [/(?<!test)\\\.(?:\[cm\]\?|\[mc\]\?|m\?|\(m\|c\)\?|\(\?:m\|c\)\?|c?m?\??)js\)?\$/, /(?<!test)\\\.\((?:\?:)?(?:\w+\|)*js(?:\|\w+)*\)\$/, /\.endsWith\(\s*(['"`])\.[cm]?js\1\s*\)/, /\*\.(?:\{[\w,]*\}|[cm]?js)\b/,
+    // path.extname(f) === '.js'; slice(-3) === '.js'; split('.').pop() === 'js'; a regex that is only /\.js/ with no end.
+    /extname\([^)]*\)\s*[!=]==?\s*(['"`])\.?[cm]?js\1/, /slice\(\s*-[34]\s*\)\s*[!=]==?\s*(['"`])\.[cm]?js\1/, /split\(\s*(['"`])\.\1\s*\)\.pop\(\)\s*[!=]==?\s*(['"`])[cm]?js\2/, /(?<![\w\\])\/\\\.[cm]?js\/[a-z]*\.test\(/
+];
 /** What on a line (or the next) shows `.ts` is listed as well. */
 const MENTIONS_TS = /\.ts\b|\[jt\]s|\[tj\]s|\bts\b|\|ts\b/;
 
@@ -104,25 +107,12 @@ function jsOnlyPatterns(text) {
 }
 
 /**
- * The few patterns that name `.js` alone on purpose: [file, text of the line, why]. A tool that must read
- * only JavaScript says so here; a screen's files are never one of these.
+ * The few patterns that name `.js` alone on purpose, and why: scripts/lib/jsOnlyOnPurpose.json, [file, text of the line, reason]
+ * each (a JSON file, so this guard's own text holds no pattern for itself to trip on). Every entry has a non-empty text and a reason.
+ * A tool that must read only JavaScript says so there; a screen's files are never one of these.
  */
-const JS_ONLY_ON_PURPOSE = [
-    ['scripts/typescript.test.js', '', 'holds the planted examples and the patterns themselves'],
-    ['scripts/types.test.js', "/\\.m?js$/.test(e.name)", 'finds the files that carry the `// @ts-check` marker, which only JavaScript has'],
-    ['scripts/types.test.js', "config.include.filter((f) => /\\.m?js$/.test(f))", 'the JavaScript entries of `include` are the marked files'],
-    ['scripts/types.test.js', "/\\.(m|c)?js$/.test(f)", 'lists the JavaScript left in the connecting code, to hold it to its list; the .ts is `typed` beside it'],
-    ['scripts/types.test.js', "toMatch(/^\\*\\.js$/m)", 'the .gitignore must not hide built JavaScript'],
-    ['scripts/types.test.js', "/\\.js$/.test(m[1]) && fs.existsSync", 'a `.js` import of a file that is `.ts` now is the fault being looked for'],
-    ['scripts/types.test.js', '/fakeOrg\\.js$/.test(f)', 'the connecting code\'s fake org is a JavaScript file by rule'],
-    ['scripts/skills.test.js', "/\\.m?js$/.test(f) && f !== path.join('scripts', 'skills.test.js')", 'looks for a flag in every script of the skills: scripts there are JavaScript'],
-    ['skills/change/type-connecting-code/same-code.mjs', "/\\.m?js$/.test(file) && !out.some", 'the connecting code was JavaScript: a file removed with no TypeScript in its place is what it looks for'],
-    ['skills/change/type-a-screen/same-code.mjs', "else if (!/\\.m?js$/.test(f)) verdict", 'a file that is not source is reported as changed; `.ts` screens are decided beside it'],
-    ['skills/change/type-a-screen/same-code.mjs', "/\\.m?js$/.test(f) && bytesAt('HEAD'", 'the one place where a screen that became `.ts` is recognised from its `.js` on the base'],
-    ['salesforce/connect/hooks.mjs', "url.endsWith('.js')", 'the `.js` branch, beside the `.ts` branch above it'],
-    ['core/door/__tests__/host.test.js', '', 'a test'],
-    ['skills/change/type-a-screen/same-code.test.mjs', "/\\.m?js$/.test(n)", 'the test lists the files of a copy it builds itself, all `.js`']
-];
+const JS_ONLY_ON_PURPOSE = JSON.parse(fs.readFileSync(path.join(root, 'scripts/lib/jsOnlyOnPurpose.json'), 'utf8'));
+const EXAMPLES = JSON.parse(fs.readFileSync(path.join(root, 'scripts/lib/jsOnlyExamples.json'), 'utf8'));
 
 test('no test or tool lists source files by `.js` alone, unless it is on the short list with its reason', () => {
     const { sourcesUnder } = require('./lib/sourceFiles');
@@ -130,37 +120,30 @@ test('no test or tool lists source files by `.js` alone, unless it is on the sho
     for (const dir of ['scripts', 'salesforce', 'core', 'skills', 'windows', 'cloudflare']) {
         for (const full of sourcesUnder(path.join(root, dir))) {
             const rel = path.relative(root, full).split(path.sep).join('/');
-            if (rel.startsWith('core/engine/wasm/') || rel.startsWith('core/preview/dist/') || /\/compiled\.js$/.test(rel)) continue;
+            if (rel.startsWith('core/engine/wasm/') || rel.startsWith('core/preview/dist/') || path.basename(rel) === 'compiled.js') continue;
             const lines = fs.readFileSync(full, 'utf8').split('\n');
             for (const n of jsOnlyPatterns(lines.join('\n'))) {
-                if (!JS_ONLY_ON_PURPOSE.some(([f, text]) => f === rel && lines[n - 1].includes(text))) found.push(`${rel}:${n}: ${lines[n - 1].trim()}`);
+                if (!JS_ONLY_ON_PURPOSE.some(({ file, text }) => file === rel && lines[n - 1].includes(text))) found.push(`${rel}:${n}: ${lines[n - 1].trim()}`);
             }
         }
     }
     expect(found).toEqual([]);
-    // The list holds only what is there: a file or line that is gone is taken off.
-    for (const [f, text] of JS_ONLY_ON_PURPOSE) {
-        const source = fs.readFileSync(path.join(root, f), 'utf8');
-        expect([f, text, source.includes(text)]).toEqual([f, text, true]);
+});
+
+test('the short list holds only what is there, each with a text and a reason (none with an empty text, which would excuse a whole file)', () => {
+    expect(JS_ONLY_ON_PURPOSE.length).toBeGreaterThan(0);
+    for (const { file, text, why } of JS_ONLY_ON_PURPOSE) {
+        expect([file, typeof text === 'string' && text.length > 5, typeof why === 'string' && why.length > 10]).toEqual([file, true, true]);
+        expect([file, text, fs.readFileSync(path.join(root, file), 'utf8').includes(text)]).toEqual([file, text, true]);
     }
 });
 
-test('the `.js`-only guard catches the patterns the review used, and not a pattern that names .ts as well (planted)', () => {
-    const planted = [
-        // A recursive walker.
-        "return /\\.[cm]?js$/.test(e.name) ? [full] : [];",
-        // A folder held in a variable, listed by `.js` alone.
-        "const SCREENS = path.join(root, 'core/screens/lwc');\nfor (const f of fs.readdirSync(SCREENS)) if (f.endsWith('.js')) out.push(f);",
-        "files.filter((f) => /\\.m?js$/.test(f))",
-        "files.filter((f) => /\\.(js|html)$/.test(f))",
-        "glob('core/screens/lwc/**/*.js')"
-    ];
-    for (const text of planted) expect([text, jsOnlyPatterns(text).length > 0]).toEqual([text, true]);
-    for (const text of ["/\\.[jt]s$/.test(f)", "/\\.(js|ts|html)$/.test(f)", "f.endsWith('.js') || f.endsWith('.ts')", "// /\\.js$/ in a comment", "const { sourcesUnder } = require('./lib/sourceFiles');"]) {
-        expect([text, jsOnlyPatterns(text)]).toEqual([text, []]);
-    }
-    // A pattern on the line above its `.ts` partner is read as listed (the partner follows on the next line).
+test('the `.js`-only guard catches every pattern the review used, and not one that names .ts as well (planted)', () => {
+    expect(EXAMPLES.caught.length).toBeGreaterThanOrEqual(10);
+    for (const text of EXAMPLES.caught) expect([text, jsOnlyPatterns(text).length > 0]).toEqual([text, true]);
+    for (const text of EXAMPLES.passed) expect([text, jsOnlyPatterns(text)]).toEqual([text, []]);
+    // A pattern on the line above its `.ts` partner is read as listed (the partner follows on the next line); one two lines away is not.
     expect(jsOnlyPatterns("f.endsWith('.js') ||\n f.endsWith('.ts')")).toEqual([]);
-    // Every kind of listing is also refused when it sits in the guard's own folders: a tool of a part, a skill's script.
-    expect(jsOnlyPatterns("const a = 1;\nconst b = names.filter((n) => n.endsWith('.js'));\n")).toEqual([2]);
+    expect(jsOnlyPatterns(`const a = 1;\n${EXAMPLES.caught[0]}\n`)).toEqual([2]);
+    expect(jsOnlyPatterns('')).toEqual([]);
 });

@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import { clearTimeout, setTimeout } from 'node:timers';
 import process from 'node:process';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,35 @@ const put = (root, file, text = '') => {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), text);
 };
+
+// The tool is only ever run with a PATH that holds the stand-in's folder (or no `sf` at all) and /usr/bin:/bin, and `node` by its full
+// path, so no test can reach a real `sf` (one did once, and a check-only job reached the org).
+const NO_SF = mkdtempSync(join(tmpdir(), 'kvell-nosf-'));
+process.on('exit', () => rmSync(NO_SF, { recursive: true, force: true }));
+const toolEnv = (bin) => ({ ...process.env, PATH: `${bin ?? NO_SF}:/usr/bin:/bin` });
+/** Where `sf` resolves to for this PATH, or null. */
+function whereSf(env) {
+    const r = spawnSync('/bin/sh', ['-c', 'command -v sf'], { env, encoding: 'utf8' });
+    return r.status === 0 ? r.stdout.trim() : null;
+}
+/** The environment for one run: `sf` must be the stand-in in `bin`, or must not be found at all when no `bin` is given. */
+function safeEnv(bin) {
+    const env = toolEnv(bin);
+    assert.equal(whereSf(env), bin ? join(bin, 'sf') : null, 'sf resolves to the stand-in, or to nothing');
+    return env;
+}
+/** Runs the tool to its end, with a PATH that can't reach a real `sf`. */
+const tool = (args, { bin, cwd } = {}) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', cwd, env: safeEnv(bin) });
+
+test('the tests cannot reach a real `sf`: the PATH they give holds the stand-in or nothing', () => {
+    assert.equal(whereSf(toolEnv(undefined)), null);
+    scratch((dir) => {
+        put(dir, 'bin/sf', '#!/bin/sh\nexit 0\n');
+        chmodSync(join(dir, 'bin/sf'), 0o755);
+        assert.equal(whereSf(toolEnv(join(dir, 'bin'))), join(dir, 'bin/sf'));
+    });
+    assert.ok(process.execPath.startsWith('/'));
+});
 
 test('the repository\'s copy has every file of every deploy folder, each screen\'s .ts as its .js, and no .ts', () => {
     scratch((dir) => {
@@ -99,20 +128,20 @@ test('a .ts screen is erased by the build step, so the copy holds the code its t
 });
 
 test('deploying without naming the org sends nothing and says so', () => {
-    const r = spawnSync(process.execPath, [script, 'deploy', '--dry-run'], { encoding: 'utf8' });
+    const r = tool(['deploy', '--dry-run']);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /Name the org/);
-    assert.equal(spawnSync(process.execPath, [script, 'deploy', '--target-org'], { encoding: 'utf8' }).status, 1);
-    assert.equal(spawnSync(process.execPath, [script, 'unknown'], { encoding: 'utf8' }).status, 1);
+    assert.equal(tool(['deploy', '--target-org']).status, 1);
+    assert.equal(tool(['unknown']).status, 1);
 });
 
 test('`make` writes a copy outside the repository, to a folder that isn\'t there yet', () => {
     scratch((dir) => {
         const out = join(dir, 'copy');
-        assert.match(execFileSync(process.execPath, [script, 'make', out], { encoding: 'utf8' }), /kvellMonth\.js/);
+        assert.match(tool(['make', '--this-node-anyway', out]).stdout, /kvellMonth\.js/);
         assert.ok(existsSync(join(out, 'core/screens/lwc/kvellMonth/kvellMonth.js')));
-        assert.equal(spawnSync(process.execPath, [script, 'make', out], { encoding: 'utf8' }).status, 1);
-        assert.equal(spawnSync(process.execPath, [script, 'make', join(repo, 'inside-the-repo')], { encoding: 'utf8' }).status, 1);
+        assert.equal(tool(['make', '--this-node-anyway', out]).status, 1);
+        assert.equal(tool(['make', '--this-node-anyway', join(repo, 'inside-the-repo')]).status, 1);
         assert.ok(!existsSync(join(repo, 'inside-the-repo')));
     });
 });
@@ -127,7 +156,7 @@ test('deploy runs `sf project deploy start` with the options, inside a fresh cop
         // A stand-in for sf that only says where it ran and what it was given.
         put(dir, 'bin/sf', '#!/bin/sh\necho "ARGS $*"\necho "CWD $(pwd)"\nls core/screens/lwc/kvellMonth\n');
         chmodSync(join(dir, 'bin/sf'), 0o755);
-        const r = spawnSync(process.execPath, [script, 'deploy', '--this-node-anyway', '-o', 'kvell', '--dry-run'], { encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+        const r = tool(['deploy', '--this-node-anyway', '-o', 'kvell', '--dry-run'], { bin: join(dir, 'bin') });
         assert.equal(r.status, 0, r.stderr);
         assert.match(r.stdout, /ARGS project deploy start --target-org kvell --dry-run\n/);
         // Our own line is on stderr, so the CLI's `--json` answer on stdout stays whole.
@@ -195,14 +224,14 @@ test('the CLI is told where it was run: the options reach `sf` as read (a result
     scratch((dir) => {
         put(dir, 'bin/sf', '#!/bin/sh\necho "ARGS $*"\n');
         chmodSync(join(dir, 'bin/sf'), 0o755);
-        const r = spawnSync(process.execPath, [script, 'deploy', '--this-node-anyway', '--target-org=kvell', '--results-dir', 'results'], { encoding: 'utf8', cwd: dir, env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+        const r = tool(['deploy', '--this-node-anyway', '--target-org=kvell', '--results-dir', 'results'], { bin: join(dir, 'bin'), cwd: dir });
         assert.equal(r.status, 0, r.stderr);
         assert.ok(r.stdout.includes(`--results-dir ${join(realpathSync(dir), 'results')}`) || r.stdout.includes(`--results-dir ${join(dir, 'results')}`), r.stdout);
     });
 });
 
 test('an option that points into the repository sends nothing', () => {
-    const r = spawnSync(process.execPath, [script, 'deploy', '--this-node-anyway', '-o', 'kvell', '--results-dir', join(repo, 'results')], { encoding: 'utf8' });
+    const r = tool(['deploy', '--this-node-anyway', '-o', 'kvell', '--results-dir', join(repo, 'results')]);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /points into the repository.*Nothing was sent/);
 });
@@ -213,9 +242,9 @@ test('report, resume, cancel and quick run in a small temporary project, never i
     scratch((dir) => {
         put(dir, 'bin/sf', '#!/bin/sh\necho "ARGS $*"\necho "CWD $(pwd)"\ncat sfdx-project.json\nls\n');
         chmodSync(join(dir, 'bin/sf'), 0o755);
-        const env = { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` };
+        const bin = join(dir, 'bin');
         for (const command of ['report', 'resume', 'cancel', 'quick']) {
-            const r = spawnSync(process.execPath, [script, command, '--this-node-anyway', '--job-id', '0Af000000000001', '--target-org', 'kvell'], { encoding: 'utf8', cwd: repo, env });
+            const r = tool([command, '--this-node-anyway', '--job-id', '0Af000000000001', '--target-org', 'kvell'], { bin, cwd: repo });
             assert.equal(r.status, 0, `${command}: ${r.stderr}`);
             assert.match(r.stdout, new RegExp(`ARGS project deploy ${command} --job-id 0Af000000000001 --target-org kvell\\n`));
             const cwd = /CWD (.+)/.exec(r.stdout)[1];
@@ -228,10 +257,10 @@ test('report, resume, cancel and quick run in a small temporary project, never i
             assert.doesNotMatch(r.stdout, new RegExp(NOT_HERE));
         }
         // The org is required here as for a deploy.
-        const none = spawnSync(process.execPath, [script, 'report', '--this-node-anyway', '--job-id', '0Af000000000001'], { encoding: 'utf8', env });
+        const none = tool(['report', '--this-node-anyway', '--job-id', '0Af000000000001'], { bin });
         assert.equal(none.status, 1);
         assert.match(none.stderr, /Name the org/);
-        assert.equal(spawnSync(process.execPath, [script, 'report', '--this-node-anyway', '-o', 'maple'], { encoding: 'utf8', env }).status, 1);
+        assert.equal(tool(['report', '--this-node-anyway', '-o', 'maple'], { bin }).status, 1);
     });
 });
 
@@ -242,7 +271,7 @@ test('a stand-in `sf` that prints JSON on stdout: it parses, because our own lin
         put(dir, 'bin/sf', '#!/bin/sh\necho \'{"status":0,"result":{"id":"0Af"}}\'\n');
         chmodSync(join(dir, 'bin/sf'), 0o755);
         for (const command of ['deploy', 'report']) {
-            const r = spawnSync(process.execPath, [script, command, '--this-node-anyway', '--target-org', 'kvell', '--json'], { encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+            const r = tool([command, '--this-node-anyway', '--target-org', 'kvell', '--json'], { bin: join(dir, 'bin') });
             assert.deepEqual(JSON.parse(r.stdout), { status: 0, result: { id: '0Af' } });
             assert.match(r.stderr, /copy|temporary project/);
         }
@@ -253,7 +282,7 @@ test('without `sf` on the PATH it says so in words, and sends nothing', () => {
     scratch((dir) => {
         mkdirSync(join(dir, 'empty'));
         for (const command of ['deploy', 'report']) {
-            const r = spawnSync(process.execPath, [script, command, '--this-node-anyway', '--target-org', 'kvell'], { encoding: 'utf8', env: { ...process.env, PATH: join(dir, 'empty') } });
+            const r = tool([command, '--this-node-anyway', '--target-org', 'kvell'])
             assert.equal(r.status, 1);
             assert.match(r.stderr, /Salesforce CLI \(sf\) isn't installed, or isn't on this PATH/);
         }
@@ -261,11 +290,12 @@ test('without `sf` on the PATH it says so in words, and sends nothing', () => {
 });
 
 /** Runs the tool with a stand-in `sf` that says where it is and then waits; sends `signal` to the tool once `sf` is up. Resolves to its exit status and the copy's place. */
-function interruptedWith(signal, dir) {
-    put(dir, 'bin/sf', '#!/bin/sh\necho "CWD $(pwd)"\nexec sleep 30\n');
+function interruptedWith(signal, dir, { ignore = false, twice = false } = {}) {
+    // `ignore`: a stand-in that takes no notice of the first signal, as a stuck `sf` might.
+    put(dir, 'bin/sf', ignore ? '#!/bin/sh\ntrap "" INT TERM HUP\necho "CWD $(pwd)"\nwhile :; do sleep 0.2; done\n' : '#!/bin/sh\necho "CWD $(pwd)"\nexec sleep 30\n');
     chmodSync(join(dir, 'bin/sf'), 0o755);
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [script, 'deploy', '--this-node-anyway', '--target-org', 'kvell'], { env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+        const child = spawn(process.execPath, [script, 'deploy', '--this-node-anyway', '--target-org', 'kvell'], { env: safeEnv(join(dir, 'bin')) });
         let out = '';
         let cwd;
         const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`not stopped by ${signal}: ${out}`)); }, 20000);
@@ -275,6 +305,7 @@ function interruptedWith(signal, dir) {
             if (m && !cwd) {
                 cwd = m[1];
                 child.kill(signal);
+                if (twice) setTimeout(() => child.kill(signal), 1000);
             }
         });
         child.on('close', (code) => { clearTimeout(timer); resolve({ code, cwd }); });
@@ -282,7 +313,7 @@ function interruptedWith(signal, dir) {
 }
 
 test('told to stop (Ctrl-C, SIGTERM) while sf runs, it stops sf, removes the copy, and ends with the signal\'s status', async () => {
-    for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+    for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
         const dir = mkdtempSync(join(tmpdir(), 'kvell-copy-test-'));
         try {
             const r = await interruptedWith(signal, dir);
@@ -293,6 +324,17 @@ test('told to stop (Ctrl-C, SIGTERM) while sf runs, it stops sf, removes the cop
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }
+    }
+});
+
+test('a second Ctrl-C ends an `sf` that took no notice of the first', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kvell-copy-test-'));
+    try {
+        const r = await interruptedWith('SIGINT', dir, { ignore: true, twice: true });
+        assert.equal(r.code, 130);
+        assert.ok(!existsSync(r.cwd), 'the copy is removed');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
     }
 });
 
@@ -317,7 +359,7 @@ test('a copy that cannot be made is removed, for `make` and for a deploy', async
     // And the command line's `make` leaves nothing where it was told to put the copy when it fails: a folder that is there is refused first.
     scratch((dir) => {
         mkdirSync(join(dir, 'taken'));
-        assert.equal(spawnSync(process.execPath, [script, 'make', join(dir, 'taken')], { encoding: 'utf8' }).status, 1);
+        assert.equal(tool(['make', '--this-node-anyway', join(dir, 'taken')]).status, 1);
     });
 });
 
@@ -336,7 +378,78 @@ test('a Node whose major version is not .nvmrc\'s is refused in words, with the 
 test('run by a Node of another major version it stops before sending anything, unless told with --this-node-anyway', () => {
     const pinned = Number(readFileSync(join(repo, '.nvmrc'), 'utf8').split('.')[0]);
     if (Number(process.versions.node.split('.')[0]) === pinned) return; // this Node is the right one: the refusal is held by the test above
-    const r = spawnSync(process.execPath, [script, 'deploy', '--target-org', 'kvell', '--dry-run'], { encoding: 'utf8' });
+    const r = tool(['deploy', '--target-org', 'kvell', '--dry-run']);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /npx -y node@/);
+});
+
+// ---------- round 3: what may have been sent, the Node only where types are erased, real paths, joined options ----------
+
+test('a deploy that ends in an error says it may have been sent, and where to look; a refusal before sf and a missing sf do not', () => {
+    scratch((dir) => {
+        put(dir, 'bin/sf', '#!/bin/sh\necho "Error (MetadataTransferError): Metadata API request failed: fetch failed" >&2\nexit 1\n');
+        chmodSync(join(dir, 'bin/sf'), 0o755);
+        const r = tool(['deploy', '--this-node-anyway', '--target-org', 'kvell', '--dry-run'], { bin: join(dir, 'bin') });
+        assert.equal(r.status, 1);
+        assert.match(r.stderr, /may have been sent: look at the org's deploy list.*before running it again/);
+        // Reading a job is not a deploy.
+        assert.doesNotMatch(tool(['report', '--target-org', 'kvell'], { bin: join(dir, 'bin') }).stderr, /may have been sent/);
+        // A refusal, and a missing sf, sent nothing.
+        assert.doesNotMatch(tool(['deploy', '--this-node-anyway', '--dry-run']).stderr, /may have been sent/);
+        assert.doesNotMatch(tool(['deploy', '--this-node-anyway', '--target-org', 'kvell']).stderr, /may have been sent/);
+    });
+});
+
+test('the Node check and the copy are only for what erases types: a metadata-folder deploy and reading or ending a job need neither', () => {
+    scratch((dir) => {
+        put(dir, 'bin/sf', '#!/bin/sh\necho "ARGS $*"\nls\n');
+        chmodSync(join(dir, 'bin/sf'), 0o755);
+        const bin = join(dir, 'bin');
+        for (const args of [['report', '--job-id', '0Af', '--target-org', 'kvell'], ['cancel', '--job-id', '0Af', '--target-org', 'kvell'], ['deploy', '--target-org', 'kvell', '--metadata-dir', join(dir, 'md'), '--dry-run']]) {
+            const r = tool(args, { bin });
+            assert.equal(r.status, 0, `${args[0]}: ${r.stderr}`);
+            assert.doesNotMatch(r.stderr, /\.nvmrc/);
+            // No copy of the repository's folders: only the small project.
+            assert.doesNotMatch(r.stdout, /\bcore\b|\bsalesforce\b/);
+        }
+        const withMetadata = tool(['deploy', '--target-org', 'kvell', '--metadata-dir', join(dir, 'md')], { bin });
+        assert.ok(withMetadata.stdout.includes(`--metadata-dir ${join(dir, 'md')}`) || withMetadata.stdout.includes('--metadata-dir '), withMetadata.stdout);
+    });
+    // `make` and a deploy of the repository's folders do erase, so they stop on the wrong Node.
+    const pinned = Number(readFileSync(join(repo, '.nvmrc'), 'utf8').split('.')[0]);
+    if (Number(process.versions.node.split('.')[0]) !== pinned) {
+        assert.match(tool(['make', join(tmpdir(), 'kvell-never-made')]).stderr, /\.nvmrc.*Nothing was written/);
+        assert.equal(existsSync(join(tmpdir(), 'kvell-never-made')), false);
+    }
+});
+
+test('paths are compared as they really are: a link or .. into the repository is refused, and a link out of it is told so', () => {
+    scratch((dir) => {
+        const real = join(dir, 'kvell');
+        mkdirSync(join(real, 'core/screens'), { recursive: true });
+        symlinkSync(real, join(dir, 'link'));
+        const opts = { cwd: join(dir, 'elsewhere'), repo: real };
+        mkdirSync(opts.cwd);
+        assert.throws(() => readOptions(['-o', 'kvell', '--results-dir', join(dir, 'link/out')], opts), /points into the repository/);
+        assert.throws(() => readOptions(['-o', 'kvell', '--results-dir', '../link/out'], opts), /points into the repository/);
+        assert.throws(() => readOptions(['-o', 'kvell', '--results-dir', '../kvell/x/../out'], opts), /points into the repository/);
+        assert.throws(() => readOptions(['-o', 'kvell', '--metadata-dir', join(dir, 'link/core')], opts), /points into the repository/);
+        assert.throws(() => readOptions(['-o', 'kvell', '--source-dir', join(dir, 'link/core/screens')], opts), /points into the repository itself/);
+        // A relative --source-dir that leads out by .. or by a link is not the copy's.
+        assert.throws(() => readOptions(['-o', 'kvell', '--source-dir', '../elsewhere'], opts), /leads out of the repository/);
+        symlinkSync(dir, join(real, 'escape'));
+        assert.throws(() => readOptions(['-o', 'kvell', '--source-dir', 'escape'], opts), /leads out of the repository/);
+        // Outside, fine.
+        assert.deepEqual(readOptions(['-o', 'kvell', '--results-dir', 'out'], opts).args, ['--target-org', 'kvell', '--results-dir', join(dir, 'elsewhere/out')]);
+    });
+});
+
+test('options written joined to their value (-okvell, -ukvell, -dcore/screens, -xfile) are refused in words; written apart or with = they are read', () => {
+    for (const joined of ['-okvell', '-ukvell', '-dcore/screens', '-x/tmp/package.xml']) {
+        assert.throws(() => readOptions([joined, '-o', 'kvell'], here2), /written joined to its value.*a space between/, joined);
+    }
+    assert.deepEqual(readOptions(['-u', 'kvell'], here2).args, ['--target-org', 'kvell']);
+    assert.deepEqual(readOptions(['-u=kvell'], here2).args, ['--target-org', 'kvell']);
+    assert.throws(() => readOptions(['-o', 'kvell', '-u', 'kvell'], here2), /named 2 times/);
+    assert.match(tool(['deploy', '--this-node-anyway', '-okvell']).stderr, /written joined to its value.*Nothing was sent/);
 });

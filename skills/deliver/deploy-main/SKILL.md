@@ -9,7 +9,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 
 For the builders' own places only: the Salesforce org with CLI alias `kvell`, Kvell on Cloudflare
 (the Worker `kvell`) and the trial site (the Worker `kvell-try`), both on the builders' own Cloudflare
-account. A center's own org, account or computer is [build-to-order](../build-to-order/SKILL.md)'s.
+account. A center's own org, account or computer is [build-to-order](../build-to-order/SKILL.md)'s (there, its alias replaces `kvell` and every `deploy-copy.mjs` command gets `--other-org`: it refuses any alias but `kvell` without it).
 Run from the kvell folder, one heavy job at a time on a shared computer.
 
 ## 1. Merge
