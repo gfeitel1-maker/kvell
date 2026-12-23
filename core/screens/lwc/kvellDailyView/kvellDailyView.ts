@@ -117,7 +117,7 @@ export default class KvellDailyView extends LightningElement {
     countAbove = false; // the count would hide an age group's name in its row, so it sits just above the board (SHOW-621)
     scrolledToChosen: string | null = null; // the chosen stretch last scrolled into view
     openedOn: DateText | null = null; // the day the grid last opened on its first room under (SHOW-87)
-    declare scrolledTo: Id | null | undefined; // the room whose column was last scrolled into view
+    declare scrolledTo: Id | null | undefined;
     onResize = () => this.measure();
     sizer: ResizeObserver | null = null; // the board's width changing without the window's (the menu folded, SHOW-621): measured again
     sized: Element | null = null; // the scroller it watches
