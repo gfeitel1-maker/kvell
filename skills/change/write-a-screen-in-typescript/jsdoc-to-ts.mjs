@@ -149,10 +149,13 @@ export function convert(text, file = 'file.js') {
     /** An `any` in a type needs its `any:` reason within a few lines above (the guard in scripts/types.test.js reads the same). */
     const riskyAt = (type, pos) => risky(type, text.slice(Math.max(0, text.lastIndexOf('\n', Math.max(0, pos - 1) - 0) - 400), pos + 400).includes('any:'));
     let count = 0;
+    /** The indentation of the comment being rewritten (a one-line comment that now holds two pieces becomes several lines). */
+    let emitIndent = '';
 
     /** Replaces comment `doc` by the rewritten pieces (declarations to put before it, and what is left of it). */
     function rewrite(doc, build) {
         done.add(doc);
+        emitIndent = lineIndent(doc.pos);
         const raw = text.slice(doc.pos, doc.end);
         const parsed = parseComment(raw);
         const out = build(parsed);
@@ -187,6 +190,7 @@ export function convert(text, file = 'file.js') {
     function emit(parsed, blocks) {
         const lines = blocks.flatMap((b) => b.lines);
         if (!lines.length || lines.every((l) => l.text === '')) return '';
+        if ((parsed.oneLine || lines.length === 1) && blocks.length > 1) return `/**\n${lines.map((l) => `${emitIndent} * ${l.text}`).join('\n')}\n${emitIndent} */`;
         if (parsed.oneLine || (lines.length === 1)) return `/** ${lines.map((l) => l.text).join(' ')} */`;
         const indentPrefix = parsed.indent.replace(/[ \t]*$/, ' ').replace(/^(\s*)\*?.*$/, (m, sp) => `${sp}* `);
         return `/**\n${lines.map((l) => (l.text === '' ? indentPrefix.replace(/\s+$/, '') : `${indentPrefix}${l.text}`)).join('\n')}\n${indentPrefix.replace(/\*\s*$/, '')}*/`;
@@ -538,6 +542,7 @@ export function convert(text, file = 'file.js') {
     /** A comment holding @typedef, @property, @import: declarations before whatever description remains. */
     function handleDeclarations(node, doc) {
         done.add(doc);
+        emitIndent = lineIndent(doc.pos);
         const raw = text.slice(doc.pos, doc.end);
         const parsed = parseComment(raw);
         const lineStart = text.lastIndexOf('\n', doc.pos - 1) + 1;
