@@ -373,6 +373,9 @@ export function convert(text, file = 'file.js') {
         const raw = text.slice(doc.pos, doc.end);
         if (!/@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\b/.test(raw) && !TYPES_SENTENCES.some(([re]) => re.test(raw))) return;
         const parsed = parseComment(raw);
+        // A tag in the middle of a line of words (`... as it was. @param {X} event`) is read by TypeScript but is not on a line of its own: a person moves it.
+        for (const b of parsed.blocks) for (const l of b.lines.slice(b.tag ? 1 : 0)) if (/\s@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\s*\{/.test(l.text)) return stop(doc.pos, 'a type tag in the middle of a line of words');
+        for (const b of parsed.blocks) if (!b.tag && b.lines.some((l) => /\S\s@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\s*\{/.test(l.text))) return stop(doc.pos, 'a type tag in the middle of a line of words');
         const hasDecl = parsed.blocks.some((b) => ['typedef', 'import', 'property', 'prop', 'callback'].includes(b.tag));
         if (hasDecl) return handleDeclarations(node, doc);
         const hasTyped = parsed.blocks.some((b) => ['type', 'param', 'returns', 'return', 'template', 'overload'].includes(b.tag));
