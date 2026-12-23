@@ -94,6 +94,7 @@ export default class KvellHome extends LightningElement {
     planChoice: string | null = null; // which plan, as chosen (SETUP-94); null is the default: All rooms
     planKept: { last: KeptPlan | null } = { last: null }; // the plan's text, kept while the records, the day and the choice stay the same
     toPrint = false;
+    declare stopRulesBack: (() => boolean) | undefined;
     personId: Id | null = null; // SHOW-633: the person whose pop-up is open
     sheet: Sheet | null = null; // D237: the list whose pop-up is open, Messages' or Requests'
     sheetActions: BarAction[] = []; // D237: the main action of the list in the pop-up (To send's Email N), drawn in its head

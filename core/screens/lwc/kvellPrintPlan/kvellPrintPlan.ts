@@ -34,6 +34,7 @@ export default class KvellPrintPlan extends LightningElement {
     @api date: DateText | undefined;
     /** How many times the rules came back while this was drawn: read by each drawing, so it draws again (ACT-2). */
     rulesBack = 0;
+    declare stopRulesBack: (() => boolean) | undefined;
 
     connectedCallback() {
         this.stopRulesBack = onRulesBack(() => {
