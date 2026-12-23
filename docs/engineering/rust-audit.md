@@ -368,7 +368,7 @@ wasm/src/lib.rs:148 `n as u32` saturates and NaN gives 0, which is never a held 
   block to satisfy the borrow checker (767, 1907) (cheap `Rc`, fine).
 
 **Small correctness notes (found while reading; not fixed).**
-- Q12 records.rs:147-149 `weeks_of` uses Rust's `str::trim` (Unicode White_Space: strips U+0085, keeps
+- Q12 (done, T26: `weeks_of` now uses the JS `trim`) records.rs:147-149 `weeks_of` uses Rust's `str::trim` (Unicode White_Space: strips U+0085, keeps
   U+FEFF) where the rest of the rules use the JS set `is_space`. Outcomes mostly converge because
   `whole_number` re-trims later, but a week written `"1\u{85}"` becomes week 1 here while `whole_number`
   alone would refuse it (badWeeks). Unlikely in real data; worth one case and switching to `trim()`
