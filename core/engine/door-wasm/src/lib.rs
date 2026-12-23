@@ -1,11 +1,11 @@
 //! Kvell's record keeper (kvell-door) built as WebAssembly: the adapter between the keeper and the
 //! JavaScript that runs it (step 4's C, wiki/product/step4-plan.md).
 //!
-//! Plain exports, no generated glue: the JavaScript side is core/door/rustDoor.js, which is the only
+//! Plain exports, no generated glue: the JavaScript side is core/door/rustDoor.ts, which is the only
 //! thing that knows these names. One instance keeps one door (a center, all its locations).
 //!
 //! How values cross: as plain JSON text both ways, so a record keeps every field it has, as
-//! core/door/kept.js writes it down (a missing field is left out).
+//! core/door/kept.ts writes it down (a missing field is left out).
 //! - `door_open(records, options)` makes the door, as `memoryDoor(records, options)` does (`options`
 //!   without `clock`, which is asked through `env.kvell_clock`): 0 when made, 1 with what it said when not.
 //! - `door_call(name, args)` is one call to it, `args` an object of the call's arguments by name (a
@@ -340,7 +340,7 @@ pub extern "C" fn door_back() -> u32 {
     })
 }
 
-/// The calls the keeper takes, by the names core/door/rustDoor.js gives them.
+/// The calls the keeper takes, by the names core/door/rustDoor.ts gives them.
 fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, String> {
     let by = args.get("by");
     match name {

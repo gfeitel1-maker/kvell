@@ -6,6 +6,7 @@ import replace from '@rollup/plugin-replace';
 import resolve from '@rollup/plugin-node-resolve';
 import fs from 'node:fs';
 import path from 'node:path';
+import types from './eraseTypes.cjs';
 
 // Each component under core/screens/lwc becomes c/<name>, pointing straight at its file
 // (no links, so it works on Windows checkouts too). Style-only components point at their CSS.
@@ -76,6 +77,8 @@ export const screens = (input, file, { apex, part, mode = 'production', first = 
             rules(),
             ...(apex ? [salesforce(apex)] : []),
             replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify(mode) }),
+            // TypeScript files (the parts' own, T27) lose their types before LWC reads them; the rest pass through.
+            types.eraseTypes(),
             lwc({ modules }),
             resolve()
         ]

@@ -13,7 +13,9 @@ running and deploying the same files, with no build step. Types every screen sha
 `core/types/kvell.d.ts`, which only the checker reads. Why not `.ts` files: Salesforce compiles a
 `.ts` screen itself and checks it with its own types, which refused `this.template` and
 `this.dispatchEvent` on a screen (tried on the builders' org, 2026-12-14); and the tests, the preview,
-the Windows program and Cloudflare would each need a TypeScript build.
+the Windows program and Cloudflare would each need a TypeScript build. Since T27 they have one (the
+connecting code is TypeScript, [type-connecting-code](../type-connecting-code/SKILL.md)), and a screen in
+`.ts` is a trial of its own, not done here.
 
 1. **Pick the next file,** smallest first, among those `tsconfig.json`'s `include` doesn't list yet.
    The rules' doorway (`kvellRules`) was the first, so the answers the screens read are typed.

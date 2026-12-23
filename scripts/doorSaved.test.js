@@ -35,7 +35,7 @@ const AGAIN = [
     { call: 'apply', by: 'u1', change: (door) => ({ seen: ago(door, 3000), location: 'c1', label: 'Changed Toddlers 1 again', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Child_Count__c: 6 } }] }) }
 ];
 
-/** Cloudflare's way to send (cloudflare/place.js, CLOUD-5): no email yet; a copied message is sent. */
+/** Cloudflare's way to send (cloudflare/place.ts, CLOUD-5): no email yet; a copied message is sent. */
 const DELIVER = {
     cloud: (m) => (m.Channel__c === 'Copy' ? { status: 'Sent', result: 'Copied and sent by the admin.' } : { status: 'Failed', result: "This Kvell can't send email yet." })
 };

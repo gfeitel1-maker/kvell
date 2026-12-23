@@ -255,3 +255,134 @@ test('kvellRecords.toCenterData is typed with exactly the fields it gives, of th
     expect(lists.filter((l) => !given.some((d) => d[l].length > 0))).toEqual([]);
     expect(['SpecialDayRead', 'ProgramRead', 'OverrideRead', 'CalendarEventRead', 'RoomAgeGroupLink', 'SpecialDayRoomLink'].filter((t) => !(seen[t]?.length > 0))).toEqual([]);
 });
+
+// ---------- the connecting code in TypeScript (T27, T28) ----------
+
+/** The folders whose code runs in production outside the screens, and so is TypeScript (docs/engineering/tickets.md, T27). */
+const CONNECTING = ['core/door', 'cloudflare', 'windows', path.join('salesforce', 'connect')];
+const SKIPPED = ['node_modules', 'dist', 'public', '.wrangler', 'coverage', 'target'];
+
+/** Every file of the connecting folders, by path from the root. */
+function connecting(dir, out = []) {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+            if (!SKIPPED.includes(e.name)) connecting(p, out);
+        } else out.push(p);
+    }
+    return out;
+}
+const allConnecting = CONNECTING.flatMap((d) => connecting(d));
+const scripts = allConnecting.filter((f) => /\.(m|c)?js$/.test(f));
+const typed = allConnecting.filter((f) => /\.ts$/.test(f) && !/\.d\.ts$/.test(f));
+
+/**
+ * The JavaScript left in those folders, and why each file is not TypeScript. A new `.js` or `.mjs` file here
+ * fails the test below: write it in TypeScript, or say here why it can't be. T28 takes Windows and the
+ * connector off the "not yet" list.
+ */
+const STAYS_JAVASCRIPT = {
+    // The in-memory door is replaced by the keeper in Rust, so it is not moved (docs/engineering/tickets.md, T27).
+    'core/door/memoryDoor.js': 'to be replaced by the keeper in Rust',
+    // Not production code: the tests, the build's own configuration, and the tools that compare doors.
+    'cloudflare/cloud.test.mjs': 'a test',
+    'cloudflare/rollup.config.mjs': 'a build configuration',
+    'cloudflare/trial/rollup.config.mjs': 'a build configuration',
+    'cloudflare/trial/trial.test.mjs': 'a test',
+    'core/door/eraseFuzz.test.mjs': 'a test',
+    'core/door/rustDoor.test.mjs': 'a test',
+    'core/door/compare/eraseFuzz.mjs': 'a comparison tool',
+    'core/door/compare/twin.mjs': 'a comparison tool',
+    'core/door/__tests__/fields.test.js': 'a test',
+    'core/door/__tests__/host.test.js': 'a test',
+    'windows/rollup.config.mjs': 'a build configuration',
+    'windows/server.test.mjs': 'a test',
+    'salesforce/connect/hooks.test.mjs': 'a test'
+};
+/** Production JavaScript not yet moved: T28's (Windows and the connector). */
+const NOT_YET = [
+    'windows/apex.js',
+    'windows/app.js',
+    'windows/part.js',
+    'windows/server.mjs',
+    'windows/store.mjs',
+    'salesforce/connect/cli.js',
+    'salesforce/connect/hooks.mjs',
+    'salesforce/connect/kvell-mcp.mjs',
+    'salesforce/connect/kvell.mjs',
+    'salesforce/connect/mcp.js',
+    'salesforce/connect/rules.js',
+    'salesforce/connect/salesforce.js',
+    'salesforce/connect/session.js',
+    'salesforce/connect/tools.js'
+];
+
+test('no new JavaScript file appears in the connecting code: it is TypeScript, or listed here with its reason', () => {
+    const inTests = (f) => f.split(path.sep).includes('__tests__');
+    const known = [...Object.keys(STAYS_JAVASCRIPT), ...NOT_YET].sort();
+    expect(scripts.map((f) => f.split(path.sep).join('/')).filter((f) => !inTests(f) || STAYS_JAVASCRIPT[f]).sort()).toEqual(known);
+    // Every file named here is there: a file moved or removed is taken off the list.
+    for (const f of known) expect([f, fs.existsSync(path.join(root, f))]).toEqual([f, true]);
+    // Test files that live in __tests__ are tests, whatever they are named.
+    expect(scripts.filter(inTests).every((f) => /\.test\.js$/.test(f) || /fakeOrg\.js$/.test(f))).toBe(true);
+    expect(typed.length).toBeGreaterThan(10);
+});
+
+test('every TypeScript file of the connecting code is checked, and has no JavaScript beside it that could go stale', () => {
+    // A `*.ts` or `**/*.ts` pattern of tsconfig.json's include, as a test of a path.
+    const patterns = config.include.filter((p) => p.endsWith('.ts')).map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*/g, '[^/]*')}$`));
+    const unchecked = typed.map((f) => f.split(path.sep).join('/')).filter((f) => !patterns.some((re) => re.test(f)));
+    expect(unchecked).toEqual([]);
+    // No build output is kept (a built file beside its source goes stale): nothing emitted, nothing beside the source.
+    expect(config.compilerOptions.noEmit).toBe(true);
+    for (const f of typed) for (const ext of ['.js', '.mjs', '.cjs']) expect([f, fs.existsSync(path.join(root, f.replace(/\.ts$/, ext)))]).toEqual([f, false]);
+    expect(read('.gitignore')).not.toMatch(/^\*\.js$/m);
+});
+
+test('the checker takes only syntax that is erased: no enums, namespaces or parameter properties; types are imported as types', () => {
+    expect(config.compilerOptions).toMatchObject({ erasableSyntaxOnly: true, verbatimModuleSyntax: true, allowImportingTsExtensions: true });
+});
+
+test('a relative import in TypeScript names its file as it is, with .ts, as Node reads it straight from the folder', () => {
+    const bad = [];
+    for (const f of typed) {
+        const code = read(f);
+        for (const m of code.matchAll(/^(?:import|export)\s[^;]*?\sfrom\s+'(\.[^']+)'/gm)) {
+            const target = path.join(path.dirname(f), m[1]);
+            if (!/\.(ts|mjs|js|json|wasm)$/.test(m[1]) || !fs.existsSync(path.join(root, target))) bad.push(`${f}: ${m[1]}`);
+            if (/\.js$/.test(m[1]) && fs.existsSync(path.join(root, target.replace(/\.js$/, '.ts')))) bad.push(`${f}: ${m[1]} (is .ts now)`);
+        }
+    }
+    expect(bad).toEqual([]);
+});
+
+/** A TypeScript text with its comments and strings emptied (line breaks kept), so what is left is code. */
+function codeOnly(text) {
+    return text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/** The line numbers where the word `any` is code (in any type: `Record<string, any>`, `=> any`, `as any`) and no comment on the line or the three above starts `any:`. */
+function unexplainedAny(text) {
+    const lines = text.split('\n');
+    const found = [];
+    codeOnly(text).split('\n').forEach((code, i) => {
+        if (/\bany\b/.test(code) && !lines.slice(Math.max(0, i - 3), i + 1).some((l) => /\bany:/.test(l))) found.push(i + 1);
+    });
+    return found;
+}
+
+test('the connecting code is never told to look away, and each `any` says why', () => {
+    const silenced = typed.filter((f) => /@ts-(ignore|expect-error|nocheck)/.test(read(f)));
+    expect(silenced).toEqual([]);
+    const unexplained = typed.flatMap((f) => unexplainedAny(read(f)).map((n) => `${f}:${n}`));
+    expect(unexplained).toEqual([]);
+});
+
+test('the `any` guard catches the word in every kind of type, and not in a comment or a string', () => {
+    for (const planted of ['let a: any;', 'const b = c as any;', 'let d: Record<string, any> = {};', 'let e: Map<string, any>;', 'type F = () => any;', 'let g: Array<any>;', 'let h: any[];', 'function i(x: number | any) {}']) {
+        expect([planted, unexplainedAny(`${planted}\n`)]).toEqual([planted, [1]]);
+    }
+    expect(unexplainedAny('// any thing\n/* any\n any */\nconst s = "any" + `any ${1}`;\n')).toEqual([]);
+    expect(unexplainedAny('// any: JSON.parse answers any, narrowed below\nlet a: Record<string, any> = {};\n')).toEqual([]);
+    expect(unexplainedAny('// any: why\n\n\n\n\nlet a: any;\n')).toEqual([6]);
+});

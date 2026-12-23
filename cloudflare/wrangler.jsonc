@@ -1,7 +1,7 @@
 // Kvell on the center's own Cloudflare account (D142). How to put it there: cloudflare/skills/.
 {
     "name": "kvell",
-    "main": "worker.js",
+    "main": "worker.ts",
     "compatibility_date": "2026-12-01",
     // The screens (built by `npm run cloudflare:build` into public/); every request goes through the Worker
     // first, so nothing is shown to someone not signed in (CLOUD-1).

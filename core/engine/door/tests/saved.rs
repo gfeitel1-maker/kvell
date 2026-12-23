@@ -15,7 +15,7 @@ fn json(v: &Value) -> String {
     stringify(v).unwrap()
 }
 
-/// Cloudflare's way to send (cloudflare/place.js, CLOUD-5), as scripts/doorSaved.test.js gives it.
+/// Cloudflare's way to send (cloudflare/place.ts, CLOUD-5), as scripts/doorSaved.test.js gives it.
 fn cloud(m: &Value, _teacher: &Value) -> Result<Value, String> {
     let (status, result) = if m.get("Channel__c").is("Copy") {
         ("Sent", "Copied and sent by the admin.")

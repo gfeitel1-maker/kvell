@@ -1,7 +1,7 @@
 /**
  * Kvell on one computer, without Salesforce (D141). It starts a small server on this computer alone
  * (DESK-1), keeps the records in SQLite in the person's own folder (DESK-4, store.mjs), answers the
- * screens' calls through the one door (host.js over core/door/memoryDoor.js) and writes every change
+ * screens' calls through the one door (host.ts over core/door/memoryDoor.js) and writes every change
  * to the file before it answers (DESK-2), then opens the person's own browser at Kvell.
  *
  * Run: node windows/server.mjs (after npm run windows:build). KVELL_DATA names another folder;
@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { kvellHost, problemIn } from '../core/door/host.js';
+import { kvellHost, problemIn } from '../core/door/host.ts';
 import { openStore } from './store.mjs';
 
 const PORT = 47110; // one port, so the browser keeps what it remembers (the location last shown) between days

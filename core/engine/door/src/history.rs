@@ -173,7 +173,7 @@ impl History {
     }
 
     /// The entries at `location` from `from` until `to` (ms, as `Date.parse` reads `at`), newest first, of
-    /// the areas given (any when none), at most `most` (CLOUD-7: what host.js's changesSince and
+    /// the areas given (any when none), at most `most` (CLOUD-7: what host.ts's changesSince and
     /// loadHistory show, found here so nothing holds the history whole):
     /// { entries, more: whether there were more, undone: the ids of those found that an entry undoes }.
     pub fn find(

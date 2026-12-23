@@ -10,6 +10,8 @@ First read [the rules for every skill](../../../skills/README.md#rules-for-every
 For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
 `docs/protocol/desktop.md`.
 
+0. **Node.** Running from source needs Node 22.18 or newer (`.nvmrc` has the one Kvell is checked with, 22.23.5; building alone needs 22.13).
+   An older Node is told so in a sentence by `npm run windows`; Kvell.exe carries its own Node.
 1. **Build.** `npm run windows:build` (the screens and the server, into `windows/dist/`). Again after
    any change to the screens or `windows/`.
 2. **Start it with a folder of its own**, never the person's real one:
