@@ -34,8 +34,12 @@ private class KvellMayTest {
         return new Map<String, Object>{ 'do' => what, 'user' => user };
     }
 
-    private static Map<String, Object> decide(String askedBy, String forPerson) {
-        return new Map<String, Object>{ 'do' => 'decide', 'askedBy' => askedBy, 'forPerson' => forPerson };
+    private static Map<String, Object> decide(String askedBy, String forPerson, String part) {
+        return new Map<String, Object>{ 'do' => 'decide', 'askedBy' => askedBy, 'forPerson' => forPerson, 'part' => part };
+    }
+
+    private static Map<String, Object> decideSuper(String askedBy, String forPerson) {
+        return new Map<String, Object>{ 'do' => 'decideSuper', 'askedBy' => askedBy, 'forPerson' => forPerson };
     }
 
     private static Map<String, Object> entry(Map<String, Object> center, String name, Integer i) {
@@ -89,17 +93,52 @@ private class KvellMayTest {
         Assert.areEqual('yes', KvellMay.may(c, 'u3', act('ask', 'toddlers'), DAY));
         Assert.areEqual('no', KvellMay.may(c, 'u1', act('ask', 'toddlers'), DAY), 'Sam is in charge, and Jordan is a super admin too');
         Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'pool'), DAY), 'nobody is in charge');
-        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley'), DAY));
-        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY), 'their own request, with Jordan there to decide');
-        Assert.areEqual('no', KvellMay.may(c, 'u3', decide('u4', 'riley'), DAY));
-        for (String what : new List<String>{ 'runAccess', 'erase' }) {
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley', 'pool'), DAY), 'their own request, with Jordan there to decide');
+        Assert.areEqual('no', KvellMay.may(c, 'u3', decide('u2', 'riley', 'pool'), DAY), 'not a super admin');
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decideSuper('u2', 'sam'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decideSuper('u3', 'riley'), DAY), 'only a super admin asks for one');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decideSuper('u1', 'riley'), DAY), 'their own request, with Jordan there to decide');
+        Assert.areEqual('no', KvellMay.may(c, 'u3', decideSuper('u2', 'riley'), DAY), 'not a super admin');
+        for (String what : new List<String>{ 'askSuper', 'runAccess', 'erase', 'stepDown' }) {
             Assert.areEqual('yes', KvellMay.may(c, 'u1', new Map<String, Object>{ 'do' => what }, DAY), what);
             Assert.areEqual('no', KvellMay.may(c, 'u3', new Map<String, Object>{ 'do' => what }, DAY), what);
         }
         Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('remove', 'u3'), DAY));
         Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'nobody'), DAY));
-        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
-        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u3'), DAY), 'not a super admin');
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', 'u3'), DAY), 'only ever for themselves, whoever is named');
+        Assert.areEqual('no', KvellMay.may(c, 'u3', toUser('stepDown', 'u1'), DAY), 'only ever for themselves, whoever is named');
+    }
+
+    // A request is decided only while its asker may still ask for that part.
+    @IsTest
+    static void aRequestLapsesWithItsAsker() {
+        Map<String, Object> c = center();
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley', 'toddlers'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u3', 'riley', 'c'), DAY), 'not in charge of the whole center');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u3', 'riley', null), DAY), 'no part');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u4', 'riley', 'toddlers'), DAY), 'only let in');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('nobody', 'riley', 'pool'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u2', 'riley', 'pool'), DAY), 'nobody is in charge');
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u2', 'riley', 'kids'), DAY), 'Sam is in charge');
+        entry(c, 'positions', 0).put('Holders', new List<Object>());
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u3', 'riley', 'toddlers'), DAY), 'no longer in charge');
+    }
+
+    // A position with no id, or one held twice, puts nobody in charge.
+    @IsTest
+    static void aPositionNeedsAnIdOfItsOwn() {
+        for (Object id : new List<Object>{ null, '', 7 }) {
+            Map<String, Object> c = center();
+            entry(c, 'positions', 0).put('Id', id);
+            Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), String.valueOf(id));
+            Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'kids'), DAY), String.valueOf(id));
+        }
+        Map<String, Object> twice = center();
+        ((List<Object>) twice.get('positions')).add(record('{ "Id": "H1", "Part": "pool" }'));
+        Assert.areEqual('yes', KvellMay.may(twice, 'u3', act('open', 'kids'), DAY), 'capitals make another id');
+        ((List<Object>) twice.get('positions')).add(record('{ "Id": "h1", "Part": "pool" }'));
+        Assert.areEqual('no', KvellMay.may(twice, 'u3', act('open', 'kids'), DAY));
     }
 
     // One super admin left: decides for themselves alone, asks anywhere, and can't be removed or step down.
@@ -107,21 +146,39 @@ private class KvellMayTest {
     static void theOnlySuperAdmin() {
         Map<String, Object> c = center();
         entry(c, 'users', 1).put('Removed', true);
-        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
-        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u3', 'dana'), DAY));
-        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley'), DAY));
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u1', 'riley', 'kids'), DAY));
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u3', 'dana', 'kids'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'riley', 'kids'), DAY));
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decideSuper('u1', 'riley'), DAY));
         Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'toddlers'), DAY));
         Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'u1'), DAY));
         Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
-        // Two sign-ins of one person: one super admin by person, two by sign-in.
+        // Two sign-ins of one person are one super admin, whichever is named.
         entry(c, 'users', 1).put('Removed', null);
         entry(c, 'users', 1).put('Person', 'dana');
-        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u2', 'riley'), DAY));
-        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
-        // Another whose person can't be read is someone else to decide, though that entry doesn't count.
-        entry(c, 'users', 1).put('Person', 7);
-        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
-        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', 'u1'), DAY));
+        Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u2', 'riley', 'kids'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'u2'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u2', toUser('remove', 'u1'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', null), DAY));
+        entry(c, 'users', 1).put('Super', false);
+        Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('remove', 'u2'), DAY), 'it would remove Dana');
+    }
+
+    // An entry in doubt keeps anyone from deciding alone, and is nobody to leave the center to.
+    @IsTest
+    static void doubtNeverLetsAnyoneDecideAlone() {
+        for (String doubt : new List<String>{ '{ "Removed": "true" }', '{ "Removed": 1 }', '{ "Super": "true" }', '{ "Super": 0 }', '{ "Person": 7 }', '{ "Person": null }', '{ "Id": "u4" }', '{ "Id": "" }' }) {
+            Map<String, Object> c = center();
+            entry(c, 'users', 1).putAll(record(doubt));
+            Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley', 'pool'), DAY), doubt);
+            Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', null), DAY), doubt);
+        }
+        for (String gone : new List<String>{ '{ "Removed": true }', '{ "Super": false }', '{ "Super": null }' }) {
+            Map<String, Object> c = center();
+            entry(c, 'users', 1).putAll(record(gone));
+            Assert.areEqual('alone', KvellMay.may(c, 'u1', decide('u1', 'riley', 'pool'), DAY), gone);
+            Assert.areEqual('no', KvellMay.may(c, 'u1', toUser('stepDown', null), DAY), gone);
+        }
     }
 
     // Capitals and spaces count in ids, in actions and in the records' own names.
@@ -134,9 +191,10 @@ private class KvellMayTest {
         Assert.areEqual('no', KvellMay.may(c, 'u3', act('Open', 'kids'), DAY));
         Assert.areEqual('no', KvellMay.may(c, 'u3', new Map<String, Object>{ 'Do' => 'open', 'part' => 'kids' }, DAY));
         // Another person whose id differs only in its capitals is another person.
-        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'Dana'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', decide('u3', 'Dana', 'kids'), DAY));
         entry(c, 'users', 1).put('Person', 'Dana');
-        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley'), DAY));
+        Assert.areEqual('no', KvellMay.may(c, 'u1', decide('u1', 'riley', 'pool'), DAY));
+        Assert.areEqual('yes', KvellMay.may(c, 'u1', toUser('stepDown', null), DAY));
         // Two ids that differ only in their capitals are two, and a space is an id.
         ((List<Object>) c.get('users')).add(record('{ "Id": "U3", "Person": "alex" }'));
         ((List<Object>) c.get('parts')).add(record('{ "Id": " ", "Under": "kids" }'));
@@ -156,7 +214,7 @@ private class KvellMayTest {
         Assert.areEqual('no', KvellMay.may(center(), 'u1', null, DAY));
         Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>(), DAY));
         Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>{ 'do' => 'runAccess' }, null));
-        for (String what : new List<String>{ 'open', 'name', 'ask', 'decide', 'remove', 'stepDown', 'look', '' }) {
+        for (String what : new List<String>{ 'open', 'name', 'ask', 'decide', 'decideSuper', 'remove', 'look', '' }) {
             Assert.areEqual('no', KvellMay.may(center(), 'u1', new Map<String, Object>{ 'do' => what }, DAY), what);
         }
     }
@@ -272,7 +330,7 @@ private class KvellMayTest {
         Assert.areEqual('yes', KvellMay.may(large, 'u0', act('open', 'part99'), DAY));
         Assert.areEqual('no', KvellMay.may(large, 'u150', act('open', 'part99'), DAY));
         Assert.areEqual('yes', KvellMay.may(large, 'u199', act('ask', 'part99'), DAY));
-        Assert.areEqual('alone', KvellMay.may(large, 'u199', decide('u199', 'p3'), DAY));
+        Assert.areEqual('alone', KvellMay.may(large, 'u199', decide('u199', 'p3', 'part99'), DAY));
         Assert.areEqual(0, Limits.getQueries(), 'it asks Salesforce nothing');
         Test.stopTest();
         Assert.areEqual(asItWas, JSON.serialize(large));

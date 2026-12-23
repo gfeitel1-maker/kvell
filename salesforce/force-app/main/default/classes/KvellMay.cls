@@ -22,6 +22,7 @@ public with sharing class KvellMay {
     private final Map<String, Map<String, Object>> users;
     /** The parts that are in `parts` exactly once, by id. */
     private final Map<String, Map<String, Object>> parts;
+    /** The positions that count: an id no other entry holds. */
     private final List<Map<String, Object>> positions;
     private final List<Map<String, Object>> letIns;
     /** Who is asking: their id, their own entry (null when they don't count), and whether they are a super admin. */
@@ -45,7 +46,7 @@ public with sharing class KvellMay {
         everyEntry = records(given.get('users'));
         users = counting(everyEntry);
         parts = heldOnce(records(given.get('parts')));
-        positions = records(given.get('positions'));
+        positions = heldOnce(records(given.get('positions'))).values();
         letIns = records(given.get('letIns'));
         asker = user;
         me = users.get(user);
@@ -57,14 +58,18 @@ public with sharing class KvellMay {
         String asked = idOf(action.get('do'));
         if (asked == null) return NO;
         String part = idOf(action.get('part'));
-        String who = idOf(action.get('user'));
         if (asked.equals('open')) return yesWhen(opens(part));
         if (asked.equals('name')) return yesWhen(opens(part) || (superAdmin && parts.containsKey(part)));
-        if (asked.equals('ask')) return yesWhen(asks(part));
-        if (asked.equals('decide')) return decides(idOf(action.get('askedBy')), idOf(action.get('forPerson')));
-        if (asked.equals('runAccess') || asked.equals('erase')) return yesWhen(superAdmin);
-        if (asked.equals('remove')) return yesWhen(superAdmin && users.containsKey(who) && !isLastSuper(who));
-        if (asked.equals('stepDown')) return yesWhen(superAdmin && isSuper(users.get(who)) && !isLastSuper(who));
+        if (asked.equals('ask')) return yesWhen(asks(asker, part));
+        if (asked.equals('decide') || asked.equals('decideSuper')) {
+            String askedBy = idOf(action.get('askedBy'));
+            // The asking itself, answered for the asker as things are now.
+            Boolean mayStillAsk = asked.equals('decide') ? asks(askedBy, part) : isSuper(users.get(askedBy));
+            return mayStillAsk ? decides(askedBy, idOf(action.get('forPerson'))) : NO;
+        }
+        if (asked.equals('askSuper') || asked.equals('runAccess') || asked.equals('erase')) return yesWhen(superAdmin);
+        if (asked.equals('remove')) return yesWhen(superAdmin && isSuperBesides(users.get(idOf(action.get('user')))));
+        if (asked.equals('stepDown')) return yesWhen(superAdmin && isSuperBesides(me));
         return NO;
     }
 
@@ -86,20 +91,21 @@ public with sharing class KvellMay {
     }
 
     /** In charge of the part; or a super admin, when nobody is in charge of it or nobody else is a super admin. */
-    private Boolean asks(String part) {
+    private Boolean asks(String who, String part) {
         Set<String> chain = chainOf(part);
         if (chain == null) return false;
         Set<String> holders = inCharge(chain);
-        return holders.contains(asker) || (superAdmin && (holders.isEmpty() || isOnlySuper()));
+        if (holders.contains(who)) return true;
+        Map<String, Object> entry = users.get(who);
+        return isSuper(entry) && (holders.isEmpty() || isOnlySuper(entry));
     }
 
-    /** A super admin decides for others; for themselves, only when there is no one else to, and then 'alone'. */
+    /** On a request its asker, who counts, may still make: for others; for themselves, only when there is no one else to, and then 'alone'. */
     private String decides(String askedBy, String forPerson) {
-        Map<String, Object> whoAsked = users.get(askedBy);
-        if (!superAdmin || whoAsked == null || forPerson == null) return NO;
+        if (!superAdmin || forPerson == null) return NO;
         String mine = idOf(me.get('Person'));
-        if (!mine.equals(idOf(whoAsked.get('Person'))) && !mine.equals(forPerson)) return YES;
-        return isOnlySuper() ? ALONE : NO;
+        if (!mine.equals(idOf(users.get(askedBy).get('Person'))) && !mine.equals(forPerson)) return YES;
+        return isOnlySuper(me) ? ALONE : NO;
     }
 
     // ---------- people ----------
@@ -129,24 +135,33 @@ public with sharing class KvellMay {
     }
 
     /**
-     * No other person is a super admin, for one who is: counted over every entry that isn't removed, those who
-     * don't count included, and one whose person can't be read is someone else.
+     * No other person might be a super admin, for one who is: counted over every entry, those who don't count
+     * included, and one whose person can't be read is someone else. So doubt never lets anyone decide alone.
      */
-    private Boolean isOnlySuper() {
-        String mine = idOf(me.get('Person'));
+    private Boolean isOnlySuper(Map<String, Object> whose) {
+        String person = idOf(whose.get('Person'));
         for (Map<String, Object> entry : everyEntry) {
-            if (isSuper(entry) && !isRemoved(entry) && !mine.equals(idOf(entry.get('Person')))) return false;
+            if (mightBeSuper(entry) && !person.equals(idOf(entry.get('Person')))) return false;
         }
         return true;
     }
 
-    /** This user is a super admin and no other user is: counted by sign-in. */
-    private Boolean isLastSuper(String who) {
-        if (!isSuper(users.get(who))) return false;
-        for (String other : users.keySet()) {
-            if (!other.equals(who) && isSuper(users.get(other))) return false;
+    /** `Removed` isn't exactly true, and `Super` is there and isn't false. */
+    private static Boolean mightBeSuper(Map<String, Object> entry) {
+        Object removed = entry.get('Removed');
+        Object marked = entry.get('Super');
+        if (removed instanceof Boolean && (Boolean) removed) return false;
+        return marked != null && !(marked instanceof Boolean && !((Boolean) marked));
+    }
+
+    /** This user counts, and someone else, by person, is a super admin who counts. */
+    private Boolean isSuperBesides(Map<String, Object> whose) {
+        if (whose == null) return false;
+        String person = idOf(whose.get('Person'));
+        for (Map<String, Object> other : users.values()) {
+            if (isSuper(other) && !person.equals(idOf(other.get('Person')))) return true;
         }
-        return true;
+        return false;
     }
 
     // ---------- parts ----------
@@ -166,7 +181,7 @@ public with sharing class KvellMay {
         return null;
     }
 
-    /** The users who count and hold, that day, a position at a part on this chain. */
+    /** The users who count and hold, that day, a position that counts at a part on this chain. */
     private Set<String> inCharge(Set<String> chain) {
         Set<String> found = new Set<String>();
         for (Map<String, Object> position : positions) {

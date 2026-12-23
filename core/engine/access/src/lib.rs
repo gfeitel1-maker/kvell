@@ -47,29 +47,24 @@ pub fn may(center: &Value, user: &Value, action: &Value, day: &Value) -> Answer 
         return Answer::No;
     };
     let part = action.get_ref("part");
-    let other = action.get_ref("user");
     match action.get_ref("do").as_str() {
         Some("open") => Answer::yes_if(center.may_open(me, part)),
         Some("name") => Answer::yes_if(
             center.may_open(me, part) || (me.is_super && center.part(part).is_some()),
         ),
         Some("ask") => Answer::yes_if(center.may_ask(me, part)),
-        Some("decide") => {
-            center.may_decide(me, action.get_ref("askedBy"), action.get_ref("forPerson"))
-        }
-        Some("runAccess" | "erase") => Answer::yes_if(me.is_super),
+        Some("askSuper" | "runAccess" | "erase") => Answer::yes_if(me.is_super),
+        Some("decide") => center.may_decide(me, action, |asker| center.may_ask(asker, part)),
+        Some("decideSuper") => center.may_decide(me, action, |asker| asker.is_super),
         Some("remove") => Answer::yes_if(
             me.is_super
                 && center
-                    .user(other)
-                    .is_some_and(|u| !center.is_last_super_admin(u)),
+                    .user(action.get_ref("user"))
+                    .is_some_and(|u| center.has_super_admin_besides(u.person)),
         ),
-        Some("stepDown") => Answer::yes_if(
-            me.is_super
-                && center
-                    .user(other)
-                    .is_some_and(|u| u.is_super && !center.is_last_super_admin(u)),
-        ),
+        Some("stepDown") => {
+            Answer::yes_if(me.is_super && center.has_super_admin_besides(me.person))
+        }
         _ => Answer::No,
     }
 }
@@ -128,11 +123,15 @@ impl<'a> Center<'a> {
         }
     }
 
-    /// The holders, that day, of the positions in charge of a part with this chain, as they are written:
-    /// whether each is a user who counts is the caller's to ask.
+    /// The holders, that day, of the positions that count and are in charge of a part with this chain, as
+    /// they are written: whether each is a user who counts is the caller's to ask.
     fn holders(&self, chain: &[&str]) -> impl Iterator<Item = &'a Value> {
         entries(self.records, "positions")
             .filter(|p| is_on(chain, p.get_ref("Part")))
+            .filter(|p| {
+                id_of(p.get_ref("Id"))
+                    .is_some_and(|id| only_entry(self.records, "positions", id).is_some())
+            })
             .flat_map(|p| entries(p, "Holders"))
             .filter(|h| runs_on(h, self.day))
             .map(|h| h.get_ref("User"))
@@ -161,12 +160,23 @@ impl<'a> Center<'a> {
         })
     }
 
-    fn may_decide(&self, user: User, asked_by: &Value, for_person: &Value) -> Answer {
-        let (true, Some(asker), Some(for_person)) =
-            (user.is_super, self.user(asked_by), id_of(for_person))
-        else {
+    /// `may_still_ask` is the asking itself, answered for the asker as things are now.
+    fn may_decide(
+        &self,
+        user: User,
+        action: &Value,
+        may_still_ask: impl Fn(User) -> bool,
+    ) -> Answer {
+        let (true, Some(asker), Some(for_person)) = (
+            user.is_super,
+            self.user(action.get_ref("askedBy")),
+            id_of(action.get_ref("forPerson")),
+        ) else {
             return Answer::No;
         };
+        if !may_still_ask(asker) {
+            return Answer::No;
+        }
         if asker.person != user.person && for_person != user.person {
             Answer::Yes
         } else if self.is_only_super_admin(user) {
@@ -176,20 +186,19 @@ impl<'a> Center<'a> {
         }
     }
 
-    /// Counted by person, for a super admin. Any entry marked super that isn't removed stands against it
-    /// unless it is plainly the same person, even one who doesn't count, so doubt never lets anyone
-    /// decide alone.
+    /// Counted by person, for a super admin. Any entry that might be a super admin stands against it unless
+    /// it is plainly the same person, even one who doesn't count, so doubt never lets anyone decide alone.
     fn is_only_super_admin(&self, user: User) -> bool {
         !entries(self.records, "users")
-            .any(|u| is_marked_super(u) && !is_removed(u) && !u.get_ref("Person").is(user.person))
+            .any(|u| might_be_super(u) && !u.get_ref("Person").is(user.person))
     }
 
-    /// Counted by sign-in: a super admin with no other user who is one.
-    fn is_last_super_admin(&self, user: User) -> bool {
-        user.is_super
-            && !entries(self.records, "users")
-                .filter_map(|u| self.user(u.get_ref("Id")))
-                .any(|u| u.is_super && u.id != user.id)
+    /// Whether anyone but this person is a super admin. Here only a user who counts is one, so doubt never
+    /// lets the last one go.
+    fn has_super_admin_besides(&self, person: &str) -> bool {
+        entries(self.records, "users")
+            .filter_map(|u| self.user(u.get_ref("Id")))
+            .any(|u| u.is_super && u.person != person)
     }
 }
 
@@ -228,6 +237,14 @@ fn is_removed(user: &Value) -> bool {
 /// `Super` is exactly true.
 fn is_marked_super(user: &Value) -> bool {
     matches!(user.get_ref("Super"), Value::Bool(true))
+}
+
+/// Whether an entry could be a super admin's, read with every doubt: `Removed` isn't exactly true, and
+/// `Super` is there and isn't false.
+fn might_be_super(user: &Value) -> bool {
+    let marked = user.get_ref("Super");
+    !matches!(user.get_ref("Removed"), Value::Bool(true))
+        && !(marked.is_nullish() || matches!(marked, Value::Bool(false)))
 }
 
 /// Whether a holder or a let-in runs on a day: from `From` to `To`, both included, or with no last day.

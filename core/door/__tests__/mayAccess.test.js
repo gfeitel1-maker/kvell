@@ -28,6 +28,95 @@ describe('the access question, the shared cases', () => {
     });
 });
 
+describe('the access question, the rules by hand', () => {
+    /** Dana (u1) and Jordan (u2) are super admins, Dana with a second sign-in (u5); Sam (u3) is in charge of Kids. */
+    function two() {
+        return {
+            parts: [{ Id: 'c' }, { Id: 'kids', Under: 'c' }, { Id: 'pool' }],
+            users: [
+                { Id: 'u1', Person: 'dana', Super: true },
+                { Id: 'u2', Person: 'jordan', Super: true },
+                { Id: 'u3', Person: 'sam' },
+                { Id: 'u4', Person: 'riley' },
+                { Id: 'u5', Person: 'dana' }
+            ],
+            positions: [{ Id: 'h1', Part: 'kids', Holders: [{ User: 'u3', From: '2026-12-01' }] }],
+            letIns: [{ User: 'u4', Part: 'kids', From: '2026-12-01' }]
+        };
+    }
+    const decide = (askedBy, forPerson, part) => ({ do: 'decide', askedBy, forPerson, part });
+    const decideSuper = (askedBy, forPerson) => ({ do: 'decideSuper', askedBy, forPerson });
+
+    test('a request lapses when its asker may no longer ask for that part', () => {
+        const c = two();
+        expect(may(c, 'u1', decide('u3', 'riley', 'kids'), DAY)).toBe('yes');
+        expect(may(c, 'u1', decide('u3', 'riley', 'c'), DAY)).toBe('no');
+        expect(may(c, 'u1', decide('u3', 'riley'), DAY)).toBe('no');
+        expect(may(c, 'u1', decide('u4', 'riley', 'kids'), DAY)).toBe('no');
+        expect(may(c, 'u1', decide('u2', 'riley', 'pool'), DAY)).toBe('yes');
+        expect(may(c, 'u1', decide('u2', 'riley', 'kids'), DAY)).toBe('no');
+        c.positions[0].Holders[0].To = '2026-12-06';
+        expect(may(c, 'u1', decide('u3', 'riley', 'kids'), DAY)).toBe('no');
+    });
+
+    test('only a super admin asks for a super admin, and another person decides', () => {
+        const c = two();
+        expect(may(c, 'u1', { do: 'askSuper' }, DAY)).toBe('yes');
+        expect(may(c, 'u3', { do: 'askSuper' }, DAY)).toBe('no');
+        expect(may(c, 'u1', decideSuper('u2', 'sam'), DAY)).toBe('yes');
+        expect(may(c, 'u1', decideSuper('u3', 'sam'), DAY)).toBe('no');
+        expect(may(c, 'u1', decideSuper('u1', 'sam'), DAY)).toBe('no');
+        expect(may(c, 'u3', decideSuper('u2', 'riley'), DAY)).toBe('no');
+        c.users[1].Removed = true;
+        expect(may(c, 'u1', decideSuper('u1', 'sam'), DAY)).toBe('alone');
+    });
+
+    test('the last super admin is a person, whichever of their sign-ins is named', () => {
+        const c = two();
+        c.users[4].Super = true;
+        // Whoever else is named, stepping down is for the one asking.
+        expect(may(c, 'u1', { do: 'stepDown', user: 'u3' }, DAY)).toBe('yes');
+        expect(may(c, 'u3', { do: 'stepDown', user: 'u1' }, DAY)).toBe('no');
+        expect(may(c, 'u2', { do: 'remove', user: 'u5' }, DAY)).toBe('yes');
+        c.users[1].Removed = true;
+        for (const named of ['u1', 'u5']) {
+            expect(may(c, named, { do: 'stepDown' }, DAY)).toBe('no');
+            expect(may(c, 'u1', { do: 'remove', user: named }, DAY)).toBe('no');
+        }
+        c.users[4].Super = false;
+        expect(may(c, 'u1', { do: 'remove', user: 'u5' }, DAY)).toBe('no');
+        expect(may(c, 'u1', { do: 'remove', user: 'u3' }, DAY)).toBe('yes');
+    });
+
+    test('an entry in doubt keeps anyone from deciding alone, and is nobody to leave the center to', () => {
+        const own = decide('u1', 'riley', 'pool');
+        const withSecond = (second) => {
+            const c = two();
+            c.users[1] = second;
+            return [may(c, 'u1', own, DAY), may(c, 'u1', { do: 'stepDown' }, DAY)];
+        };
+        const jordan = { Id: 'u2', Person: 'jordan', Super: true };
+        for (const doubt of [{ Removed: 'true' }, { Removed: 1 }, { Super: 'true' }, { Super: 0 }, { Person: 7 }, { Person: undefined }, { Id: 'u4' }, { Id: '' }]) {
+            expect([doubt, ...withSecond({ ...jordan, ...doubt })]).toEqual([doubt, 'no', 'no']);
+        }
+        for (const gone of [{ Removed: true }, { Super: false }, { Super: null }, { Super: undefined }]) {
+            expect([gone, ...withSecond({ ...jordan, ...gone })]).toEqual([gone, 'alone', 'no']);
+        }
+        expect(withSecond(jordan)).toEqual(['no', 'yes']);
+    });
+
+    test('a position whose id is missing or held twice puts nobody in charge', () => {
+        for (const id of [undefined, '', 7]) {
+            const c = two();
+            c.positions[0].Id = id;
+            expect([id, may(c, 'u3', open('kids'), DAY), may(c, 'u1', { do: 'ask', part: 'kids' }, DAY)]).toEqual([id, 'no', 'yes']);
+        }
+        const c = two();
+        c.positions.push({ Id: 'h1', Part: 'pool' });
+        expect(may(c, 'u3', open('kids'), DAY)).toBe('no');
+    });
+});
+
 describe('the access question, odd input', () => {
     test('anything that is not records, an action or a day is a no, and nothing is thrown', () => {
         const odd = [undefined, null, 0, 1, true, '', 'x', [], {}, () => {}, Symbol('s'), 10n];
@@ -63,7 +152,7 @@ describe('the access question, odd input', () => {
             JSON.stringify({
                 parts: [{ Id: name }],
                 users: [{ Id: name, Person: name }],
-                positions: [{ Part: name, Holders: [{ User: name, From: '2026-12-01' }] }]
+                positions: [{ Id: name, Part: name, Holders: [{ User: name, From: '2026-12-01' }] }]
             })
         );
         expect(may(records, name, open(name), DAY)).toBe('yes');

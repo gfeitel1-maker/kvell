@@ -52,7 +52,7 @@ the access record as "one super admin". It never throws, whatever it is given: a
 | `{ "do": "askSuper" }` | They are a super admin. It asks for someone to be made one |
 | `{ "do": "decide", "askedBy", "forPerson", "part" }` | They are a super admin, `forPerson` is an id, and `ask` for `part` is a yes for `askedBy` that day: a request lapses when its asker may no longer ask. When the asker's person or `forPerson` is their own person: `"alone"` if they are the only super admin, else no |
 | `{ "do": "decideSuper", "askedBy", "forPerson" }` | The same, with `askSuper` in place of `ask` |
-| `{ "do": "runAccess" }` | They are a super admin |
+| `{ "do": "runAccess" }` | They are a super admin. It shows the access page and the access record, and takes access away (ending a holder or a let-in, refusing a request). It gives nobody anything |
 | `{ "do": "erase" }` | They are a super admin |
 | `{ "do": "remove", "user" }` | They are a super admin, `user` is a user who counts, and some super admin has another `Person` than `user` has. It removes the person: every sign-in of theirs |
 | `{ "do": "stepDown" }` | They are a super admin, and some super admin has another `Person` than they have. Only for themselves, every sign-in of theirs |
@@ -73,9 +73,14 @@ The answer is only as good as the records it was given. Every door that asks thi
   Otherwise two super admins could remove each other at one moment and leave none.
 - **Ask when a request is made** as well as when it is decided, and check that the person asked for exists.
   They may work anywhere at the center: letting in someone from another department is what a let-in is for.
-- **Remove every sign-in** of the person removed or stepping down, in the same save.
+- **Never give access on `runAccess`.** Whatever could open a part to someone needs a request and a `decide` for that part: a new holder,
+  a let-in, a part moved under another (for the part and for where it goes), and saying two sign-ins are one person or aren't. Who may
+  add a part or a user is settled with the doors that do it (step 2's third pull request).
+- **Remove every sign-in** of the person removed or stepping down, in the same save; and with a removal everything ACCESS-60 says, so
+  nothing opens again if they are ever let back in. Say first when it would leave one super admin deciding alone.
+- **Hand over someone whose sign-in is turned off as removed,** so a super admin who can't get in never counts as one.
 - **Hand over one spelling of an id** (on Salesforce the 18-character one), as text; dates as text too; and never an id
   holding half a character or the replacement character (U+FFFD).
-- **Refuse a second user, part or position with an id already held.** An entry that doesn't count can't be removed here: the access
-  page says it is there, and whoever runs the center's account repairs it, or names a super admin again when none is left (ACCESS-62).
+- **Refuse a second user, part or position with an id already held.** An entry that doesn't count can't be removed or named here: the access
+  page lists it apart from this question, and whoever runs the center's account repairs it, or names a super admin again when none is left (ACCESS-62).
 - **Leave `users` alone when erasing** a person's details: not their `Person`, `Super` or `Removed`.

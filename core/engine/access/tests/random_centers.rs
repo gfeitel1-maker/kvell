@@ -2,9 +2,10 @@
 //! and held to a second version of the contract (docs/engineering/access-question.md) kept here.
 //!
 //! The second version is slow and plain, and goes the other way about it: it first works out the whole
-//! center (every user who counts, every part whose chain holds, every date there is), then spreads what
-//! each user holds down to the parts under it, and only then looks the question up. The crate reads one
-//! user and walks up from one part. So a mistake in one is unlikely to be in the other.
+//! center (every user who counts, every part whose chain holds, every date there is), spreads what each
+//! user holds down to the parts under it, lists every request each user could make, and only then looks
+//! the question up. The crate reads one user and walks up from one part. So a mistake in one is unlikely
+//! to be in the other.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -88,16 +89,38 @@ struct Worked {
     /// Every user who counts, and their person.
     person: BTreeMap<String, String>,
     super_admins: BTreeSet<String>,
-    /// The person of everyone marked super and not removed, whether or not they count; None can't be read.
-    marked: Vec<Option<String>>,
+    /// The people those are, each once however many sign-ins they have.
+    super_people: BTreeSet<String>,
+    /// The super admins no other entry might be someone else beside.
+    only: BTreeSet<String>,
     /// How many entries in `parts` have each id.
     times: BTreeMap<String, usize>,
-    /// Every part whose chain isn't broken.
-    sound: BTreeSet<String>,
     /// Each user who counts, and every part they are in charge of.
     in_charge: BTreeMap<String, BTreeSet<String>>,
     /// The same for the parts they are let in to.
     let_in: BTreeMap<String, BTreeSet<String>>,
+    /// Every user and part for which that user may ask.
+    asks: BTreeSet<(String, String)>,
+}
+
+/// The ids in a list that exactly one of its entries holds.
+fn held_once(entries: &[Object]) -> BTreeSet<String> {
+    let mut times: BTreeMap<String, usize> = BTreeMap::new();
+    for name in entries.iter().filter_map(|entry| id(field(entry, "Id"))) {
+        *times.entry(name).or_default() += 1;
+    }
+    times.retain(|_, times| *times == 1);
+    times.into_keys().collect()
+}
+
+/// The people an entry in `users` might make a super admin: nobody, one person, or someone unknown (None).
+/// Gone only when `Removed` is exactly true; `Super` stands unless it is false, null or missing.
+fn suspected(user: &Object) -> Option<Option<String>> {
+    match (field(user, "Removed"), field(user, "Super")) {
+        (Value::Bool(true), _) => None,
+        (_, Value::Bool(false) | Value::Null | Value::Undefined) => None,
+        _ => Some(id(field(user, "Person"))),
+    }
 }
 
 fn work_out(center: &Value, day: usize, calendar: &Calendar) -> Worked {
@@ -113,19 +136,12 @@ fn work_out(center: &Value, day: usize, calendar: &Calendar) -> Worked {
     let users = records(center, "users");
     let mut person = BTreeMap::new();
     let mut super_admins = BTreeSet::new();
-    let mut marked = Vec::new();
-    for (i, user) in users.iter().enumerate() {
-        if marked_super(user) && not_removed(user) {
-            marked.push(id(field(user, "Person")));
-        }
+    let own_ids = held_once(&users);
+    for user in &users {
         let (Some(name), Some(who)) = (id(field(user, "Id")), id(field(user, "Person"))) else {
             continue;
         };
-        let held_by_another = users
-            .iter()
-            .enumerate()
-            .any(|(j, other)| i != j && id(field(other, "Id")).as_ref() == Some(&name));
-        if held_by_another || !not_removed(user) {
+        if !own_ids.contains(&name) || !not_removed(user) {
             continue;
         }
         if marked_super(user) {
@@ -133,6 +149,14 @@ fn work_out(center: &Value, day: usize, calendar: &Calendar) -> Worked {
         }
         person.insert(name, who);
     }
+    let super_people: BTreeSet<String> = super_admins.iter().map(|u| person[u].clone()).collect();
+    // One person suspected in all, and that one theirs.
+    let suspects: BTreeSet<Option<String>> = users.iter().filter_map(suspected).collect();
+    let only: BTreeSet<String> = super_admins
+        .iter()
+        .filter(|u| suspects == BTreeSet::from([Some(person[*u].clone())]))
+        .cloned()
+        .collect();
 
     let parts = records(center, "parts");
     let mut times = BTreeMap::new();
@@ -192,7 +216,12 @@ fn work_out(center: &Value, day: usize, calendar: &Calendar) -> Worked {
         reach
     };
     let mut held = Vec::new();
-    for position in records(center, "positions") {
+    let positions = records(center, "positions");
+    let own_ids = held_once(&positions);
+    for position in positions {
+        if !id(field(&position, "Id")).is_some_and(|name| own_ids.contains(&name)) {
+            continue;
+        }
         for holder in records(Some(&position), "Holders") {
             if calendar.runs(&holder, day) {
                 held.push((field(&holder, "User"), field(&position, "Part")));
@@ -206,14 +235,32 @@ fn work_out(center: &Value, day: usize, calendar: &Calendar) -> Worked {
         .collect();
     let in_charge = spread(held);
     let let_in = spread(let_ins);
+    // Whoever is in charge asks; where nobody is, every super admin does; the only super admin asks anywhere.
+    let mut asks = BTreeSet::new();
+    for part in &sound {
+        let heads: BTreeSet<&String> = in_charge
+            .iter()
+            .filter(|(_, parts)| parts.contains(part))
+            .map(|(user, _)| user)
+            .collect();
+        let stand_ins = if heads.is_empty() {
+            &super_admins
+        } else {
+            &only
+        };
+        for user in heads.into_iter().chain(stand_ins) {
+            asks.insert((user.clone(), part.clone()));
+        }
+    }
     Worked {
         person,
         super_admins,
-        marked,
+        super_people,
+        only,
         times,
         in_charge,
         let_in,
-        sound,
+        asks,
     }
 }
 
@@ -230,9 +277,27 @@ fn expected(center: &Worked, user: &Value, action: &Value) -> &'static str {
         reach.get(user).is_some_and(|parts| parts.contains(part))
     };
     let super_admin = center.super_admins.contains(&me);
-    let my_person = Some(center.person[&me].clone());
-    let only_one = super_admin && center.marked.iter().all(|person| *person == my_person);
-    let last = |user: &String| center.super_admins == BTreeSet::from([user.clone()]);
+    // Some super admin is another person than this user is.
+    let others_stay = |user: &String| {
+        let who = &center.person[user];
+        center.super_people.iter().any(|person| person != who)
+    };
+    // The decision on a request that may, or may no longer, be asked.
+    let decision = |still_asked: bool| {
+        let Some(for_person) = asked("forPerson") else {
+            return "no";
+        };
+        if !super_admin || !still_asked {
+            return "no";
+        }
+        let asker = asked("askedBy").map(|asker| center.person[&asker].clone());
+        let mine = &center.person[&me];
+        match asker.as_ref() == Some(mine) || for_person == *mine {
+            false => "yes",
+            true if center.only.contains(&me) => "alone",
+            true => "no",
+        }
+    };
     let yes = match field(action, "do").as_str().unwrap_or("") {
         "open" => asked("part").is_some_and(|part| {
             reaches(&center.in_charge, &me, &part) || reaches(&center.let_in, &me, &part)
@@ -242,33 +307,22 @@ fn expected(center: &Worked, user: &Value, action: &Value) -> &'static str {
                 || reaches(&center.let_in, &me, &part)
                 || (super_admin && center.times.get(&part) == Some(&1))
         }),
-        "ask" => asked("part").is_some_and(|part| {
-            let anyone = center.in_charge.values().any(|parts| parts.contains(&part));
-            reaches(&center.in_charge, &me, &part)
-                || (center.sound.contains(&part) && super_admin && (!anyone || only_one))
-        }),
+        "ask" => asked("part").is_some_and(|part| center.asks.contains(&(me.clone(), part))),
         "decide" => {
-            let asker = asked("askedBy").and_then(|asker| center.person.get(&asker).cloned());
-            let for_person = asked("forPerson");
-            if !super_admin || asker.is_none() || for_person.is_none() {
-                false
-            } else if asker == my_person || for_person == my_person {
-                return if only_one { "alone" } else { "no" };
-            } else {
-                true
-            }
+            let request = asked("askedBy").zip(asked("part"));
+            return decision(request.is_some_and(|request| center.asks.contains(&request)));
         }
-        "runAccess" | "erase" => super_admin,
+        "decideSuper" => {
+            let asker = asked("askedBy");
+            return decision(asker.is_some_and(|asker| center.super_admins.contains(&asker)));
+        }
+        "askSuper" | "runAccess" | "erase" => super_admin,
         "remove" => {
             super_admin
                 && asked("user")
-                    .is_some_and(|user| center.person.contains_key(&user) && !last(&user))
+                    .is_some_and(|user| center.person.contains_key(&user) && others_stay(&user))
         }
-        "stepDown" => {
-            super_admin
-                && asked("user")
-                    .is_some_and(|user| center.super_admins.contains(&user) && !last(&user))
-        }
+        "stepDown" => super_admin && others_stay(&me),
         _ => false,
     };
     if yes { "yes" } else { "no" }
@@ -302,11 +356,13 @@ const TODAY: &str = "2028-02-29";
 const PARTS: [&str; 7] = ["c", "kids", "twos", "threes", "camp", "art", "pool"];
 const USERS: [&str; 5] = ["u1", "u2", "u3", "u4", "u5"];
 const PEOPLE: [&str; 4] = ["p1", "p2", "p3", "p4"];
-const ACTIONS: [&str; 8] = [
+const ACTIONS: [&str; 10] = [
     "open",
     "name",
     "ask",
+    "askSuper",
     "decide",
+    "decideSuper",
     "runAccess",
     "erase",
     "remove",
@@ -490,7 +546,7 @@ fn made_up_center(dice: &mut Dice) -> Value {
             })
             .collect();
         positions.push(record(vec![
-            ("Id", text(&format!("h{i}"))),
+            ("Id", one_of(dice, mess, &[&format!("h{i}")])),
             ("Part", one_of(dice, mess, &PARTS)),
             ("Holders", listed(dice, mess, holders)),
         ]));
@@ -530,33 +586,43 @@ fn actions(dice: &mut Dice) -> Vec<Value> {
         all.push(record(vec![("do", text(act)), ("part", odd(dice))]));
         all.push(record(vec![("do", text(act))]));
     }
+    let decide = |act: &str, asker: Value, person: Value, part: Value| {
+        record(vec![
+            ("do", text(act)),
+            ("askedBy", asker),
+            ("forPerson", person),
+            ("part", part),
+        ])
+    };
     for asker in USERS {
+        for part in PARTS {
+            let person = text(dice.pick(&PEOPLE));
+            all.push(decide("decide", text(asker), person, text(part)));
+        }
+        let part = text(dice.pick(&PARTS));
+        all.push(decide("decide", text(asker), odd(dice), part));
+        let person = text(dice.pick(&PEOPLE));
+        all.push(decide("decide", text(asker), person, odd(dice)));
+        // A part says nothing about a request for a super admin.
         for person in PEOPLE {
-            all.push(record(vec![
-                ("do", text("decide")),
-                ("askedBy", text(asker)),
-                ("forPerson", text(person)),
-            ]));
+            all.push(decide("decideSuper", text(asker), text(person), odd(dice)));
         }
-        all.push(record(vec![
-            ("do", text("decide")),
-            ("askedBy", text(asker)),
-            ("forPerson", odd(dice)),
-        ]));
+        all.push(decide("decideSuper", text(asker), odd(dice), odd(dice)));
     }
-    all.push(record(vec![
-        ("do", text("decide")),
-        ("askedBy", odd(dice)),
-        ("forPerson", text(dice.pick(&PEOPLE))),
-    ]));
-    for act in ["remove", "stepDown"] {
-        for user in USERS {
-            all.push(record(vec![("do", text(act)), ("user", text(user))]));
-        }
-        all.push(record(vec![("do", text(act)), ("user", odd(dice))]));
+    for act in ["decide", "decideSuper"] {
+        let (person, part) = (text(dice.pick(&PEOPLE)), text(dice.pick(&PARTS)));
+        all.push(decide(act, odd(dice), person, part));
     }
-    all.push(record(vec![("do", text("runAccess"))]));
-    all.push(record(vec![("do", text("erase"))]));
+    for user in USERS {
+        all.push(record(vec![("do", text("remove")), ("user", text(user))]));
+    }
+    all.push(record(vec![("do", text("remove")), ("user", odd(dice))]));
+    for act in ["askSuper", "runAccess", "erase", "stepDown"] {
+        all.push(record(vec![("do", text(act))]));
+        // Each is about whoever asks, whatever else is named.
+        let user = text(dice.pick(&USERS));
+        all.push(record(vec![("do", text(act)), ("user", user)]));
+    }
     all.push(record(vec![("do", text("Open")), ("part", text("c"))]));
     all.push(record(vec![("do", odd(dice)), ("part", text("c"))]));
     all.push(record(vec![("part", text("c"))]));
@@ -611,7 +677,8 @@ fn random_centers_get_the_answers_the_contract_written_a_second_way_gives() {
     }
     let alone: Vec<_> = seen.iter().filter(|((_, a), _)| *a == "alone").collect();
     assert!(
-        matches!(alone[..], [((act, _), times)] if act == "decide" && *times >= 1000),
+        matches!(alone[..], [((one, _), n), ((two, _), m)]
+            if one == "decide" && two == "decideSuper" && *n >= 1000 && *m >= 1000),
         "{alone:?}"
     );
 }

@@ -42,7 +42,8 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
     if (!isRecord(center) || !isRecord(action) || !isDate(day)) return 'no';
     const parts = records(center.parts);
     const users = records(center.users);
-    const positions = records(center.positions);
+    /** The positions that count: an id no other entry holds. */
+    const positions = records(center.positions).filter((p, i, all) => isId(p.Id) && !all.some((other, j) => j !== i && other.Id === p.Id));
     const letIns = records(center.letIns);
 
     /** The user's own entry, when they count. */
@@ -56,9 +57,16 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
     if (!me) return 'no';
 
     const isSuper = (u: Plain | undefined): boolean => u?.Super === true;
-    const onlySuper = isSuper(me) && !users.some((u) => (u.Removed === false || isBlank(u.Removed)) && isSuper(u) && u.Person !== me.Person);
-    /** The last super admin, by sign-in: no other user who counts is one. */
-    const lastSuper = (target: Plain): boolean => isSuper(target) && !users.some((u) => u.Id !== target.Id && isSuper(counting(u.Id)));
+    /** An entry that could be a super admin's, read with every doubt, so doubt never lets anyone decide alone. */
+    const mightBeSuper = (u: Plain): boolean => u.Removed !== true && u.Super !== false && !isBlank(u.Super);
+    /** For a super admin: nobody else might be one, counted by person. */
+    const onlySuper = (u: Plain): boolean => !users.some((other) => mightBeSuper(other) && other.Person !== u.Person);
+    /** Whether someone else, by person, is a super admin who counts. */
+    const superBesides = (u: Plain): boolean =>
+        users.some((other) => {
+            const entry = counting(other.Id);
+            return isSuper(entry) && entry?.Person !== u.Person;
+        });
 
     const inPartsOnce = (id: unknown): Plain | undefined => {
         if (!isId(id)) return undefined;
@@ -79,13 +87,22 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
     };
     const holds = (id: unknown, onChain: Set<unknown>): boolean =>
         positions.some((p) => onChain.has(p.Part) && records(p.Holders).some((h) => h.User === id && runs(h, day)));
-    const inCharge = (part: unknown): boolean => {
-        const onChain = chain(part);
-        return onChain !== null && holds(user, onChain);
-    };
     const mayOpen = (part: unknown): boolean => {
         const onChain = chain(part);
         return onChain !== null && (holds(user, onChain) || letIns.some((l) => l.User === user && onChain.has(l.Part) && runs(l, day)));
+    };
+    const mayAsk = (u: Plain, part: unknown): boolean => {
+        const onChain = chain(part);
+        if (onChain === null) return false;
+        if (holds(u.Id, onChain)) return true;
+        return isSuper(u) && (onlySuper(u) || !users.some((other) => counting(other.Id) && holds(other.Id, onChain)));
+    };
+    /** mayStillAsk is the asking itself, answered for the asker as things are now. */
+    const decide = (mayStillAsk: (asker: Plain) => boolean): Answer => {
+        const asker = counting(action.askedBy);
+        if (!isSuper(me) || !asker || !isId(action.forPerson) || !mayStillAsk(asker)) return 'no';
+        if (asker.Person !== me.Person && action.forPerson !== me.Person) return 'yes';
+        return onlySuper(me) ? 'alone' : 'no';
     };
     const yes = (may: boolean): Answer => (may ? 'yes' : 'no');
 
@@ -94,29 +111,22 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
             return yes(mayOpen(action.part));
         case 'name':
             return yes(mayOpen(action.part) || (isSuper(me) && inPartsOnce(action.part) !== undefined));
-        case 'ask': {
-            if (inCharge(action.part)) return 'yes';
-            const onChain = chain(action.part);
-            if (onChain === null || !isSuper(me)) return 'no';
-            return yes(onlySuper || !users.some((u) => counting(u.Id) && holds(u.Id, onChain)));
-        }
-        case 'decide': {
-            const asker = counting(action.askedBy);
-            if (!isSuper(me) || !asker || !isId(action.forPerson)) return 'no';
-            if (asker.Person !== me.Person && action.forPerson !== me.Person) return 'yes';
-            return onlySuper ? 'alone' : 'no';
-        }
+        case 'ask':
+            return yes(mayAsk(me, action.part));
+        case 'decide':
+            return decide((asker) => mayAsk(asker, action.part));
+        case 'decideSuper':
+            return decide(isSuper);
+        case 'askSuper':
         case 'runAccess':
         case 'erase':
             return yes(isSuper(me));
         case 'remove': {
             const target = counting(action.user);
-            return yes(isSuper(me) && target !== undefined && !lastSuper(target));
+            return yes(isSuper(me) && target !== undefined && superBesides(target));
         }
-        case 'stepDown': {
-            const target = counting(action.user);
-            return yes(isSuper(me) && target !== undefined && isSuper(target) && !lastSuper(target));
-        }
+        case 'stepDown':
+            return yes(isSuper(me) && superBesides(me));
         default:
             return 'no';
     }
