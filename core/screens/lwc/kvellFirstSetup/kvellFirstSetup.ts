@@ -3,10 +3,11 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } from 'c/kvellDateTime';
 import { failedWords } from 'c/kvellSaveTracker';
 import { activeOn } from 'c/kvellRules';
+import { youngestFirst, groupNames, ratioOf } from 'c/kvellRoomFacts';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
 import { SETUP_ITEMS, STARTED, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
-import type { Records, Center, Id, DateText } from 'kvell/types';
+import type { Records, Center, Room, Id, DateText } from 'kvell/types';
 
 export { setupUnfinished, allMarked, STARTED } from './setupCards';
 import type { Answer } from 'c/kvellSaveTracker';
@@ -460,6 +461,9 @@ export default class KvellFirstSetup extends LightningElement {
         const rooms = (d.rooms ?? []).filter((r) => r.active !== false);
         const missing = rooms.filter((r) => !groupOf(d, r));
         const ok = rooms.filter((r) => groupOf(d, r));
+        const groups = youngestFirst(d.ageGroups, d.rooms);
+        // A mixed-age room: its strictest ratio applies (D40).
+        const strictest = (r: Room) => Math.min(...groups.filter((g) => r.ageGroupIds?.includes(g.id)).map((g) => g.childrenPerTeacher ?? NaN));
         return [...missing, ...ok].map((r) => {
             const g = groupOf(d, r);
             const draft = this.groupDrafts[r.id] ?? { group: '', newName: '', newRatio: '' };
@@ -467,7 +471,7 @@ export default class KvellFirstSetup extends LightningElement {
                 id: r.id,
                 name: r.name ?? '',
                 children: `${r.childCount ?? 0} children`,
-                group: g ? `${g.name ?? ''} · 1 to ${g.childrenPerTeacher ?? '?'}` : '',
+                group: g ? `${groupNames(r, groups, this.words)} · ${ratioOf(strictest(r))}` : '',
                 missing: !g,
                 className: `kv-row kv-row_still room-row${g ? '' : ' room-row_missing'}`,
                 choices: this.groupChoices(draft.group),
