@@ -187,7 +187,7 @@ export function convert(text, file = 'file.js') {
     function emit(parsed, blocks) {
         const lines = blocks.flatMap((b) => b.lines);
         if (!lines.length || lines.every((l) => l.text === '')) return '';
-        if (parsed.oneLine || (lines.length === 1)) return `/** ${lines[0].text} */`;
+        if (parsed.oneLine || (lines.length === 1)) return `/** ${lines.map((l) => l.text).join(' ')} */`;
         const indentPrefix = parsed.indent.replace(/[ \t]*$/, ' ').replace(/^(\s*)\*?.*$/, (m, sp) => `${sp}* `);
         return `/**\n${lines.map((l) => (l.text === '' ? indentPrefix.replace(/\s+$/, '') : `${indentPrefix}${l.text}`)).join('\n')}\n${indentPrefix.replace(/\*\s*$/, '')}*/`;
     }

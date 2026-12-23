@@ -201,6 +201,7 @@ test('two tags on one line, and a returns after a param on one line, are both ty
         assert.deepEqual(c.stops, []);
         assert.doesNotMatch(c.text, /@(param|returns) \{/);
         assert.match(c.text, /to: string|value: string\): number/);
+        if (source.includes('YYYY')) assert.match(c.text, /@param value "YYYY-MM-DD"\n? ?\*? ?@returns Monday 0 to Sunday 6/);
         assert.deepEqual(prove(source, c.text), []);
     }
 });
