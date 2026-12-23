@@ -114,7 +114,7 @@ function handStyling(file, text = read(file)) {
             return looks(body).map((d) => say(selector, d));
         });
     }
-    return /\.(js|mjs|ts)$/.test(file) ? inCode(text) : inMarkup(text);
+    return /\.[cm]?[jt]s$/.test(file) ? inCode(text) : inMarkup(text);
 }
 
 function inMarkup(text) {
@@ -177,7 +177,7 @@ function styledFiles() {
         if (NOT_LOOKED_IN.has(entry.name)) return [];
         return entry.isDirectory() ? inside(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`];
     });
-    return PLACES.flatMap(inside).filter((f) => /\.(css|html|page|component|cmp|app|js|mjs|ts)$/.test(f) && !/\.(test|config)\.\w+$|\.d\.ts$/.test(f) && f !== SHARED);
+    return PLACES.flatMap(inside).filter((f) => /\.(css|html|page|component|cmp|app|[cm]?[jt]s)$/.test(f) && !/\.(test|config)\.\w+$|\.d\.ts$/.test(f) && f !== SHARED);
 }
 
 /** The hand styling still allowed: what there was when the look was locked, less what has gone since. */

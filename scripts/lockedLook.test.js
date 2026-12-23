@@ -7,8 +7,8 @@ const { rulesOf, sharedLook, approvedLook, differences, handStyling, styledFiles
 
 // The two lists as they stood when the look was locked, 2026-12-23. They are never edited: what happens since goes in changes.json and gone.json.
 const LOCKED = {
-    'approved.json': 'e9dd5b9ef54ff98c6773fadd72b699a1e1a4e1e0641302494392331451e06934',
-    'screens.json': '63b8c7717488e4e20ed732674be4d483a38a577f6f6ca4f895bffc05ab42da67'
+    'approved.json': '7f5e12e1cb97773b96345e8327b324dec1d8babe09cac038997768b732dffe12',
+    'screens.json': '4ecb530782a89d88b037ed0343863013dc74ca9b3f2e54790c59d9dbb44734b6'
 };
 
 /** Fails with the lines at fault and what to do about them. */
@@ -95,7 +95,9 @@ describe('SHOW-786 no screen gains styling of its own', () => {
 
     test('SHOW-786 the check finds a look set from code, and leaves words and places alone', () => {
         for (const look of ['box.style.color = x', 'box.style.cssText = x', 'box.style["color"] = x', 'Object.assign(box.style, x)', 'const { color } = box.style', 'box.style.setProperty("padding", z)', 'box.setAttribute("style", x)',
-            'box.setAttribute("fill", x)', 'box.animate([], 3)', 'sheet.insertRule(x)', 'const s = `top:${a}px;background: ${b}`', 'const s = "color:" + c', 'const s = "<style>.a{}</style>"', 'const s = "a/*"; box.style.color = "*/"']) {
+            'box.setAttribute("fill", x)', 'box.animate([], 3)', 'sheet.insertRule(x)', 'const s = `top:${a}px;background: ${b}`', 'const s = "color:" + c', 'const s = "<style>.a{}</style>"', 'const s = "a/*"; box.style.color = "*/"',
+            // As TypeScript writes them.
+            'box!.style!.color = x', '(box as HTMLElement).style.color = x', '(box.style as any).color = x', '(<HTMLElement>box).style.background = x']) {
             expect([look, handStyling('a.js', look).length]).toEqual([look, 1]);
         }
         expect(handStyling('a.js', 'box.style.width = y; box.style.transform = `translate(${x}px, 0)`; const s = `top:${a}px;height:${b}px`; // box.style.color = c\nsay("Saving failed; filter: none found"); say("Kvell; gap: 3 rooms"); say("gap: 08:00 to 09:00")')).toEqual([]);
@@ -107,8 +109,8 @@ describe('SHOW-786 no screen gains styling of its own', () => {
 
     test('SHOW-786 every part\'s screens and pages are read, a new file with them', () => {
         const files = styledFiles();
-        for (const file of ['core/screens/lwc/kvellHome/kvellHome.css', 'core/screens/lwc/kvellHome/kvellHome.html', 'core/build/page.css', 'core/preview/index.html', 'cloudflare/form.html', 'windows/app.js',
-            'salesforce/force-app/main/default/pages/KvellTimeOff.page', 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.js']) expect(files).toContain(file);
+        for (const file of ['core/screens/lwc/kvellHome/kvellHome.css', 'core/screens/lwc/kvellHome/kvellHome.html', 'core/build/page.css', 'core/preview/index.html', 'cloudflare/form.html', 'windows/app.ts',
+            'salesforce/force-app/main/default/pages/KvellTimeOff.page', 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts']) expect(files).toContain(file);
         expect(files.filter((f) => /node_modules|\/dist\/|\/public\/|__tests__|\.test\./.test(f))).toEqual([]);
     });
 

@@ -129,7 +129,7 @@
         ".cell-body { line-height: var(--kv-leading-tight) }",
         ".cell-fact_short { font-weight: var(--kv-weight-strong) }"
     ],
-    "core/screens/lwc/kvellCalendar/kvellCalendar.js": [
+    "core/screens/lwc/kvellCalendar/kvellCalendar.ts": [
         "code \"--week-columns: ${}\""
     ],
     "core/screens/lwc/kvellCalendarFileDrop/kvellCalendarFileDrop.css": [
@@ -225,7 +225,7 @@
         "<path> fill=\"currentColor\"",
         "<path> fill=\"currentColor\""
     ],
-    "core/screens/lwc/kvellDailyView/kvellDailyView.js": [
+    "core/screens/lwc/kvellDailyView/kvellDailyView.ts": [
         "code \"--kv-col: ${}\""
     ],
     "core/screens/lwc/kvellDateField/kvellDateField.css": [
@@ -695,7 +695,7 @@
         "@media (max-width: 720px) { .tools { padding-bottom: 0 }",
         "@media (max-width: 599.98px) { .nav_folded .group-label { clip: auto }"
     ],
-    "core/screens/lwc/kvellNav/kvellNav.js": [
+    "core/screens/lwc/kvellNav/kvellNav.ts": [
         "code \"--kv-rail-width: ${}px\""
     ],
     "core/screens/lwc/kvellNewYear/kvellNewYear.css": [
