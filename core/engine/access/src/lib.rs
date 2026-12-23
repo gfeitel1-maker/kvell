@@ -6,7 +6,14 @@
 //! and in JavaScript beside core/door/memoryDoor.js, and one table of cases
 //! (core/door/cases/staticresources/KvellAccessCases.json) holds all three to the same answers.
 //!
-//! Nothing asks it yet, and nothing is kept between questions.
+//! What a change to access does, once the question says who may make it, is `change`
+//! (docs/engineering/access-changes.md).
+//!
+//! Nothing asks either yet, and nothing is kept between questions.
+
+mod change;
+
+pub use change::change;
 
 use kvell_rules::Value;
 

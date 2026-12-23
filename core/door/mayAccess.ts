@@ -11,22 +11,25 @@
 
 export type Answer = 'no' | 'yes' | 'alone';
 
-/** The fields read, of every kind of record and of an action. None is trusted to be what its name says. */
+/** The fields read, of every kind of record, of an action, and (from 'requests' on) of a change (changeAccess.ts). None is trusted to be what its name says. */
 type Field =
     | 'parts' | 'users' | 'positions' | 'letIns'
     | 'Id' | 'Under' | 'Person' | 'Super' | 'Removed' | 'Part' | 'Holders' | 'User' | 'From' | 'To'
-    | 'do' | 'part' | 'askedBy' | 'forPerson' | 'user';
-type Plain = Partial<Record<Field, unknown>>;
+    | 'do' | 'part' | 'askedBy' | 'forPerson' | 'user'
+    | 'requests' | 'Want' | 'Position' | 'SameAs' | 'AskedBy' | 'AskedAt' | 'record'
+    | 'day' | 'at' | 'id' | 'known'
+    | 'want' | 'position' | 'under' | 'sameAs' | 'from' | 'to' | 'request' | 'yes' | 'letIn' | 'title';
+export type Plain = Partial<Record<Field, unknown>>;
 
-const isRecord = (x: unknown): x is Plain => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isId = (x: unknown): x is string => typeof x === 'string' && x !== '';
-const isBlank = (x: unknown): boolean => x === null || x === undefined;
+export const isRecord = (x: unknown): x is Plain => typeof x === 'object' && x !== null && !Array.isArray(x);
+export const isId = (x: unknown): x is string => typeof x === 'string' && x !== '';
+export const isBlank = (x: unknown): boolean => x === null || x === undefined;
 
 /** A list of records: one that is missing or isn't a list is empty, an entry that isn't a record is skipped. */
-const records = (x: unknown): Plain[] => (Array.isArray(x) ? x.filter(isRecord) : []);
+export const records = (x: unknown): Plain[] => (Array.isArray(x) ? x.filter(isRecord) : []);
 
 /** A real date, "YYYY-MM-DD". */
-function isDate(x: unknown): x is string {
+export function isDate(x: unknown): x is string {
     if (typeof x !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return false;
     const time = Date.parse(`${x}T00:00:00Z`);
     return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === x;
@@ -38,6 +41,36 @@ function runs(entry: Plain, day: string): boolean {
     return isDate(From) && From <= day && (isBlank(To) || (isDate(To) && day <= To));
 }
 
+/** The one entry with this id: none when it isn't an id, or when no entry or several hold it. */
+export function onlyEntry(list: Plain[], id: unknown): Plain | undefined {
+    if (!isId(id)) return undefined;
+    const [entry, another] = list.filter((e) => e.Id === id);
+    return another ? undefined : entry;
+}
+
+/** The user's own entry, when they count. */
+export function userWhoCounts(users: Plain[], id: unknown): Plain | undefined {
+    const entry = onlyEntry(users, id);
+    return entry && isId(entry.Person) && (entry.Removed === false || isBlank(entry.Removed)) ? entry : undefined;
+}
+
+export const isSuper = (u: Plain | undefined): boolean => u?.Super === true;
+/** An entry that could be a super admin's, read with every doubt, so doubt never lets anyone decide alone. */
+export const mightBeSuper = (u: Plain): boolean => u.Removed !== true && u.Super !== false && !isBlank(u.Super);
+
+/** The ids of a part and what it is under; null when the chain is broken. */
+export function chainOf(parts: Plain[], id: unknown): Set<unknown> | null {
+    const seen = new Set<unknown>();
+    for (let next = id; !seen.has(next); ) {
+        const part = onlyEntry(parts, next);
+        if (!part) return null;
+        seen.add(next);
+        if (isBlank(part.Under)) return seen;
+        next = part.Under;
+    }
+    return null;
+}
+
 function answer(center: unknown, user: unknown, action: unknown, day: unknown): Answer {
     if (!isRecord(center) || !isRecord(action) || !isDate(day)) return 'no';
     const parts = records(center.parts);
@@ -46,19 +79,10 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
     const positions = records(center.positions).filter((p, i, all) => isId(p.Id) && !all.some((other, j) => j !== i && other.Id === p.Id));
     const letIns = records(center.letIns);
 
-    /** The user's own entry, when they count. */
-    const counting = (id: unknown): Plain | undefined => {
-        if (!isId(id)) return undefined;
-        const [entry, another] = users.filter((u) => u.Id === id);
-        const counts = entry && !another && isId(entry.Person) && (entry.Removed === false || isBlank(entry.Removed));
-        return counts ? entry : undefined;
-    };
+    const counting = (id: unknown): Plain | undefined => userWhoCounts(users, id);
     const me = counting(user);
     if (!me) return 'no';
 
-    const isSuper = (u: Plain | undefined): boolean => u?.Super === true;
-    /** An entry that could be a super admin's, read with every doubt, so doubt never lets anyone decide alone. */
-    const mightBeSuper = (u: Plain): boolean => u.Removed !== true && u.Super !== false && !isBlank(u.Super);
     /** For a super admin: nobody else might be one, counted by person. */
     const onlySuper = (u: Plain): boolean => !users.some((other) => mightBeSuper(other) && other.Person !== u.Person);
     /** Whether someone else, by person, is a super admin who counts. */
@@ -68,23 +92,7 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
             return isSuper(entry) && entry?.Person !== u.Person;
         });
 
-    const inPartsOnce = (id: unknown): Plain | undefined => {
-        if (!isId(id)) return undefined;
-        const [part, another] = parts.filter((p) => p.Id === id);
-        return another ? undefined : part;
-    };
-    /** The ids of a part and what it is under; null when the chain is broken. */
-    const chain = (id: unknown): Set<unknown> | null => {
-        const seen = new Set<unknown>();
-        for (let next = id; !seen.has(next); ) {
-            const part = inPartsOnce(next);
-            if (!part) return null;
-            seen.add(next);
-            if (isBlank(part.Under)) return seen;
-            next = part.Under;
-        }
-        return null;
-    };
+    const chain = (id: unknown): Set<unknown> | null => chainOf(parts, id);
     const holds = (id: unknown, onChain: Set<unknown>): boolean =>
         positions.some((p) => onChain.has(p.Part) && records(p.Holders).some((h) => h.User === id && runs(h, day)));
     const mayOpen = (part: unknown): boolean => {
@@ -110,7 +118,7 @@ function answer(center: unknown, user: unknown, action: unknown, day: unknown): 
         case 'open':
             return yes(mayOpen(action.part));
         case 'name':
-            return yes(mayOpen(action.part) || (isSuper(me) && inPartsOnce(action.part) !== undefined));
+            return yes(mayOpen(action.part) || (isSuper(me) && onlyEntry(parts, action.part) !== undefined));
         case 'ask':
             return yes(mayAsk(me, action.part));
         case 'decide':
