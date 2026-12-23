@@ -97,7 +97,7 @@ pub struct DoorMark {
     id_last: f64,
     me: Value,
     users: Object,
-    overseers: Vec<Value>,
+    access_managers: Vec<Value>,
     left: Vec<Value>,
 }
 
@@ -116,7 +116,7 @@ pub struct Door<H: Host> {
     id_last: f64,
     me: Value,
     users: Object,
-    overseers: Vec<Value>,
+    access_managers: Vec<Value>,
     left: Vec<Value>,
     // For the call under way only.
     words: Value,
@@ -132,7 +132,7 @@ pub struct Door<H: Host> {
 
 impl<H: Host> Door<H> {
     /// A door over `records`, as `memoryDoor(records, options)` makes one. `options` may give `start`,
-    /// `me`, `users`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
+    /// `me`, `users`, `access_managers`, `left` and `saved` (what `state()` gave, with `history`), as there.
     pub fn new(records: &Value, options: &Value, host: H) -> Result<Door<H>, String> {
         let saved = options.get("saved");
         let me = match options.get("me") {
@@ -176,7 +176,7 @@ impl<H: Host> Door<H> {
             time: (saved.get("time").or_else(start).to_number() / 1000.0).floor() * 1000.0,
             n: saved.get("n").or_else(number(0.0)).to_number(),
             id_last: crate::numbers::last_of(&saved.get("idLast")),
-            overseers: list_of(options.get("overseers"), vec![me.clone()])?,
+            access_managers: list_of(options.get("accessManagers"), vec![me.clone()])?,
             left: list_of(options.get("left"), Vec::new())?,
             me,
             users,
@@ -322,7 +322,7 @@ impl<H: Host> Door<H> {
             id_last: self.id_last,
             me: self.me.clone(),
             users: self.users.clone(),
-            overseers: self.overseers.clone(),
+            access_managers: self.access_managers.clone(),
             left: self.left.clone(),
         }
     }
@@ -339,7 +339,7 @@ impl<H: Host> Door<H> {
         self.id_last = mark.id_last;
         self.me = mark.me;
         self.users = mark.users;
-        self.overseers = mark.overseers;
+        self.access_managers = mark.access_managers;
         self.left = mark.left;
     }
 
@@ -405,10 +405,10 @@ impl<H: Host> Door<H> {
         self.here = from.here.clone();
     }
 
-    /// An admin who opens every location from now on, as a door's `overseers` are added to.
-    pub fn oversee(&mut self, id: Value) {
-        if !self.overseers.iter().any(|o| o.same(&id)) {
-            self.overseers.push(id);
+    /// An admin who opens every location from now on, as a door's `access_managers` are added to.
+    pub fn add_access_manager(&mut self, id: Value) {
+        if !self.access_managers.iter().any(|o| o.same(&id)) {
+            self.access_managers.push(id);
         }
     }
 

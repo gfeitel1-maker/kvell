@@ -3,7 +3,7 @@
  * `npm run door:build`), with the same calls as the door in memory (core/door/memoryDoor.js), so
  * core/door/host.ts and core/door/kept.ts take either as they are (step 4 of the Rust plan, D177).
  *
- * rustDoor(records, { wasm, start, me, users, overseers, left, clock, saved }) -> the door: `wasm` is
+ * rustDoor(records, { wasm, start, me, users, accessManagers, left, clock, saved }) -> the door: `wasm` is
  * the compiled module (a WebAssembly.Module: Node compiles the file's bytes; Cloudflare, which compiles
  * nothing at run time, imports the file); the rest is as memoryDoor takes it. Each door has its own
  * instance of the module, so doors never share anything.
@@ -15,7 +15,7 @@
  * - the order names and text are put in (R35): names as kvellEngine puts them, text by `localeCompare`,
  *   as memoryDoor does.
  *
- * Admins added to `users` or `overseers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
+ * Admins added to `users` or `accessManagers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
  * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
  * place.ts never forgets an admin, so nothing removes anyone from either list.
  *
@@ -72,7 +72,7 @@ interface Options {
     start?: number;
     me?: string | null;
     users?: Record<string, string>;
-    overseers?: string[];
+    accessManagers?: string[];
     left?: string[];
     saved?: Saved;
 }
@@ -216,7 +216,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'accessManager']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -259,12 +259,12 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         throw new Error(status === 1 ? text : `Kvell's record keeper in Rust couldn't be asked: ${text}.`);
     }
 
-    // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since (or renamed)
+    // CLOUD-3: the admins the keeper was told of, so one added to `users` or `accessManagers` since (or renamed)
     // is told too. Removals aren't followed: nothing removes an admin (place.ts never forgets one).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
-    const overseers = Array.isArray(options.overseers) ? options.overseers : null;
+    const accessManagers = Array.isArray(options.accessManagers) ? options.accessManagers : null;
     const told = { ...users };
-    let toldOverseers = overseers?.length ?? 0;
+    let toldAccessManagers = accessManagers?.length ?? 0;
     function tell() {
         if (users) {
             for (const [id, name] of Object.entries(users)) {
@@ -273,8 +273,8 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
                 told[id] = name;
             }
         }
-        if (overseers) {
-            for (; toldOverseers < overseers.length; toldOverseers += 1) ask('oversee', { id: overseers[toldOverseers] });
+        if (accessManagers) {
+            for (; toldAccessManagers < accessManagers.length; toldAccessManagers += 1) ask('accessManager', { id: accessManagers[toldAccessManagers] });
         }
     }
     function call<T = unknown>(name: string, args?: unknown): T {

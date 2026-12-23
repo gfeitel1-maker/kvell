@@ -582,9 +582,9 @@ describe('FILE-22 DATA-67 an erased person in a Kvell file', () => {
         expect(file.records.teachers.filter((t) => !t.erased).every((t) => t.erased === false)).toBe(true);
     });
 
-    test('FILE-22 DATA-67 a file holding erased people opens for any admin, who need not be an overseer: they come in erased, with no number', async () => {
+    test('FILE-22 DATA-67 a file holding erased people opens for any admin, who need not be an access manager: they come in erased, with no number', async () => {
         const { file } = await withErased();
-        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' }, overseers: [] });
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' }, accessManagers: [] });
         const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' });
         clean(answer.report);
         const gone = door.records.teachers.filter((t) => t.Erased__c);

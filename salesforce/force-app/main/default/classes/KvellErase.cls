@@ -4,7 +4,7 @@
  * erase, lookFor and takeOut) does, held to the same shared cases (KvellDoorCasesTest).
  *
  * KvellDoor.apply sends a change { erase, name, seen, location } here, after arriving at the location, inside its
- * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks the overseer first
+ * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks the access manager first
  * (ACCESS-52); the one other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
  * change has just made, and empty them. The person's row is locked (FOR UPDATE) before anything is checked, and what is
  * planned for them is checked again just before the first write; every change that adds or changes something for a
@@ -21,7 +21,7 @@
  * case folding but the long s's and the Kelvin sign's can hide (any of those three makes it parse), never the matching
  * itself. What an erasure knowingly leaves is said in its answer (HIST-34, erasedSaid).
  *
- * The writes are the only ones made past the overseer's own permissions, by one inner class (Eraser), to these fields
+ * The writes are the only ones made past the access manager's own permissions, by one inner class (Eraser), to these fields
  * and no others (ACCESS-53): a teacher's Name, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c
  * and Erased__c; the text fields of OWNED_TEXT and NAMED_IN; a message's Status__c (Discarded, HIST-26); a history entry's
  * Label__c, Records__c and From_File__c (its date and maker never); a support line's Where__c and Detail__c. The center's
@@ -216,11 +216,11 @@ public with sharing class KvellErase {
 
     /**
      * HIST-25 to HIST-31: the person `change.erase` names, at `location` (where KvellDoor arrived), erased: all or
-     * nothing, only by a Kvell overseer, only of someone already inactive with nothing planned from today on (on the
+     * nothing, only by a Kvell access manager, only of someone already inactive with nothing planned from today on (on the
      * location's clock, `zone`), not changed since `seen`, and only with their name typed. Answers { entryId, ids, said }.
      */
     public static Map<String, Object> erase(Id location, Map<String, Object> change, Datetime seen, String zone) {
-        if (!KvellAccess.isOverseer()) throw new KvellDoor.RefusalException('Only a Kvell overseer can erase a person\'s details. ' + NOTHING);
+        if (!KvellAccess.isAccessManager()) throw new KvellDoor.RefusalException('Only a Kvell access manager can erase a person\'s details. ' + NOTHING);
         Id personId = KvellLocations.idOf(change.get('erase'));
         if (personId == null || String.valueOf(personId.getSObjectType()) != 'Kvell_Teacher__c') {
             throw new KvellDoor.RefusalException('That person isn\'t here any more. ' + NOTHING);
@@ -1060,7 +1060,7 @@ public with sharing class KvellErase {
     }
 
     /**
-     * The only code that reads and writes past the overseer's own permissions (ACCESS-53), once every check has passed:
+     * The only code that reads and writes past the access manager's own permissions (ACCESS-53), once every check has passed:
      * it reads what the location holds and writes the fields the class comment lists, and no others.
      */
     private without sharing class Eraser {

@@ -24,8 +24,8 @@
  *   naming a record that is nowhere, in the same words; one removed since is known where it was, as
  *   Salesforce's recycle bin keeps it, and left to its step's own words. With one center (or none)
  *   the records needn't say which they belong to: there is only the one.
- * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
- *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
+ * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to access managers and
+ *   to those; nobody else is answered anything of it, and only an access manager changes who (ACCESS-42 to
  *   ACCESS-47); only an empty location is removed (ACCESS-48), and its history goes with it;
  * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
  *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
@@ -605,12 +605,12 @@ export function runsOn(d, day) {
  * `start`: the clock's first time (ms); `me`: the signed-in admin's id, whom a call is from unless it names
  * another (`{ by }`, as every call may); a door several admins share (cloudflare/) has none, and every
  * call must say; `users`: { id: first name }, every
- * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
+ * Kvell admin there is; `accessManagers`: the ids of those who open every location; `left`: the ids in `users`
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
- * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive.
+ * (windows/, cloudflare/), and its history. `users` and `accessManagers` may be added to later, as admins arrive.
  */
-export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, accessManagers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
     // The center's last ID number (DATA-64): kept apart from the location records, with the state.
     let idLast = lastOf(saved?.idLast);
@@ -755,7 +755,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     // ---------- locations (D119, D126) ----------
 
     const chosen = new Set(saved?.chosen ?? []); // `${location} ${person}`: the people chosen (ACCESS-43)
-    const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
+    const opens = (person, c) => !c.Only_People_Chosen__c || accessManagers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
     const open = () => records.centers.filter((c) => opens(actor, c));
     const NONE = `You don't have access to Kvell. Please ask whoever manages it at your center.`;
     const GONE = () => `That ${word('location', 'location')} isn't available. Please reload the page.`;
@@ -790,7 +790,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (step.id !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was saved.`);
         const current = held('Kvell_Center__c', step.id, step.name || 'It');
         if (modified(current) > seen) throw changed(changedText(current, step.name || 'It'));
-        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can change who can open this ${word('location', 'location')}. Nothing was saved.`);
+        if (!accessManagers.includes(actor)) throw refused(`Only a Kvell access manager can change who can open this ${word('location', 'location')}. Nothing was saved.`);
         const before = {};
         const after = {};
         if (typeof step.everyone === 'boolean') {
@@ -803,7 +803,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             after.added = step.add;
         } else {
             if (step.remove === current.OwnerId) {
-                // The overseer putting the owner out becomes it.
+                // The access manager putting the owner out becomes it.
                 Object.assign(before, { owner: step.remove });
                 Object.assign(after, { owner: actor });
                 write('Kvell_Center__c', step.id, { OwnerId: actor });
@@ -1451,14 +1451,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     /**
-     * HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Only a Kvell overseer, only of someone
+     * HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Only a Kvell access manager, only of someone
      * already inactive with nothing planned from today on, and only with their name typed. Their record, what they wrote or
      * were written, their name in other text, and every stored label and value of the history are cleaned; the history keeps
      * its entries, dates and makers, and gains one line without a name. Never undone.
      */
     function erase(change, seen) {
         arrive(change.location, NOTHING_ERASED);
-        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
+        if (!accessManagers.includes(actor)) throw refused(`Only a Kvell access manager can erase a person's details. ${NOTHING_ERASED}`);
         const id = change.erase;
         stay([{ id }], NOTHING_ERASED);
         const t = find('Kvell_Teacher__c', id);
@@ -1697,7 +1697,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, canErase: overseers.includes(by), noneToOpen: !locations.length && records.centers.length > 0, records: out };
+                return { now: at, me: by, location: mine, locations, canErase: accessManagers.includes(by), noneToOpen: !locations.length && records.centers.length > 0, records: out };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
@@ -1722,8 +1722,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             return as(by, () => {
                 const c = open().find((x) => x.Id === location);
                 if (!c) throw new Error(GONE());
-                const canChange = overseers.includes(by);
-                const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
+                const canChange = accessManagers.includes(by);
+                const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : accessManagers.includes(id) ? 'accessManager' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
                 const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
                 return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
             });

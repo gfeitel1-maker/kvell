@@ -566,7 +566,7 @@ describe('Salesforce files', () => {
         const writers = fs.readdirSync(classes).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls') && f !== 'KvellTestLocations.cls')
             .filter((f) => /Erased__c\s*=(?!=)|put\(\s*'Erased__c'/i.test(code(fs.readFileSync(path.join(classes, f), 'utf8'))));
         expect(writers).toEqual(['KvellErase.cls']);
-        // Its only writes are in system mode, inside its one class without sharing, after the overseer is checked.
+        // Its only writes are in system mode, inside its one class without sharing, after the access manager is checked.
         const erase = fs.readFileSync(path.join(classes, 'KvellErase.cls'), 'utf8');
         expect(erase).toMatch(/public with sharing class KvellErase/);
         expect(erase.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Eraser']);
@@ -576,10 +576,10 @@ describe('Salesforce files', () => {
         for (const [q] of inside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(inside).not.toMatch(/\b(insert|delete|upsert|merge)\b/);
         for (const m of inside.matchAll(/^\s*(?:if \([^)]*\)\s*)?update\b(.*)/gm)) expect(m[1]).toMatch(/^ as system\b/);
-        // The erasing's way in checks the overseer first; the only other (a file's erased people) marks only teachers just made, and empties them.
+        // The erasing's way in checks the access manager first; the only other (a file's erased people) marks only teachers just made, and empties them.
         const body = outside.slice(outside.indexOf('public static Map<String, Object> erase('));
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
+        expect(body.indexOf('if (!KvellAccess.isAccessManager())')).toBeGreaterThan(0);
+        expect(body.indexOf('if (!KvellAccess.isAccessManager())')).toBeLessThan(body.indexOf('\n    }'));
         expect(outside.slice(outside.indexOf('public static void keepErased(')).split('\n    }')[0]).toMatch(/CreatedById == me/);
         // The support lines whose detail holds what came from outside are the ones KvellRequestEmail writes.
         const where = (src) => /SUSPICIOUS_WHERE = '([^']+)'/.exec(src)[1];
@@ -692,12 +692,12 @@ describe('Salesforce files', () => {
         for (const a of permissionSet.getElementsByTagName('applicationVisibilities')) expect(a.getElementsByTagName('default')).toHaveLength(0);
     });
 
-    test('ACCESS-1 one permission set gives every grant to people, the overseer\'s and the form\'s guest set are the only others, and no profile is shipped', () => {
+    test('ACCESS-1 one permission set gives every grant to people, the access manager\'s and the form\'s guest set are the only others, and no profile is shipped', () => {
         const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
         const grants = everything(path.join(repo, 'salesforce/force-app'))
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
-        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Overseer.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+        expect(grants.sort()).toEqual(['Kvell_Access_Manager.permissionset-meta.xml', 'Kvell_Admin.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
     });
 
     test('ACCESS-42 ACCESS-44 a location not kept to the people chosen is shared by Kvell\'s own trigger, with everyone inside the org and nobody outside, and a share that fails is never passed over', () => {
@@ -718,17 +718,17 @@ describe('Salesforce files', () => {
         expect([text(center.doc, 'sharingModel'), text(center.doc, 'externalSharingModel')]).toEqual(['Private', 'Private']);
     });
 
-    test('ACCESS-45 ACCESS-40 Kvell Overseer opens every location and nothing else; no other set sees past a location', () => {
-        const set = parse(path.join(root, 'permissionsets/Kvell_Overseer.permissionset-meta.xml'));
+    test('ACCESS-45 ACCESS-40 Kvell Access Manager opens every location and nothing else; no other set sees past a location', () => {
+        const set = parse(path.join(root, 'permissionsets/Kvell_Access_Manager.permissionset-meta.xml'));
         expect([...set.getElementsByTagName('objectPermissions')].map((p) => [text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')])).toEqual([['Kvell_Center__c', 'true', 'true']]);
-        expect([...set.getElementsByTagName('customPermissions')].map((p) => [text(p, 'name'), text(p, 'enabled')])).toEqual([['Kvell_Overseer', 'true']]);
+        expect([...set.getElementsByTagName('customPermissions')].map((p) => [text(p, 'name'), text(p, 'enabled')])).toEqual([['Kvell_Access_Manager', 'true']]);
         // It reads the box saying which are limited, so its holder can run the script that shares the rest.
         expect([...set.getElementsByTagName('fieldPermissions')].map((p) => [text(p, 'field'), text(p, 'editable')])).toEqual([['Kvell_Center__c.Only_People_Chosen__c', 'false']]);
         for (const tag of ['classAccesses', 'userPermissions', 'pageAccesses']) expect(set.getElementsByTagName(tag)).toHaveLength(0);
         for (const other of ['Kvell_Admin', 'Kvell_Time_Off_Form']) {
             const doc = parse(path.join(root, `permissionsets/${other}.permissionset-meta.xml`));
             for (const p of doc.getElementsByTagName('objectPermissions')) expect([other, text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')]).toEqual([other, text(p, 'object'), 'false', 'false']);
-            expect([other, doc.getElementsByTagName('customPermissions').length, text(doc.documentElement, 'name') === 'Kvell_Overseer']).toEqual([other, 0, false]);
+            expect([other, doc.getElementsByTagName('customPermissions').length, text(doc.documentElement, 'name') === 'Kvell_Access_Manager']).toEqual([other, 0, false]);
         }
     });
 
@@ -740,7 +740,7 @@ describe('Salesforce files', () => {
         const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
         expect(calls).toEqual(['KvellDoor.cls']);
         expect(apex.match(/\bcatch\b/g)).toHaveLength(1); // text that isn't an Id
-        expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isOverseer())');
+        expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isAccessManager())');
     });
 
     // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).

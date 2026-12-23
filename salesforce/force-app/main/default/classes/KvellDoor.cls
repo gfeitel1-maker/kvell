@@ -205,7 +205,7 @@ public with sharing class KvellDoor {
         }
     }
 
-    /** ACCESS-43: who may open this location, changed by a Kvell Overseer alone (KvellAccess). */
+    /** ACCESS-43: who may open this location, changed by a Kvell Access Manager alone (KvellAccess). */
     private static Map<String, Object> whoOpens(Map<String, Object> step, Datetime seen) {
         Id id = idOf(step);
         if (id != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. Nothing was saved.');
@@ -263,7 +263,7 @@ public with sharing class KvellDoor {
     private static final Set<String> A_TEACHERS = new Set<String>{
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Day_Change__c', 'Kvell_Meeting__c'
     };
-    /** A person's details erased at the location the change names, by KvellErase, which checks the overseer first (ACCESS-52). */
+    /** A person's details erased at the location the change names, by KvellErase, which checks the access manager first (ACCESS-52). */
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();

@@ -116,7 +116,7 @@ what, in Kvell, reports and lists alike (ACCESS-42). An admin opens a location w
 - they own it, or were chosen: a `Kvell_Center__Share` row with the sharing reason `Chosen__c`,
   which Salesforce keeps when the owner changes. It is Read/Write because saving a detail needs Edit on
   its master; or
-- they hold Kvell Overseer (View All and Modify All on locations, so every location); or
+- they hold Kvell Access Manager (View All and Modify All on locations, so every location); or
 - Salesforce's own settings say so (a manual share, a role above the owner's, a wider permission). Kvell
   can't stop those, and shows them in "Who can open this location".
 

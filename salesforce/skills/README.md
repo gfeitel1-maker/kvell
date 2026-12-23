@@ -21,7 +21,7 @@ added stays.
 
 ## Signing in, and who sees what
 
-Salesforce's own sign-in. The Kvell Admin permission set opens Kvell; Kvell Overseer says who may open each
+Salesforce's own sign-in. The Kvell Admin permission set opens Kvell; Kvell Access Manager says who may open each
 location. Locations are private, and shared by Kvell (`docs/protocol/access.md`, `docs/SECURITY.md`).
 
 ## Where the records are kept

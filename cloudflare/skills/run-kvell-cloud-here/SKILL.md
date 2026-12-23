@@ -15,8 +15,8 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
 1. **Install the local tool, once.** `(cd cloudflare && npm install)` (wrangler, about 150 MB, in
    `cloudflare/node_modules`).
 2. **Name the person here.** Make `cloudflare/.dev.vars` with two lines,
-   `KVELL_LOCAL_PERSON=<a made-up email>` and `KVELL_OVERSEERS=<the same email>` (named emails
-   only: `everyone` makes nobody an overseer, CLOUD-8). The local tool reads it;
+   `KVELL_LOCAL_PERSON=<a made-up email>` and `KVELL_ACCESS_MANAGERS=<the same email>` (named emails
+   only: `everyone` makes nobody an access manager, CLOUD-8). The local tool reads it;
    it is never sent to Cloudflare, and Kvell takes the person only for this computer's own address
    (CLOUD-1). Without it, Kvell answers nobody.
 3. **Build and start.** `npm run cloudflare:build`, then, in `cloudflare/`, in the background:

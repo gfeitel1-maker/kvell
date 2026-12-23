@@ -71,7 +71,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
     const store = open(path.join(folder, 'kvell.db'));
     const doorFromFile = () => {
         const kept = store.read();
-        return memoryDoor(kept.records, { start: Math.floor(clock() / 1000) * 1000, clock, me: me.id, users: { [me.id]: me.name }, overseers: [me.id], saved: kept.state ? { ...kept.state, history: kept.history } : { history: kept.history } });
+        return memoryDoor(kept.records, { start: Math.floor(clock() / 1000) * 1000, clock, me: me.id, users: { [me.id]: me.name }, accessManagers: [me.id], saved: kept.state ? { ...kept.state, history: kept.history } : { history: kept.history } });
     };
     let door = doorFromFile();
     // HIST-10 (D233): a problem is kept for support in the file, under the code the admin is shown.

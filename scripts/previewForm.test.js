@@ -16,7 +16,7 @@ const asked = (over = {}) => ({ email: 'cara@example.invalid', kind: 'vacation',
 function open(over = {}) {
     const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-cara' ? { ...t, email: 'Cara@example.invalid' } : t)) });
     data.center = { ...data.center, name: 'Birch Example', formOff: false, ...over };
-    const center = previewCenter(data, { me: ME, users: { [ME]: 'You' }, overseers: [ME, FORM_BY], today: MONDAY, at: AT });
+    const center = previewCenter(data, { me: ME, users: { [ME]: 'You' }, accessManagers: [ME, FORM_BY], today: MONDAY, at: AT });
     const form = previewForm(center.door, { today: MONDAY, base: () => BASE, now: () => new Date(2026, 11, 7, 10, 0) });
     return { center, form, here: center.location() };
 }

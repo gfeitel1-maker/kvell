@@ -82,7 +82,7 @@ if (alone) {
     });
 }
 // The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins.
-const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, overseers: [ME, FORM_BY], today: TODAY });
+const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, accessManagers: [ME, FORM_BY], today: TODAY });
 const { door, saver } = center;
 const status = document.getElementById('status');
 const firstLocation = center.location();

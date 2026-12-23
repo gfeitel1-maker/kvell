@@ -76,7 +76,7 @@ async function play(door, calls) {
 const kept = (door) => clone({ records: door.records, history: door.history, state: door.state() });
 
 async function written() {
-    const options = { me: null, users: table.users, overseers: ['u1', 'u2'] };
+    const options = { me: null, users: table.users, accessManagers: ['u1', 'u2'] };
     const door = memoryDoor(clone(table.records), options);
     const calls = await play(door, CALLS);
     const after = kept(door);
@@ -144,7 +144,7 @@ const MORE = [
 ];
 
 async function writtenMore() {
-    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan', u3: 'Sam' }, overseers: ['u1'], left: ['u3'] };
+    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan', u3: 'Sam' }, accessManagers: ['u1'], left: ['u3'] };
     const door = memoryDoor(clone(table.records), options);
     const calls = await play(door, MORE);
     return {
@@ -191,7 +191,7 @@ const COVERS = [
 ];
 
 async function writtenCovers() {
-    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u1', 'u2'] };
+    const options = { me: null, users: { u1: 'Dana', u2: 'Jordan' }, accessManagers: ['u1', 'u2'] };
     const door = memoryDoor(clone(table.records), options);
     const calls = await play(door, COVERS);
     return {

@@ -233,7 +233,7 @@ function pieces(r, f) {
 /** The changes making the run's history, through the door, then the erasure. */
 export function play(make, seed, run) {
     const { r, facts: f, records } = makeRun(seed, run);
-    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u1'] });
+    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, accessManagers: ['u1'] });
     const expected = new Map(); // each text written, and what it must become
     const piece = pieces(r, f);
     const say = (list) => {

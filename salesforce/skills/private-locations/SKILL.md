@@ -29,7 +29,7 @@ the Kvell already there would open on its first setup.
    sf project deploy start --target-org kvell --wait 20 \
      --source-dir salesforce/force-app/main/default/objects/Kvell_Center__c \
      --source-dir salesforce/force-app/main/default/customPermissions \
-     --source-dir salesforce/force-app/main/default/permissionsets/Kvell_Overseer.permissionset-meta.xml
+     --source-dir salesforce/force-app/main/default/permissionsets/Kvell_Access_Manager.permissionset-meta.xml
    ```
 
    It holds no Apex, so Salesforce runs no tests for it, in production either; don't add
@@ -39,7 +39,7 @@ the Kvell already there would open on its first setup.
 3. **Share the locations already there, straight away.** As a Salesforce administrator:
 
    ```sh
-   sf org assign permset --name Kvell_Overseer --target-org kvell
+   sf org assign permset --name Kvell_Access_Manager --target-org kvell
    sf apex run --target-org kvell --file salesforce/skills/private-locations/share-locations.apex
    ```
 
@@ -62,14 +62,14 @@ the Kvell already there would open on its first setup.
    Read/Write** and presses **Save**, which puts it as it was; then switch forwarded mail back on.
 5. **The rest**, as `deploy-to-org` steps 2 and 3 say, dry run first. Every test should pass now. From
    here on Kvell shares each location itself.
-6. **Say who looks after all the locations.** Until somebody holds Kvell Overseer, nobody can change who
+6. **Say who looks after all the locations.** Until somebody holds Kvell Access Manager, nobody can change who
    opens one. Step 3 gave it to the logged-in user; to give it to another,
-   `sf org assign permset --name Kvell_Overseer --target-org kvell --on-behalf-of <their username>`. They must hold
+   `sf org assign permset --name Kvell_Access_Manager --target-org kvell --on-behalf-of <their username>`. They must hold
    Kvell Admin too. Give both to the user Kvell's email address runs as, if there is more than one
    location. Take it from the logged-in user if they shouldn't keep it (Setup, **Users**, their name,
    **Permission Set Assignments**, **Del**).
 7. **Check by eye, then switch forwarded mail back on** (step 1, ticking **Active**). Someone with
-   Kvell Admin and not Kvell Overseer opens Kvell: their locations are there. With several locations,
+   Kvell Admin and not Kvell Access Manager opens Kvell: their locations are there. With several locations,
    Setup lists "Who can open this location".
 
 What has been checked, for real, in the `kvell` org: step 2's deploy succeeded, and Salesforce made the

@@ -69,24 +69,24 @@ export function deliverCloud(message: MessageRow): { status: string; result: str
 }
 
 /**
- * CLOUD-4 (D243): the overseers the center named in KVELL_OVERSEERS, by email alone, compared without case
+ * CLOUD-4 (D243): the access managers the center named in KVELL_ACCESS_MANAGERS, by email alone, compared without case
  * once trimmed. A setting that isn't only named emails ("everyone", "*", a domain such as "@example.org",
- * a pattern) makes nobody an overseer, and says so in Cloudflare's log, so a slip never lets everyone in
- * everywhere; when it names nobody, or the setting was lost, nobody oversees too.
+ * a pattern) makes nobody an access manager, and says so in Cloudflare's log, so a slip never lets everyone in
+ * everywhere; when it names nobody, or the setting was lost, nobody is one.
  */
 const NAMED_EMAIL = /^[^\s@,*?]+@[^\s@,*?]+\.[^\s@,*?]+$/;
-export function overseersOf(setting: unknown, log: (words: string) => void = console.error): Set<string> {
+export function accessManagersOf(setting: unknown, log: (words: string) => void = console.error): Set<string> {
     const named = String(setting ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
     const wrong = named.filter((e) => !NAMED_EMAIL.test(e));
     if (wrong.length) {
-        log(`Kvell: KVELL_OVERSEERS must list admins' emails, separated by commas; it holds ${wrong.length} that isn't one, so nobody oversees until it is fixed.`);
+        log(`Kvell: KVELL_ACCESS_MANAGERS must list admins' emails, separated by commas; it holds ${wrong.length} that isn't one, so nobody opens every location until it is fixed.`);
         return new Set();
     }
     return new Set(named);
 }
 
-function overseerTest(env: Env): (email: unknown) => boolean {
-    const named = overseersOf(env.KVELL_OVERSEERS);
+function accessManagerTest(env: Env): (email: unknown) => boolean {
+    const named = accessManagersOf(env.KVELL_ACCESS_MANAGERS);
     return (email: unknown) => named.has(String(email ?? '').trim().toLowerCase());
 }
 
@@ -172,14 +172,14 @@ export class Place {
     // Declared only, so nothing is made of them before the constructor and `open` set them (`declare` is erased).
     declare wasm: WebAssembly.Module | undefined;
     declare kept: ReturnType<typeof keptIn>;
-    declare overseer: (email: unknown) => boolean;
+    declare accessManager: (email: unknown) => boolean;
     declare clock: () => number;
     // The door is none until `open` makes it; every use below follows an `open()`, which is why it is read with `!`.
     declare door: RustDoor | null;
     declare keys: Record<string, string> | null;
     declare people: Record<string, { email: string; name: string }>;
     declare users: Record<string, string>;
-    declare overseers: string[];
+    declare accessManagers: string[];
 
     constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm }: { clock?: () => number; wasm?: WebAssembly.Module } = {}) {
         this.wasm = wasm;
@@ -197,7 +197,7 @@ export class Place {
         } catch {
             // not allowed there: Kvell says in its warning that it can't reach what the storage keeps
         }
-        this.overseer = overseerTest(env);
+        this.accessManager = accessManagerTest(env);
         this.clock = clock;
         this.door = null;
         this.keys = null; // each location's form key, read from what is kept (CLOUD-552)
@@ -234,9 +234,9 @@ export class Place {
         const kept = this.kept.read();
         this.people = (this.kept.recall('people') as typeof this.people | null) ?? {}; // id -> { email, name }, as `remember('people', …)` kept it
         this.users = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.name]));
-        this.overseers = Object.entries(this.people).filter(([, p]) => this.overseer(p.email)).map(([id]) => id);
+        this.accessManagers = Object.entries(this.people).filter(([, p]) => this.accessManager(p.email)).map(([id]) => id);
         const saved = kept.state ? { ...kept.state, history: kept.history } : { history: kept.history };
-        this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, overseers: this.overseers, saved });
+        this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, accessManagers: this.accessManagers, saved });
     }
 
     /** CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name. */
@@ -246,7 +246,7 @@ export class Place {
         this.people[person.id] = { email: person.email, name: person.name };
         this.kept.remember('people', this.people);
         this.users[person.id] = person.name;
-        if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
+        if (this.accessManager(person.email) && !this.accessManagers.includes(person.id)) this.accessManagers.push(person.id);
     }
 
     async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {

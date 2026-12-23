@@ -67,7 +67,7 @@ describe('TEACH-668 the card ends with "Erase this person", only for someone who
         }
     });
 
-    test('TEACH-668 D224 for an overseer it is the last section, folded as the others are', async () => {
+    test('TEACH-668 D224 for an access manager it is the last section, folded as the others are', async () => {
         const el = render(center({ canErase: true }));
         el.open('t-erin');
         await flush();

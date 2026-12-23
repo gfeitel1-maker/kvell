@@ -55,15 +55,17 @@ Access works; that is the center's to decide (above).
    - Session duration: 24 hours. Then **Apply Access**.
    It shows two values, neither secret: the audience tag (AUD), and an address like
    `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`.
-7. **Give Kvell the two values and the overseers,** in `cloudflare/`, each sent on its own so it is
+7. **Give Kvell the two values and the access managers,** in `cloudflare/`, each sent on its own so it is
    kept in Cloudflare, never in a file:
    - `printf '%s' 'https://<team>.cloudflareaccess.com' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put ACCESS_TEAM_DOMAIN`
      (the address from step 6 without `/cdn-cgi/access/certs`);
    - `printf '%s' '<the audience tag>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put ACCESS_AUD`;
-   - `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`,
-     as the center says (CLOUD-4): each overseer's own email, in full. Never `everyone`, `*` or a
-     domain such as `@example.org`: Kvell then lets nobody oversee and writes "KVELL_OVERSEERS must
-     list admins' emails" in the Worker's log (CLOUD-8). Empty, nobody oversees every location.
+   - `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_ACCESS_MANAGERS`,
+     as the center says (CLOUD-4): each access manager's own email, in full. Never `everyone`, `*` or a
+     domain such as `@example.org`: Kvell then makes nobody an access manager and writes "KVELL_ACCESS_MANAGERS must
+     list admins' emails" in the Worker's log (CLOUD-8). Empty, nobody opens every location.
+     A Kvell set up before this name (D300) kept the list under another: set this one with the same emails, check
+     that an access manager still sees every location, then `npx wrangler secret list` and delete the old one.
    They stay when Kvell is put there again.
 8. **Check Access is in front.** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <address>`
    now says `302` and a `cloudflareaccess.com` login address; `curl -s <the certs address>` answers
@@ -78,7 +80,7 @@ Access works; that is the center's to decide (above).
 10. **Sign the local tool out.** `npx wrangler logout`, so the builder's computer keeps no way into
     the center's account.
 11. **Hand over:** the address, the commit, who Access lets in and where to change it (step 6's
-    screen), who oversees (step 7), how to back up (Setup, History, "Back up or move"), and what
+    screen), who the access managers are (step 7), how to back up (Setup, History, "Back up or move"), and what
     [this part's sheet](../README.md) says doesn't work here yet.
 
 ## The teacher form (only when the center asks for it)
@@ -146,7 +148,7 @@ characteristics**: IP. **When rate exceeds**: 5 requests per 10 seconds (the fre
 10 seconds only). **Then take action**: **Block**, **Duration** 10 seconds. Then **Deploy**. The free
 plan allows one such rule. Kvell's own limits hold without it.
 
-For the form key and overseers step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
+For the form key and access managers step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
 keeps too: download a Kvell file first. Turning Access off is on step 6's screen.

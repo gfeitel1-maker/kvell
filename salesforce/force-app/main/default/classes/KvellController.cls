@@ -39,7 +39,7 @@ public with sharing class KvellController {
         return new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
             'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay),
-            'canErase' => KvellAccess.isOverseer() // ACCESS-52: only an overseer is offered Erase
+            'canErase' => KvellAccess.isAccessManager() // ACCESS-52: only an access manager is offered Erase
         };
     }
 
