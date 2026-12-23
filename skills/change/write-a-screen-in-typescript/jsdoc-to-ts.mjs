@@ -53,10 +53,7 @@ function parseComment(raw) {
     const oneLine = parts.length === 1;
     let body = oneLine ? lines : lines.filter((l) => !l.last);
     // A tag after words on one line (`... is in). @param {X} event`) is a tag of its own: the line is cut where it starts.
-    body = body.flatMap((l) => {
-        const m = /^(.*\S)\s+(@(?:type|param|returns?|template)\s*\{.*)$/.exec(l.text);
-        return m && !/^@/.test(l.text) ? [{ ...l, text: m[1] }, { prefix: l.prefix, text: m[2] }] : [l];
-    });
+    body = body.flatMap((l) => l.text.split(/\s+(?=@(?:type|param|returns?|template)\s*\{)/).map((text, k) => ({ ...l, text, prefix: l.prefix, ...(k ? { prefix: l.prefix } : {}) })));
     const blocks = [];
     let current = { tag: null, lines: [] };
     blocks.push(current);
@@ -136,6 +133,19 @@ export function convert(text, file = 'file.js') {
     const stop = (pos, why) => stops.push({ line: lineOf(pos), why });
     const edit = (start, end, replacement) => edits.push({ start, end, text: replacement });
     const done = new Set();
+    /** What already has a type written for it by this run: a second one for the same thing is a person's to settle. */
+    const typed = new Set();
+    const alreadyTyped = (node, at) => {
+        if (typed.has(node)) {
+            stop(at, 'two type comments for one parameter, field or variable');
+            return true;
+        }
+        typed.add(node);
+        return false;
+    };
+    const lineIndent = (pos) => /^[ \t]*/.exec(text.slice(text.lastIndexOf('\n', pos - 1) + 1))[0];
+    /** A type of more than one line, indented as the line it goes on. */
+    const ty = (type, pos) => (type.includes('\n') ? type.split('\n').map((l, i) => (i ? lineIndent(pos) + l : l)).join('\n') : type);
     /** An `any` in a type needs its `any:` reason within a few lines above (the guard in scripts/types.test.js reads the same). */
     const riskyAt = (type, pos) => risky(type, text.slice(Math.max(0, text.lastIndexOf('\n', Math.max(0, pos - 1) - 0) - 400), pos + 400).includes('any:'));
     let count = 0;
@@ -210,7 +220,8 @@ export function convert(text, file = 'file.js') {
             }
             const why = riskyAt(type, param.getStart());
             if (why) return stop(param.getStart(), `@param ${t.name}: ${why}`);
-            if (param.type) return;
+            type = ty(type, param.getStart());
+            if (param.type || alreadyTyped(param, param.getStart())) return;
             const wrapNeeded = ts.isArrowFunction(fn) && fn.parameters.length === 1 && fn.getText().trimStart()[0] !== '(' && !(fn.modifiers?.length) && !ts.isParenthesizedExpression(fn.parent) && sf.text[fn.parameters.pos - 1] !== '(' && sf.text[param.getStart() - 1] !== '(';
             const typed = `${optional && !param.initializer && !rest ? '?' : ''}: ${rest ? `${/[|&]/.test(type) ? `(${type})` : type}[]` : type}`;
             if (wrapNeeded) {
@@ -227,7 +238,7 @@ export function convert(text, file = 'file.js') {
                 else {
                     const closeParen = findCloseParen(fn);
                     if (closeParen < 0) stop(host.getStart(), 'cannot find the parameter list end');
-                    else edit(closeParen + 1, closeParen + 1, `: ${returns.type}`);
+                    else edit(closeParen + 1, closeParen + 1, `: ${ty(returns.type, fn.getStart())}`);
                 }
             }
         }
@@ -379,8 +390,9 @@ export function convert(text, file = 'file.js') {
         if (!/@(type|param|returns?|template|typedef|import|property|prop|overload|callback)\b/.test(raw) && !TYPES_SENTENCES.some(([re]) => re.test(raw))) return;
         const parsed = parseComment(raw);
         const hasDecl = parsed.blocks.some((b) => ['typedef', 'import', 'property', 'prop', 'callback'].includes(b.tag));
-        if (hasDecl) return handleDeclarations(node, doc);
         const hasTyped = parsed.blocks.some((b) => ['type', 'param', 'returns', 'return', 'template', 'overload'].includes(b.tag));
+        if (hasDecl && hasTyped) return stop(doc.pos, 'one comment holds @typedef or @import and also @param, @returns, @type or @template: split it into two comments by hand');
+        if (hasDecl) return handleDeclarations(node, doc);
         if (!hasTyped) return handleWordsOnly(doc);
         // A comment with a type tag belongs to its host.
         if (ts.isParenthesizedExpression(node)) return handleCast(node, doc);
@@ -414,7 +426,7 @@ export function convert(text, file = 'file.js') {
                     return false;
                 }
                 const p = findCloseParen(node);
-                if (t && !node.type && p >= 0) edit(p + 1, p + 1, `: ${t.type}`);
+                if (t && !node.type && p >= 0) edit(p + 1, p + 1, `: ${ty(t.type, node.getStart())}`);
                 return new Set(tags);
             });
         }
@@ -433,12 +445,14 @@ export function convert(text, file = 'file.js') {
             stop(host.getStart(), `@type: ${why}`);
             return false;
         }
-        if (target.type || elides(target, t.type)) return new Set(tags);
+        if (target.type) return new Set(tags);
+        if (alreadyTyped(target, host.getStart())) return false;
+        if (elides(target, t.type)) return new Set(tags);
         if (ts.isPropertyAssignment(target)) {
             stop(host.getStart(), '@type on an object property (needs a cast or a typed variable, by a person)');
             return false;
         }
-        edit(nameNode.getEnd(), nameNode.getEnd(), `: ${t.type}`);
+        edit(nameNode.getEnd(), nameNode.getEnd(), `: ${ty(t.type, host.getStart())}`);
         return new Set(tags);
     }
 
@@ -457,8 +471,8 @@ export function convert(text, file = 'file.js') {
             const fn = node.parent;
             const bare = ts.isArrowFunction(fn) && fn.parameters.length === 1 && text[fn.getStart()] !== '(' && !text.slice(fn.getStart(), node.getStart()).includes('(');
             // `/** @type {T} */ e => ...` has no brackets to hold `: T`.
-            if (bare) edit(node.getStart(), node.getEnd(), `(${node.name.getText()}: ${t.type})`);
-            else edit(node.name.getEnd(), node.name.getEnd(), `: ${t.type}`);
+            if (bare) edit(node.getStart(), node.getEnd(), `(${node.name.getText()}: ${ty(t.type, node.getStart())})`);
+            else edit(node.name.getEnd(), node.name.getEnd(), `: ${ty(t.type, node.getStart())}`);
             return new Set(tags);
         });
     }
@@ -484,16 +498,16 @@ export function convert(text, file = 'file.js') {
             // `/** @type {T} */ (x)` -> `x as T` where nothing around it needs brackets, else `(x as T)`.
             edit(doc.pos, open, '');
             const par = node.parent;
-            const bare = ts.isParenthesizedExpression(par) || ts.isVariableDeclaration(par) && par.initializer === node || ts.isReturnStatement(par) || ts.isArrayLiteralExpression(par) || ts.isPropertyAssignment(par) && par.initializer === node || ts.isExpressionStatement(par) || (ts.isCallExpression(par) || ts.isNewExpression(par)) && par.expression !== node || ts.isBinaryExpression(par) && par.operatorToken.kind === ts.SyntaxKind.EqualsToken && par.right === node || ts.isJsxExpression?.(par) === true;
+            const bare = ts.isParenthesizedExpression(par) || ts.isVariableDeclaration(par) && par.initializer === node || (ts.isReturnStatement(par) && !/[\n]|\/[/*]/.test(text.slice(node.getStart(), node.getEnd()))) || ts.isArrayLiteralExpression(par) || ts.isPropertyAssignment(par) && par.initializer === node || ts.isExpressionStatement(par) || (ts.isCallExpression(par) || ts.isNewExpression(par)) && par.expression !== node || ts.isBinaryExpression(par) && par.operatorToken.kind === ts.SyntaxKind.EqualsToken && par.right === node || ts.isJsxExpression?.(par) === true;
             if (bare && !ts.isExpressionStatement(par)) {
                 edit(open, open + 1, '');
                 edit(node.getEnd() - 1, node.getEnd(), '');
             }
             if (needsBrackets) {
                 edit(innerStart, innerStart, '(');
-                edit(innerEnd, innerEnd, `) as ${t.type}`);
+                edit(innerEnd, innerEnd, `) as ${ty(t.type, node.getStart())}`);
             } else {
-                edit(innerEnd, innerEnd, ` as ${t.type}`);
+                edit(innerEnd, innerEnd, ` as ${ty(t.type, node.getStart())}`);
             }
             return null;
         });
@@ -506,8 +520,8 @@ export function convert(text, file = 'file.js') {
         if (ts.isPrefixUnaryExpression(e) || ts.isPostfixUnaryExpression(e) || ts.isTypeOfExpression(e) || ts.isVoidExpression(e) || ts.isAwaitExpression(e) || ts.isDeleteExpression(e)) return true;
         if (ts.isBinaryExpression(e)) {
             const k = e.operatorToken.kind;
-            // Binds tighter than `as` (which sits with the relational operators): arithmetic, shifts.
-            return [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken, ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken, ts.SyntaxKind.LessThanLessThanToken, ts.SyntaxKind.GreaterThanGreaterThanToken, ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken, ts.SyntaxKind.AmpersandToken, ts.SyntaxKind.BarToken, ts.SyntaxKind.CaretToken].includes(k);
+            // Binds tighter than `as` (which sits with the relational operators): arithmetic and shifts. `&`, `|` and `^` bind looser, so they get brackets.
+            return [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken, ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken, ts.SyntaxKind.LessThanLessThanToken, ts.SyntaxKind.GreaterThanGreaterThanToken, ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken].includes(k);
         }
         return false;
     }
@@ -613,7 +627,10 @@ export function convert(text, file = 'file.js') {
         let keep = emit(parsed, keptBlocks);
         for (const [re, to] of TYPES_SENTENCES) keep = keep.replace(re, to);
         const pieces = [...decls, ...(keep ? [keep] : [])];
-        const joined = pieces.map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(decls.length && keep ? `\n\n` : '\n');
+        // A declaration straight under an import line gets a blank line between.
+        const prevLine = text.slice(0, lineStart).split('\n').slice(-2, -1)[0] ?? '';
+        const gap = alone && /^import\b/.test(prevLine) && decls.length && !decls[0].startsWith('import') ? '\n' : '';
+        const joined = gap + pieces.map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(decls.length && keep ? `\n\n` : '\n');
         if (!pieces.length) {
             if (alone) {
                 const nl = text.indexOf('\n', doc.end);
@@ -628,7 +645,7 @@ export function convert(text, file = 'file.js') {
     }
 
     const indentType = (t) => t;
-    const indentLines = (s) => s;
+    const indentLines = (c) => c;
 
     visit(sf);
 
@@ -654,6 +671,11 @@ export function convert(text, file = 'file.js') {
     }
     let out = text;
     for (const e of ordered) out = out.slice(0, e.start) + e.text + out.slice(e.end);
+    // Whatever is done above, a type tag must not be left in the output: it would be a type the checker no longer reads.
+    for (const m of out.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
+        const left = /@(?:type|param|returns?|property|prop|satisfies)\s*\{|(?:^|\n)[ \t*]*@(?:import|template|typedef|overload|callback)\b/.exec(m[0].replace(/\{@link[^}]*\}/g, ''));
+        if (left) stops.push({ line: out.slice(0, m.index + left.index).split('\n').length, why: `a type tag (${left[0].trim().slice(0, 20)}) would be left in the output, at line ${out.slice(0, m.index + left.index).split('\n').length} of the converted text` });
+    }
     return { text: out, stops, count };
 }
 
