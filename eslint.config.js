@@ -39,7 +39,7 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['windows/**/*.js', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.ts', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
+        files: ['windows/**/*.js', 'windows/**/*.ts', 'windows/**/*.mjs', 'cloudflare/**/*.js', 'cloudflare/**/*.ts', 'cloudflare/**/*.mjs', 'core/build/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } }
     },
     {

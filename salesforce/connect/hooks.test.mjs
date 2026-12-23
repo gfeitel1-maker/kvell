@@ -9,7 +9,7 @@ import { resolve, load } from './hooks.mjs';
 registerHooks({ resolve, load });
 
 test('the connector loads the screens\' own code from core/screens', async () => {
-    const { KvellSession } = await import('./session.js');
+    const { KvellSession } = await import('./session.ts');
     assert.equal(typeof KvellSession, 'function');
     const { toCenterData } = await import('c/kvellRecords');
     assert.equal(typeof toCenterData, 'function');

@@ -15,7 +15,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const PAGES = ['core/preview/index.html', 'cloudflare/trial/index.html', 'core/build/page.html', 'cloudflare/form.html'];
 const SALESFORCE_PAGE = 'salesforce/force-app/main/default/pages/KvellTimeOff.page';
 const SHEETS = ['core/build/page.css', 'core/screens/lwc/kvellSalesforceApp/kvellSalesforceApp.css'];
-const CODE = ['core/preview/app.js', 'windows/app.js', 'cloudflare/app.ts', 'cloudflare/form.ts'];
+const CODE = ['core/preview/app.js', 'windows/app.ts', 'cloudflare/app.ts', 'cloudflare/form.ts'];
 
 /*
  * What may be written as it is, because it can't be a token. Anything else must be a var(--kv-…).

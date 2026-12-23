@@ -2,7 +2,7 @@
  * Kvell's server side without Salesforce (D141): every call Kvell's screens make to Salesforce's Apex
  * (kvellSalesforceApp's imports), answered by the one door in memory (core/door/memoryDoor.js) as
  * KvellController, KvellAccess and KvellFile answer it. It knows nothing of where the records are
- * kept: windows/server.mjs keeps them in SQLite after every change. Plain JavaScript, no imports, so
+ * kept: windows/server.ts keeps them in SQLite after every change. Plain JavaScript, no imports, so
  * another backend can use it as it is.
  *
  * kvellHost(door, { me, deliver, formLink, formLinks, keep }) -> { call(name, params), changes(name) }: every call is answered as `me`,
@@ -80,7 +80,7 @@ const NOT_DONE: Record<string, string> = { 'KvellController.applyChange': 'Somet
 
 /**
  * HIST-10 (D233): a problem in answering `name` (kept only as Class.method, else "unknown"), kept for support by `keep` (as `by`) and said with its code:
- * { code, message }. Used by kvellHost, and by a part for a problem outside it (windows/server.mjs,
+ * { code, message }. Used by kvellHost, and by a part for a problem outside it (windows/server.ts,
  * cloudflare/place.ts), so every problem is said one way.
  */
 export function problemIn(

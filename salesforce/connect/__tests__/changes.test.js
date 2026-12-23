@@ -1,12 +1,12 @@
 // Changes, asking first, the MCP server and the command line, with Salesforce stood in for (fakeOrg).
 // Every name here is invented.
 import { PassThrough } from 'node:stream';
-import { KvellSession } from '../session.js';
-import { TOOLS, callTool, acceptChange, Refusal } from '../tools.js';
-import { NoAnswer } from '../salesforce.js';
-import { serve, VERSION } from '../mcp.js';
-import { runCli, parseArgs, usage, EXIT } from '../cli.js';
-import { GOLDEN_RULES } from '../rules.js';
+import { KvellSession } from '../session.ts';
+import { TOOLS, callTool, acceptChange, Refusal } from '../tools.ts';
+import { NoAnswer } from '../salesforce.ts';
+import { serve, VERSION } from '../mcp.ts';
+import { runCli, parseArgs, usage, EXIT } from '../cli.ts';
+import { GOLDEN_RULES } from '../rules.ts';
 import { fakeOrg, NOW, CODE, SEEN } from './fakeOrg';
 
 function setup() {

@@ -8,6 +8,40 @@ import { spawn } from 'node:child_process';
 import { setTimeout as later, clearTimeout } from 'node:timers';
 import { URL, URLSearchParams } from 'node:url';
 
+/** What `sf` said: its exit code and what it wrote. */
+export interface RunResult {
+    code: number | null;
+    stdout: string;
+    stderr: string;
+}
+
+/** Runs `sf` for the connector (a test gives another). */
+export type Run = (args: string[], input?: string, timeoutMs?: number, command?: string) => Promise<RunResult>;
+
+/** What Kvell's REST door answers (API-1): its own { ok, kind, message } map, with the parts of it a tool reads. */
+export interface Answer {
+    ok?: boolean;
+    kind?: string;
+    message?: string;
+    said?: string;
+    code?: string;
+    now?: string;
+    me?: string;
+    location?: string;
+    more?: boolean;
+    records?: Record<string, unknown>;
+    entries?: { id?: string; at?: string; byId?: string; by?: string; label?: string; undone?: boolean }[];
+    [field: string]: unknown;
+}
+
+/** The connector's link to one org (see `salesforce`). */
+export interface Api {
+    alias: string;
+    get(resource: string, params?: Record<string, unknown>): Promise<Answer>;
+    post(resource: string, body: unknown): Promise<Answer>;
+    where(): Promise<string>;
+}
+
 /** How long Salesforce has to answer one call (API-12). */
 export const TIMEOUT_MS = 60000;
 const PATH = '/services/apexrest/kvell/v1/';
@@ -16,7 +50,7 @@ const PATH = '/services/apexrest/kvell/v1/';
 export class NoAnswer extends Error {}
 
 /** Runs `sf` (or `command`) with arguments (never a shell), writing `input` to it; resolves { code, stdout, stderr }. */
-export function runSf(args, input = '', timeoutMs = TIMEOUT_MS, command = 'sf') {
+export function runSf(args: string[], input = '', timeoutMs = TIMEOUT_MS, command = 'sf'): Promise<RunResult> {
     return new Promise((resolve, reject) => {
         const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
         let stdout = '';
@@ -43,17 +77,17 @@ export function runSf(args, input = '', timeoutMs = TIMEOUT_MS, command = 'sf') 
  * The connector's link to one org: get(resource, params) and post(resource, body) answer Kvell's
  * own { ok, kind, message } maps; where() says which Salesforce it is (never a token).
  */
-export function salesforce({ alias = 'kvell', run = runSf } = {}) {
-    const notReached = (detail) =>
+export function salesforce({ alias = 'kvell', run = runSf }: { alias?: string; run?: Run } = {}): Api {
+    const notReached = (detail: string) =>
         `Kvell couldn't reach Salesforce through the Salesforce CLI's login "${alias}"${detail ? ` (${detail})` : ''}. Nothing was done. Sign in again with: sf org login web --alias ${alias}`;
 
-    async function call(args, input) {
+    async function call(args: string[], input?: string): Promise<Answer> {
         let out;
         try {
             out = await run(args, input);
         } catch (e) {
             if (e instanceof NoAnswer) throw e;
-            return { ok: false, kind: 'refused', message: notReached(e.code === 'ENOENT' ? 'the Salesforce CLI, sf, isn\'t installed here' : '') };
+            return { ok: false, kind: 'refused', message: notReached((e as { code?: string }).code === 'ENOENT' ? 'the Salesforce CLI, sf, isn\'t installed here' : '') };
         }
         let body;
         try {
@@ -77,7 +111,7 @@ export function salesforce({ alias = 'kvell', run = runSf } = {}) {
     return {
         alias,
         get(resource, params = {}) {
-            const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null)).toString();
+            const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null) as string[][]).toString(); // a cast: the values are text or numbers, which it writes as text
             return call(['api', 'request', 'rest', `${PATH}${resource}${query ? `?${query}` : ''}`, '--target-org', alias, '--method', 'GET']);
         },
         post(resource, body) {

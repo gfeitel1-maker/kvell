@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { startKvell, dataFolder } from './server.mjs';
-import { openStore } from './store.mjs';
+import { startKvell, dataFolder } from './server.ts';
+import { openStore } from './store.ts';
 
 const ME = { id: 'here-dana', name: 'Dana' };
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-test-'));
@@ -358,7 +358,7 @@ test('DESK-8 an erasure the file could not finish clearing is said so, and clear
     const where = folder();
     const NAME = 'Ellis Gorsemoor';
     const { DatabaseSync } = await import('node:sqlite');
-    const { STILL_CLEARING } = await import('./server.mjs');
+    const { STILL_CLEARING } = await import('./server.ts');
     const kvell = await start(where);
     let blocker;
     try {

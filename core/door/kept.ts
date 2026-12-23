@@ -1,6 +1,6 @@
 /**
  * How Kvell keeps the one door in SQLite, wherever that SQLite is: a file on one computer
- * (windows/store.mjs) or a Kvell on Cloudflare (cloudflare/worker.ts). It holds what the door holds: the
+ * (windows/store.ts) or a Kvell on Cloudflare (cloudflare/worker.ts). It holds what the door holds: the
  * records, list by list, its history, and the rest of its state (memoryDoor's `state()`). After every
  * change only what is new or different is written, in one transaction, so what is kept is always a
  * whole save, never half of one (DESK-2, CLOUD-2).

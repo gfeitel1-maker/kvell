@@ -298,6 +298,8 @@
     "include": [
         "core/types/*.d.ts",
         "core/door/*.ts",
+        "windows/*.ts",
+        "salesforce/connect/*.ts",
         "cloudflare/**/*.ts",
         "core/screens/lwc/kvellRules/kvellRules.js",
         "core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation.js",

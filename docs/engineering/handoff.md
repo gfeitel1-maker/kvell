@@ -47,7 +47,7 @@ One repository in four parts (D145, `MENU.md`):
 |---|---|
 | `core/` | Everything that is the same everywhere: the screens (`core/screens/lwc/`, Lightning Web Components, 88 folders), the coverage rules in Rust (`core/engine/`), built as WebAssembly into `core/screens/staticresources/kvellRules.resource`; the one door and the host that answers the screens outside Salesforce (`core/door/`); the shared browser build (`core/build/`); TypeScript types read only by the checker (`core/types/`); the preview with made-up centers (`core/preview/`); the logo (`core/brand/`) |
 | `salesforce/` | Kvell in a center's Salesforce org: objects, Apex, permission sets, email service and the time-off form (`salesforce/force-app/`), the AI connector (`salesforce/connect/`), the example-center loader (`salesforce/load-demo.mjs`) |
-| `windows/` | Kvell on one computer: a Node server (`windows/server.mjs`) that keeps the records in one SQLite file (`windows/store.mjs`) and opens the screens in the browser; packed as `Kvell.exe` |
+| `windows/` | Kvell on one computer: a Node server (`windows/server.ts`) that keeps the records in one SQLite file (`windows/store.ts`) and opens the screens in the browser; packed as `Kvell.exe` |
 | `cloudflare/` | Kvell for several admins on the center's own Cloudflare account: a Worker front (`front.ts`), one Durable Object keeping the records (`place.ts`), Cloudflare Access sign-in (`signin.ts`). Separately, the trial site (`cloudflare/trial/`, D202): the preview, open to anyone with the link, keeping nothing |
 
 Rules for every part (`MENU.md`): what is the same everywhere lives in `core/` once and is never copied
@@ -79,7 +79,7 @@ How a day gets on screen (`docs/data.md`, "From records to the rules"):
 Saving goes back through one module, `kvellSave` (plain JavaScript): the change is described in plain
 words (`kvellChangeWords`), turned into door steps, sent to the door, the records read again, and the
 messages the change calls for drafted. The adapter is Aura in Salesforce, REST in the connector
-(`salesforce/connect/session.js`), and the in-memory door in the preview and tests; on one computer
+(`salesforce/connect/session.ts`), and the in-memory door in the preview and tests; on one computer
 and on Cloudflare the same calls reach that part's door through `core/door/host.ts` (`docs/data.md`).
 
 The module table in `README.md` ("How the code fits together") lists every main screen module and what it
@@ -195,7 +195,7 @@ invariants, and measure before and after any speed change.
 | | Salesforce | One computer (Windows) | Cloudflare |
 |---|---|---|---|
 | Level (`MENU.md`) | Full | Part | Part |
-| Record keeping (the door) | `KvellDoor` (Apex) into Salesforce objects | The JavaScript keeper `core/door/memoryDoor.js` (run by `windows/server.mjs`), written to the SQLite file `kvell.db` (`windows/store.mjs`, `core/door/kept.ts`) before each change is answered | The Rust keeper `core/engine/door` as `core/door/kvellDoor.wasm` via `core/door/rustDoor.ts` (run by `cloudflare/place.ts`), in one Durable Object's SQLite (`core/door/kept.ts`). Cloudflare is the only part that runs the Rust keeper |
+| Record keeping (the door) | `KvellDoor` (Apex) into Salesforce objects | The JavaScript keeper `core/door/memoryDoor.js` (run by `windows/server.ts`), written to the SQLite file `kvell.db` (`windows/store.ts`, `core/door/kept.ts`) before each change is answered | The Rust keeper `core/engine/door` as `core/door/kvellDoor.wasm` via `core/door/rustDoor.ts` (run by `cloudflare/place.ts`), in one Durable Object's SQLite (`core/door/kept.ts`). Cloudflare is the only part that runs the Rust keeper |
 | Loading | `KvellController.loadCenter` | `core/door/host.ts` | `core/door/host.ts` |
 | Sign-in | Salesforce's; Kvell Admin and Kvell Overseer permission sets | None: whoever uses the computer is the one admin; only that computer can reach it (DESK-1) | Cloudflare Access; overseers from the `KVELL_OVERSEERS` setting (CLOUD-1, CLOUD-4) |
 | Several admins / private locations | Built | Not built | Built |

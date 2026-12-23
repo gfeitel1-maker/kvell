@@ -14,7 +14,7 @@
     "kvell:mcp": "node salesforce/connect/kvell-mcp.mjs",
     "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect",
     "windows:build": "rollup -c windows/rollup.config.mjs && node core/build/page.mjs core/build/page.html windows/dist/index.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico windows/dist/",
-    "windows": "node core/build/needNode.cjs && node windows/server.mjs",
+    "windows": "node core/build/needNode.cjs && node windows/server.ts",
     "cloudflare:build": "rollup -c cloudflare/rollup.config.mjs && node core/build/page.mjs core/build/page.html cloudflare/public/index.html && node core/build/page.mjs cloudflare/form.html cloudflare/public/form.html && cp core/brand/kvell-mark.svg core/brand/kvell.ico cloudflare/public/",
     "cloudflare:dev": "npm run cloudflare:build && cd cloudflare && npx wrangler dev",
     "trial:build": "rm -rf cloudflare/trial/public/* && rollup -c cloudflare/trial/rollup.config.mjs && cp cloudflare/trial/index.html cloudflare/trial/_headers core/brand/kvell-mark.svg cloudflare/trial/public/ && cp core/brand/kvell.ico cloudflare/trial/public/favicon.ico && node core/build/page.mjs --css cloudflare/trial/public/kvell-page.css",

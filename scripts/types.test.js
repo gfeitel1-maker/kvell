@@ -278,8 +278,7 @@ const typed = allConnecting.filter((f) => /\.ts$/.test(f) && !/\.d\.ts$/.test(f)
 
 /**
  * The JavaScript left in those folders, and why each file is not TypeScript. A new `.js` or `.mjs` file here
- * fails the test below: write it in TypeScript, or say here why it can't be. T28 takes Windows and the
- * connector off the "not yet" list.
+ * fails the test below: write it in TypeScript, or say here why it can't be.
  */
 const STAYS_JAVASCRIPT = {
     // The in-memory door is replaced by the keeper in Rust, so it is not moved (docs/engineering/tickets.md, T27).
@@ -297,29 +296,16 @@ const STAYS_JAVASCRIPT = {
     'core/door/__tests__/host.test.js': 'a test',
     'windows/rollup.config.mjs': 'a build configuration',
     'windows/server.test.mjs': 'a test',
-    'salesforce/connect/hooks.test.mjs': 'a test'
+    'salesforce/connect/hooks.test.mjs': 'a test',
+    // The connector's entry points and their hooks run before the hooks that read TypeScript exist, so on Node 22.15 to 22.17
+    // (which only have hooks) they must be plain JavaScript, at the paths the documented commands name.
+    'salesforce/connect/hooks.mjs': 'runs before the hooks that read TypeScript exist',
+    'salesforce/connect/kvell.mjs': 'an entry point (npm run kvell), plain JavaScript on every Node it runs on',
+    'salesforce/connect/kvell-mcp.mjs': 'an entry point (npm run kvell:mcp), plain JavaScript on every Node it runs on'
 };
-/** Production JavaScript not yet moved: T28's (Windows and the connector). */
-const NOT_YET = [
-    'windows/apex.js',
-    'windows/app.js',
-    'windows/part.js',
-    'windows/server.mjs',
-    'windows/store.mjs',
-    'salesforce/connect/cli.js',
-    'salesforce/connect/hooks.mjs',
-    'salesforce/connect/kvell-mcp.mjs',
-    'salesforce/connect/kvell.mjs',
-    'salesforce/connect/mcp.js',
-    'salesforce/connect/rules.js',
-    'salesforce/connect/salesforce.js',
-    'salesforce/connect/session.js',
-    'salesforce/connect/tools.js'
-];
-
 test('no new JavaScript file appears in the connecting code: it is TypeScript, or listed here with its reason', () => {
     const inTests = (f) => f.split(path.sep).includes('__tests__');
-    const known = [...Object.keys(STAYS_JAVASCRIPT), ...NOT_YET].sort();
+    const known = Object.keys(STAYS_JAVASCRIPT).sort();
     expect(scripts.map((f) => f.split(path.sep).join('/')).filter((f) => !inTests(f) || STAYS_JAVASCRIPT[f]).sort()).toEqual(known);
     // Every file named here is there: a file moved or removed is taken off the list.
     for (const f of known) expect([f, fs.existsSync(path.join(root, f))]).toEqual([f, true]);

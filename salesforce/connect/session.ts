@@ -16,24 +16,58 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { toCenterData } from 'c/kvellRecords';
 import { addDays, todayIn } from 'c/kvellDateTime';
 import { windowAround, centeredOn, saveSequence } from 'c/kvellSave';
+import type { Answer, Api } from './salesforce.ts';
+import type { Records } from 'kvell/types';
+
+/** The records a session holds: one location's, read around a date, with the range they cover and the center they always have (toCenterData). */
+export type Held = Records & { center: NonNullable<Records['center']>; range: NonNullable<Records['range']> };
+
+/** What the save sequence answers once a change was tried (kvellSave's answers, read for what the connector says of them). */
+interface Tried {
+    ok?: boolean;
+    kind?: string;
+    message?: string;
+    said?: unknown;
+    code?: string | null;
+    drafted?: { record: { id?: string; teacherId?: string; status?: string } }[];
+    draftProblem?: string;
+    answer?: Answer;
+    asked?: Answer;
+}
+
+/** The yes a person gave to Kvell's question, the code Kvell gave. */
+export interface Confirming {
+    confirm?: string;
+}
 
 export { windowAround };
 
 /** The date a window of records is read around, or undefined when none is held. */
-function windowOf(data) {
+function windowOf(data: Records | null | undefined) {
     return data?.range ? centeredOn(data.range) : undefined;
 }
 
 /** Kvell said no (refused, changed since, or a problem with a support code): its words, as they came. */
 export class KvellAnswer extends Error {
-    constructor(answer) {
+    declare answer: Answer;
+    constructor(answer?: Answer | null) {
         super(answer?.message ?? 'Kvell didn\'t answer in words it could read. Nothing was done.');
         this.answer = answer ?? {};
     }
 }
 
 export class KvellSession {
-    constructor(api, { now = () => Date.now() } = {}) {
+    declare api: Api;
+    declare now: () => number;
+    declare data: Held | null;
+    declare seen: string | null;
+    declare me: string | null;
+    declare named: string | null;
+    declare here: string | null;
+    declare turns: Promise<unknown>;
+    declare turn: AsyncLocalStorage<KvellSession>;
+    declare saver: ReturnType<typeof saveSequence>;
+    constructor(api: Api, { now = () => Date.now() }: { now?: () => number } = {}) {
         this.api = api;
         this.now = now;
         this.data = null;
@@ -45,8 +79,8 @@ export class KvellSession {
         this.turn = new AsyncLocalStorage(); // set inside the tool call holding the session (exclusive)
         this.saver = saveSequence(
             {
-                apply: (change, { confirm } = {}) => this.post({ action: 'change', change }, confirm),
-                send: (ids, label, { confirm } = {}) => this.post({ action: 'send', ids }, confirm),
+                apply: (change, { confirm }: Confirming = {}) => this.post({ action: 'change', change }, confirm),
+                send: (ids, label, { confirm }: Confirming = {}) => this.post({ action: 'send', ids }, confirm),
                 reload: (date, again, around) => this.read(date ?? windowOf(around ?? this.data)),
                 held: () => ({ data: this.data, seen: this.seen }),
                 since: (seen) => this.since(seen),
@@ -56,7 +90,7 @@ export class KvellSession {
         );
     }
 
-    async post(body, confirm) {
+    async post(body: Record<string, unknown>, confirm?: string): Promise<Answer> {
         const at = this.named ? { ...body, location: this.here ?? this.named } : body;
         return (await this.api.post('act', confirm ? { ...at, confirm } : at)) ?? {};
     }
@@ -65,7 +99,7 @@ export class KvellSession {
      * API-26: the location a tool call is for, by name; none named is Kvell's to allow (one location)
      * or refuse (several). Another than the last: nothing read there stands any more.
      */
-    at(location) {
+    at(location: unknown) {
         const named = String(location ?? '').trim() || null;
         if (named === this.named) return;
         this.named = named;
@@ -88,7 +122,7 @@ export class KvellSession {
     }
 
     /** Runs `work` once the reads and changes asked for before it are done. */
-    inTurn(work) {
+    inTurn<T>(work: () => Promise<T>): Promise<T> {
         const turn = this.turns.then(work);
         this.turns = turn.then(
             () => undefined,
@@ -101,7 +135,7 @@ export class KvellSession {
      * In its turn, unless the tool call holding the session asks: its own reads and changes are
      * already in turn. Anyone else, even while a tool call holds it, waits.
      */
-    whenFree(work) {
+    whenFree<T>(work: () => Promise<T>): Promise<T> {
         return this.turn.getStore() === this ? work() : this.inTurn(work);
     }
 
@@ -109,21 +143,22 @@ export class KvellSession {
      * API-25: one tool call with the session to itself, from its first read to its last change, so
      * another tool call's read never lands between them.
      */
-    exclusive(work) {
+    exclusive<T>(work: () => Promise<T>): Promise<T> {
         return this.inTurn(() => this.turn.run(this, work));
     }
 
     /** The center's records around `date` (today when not given), read fresh once the reads and changes before are done. */
-    load(date) {
+    load(date?: string): Promise<Held> {
         return this.whenFree(() => this.read(date));
     }
 
-    async read(date) {
+    async read(date?: string): Promise<Held> {
         const at = date ?? (this.data ? this.today() : todayIn(undefined, this.now()));
         const { from, to } = windowAround(at);
         const answer = await this.api.get('center', { from, to, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
-        this.data = { ...toCenterData(answer.records ?? {}), range: { from, to } };
+        // Casts: Kvell's own answer is the lists as Salesforce names them, and what toCenterData gives is read as Records, as kvellSalesforceApp reads it (it always has its center).
+        this.data = { ...(toCenterData((answer.records ?? {}) as Parameters<typeof toCenterData>[0]) as Records & { center: NonNullable<Records['center']> }), range: { from, to } };
         this.seen = answer.now ?? null;
         this.me = answer.me ?? null;
         this.here = answer.location ?? null;
@@ -134,7 +169,7 @@ export class KvellSession {
      * A change handed to the save sequence in its turn, worked out from the records held when it was
      * asked for (what its tool just read) and carrying when they were read (D93).
      */
-    queued(change, options) {
+    queued(change: Parameters<ReturnType<typeof saveSequence>['save']>[0], options: Confirming) {
         const data = this.data;
         const seen = this.seen;
         return this.whenFree(() => this.saver.save(change, { ...options, data, seen }));
@@ -147,16 +182,16 @@ export class KvellSession {
      * worked out from were read, even when another change goes first, so the door refuses it over a
      * change made since (D93), and is read again around those records' dates.
      */
-    async save(change, { confirm } = {}) {
-        const result = await this.queued(change, { confirm });
+    async save(change: Parameters<ReturnType<typeof saveSequence>['save']>[0], { confirm }: Confirming = {}) {
+        const result = (await this.queued(change, { confirm })) as Tried | null; // a cast: kvellSave's answers are several shapes, read here by name
         if (!result || result.asked) return result ?? {};
         const { ok, kind, message, said, code, drafted, draftProblem } = result;
         return { ok, kind, message, said, code, drafted, draftProblem };
     }
 
     /** Messages sent by the screens' own Apex, once the person's yes (Kvell's code) comes back. */
-    async send(ids, { confirm } = {}) {
-        const result = await this.queued({ type: 'sendMessages', ids }, { confirm });
+    async send(ids: string[], { confirm }: Confirming = {}) {
+        const result = (await this.queued({ type: 'sendMessages', ids }, { confirm })) as Tried; // a cast: a known change type always answers
         if (result.asked) return result;
         return result.answer;
     }
@@ -166,10 +201,10 @@ export class KvellSession {
      * from then to now on the center's clock; null when that can't be told for sure (more than a
      * day apart, a history too long to show whole, or a read that failed).
      */
-    async since(seen) {
+    async since(seen: string) {
         const from = Math.floor(Date.parse(seen) / 1000) * 1000;
         if (Number.isNaN(from)) return null;
-        const dayOf = (ms) => {
+        const dayOf = (ms: number) => {
             try {
                 return todayIn(this.data?.center?.timeZone, ms);
             } catch {
@@ -183,7 +218,7 @@ export class KvellSession {
         for (const day of first === last ? [first] : [first, last]) {
             const answer = await this.api.get('history', { day, ...this.atNamed });
             if (!answer?.ok || answer.more) return null;
-            const at = (e) => Date.parse(String(e.at ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+            const at = (e: { at?: unknown }) => Date.parse(String(e.at ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
             // An entry whose time can't be read is kept, so it counts as not this session's own.
             entries.push(...(answer.entries ?? []).filter((e) => !(at(e) < from)));
         }
@@ -191,7 +226,7 @@ export class KvellSession {
     }
 
     /** One day's history, newest first, as Setup's History reads it. */
-    async history(day) {
+    async history(day: string) {
         const answer = await this.api.get('history', { day, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
         return answer;

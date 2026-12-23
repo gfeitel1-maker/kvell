@@ -7,8 +7,23 @@
  */
 import { createInterface } from 'node:readline';
 import { setTimeout as later, clearTimeout } from 'node:timers';
-import { GOLDEN_RULES } from './rules.js';
-import { TOOLS, callTool, inputSchema } from './tools.js';
+import { GOLDEN_RULES } from './rules.ts';
+import { TOOLS, callTool, inputSchema } from './tools.ts';
+import type { Result } from './tools.ts';
+import type { KvellSession } from './session.ts';
+
+/** A JSON-RPC message in, as far as the server reads it: a request, a notification, or the person's answer to Kvell's question. */
+interface Incoming {
+    id?: string | number | null;
+    method?: string;
+    params?: { capabilities?: Client; protocolVersion?: string; name?: string; arguments?: Record<string, unknown> };
+    result?: { action?: string };
+}
+
+/** What the assistant's app says it can do. */
+interface Client {
+    elicitation?: unknown;
+}
 
 export const VERSION = '0.1.0';
 /** How long the person has to answer Kvell's question. */
@@ -18,21 +33,21 @@ export const ASK_MS = 120000;
  * Serves `input` (lines in) and `output` (a stream with write) for one session. `where()` names the
  * Salesforce for the person's question. Returns { done } (a promise that settles when input ends).
  */
-export function serve({ session, input, output, where = async () => 'Salesforce', askMs = ASK_MS }) {
-    let client = {};
+export function serve({ session, input, output, where = async () => 'Salesforce', askMs = ASK_MS }: { session: KvellSession; input: unknown; output: { write(text: string): unknown }; where?: () => Promise<string>; askMs?: number }) {
+    let client: Client = {};
     let asked = 0;
-    const waiting = new Map();
-    const send = (message) => output.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+    const waiting = new Map<string, (reply: Incoming) => void>();
+    const send = (message: Record<string, unknown>) => output.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 
     /** Asks the person through their app; resolves 'yes', 'no' or 'no answer'. */
-    function askPerson(message) {
+    function askPerson(message: string) {
         const id = `kvell-ask-${++asked}`;
-        return new Promise((resolve) => {
+        return new Promise<string>((resolve) => {
             const timer = later(() => {
                 waiting.delete(id);
                 resolve('no answer');
             }, askMs);
-            waiting.set(id, (reply) => {
+            waiting.set(id, (reply: Incoming) => {
                 clearTimeout(timer);
                 resolve(reply?.result?.action === 'accept' ? 'yes' : 'no');
             });
@@ -41,7 +56,7 @@ export function serve({ session, input, output, where = async () => 'Salesforce'
     }
 
     /** A tool's answer; when Kvell asks first, the person is asked here and only their yes goes on. */
-    async function runTool(name, args) {
+    async function runTool(name: unknown, args: Record<string, unknown>): Promise<Result> {
         const first = await callTool(session, name, args);
         if (!first.ask) return first;
         const would = (first.ask.would ?? []).map((l) => `- ${l}`).join('\n');
@@ -60,10 +75,10 @@ export function serve({ session, input, output, where = async () => 'Salesforce'
         return { ...done, text: `The person said yes on their own screen.\n${done.text}` };
     }
 
-    async function handle(message) {
+    async function handle(message: Incoming) {
         if (message.method === undefined && message.id !== undefined) {
-            waiting.get(message.id)?.(message);
-            waiting.delete(message.id);
+            waiting.get(message.id as string)?.(message); // a cast: the ids Kvell sent are text, and only those are waited for
+            waiting.delete(message.id as string);
             return;
         }
         const { id, method, params } = message;
@@ -83,22 +98,22 @@ export function serve({ session, input, output, where = async () => 'Salesforce'
                 send({ id, error: { code: -32601, message: `Kvell doesn't answer ${method}.` } });
             }
         } catch (e) {
-            send({ id, error: { code: -32603, message: `The connector met a problem it can't explain: ${e?.message ?? e}` } });
+            send({ id, error: { code: -32603, message: `The connector met a problem it can't explain: ${(e as { message?: string } | null)?.message ?? e}` } });
         }
     }
 
     const lines = createInterface({ input });
-    const running = new Set();
+    const running = new Set<Promise<void>>();
     lines.on('line', (line) => {
         if (!line.trim()) return;
-        let message;
+        let message: Incoming;
         try {
-            message = JSON.parse(line);
+            message = JSON.parse(line) as Incoming; // a cast: whatever the assistant sent; each part is read with ?. and checked where it counts
         } catch {
             send({ id: null, error: { code: -32700, message: 'Kvell couldn\'t read that message.' } });
             return;
         }
-        const job = handle(message).finally(() => running.delete(job));
+        const job: Promise<void> = handle(message).finally(() => running.delete(job));
         running.add(job);
     });
     const done = new Promise((resolve) => lines.on('close', () => Promise.all(running).then(resolve)));
