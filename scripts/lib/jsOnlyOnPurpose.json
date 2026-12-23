@@ -58,5 +58,10 @@
   "file": "scripts/types.test.js",
   "text": "[^/]+\\.js$/.test(f)",
   "why": "a screen's own `.js` files are the ones the one pattern in `include` must cover and each must carry the marker; the `.ts` ones are held by their own guards below"
+ },
+ {
+  "file": "skills/change/write-a-screen-in-typescript/prove-conversion.mjs",
+  "text": "changes[i + 1].endsWith('.js')",
+  "why": "finds a screen's old `.js` that was deleted, to be matched with the `.ts` that replaces it: the `.js` is what is being looked for"
  }
 ]

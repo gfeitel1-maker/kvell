@@ -150,7 +150,9 @@ test('the guards for a screen\'s .ts catch a planted `any` and each way of looki
 });
 
 test('a type error fails a pull request, and the Mac tries the same check', () => {
-    expect(JSON.parse(read('package.json')).scripts.types).toBe('tsc -p tsconfig.json && tsc -p tsconfig.node.json');
+    expect(JSON.parse(read('package.json')).scripts.types).toBe('node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.node.json');
+    // The repository's own tsc, by its path: the converter's TypeScript 6 package puts another `tsc` into node_modules/.bin (it failed CI).
+    expect(JSON.parse(read('package.json')).scripts.types).not.toMatch(/(^|&& )tsc /);
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  checks:\n'), ci.indexOf('\n  rust:\n'));
     expect(job).toMatch(/^ {4}name: Lint, tests and build$/m);
@@ -463,6 +465,6 @@ describe('Node\'s globals are only for the files that run on Node', () => {
         const node = JSON.parse(read('tsconfig.node.json'));
         expect(node.include).toEqual(expect.arrayContaining(['core/types/node/*.d.ts', 'windows/*.ts', 'salesforce/connect/*.ts']));
         expect(config.include.filter((p) => /node|windows|connect/.test(p))).toEqual([]);
-        expect(read('package.json')).toMatch(/"types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json"/);
+        expect(read('package.json')).toMatch(/"types": "node node_modules\/typescript\/bin\/tsc -p tsconfig.json && node node_modules\/typescript\/bin\/tsc -p tsconfig.node.json"/);
     });
 });

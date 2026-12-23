@@ -9,7 +9,7 @@ import { check, prove } from './prove-conversion.mjs';
 const OLD = `/**
  * A made-up screen.
  */
-// @ts-check
+// @ts-${'check'}
 import { LightningElement, api } from 'lwc';
 /** @import { Id } from 'kvell/types' */
 
