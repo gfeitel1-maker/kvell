@@ -1,0 +1,95 @@
+/**
+ * A form's errors, the same way on every editing screen: each error shown in place under its field
+ * and tied to it for a screen reader (aria-invalid, aria-describedby with its hint), a field's error
+ * gone as soon as that field changes (with the fields judged together, such as a nap's start and
+ * end), and one line above the form counting what is left to fix.
+ *
+ * Errors are a plain object { field: words }, never changed in place.
+ *
+ *   clearField(errors, field, groups?) -> errors without that field's (and its group's) errors;
+ *                                         the same object when there was nothing to clear
+ *   fieldAria(errors, key, hint?)      -> { error, errorId, invalid, hintId, describedBy } for the
+ *                                         template ('true'/'false' for aria-invalid; describedBy
+ *                                         null when there is nothing to describe it)
+ *   hasErrors(errors)                  -> some field has an error
+ *   summaryWords(errors)               -> '' | "One thing to fix before saving." | "2 things to fix before saving."
+ *   firstInError(order, errors)        -> the first key of `order` (the form's own order) in error, or null
+ *   isEmail(text)                      -> shaped as Salesforce's Email field takes an address
+ *   emailError(text, limit)            -> '' | the one wording for an address too long for its field
+ *                                         (`limit`: that field's Salesforce length) or not shaped as one
+ *   lengthOf(text)                     -> how many characters, counted as Salesforce counts them: an
+ *                                         emoji is two, as JavaScript's .length counts it
+ *   clip(text, max)                    -> the first `max` of those characters, never half an emoji
+ *
+ * Plain JavaScript with no Salesforce import.
+ *
+ * Types: written in TypeScript (`npm run types`).
+ */
+
+/** each field's error, in words */
+export type FieldErrors = Readonly<Record<string, string>>;
+
+export const NO_ERRORS: FieldErrors = Object.freeze({});
+
+export function clearField(errors: FieldErrors | null | undefined, field: string, groups: string[][] = []): FieldErrors {
+    const gone = groups.find((g) => g.includes(field)) ?? [field];
+    if (!gone.some((key) => key in (errors ?? {}))) return errors ?? NO_ERRORS;
+    // No errors give nothing to clear and returned above, so errors is there.
+    return Object.fromEntries(Object.entries(errors as FieldErrors).filter(([key]) => !gone.includes(key)));
+}
+
+export function fieldAria(errors: FieldErrors | null | undefined, key: string, hint: string = '') {
+    const error = errors?.[key] ?? '';
+    const errorId = `error-${key}`;
+    const hintId = hint ? `hint-${key}` : null;
+    return {
+        error,
+        errorId,
+        invalid: error ? 'true' : 'false',
+        hintId,
+        describedBy: [error ? errorId : '', hintId ?? ''].filter(Boolean).join(' ') || null
+    };
+}
+
+export function hasErrors(errors: FieldErrors | null | undefined): boolean {
+    return Object.keys(errors ?? {}).length > 0;
+}
+
+export function summaryWords(errors: FieldErrors | null | undefined): string {
+    const n = Object.keys(errors ?? {}).length;
+    if (!n) return '';
+    return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+}
+
+export function firstInError(order: string[] | null | undefined, errors: FieldErrors | null | undefined): string | null {
+    return (order ?? []).find((key) => errors?.[key]) ?? null;
+}
+
+// What Salesforce's Email field keeps, as tried on its org (rust-plan follow-up 11), so Kvell is never
+// stricter: letters, digits, dots and the usual symbols before the @, not starting with a dot; then two
+// or more labels of letters, digits and inner hyphens, split by single dots (a last one of digits, or of
+// one letter, too). One rule for every address Kvell keeps (a teacher's, Kvell's own).
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-][A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]*";
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
+const EMAIL = new RegExp(`^${LOCAL}@${LABEL}(?:\\.${LABEL})+$`);
+
+export function isEmail(text: unknown): boolean {
+    return EMAIL.test(String(text ?? ''));
+}
+
+export function emailError(text: unknown, limit: number): string {
+    const email = String(text ?? '');
+    if (lengthOf(email) > limit) return `Use ${limit} characters or fewer.`;
+    if (email && !isEmail(email)) return 'Enter an email address like name@example.org.';
+    return '';
+}
+
+export function lengthOf(text: unknown): number {
+    return String(text ?? '').length;
+}
+
+export function clip(text: unknown, max: number): string {
+    const s = String(text ?? '');
+    return s.length <= max ? s : s.slice(0, /[\uD800-\uDBFF]/.test(s[max - 1]) ? max - 1 : max);
+}
+
