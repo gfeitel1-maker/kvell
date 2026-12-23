@@ -59,8 +59,9 @@ export function runSf(args: string[], input = '', timeoutMs = TIMEOUT_MS, comman
             child.kill();
             reject(new NoAnswer('timeout'));
         }, timeoutMs);
-        child.stdout.on('data', (d) => (stdout += d));
-        child.stderr.on('data', (d) => (stderr += d));
+        // All three streams are pipes (stdio above), so none is null.
+        child.stdout!.on('data', (d) => (stdout += d));
+        child.stderr!.on('data', (d) => (stderr += d));
         child.on('error', (e) => {
             clearTimeout(timer);
             reject(e);
@@ -69,7 +70,7 @@ export function runSf(args: string[], input = '', timeoutMs = TIMEOUT_MS, comman
             clearTimeout(timer);
             resolve({ code, stdout, stderr });
         });
-        child.stdin.end(input);
+        child.stdin!.end(input);
     });
 }
 

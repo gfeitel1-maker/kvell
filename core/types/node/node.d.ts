@@ -76,9 +76,10 @@ declare module 'node:url' {
 
 declare module 'node:child_process' {
     export interface ChildProcess {
-        stdin: { end(input?: string): void };
-        stdout: { on(event: 'data', listener: (chunk: Buffer) => void): void };
-        stderr: { on(event: 'data', listener: (chunk: Buffer) => void): void };
+        // null unless the stream was asked for with stdio 'pipe' (as Kvell does), so a caller says it knows.
+        stdin: { end(input?: string): void } | null;
+        stdout: { on(event: 'data', listener: (chunk: Buffer) => void): void } | null;
+        stderr: { on(event: 'data', listener: (chunk: Buffer) => void): void } | null;
         on(event: 'error', listener: (error: Error & { code?: string }) => void): this;
         on(event: 'close', listener: (code: number | null) => void): this;
         kill(): boolean;

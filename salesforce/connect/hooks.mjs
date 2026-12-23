@@ -17,7 +17,9 @@ import types from '../../core/build/eraseTypes.cjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LWC = path.join(here, '..', '..', 'core', 'screens', 'lwc');
 const PART = path.join(here, '..', 'force-app', 'main', 'default', 'lwc', 'kvellPart');
-const MODULES = [pathToFileURL(LWC).href, pathToFileURL(here).href, pathToFileURL(PART).href];
+// With a closing slash, so a folder whose name only begins like one of these (lwcOther) is not taken for it.
+const inside = (folder) => `${pathToFileURL(folder).href}/`;
+const MODULES = [inside(LWC), inside(here), inside(PART)];
 const RULES = 'kvell:rules';
 const COMPILED = pathToFileURL(path.join(here, '..', '..', 'core', 'engine', 'wasm', 'compiled.js')).href;
 
@@ -30,7 +32,7 @@ export function resolve(specifier, context, next) {
 
 export function load(url, context, next) {
     if (url === RULES) return { format: 'module', source: `import compiled from ${JSON.stringify(COMPILED)};\nexport default compiled.default;`, shortCircuit: true };
-    if (url.endsWith('.ts') && url.startsWith(pathToFileURL(here).href)) return { format: 'module', source: types.erase(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
+    if (url.endsWith('.ts') && url.startsWith(inside(here))) return { format: 'module', source: types.erase(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
     if (url.endsWith('.js') && MODULES.some((m) => url.startsWith(m))) return next(url, { ...context, format: 'module' });
     return next(url, context);
 }
