@@ -63,5 +63,10 @@
   "file": "skills/change/write-a-screen-in-typescript/prove-conversion.mjs",
   "text": "changes[i + 1].endsWith('.js')",
   "why": "finds a screen's old `.js` that was deleted, to be matched with the `.ts` that replaces it: the `.js` is what is being looked for"
+ },
+ {
+  "file": "scripts/lib/sourceFiles.js",
+  "text": "keep: (name) => /\\.[cm]?js$/.test(name)",
+  "why": "finds the JavaScript that must not be in a screen folder: it is the fault being looked for"
  }
 ]

@@ -84,6 +84,34 @@ test('a Node that cannot run Kvell from its source is told so in a sentence, and
     expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).engines.node).toBe('>=22.15.0');
 });
 
+// D294: every screen is TypeScript. A `.js` source file in any lwc folder (outside its __tests__) is a screen left unconverted, or a stale one beside the
+// `.ts` that replaced it (two sources for one screen, which deploy-copy.mjs refuses too).
+test('no screen file or helper in any lwc folder is JavaScript', () => {
+    expect(require('./lib/sourceFiles').screenJavaScript(root)).toEqual([]);
+});
+
+test('the guard sees a lone .js, a stale .js beside a helper\'s .ts, and an .mjs, and leaves a test and a .ts alone (planted)', () => {
+    const { screenJavaScript } = require('./lib/sourceFiles');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-lwc-'));
+    try {
+        const put = (rel, text = 'export const a = 1;\n') => {
+            fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+            fs.writeFileSync(path.join(dir, rel), text);
+        };
+        put('app/lwc/lone/lone.js');
+        put('app/lwc/y/y.ts');
+        put('app/lwc/y/helper.ts');
+        put('app/lwc/y/helper.js');
+        put('app/lwc/y/tool.mjs');
+        put('app/lwc/y/__tests__/y.test.js');
+        put('app/lwc/z/z.ts');
+        put('app/other/not-a-screen.js');
+        expect(screenJavaScript(dir)).toEqual(['app/lwc/lone/lone.js', 'app/lwc/y/helper.js', 'app/lwc/y/tool.mjs']);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 // T30: a screen can be a .ts, so a test or tool that lists source files by ending must name .ts as well as .js,
 // or the screen is quietly left out of what is held to every screen. The way to list them is scripts/lib/sourceFiles.js;
 // a hand-written pattern that names `.js` alone is refused below unless it is on the short list with its reason.

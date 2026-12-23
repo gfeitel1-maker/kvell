@@ -42,6 +42,14 @@ function lwcFolders(root) {
 /** Every source file of every screen (each folder of an `lwc` folder, down through its subfolders), `.js` and `.ts`, as absolute paths. */
 const screenSources = (root) => lwcFolders(root).flatMap((dir) => sourcesUnder(dir));
 
+/**
+ * The JavaScript source files in any `lwc` folder, outside its `__tests__` (as paths from `root` with `/`): a screen, or a helper beside one, is
+ * TypeScript (D294), so each is a mistake: a screen left unconverted, or a stale `.js` kept beside the `.ts` that replaced it.
+ */
+const screenJavaScript = (root) => lwcFolders(root)
+    .flatMap((dir) => walk(dir, { keep: (name) => /\.[cm]?js$/.test(name), skip: [...SKIPPED, '__tests__'] }))
+    .map((f) => path.relative(root, f).split(path.sep).join('/'));
+
 /** The `.ts` files under any `lwc` folder, as paths from `root` with `/`. */
 const screenTypeScript = (root) => screenSources(root).filter((f) => f.endsWith('.ts')).map((f) => path.relative(root, f).split(path.sep).join('/'));
 
@@ -67,4 +75,4 @@ const readSource = (file) => {
 /** A path without its `.js` or `.ts` ending: the name a file keeps when it changes from one to the other. */
 const withoutExtension = (file) => file.replace(/\.(?:js|ts)$/, '');
 
-module.exports = { asSource, readSource, withoutExtension, SKIPPED, isSource, walk, sourcesUnder, lwcFolders, screenSources, screenTypeScript, includePattern, notIncluded };
+module.exports = { screenJavaScript, asSource, readSource, withoutExtension, SKIPPED, isSource, walk, sourcesUnder, lwcFolders, screenSources, screenTypeScript, includePattern, notIncluded };
