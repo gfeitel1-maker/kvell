@@ -625,7 +625,7 @@ export default class KvellRoomPopup extends LightningElement {
     get cards(): Card[] {
         const query = plain(this.search);
         if (!query) return [];
-        const spareSaid = new Set();
+        const spareSaid: Set<string> = new Set(); // by hand: the places already said, by id
         return this.options
             .filter((o) => plain(o.name ?? '').includes(query))
             .map((o) => {
