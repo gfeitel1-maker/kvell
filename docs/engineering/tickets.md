@@ -1039,7 +1039,7 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 - **Files:** `core/screens/lwc/kvellStyles/kvellStyles.css`, `skills/design/styling-conventions/SKILL.md` (the two new
   tokens), `scripts/styles.test.js`, `docs/protocol/screens.md` (SHOW-167 now says the lower shadow may go a few px early
   in a long column and may stay at the end of a very short overflow), `skills/test/screen-check/screens.mjs` (the Teachers
-  card's side column is measured at its top, middle, bottom and after a shrink; run against main's stylesheet it fails with
+  card's side column is measured at its top, middle, bottom and after a shrink, and it throws at 1180px and up if it finds no column or the column won't scroll (below that the panel is a drawer, so it measures only if the column scrolls); run against main's stylesheet it fails with
   "above 1.00, below 0.00 (wanted 0,0)", against this one it passes, and all 11 pictures of that screen are unchanged).
 - **Not checked:** Safari, Firefox, older Chrome (none was cached); Chrome's own zoom (scale and zoom were emulated with
   the device's pixel ratio and window size); Windows scrollbars. The full Jest suite, `build:all` and the Rust checks are left

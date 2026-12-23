@@ -24,9 +24,14 @@ const eraseWarning = `nav('Teachers'); await settle(); const left = sr('c-kvell-
 // SHOW-167 (T29): the side column's shadows, measured in this browser. A tall spacer is put in the column so it scrolls;
 // at its top only the lower shadow shows, in the middle both, at its very bottom only the upper, and once the spacer
 // is gone (the column's content shrinks and it stops scrolling) none. A text test of the stylesheet let T25's fix
-// through: Chrome 159 rounded its margin away and the shadow stayed. Where the column does not scroll on its own (a
-// phone) there is nothing to measure. The spacer is removed and the column scrolled back, so the picture is unchanged.
-const sideShadows = `{ const col = deep(document, '.kv-side')[0];
+// through: Chrome 159 rounded its margin away and the shadow stayed. At 1180px and up the panel sits beside the list as a
+// column that scrolls on its own, so there the column MUST be found and MUST scroll with the spacer in it, or this throws
+// (a measurement that finds nothing must not pass). Below 1180px the panel is a drawer over the screen (a phone's card
+// scrolls with the page, a narrow window's drawer has its own frame), not the column SHOW-167 describes, so there it
+// measures the column only if it scrolls and otherwise leaves it. The spacer is removed and the column scrolled back,
+// so the picture is unchanged.
+const sideShadows = `{ const col = deep(document, '.kv-side')[0]; const must = innerWidth >= 1180;
+    if (must && !col) throw new Error('SHOW-167: no side column (.kv-side) to measure at ' + innerWidth + 'px');
     if (col) {
         const shown = () => { const s = getComputedStyle(col).boxShadow; let above = 0, below = 0;
             for (const m of s.matchAll(/rgba?\\(([^)]*)\\)\\s+[-\\d.]+px\\s+([-\\d.]+)px/g)) { const c = m[1].split(',').map(Number); const a = (c.length === 4 ? c[3] : 1) / 0.45; if (Number(m[2]) < 0) above += a; else below += a; }
@@ -39,7 +44,7 @@ const sideShadows = `{ const col = deep(document, '.kv-side')[0];
             col.scrollTop = 1e6; await wait(250); say('at its very bottom', shown(), [1, 0]);
             spacer.remove(); await wait(300);
             say('after its content shrank and it stopped scrolling', shown(), [0, 0]);
-        } else spacer.remove();
+        } else { spacer.remove(); if (must) throw new Error('SHOW-167: the side column does not scroll at ' + innerWidth + 'px even with a tall spacer in it (' + col.scrollHeight + ' of ' + col.clientHeight + 'px)'); }
         col.scrollTop = 0; await wait(200);
     } }`;
 // Kvell opens on This week (SHOW-638); it is chosen again first, which changes nothing.
