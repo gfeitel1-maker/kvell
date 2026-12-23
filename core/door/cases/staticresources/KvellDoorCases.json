@@ -1590,15 +1590,6 @@
             "counts": {"covers": 2, "programDays": 2}
         },
         {
-            "name": "HIST-35 a program day whose repeat ends on its own date, removed, is refused whole without the advice to end its repeat: nothing saved",
-            "overseers": ["u1"],
-            "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": "2020-01-04"}}, "covers": {"cv1": {"Date__c": "2020-01-04"}, "cv2": {"Teacher__c": "t2", "Date__c": "2020-01-11"}}},
-            "earlier": [{"by": "u1", "change": {"erase": "t1", "name": "Ana Example", "location": "c1"}}],
-            "change": {"label": "Took Saturday Family Gym off", "steps": [{"op": "delete", "o": "Kvell_Program_Day__c", "id": "pd1", "name": "Saturday Family Gym"}]},
-            "answer": {"ok": false, "kind": "refused", "message": "Saturday Family Gym has past covers by a person whose details were erased, so those days can't be taken off. Nothing was saved."},
-            "counts": {"covers": 2, "programDays": 2}
-        },
-        {
             "name": "HIST-35 a program day that does not repeat, removed with the erased person's past cover named in the same change, is refused without the advice to end its repeat: nothing saved",
             "overseers": ["u1"],
             "set": {"teachers": {"t1": {"Active__c": false}}, "programDays": {"pd1": {"Date__c": "2020-01-04", "Repeat_Until__c": null}}, "covers": {"cv1": {"Date__c": "2020-01-04"}, "cv2": {"Teacher__c": "t2", "Date__c": "2020-01-11"}}},

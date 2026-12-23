@@ -1048,15 +1048,15 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
   then shows both shadows at its bottom. Checked in the browser on
   the shared stylesheet: before, the animation stayed finished after the shrink; after, it is cleared.
 - **Checked:** `scripts/memoryDoor.test.js`, `scripts/doorSaved.test.js`, `salesforce/doorCases.test.js`,
-  `scripts/protocol.test.js` (1,490 tests) and `scripts/styles.test.js` (87); four new shared cases (190 in all, one
-  more `caseNN` method each; the fourth reaches the erased person only as the one a cover stands in for, since the rest of
+  `scripts/protocol.test.js` (1,490 tests) and `scripts/styles.test.js` (87); three new shared cases (189 in all, one
+  more `caseNN` method each; the third reaches the erased person only as the one a cover stands in for, since the rest of
   a stand-in's day names the same two people as the cover taken off, so that path can't be reached by itself) answered alike by `memoryDoor` and the Rust keeper (`cargo test` of `kvell-door`, pending
   list still 0); `cargo fmt --check`, `clippy -D warnings`; the twin run with `--wasm`, seeds 1,2,3, 150 runs (450 runs,
   21,526 calls, no difference) and a short `eraseFuzz` run (160 runs, no fault); lint and the type check.
-- **Not checked:** the Apex has not been run, compiled or dry-run (it needs the Salesforce dry run on this Mac and the
-  tests in the org): the locking change, `KvellDoor`'s new wording and
-  `KvellEraseTest.aProgramDayTakenOffMeetingATeacherHeldElsewhereIsAskedToTryAgain` are unrun, and the query counts are
-  arithmetic. A race with a real concurrent erasure is untested (Apex runs one transaction at a time; `teachersBusyInTest`
+  The first Salesforce dry run (5bd4a9ff, job 0Afaj00000w7RRtCAM) deployed 394 of 394 components and passed 493 of 494
+  tests; the one failure was the set-up of a fourth case, a program day whose repeat ends on its own first date, which
+  Salesforce refuses to save (`Repeat_After_Date`), so that case was taken out.
+- **Not checked:** the query counts are arithmetic. A race with a real concurrent erasure is untested (Apex runs one transaction at a time; `teachersBusyInTest`
   stands in for it); the "teacher not locked, so busy" branch of `coverOfErased` can't be reached by an Apex test (it needs a
   cover to appear between the two reads) and has no hook. The shadow was reproduced and the fix tried in Chrome only at 2x (not 1x, Safari or Firefox), against a
   throwaway page and the shared stylesheet, not the real screens; the guard test reads the stylesheet's text, it
