@@ -71,8 +71,8 @@ The answer is only as good as the records it was given. Every door that asks thi
 
 - **Ask again as it saves,** on records read under the same lock as the save, and refuse when the answer has changed.
   Otherwise two super admins could remove each other at one moment and leave none.
-- **Ask when a request is made** as well as when it is decided, and check that the person asked for exists. The records here don't
-  say where a person works, so the door also checks that they are in the part or under it (ACCESS-58).
+- **Ask when a request is made** as well as when it is decided, and check that the person asked for exists.
+  They may work anywhere at the center: letting in someone from another department is what a let-in is for.
 - **Remove every sign-in** of the person removed or stepping down, in the same save.
 - **Hand over one spelling of an id** (on Salesforce the 18-character one), as text; dates as text too; and never an id
   holding half a character or the replacement character (U+FFFD).
