@@ -11,6 +11,7 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 
 1. One visual system on every screen, never one center's brand.
 2. Use only the tokens and shared classes there are; a colour is never typed into a screen.
+   They are locked: they change only by the owner's decision, and a screen arranges them without styling of its own (D302).
 3. Look at it, at a computer's width and a phone's. A passing test has not looked.
 
 ## Skills
