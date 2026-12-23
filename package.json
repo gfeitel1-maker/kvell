@@ -5,7 +5,7 @@
   "description": "Kvell: teacher coverage for early childhood admin teams",
   "scripts": {
     "lint": "eslint .",
-    "types": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "types": "node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.node.json",
     "bench": "sfdx-lwc-jest -- --maxWorkers=1 --testMatch '**/scripts/engineering/bench.js'",
     "test": "sfdx-lwc-jest -- --maxWorkers=2",
     "test:coverage": "sfdx-lwc-jest --coverage -- --maxWorkers=2",
