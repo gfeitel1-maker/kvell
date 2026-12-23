@@ -17,7 +17,9 @@ import types from '../../core/build/eraseTypes.cjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const LWC = path.join(here, '..', '..', 'core', 'screens', 'lwc');
 const PART = path.join(here, '..', 'force-app', 'main', 'default', 'lwc', 'kvellPart');
-const MODULES = [pathToFileURL(LWC).href, pathToFileURL(here).href, pathToFileURL(PART).href];
+// With a closing slash, so a folder whose name only begins like one of these (lwcOther) is not taken for it.
+const inside = (folder) => `${pathToFileURL(folder).href}/`;
+const MODULES = [inside(LWC), inside(here), inside(PART)];
 const RULES = 'kvell:rules';
 const COMPILED = pathToFileURL(path.join(here, '..', '..', 'core', 'engine', 'wasm', 'compiled.js')).href;
 

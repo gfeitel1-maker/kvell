@@ -14,7 +14,7 @@ The screens stay JavaScript with types as comments ([type-a-screen](../type-a-sc
 `core/door/memoryDoor.js` stays JavaScript until the keeper in Rust replaces it (`core/door/memoryDoor.d.ts` says what
 it takes and answers, for the files that import it). The connector's entry points and `hooks.mjs`
 (`salesforce/connect`) stay JavaScript too: on Node 22.15 to 22.17 they run before the hooks that read TypeScript exist.
-What Kvell uses of Node is declared in `core/types/node.d.ts`, not taken from Node's type package. Tests, build
+What Kvell uses of Node is declared in `core/types/node/node.d.ts`, not taken from Node's type package. Tests, build
 configurations (`rollup.config.mjs`) and the comparison tools stay JavaScript; `scripts/types.test.js` lists
 every other `.js` it allows, and fails on a new one.
 
