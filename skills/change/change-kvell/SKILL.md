@@ -25,9 +25,11 @@ back it up or move it, `skills/move/move-kvell`.
 3. Ask which Salesforce org is theirs and its CLI alias (`sf org list`). **Name it in every `sf`
    command** (`--target-org <alias>`), wherever another skill here says `kvell`. A center running
    Kvell on one computer (Kvell.exe) or on Cloudflare has no org: skip this step and step 4.
-4. Somebody may have changed Kvell in Salesforce itself. On a branch of its own, with nothing
-   uncommitted, run `sf project retrieve start --target-org <alias> --source-dir salesforce/force-app --source-dir core/screens`, then
-   `git status --short` (new files) and `git diff` (changed ones). It brings back only what belongs to
+4. Somebody may have changed Kvell in Salesforce itself. Make the copy Salesforce is sent twice, outside the repository:
+   `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <folder A>` and again `... make <folder B>` (a TypeScript screen is its `.js`
+   there; the repository's own project file stops a retrieve from it). In folder B run
+   `sf project retrieve start --target-org <alias> --source-dir salesforce/force-app --source-dir core/screens`, then
+   `git diff --no-index <folder A> <folder B>` (new files and changed ones). It brings back only what belongs to
    something in the copy, not something wholly new made in Salesforce, such as a flow: ask whether
    they made any. Show the person, in plain words, anything there that your copy doesn't have, and ask
    whether to keep it. Deploying without asking would undo it. Commit what they keep; take back the rest.

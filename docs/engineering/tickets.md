@@ -1017,13 +1017,13 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
 ### T30. One screen in real TypeScript, as a trial (D294, step 2)
 
 - **Issue:** Greg decided (D294) on one set of code in TypeScript, the connecting code first (T27, T28), then ONE
-  screen as a trial, then he decides about the rest. This is the trial: what it takes, what it gives, what it costs.
+  screen as a trial, then he decides about the rest (he decided: convert them all, below). This is the trial: what it takes, what it gives, what it costs.
 - **The screen: `kvellMonth`** (Coverage's month to choose a day from, D194). Why this one: it is a real visual component
   (a template, three `@api` fields, one `@api` method that reaches `this.template`, two events, `pick` and `close`), it
   is used on every part (Coverage's date in `kvellApp`, which every part shows), it has a test file, and it is 42 lines
   with no imports of its own beyond `lwc`: the smallest screen with all of that. Smaller ones either have no event
   (`kvellLogo`, 14 lines) or no test (`kvellOverview`, 30 lines).
-- **Decision (a recommendation, for Greg to take or leave):** its `.ts` is the only source (`git mv`, no `.js` beside
+- **Decision:** its `.ts` is the only source (`git mv`, no `.js` beside
   it); every part gets it through the one build step that erases types (T27). Salesforce is the exception and gets a
   copy: `salesforce/skills/deploy-to-org/deploy-copy.mjs deploy ...` makes a fresh copy of the folders
   `sfdx-project.json` lists in a new folder outside the repository, writes each screen's `.ts` as its erased `.js`,
@@ -1076,32 +1076,38 @@ T13 found two more differences, so `door-contract.md` lists five open ones; T15 
     a `.ts` until it is told; the guard catches the tests, not a future script.
   - Nothing is installed or added: no dependency, no new Node floor beyond T27's (22.13 to build; `.ts` run by Node
     itself needs 22.18).
-- **Verdict, frankly:** the trial works and is safe to keep, but I would not convert the other 97 screens. They
-  are already type-checked as strictly as TypeScript files would be, so the gain is how the code reads; the price is
-  an extra step on every Salesforce deploy for ever, about 8,000 hand edits, the unknown of the 51 extensionless
-  imports, and a standing risk that a tool skips `.ts` screens. The connecting code (T27, T28) has none of those
-  costs, because Salesforce never receives it. **Recommendation:** stop at the connecting code; leave `kvellMonth` as
-  the proof it can be done (it costs nothing to keep), or move it back to JavaScript with its JSDoc (one `git mv`
-  and the revert of the shared pieces above, about half an hour) if Greg would rather have one way of writing screens.
-  If Greg wants real TypeScript screens anyway: do the smallest screens first, then the helper modules
-  (the 51 imports), then the large ones.
+- **Greg's decision (D294, 2026-12-23), in place of my verdict:** after reading the result and my recommendation to stop
+  at the connecting code, Greg decided: "Convert them all". The question is closed; how to do it safely is T31. The
+  counts and costs above stand: the checker already checked the 97 as strictly, so what `.ts` gives is how the code reads,
+  and what it costs is the copy step on every Salesforce deploy, the extensionless imports, and tools that list a
+  screen's files by `.js`.
 - **Checked:** off Salesforce: `npm run -s types`; `npm run lint`; Jest on the screen (4 tests, 3 new for the
   `@api` fields' defaults, the `this.template` method and the events) and on the scripts that scan screens; 9 Node tests of
   the copy; `same-code.mjs --copy afa32d13` (847 files the same bytes, 1 the same code written from a `.ts`, "The copy
   is the same as the deploy folders on the base."); `same-code.mjs --built` on the preview, Windows, Cloudflare and trial
   builds against builds of the branch's parent (all "Same code."); the real preview.
-- **Not checked:** the Salesforce dry run (not run here; `sf` is for the coordinating session). The screen check
-  (pixel comparison, GitHub's Linux machine): the bundle is the same code, so no change is expected. The full Jest suite
-  (GitHub runs it). The 51 extensionless imports.
-- **For the Salesforce dry run** (from the folder holding this branch's head, a clean checkout; run no other `sf` deploy
-  at the same time): `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`.
-  It should print `Sending a fresh copy of the deploy folders (1 screen(s) from TypeScript: core/screens/lwc/kvellMonth/kvellMonth.js) from <a folder under the system temp folder>`
+- **The Salesforce dry run (run by the coordinating session at `cbf5485a`, through `deploy-copy.mjs`): passed, 394 of 394
+  components and 493 of 493 tests.** Without the copy, Salesforce refused `kvellMonth`, but only for `this.template` and
+  `this.dispatchEvent`, not for being a `.ts`: so a `.ts` screen using neither might get through, and the first version of
+  this ticket, the script's header and the skills were wrong to rely on that refusal to stop a deploy from the repository.
+- **A deploy from the repository is stopped by us, not by Salesforce:** the repository's `sfdx-project.json` ends with a
+  package folder that is never there (`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), and
+  `deploy-copy.mjs` writes the real file, without that entry, into its copy. (The first idea was to leave no project file in the
+  repository; `sfdx-lwc-jest` reads `sfdx-project.json` from the working folder by that name to find the screens, so Jest
+  would break.) Everything else that reads the file filters that folder out or needs only the real ones: the copy,
+  `lookup-variant.mjs`, `same-code.mjs`, their tests and `scripts/skills.test.js`. The Apex-only dry run, the private-locations
+  deploy and the retrieve of a center's changes read the repository's folders, so they go through the copy command too
+  (their skills say so). **Not provable without `sf`:** that the CLI refuses a project with a missing package folder (it does,
+  to my knowledge, naming the folder; `deploy-copy.test.mjs` holds only that the entry is there and the folder is not). To try:
+  from the repository's folder, `sf project deploy start --target-org kvell --dry-run` (and once with `--source-dir core/screens/lwc/kvellMonth`)
+  must end in an error naming that folder, with no job id; if either starts a job, stop and tell me.
+- **Not checked:** the screen check (pixel comparison, GitHub's Linux machine): the bundle is the same code, so no change
+  is expected. The full Jest suite (GitHub runs it). The 51 extensionless imports (T31).
+- **For the Salesforce dry run of the latest head** (a clean checkout; no other `sf` deploy at the same time):
+  `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
+  from the repository's folder. It prints `Sending a fresh copy of the deploy folders (1 screen(s) from TypeScript: core/screens/lwc/kvellMonth/kvellMonth.js) from <a folder under the system temp folder>`
   and then the CLI's job id; the folder is gone when it ends. Read it with `sf project deploy report --job-id <id> --target-org kvell`
-  at most every 5 minutes: it should end `Succeeded` with the same component and test counts as the same dry run of the
-  branch's parent (the one screen's bundle is unchanged in what it holds). Optionally, to prove the repository's own folder cannot be
-  sent by mistake: `sf project deploy start --target-org kvell --dry-run --source-dir core/screens/lwc/kvellMonth` from the repository
-  should be refused by Salesforce (a `.ts` bundle with no `.js`), not succeed; if it succeeds, say so, because then the
-  loud failure rests on the copy command alone.
+  at most every 5 minutes; it should end `Succeeded` with 394 components and 493 tests, as at `cbf5485a`.
 - **Files:** `core/screens/lwc/kvellMonth/kvellMonth.ts` (and its test), `core/build/screens.mjs`, `salesforce/connect/hooks.mjs`,
   `salesforce/skills/deploy-to-org/deploy-copy.mjs` and its test, `salesforce/skills/add-locations/lookup-variant.mjs`,
   `skills/change/type-a-screen/same-code.mjs`, `skills/change/write-a-screen-in-typescript/`, `eslint.config.js`, `tsconfig.json`,

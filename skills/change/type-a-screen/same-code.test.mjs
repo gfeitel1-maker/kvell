@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +49,7 @@ test('brackets around the left side of = are code: they change the name a functi
 });
 
 test('every JavaScript file Salesforce deploys parses, so none falls outside the check', () => {
-    const folders = JSON.parse(readFileSync(join(root, 'sfdx-project.json'), 'utf8')).packageDirectories.map((d) => d.path);
+    const folders = JSON.parse(readFileSync(join(root, 'sfdx-project.json'), 'utf8')).packageDirectories.map((d) => d.path).filter((p) => existsSync(join(root, p))); // all but the folder that is never there (deploy-copy.mjs)
     const walk = (dir) =>
         readdirSync(dir).flatMap((n) => {
             const p = join(dir, n);

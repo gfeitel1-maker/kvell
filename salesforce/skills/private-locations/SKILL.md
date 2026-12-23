@@ -26,7 +26,7 @@ the Kvell already there would open on its first setup.
 2. **The sharing alone.** In one command, first with `--dry-run`, then without:
 
    ```sh
-   sf project deploy start --target-org kvell --wait 20 \
+   node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --wait 20 \
      --source-dir salesforce/force-app/main/default/objects/Kvell_Center__c \
      --source-dir salesforce/force-app/main/default/customPermissions \
      --source-dir salesforce/force-app/main/default/permissionsets/Kvell_Overseer.permissionset-meta.xml

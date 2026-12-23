@@ -1,5 +1,5 @@
 {
-  "packageDirectories": [{ "path": "salesforce/force-app", "default": true }, { "path": "core/screens" }, { "path": "core/door/cases" }],
+  "packageDirectories": [{ "path": "salesforce/force-app", "default": true }, { "path": "core/screens" }, { "path": "core/door/cases" }, { "path": "run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs" }],
   "name": "kvell",
   "namespace": "",
   "sourceApiVersion": "62.0"

@@ -109,7 +109,7 @@ test('every part but Salesforce is built by build:all, and the checks run it', (
     for (const b of built) expect(scripts[b]).toBeDefined();
     expect(read('.github', 'workflows', 'ci.yml')).toMatch(/^\s*- run: npm run -s build:all$/m);
     // Salesforce is checked by its files' tests here, and in its org by deploy-to-org's dry run.
-    expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens', 'core/door/cases']);
+    expect(JSON.parse(read('sfdx-project.json')).packageDirectories.map((d) => d.path)).toEqual(['salesforce/force-app', 'core/screens', 'core/door/cases', 'run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs']);
 });
 
 // The checks that decide a merge run on GitHub (D168). This reads the pull request's own copy of the

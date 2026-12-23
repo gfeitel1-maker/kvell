@@ -9,7 +9,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { copyFolder, makeCopy } from './deploy-copy.mjs';
+import { NOT_HERE, copyFolder, deployFolders, makeCopy } from './deploy-copy.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
@@ -33,7 +33,7 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
     scratch((dir) => {
         const out = join(dir, 'copy');
         const made = makeCopy(repo, out);
-        const folders = JSON.parse(readFileSync(join(repo, 'sfdx-project.json'), 'utf8')).packageDirectories.map((d) => d.path);
+        const folders = deployFolders(JSON.parse(readFileSync(join(repo, 'sfdx-project.json'), 'utf8'))).map((d) => d.path);
         const all = (root) => readdirSync(root, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(root.length + 1));
         for (const folder of folders) {
             const want = all(join(repo, folder)).map((f) => f.replace(/\.ts$/, '.js')).sort();
@@ -47,7 +47,13 @@ test('the repository\'s copy has every file of every deploy folder, each screen\
             // A decorator and a class field stay as the source wrote them: Salesforce's compiler reads them.
             if (/@api/.test(readFileSync(join(repo, from), 'utf8'))) assert.match(js, /@api\s+\w+\s*=/);
         }
-        for (const f of ['sfdx-project.json', '.forceignore']) assert.equal(readFileSync(join(out, f), 'utf8'), readFileSync(join(repo, f), 'utf8'));
+        assert.equal(readFileSync(join(out, '.forceignore'), 'utf8'), readFileSync(join(repo, '.forceignore'), 'utf8'));
+        // The project file the CLI is sent: the repository's, without the folder that stops a deploy from the repository.
+        const sent = JSON.parse(readFileSync(join(out, 'sfdx-project.json'), 'utf8'));
+        const ours = JSON.parse(readFileSync(join(repo, 'sfdx-project.json'), 'utf8'));
+        assert.deepEqual(sent.packageDirectories.map((d) => d.path), ours.packageDirectories.map((d) => d.path).filter((p) => p !== NOT_HERE));
+        assert.deepEqual({ ...sent, packageDirectories: 0 }, { ...ours, packageDirectories: 0 });
+        for (const d of sent.packageDirectories) assert.ok(existsSync(join(out, d.path)), `${d.path} is in the copy`);
     });
 });
 
@@ -129,4 +135,15 @@ test('deploy runs `sf project deploy start` with the options, inside a fresh cop
         assert.ok(!cwd.startsWith(repo), 'not inside the repository');
         assert.ok(!existsSync(cwd), 'the copy is removed after the deploy');
     });
+});
+
+test('a plain `sf project deploy start` in the repository is stopped by us: its project file ends with a package folder that is never there', () => {
+    const project = JSON.parse(readFileSync(join(repo, 'sfdx-project.json'), 'utf8'));
+    const last = project.packageDirectories[project.packageDirectories.length - 1];
+    assert.equal(last.path, NOT_HERE);
+    assert.equal(project.packageDirectories.filter((d) => d.path === NOT_HERE).length, 1);
+    assert.ok(!existsSync(join(repo, NOT_HERE)), 'nothing may be made at that path');
+    // Every other folder is real, so Jest (which reads this file by this name) finds the screens.
+    for (const d of project.packageDirectories.slice(0, -1)) assert.ok(existsSync(join(repo, d.path)), d.path);
+    assert.ok(project.packageDirectories[0].default, 'the default folder stays first');
 });

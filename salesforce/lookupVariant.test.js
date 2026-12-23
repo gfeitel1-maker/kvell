@@ -28,7 +28,8 @@ describe.each([[[]], [['--whole']]])('the lookup variant %j', (flags) => {
     test(flags.length ? 'takes every package folder the repository lists' : 'lists only the Salesforce folder', () => {
         const project = JSON.parse(fs.readFileSync(path.join(out, 'sfdx-project.json'), 'utf8'));
         const ours = JSON.parse(fs.readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
-        const want = flags.length ? ours.packageDirectories.map((d) => d.path) : ['salesforce/force-app'];
+        // The repository's own file ends with a folder that is never there, so that a deploy from it stops; no variant has it.
+        const want = flags.length ? ours.packageDirectories.map((d) => d.path).filter((p) => fs.existsSync(path.join(repo, p))) : ['salesforce/force-app'];
         expect(project.packageDirectories.map((d) => d.path)).toEqual(want);
     });
 });

@@ -12,7 +12,7 @@
 /* global process, console */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { copyFolder } from '../deploy-to-org/deploy-copy.mjs';
+import { NOT_HERE, copyFolder } from '../deploy-to-org/deploy-copy.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
 const [given, flag] = process.argv.slice(2);
@@ -28,6 +28,8 @@ mkdirSync(target, { recursive: true });
 // The other package folders (the screens in core/screens, the door cases in core/door/cases): the whole
 // variant takes every one sfdx-project.json lists, the other none (salesforce/lookupVariant.test.js).
 const project = JSON.parse(readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
+// Without NOT_HERE, the folder the repository's own file ends with so that a deploy from the repository stops (deploy-to-org/deploy-copy.mjs).
+project.packageDirectories = project.packageDirectories.filter((d) => d.path !== NOT_HERE);
 const others = project.packageDirectories.map((d) => d.path).filter((p) => p !== 'salesforce/force-app');
 if (!whole) project.packageDirectories = project.packageDirectories.filter((d) => d.path === 'salesforce/force-app');
 writeFileSync(path.join(out, 'sfdx-project.json'), JSON.stringify(project, null, 2));

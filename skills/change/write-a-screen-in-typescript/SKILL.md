@@ -12,8 +12,9 @@ One screen, `kvellMonth`, is a `.ts` file (T30, the trial of D294; what it cost 
 it stops every build. Each part gets the same code with the types erased by the one build step
 (`core/build/eraseTypes.cjs`): the preview, Windows, Cloudflare and the trial site through
 `core/build/screens.mjs`, Jest, ESLint, the connector's hooks, the checker (`npm run types`, which reads
-the `.ts` itself). **Salesforce is the exception:** it refuses a `.ts` screen (2026-12-14) and the
-Salesforce CLI sends files from disk, so a deploy goes through `deploy-copy.mjs` (below).
+the `.ts` itself). **Salesforce is the exception:** its own TypeScript support refused this screen (2026-12-14, for `this.template` and
+`this.dispatchEvent`; not known for a screen using neither) and the CLI sends files from disk, so a deploy goes
+through `deploy-copy.mjs` (below). The trial passed a dry run that way (394 of 394 components, 493 of 493 tests).
 
 1. **Move the file:** `git mv core/screens/lwc/<name>/<name>.js core/screens/lwc/<name>/<name>.ts`. Keep
    `<name>.html`, the style and `<name>.js-meta.xml` where they are (Salesforce wants that file name).
@@ -49,4 +50,6 @@ a fresh copy of the folders `sfdx-project.json` lists, in a new folder outside t
 It is never kept or committed, so it can't be stale. It stops, sending nothing, for a `.ts` that is not a
 screen's own file, a `.js` beside a `.ts`, a missing folder, or a copy that isn't exactly the folders' files;
 `salesforce/skills/deploy-to-org/deploy-copy.test.mjs` holds each. A deploy or dry run started in the
-repository itself meets a `.ts` screen with no `.js`, which Salesforce refuses: don't.
+repository itself is stopped by Kvell's own doing: the repository's `sfdx-project.json` ends with a package folder that is
+never there, so the CLI refuses the project and names it (the copy gets the real file). Not provable without `sf`:
+the CLI's refusal is tried on the Mac, `sf project deploy start --target-org kvell --dry-run` in the repository.

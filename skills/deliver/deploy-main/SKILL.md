@@ -40,7 +40,7 @@ the last deployed commit isn't known; otherwise say "Salesforce unchanged since 
 checkout of main's head:
 
 1. **Deploy as one async job:** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`
-   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself).
+   (a fresh copy with each TypeScript screen as its `.js`, never `sf project deploy start` in the checkout itself, which its project file stops).
    Note the job id it prints.
 2. **Read it no more than once every 5 minutes:** `sf project deploy report --job-id <id> --target-org kvell`.
    Reading it nonstop once used up the org's daily API limit. Done means `Status: Succeeded`, with the

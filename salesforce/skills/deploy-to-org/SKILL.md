@@ -11,13 +11,21 @@ Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's ow
 alias `kvell`. Always name the org; the CLI's default org may belong to another project.
 
 **A screen written in TypeScript (`kvellMonth`, T30) is never deployed from the repository's own folders.**
-Salesforce refuses `.ts` screens and the CLI sends files from disk, so every deploy or dry run of the whole
-project goes through `deploy-copy.mjs deploy` (steps 2 and 3, and `deploy-main`): it makes a new copy of the
-folders `sfdx-project.json` lists with each such screen's `.ts` written as its `.js`, sends that, and removes it.
+Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
+`this.template` and `this.dispatchEvent`, 2026-12-14; whether it would take a `.ts` screen that uses neither is not
+known) and the CLI sends files from disk, so **every deploy or dry run from the repository goes through
+`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the Apex-only dry run, and
+`deploy-main`; `--source-dir` paths are those of the repository). It makes a new copy of the folders
+`sfdx-project.json` lists with each TypeScript screen's `.ts` written as its `.js`, sends that, and removes it.
 Nothing is kept, so nothing is stale, and it stops sending anything if a `.ts` could be left out or doubled.
 `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <new folder>` only makes the copy, to look at.
-Deploys of one folder that holds no screens (`--source-dir salesforce/force-app/...`, `--metadata-dir`) don't read
-the screens and are unchanged.
+
+**A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
+`sfdx-project.json` ends with a package folder that is never there
+(`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and
+names that folder (the copy gets the real file, without it). Jest reads that file by that name, so it can't be
+removed. The CLI's refusal is its own and is tried on the Mac (`sf project deploy start --target-org kvell --dry-run`
+in the repository must end in an error naming that folder, with nothing sent); if it ever deploys, stop and report.
 
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
@@ -41,7 +49,7 @@ the screens and are unchanged.
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
    Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
-   with all their tests (`sf project deploy start --target-org kvell --dry-run --source-dir
+   with all their tests (`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --source-dir
    salesforce/force-app/main/default/classes --test-level RunLocalTests --async`, read with
    `sf project deploy report` at most every 5 minutes): Apex can't be run
    locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
@@ -214,7 +222,7 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   and the deploy fail in KvellAccessTest with "sObject type '…' is not supported" (its test admins get
   the permission sets as the org holds them). In an org that already has Kvell, deploy
   `salesforce/force-app/main/default/objects` and `salesforce/force-app/main/default/permissionsets` first
-  (`--source-dir` each, `--target-org kvell`), then the dry run and the full deploy with tests. That
+  (`--source-dir` each, `--target-org kvell`, through `deploy-copy.mjs deploy`), then the dry run and the full deploy with tests. That
   first deploy holds no Apex, so it runs no tests, but it is real: it leaves the new objects, empty, in
   the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
   otherwise (not tried yet) adding them with more `--source-dir` makes that deploy run the tests, which
