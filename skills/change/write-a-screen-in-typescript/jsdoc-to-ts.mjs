@@ -631,10 +631,12 @@ export function convert(text, file = 'file.js') {
         // Description words (blocks without a tag, and tags left alone) stay in a comment for what follows.
         let keep = emit(parsed, keptBlocks);
         for (const [re, to] of TYPES_SENTENCES) keep = keep.replace(re, to);
-        const pieces = [...decls, ...(keep ? [keep] : [])];
+        // The imports are one block, a blank line before the first declaration under them.
+        const spaced = decls.map((d, k) => (k && decls[k - 1].startsWith('import') && !d.startsWith('import') ? `\n${indent}${d}` : d));
+        const pieces = [...spaced, ...(keep ? [keep] : [])];
         // A declaration straight under an import line gets a blank line between.
         const prevLine = text.slice(0, lineStart).split('\n').slice(-2, -1)[0] ?? '';
-        const gap = alone && /^import\b/.test(prevLine) && decls.length && !decls[0].startsWith('import') ? '\n' : '';
+        const gap = alone && /^(?:import\b|\/\*\*\s*@import\b)/.test(prevLine) && decls.length && !decls[0].startsWith('import') ? '\n' : '';
         const joined = gap + pieces.map((p, k) => (k === 0 ? p : `${indent}${p}`)).join(decls.length && keep ? `\n\n` : '\n');
         if (!pieces.length) {
             if (alone) {
