@@ -131,8 +131,8 @@ private class KvellMayTest {
         for (Object id : new List<Object>{ null, '', 7 }) {
             Map<String, Object> c = center();
             entry(c, 'positions', 0).put('Id', id);
-            Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), String.valueOf(id));
-            Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'kids'), DAY), String.valueOf(id));
+            Assert.areEqual('no', KvellMay.may(c, 'u3', act('open', 'kids'), DAY), 'id ' + id);
+            Assert.areEqual('yes', KvellMay.may(c, 'u1', act('ask', 'kids'), DAY), 'id ' + id);
         }
         Map<String, Object> twice = center();
         ((List<Object>) twice.get('positions')).add(record('{ "Id": "H1", "Part": "pool" }'));
