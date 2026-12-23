@@ -628,7 +628,7 @@ private class KvellLocationsTest {
 
     /** FORM-25: the form asked by the link for this location, its key made up here; none named, no key at all. */
     private static String ask(String location) {
-        return KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(Date.today().addDays(3)), '', true, null, null, '', '', 9000, keyFor(location)).outcome;
+        return KvellTimeOffForm.send('ana@example.invalid', 'sick', String.valueOf(KvellTestLocations.openDay()), '', true, null, null, '', '', 9000, keyFor(location)).outcome;
     }
 
     /** FORM-25: the made-up key of the link kept for this location (whatever it names), kept now if it isn't yet. */

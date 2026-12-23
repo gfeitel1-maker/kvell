@@ -33,5 +33,5 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 7. **Clean up.** Stop it and delete the folder. Nothing else was written but what a browser keeps
    for that address (the location last shown).
 
-Its automatic tests: `node --no-warnings --test windows/server.test.mjs` (the file and the server)
+Its automatic tests: `npm run -s windows:build`, then `node --no-warnings --test windows/server.test.mjs` (the file and the server; unbuilt, Kvell says to build first)
 and `npx sfdx-lwc-jest -- --maxWorkers=2 core/door` (each call the screens make).
