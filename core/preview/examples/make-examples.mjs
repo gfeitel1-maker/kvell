@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeWorkbook } from '../../screens/lwc/kvellSheets/kvellSheets.js';
+import { writeWorkbook } from '../../screens/lwc/kvellSheets/kvellSheets.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const t = (time) => ({ time });
