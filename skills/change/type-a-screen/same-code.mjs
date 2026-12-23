@@ -28,7 +28,6 @@ import { join, posix } from 'node:path';
 import process from 'node:process';
 import { log } from 'node:console';
 import { parseSync } from '@babel/core';
-import { makeCopy } from '../../../salesforce/skills/deploy-to-org/deploy-copy.mjs';
 
 const DROPPED = new Set(['start', 'end', 'loc', 'range', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments']);
 
@@ -132,7 +131,7 @@ function deployedFiles(ref) {
 }
 
 /** The copy Salesforce is sent (made now, from the files on disk) against the deploy folders at `base`, one verdict a file. */
-export function copyVerdicts(base = 'origin/main') {
+export function copyVerdicts(makeCopy, base = 'origin/main') {
     const from = git('merge-base', base, 'HEAD').trim();
     const root = git('rev-parse', '--show-toplevel').trim();
     const dir = mkdtempSync(join(realpathSync(tmpdir()), 'kvell-copy-'));
@@ -153,6 +152,7 @@ export function copyVerdicts(base = 'origin/main') {
             if (before === null) results.push({ file: f, verdict: 'added' });
             else if (after === null) results.push({ file: f, verdict: 'missing from the copy' });
             else if (before.equals(after)) results.push({ file: f, verdict: 'same bytes' });
+            else if (/(^|\/)__tests__\//.test(f) && /^\*\*\/__tests__\/\*\*$/m.test(readFileSync(join(out, '.forceignore'), 'utf8'))) results.push({ file: f, verdict: 'same code (a test: .forceignore leaves it out of every deploy)' });
             else if (/\.m?js$/.test(f) && bytesAt('HEAD', f.replace(/\.js$/, '.ts'))) {
                 let same = false;
                 try {
@@ -169,12 +169,14 @@ export function copyVerdicts(base = 'origin/main') {
     }
 }
 
-function copyMain(base) {
-    const found = copyVerdicts(base);
+async function copyMain(base) {
+    // Loaded only here: the rest of this script stands alone (its tests run it on its own).
+    const { makeCopy } = await import('../../../salesforce/skills/deploy-to-org/deploy-copy.mjs');
+    const found = copyVerdicts(makeCopy, base);
     const count = (v) => found.filter((x) => x.verdict === v).length;
     for (const { file, verdict } of found) if (verdict !== 'same bytes') log(`${verdict}: ${file}`);
     const wrong = found.filter((x) => x.verdict !== 'same bytes' && !x.verdict.startsWith('same code'));
-    log(`${count('same bytes')} files the same bytes, ${found.filter((x) => x.verdict.startsWith('same code')).length} the same code written from a .ts.`);
+    log(`${count('same bytes')} files the same bytes, ${found.filter((x) => x.verdict.startsWith('same code')).length} the same code (a screen erased from its .ts, or a test .forceignore leaves out).`);
     log(wrong.length ? `${wrong.length} file(s) in the copy differ from ${base}'s.` : 'The copy is the same as the deploy folders on the base.');
     process.exitCode = wrong.length ? 1 : 0;
 }
