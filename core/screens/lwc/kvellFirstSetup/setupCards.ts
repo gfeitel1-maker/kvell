@@ -1,26 +1,30 @@
-// @ts-check
-/** @import { Records, Center, Room, Teacher, AgeGroup, UsualBlock, DateText, Id } from 'kvell/types' */
+import type { Records, Center, Room, Teacher, AgeGroup, UsualBlock, DateText, Id } from 'kvell/types';
 import { Word, count, aWord } from 'c/kvellWords';
 import { activeOn, planDay } from 'c/kvellRules';
 import { clock, weekdayOf, addDays } from 'c/kvellDateTime';
+
+/** a card of the first setup */
+export type CardKey = 'center' | 'rooms' | 'teachers' | 'schedules';
+
+export type Card = { key: CardKey, label: string, complete: boolean, missing: number, count: number, line: string };
+
+/** a stretch of the day with fewer teachers than the room needs */
+export type Gap = { start: string, end: string, have: number, need: number };
+
+export type RoomPreview = { id: Id, name: string, unknown: boolean, gaps: Gap[], people: { id: Id, name: string, times: string }[] };
 
 /**
  * What the first setup's four cards say (D190; SETUP-172 to SETUP-180), worked out from the records
  * alone, so a center can be left halfway and picked up again where it stands.
  *
- * Types: written as comments the TypeScript checker reads (`npm run types`), from core/types/kvell.d.ts.
- * @typedef {'center' | 'rooms' | 'teachers' | 'schedules'} CardKey a card of the first setup
- * @typedef {{ key: CardKey, label: string, complete: boolean, missing: number, count: number, line: string }} Card
- * @typedef {{ start: string, end: string, have: number, need: number }} Gap a stretch of the day with fewer teachers than the room needs
- * @typedef {{ id: Id, name: string, unknown: boolean, gaps: Gap[], people: { id: Id, name: string, times: string }[] }} RoomPreview
+ * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 
 /**
  * The items the center keeps once marked done (Setup_Done__c, SETUP-181). The first setup marks
  * 'center' as it saves the center, and all four once setting up is finished (SETUP-179).
- * @type {readonly string[]}
  */
-export const SETUP_ITEMS = ['center', 'ageGroups', 'rooms', 'teachers'];
+export const SETUP_ITEMS: readonly string[] = ['center', 'ageGroups', 'rooms', 'teachers'];
 
 /**
  * Saved with the center by the first setup (D190) and never by the old Mark done: a location carrying
@@ -28,15 +32,11 @@ export const SETUP_ITEMS = ['center', 'ageGroups', 'rooms', 'teachers'];
  */
 export const STARTED = 'started';
 
-/** The cards, in order (SETUP-172). @type {readonly CardKey[]} */
-export const CARDS = ['center', 'rooms', 'teachers', 'schedules'];
+/** The cards, in order (SETUP-172). */
+export const CARDS: readonly CardKey[] = ['center', 'rooms', 'teachers', 'schedules'];
 
-/**
- * The items the center has marked done, in order; a key Kvell doesn't know is left out.
- * @param {Records | null | undefined} data
- * @returns {string[]}
- */
-export function setupDoneOf(data) {
+/** The items the center has marked done, in order; a key Kvell doesn't know is left out. */
+export function setupDoneOf(data: Records | null | undefined): string[] {
     const marked = new Set(data?.center?.setupDone ?? []);
     return SETUP_ITEMS.filter((key) => marked.has(key));
 }
@@ -48,10 +48,8 @@ export function setupDoneOf(data) {
  * set up once it has rooms, teachers and at least one teacher placed in a room on a usual schedule,
  * not while any of those is missing (so with no center yet, since nothing is saved before it, HIST-22).
  * The frame also holds the first setup it has opened until it is finished (kvellApp).
- * @param {Records | null | undefined} data
- * @returns {boolean}
  */
-export function setupUnfinished(data) {
+export function setupUnfinished(data: Records | null | undefined): boolean {
     if (!data) return false;
     if (allMarked(data)) return false;
     if ((data.center?.setupDone ?? []).includes(STARTED)) return true;
@@ -59,74 +57,42 @@ export function setupUnfinished(data) {
     return !(data.rooms ?? []).length || !(data.teachers ?? []).length || !placed;
 }
 
-/**
- * All four items marked done: setting up was finished (SETUP-181).
- * @param {Records | null | undefined} data
- * @returns {boolean}
- */
-export function allMarked(data) {
+/** All four items marked done: setting up was finished (SETUP-181). */
+export function allMarked(data: Records | null | undefined): boolean {
     return setupDoneOf(data).length === SETUP_ITEMS.length;
 }
 
-/**
- * A teacher who needs a usual week: anyone but a substitute or an admin, who are called in (TEACH-52, TEACH-61).
- * @param {Teacher} t
- * @returns {boolean}
- */
-export function needsWeek(t) {
-    return !['substitute', 'admin'].includes(/** @type {string} */ (t.role));
+/** A teacher who needs a usual week: anyone but a substitute or an admin, who are called in (TEACH-52, TEACH-61). */
+export function needsWeek(t: Teacher): boolean {
+    return !['substitute', 'admin'].includes((t.role as string));
 }
 
-/**
- * Each teacher's room blocks from today on that repeat every week.
- * @param {Records} d
- * @param {Id} teacherId
- * @param {DateText | undefined} today
- * @returns {UsualBlock[]}
- */
-export function weekOf(d, teacherId, today) {
+/** Each teacher's room blocks from today on that repeat every week. */
+export function weekOf(d: Records, teacherId: Id, today: DateText | undefined): UsualBlock[] {
     return (d.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && (!b.effectiveUntil || !today || b.effectiveUntil >= today));
 }
 
-/**
- * The active rooms and teachers, as of today (R5).
- * @param {Records} d
- * @param {DateText | undefined} today
- */
-function activeOf(d, today) {
+/** The active rooms and teachers, as of today (R5). */
+function activeOf(d: Records, today: DateText | undefined) {
     return {
         rooms: (d.rooms ?? []).filter((r) => r.active !== false),
         teachers: (d.teachers ?? []).filter((t) => activeOn(t, today))
     };
 }
 
-/**
- * The center's form is complete: a name, both hours, the days it opens and its time zone (SETUP-2).
- * @param {Center | undefined} c
- * @returns {boolean}
- */
-export function centerComplete(c) {
+/** The center's form is complete: a name, both hours, the days it opens and its time zone (SETUP-2). */
+export function centerComplete(c: Center | undefined): boolean {
     return Boolean(c?.id && c.name?.trim() && c.openTime && c.closeTime && c.openWeekdays?.length && c.timeZone);
 }
 
-/**
- * A room's age group, or undefined; the first when it has several (a mixed-age room, D40).
- * @param {Records} d
- * @param {Room} r
- * @returns {AgeGroup | undefined}
- */
-export function groupOf(d, r) {
+/** A room's age group, or undefined; the first when it has several (a mixed-age room, D40). */
+export function groupOf(d: Records, r: Room): AgeGroup | undefined {
     const ids = r.ageGroupIds ?? [];
     return (d.ageGroups ?? []).find((g) => ids.includes(g.id));
 }
 
-/**
- * The teachers at the center's full hours on every block (SETUP-177: "15 at the center's hours").
- * @param {Records} d
- * @param {DateText | undefined} today
- * @returns {number}
- */
-export function atCenterHours(d, today) {
+/** The teachers at the center's full hours on every block (SETUP-177: "15 at the center's hours"). */
+export function atCenterHours(d: Records, today: DateText | undefined): number {
     const c = d.center ?? {};
     if (!c.openTime || !c.closeTime) return 0;
     return activeOf(d, today).teachers.filter((t) => {
@@ -135,15 +101,9 @@ export function atCenterHours(d, today) {
     }).length;
 }
 
-/**
- * The four cards (SETUP-172): each complete or how many things it misses, and one line in words.
- * @param {Records | null | undefined} data
- * @param {DateText | undefined} today
- * @returns {Card[]}
- */
-export function cardsOf(data, today) {
-    /** @type {Records} */
-    const d = data ?? {};
+/** The four cards (SETUP-172): each complete or how many things it misses, and one line in words. */
+export function cardsOf(data: Records | null | undefined, today: DateText | undefined): Card[] {
+    const d: Records = data ?? {};
     const words = d.words;
     const { rooms, teachers } = activeOf(d, today);
     const c = d.center;
@@ -190,13 +150,8 @@ export function cardsOf(data, today) {
     ];
 }
 
-/**
- * The first day from today the center is open (on its open days, not closed on the calendar), for the preview of who is where.
- * @param {Center | undefined} c
- * @param {DateText} today
- * @returns {DateText}
- */
-export function firstOpenDay(c, today) {
+/** The first day from today the center is open (on its open days, not closed on the calendar), for the preview of who is where. */
+export function firstOpenDay(c: Center | undefined, today: DateText): DateText {
     const open = c?.openWeekdays ?? [];
     // A day the center is closed for (a holiday on the calendar) is skipped too.
     const closed = new Set((c?.specialDays ?? []).filter((d) => d.closed).map((d) => d.date));
@@ -212,13 +167,9 @@ export function firstOpenDay(c, today) {
  * day, their times, and the stretches of that day when fewer are there than its ratio needs, as the
  * rules plan the day Coverage shows (breaks and nap counted): `gaps`, or `unknown` when what it needs
  * can't be worked out. Facts only, never who should go where (D23).
- * @param {Records | null | undefined} data
- * @param {DateText | undefined} today
- * @returns {RoomPreview[]}
  */
-export function roomsPreview(data, today) {
-    /** @type {Records} */
-    const d = data ?? {};
+export function roomsPreview(data: Records | null | undefined, today: DateText | undefined): RoomPreview[] {
+    const d: Records = data ?? {};
     if (!today) return [];
     const c = d.center ?? {};
     const day = firstOpenDay(c, today);
@@ -234,10 +185,9 @@ export function roomsPreview(data, today) {
                     .filter((b) => b.kind === 'room' && b.roomId === r.id && Number(b.weekday) === weekday && (b.repeats ?? 'weekly') === 'weekly')
                     .map((b) => ({ t, b }))
             );
-            /** @type {Gap[]} */
-            const gaps = (planned?.staffing ?? [])
+            const gaps: Gap[] = (planned?.staffing ?? [])
                 .filter((x) => typeof x.need === 'number' && x.have < x.need)
-                .map((x) => ({ start: x.start, end: x.end, have: x.have, need: /** @type {number} */ (x.need) }));
+                .map((x) => ({ start: x.start, end: x.end, have: x.have, need: (x.need as number) }));
             const people = blocks
                 .sort((x, y) => x.b.start.localeCompare(y.b.start) || (x.t.name ?? '').localeCompare(y.t.name ?? ''))
                 .map(({ t, b }) => ({ id: `${t.id}|${b.id}`, name: t.name?.trim() || '(no name)', times: `${clock(b.start)} to ${clock(b.end)}` }));

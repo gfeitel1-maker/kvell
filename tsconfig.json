@@ -128,7 +128,7 @@
                 "./core/screens/lwc/kvellLocations/kvellLocations.js"
             ],
             "c/kvellLogo": [
-                "./core/screens/lwc/kvellLogo/kvellLogo.js"
+                "./core/screens/lwc/kvellLogo/kvellLogo.ts"
             ],
             "c/kvellMessageWording": [
                 "./core/screens/lwc/kvellMessageWording/kvellMessageWording.js"
@@ -374,7 +374,7 @@
         "core/screens/lwc/kvellToSend/kvellToSend.js",
         "core/screens/lwc/kvellWhoOpens/kvellWhoOpens.js",
         "core/screens/lwc/kvellFormLink/kvellFormLink.js",
-        "core/screens/lwc/kvellLogo/kvellLogo.js",
+        "core/screens/lwc/kvellLogo/kvellLogo.ts",
         "core/screens/lwc/kvellWords/kvellWords.js",
         "core/screens/lwc/kvellDraft/kvellDraft.js",
         "core/screens/lwc/kvellSchoolYear/programs.js",

@@ -61,7 +61,11 @@ function commentsOf(text, kind) {
 function oldWords(comment) {
     let text = comment;
     for (const [re, to] of TYPES_SENTENCES) text = text.replace(re, to);
-    const lines = text.split('\n');
+    // A tag after words on one line starts a line of its own, as jsdoc-to-ts.mjs reads it.
+    const lines = text.split('\n').flatMap((l) => {
+        const m = /^(.*\S)\s+(@(?:type|param|returns?|template)\s*\{.*)$/.exec(l);
+        return m && !/^\s*@/.test(l) ? [m[1], m[2]] : [l];
+    });
     const kept = [];
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
