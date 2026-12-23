@@ -1,6 +1,6 @@
 /**
  * The locked look (D302, SHOW-785, SHOW-786): what scripts/lockedLook.test.js reads, and the one command that keeps
- * its lists. How to use it: skills/design/styling-conventions, "The locked look".
+ * its lists. How to use it: skills/design/styling-conventions, locked-look.md.
  *
  * - approved.json: every token's value and every shared rule in kvellStyles.css as they stood when the look was locked. Never edited.
  * - changes.json: every change to them since, each with the decision that allows it.

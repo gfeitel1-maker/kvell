@@ -10,7 +10,7 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 The rules come in this order of authority:
 1. The project owner's decisions in `wiki/decisions.md`. For looks these are D15, D18, D20, D45-D47, D55-D56, D59, D61-D63, D67-D73, D79-D81, D89-D90 and D96.
 2. `core/screens/lwc/kvellStyles/kvellStyles.css`, the one shared style file.
-3. `scripts/styles.test.js`, which enforces part of the rules, and `scripts/lockedLook.test.js`, which holds the look still ("The locked look", below).
+3. `scripts/styles.test.js`, which enforces part of the rules, and `scripts/lockedLook.test.js`, which holds the look still: [the locked look](locked-look.md), read it before changing any style.
 4. `skills/design/visual-design/SKILL.md`, the principles (why things look the way they do).
 5. This file, the catalogue (which class to use and how).
 
@@ -23,22 +23,6 @@ If this file disagrees with kvellStyles.css, the CSS is the truth. Fix this file
 - Tokens are CSS custom properties on `:host`. They are written as `var(--kv-…)`. `:host` also sets `font-family: var(--kv-font)` and `color: var(--kv-ink)`.
 - Classes are often built in JS, not only in templates (`className: \`kv-row kv-focus${chosen ? ' kv-selected' : ''}\``). When you change a shared class name, search the `.js` files too. The coverage marks (`kv-mark-*`) and the stretch size classes are built in JS in several places (kvellGrid, kvellRoundUp, kvellDailyView, kvellRoomWeek, kvellTeacherWeek, kvellWhere, kvellCalendar): search all `.js`.
 - Colours never appear outside kvellStyles.css: no hex, `rgb()`, `hsl()` or colour name in any other CSS, JS or HTML file (the test enforces this).
-
-## The locked look
-
-The colours, type, spacing and shared pieces are locked (D302, SHOW-785, SHOW-786). `scripts/lockedLook.test.js` holds two things:
-
-- **The shared file stays as approved.** `scripts/look/approved.json` is every token and shared rule as they stood when it was
-  locked; never edit it. A change, an addition or a removal needs the owner's decision first. With one in hand, change
-  kvellStyles.css and run `node scripts/look/look.js approve D<number> "<why>"`, which records it in `scripts/look/changes.json`. The review
-  reads that decision and refuses a change it doesn't allow. Moving a look out of screens into a shared piece, looking
-  the same, is allowed by D302 itself.
-- **Screens don't style.** A screen's own CSS, markup and code may arrange (display, grid, flex, position, width, order), never set
-  colour, background, border, corner, shadow, type, padding, margin, gap or motion. `scripts/look/screens.json` lists what they still did
-  by hand when the look was locked. A new screen starts with none. When you take some out, run `node scripts/look/look.js strike`. The list only gets
-  shorter: the review refuses a line added to it, as the test can't tell.
-
-Changing or renaming a rule on that list counts as new styling: move that look to a shared piece instead.
 
 ## Tokens
 
@@ -506,7 +490,7 @@ delete it once fixed.
 1. **Name the job** in one sentence ("a quiet action in a row", "a count beside a tab name").
 2. **Search this catalogue and kvellStyles.css** for a class that does that job. If one exists, use it as it is. Don't restyle it.
 3. **Search the other components' CSS** for the same job done locally. If two screens already do it, don't make a third copy: move it into kvellStyles.css as a `kv-` class (with a comment naming the decision it serves), switch the existing copies to it, and remove the local rules in the same change. Add it to the test's shared-rule list if a copy would be easy to make.
-4. **If you need a value**, use a token. If no token fits, ask whether the design really needs a new value. If it does, that is the owner's decision ("The locked look", above). Then add the token to `:host` in kvellStyles.css with a comment and the decision's number, record it, and add it to this file's tables. Colours only ever come from mixing the grey, white and blue.
+4. **If you need a value**, use a token. If no token fits, ask whether the design really needs a new value. If it does, that is the owner's decision ([the locked look](locked-look.md)). Then add the token to `:host` in kvellStyles.css with a comment and the decision's number, record it, and add it to this file's tables. Colours only ever come from mixing the grey, white and blue.
 5. **If it is chosen, pressable or a problem**, reuse `kv-selected`, `kv-target` and the `kv-mark-*` set. Never an edge bar, never a new colour, never colour alone.
 6. **Give it every state**: hover (tint or lift, not both), `:focus-visible`, chosen, disabled with a reason, empty, error, and reduced motion.
 7. **Check it at 1440, 1180, 1179, 900, 720px and 200% zoom** with the demo center (visual-design step 7, `shoot.mjs`). Check that the panel sits beside the list at 1180 and is a drawer at 1179.

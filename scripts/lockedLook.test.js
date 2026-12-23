@@ -1,6 +1,6 @@
 /**
  * The locked look (D302): the shared values change only by a decision, and no screen gains styling of its own.
- * What it reads is scripts/look/look.js; how to work with it is skills/design/styling-conventions, "The locked look".
+ * What it reads is scripts/look/look.js; how to work with it is skills/design/styling-conventions, locked-look.md.
  */
 const crypto = require('crypto');
 const { rulesOf, sharedLook, approvedLook, differences, handStyling, styledFiles, beyond, list, read, SHARED } = require('./look/look');
