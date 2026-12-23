@@ -244,7 +244,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     // ---------- the columns (ROOMS-700, ROOMS-701) ----------
 
-    get found() {
+    get found(): { rooms: Set<Id>, cards: Set<string>, first: string | null } { // by hand: the search's answer, empty when there is no board
         // ROOMS-709, ROOMS-718: the search jumps among the rooms shown.
         return this.board ? found({ ...this.board, groups: this.shownGroups }, this.query, plain) : { rooms: new Set(), cards: new Set(), first: null };
     }

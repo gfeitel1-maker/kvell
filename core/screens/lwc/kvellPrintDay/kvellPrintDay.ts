@@ -217,7 +217,7 @@ function stretches(planned: Planned & { hours: Hours }, inRoom: readonly (Stretc
  * (printed from Coverage) says its own date where today's says "today".
  * @param now the real today; when not given, the day printed (a missing day printed returns null above)
  */
-export function summarySheet(data: Records | null | undefined, today: DateText | null | undefined, now: DateText | null = today): Summary | SummaryNote | null {
+export function summarySheet(data: Records | null | undefined, today: DateText | null | undefined, now: DateText | null | undefined = today): Summary | SummaryNote | null { // by hand: left out, now is the day printed
     if (!data || !today) return null;
     const words = data.words;
     const w = (k: string) => word(k, words);
@@ -258,7 +258,7 @@ export function summarySheet(data: Records | null | undefined, today: DateText |
  * Lines end in "\n". null with nothing to give.
  * @param now the real today, when the plan is another day's (This week's chosen day, D214)
  */
-export function planText(data: Records | null | undefined, today: DateText | null | undefined, which: string, now: DateText | null = today): { subject: string, text: string } | null {
+export function planText(data: Records | null | undefined, today: DateText | null | undefined, which: string, now: DateText | null | undefined = today): { subject: string, text: string } | null { // by hand: left out, now is the day printed
     if (which === 'summary') {
         const s = summarySheet(data, today, now);
         if (!s) return null;
