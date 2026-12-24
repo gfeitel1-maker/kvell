@@ -55,6 +55,14 @@ private class KvellMoveTest {
         return shown;
     }
 
+    private static void freeze(String first) {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            UserLogin login = [SELECT Id FROM UserLogin WHERE UserId = :KvellTestMove.people.get(first).Id];
+            login.IsFrozen = true;
+            update login;
+        }
+    }
+
     // ---------- who may open it ----------
 
     // ACCESS-73: Until someone who runs the account opens one there is no move for anybody: not for them, not for an admin, not for who holds the old permission.
@@ -104,6 +112,32 @@ private class KvellMoveTest {
         noPageFor('Riley', 'without the rights');
         Assert.isFalse(isShownTo('Riley'), 'nor does a load say so');
         Assert.areEqual(KvellMove.NOT_THE_RUNNER, refusalOf('Riley', false), 'nor can they open it again');
+    }
+
+    // ACCESS-73: One of the two rights alone, however often, is not enough; both are, from one permission set or from two.
+    @IsTest
+    static void oneOfTheTwoRightsIsNotEnough() {
+        PermissionSet neither = new PermissionSet(PermissionsModifyAllData = false, PermissionsManageUsers = false);
+        PermissionSet data = new PermissionSet(PermissionsModifyAllData = true, PermissionsManageUsers = false);
+        PermissionSet users = new PermissionSet(PermissionsModifyAllData = false, PermissionsManageUsers = true);
+        PermissionSet both = new PermissionSet(PermissionsModifyAllData = true, PermissionsManageUsers = true);
+        Assert.isFalse(KvellMove.giveBoth(new List<PermissionSet>()), 'nothing');
+        Assert.isFalse(KvellMove.giveBoth(new List<PermissionSet>{ data, neither, data }), 'Modify All Data alone');
+        Assert.isFalse(KvellMove.giveBoth(new List<PermissionSet>{ users, neither, users }), 'Manage Users alone');
+        Assert.isTrue(KvellMove.giveBoth(new List<PermissionSet>{ neither, both }), 'both from one');
+        Assert.isTrue(KvellMove.giveBoth(new List<PermissionSet>{ data, users }) && KvellMove.giveBoth(new List<PermissionSet>{ users, data }), 'one from each');
+    }
+
+    // ACCESS-73: Someone frozen runs the account no more, though a session of theirs may go on: no page, no change, and no opening it again.
+    @IsTest
+    static void aFrozenRunnerSeesNoPage() {
+        KvellTestMove.meet();
+        freeze('Riley');
+        noPageFor('Riley', 'frozen');
+        Assert.isFalse(isShownTo('Riley'), 'nor does a load say so');
+        KvellTestMove.refused('notYours', 'There\'s no move here for you to look at.' + NOTHING_SAVED, KvellTestMove.sent(KvellTestMove.doing('look')), 'a change');
+        for (Boolean takesOver : new List<Boolean>{ false, true }) Assert.areEqual(KvellMove.NOT_THE_RUNNER, refusalOf('Riley', takesOver), 'takes over: ' + takesOver);
+        Assert.isNull(refusalOf('Morgan', true), 'another who runs the account can take over');
     }
 
     // It lasts 14 days. Opened again before that it keeps the draft and lasts 14 days from then; after it, it starts afresh, for anyone who runs the account.
@@ -571,11 +605,7 @@ private class KvellMoveTest {
     @IsTest
     static void someoneFrozenSinceStopsIt() {
         sayYes();
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            UserLogin login = [SELECT Id FROM UserLogin WHERE UserId = :KvellTestMove.people.get('Dana').Id];
-            login.IsFrozen = true;
-            update login;
-        }
+        freeze('Dana');
         assertStopsAsChanged('someone frozen');
     }
 
@@ -603,6 +633,18 @@ private class KvellMoveTest {
         Test.startTest(); // its own count of queries
         KvellTestMove.workOne();
         KvellTestMove.assertNotMoved('no longer theirs');
+        Assert.isTrue(KvellTestMove.row().Stopped__c.contains('"notYours"'), KvellTestMove.row().Stopped__c);
+        Test.stopTest();
+    }
+
+    // ACCESS-73: The same of one frozen since: it stops before anything is worked out.
+    @IsTest
+    static void aRunnerFrozenSinceMovesNothing() {
+        sayYes();
+        freeze('Riley');
+        Test.startTest(); // its own count of queries
+        KvellTestMove.workOne();
+        KvellTestMove.assertNotMoved('frozen');
         Assert.isTrue(KvellTestMove.row().Stopped__c.contains('"notYours"'), KvellTestMove.row().Stopped__c);
         Test.stopTest();
     }

@@ -17,7 +17,7 @@ import { personOf } from './person.ts';
 import { kvellHost } from '../core/door/host.ts';
 import { PIECE, keptIn } from '../core/door/kept.ts';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { moveDesk, moveSetting, NOT_A_MOVE, NOT_YET } from '../core/door/moveDesk.ts';
+import { ALREADY_MOVED, moveDesk, moveSetting, NOT_A_MOVE, NOT_THEIRS, NOT_YET, SPENT, TOO_LATE } from '../core/door/moveDesk.ts';
 import { rustDoor } from '../core/door/rustDoor.ts';
 import { randomFrom } from '../core/engine/compare/centers.mjs';
 
@@ -668,6 +668,37 @@ test('ACCESS-73 KVELL_MOVE is a day and one full email address, and anything els
         assert.deepEqual(await logged(async () => assert.deepEqual(await page(k), { refused: NO_MOVE })), []);
         assert.equal(k.place.kept.recall('move'), null);
     }
+});
+
+test('whenever nobody is shown a move its setting asks for, the log says why, naming nobody, and says it again a minute later', async () => {
+    const center = await centerOf(THREE);
+    const k = await onCloudflare(center, { old: THREE.old, move: `2027-03-02 ${at('pta')}` }); // a slip for pat
+    const seen = async (move, as) => { // what the log is written with is taken hold of as the place is made
+        const said = await logged(async () => {
+            k.restart({ KVELL_MOVE: move });
+            for (let i = 0; i < 3; i++) await load(k, as);
+        });
+        const again = await logged(async () => {
+            k.restart();
+            await load(k, as);
+            k.clock.now += 61000; // whoever only now follows the log
+            await load(k, as);
+        });
+        assert.deepEqual(again, [...said, ...said], move);
+        assert.ok(!said.join().includes('@') || said[0] === NOT_A_MOVE, move);
+        return said;
+    };
+    assert.deepEqual(await seen(`2027-03-02 ${at('pta')}`, 'pat'), [NOT_THEIRS]);
+    assert.deepEqual(await seen(`2027-02-10 ${at('pat')}`, 'pat'), [TOO_LATE]);
+    assert.deepEqual(await seen(`2027-03-02 ${at('pat')}`, 'pat'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('riley')}`, 'riley'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('pat')}`, 'pat'), [SPENT]); // the same day and email again, once replaced
+    assert.deepEqual(await seen(`2027-03-01 ${at('pat')}`, 'pat'), []); // the day before opens it, the same day
+    assert.equal((await page(k)).stage, 'draft');
+    await moved(k, HOW);
+    assert.deepEqual(await seen(`2027-03-01 ${at('pat')}`, 'pat'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('sam')}`, 'sam'), [ALREADY_MOVED]);
+    assert.deepEqual(await seen('', 'sam'), []);
 });
 
 test('a move opens once its day has come somewhere, lasts 14 days from it, and then the page and the draft are gone', async () => {

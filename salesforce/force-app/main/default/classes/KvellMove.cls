@@ -154,28 +154,35 @@ public without sharing class KvellMove {
         return row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);
     }
 
-    /** Whether this active person holds both Modify All Data and Manage Users, by a profile, a permission set or a group, less what a group mutes. */
+    /**
+     * Whether this person, whose account is active and not frozen (a session may outlast a freeze), holds both Modify All Data and Manage Users, by
+     * a profile, a permission set or a group, less what a group mutes. One query for most; two more at most for whoever does.
+     */
     public static Boolean runsTheAccount(String person) {
-        Boolean changesAll = false;
-        Boolean managesUsers = false;
+        List<PermissionSet> sets = new List<PermissionSet>();
         Set<Id> groups = new Set<Id>();
         for (PermissionSetAssignment a : [
             SELECT PermissionSetGroupId, PermissionSet.PermissionsModifyAllData, PermissionSet.PermissionsManageUsers FROM PermissionSetAssignment
             WHERE AssigneeId = :person AND Assignee.IsActive = true WITH SYSTEM_MODE
         ]) {
-            if (a.PermissionSetGroupId != null) {
-                groups.add(a.PermissionSetGroupId);
-                continue;
-            }
-            changesAll = changesAll || a.PermissionSet.PermissionsModifyAllData;
-            managesUsers = managesUsers || a.PermissionSet.PermissionsManageUsers;
+            if (a.PermissionSetGroupId != null) groups.add(a.PermissionSetGroupId);
+            else sets.add(a.PermissionSet);
         }
-        if ((!changesAll || !managesUsers) && !groups.isEmpty()) {
+        if (!giveBoth(sets) && !groups.isEmpty()) {
             // The set Salesforce keeps for each group: what it gives in all.
-            for (PermissionSet whole : [SELECT PermissionsModifyAllData, PermissionsManageUsers FROM PermissionSet WHERE PermissionSetGroupId IN :groups WITH SYSTEM_MODE]) {
-                changesAll = changesAll || whole.PermissionsModifyAllData;
-                managesUsers = managesUsers || whole.PermissionsManageUsers;
-            }
+            sets.addAll([SELECT PermissionsModifyAllData, PermissionsManageUsers FROM PermissionSet WHERE PermissionSetGroupId IN :groups WITH SYSTEM_MODE]);
+        }
+        return giveBoth(sets) && [SELECT Id FROM UserLogin WHERE UserId = :person AND IsFrozen = true WITH SYSTEM_MODE LIMIT 1].isEmpty();
+    }
+
+    /** Whether these permission sets together give both Modify All Data and Manage Users. */
+    @TestVisible
+    private static Boolean giveBoth(List<PermissionSet> sets) {
+        Boolean changesAll = false;
+        Boolean managesUsers = false;
+        for (PermissionSet one : sets) {
+            changesAll = changesAll || one.PermissionsModifyAllData;
+            managesUsers = managesUsers || one.PermissionsManageUsers;
         }
         return changesAll && managesUsers;
     }

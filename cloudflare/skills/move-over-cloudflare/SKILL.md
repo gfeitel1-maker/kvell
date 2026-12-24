@@ -37,29 +37,33 @@ one of them, never answers for them, and never presses the yes.
 
 | Who | For what |
 |---|---|
-| **The account runner:** whoever runs the center's Cloudflare account. Cloudflare Access must let their email in to Kvell | The whole move. It is for one person, and nobody else is shown it |
+| **The account runner:** whoever runs the center's Cloudflare account. Cloudflare Access must let their email in to Kvell: with an **Email domain** rule, an address of theirs at that domain. Letting in one single address isn't written down yet, so without such an address, stop here | The whole move. It is for one person, and nobody else is shown it |
 | **At least one coming super admin,** who can sign in | To open Kvell once while the move is open (step 6). It may be the account runner. Two super admins are better: each can check the other |
 
 ## Move it
 
 1. **Check what is there.** In `cloudflare/`, sign the local tool in as
    [put-kvell-on-cloudflare](../put-kvell-on-cloudflare/SKILL.md) step 3 says, and note the account's ID, `<id>` below.
-   Kvell there must be a version that knows the move: if it is older, put this one there first, by that skill's
-   steps 1 to 5, and go on another day, once the center has used it.
+   Kvell there must be a version that knows the move. Whoever put it there noted its commit (that skill's step 11): it is new
+   enough if `git merge-base --is-ancestor $(git log -1 --format=%H --diff-filter=A -- cloudflare/skills/move-over-cloudflare/SKILL.md) <that commit> && echo yes`
+   prints `yes`. If it doesn't, or nobody knows the commit, put this one there first, by that skill's steps 1 to 5, and go on
+   another day, once the center has used it.
    `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list` shows the settings' names, never what they hold. Ask
    the account runner who `KVELL_OVERSEERS` names; it stays until step 9, since today's rules read it.
 2. **Save a backup.** For each location, someone who opens it downloads a Kvell file: **Setup**, **History**,
    **Back up or move**, **Download a Kvell file**. They keep it; nobody else opens it. It holds the location's
-   records and **not** who may open it, so it can't undo the move. Also have the account runner write down who opens
-   each location today: Setup, "Who can open this location".
+   records and **not** who may open it, so it can't undo the move. Also write down, for step 7, who opens each location today. The
+   account runner may open none, so whoever `KVELL_OVERSEERS` names reads it out, or someone who opens that location: **Setup**, **Who can open this
+   location**. With one location open to every admin, Setup may not have that section: write down everyone who uses Kvell at the center.
 3. **Pick a quiet hour,** and open the move. The setting holds today's day and the account runner's own full email,
-   the one they sign in to Kvell with:
+   the one they sign in to Kvell with. Read it back letter by letter first: whoever it names gets the page and its yes, if Access lets them in.
+   To see what Kvell says of it, have `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` running in a second window from now until step 4 is done.
 
    ```sh
    printf '%s' '2027-03-02 pat@example.com' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_MOVE
    ```
 
-   Two emails, a domain, `everyone` or a day still to come open nothing, and the Worker's log says why. It lasts 14
+   Two emails, a domain, `everyone` or a day still to come open nothing, and the log says why. It lasts 14
    days from the day in it.
 4. **The account runner opens it.** They open Kvell's address, sign in, and go to **Setup**, **Your Center**,
    **Move to People and access**. Someone who opens no location gets the page by itself.
@@ -86,20 +90,26 @@ one of them, never answers for them, and never presses the yes.
    CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_OVERSEERS
    ```
 
-   The tool asks before each; answer yes. The page stays 14 days more without them. In Cloudflare Access's own list, the account
-   runner takes off everyone under "Left out, and may still sign in". Kvell refuses them either way.
+   The tool asks before each; answer yes. The page stays 14 days more without them. Kvell refuses everyone under
+   "Left out, and may still sign in" whatever Cloudflare Access does. What the account runner can do there depends on its rule:
+   - **Email domain:** nobody can be taken off one by one, so leave the rule as it is: without it nobody gets in. Whoever left the center loses
+     the sign-in when the center closes their email account.
+   - **Cloudflare account:** someone who shouldn't be a member of the account at all is removed in its dashboard, under **Members** *(not seen yet)*.
+
    Then `npx wrangler logout`.
 
 ## Check it
 
-1. **Check again** on the page: "Nothing is left to do.", and for each location as many open it as were to
+1. The account runner reloads the page: "Nothing is left to do.", and for each location as many open it as were to
    ("4 were to open it. 4 do.").
-2. A super admin opens **People and access**, in the list of screens: everyone is there, and the first entries
+2. A super admin opens **People and access**, in the list of screens. With one location and one admin it isn't in that list: it is in
+   **Setup**, **Your Center**, **Let someone else use Kvell**. Everyone is there, and the first entries
    of the access record say who moved the center and who was named.
 3. Someone who opens one location opens Kvell: theirs is there and no other is named. Someone left out sees
    "You don't have access to Kvell. Please ask whoever manages it at your center."
 4. Someone makes a small change to a schedule and undoes it.
-5. **Hand over:** who the super admins are; that letting someone in takes two people, unless there is one super
+5. **Hand over:** who the super admins are, and **a list of all their sign-in emails kept outside Kvell**, such as in the center's password manager, put right
+   whenever one is named, removed or steps down, since the way back in needs all of them and nobody can look them up by then; that letting someone in takes two people, unless there is one super
    admin; that a location added later opens only to whoever adds it; "When every super admin is lost" below; and the
    warning about older versions. Report what was checked and what wasn't.
 
@@ -107,7 +117,12 @@ one of them, never answers for them, and never presses the yes.
 
 | What is seen | Why, and what to do |
 |---|---|
-| No line "Move to People and access" | The email in `KVELL_MOVE` isn't the one they signed in with, its day hasn't come or is over 14 days ago, or the setting was used before. The log says which: `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell`, then open Kvell. Set it again with today's day |
+| No line "Move to People and access" | The log says why. Start `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell`, wait a minute, then have the account runner open Kvell: it says the same thing at most once a minute. The next rows are what it can say |
+| Log: "someone opened Kvell with another email than the one in KVELL_MOVE" | If it was the account runner, the setting has the wrong email. Send the right one **at once**: until then the page is open to whoever has the wrong one. If it was anyone else, it is as it should be |
+| Log: "must hold a day and one full email address", "hasn't come yet" or "more than 14 days ago" | Send it again with today's day and the one email |
+| Log: "were used, ran out or were replaced before" | The same day and email never open a move twice. Send it with another day: yesterday's works at once |
+| Log: "this center is moved over already" | There is nothing to move. Delete the setting |
+| No line, and the log says nothing of `KVELL_MOVE` though the account runner opened Kvell | The Kvell there is older than the move: step 1 |
 | "Something changed since you read this. Please look at it again." | Someone changed who opens what meanwhile. Nothing was moved. Read what is marked New, then press again |
 | "Something still needs your answer." | A question is open. Nothing was moved |
 | "Kvell can't explain a difference, so nothing was moved." with a support code | Stop. Give the code to whoever builds Kvell. Don't try to get round it |
@@ -125,19 +140,26 @@ was left out, end what someone shouldn't open. The account runner can't, from th
 Only when none of them can open Kvell any more. The locations go on working meanwhile. If even one can, they
 ask for another super admin in People and access instead.
 
-1. Agree with the center who will be the new one, and have the emails of **every** super admin there is.
+1. Agree with the center who will be the new one, and have the emails of **every** super admin there is, from the list the center keeps (the hand-over).
+   Kvell can't show it any more. One left out ends the setting for good, and one too many does no harm, so when unsure whether someone was one, list them too.
+   Never list the new one.
    **Say the risk:** a super admin who is only away for the whole 14 days would be pushed aside, so try to reach
    each of them first.
-2. On the account runner's yes, set today's day, the new one's email, the word `lost`, and every super admin's email:
+2. Sign the local tool in as in step 1 of the move. In a second window start `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler tail kvell` and leave it
+   running until step 3 is done. On the account runner's yes, set today's day, the new one's email, the word `lost`, and every super admin's email:
 
    ```sh
    printf '%s' '2027-03-02 riley@example.com lost dana@example.com morgan@example.com' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_NEW_SUPER_ADMIN
    ```
 
 3. Have anyone open Kvell once straight away: the 14 days begin when Kvell first sees the setting, which must be
-   within 7 days of the day in it. The log says "KVELL_NEW_SUPER_ADMIN was seen."; anything else it says is why it does nothing.
+   within 7 days of the day in it. The log says "KVELL_NEW_SUPER_ADMIN was seen.", and later, whenever Kvell is opened, "has been waiting since" and the
+   day. Anything else it says is why it does nothing. Then `npx wrangler logout`.
+   If it says the setting must list every email, "3 emails in all", the list was short, or an email in it is wrong. Every super admin is told that someone tried. Find
+   who is missing (ask everyone who opens Kvell who has been a super admin), and send it again with them in it: the 14 days begin then. If nobody can say, stop:
+   whoever builds Kvell has to help.
 4. Leave the setting as it is. If any super admin opens Kvell in the 14 days, it is over for good, and every super
    admin is told that someone tried.
 5. After the 14 days, and before 30 are over, the new one signs in, and is a super admin. They open no location by it.
-6. They open People and access, remove each lost super admin, and ask for what is needed. Then delete the setting:
+6. They open People and access, remove each lost super admin, and ask for what is needed. Then sign the local tool in, delete the setting, and sign it out:
    `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_NEW_SUPER_ADMIN`.

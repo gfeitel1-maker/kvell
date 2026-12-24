@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { Place } from './place.ts';
 import { personOf } from './person.ts';
-import { notAll, NOT_KEPT, SAYS, wayBackSetting } from './wayBack.ts';
+import { notAll, NOT_KEPT, SAYS, stillWaits, wayBackSetting } from './wayBack.ts';
 import { keptIn } from '../core/door/kept.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,7 +39,7 @@ async function access(more = {}) {
 /** Kvell on Cloudflare over a center moved over (`moved`), its setting as given; `failNext`: the next write of these fails. */
 async function kvell({ setting = SETTING, moved = true, records = access() } = {}) {
     const db = new DatabaseSync(':memory:');
-    const k = { failNext: false, clock: START, said: [] };
+    const k = { failNext: false, clock: START, said: [], still: [] };
     const storage = {
         sql: {
             exec(query, ...values) {
@@ -66,7 +66,7 @@ async function kvell({ setting = SETTING, moved = true, records = access() } = {
     k.set = (value) => {
         const env = value === null ? {} : { KVELL_NEW_SUPER_ADMIN: value };
         const was = console.error; // which the place takes hold of as it is made
-        console.error = (words) => k.said.push(words);
+        console.error = (words) => (words.startsWith(STILL) ? k.still : k.said).push(words);
         k.place = new Place({ storage }, env, { clock: () => k.clock, wasm: KEEPER });
         console.error = was;
     };
@@ -87,7 +87,23 @@ async function kvell({ setting = SETTING, moved = true, records = access() } = {
     k.after = (days) => (k.clock = START + days * DAY);
     return k;
 }
+const STILL = stillWaits(START).split('2027')[0];
 const TRIED = { What: 'triedToName', Account: 'cloudflare' };
+
+test('while it waits the log says so again, with the day it was first seen, so whoever follows it late can tell', async () => {
+    const k = await kvell();
+    await k.call('sam');
+    assert.deepEqual([k.said, k.still], [[SAYS.waits], []]);
+    await k.call('sam');
+    await k.call('sam');
+    assert.deepEqual(k.still, [stillWaits(START)]);
+    k.after(3);
+    k.set(SETTING);
+    await k.call('sam');
+    assert.deepEqual([k.said, k.still], [[SAYS.waits], [stillWaits(START), stillWaits(START)]]);
+    assert.match(stillWaits(START), /since 2027-03-02/);
+    assert.doesNotMatch(stillWaits(START), /@/);
+});
 
 test('ACCESS-62 ACCESS-77 whoever is named is a super admin when they sign in after 14 days in which no super admin opened Kvell, and not before', async () => {
     const k = await kvell();
@@ -416,7 +432,7 @@ test('a setting is a day, one full email, the word lost and full emails, and any
         await k.call('sam');
         k.after(14);
         await k.call('riley');
-        assert.deepEqual([setting, k.supers().length, k.said, k.kept()], [setting, 2, [SAYS.notOne], null]);
+        assert.deepEqual([setting, k.supers().length, k.said, k.kept()], [setting, 2, [SAYS.notOne, SAYS.notOne], null]);
     }
 });
 
@@ -477,7 +493,7 @@ test('a center not moved over names nobody, and keeps nothing of it', async () =
     await k.call('sam');
     k.after(14);
     await k.call('riley');
-    assert.deepEqual([k.said, k.kept(), k.access()], [[SAYS.notMoved], null, undefined]);
+    assert.deepEqual([k.said, k.kept(), k.access()], [[SAYS.notMoved, SAYS.notMoved], null, undefined]);
 });
 
 test('what Kvell answers and what is kept never hold the setting', async () => {

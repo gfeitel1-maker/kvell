@@ -169,6 +169,9 @@ private class KvellWayBackTest {
         for (Boolean putsBack : new List<Boolean>{ false, true }) {
             for (String first : new List<String>{ 'Casey', 'Dana', 'Jordan' }) refused(KvellWayBack.NOT_THE_RUNNER, first, putsBack, usernames.get('Jordan'), first + ', puts back: ' + putsBack);
         }
+        freeze('Riley');
+        refused(KvellWayBack.NOT_THE_RUNNER, 'Riley', false, usernames.get('Jordan'), 'nor someone frozen who runs it');
+        freeze('Riley', false);
         System.runAs(new User(Id = UserInfo.getUserId())) {
             update new User(Id = people.get('Riley').Id, ProfileId = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id);
         }

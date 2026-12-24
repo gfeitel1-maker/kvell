@@ -1247,7 +1247,15 @@ describe('Salesforce files', () => {
         // Who runs the account is asked before anything else, and takes both rights; the page is for whoever opened it, while they still hold them.
         expect(method('openFor').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['String me = UserInfo.getUserId();', 'if (!runsTheAccount(me)) throw new RefusedException(NOT_THE_RUNNER);']);
         for (const name of ['open', 'takeOver']) expect(method(name).split('\n').slice(1).map((l) => l.trim())).toEqual([`openFor(${name === 'takeOver'});`]);
-        expect(method('runsTheAccount')).toContain('return changesAll && managesUsers;');
+        expect(method('runsTheAccount')).toContain('return giveBoth(sets) && [SELECT Id FROM UserLogin WHERE UserId = :person AND IsFrozen = true WITH SYSTEM_MODE LIMIT 1].isEmpty();');
+        expect(method('runsTheAccount')).toContain('WHERE AssigneeId = :person AND Assignee.IsActive = true WITH SYSTEM_MODE');
+        // Each right from its own field, wherever a set comes from: only giveBoth reads them.
+        const both = method('giveBoth');
+        for (const [right, field] of [['changesAll', 'PermissionsModifyAllData'], ['managesUsers', 'PermissionsManageUsers']]) {
+            expect(both).toContain(`${right} = ${right} || one.${field};`);
+            expect(move.match(new RegExp(`\\.${field}\\b`, 'g'))).toHaveLength(2); // there, and in the query of what each person holds
+        }
+        expect(both).toContain('return changesAll && managesUsers;');
         expect(method('isTheirs')).toContain('return row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);');
         expect(method('page').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['Kvell_Move__c row = kept();', "if (!isTheirs(row)) throw KvellAnswers.refusal(WHY.get('notYours'));"]);
         const changed = method('changed');

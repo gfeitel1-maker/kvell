@@ -44,8 +44,10 @@ the line for them, signs in as them, answers for them or presses the yes.
 
 ## Move it
 
-1. **Check what is there.** The org must have a Kvell that knows the move: if it is older, deploy this one first, by
-   [deploy-to-org](../deploy-to-org/SKILL.md), and go on another day, once the center has used it. Its locations must be private
+1. **Check what is there.** The org must have a Kvell that knows the move. That it has a class `KvellMove` doesn't show it: the versions
+   just before have one that refuses. Whoever deployed it knows the commit: it is new enough if
+   `git merge-base --is-ancestor $(git log -1 --format=%H --diff-filter=A -- salesforce/skills/move-over/SKILL.md) <that commit> && echo yes` prints `yes`. If it
+   doesn't, or nobody knows the commit, deploy this one first, by [deploy-to-org](../deploy-to-org/SKILL.md), and go on another day, once the center has used it. Its locations must be private
    ([private-locations](../private-locations/SKILL.md)). In these, use the center's alias in place of `kvell`:
 
    ```sh
@@ -58,7 +60,11 @@ the line for them, signs in as them, answers for them or presses the yes.
    Kvell's email can go on running as that account: nothing about mail needs doing.
 2. **Save a backup.** For each location, someone who opens it downloads a Kvell file: **Setup**, **History**, **Back up or move**,
    **Download a Kvell file**. They keep it; nobody else opens it. It holds the location's records and **not** who may open it, so it
-   can't undo the move. Also have the account runner write down who opens each location today: Setup, "Who can open this location".
+   can't undo the move. Also write down, for step 7, who opens each location today. The account runner may open none in Kvell, so someone with
+   the old permission reads it out, or someone who opens that location: **Setup**, **Who can open this location**. With one location open to every admin, Setup
+   may not have that section: write down who has Kvell Admin instead:
+   `sf data query --target-org kvell --query "SELECT Assignee.Name, Assignee.IsActive FROM PermissionSetAssignment WHERE PermissionSet.Name = 'Kvell_Admin'"`
+   (it doesn't list who has it through a permission set group).
 3. **Pick a quiet hour.** For a few minutes nobody can change who opens a location, or add or remove one. Planning goes on.
    Leave the role setting in step 10 alone until then: changed now, it changes who opens what, and the move stops.
 4. **The account runner opens the move.** In Salesforce: the gear at the top right, **Developer Console**, then **Debug**, **Open Execute Anonymous
@@ -96,13 +102,17 @@ the line for them, signs in as them, answers for them or presses the yes.
 
 ## Check it
 
-1. **Check again** on the page: Kvell has nothing left to put right, and for each location as many open it as were to ("14 were to open it. 14 do.").
-2. A super admin opens **People and access**: everyone is there, and the record says who moved the center and who was named.
+1. The account runner reloads the page ("Check again" is there only while something is left): Kvell has nothing left to put right, and for each location as many open it as were to ("14 were to open it. 14 do.").
+2. A super admin opens **People and access**, in the list of screens. With one location and one admin it isn't in that list: it is in **Setup**, **Your Center**,
+   **Let someone else use Kvell**. Everyone is there, and the record says who moved the center and who was named.
 3. Someone who opens one location opens Kvell: theirs is there and no other is named, in Kvell and in Salesforce's own list of locations.
    Someone left out sees "You don't have access to Kvell. Please ask whoever manages it at your center."
 4. Someone makes a small change to a schedule and undoes it. An admin forwards one made-up request to Kvell's address, where the center uses one.
-5. **Come back after two hours.** The hourly check must have run by itself: People and access doesn't say "Kvell hasn't been able to check for over 3 hours",
-   and Setup, **Scheduled Jobs** lists "Kvell: matches who Salesforce shows each department" with a next run. **Look once more the next day.**
+5. **Come back after more than 3 hours,** 4 to be safe, and not sooner: the tidying's own check counts as the last one until then, so nothing would be said even if the
+   hourly check never ran. It must have run by itself. Setup, **Apex Jobs** lists `KvellAccessJob`, Completed with no failures, begun about 10 minutes past
+   each hour since the move *(not seen yet)*; and People and access doesn't say "Kvell hasn't been able to check for over 3 hours", with nobody having changed access or pressed
+   "Put this right" in those hours, which start a check too. That Setup, **Scheduled Jobs** lists "Kvell: matches who Salesforce shows each
+   department" with a next run shows only that it is planned. **Look once more the next day.**
 6. **Hand over:** who the super admins are; that letting someone in takes two people, unless there is one super admin; that a location added later opens
    only to whoever adds it; that someone removed needs Kvell Admin given again before they can be let back in; "When every super admin is lost" below; and
    the warning about older versions. Report what was checked and what wasn't.

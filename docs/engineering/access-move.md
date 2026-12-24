@@ -34,8 +34,8 @@ It takes two proofs: something only the account runner can do, then their own ye
 
 | | Opening it | Who then sees the page |
 |---|---|---|
-| **Salesforce** | They run one line, `KvellMove.open();`, in Salesforce's Developer Console (or a builder runs it with them, through the skill). No screen and not the connector can call it. It refuses anyone without both Modify All Data and Manage Users, looked up live | That person alone, and only while they still hold both. They need Kvell Admin to open Kvell at all, and can give it to themselves |
-| **Cloudflare** | They add a setting to the Worker, `KVELL_MOVE`, holding a day and one full email address: `2027-03-02 pat@example.com`. Anything else (two addresses, a domain, `everyone`, a day still to come anywhere in the world) opens nothing, and the Worker's log says so | Whoever Access signs in with that email |
+| **Salesforce** | They run one line, `KvellMove.open();`, in Salesforce's Developer Console (or a builder runs it with them, through the skill). No screen and not the connector can call it. It refuses anyone without both Modify All Data and Manage Users, looked up live, and anyone turned off or frozen, whose session may go on (to check). Whether rights given until a day, or by a permission set that has to be activated in a session, stop counting when they end is to check in the rehearsal | That person alone, and only while all of that still holds. They need Kvell Admin to open Kvell at all, and can give it to themselves |
+| **Cloudflare** | They add a setting to the Worker, `KVELL_MOVE`, holding a day and one full email address: `2027-03-02 pat@example.com`. Anything else (two addresses, a domain, `everyone`, a day still to come anywhere in the world) opens nothing. The Worker's log says so, and why whenever the setting opens nothing or someone else opens Kvell, naming nobody and at most once a minute | Whoever Access signs in with that email |
 | **One computer** | Not offered: see "Windows" | Nobody |
 
 - An opened move lasts 14 days, on Cloudflare from the day in the setting: with March 2 in it, `until` is March 16. Then the page is gone and the draft with it, until it is opened again.
@@ -557,7 +557,7 @@ On Cloudflare the access records are kept in the same save as everything else. I
 |---|---|---|
 | The empty queue, `Kvell_Departments` | The package, or the job `KvellMove.open` starts | The move won't go on unless the queue is there, may own a location and has nobody in it. Someone put in it later is found by the daily look |
 | Every department owned by the queue | The tidying | None has another owner. Looked up as the page opens |
-| The hourly job | The first step after the switch, with `System.schedule`, as the account runner | It is there, and "last found all right" is under 3 hours old. The skill comes back after two hours to see that it ran by itself |
+| The hourly job | The first step after the switch, with `System.schedule`, as the account runner | It is there, and "last found all right" is under 3 hours old. The skill comes back after more than 3 hours to see that it ran by itself: sooner, the tidying's own matching still counts |
 | Who the job runs as | It stops if that person's account is turned off (to check). So the move is best made from an account that stays, and the skill says so | People and access says when it is over 3 hours old. "Put this right" then schedules it again, as the super admin who presses it (to check that they may) |
 | The old permission taken | The tidying; from a group, the account runner | Nobody holds `Kvell_Overseer`, directly or through a group |
 | Kvell Admin of someone left out | The account runner, if they no longer need it | Named on the page. Kvell refuses them either way |
@@ -705,6 +705,7 @@ The skill gained one thing from it: a center still in its first setup shows "Mov
 
 - **Salesforce, all of it.** [move-over](../../salesforce/skills/move-over/SKILL.md) has been followed by nobody. No org was used for it, and what ran in one before were check-only runs.
 - **A real Cloudflare account:** Access signing people in, the settings sent and deleted by the skill's own commands, its log read from there, and a newer or older Kvell put over a moved center there.
+- **On Salesforce, in that rehearsal, who runs the account:** someone whose permission set with the two rights has run out, someone whose set needs a session to be activated, one with both rights through a permission set group, and one whose group mutes one of them. No test makes these. Each must be let in or refused as Salesforce itself would.
 - **Real days passing** on Cloudflare: the 14 days of a move, and of the way back in, were seen only with a test's clock.
 - **The skills followed by someone who didn't write them,** which the table below asks for.
 
