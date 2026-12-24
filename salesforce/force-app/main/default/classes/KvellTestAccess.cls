@@ -17,13 +17,18 @@ public without sharing class KvellTestAccess {
 
     /** The same, past the triggers of the two access objects. */
     public static void past(String operation, SObject row) {
+        pastTheTriggers(operation, row);
+        KvellAccessStore.moved = null; // as a new transaction would find it
+        KvellAccessStore.forget();
+    }
+
+    private static void pastTheTriggers(String operation, SObject row) {
         KvellAccessStore.openInTest = true;
         try {
             plainly(operation, row);
         } finally {
             KvellAccessStore.openInTest = false;
         }
-        KvellAccessStore.moved = null; // as a new transaction would find it
     }
 
     /** Moves this test's center over, its access holding these records. */
@@ -36,6 +41,11 @@ public without sharing class KvellTestAccess {
     /** These records in place of those kept, as if a change had made them; nothing else is touched. */
     public static void keep(Map<String, Object> center) {
         keepText(JSON.serialize(center));
+    }
+
+    /** The same, saved by someone else in the middle of a call: what that call has read already it still remembers. */
+    public static void keepMeanwhile(Map<String, Object> center) {
+        pastTheTriggers('update', new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Body_1__c = JSON.serialize(center)));
     }
 
     public static void keepText(String text) {

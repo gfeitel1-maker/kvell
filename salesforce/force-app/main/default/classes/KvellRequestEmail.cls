@@ -29,7 +29,9 @@
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin and be able to open
- * every location (Kvell Overseer).
+ * every location (Kvell Overseer). In a center moved over to People and access (none is yet) that user may
+ * open nothing: the access question has answered for the forwarder, or the address for the teacher, and both
+ * kinds of mail are saved in system mode (docs/engineering/access-salesforce.md, "What must ask").
  */
 public with sharing class KvellRequestEmail implements Messaging.InboundEmailHandler {
     /** The most text a request keeps, as Add request allows (LEAVE-13). */
@@ -117,9 +119,11 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                Database.insert(new Kvell_Request__c(
+                Kvell_Request__c request = new Kvell_Request__c(
                     Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
-                ), AccessLevel.USER_MODE);
+                );
+                if (KvellAccessStore.movedOver()) new Forwarded().save(request);
+                else Database.insert(request, AccessLevel.USER_MODE);
             } catch (Exception e) {
                 refusal = NOT_SAVED;
             }
@@ -156,10 +160,20 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
+     * A forwarded request saved in a center moved over, once its forwarder is found to open the location. Without sharing:
+     * with it, system mode or not, Salesforce asks whether the user the address runs as may add to that location.
+     */
+    private without sharing class Forwarded {
+        void save(Kvell_Request__c request) {
+            Database.insert(request, AccessLevel.SYSTEM_MODE);
+        }
+    }
+
+    /**
      * LEAVE-82: a teacher's own email, matched by address (compared without case) to exactly one active
      * teacher among every location's; saved only when that teacher is at the location whose address it came
      * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Without sharing to find the teacher, never shown; saved as the user
-     * the address runs as (user mode, ACCESS-5).
+     * the address runs as (user mode, ACCESS-5), or in system mode in a center moved over.
      */
     @TestVisible
     private without sharing class AsTeacher {
@@ -185,7 +199,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             Database.insert(new Kvell_Request__c(
                 Center__c = teacher.Center__c, Teacher__c = teacher.Id, Source__c = 'Teacher email', Status__c = 'New',
                 Text__c = KvellText.clip(text, MAX_TEXT), From__c = KvellText.clip(address, 255)
-            ), AccessLevel.USER_MODE);
+            ), KvellAccessStore.movedOver() ? AccessLevel.SYSTEM_MODE : AccessLevel.USER_MODE);
         }
     }
 

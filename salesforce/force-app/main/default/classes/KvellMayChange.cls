@@ -5,7 +5,7 @@
  * to core/door/cases/staticresources/KvellAccessChangeCases.json. Who may do each is KvellMay's to say, always;
  * this says what a change does.
  *
- * Nothing calls it yet. It reads and saves nothing in Salesforce, and never throws: what it can't read is
+ * Nothing calls change yet; KvellAccessParts uses what it takes out, puts in and keeps with. It reads and saves nothing in Salesforce, and never throws: what it can't read is
  * 'unreadable'. Only one of Salesforce's own limits (time, memory, depth), which Apex can't catch, could stop it, and
  * then nothing is saved. It works on a copy of the records, so what it is given stays as it was, and changing what it
  * answers never changes that either. A field that is missing isn't one that is null (containsKey, not get).
@@ -18,7 +18,7 @@ public with sharing class KvellMayChange {
     private static final String LAST_SUPER_ADMIN = 'lastSuperAdmin';
 
     private static final Set<String> CHANGES = new Set<String>{ 'ask', 'decide', 'withdraw', 'end', 'remove', 'stepDown', 'addPosition' };
-    private static final List<String> LISTS_WITH_IDS = new List<String>{ 'parts', 'users', 'positions', 'letIns', 'requests' };
+    public static final List<String> LISTS_WITH_IDS = new List<String>{ 'parts', 'users', 'positions', 'letIns', 'requests' };
     /** The fields each kind of request uses. The ask names each the same, but for its first letter, a small one. */
     private static final Map<String, List<String>> WANTS = new Map<String, List<String>>{
         'hold' => new List<String>{ 'Position', 'User', 'SameAs', 'From', 'To' },
@@ -90,7 +90,7 @@ public with sharing class KvellMayChange {
         return CHANGES.contains(KvellMay.idOf(change.get('do')));
     }
 
-    private static Boolean isListOrNothing(Object value) {
+    public static Boolean isListOrNothing(Object value) {
         return value == null || value instanceof List<Object>;
     }
 
@@ -583,7 +583,7 @@ public with sharing class KvellMayChange {
      * Takes out of the list `owner` has by this name every entry with one of these ids in one of these fields, and
      * answers them. What isn't a record stays in its place, and a list with nothing to take out is left as it is, there or not.
      */
-    private static List<Map<String, Object>> takeOut(Map<String, Object> owner, String name, Set<String> fields, Set<String> ids, String want) {
+    public static List<Map<String, Object>> takeOut(Map<String, Object> owner, String name, Set<String> fields, Set<String> ids, String want) {
         List<Map<String, Object>> taken = new List<Map<String, Object>>();
         if (!(owner.get(name) instanceof List<Object>)) return taken;
         List<Object> left = new List<Object>();
@@ -604,13 +604,13 @@ public with sharing class KvellMayChange {
     }
 
     /** Puts this last in the list `owner` has by this name, which is empty when it is missing, null or no list. */
-    private static void addTo(Map<String, Object> owner, String name, Map<String, Object> one) {
+    public static void addTo(Map<String, Object> owner, String name, Map<String, Object> one) {
         if (!(owner.get(name) instanceof List<Object>)) owner.put(name, new List<Object>());
         ((List<Object>) owner.get(name)).add(one);
     }
 
     /** A request's fields as the access record keeps them: all but its `Id`, those not given left out. */
-    private static Map<String, Object> asKept(Map<String, Object> request) {
+    public static Map<String, Object> asKept(Map<String, Object> request) {
         Map<String, Object> kept = new Map<String, Object>();
         for (String field : REQUEST_FIELDS) {
             if (request.get(field) != null) kept.put(field, request.get(field));
@@ -619,7 +619,7 @@ public with sharing class KvellMayChange {
     }
 
     /** These fields as they were: one it never had is left out, and a null stays. */
-    private static Map<String, Object> asItWas(Map<String, Object> one, List<String> fields) {
+    public static Map<String, Object> asItWas(Map<String, Object> one, List<String> fields) {
         Map<String, Object> was = new Map<String, Object>();
         for (String field : fields) {
             if (one.containsKey(field)) was.put(field, one.get(field));
@@ -627,7 +627,7 @@ public with sharing class KvellMayChange {
         return was;
     }
 
-    private static Map<String, Object> letInAsItWas(Map<String, Object> letIn) {
+    public static Map<String, Object> letInAsItWas(Map<String, Object> letIn) {
         Map<String, Object> was = asItWas(letIn, new List<String>{ 'User', 'Part', 'From', 'To' });
         if (letIn.containsKey('Id')) was.put('LetIn', letIn.get('Id'));
         return was;

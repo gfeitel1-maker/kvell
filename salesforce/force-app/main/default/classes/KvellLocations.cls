@@ -4,7 +4,8 @@
  * the one place that says which locations the signed-in admin can open, which one to use, and which
  * location a record belongs to. Locations are read as that admin (user mode, with sharing), so
  * whoever can't open one never meets it here (ACCESS-42); only where a record belongs, and whether
- * there is any location at all, is told whoever asks.
+ * there is any location at all, is told whoever asks. In a center moved over to People and access (none is
+ * yet) the access question must open a location too (docs/engineering/access-salesforce.md, "What must ask").
  */
 public with sharing class KvellLocations {
     /** How each kind of record says its location. Support logs have none. */
@@ -37,7 +38,20 @@ public with sharing class KvellLocations {
 
     /** Every location the signed-in admin can open, by name. */
     public static List<Kvell_Center__c> all() {
-        return [SELECT Id, Name, Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Name, Id];
+        List<Kvell_Center__c> shown = [SELECT Id, Name, Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Name, Id];
+        if (!KvellAccessStore.movedOver()) return shown;
+        Set<String> open = KvellAccessStore.opens();
+        List<Kvell_Center__c> both = new List<Kvell_Center__c>();
+        for (Kvell_Center__c c : shown) if (open.contains((String) c.Id)) both.add(c);
+        return both;
+    }
+
+    /**
+     * Whether the center is moved over and the access question doesn't open this location (null is none) to whoever is
+     * signed in. For a read that isn't of a location all() gave; Salesforce's own sharing must still show them the records.
+     */
+    public static Boolean isRefused(Id location) {
+        return KvellAccessStore.movedOver() && KvellAccessStore.may(new Map<String, Object>{ 'do' => 'open', 'part' => (String) location }) != 'yes';
     }
 
     /** The location asked for, when the admin can open it; null otherwise. */
@@ -58,9 +72,12 @@ public with sharing class KvellLocations {
         return all.size() == 1 ? all[0] : null;
     }
 
-    /** ACCESS-47: there is a location, though the signed-in admin can open none: never taken for "none yet". */
+    /**
+     * ACCESS-47: there is a location, though the signed-in admin can open none: never taken for "none yet". Moved over, so is
+     * having none yet for someone who couldn't add the first.
+     */
     public static Boolean noneToOpen(List<Kvell_Center__c> all) {
-        return all.isEmpty() && any();
+        return all.isEmpty() && (any() || (KvellAccessStore.movedOver() && !KvellAccessStore.counts()));
     }
 
     /** There is a location at all, whoever asks. */
@@ -70,7 +87,7 @@ public with sharing class KvellLocations {
 
     /** The locations every one of these people can open and save at (a request is saved at one), whoever asks (LEAVE-76). */
     public static Set<Id> openTo(Set<Id> people) {
-        return new Everywhere().openTo(people);
+        return KvellAccessStore.movedOver() ? KvellAccessNow.openTo(people) : new Everywhere().openTo(people);
     }
 
     /** Which of these are kept to the people chosen (SETUP-100). */

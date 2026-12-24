@@ -170,10 +170,16 @@ public with sharing class KvellAnswers {
     private static Map<String, Object> heldWords() {
         if (centerWords == null) {
             centerWords = new Map<String, Object>();
+            Id whose = wordsOf;
+            if (KvellAccessStore.movedOver()) {
+                // Only the words of a location the access question opens; of none, Kvell's own.
+                if (whose == null) whose = KvellLocations.only(KvellLocations.all())?.Id;
+                if (KvellLocations.isRefused(whose)) return centerWords;
+            }
             // Someone who can't read the center gets Salesforce's refusal, answered as no access (isAccess).
-            List<Kvell_Center__c> centers = wordsOf == null
+            List<Kvell_Center__c> centers = whose == null
                 ? [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE LIMIT 2]
-                : [SELECT Words__c FROM Kvell_Center__c WHERE Id = :wordsOf WITH USER_MODE];
+                : [SELECT Words__c FROM Kvell_Center__c WHERE Id = :whose WITH USER_MODE];
             try {
                 if (centers.size() == 1 && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
             } catch (Exception e) {
