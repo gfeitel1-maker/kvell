@@ -193,11 +193,14 @@ fn expected(facts: &Value, answers: &Value) -> Expected {
         }
     }
     let settled = waiting.is_empty();
-    let is_over = |p: &Value| !waiting.contains(&id(p)) && rows(p).iter().any(|r| *r != Row::Not);
+    let is_over = |p: &Value| {
+        row_of_person(facts, answers, p) == Some(Row::WholeCenter)
+            || (!waiting.contains(&id(p)) && rows(p).iter().any(|r| *r != Row::Not))
+    };
     let over: Vec<&Value> = people.iter().filter(|p| is_over(p)).collect();
 
     // Who is one person: spread what was said until a round adds nothing.
-    let mut groups: BTreeMap<String, BTreeSet<String>> = over
+    let mut groups: BTreeMap<String, BTreeSet<String>> = people
         .iter()
         .map(|p| (id(p), BTreeSet::from([id(p)])))
         .collect();
@@ -225,8 +228,9 @@ fn expected(facts: &Value, answers: &Value) -> Expected {
         let (a, b) = (word(a, field), word(b, field));
         !a.is_empty() && a.eq_ignore_ascii_case(&b)
     };
-    for (i, a) in over.iter().enumerate() {
-        for b in &over[i + 1..] {
+    let are_over: BTreeSet<String> = over.iter().map(|p| id(p)).collect();
+    for (i, a) in people.iter().enumerate() {
+        for b in &people[i + 1..] {
             let (one, two) = (id(a), id(b));
             let is_pair = |x: &str, y: &str| (x, y) == (&*one, &*two) || (y, x) == (&*one, &*two);
             let answer = same
@@ -235,8 +239,12 @@ fn expected(facts: &Value, answers: &Value) -> Expected {
                 .map(|(_, _, yes)| *yes);
             let are_one = groups[&one].contains(&two);
             let looks_it = alike(a, b, "Name") || alike(a, b, "Email");
-            let is_said_wrong = are_one && answer == Some(false);
-            if is_said_wrong || (looks_it && !are_one && answer.is_none()) {
+            // It matters only where it makes two brought over one person.
+            let is_said_wrong = are_one
+                && answer == Some(false)
+                && groups[&one].intersection(&are_over).count() > 1;
+            let are_both_over = are_over.contains(&one) && are_over.contains(&two);
+            if is_said_wrong || (looks_it && !are_one && answer.is_none() && are_both_over) {
                 ask("same", format!("{one} {two}"));
             }
         }
@@ -294,6 +302,7 @@ fn expected(facts: &Value, answers: &Value) -> Expected {
             let refused = is(p, "Old") && said(answers, "Supers", &id(p)) == Some(false);
             let why = match (today.is_empty(), after) {
                 (true, "-") => continue,
+                (false, "-") if waiting.contains(&id(p)) => "?",
                 (false, "-") if p.get("Name").is_null() => "noName",
                 (false, "-") if said(answers, "Keep", &id(p)) == Some(false) => "leftOut",
                 (false, "-") if left_out_here => "leftOut",
@@ -358,7 +367,13 @@ fn expected(facts: &Value, answers: &Value) -> Expected {
         opens,
         supers,
         left_out: left_out.map(id).collect(),
-        over: groups,
+        over: over
+            .iter()
+            .map(|p| {
+                let same = groups[&id(p)].intersection(&are_over);
+                (id(p), same.cloned().collect())
+            })
+            .collect(),
     }
 }
 
@@ -368,7 +383,7 @@ fn made_up_facts(dice: &mut Dice) -> Value {
     let is_cloudflare = dice.percent(35);
     let is_faulty = dice.percent(10);
     let mut locations = Vec::new();
-    for id in &LOCATIONS[..dice.below(LOCATIONS.len()) + 1] {
+    for id in &LOCATIONS[..dice.below(LOCATIONS.len() * 8 + 1).div_ceil(8)] {
         let zone = if dice.percent(6) {
             Value::Null
         } else {

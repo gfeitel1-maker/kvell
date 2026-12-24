@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use kvell_rules::Value;
 use kvell_rules::value::{list, record};
 
+use crate::letters::{fold, letter_or_number, mark};
 use crate::{Answer, id_of, may, real_date};
 
 /// What can be asked, in the order it is.
@@ -391,7 +392,7 @@ fn is_space(c: char) -> bool {
 
 /// A letter, a digit or a mark: what makes a word longer.
 fn is_wordy(c: Option<&char>) -> bool {
-    c.is_some_and(|c| c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(c))
+    c.is_some_and(|c| letter_or_number(*c) || mark(*c))
 }
 
 fn is_apostrophe(c: Option<&char>) -> bool {
@@ -400,8 +401,8 @@ fn is_apostrophe(c: Option<&char>) -> bool {
 
 /// Whether text holds a full name (of two words or more), as an erasure looks for one (HIST-30): whole, with
 /// any spaces between its words, any apostrophe and capitals aside. When the check for adding a position is
-/// here too (the door's `holds_full_name`, in erase.rs, which has every letter there is), the two should be that
-/// one.
+/// here too (the door's `holds_full_name`, in erase.rs), the two should be one, in this crate: the door can ask
+/// it, and it can't ask the door.
 fn names_someone(text: &str, name: &str) -> bool {
     let words: Vec<Vec<char>> = name
         .split(is_space)
@@ -410,9 +411,7 @@ fn names_someone(text: &str, name: &str) -> bool {
         .collect();
     let at: Vec<char> = text.chars().collect();
     let alike = |a: char, b: char| {
-        a == b
-            || a.to_lowercase().eq(b.to_lowercase())
-            || (is_apostrophe(Some(&a)) && is_apostrophe(Some(&b)))
+        a == b || fold(a) == fold(b) || (is_apostrophe(Some(&a)) && is_apostrophe(Some(&b)))
     };
     // Where the name ends when it starts here.
     let end_of = |start: usize| {
@@ -537,8 +536,8 @@ impl<'a> Given<'a> {
         decided
     }
 
-    /// Why someone who opens a location today won't, from the facts and the answers alone; None when nothing
-    /// given says.
+    /// Why someone with nothing left to answer, who opens a location today, won't: from the facts and the
+    /// answers alone; None when nothing given says.
     fn why_lost(&self, person: &Person<'a>, location: &'a str) -> Option<&'static str> {
         let how = self.how(person, location)?;
         let place = self.said_as.get(&(person.id, Some(location)));
@@ -554,43 +553,48 @@ impl<'a> Given<'a> {
         }
     }
 
-    /// Which of those brought over are one person: for each, the first who is the same; and each two it must
-    /// be asked about.
-    fn same_people(&self, over: &[Decided]) -> (Vec<usize>, Vec<Ask>) {
-        let place_of: HashMap<&str, usize> = over
-            .iter()
-            .enumerate()
-            .map(|(i, d)| (d.person.id, i))
-            .collect();
-        let mut first: Vec<usize> = (0..over.len()).collect();
+    /// Who is one person: for everyone, the place in `people` of the one who stands for them, the same for all
+    /// who are one; and each two it must be asked about. What was said is joined over everyone, since two
+    /// brought over can be one person by way of someone who isn't.
+    fn same_people(&self, over: &[Decided]) -> (HashMap<&'a str, usize>, Vec<Ask>) {
+        let ids = self.people.iter().enumerate().map(|(i, p)| (p.id, i));
+        let mut stands: HashMap<&str, usize> = ids.collect();
         let mut said_no = HashSet::new();
         for same in &self.same {
-            let [Some(&a), Some(&b)] = same.users.map(|user| place_of.get(user)) else {
+            let [a, b] = same.users;
+            let (Some(&one), Some(&other)) = (stands.get(a), stands.get(b)) else {
                 continue;
             };
             if !same.yes {
-                said_no.insert((a.min(b), a.max(b)));
+                said_no.extend([(a, b), (b, a)]);
                 continue;
             }
-            let (low, high) = (first[a].min(first[b]), first[a].max(first[b]));
-            for one in first.iter_mut().filter(|one| **one == high) {
-                *one = low;
+            for stand in stands.values_mut().filter(|stand| **stand == other) {
+                *stand = one;
             }
+        }
+        // How many are brought over of each person: it matters who is one only where there are two.
+        let is_over: HashSet<&str> = over.iter().map(|d| d.person.id).collect();
+        let mut count: HashMap<usize, usize> = HashMap::new();
+        for user in &is_over {
+            *count.entry(stands[user]).or_default() += 1;
         }
         // Capitals A to Z aside.
         let alike = |a: Option<&str>, b: Option<&str>| {
             a.zip(b).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
         };
         let mut asks = Vec::new();
-        for (a, one) in over.iter().enumerate() {
-            for (b, other) in over.iter().enumerate().skip(a + 1) {
-                let (one, other) = (one.person, other.person);
-                let no = said_no.contains(&(a, b));
-                let must_ask = if first[a] == first[b] {
+        for (i, one) in self.people.iter().enumerate() {
+            for other in &self.people[i + 1..] {
+                let no = said_no.contains(&(one.id, other.id));
+                let person = stands[one.id];
+                let must_ask = if person == stands[other.id] {
                     // Said to be two people, but one by the other answers.
-                    no
+                    no && count.get(&person).is_some_and(|count| *count > 1)
                 } else {
-                    !no && (alike(one.name, other.name) || alike(one.email, other.email))
+                    !no && is_over.contains(one.id)
+                        && is_over.contains(other.id)
+                        && (alike(one.name, other.name) || alike(one.email, other.email))
                 };
                 if must_ask {
                     let users = list(vec![one.id.into(), other.id.into()]);
@@ -598,7 +602,7 @@ impl<'a> Given<'a> {
                 }
             }
         }
-        (first, asks)
+        (stands, asks)
     }
 }
 
@@ -707,12 +711,14 @@ impl<'a> Given<'a> {
         let everyone: Vec<Decided> = self.people.iter().map(|p| self.decide(p)).collect();
         let mut asks = Vec::new();
         let mut over = Vec::new();
+        let mut waiting = HashSet::new();
         let mut left_out = Vec::new();
         for mut one in everyone {
             let person = one.person;
             if !one.asks.is_empty() {
                 asks.append(&mut one.asks);
-            } else if one.is_confirmed && !self.locations.is_empty() || !one.places.is_empty() {
+                waiting.insert(person.id);
+            } else if one.is_confirmed || !one.places.is_empty() {
                 over.push(one);
             } else if person.name.is_some()
                 && person.uses != Uses::No
@@ -723,37 +729,33 @@ impl<'a> Given<'a> {
             }
         }
         // Everyone is brought over or isn't. What rests on that is asked only then.
-        let is_settled = asks.is_empty();
+        let is_settled = waiting.is_empty();
 
         // The records, their ids made in this order: the top part, persons, positions, let-ins.
         let mut ids = Ids {
             id: self.id,
             made: 0,
         };
-        let (first, mut same_asks) = self.same_people(&over);
+        let (stands, mut same_asks) = self.same_people(&over);
         asks.append(&mut same_asks);
         let is_named = is_settled && !over.iter().any(|d| d.is_confirmed);
-        let mut persons: Vec<Value> = Vec::new();
+        let mut persons: HashMap<usize, Value> = HashMap::new();
         let mut users = Vec::new();
         let mut supers: Vec<(&Person, usize)> = Vec::new();
-        for (i, d) in over.iter().enumerate() {
-            let person = if first[i] == i {
-                ids.next()
-            } else {
-                persons[first[i]].clone()
-            };
+        for d in &over {
+            let one = stands[d.person.id];
+            let person = persons.entry(one).or_insert_with(|| ids.next()).clone();
             let is_super =
                 d.is_confirmed || (is_named && self.supers.get(d.person.id) == Some(&true));
             if is_super {
-                supers.push((d.person, first[i]));
+                supers.push((d.person, one));
             }
             users.push(record(vec![
                 ("Id", d.person.id.into()),
-                ("Person", person.clone()),
+                ("Person", person),
                 ("Super", is_super.into()),
                 ("Removed", false.into()),
             ]));
-            persons.push(person);
         }
         let positions: Vec<Position> = std::iter::once(None)
             .chain(self.locations.iter().copied().map(Some))
@@ -818,7 +820,7 @@ impl<'a> Given<'a> {
             ("leftOut", list(left_out)),
         ]);
 
-        let (comparison, lost, is_unexplained) = self.compare(&center, &mut asks);
+        let (comparison, lost, is_unexplained) = self.compare(&center, &waiting, &mut asks);
 
         let persons: HashSet<usize> = supers.iter().map(|(_, person)| *person).collect();
         if is_settled {
@@ -922,9 +924,14 @@ impl<'a> Given<'a> {
     }
 
     /// Who opens what, today and after; what each person loses, by why; and whether any difference has no
-    /// reason. How they will open it is asked as the doors' openers are: without the let-ins, then with every
+    /// reason, which is so of anyone still `waiting` for an answer. How they will open it is asked as the doors' openers are: without the let-ins, then with every
     /// part apart.
-    fn compare(&self, center: &Value, asks: &mut Vec<Ask>) -> (Vec<Value>, Vec<Lost<'a>>, bool) {
+    fn compare(
+        &self,
+        center: &Value,
+        waiting: &HashSet<&str>,
+        asks: &mut Vec<Ask>,
+    ) -> (Vec<Value>, Vec<Lost<'a>>, bool) {
         let day = self.now.get_ref("day");
         let held = center.with("letIns", list(vec![]));
         let alone = center.get_ref("parts").as_array().unwrap_or_default();
@@ -958,6 +965,7 @@ impl<'a> Given<'a> {
                         }
                         Some(yes.then_some("gain"))
                     }
+                    (Some(_), None) if waiting.contains(user) => Some(None),
                     (Some(_), None) => {
                         let why = self.why_lost(person, location);
                         if let Some(why) = why {

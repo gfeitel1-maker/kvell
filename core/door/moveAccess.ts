@@ -217,7 +217,6 @@ function read(facts: unknown, answers: unknown, now: unknown): Given {
 // ---- Titles.
 
 const SPACES = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c: string | undefined): boolean => c !== undefined && SPACES.includes(c);
 const isWordy = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}\p{M}]/u.test(c);
 const isApostrophe = (c: string | undefined): boolean => c === "'" || c === '\u2018' || c === '\u2019';
 
@@ -226,28 +225,24 @@ const isApostrophe = (c: string | undefined): boolean => c === "'" || c === '\u2
  * apostrophe and capitals aside. When the check for adding a position is here too (memoryDoor's namesSomeone), the two should be that one.
  */
 function namesSomeone(text: string, name: string): boolean {
-    const words = [...name].map((c) => (isSpace(c) ? ' ' : c)).join('').split(' ').filter(Boolean).map((word) => [...word]);
-    const at = [...text];
-    const alike = (a: string | undefined, b: string): boolean => a !== undefined && (a.toLowerCase() === b.toLowerCase() || (isApostrophe(a) && isApostrophe(b)));
-    /** Where the name ends when it starts here, or -1. */
-    const endOf = (start: number): number => {
-        let i = start;
-        for (const [n, word] of words.entries()) {
-            const from = i;
-            while (n > 0 && isSpace(at[i])) i++;
-            if (n > 0 && i === from) return -1;
-            for (const c of word) if (!alike(at[i++], c)) return -1;
-        }
-        return i;
-    };
-    const isWhole = (start: number, end: number): boolean => {
-        const [before, after] = [at[start - 1], at[end]];
-        if (isWordy(before) || before === '-' || isWordy(after) || after === '-') return false;
-        if (isApostrophe(before) && isWordy(at[start - 2])) return false;
-        if (!isApostrophe(after) || !isWordy(at[end + 1])) return true;
-        return (at[end + 1] === 's' || at[end + 1] === 'S') && !isWordy(at[end + 2]) && at[end + 2] !== '-';
-    };
-    return words.length > 1 && at.some((_, start) => endOf(start) >= 0 && isWhole(start, endOf(start)));
+    const spaces = `[${SPACES}]+`;
+    const words = name.split(new RegExp(spaces)).filter(Boolean);
+    if (words.length < 2) return false;
+    const written = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2018\u2019]/g, "['\u2018\u2019]"));
+    const pattern = new RegExp(written.join(spaces), 'giu');
+    for (let found = pattern.exec(text); found; found = pattern.exec(text)) {
+        if (isWhole([...text.slice(0, found.index)], [...text.slice(pattern.lastIndex)])) return true;
+        // A whole one may start inside one that wasn't.
+        pattern.lastIndex = found.index + (text.codePointAt(found.index)! > 0xffff ? 2 : 1);
+    }
+    return false;
+}
+/** Whether what is before and after a name leaves it whole. */
+function isWhole(before: string[], after: string[]): boolean {
+    if (isWordy(before.at(-1)) || before.at(-1) === '-' || isWordy(after[0]) || after[0] === '-') return false;
+    if (isApostrophe(before.at(-1)) && isWordy(before.at(-2))) return false;
+    if (!isApostrophe(after[0]) || !isWordy(after[1])) return true;
+    return (after[1] === 's' || after[1] === 'S') && !isWordy(after[2]) && after[2] !== '-';
 }
 
 // ---- What is decided about each person.
@@ -296,7 +291,7 @@ function decide(given: Given, person: Person): Decided {
     return decided;
 }
 
-/** Why someone who opens a location today won't, from the facts and the answers alone; null when nothing given says. */
+/** Why someone with nothing left to answer, who opens a location today, won't: from the facts and the answers alone; null when nothing given says. */
 function whyLost(given: Given, p: Person, location: string): Why | null {
     const how = given.today.get(p.id, location);
     if (p.name === null) return 'noName';
@@ -308,29 +303,36 @@ function whyLost(given: Given, p: Person, location: string): Why | null {
 /** Capitals A to Z aside. */
 const plain = (text: string): string => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
-/** Which of those brought over are one person: for each, the first who is the same; and each two it must be asked about. */
-function samePeople(given: Given, over: Decided[]): { first: number[]; asks: Ask[] } {
-    const first = over.map((_, i) => i);
-    const placeOf = new Map(over.map((d, i) => [d.person.id, i]));
-    const said = given.same.flatMap(({ users, yes }) => {
-        const [a, b] = users.map((user) => placeOf.get(user));
-        return a === undefined || b === undefined ? [] : [{ a: Math.min(a, b), b: Math.max(a, b), yes }];
-    });
-    for (const { a, b, yes } of said) {
-        const [low, high] = [Math.min(first[a]!, first[b]!), Math.max(first[a]!, first[b]!)];
-        if (yes) first.forEach((f, i) => { if (f === high) first[i] = low; });
+/**
+ * Who is one person: for everyone, the id of the one who stands for them, the same for all who are one; and each two it must be asked about.
+ * What was said is joined over everyone, since two brought over can be one person by way of someone who isn't.
+ */
+function samePeople(given: Given, over: Decided[]): { stands: Map<string, string>; asks: Ask[] } {
+    const { people } = given;
+    const stands = new Map(people.map((p) => [p.id, p.id]));
+    const saidNo = new Set<string>();
+    for (const { users, yes } of given.same) {
+        const [a, b] = users.map((user) => stands.get(user));
+        if (a === undefined || b === undefined) continue;
+        if (yes) stands.forEach((one, id) => { if (one === b) stands.set(id, a); });
+        else saidNo.add(JSON.stringify(users)).add(JSON.stringify([users[1], users[0]]));
     }
-    const looks = over.map(({ person }) => ({ name: plain(person.name ?? ''), email: person.email === null ? null : plain(person.email) }));
-    const asks = over.flatMap((one, a) =>
-        over.flatMap((other, b): Ask[] => {
+    const isOver = new Set(over.map((d) => d.person.id));
+    const joined = over.map((d) => stands.get(d.person.id));
+    /** Those that make two brought over one person. */
+    const matters = new Set(joined.filter((one, i) => joined.indexOf(one) !== i));
+    const looks = people.map((p) => ({ name: plain(p.name ?? ''), email: p.email === null ? null : plain(p.email) }));
+    const asks = people.flatMap(({ id: one }, a) =>
+        people.flatMap(({ id: other }, b): Ask[] => {
             if (b <= a) return [];
+            const no = saidNo.has(JSON.stringify([one, other]));
             const alike = looks[a]!.name === looks[b]!.name || (looks[a]!.email !== null && looks[a]!.email === looks[b]!.email);
-            const no = said.some((s) => s.a === a && s.b === b && !s.yes);
             // Said to be two people, but one by the other answers; or alike, and nothing says.
-            return (first[a] === first[b] ? no : alike && !no) ? [{ What: 'same', Users: [one.person.id, other.person.id] }] : [];
+            const mustAsk = stands.get(one) === stands.get(other) ? no && matters.has(stands.get(one)) : !no && alike && isOver.has(one) && isOver.has(other);
+            return mustAsk ? [{ What: 'same', Users: [one, other] }] : [];
         })
     );
-    return { first, asks };
+    return { stands, asks };
 }
 
 // ---- The records and their entries.
@@ -375,21 +377,27 @@ function movedEntries({ at, by }: Given, center: Center, lost: LeftOut[]): Moved
 function worked(given: Given): Move {
     const { places, locations, people, today, day, at, by, id } = given;
     const everyone = people.map((p) => decide(given, p));
-    const over = everyone.filter((d) => d.asks.length === 0 && (d.confirmed ? locations.length > 0 : d.places.size > 0));
+    const over = everyone.filter((d) => d.confirmed || (d.asks.length === 0 && d.places.size > 0));
+    const waiting = new Set(everyone.filter((d) => d.asks.length > 0).map((d) => d.person.id));
     const asks = everyone.flatMap((d) => d.asks);
     const ask = (What: What, about: Omit<Ask, 'What'> = {}): void => void asks.push({ What, ...about });
     /** Everyone is brought over or isn't. What rests on that is asked only then. */
-    const settled = asks.length === 0;
+    const settled = waiting.size === 0;
 
     // The records, their ids made in this order: the top part, persons, positions, let-ins.
     let made = 0;
     const nextId = (): string => `${id}-${++made}`;
-    const { first, asks: sameAsks } = samePeople(given, over);
+    const { stands, asks: sameAsks } = samePeople(given, over);
     asks.push(...sameAsks);
-    const personIds = first.map((f, i) => (f === i ? nextId() : ''));
+    const personIds = new Map<string, string>();
+    const personOf = (user: string): string => {
+        const one = stands.get(user)!;
+        if (!personIds.has(one)) personIds.set(one, nextId());
+        return personIds.get(one)!;
+    };
     const isNamed = settled && !over.some((d) => d.confirmed);
     const isSuper = (d: Decided): boolean => d.confirmed || (isNamed && given.supers.get(d.person.id) === true);
-    const users = over.map((d, i): User => ({ Id: d.person.id, Person: personIds[first[i]!]!, Super: isSuper(d), Removed: false }));
+    const users = over.map((d): User => ({ Id: d.person.id, Person: personOf(d.person.id), Super: isSuper(d), Removed: false }));
 
     const fullNames = people.flatMap((p) => (p.name === null ? [] : [p.name]));
     const canBeTitle = (title: string): boolean => says(title) && title.length <= LONGEST && !fullNames.some((name) => namesSomeone(title, name));
@@ -440,7 +448,7 @@ function worked(given: Given): Move {
                 if (!yes) ask('gain', { User, Location });
                 return [{ User, Location, Today, After, Why: yes ? 'gain' : null }];
             }
-            return Today.length > 0 ? [{ User, Location, Today, After, Why: whyLost(given, p, Location) }] : [];
+            return Today.length > 0 ? [{ User, Location, Today, After, Why: waiting.has(User) ? null : whyLost(given, p, Location) }] : [];
         })
     );
 

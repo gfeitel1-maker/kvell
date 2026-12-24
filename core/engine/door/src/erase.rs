@@ -8,6 +8,7 @@
 
 use std::cell::Cell;
 
+use kvell_access::letters::{decimal_digit, fold, letter_or_number, mark};
 use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
@@ -15,7 +16,6 @@ use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 use crate::cascade::{repeats_on, runs_on};
 use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
-use crate::letters::{decimal_digit, letter_or_number, mark};
 use crate::numbers::{NUMBER, is_space as space, number_text};
 use crate::place::{names_many, names_one};
 use crate::{Door, Host, Step, Stop, changed, refused};
@@ -124,31 +124,6 @@ fn squeezed(s: &str) -> String {
 pub(crate) fn same_name(a: &Value, b: &Value) -> bool {
     let key = |v: &Value| squeezed(trim(&js_text(v))).to_lowercase();
     key(a) == key(b)
-}
-
-/// A character as a regular expression with the `iu` flags compares it: by Unicode's simple case
-/// folding, here its lower case when that is one character, and the few folds lower case doesn't make.
-fn fold(c: char) -> char {
-    match c {
-        'ſ' => 's',
-        'ς' => 'σ',
-        '\u{345}' | '\u{1fbe}' => 'ι',
-        'ϐ' => 'β',
-        'ϑ' => 'θ',
-        'ϕ' => 'φ',
-        'ϖ' => 'π',
-        'ϰ' => 'κ',
-        'ϱ' => 'ρ',
-        'ϵ' => 'ε',
-        'ẛ' => 'ṡ',
-        _ => {
-            let mut lower = c.to_lowercase();
-            match (lower.next(), lower.next()) {
-                (Some(x), None) => x,
-                _ => c,
-            }
-        }
-    }
 }
 
 /// Text with the spaces every keeper trims (SPACE) left off either end.

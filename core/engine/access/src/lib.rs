@@ -13,6 +13,7 @@
 //! The doors ask either only in a center moved over (none is yet), and nothing is kept between questions.
 
 mod change;
+pub mod letters;
 mod move_over;
 
 pub use change::change;

@@ -563,8 +563,7 @@ public with sharing class KvellErase {
     // ---------- names, addresses and mobiles found (HIST-30, HIST-32), as memoryDoor's ----------
 
     /** HIST-30: the words of a name, split at any spaces (SPACES), each as its code points (memoryDoor's nameWords). */
-    @TestVisible
-    private static List<List<Integer>> wordsOf(String name) {
+    public static List<List<Integer>> wordsOf(String name) {
         List<List<Integer>> words = new List<List<Integer>>();
         List<Integer> word = new List<Integer>();
         for (Integer c : pointsOf(numberText(name))) {
@@ -616,7 +615,7 @@ public with sharing class KvellErase {
     }
 
     /** HIST-30: where the name of `words` stands whole in `text`, as start and end pairs, first to last (memoryDoor's wholeNameAt). */
-    private static List<Integer> wholeNameAt(String text, List<List<Integer>> words) {
+    public static List<Integer> wholeNameAt(String text, List<List<Integer>> words) {
         List<Integer> found = new List<Integer>();
         if (text == null || words.isEmpty()) return found;
         Integer n = text.length();

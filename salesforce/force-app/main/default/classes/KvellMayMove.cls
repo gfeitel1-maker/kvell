@@ -16,6 +16,7 @@ public with sharing class KvellMayMove {
     /** Why someone opens a location, in the order it is said; each of Salesforce's own stands alone. */
     private static final List<String> REASONS_THERE_ARE = new List<String>{ 'old', 'owns', 'everyone', 'chosen' };
     private static final Set<String> SALESFORCES = new Set<String>{ 'salesforce', 'look' };
+    private static final Set<String> ALL_REASONS = new Set<String>{ 'old', 'owns', 'everyone', 'chosen', 'salesforce', 'look' };
     private static final Set<String> USES_THERE_ARE = new Set<String>{ 'yes', 'unknown', 'otherSet', 'no' };
     private static final Set<String> PLACES_THERE_ARE = new Set<String>{ 'inCharge', 'letIn', 'leaveOut' };
     private static final Set<String> ACCOUNTS_THERE_ARE = new Set<String>{ 'salesforce', 'cloudflare' };
@@ -85,6 +86,8 @@ public with sharing class KvellMayMove {
     private final Map<String, List<Object>> asks = new Map<String, List<Object>>();
     /** Those brought over, in order. */
     private final List<Person> over = new List<Person>();
+    /** Those with something still to answer about them: they are in none of the records. */
+    private final Set<String> waiting = new Set<String>();
     /** Holders of the old permission confirmed as super admins, and so in charge of the whole center. */
     private final Set<String> confirmed = new Set<String>();
     /** Who is in charge of each location, and who is let in to it, in order. */
@@ -93,8 +96,8 @@ public with sharing class KvellMayMove {
     private final List<Object> leftOut = new List<Object>();
     /** How many ids were made: each is the new id, then -1, -2 and so on. */
     private Integer made = 0;
-    /** The full names a title may not hold; null until a title is typed. */
-    private List<Pattern> fullNames;
+    /** The names a title may not hold, each with a quick look for it; null until a title is typed. */
+    private Map<String, Pattern> fullNames;
     private final List<Object> entries = new List<Object>();
     /** The `moved` entry being filled, and how much more it takes. */
     private Map<String, Object> filling;
@@ -217,7 +220,8 @@ public with sharing class KvellMayMove {
         must(given instanceof List<Object>);
         List<Object> reasons = (List<Object>) given;
         String key = '';
-        for (Object reason : reasons) key += idIn(reason) + ' ';
+        // Only the words there are, so no two lists have one key.
+        for (Object reason : reasons) key += oneOf(reason, ALL_REASONS) + ' ';
         if (known.containsKey(key)) return known.get(key);
         List<Object> read = new List<Object>();
         if (reasons.size() == 1 && SALESFORCES.contains(idIn(reasons[0]))) {
@@ -334,17 +338,17 @@ public with sharing class KvellMayMove {
         Boolean mustBeKept = person.uses.equals('unknown') || (person.isAsked && !person.today.isEmpty());
         if (person.uses.equals('otherSet') || (mustBeKept && keep == null)) {
             ask('keep', new Map<String, Object>{ 'User' => person.id });
+            waiting.add(person.id);
             return;
         }
         if (person.old) {
             Boolean isSuper = supers.get(person.id);
             if (isSuper == null) {
                 ask('super', new Map<String, Object>{ 'User' => person.id });
+                waiting.add(person.id);
                 return;
             }
             if (isSuper) {
-                // With no locations there is nothing to bring them over to.
-                if (locations.isEmpty()) return;
                 confirmed.add(person.id);
                 over.add(person);
                 return;
@@ -353,7 +357,6 @@ public with sharing class KvellMayMove {
         if (person.today.isEmpty()) return;
         List<String> inCharge = new List<String>();
         List<String> letIn = new List<String>();
-        Boolean isWaiting = false;
         for (String location : locations) {
             List<Object> how = person.today.get(location);
             if (how == null) continue;
@@ -365,7 +368,7 @@ public with sharing class KvellMayMove {
                     letIn.add(location);
                 } else if (!'leaveOut'.equals(said)) {
                     ask('place', new Map<String, Object>{ 'User' => person.id, 'Location' => location });
-                    isWaiting = true;
+                    waiting.add(person.id);
                 }
             } else if ('letIn'.equals(said) || ('chosen'.equals(other) && !'inCharge'.equals(said))) {
                 letIn.add(location);
@@ -373,7 +376,7 @@ public with sharing class KvellMayMove {
                 inCharge.add(location);
             }
         }
-        if (isWaiting) return;
+        if (waiting.contains(person.id)) return;
         if (inCharge.isEmpty() && letIn.isEmpty()) {
             leftOut.add(person.id); // left with nothing: they count as nobody new afterwards
             return;
@@ -383,7 +386,7 @@ public with sharing class KvellMayMove {
         over.add(person);
     }
 
-    /** Why someone who opens a location today won't, from the facts and the answers alone; null when nothing given says. */
+    /** Why someone with nothing left to answer, who opens a location today, won't: from the facts and the answers alone; null when nothing given says. */
     private String whyLost(Person person, String location) {
         if (person.name == null) return 'noName';
         if (keeps.get(person.id) == false) return 'leftOut';
@@ -402,21 +405,16 @@ public with sharing class KvellMayMove {
         return String.fromCharArray(chars);
     }
 
-    /** For each of those brought over, the place in `over` of the first who is the same person; and asks about each two it must. */
+    /**
+     * Who is one person: for everyone, the place in `people` of the one who stands for them, the same for all who are one; and asks about
+     * each two it must. What was said is joined over everyone, since two brought over can be one person by way of someone who isn't.
+     */
     private List<Integer> samePeople() {
-        List<Integer> firsts = new List<Integer>();
+        List<Integer> stands = new List<Integer>();
         Map<String, Integer> placeOf = new Map<String, Integer>();
-        // Those with one name, or one email, by it.
-        Map<String, List<Integer>> alike = new Map<String, List<Integer>>();
-        for (Integer i = 0; i < over.size(); i++) {
-            firsts.add(i);
-            placeOf.put(over[i].id, i);
-            List<String> keys = new List<String>{ 'name ' + plain(over[i].name) };
-            if (over[i].email != null) keys.add('email ' + plain(over[i].email));
-            for (String key : keys) {
-                if (!alike.containsKey(key)) alike.put(key, new List<Integer>());
-                alike.get(key).add(i);
-            }
+        for (Integer i = 0; i < people.size(); i++) {
+            stands.add(i);
+            placeOf.put(people[i].id, i);
         }
         // By the first of two, the others they were said not to be.
         Map<Integer, Set<Integer>> notSame = new Map<Integer, Set<Integer>>();
@@ -430,30 +428,52 @@ public with sharing class KvellMayMove {
                 notSame.get(lower).add(Math.max(a, b));
                 continue;
             }
-            Integer low = Math.min(firsts[a], firsts[b]);
-            Integer high = Math.max(firsts[a], firsts[b]);
-            for (Integer i = 0; i < firsts.size(); i++) {
-                Integer first = firsts[i];
-                if (first == high) firsts[i] = low;
+            Integer one = stands[a];
+            Integer other = stands[b];
+            for (Integer i = 0; i < stands.size(); i++) {
+                Integer stand = stands[i];
+                if (stand == other) stands[i] = one;
             }
         }
-        for (Integer a = 0; a < over.size(); a++) {
+        // Of those brought over: the ones with one name, or one email, by it; and who stands for two or more of them.
+        Map<String, List<Integer>> alike = new Map<String, List<Integer>>();
+        Set<Integer> standing = new Set<Integer>();
+        Set<Integer> matters = new Set<Integer>();
+        for (Person person : over) {
+            Integer place = placeOf.get(person.id);
+            if (!standing.add(stands[place])) matters.add(stands[place]);
+            for (String key : looksOf(person)) {
+                if (!alike.containsKey(key)) alike.put(key, new List<Integer>());
+                alike.get(key).add(place);
+            }
+        }
+        Set<String> overIds = new Set<String>();
+        for (Person person : over) overIds.add(person.id);
+        for (Integer a = 0; a < people.size(); a++) {
             Set<Integer> no = notSame.containsKey(a) ? notSame.get(a) : new Set<Integer>();
             Set<Integer> others = new Set<Integer>(no);
-            others.addAll(alike.get('name ' + plain(over[a].name)));
-            if (over[a].email != null) others.addAll(alike.get('email ' + plain(over[a].email)));
+            if (overIds.contains(people[a].id)) {
+                for (String key : looksOf(people[a])) others.addAll(alike.get(key));
+            }
             List<Integer> inOrder = new List<Integer>(others);
             inOrder.sort();
-            Integer mine = firsts[a];
+            Integer mine = stands[a];
             for (Integer b : inOrder) {
                 if (b <= a) continue;
-                Integer theirs = firsts[b];
+                Integer theirs = stands[b];
                 // Said to be two people, but one by the other answers; or alike, and nothing says.
-                Boolean mustAsk = mine == theirs ? no.contains(b) : !no.contains(b);
-                if (mustAsk) ask('same', new Map<String, Object>{ 'Users' => new List<Object>{ over[a].id, over[b].id } });
+                Boolean mustAsk = mine == theirs ? no.contains(b) && matters.contains(mine) : !no.contains(b);
+                if (mustAsk) ask('same', new Map<String, Object>{ 'Users' => new List<Object>{ people[a].id, people[b].id } });
             }
         }
-        return firsts;
+        return stands;
+    }
+
+    /** What makes someone brought over look like another: their name, and their email when they have one. */
+    private static List<String> looksOf(Person person) {
+        List<String> keys = new List<String>{ 'name ' + plain(person.name) };
+        if (person.email != null) keys.add('email ' + plain(person.email));
+        return keys;
     }
 
     // ---------- titles ----------
@@ -469,40 +489,36 @@ public with sharing class KvellMayMove {
     }
 
     /**
-     * Whether a title holds the full name (of two words or more) of anyone in the facts, as an erasure looks for one (HIST-30): whole, with
-     * any spaces between its words, any apostrophe and capitals aside. When the check for adding a position is here too
-     * (KvellErase.namesSomeone), this should be that one.
+     * Whether a title holds the full name (of two words or more) of anyone in the facts, found as an erasure finds one (HIST-30). When the
+     * check for adding a position is here too (KvellErase.namesSomeone), this should be that one.
      */
     private Boolean namesSomeone(String title) {
         if (fullNames == null) {
-            fullNames = new List<Pattern>();
+            fullNames = new Map<String, Pattern>();
             for (Person person : people) {
-                Pattern whole = person.name == null ? null : wholeName(person.name);
-                if (whole != null) fullNames.add(whole);
+                if (person.name != null && !fullNames.containsKey(person.name)) fullNames.put(person.name, quickLook(person.name));
             }
         }
-        for (Pattern whole : fullNames) {
-            if (whole.matcher(title).find()) return true;
+        for (String name : fullNames.keySet()) {
+            Pattern quick = fullNames.get(name);
+            if (quick != null && quick.matcher(title).find() && !KvellErase.wholeNameAt(title, KvellErase.wordsOf(name)).isEmpty()) return true;
         }
         return false;
     }
 
-    /** Finds this name whole; null for a name of one word. */
-    private static Pattern wholeName(String name) {
-        String space = '[\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-        String apostrophe = '[\'\\u2018\\u2019]';
-        String wordy = '\\p{L}\\p{N}\\p{M}'; // a letter, a digit or a mark: what makes a word longer
+    /**
+     * Finds this name's words wherever they are written, in any capitals, whole or not; null for a name of one word. It is quick, and only
+     * ever finds too much: an erasure's own look goes a character at a time, too slow for every title and every name.
+     */
+    private static Pattern quickLook(String name) {
+        String space = '[\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+';
         List<String> words = new List<String>();
-        for (String word : name.split(space + '+')) {
+        for (String word : name.split(space)) {
             if (word.length() == 0) continue;
             String quoted = Pattern.quote(word.replace('\u2018', '\'').replace('\u2019', '\''));
-            words.add(quoted.replace('\'', '\\E' + apostrophe + '\\Q'));
+            words.add(quoted.replace('\'', '\\E[\'\\u2018\\u2019]\\Q'));
         }
-        if (words.size() < 2) return null;
-        // Nothing joined to either end, but for a possessive 's after it.
-        String before = '(?<![' + wordy + '-])(?<![' + wordy + ']' + apostrophe + ')';
-        String after = '(?![' + wordy + '-])(?!' + apostrophe + '(?![sS](?![' + wordy + '-]))[' + wordy + '])';
-        return Pattern.compile('(?iu)' + before + String.join(words, space + '+') + after);
+        return words.size() < 2 ? null : Pattern.compile('(?iu)' + String.join(words, space));
     }
 
     // ---------- the records ----------
@@ -530,20 +546,23 @@ public with sharing class KvellMayMove {
         }
         for (Person person : people) decide(person);
         // Everyone is brought over or isn't. What rests on that is asked only then.
-        Boolean isSettled = asks.isEmpty();
+        Boolean isSettled = waiting.isEmpty();
 
         // The records, their ids made in this order: the top part, persons, positions, let-ins.
-        List<Integer> firsts = samePeople();
-        List<String> personIds = new List<String>();
+        List<Integer> stands = samePeople();
+        // By who stands for them.
+        Map<Integer, String> personIds = new Map<Integer, String>();
         List<Object> users = new List<Object>();
         List<String> superIds = new List<String>();
         Set<String> superPersons = new Set<String>();
         Boolean hasOneComeIn = false;
-        for (Integer i = 0; i < over.size(); i++) {
-            Person person = over[i];
-            Integer first = firsts[i];
-            String personId = first == i ? nextId() : personIds[first];
-            personIds.add(personId);
+        Set<String> overIds = new Set<String>();
+        for (Person person : over) overIds.add(person.id);
+        for (Integer i = 0; i < people.size(); i++) {
+            Person person = people[i];
+            if (!overIds.contains(person.id)) continue;
+            if (!personIds.containsKey(stands[i])) personIds.put(stands[i], nextId());
+            String personId = personIds.get(stands[i]);
             Boolean isSuper = confirmed.contains(person.id) || (isSettled && confirmed.isEmpty() && supers.get(person.id) == true);
             users.add(new Map<String, Object>{ 'Id' => person.id, 'Person' => personId, 'Super' => isSuper, 'Removed' => false });
             if (!isSuper) continue;
@@ -658,7 +677,7 @@ public with sharing class KvellMayMove {
                     if (!isYes) ask('gain', new Map<String, Object>{ 'User' => person.id, 'Location' => location });
                     row.put('Why', isYes ? 'gain' : null);
                 } else if (after == null) {
-                    String lostBy = whyLost(person, location);
+                    String lostBy = waiting.contains(person.id) ? null : whyLost(person, location);
                     row.put('Why', lostBy);
                     if (lostBy == null) continue;
                     String key = pairOf(lostBy, person.id);

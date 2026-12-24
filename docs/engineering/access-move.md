@@ -86,7 +86,7 @@ The reason is worked out from the facts and the answers, never from the new reco
 
 **The zone.** The locations' time zone when they all have the same real one. Otherwise it must be answered. One answered before the locations agreed is not used. The move can't tell a real zone from any other text, so the door hands it null for one that isn't real.
 
-**People.** Each person who opens something today and is kept becomes a user: `{ "Id": <their sign-in>, "Person": <a new id>, "Super": false, "Removed": false }`. `From` is the center's own day of the switch, and `To` is null, everywhere below.
+**People.** Each person who opens something today and is kept, and each holder of the old permission confirmed as a super admin whatever they open, becomes a user: `{ "Id": <their sign-in>, "Person": <a new id>, "Super": false, "Removed": false }`. `From` is the center's own day of the switch, and `To` is null, everywhere below.
 
 | Today | After | Why |
 |---|---|---|
@@ -100,7 +100,7 @@ The reason is worked out from the facts and the answers, never from the new reco
 
 - On any line the account runner can change "in charge" to "let in" or back. Both open the same location. The one difference, asking for others, is said beside it.
 - **Positions.** One on the top part and one on each location, always made, even with nobody in it. Being in charge is asked for on a position, and no screen adds one yet, so a location without one could never have anybody put in charge. A title is the center's own word: filled in as "Whole center" and "Department admin", and it can be typed over. It must not hold a person's name ("Erasing", below).
-  One that holds a name, is over 80 characters, or has nothing in it but spaces, tabs and line breaks is asked for again, with the words filled in standing in the records until then. The words filled in are never asked about. The name is that of anyone in `People`, brought over or not.
+  One that holds a name, is over 80 characters, or has nothing in it but spaces, tabs and line breaks is asked for again, with the words filled in standing in the records until then. The words filled in are never asked about. The name is that of anyone in `People`, brought over or not, and is found exactly as an erasure finds one (HIST-30): whole, its capitals aside by the same rule, and joined to a letter, digit or mark of any alphabet it is another name.
 - **Ids.** A location's part has the location's own id, as the doors need. A user has their sign-in's. Everything else (the top part, each `Person`, position and let-in) has the one new id the door hands in, then `-1`, `-2` and so on, in the order they are made: the top part, persons, positions (the whole center's first), let-ins (by location, then person). So nothing is made up by chance inside the move, and the same facts, answers and `now` always give the same records.
 - **Not carried over:** a request, since there are none today; a last day, since today has no dates; and someone chosen who can't use Kvell any more.
 
@@ -122,6 +122,7 @@ The mapping is still defined, and tested in `memoryDoor.js`: that one person is 
 
 - **Who:** everyone who holds the old permission, can sign in, and is confirmed by the account runner. Confirming is a yes for each, by name, since it is the one right that can take everyone else's away.
 - **When no holder is confirmed,** because nobody holds it, none who does can sign in, or all were unticked, the account runner names at least one from those kept. While a holder is confirmed nobody else can be named: the super admins ask for more afterwards. That person gains running access and erasing, and the page says so. They are **not** put in charge of the whole center, because they don't open it all today. Its top position stays empty, and can be asked for afterwards.
+- **A center with no locations** moves as any other when a holder is confirmed: they are the super admin, and in charge of the whole center with nothing in it yet. When none is, nobody can be named, since nobody else there opens anything, so `nameSuper` stays asked and the center can't be moved until it has a location somebody opens, or a holder is confirmed. It is the same in any center where everyone is left out.
 - **Unticking a holder** is allowed. They keep what they open for another reason, such as being chosen. The page names every location they would no longer open, and that is all it takes. On Salesforce Kvell can't tell what a role or a rule would still show them without the old permission, so it doesn't count that.
 - **An account that isn't a person's** is never confirmed without being asked about: the account Kvell's email address runs as (`EmailServicesAddress.RunAsUserId`), and whoever is making the move. Both are often given the old permission only as a setup step ([private-locations](../../salesforce/skills/private-locations/SKILL.md), step 6). Left in, the mail account would count as a second super admin whom nobody can ask.
 
@@ -132,6 +133,7 @@ Kvell asks for two. With one, the page says "Dana Example will decide alone, on 
 
 - Kvell never decides this. It **must be asked** about any two people kept whose names are exactly the same or whose emails are the same, in any case of letters. On Cloudflare a name is only the first part of an email, so two Danas are always asked about.
 - The account runner can also say it of any two others, "the same person as".
+- What is said joins up: where A is B and B is C, A is C. That is so when B isn't brought over too, as when B opens nothing: otherwise A and C, said to be one person, would count as two super admins and could say yes to each other's requests.
 - One person means one `Person` on both users. Each sign-in keeps what it opens; nothing is added up. As a super admin they count once.
 - Two holders of the old permission who are one person are one super admin, and the page says that before the tick for one.
 - **No single change puts a wrong answer right afterwards,** until the person records of step 3. The page says so at the question. Until then super admins do it the long way:
@@ -170,7 +172,7 @@ Each is a line under "What needs your answer", or is named under "Not brought ov
 | `Unusable` | What still names someone who can't use Kvell, as owner, chosen or by the old permission: each `{ "User", "Location" }`, `Location` null for the old permission |
 | `Shares` | On Salesforce, each share the tidying will delete that Kvell didn't make: `{ "Id", "Location", "To" }`, `To` the person or group it names. Empty elsewhere. It decides nothing. It is here to be shown, and so that the mark covers it |
 
-- **Brought over** is being kept, having a name, being able to use Kvell with Kvell Admin (or, on Cloudflare, as far as can be known), and opening something after. Only they become users.
+- **Brought over** is being kept, having a name, being able to use Kvell with Kvell Admin (or, on Cloudflare, as far as can be known), and opening something after or being confirmed as a super admin. Only they become users.
 - `How` is a list of every reason that is so, in this order: `"old"` (the old permission), `"owns"`, `"everyone"` (open to every admin), `"chosen"`; or, when none of those is, `"salesforce"` (Salesforce's own settings) or `"look"` (can look but not save) alone.
 
 | A person's field | Holds |
@@ -191,7 +193,7 @@ One that isn't in the shape here, or that answers one thing twice, is `"unreadab
 | `Places` | Each `{ "User", "Location", "As" }`: `"inCharge"`, `"letIn"`, or `"leaveOut"` | For `"salesforce"` and `"look"`, where it is `"letIn"` or `"leaveOut"`. Elsewhere it changes in charge to let in, or back |
 | `Supers` | Each `{ "User", "Yes" }` | For each holder kept, whose `Uses` is `"yes"` or `"unknown"`. When none of them is a yes, a yes for at least one other who is brought over |
 | `One` | True: one super admin is enough | When the super admins are one person |
-| `Same` | Each `{ "Users": [two ids], "Yes" }` | For any two brought over with the same name or email, capitals A to Z aside. Where A is B and B is C, A is C, and an answer that says otherwise is asked again |
+| `Same` | Each `{ "Users": [two ids], "Yes" }` | For any two brought over with the same name or email, capitals A to Z aside. Where A is B and B is C, A is C, whether B is brought over or not. An answer that says otherwise is asked again, whoever it is about, when it is about someone who is one person with two brought over |
 | `Gains` | Each `{ "User", "Location" }`, a yes | For each location open after and not today |
 | `Zone`, `Name` | The center's time zone, and the top part's name | When they can't be filled in (above) |
 | `Titles` | Each `{ "Location", "Title" }`, `Location` null for the whole center | Never: one missing is the words filled in |
@@ -214,7 +216,7 @@ With `"unreadable"` there is nothing but `Stop`. The center is moved only when `
 
 **What is asked, and when.** `Ask` is in the order `keep`, `place`, `super`, `nameSuper`, `one`, `same`, `gain`, `zone`, `name`, `title`, `location`, `comeIn`; within each, in the order of `People`, but `gain` by location first, and `title` the whole center first.
 
-- Someone with a `keep`, `place` or `super` still to answer is in none of the records, so their `After` is null and so is their `Why`. Nothing else is asked about them yet.
+- Someone with a `keep`, `place` or `super` still to answer is in none of the records, so their `After` is null and so is their `Why`, at every location, one already answered for too, and nothing is in `LeftOut` for them. Nothing else is asked about them yet, but a `same` that another answer contradicts.
 - `nameSuper`, `one` and `comeIn` rest on who is brought over, so they are asked only when no `keep`, `place` or `super` is left. A yes in `Supers` for someone who isn't a holder counts only then, and only when no holder is confirmed.
 - On Cloudflare everyone with a name is asked about, those who open nothing today too.
 - `"inCharge"` doesn't fit where `How` is `"salesforce"` or `"look"`, and `"leaveOut"` doesn't fit anywhere else.
@@ -531,7 +533,7 @@ Each goes into `departments`, with GitHub's checks and a security review. Those 
 | 7 | **Ready.** The flag taken away, statements in force, the skills (a new `move-over` for Salesforce and one for Cloudflare, and `deploy-to-org`, `private-locations`, `put-kvell-on-cloudflare` and `move-kvell` brought up to date), and the written result of the rehearsal | `protocol.test.js`; the rehearsal followed from the skill alone by someone who didn't write it; every center not moved over the same as before in every shared case | Not until a center is moved |
 
 **5 goes first.** It needs only what is built now, and is being built in a pull request of its own, before the rest. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through.
-The check on titles in the move itself comes with 1, in a small form of its own, since 5 is on another branch. When the two meet they should be one, 5's: `namesSomeone` in `core/door/memoryDoor.js`, `holds_full_name` in `core/engine/door/src/erase.rs` and `KvellErase.namesSomeone`, in place of the private ones in `moveAccess.ts`, `move_over.rs` and `KvellMayMove`. And the copy an erasure saves comes with 4.
+The check on titles in the move itself comes with 1, in a small form of its own, since 5 is on another branch. When the two meet they should be one, 5's: `namesSomeone` in `core/door/memoryDoor.js`, `holds_full_name` in `core/engine/door/src/erase.rs` and `KvellErase.namesSomeone`, in place of the private ones in `moveAccess.ts`, `move_over.rs` and `KvellMayMove`. `KvellMayMove` already asks `KvellErase`, after a quick look of its own that only ever finds too much. In Rust the letters both match by are already in one place, `core/engine/access/src/letters.rs`; the one check has to be in that crate too, since the door can ask it and it can't ask the door. And the copy an erasure saves comes with 4.
 
 Then 1. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.
