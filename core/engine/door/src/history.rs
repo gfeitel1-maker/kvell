@@ -118,6 +118,11 @@ impl History {
         self.entries.get(at).map(|e| &*e.text)
     }
 
+    /// The JSON text of every entry, oldest first, shared with what is kept.
+    pub fn texts(&self) -> Vec<Rc<str>> {
+        self.entries.iter().map(|e| Rc::clone(&e.text)).collect()
+    }
+
     /// ACCESS-48: every entry at `location` gone, as a removed location's history goes with it.
     pub fn drop_at(&mut self, location: &Value) {
         self.entries.retain(|e| !e.location.same(location));

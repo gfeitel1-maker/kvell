@@ -314,6 +314,7 @@ const STAYS_JAVASCRIPT = {
     'core/door/memoryDoor.js': 'to be replaced by the keeper in Rust',
     // Not production code: the tests, the build's own configuration, and the tools that compare doors.
     'cloudflare/cloud.test.mjs': 'a test',
+    'cloudflare/move.test.mjs': 'a test',
     'cloudflare/rollup.config.mjs': 'a build configuration',
     'cloudflare/trial/rollup.config.mjs': 'a build configuration',
     'cloudflare/trial/trial.test.mjs': 'a test',

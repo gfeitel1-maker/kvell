@@ -221,3 +221,45 @@ describe('special programs in the preview (D106)', () => {
         expect(covered.data().programs).toHaveLength(2);
     });
 });
+
+describe('the preview answers the page of a center\'s move as Cloudflare does (docs/engineering/access-move.md)', () => {
+    // The page's digests: every browser has this, and Jest's stand-in for one doesn't.
+    beforeAll(() => Object.defineProperty(globalThis, 'crypto', { configurable: true, value: require('node:crypto').webcrypto }));
+    const users = { [ME]: 'You', 'preview-dana': 'Dana Example' };
+    const emails = { [ME]: 'you@example.com', 'preview-dana': 'dana@example.com' };
+    const small = smallCenter({});
+    const moving = (move) => previewCenter({ ...small, center: { ...small.center, name: 'Example Room House' } }, { me: ME, users, emails, overseers: [ME], today: MONDAY, at: AT, ...(move ? { move } : {}) });
+
+    test('with no move given, as every page of the preview is, there is none to look at and a load says nothing of one', () => {
+        const center = moving();
+        expect(center.move).toBeUndefined();
+        expect('move' in center.data()).toBe(false);
+    });
+
+    test('a move is looked at, answered, said yes to and checked', async () => {
+        const center = moving({ setting: '2026-12-07 you@example.com', old: ['you@example.com'] });
+        await center.move.arrive(ME);
+        let page = await center.move.page();
+        expect(page).toMatchObject({ ok: true, stage: 'draft', until: '2026-12-21', draft: 0, cloudflare: { thrownAway: false, oldSetting: true } });
+        const Keep = page.ask.filter((a) => a.What === 'keep').map(({ User }) => ({ User, Yes: true }));
+        const answers = { Keep, Supers: [{ User: ME, Yes: true }], One: true, Zone: 'America/New_York', Name: 'Example center' };
+        expect(await center.move.change({ do: 'answer', answers, draft: 0 })).toEqual({ ok: true });
+        page = await center.move.page();
+        expect(page.ask).toEqual([]);
+        expect(await center.move.change({ do: 'yes', mark: 'another' })).toMatchObject({ ok: false, why: 'shown' });
+        expect(await center.move.change({ do: 'yes', mark: page.mark })).toEqual({ ok: true });
+        page = await center.move.page();
+        expect(page).toMatchObject({ stage: 'done', cloudflare: { settings: ['KVELL_MOVE', 'KVELL_OVERSEERS'] } });
+        expect(page.check.opens.length).toBeGreaterThan(0);
+        expect(page.check.opens.every((o) => o.After === o.Now)).toBe(true);
+        expect(center.read()).toMatchObject({ peopleAndAccess: 'all', move: true });
+        expect((await center.people.page()).users.map((u) => [u.Id, u.Super])).toContainEqual([ME, true]);
+    });
+
+    test('someone the setting doesn\'t name is refused, and told of nothing', async () => {
+        const center = moving({ setting: '2026-12-07 dana@example.com' });
+        await expect(center.move.page()).rejects.toThrow("There's no move here for you to look at.");
+        expect(await center.move.change({ do: 'look' })).toMatchObject({ ok: false, why: 'notYours' });
+        expect('move' in center.read()).toBe(false);
+    });
+});

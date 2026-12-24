@@ -15,7 +15,8 @@
  *
  * Each run is made twice: over a center as every center is now, then over one moved over (`--moved`: only
  * those), whose saved state holds made-up access records, now and then broken, and whose calls are also
- * accessPage, changeAccess and findToErase (docs/engineering/access-door.md).
+ * accessPage, changeAccess and findToErase (docs/engineering/access-door.md). Now and then a center is moved over in the middle of a
+ * run (moveLook, moveOver, moveCheck: docs/engineering/access-move.md), with answers mostly to what is asked, and goes on so.
  *
  * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
  * a field the keeper in Rust refuses (piece D) where memoryDoor saves it ends that run, counted, as
@@ -104,6 +105,9 @@ const CALLS = {
     accessPage: (door, args, by) => door.accessPage({ by }),
     changeAccess: (door, [change], by) => door.changeAccess(change, { by }),
     findToErase: (door, [name, number], by) => door.findToErase(name, number, { by }),
+    moveLook: (door, [answers, from], by) => door.moveLook(answers, { ...from, by }),
+    moveOver: (door, [answers, from], by) => door.moveOver(answers, { ...from, by }),
+    moveCheck: (door, [kept], by) => door.moveCheck(kept, { by }),
     wait: (door, [ms]) => door.wait(ms)
 };
 
@@ -757,6 +761,7 @@ function makeCall(c) {
         const next = c.queue.shift();
         if (next) return next(c);
     }
+    if (c.r.chance(0.03)) return moveCall(c);
     if (c.moved && c.r.chance(0.5)) return accessCall(c);
     let roll = c.r.next() * TOTAL;
     for (const [weight, make] of MAKERS) {
@@ -878,6 +883,36 @@ function accessCall(c) {
     return makers[0][1]();
 }
 
+/** A look at the center's move, the switch, or the check after it, with answers mostly to what is still asked. */
+function moveCall(c) {
+    const { r, door } = c;
+    const by = r.chance(0.97) ? r.pick(Object.keys(USERS)) : 'u9';
+    const access = door.state().access;
+    const kept = c.got.find((a) => a?.supers !== undefined && a?.entries !== undefined) ?? { opens: door.records.centers.map((x) => ({ User: 'u2', Location: x.Id, After: r.pick(['inCharge', 'letIn', null]) })), supers: ['u1'], entries: r.int(0, 2) };
+    if (typeof access === 'object' && access !== null && r.chance(0.7)) return { call: 'moveCheck', by, args: [kept] };
+    const from = { old: r.chance(0.4) ? [{ id: 'o1', name: r.pick(['Olive', 'Jordan']), email: 'olive@example.invalid' }] : [], came: Object.keys(USERS).filter(() => r.chance(0.8)) };
+    const answers = { Keep: [], Supers: [], Places: [], Same: [], Gains: [], Titles: [], ...(r.chance(0.2) ? { Zone: r.pick(['Mars/Base', '', 5, ...REAL_ZONES]) } : {}) };
+    let look = door.moveLook(answers, { ...from, by });
+    for (let i = 0; i < 8 && look.answer.Ask?.length && r.chance(0.97); i++) {
+        for (const { What, User, Location, Users } of look.answer.Ask) {
+            if (What === 'keep') answers.Keep.push({ User, Yes: r.chance(0.8) });
+            if (What === 'super') answers.Supers.push({ User, Yes: r.chance(0.7) });
+            if (What === 'nameSuper') answers.Supers = look.answer.Center.users.slice(0, 1).map((u) => ({ User: u.Id, Yes: true }));
+            if (What === 'one') answers.One = true;
+            if (What === 'same') answers.Same.push({ Users, Yes: r.chance(0.3) });
+            if (What === 'gain') answers.Gains.push({ User, Location });
+            if (What === 'zone') answers.Zone = r.pick(REAL_ZONES);
+            if (What === 'name') answers.Name = r.pick(['Whole example', 'Kim Sample room']);
+            if (What === 'title') answers.Titles = [];
+            if (What === 'comeIn') from.came = [...look.facts.People.map((p) => p.Id)];
+        }
+        if (r.chance(0.2) && door.records.centers.length) answers.Titles = [{ Location: door.records.centers[0].Id, Title: r.pick(['Lead', 'Kim Sample', 'Caf\u00e9 lead']) }];
+        look = door.moveLook(answers, { ...from, by });
+    }
+    if (r.chance(0.25)) return { call: 'moveLook', by, args: [r.chance(0.95) ? answers : r.pick([null, 5, [], { Keep: 'odd' }]), from] };
+    return { call: 'moveOver', by, args: [answers, { ...from, text: r.chance(0.95) ? look.text : 'other' }] };
+}
+
 /** The records a run starts from, and its door's options. */
 function start(r) {
     const records = clone(table.records);
@@ -942,6 +977,7 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
             const what = `${c.args[0]?.do === 'ask' ? c.args[0].want : c.args[0]?.do} ${js.answer?.ok ? (js.answer.alone ? 'alone' : 'saved') : (js.answer?.why ?? 'thrown')}`;
             tally.access = { ...tally.access, [what]: (tally.access?.[what] ?? 0) + 1 };
         }
+        if (c.call === 'moveOver') tally.moves = { ...tally.moves, [js.answer?.why ?? 'moved over']: (tally.moves?.[js.answer?.why ?? 'moved over'] ?? 0) + 1 };
         if (c.call === 'accessPage') [js, rs].forEach((x) => (x.answer = usersInOrder(x.answer)));
         const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, answerAsRust(c, js.answer));
         if (!agree && fieldRefusal(rs, js, bad, js.answer?.ids ?? {})) return { at: i, field: rs.answer.message }; // the doors part here, so the run ends
@@ -950,7 +986,7 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
         if (rs.answer?.ok === true && bad.length) return { at: i, call: c, js, rust: rs, part: `the keeper in Rust saved ${JSON.stringify(bad)}` };
         const kept = await rust.kept();
         const ours = clone({ records: listsAsRust(door.records), history: door.history.map(entryAsRust), state: door.state() });
-        if (moved) [ours.state, kept.state] = [stateInOrder({ ...ours.state, access: accessAsRust(ours.state.access) }), stateInOrder(kept.state)];
+        if (ours.state.access !== undefined) [ours.state, kept.state] = [stateInOrder({ ...ours.state, access: accessAsRust(ours.state.access) }), stateInOrder(kept.state)];
         for (const part of ['records', 'history', 'state']) {
             if (!same(kept[part], ours[part])) return { at: i, call: c, part, js: ours[part], rust: kept[part] };
         }
@@ -1024,7 +1060,8 @@ async function main() {
     }
     console.log(`\nTwin run: ${made} runs, ${calls} calls, seeds ${options.seeds.join(',')}: ${differences} differing${fieldStops ? `, ${fieldStops} ended at a field the keeper in Rust refuses` : ''}.`);
     if (fieldStops) console.log(`Fields refused, most often: ${Object.entries(fieldsRefused).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${v} ${k}`).join(' | ')}`);
-    console.log(`Calls by what memoryDoor did: ${Object.entries(tally).filter(([k]) => k !== 'access').map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+    console.log(`Calls by what memoryDoor did: ${Object.entries(tally).filter(([k]) => !['access', 'moves'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+    if (tally.moves) console.log(`Moves by what memoryDoor answered: ${Object.entries(tally.moves).sort().map(([k, v]) => `${k} ${v}`).join(', ')}.`);
     if (tally.access) console.log(`Changes to access by what memoryDoor did: ${Object.entries(tally.access).sort().map(([k, v]) => `${k} ${v}`).join(', ')}.`);
     process.exit(differences ? 1 : 0);
 }

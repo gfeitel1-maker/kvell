@@ -8,9 +8,9 @@
 //!
 //! What a change to access does, once the question says who may make it, is `change`
 //! (docs/engineering/access-changes.md). What a center's move to these records comes to, and what stops it, is
-//! `move_over` (docs/engineering/access-move.md); nothing calls it yet.
+//! `move_over` (docs/engineering/access-move.md), which the door alone calls.
 //!
-//! The doors ask either only in a center moved over (none is yet), and nothing is kept between questions.
+//! The doors ask the first two only in a center moved over (none is yet), and nothing is kept between questions.
 
 mod change;
 pub mod letters;

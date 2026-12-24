@@ -50,6 +50,10 @@ jobs:
       - run: npm run -s windows:build
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
+      # Moving a center over (docs/engineering/access-move.md). One test puts Kvell as it was before a center could be moved over
+      # a moved one, from the commit it names (OLDER), which this checkout, a shallow one, doesn't have.
+      - run: git fetch --no-tags --depth=1 origin "$(sed -n "s/^const OLDER = '\(.*\)';$/\1/p" cloudflare/move.test.mjs)"
+      - run: node --no-warnings --test cloudflare/move.test.mjs
       - run: node --no-warnings --test cloudflare/trial/trial.test.mjs
       - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
       - run: node --no-warnings --test skills/tools/browser.test.mjs

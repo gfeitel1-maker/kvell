@@ -113,6 +113,32 @@ export type Deliver = (message: MessageRow, teacher?: Row) => Delivery | null | 
 /** Who opens a part, each once, and which way: in charge of it, by a position above it, or let in by hand. */
 export interface PartOpeners { part: string; people: { id: string; how: 'inCharge' | 'above' | 'letIn' }[] }
 
+/** Someone Kvell knows by the email they sign in with. */
+export interface Known { id: string; email: string; name: string }
+
+/** What a door can't know of a move: who holds the old permission and has never signed in, and who opened Kvell since it was opened. */
+export interface MoveFrom { old?: Known[]; came?: string[] }
+
+/** A move worked out as things are now: what `move` was given and what it answered, and the text its mark is a digest of. */
+export interface MoveLook {
+    facts: { Locations: unknown[]; People: { Id: string; Email: string | null }[]; Shares: unknown[]; [field: string]: unknown };
+    answer: import('../door/moveAccess.ts').Moved;
+    day: string;
+    at: string;
+    text: string;
+}
+
+/** What is kept of a move once it is made, as ids: the comparison said yes to, who was brought over, the first super admins, and how many entries it began the access record with. */
+export interface MovedOver { day: string; opens: unknown[]; users: string[]; supers: string[]; entries: number }
+
+/** The page of a center's move and a change on it, as this admin may have them (core/door/moveDesk.ts). */
+export interface MoveCalls {
+    shows(): boolean;
+    page(): Promise<{ ok: boolean; message?: string; [field: string]: unknown }>;
+    change(change: unknown): Promise<MoveAnswer>;
+}
+export type MoveAnswer = { ok: true } | { ok: false; kind: 'refused' | 'changed' | 'problem'; why: string; message: string };
+
 /** The door, as memoryDoor and the keeper in Rust both answer it. */
 export interface Door {
     readonly records: Lists;
@@ -128,6 +154,10 @@ export interface Door {
     /** Who has access, and a change to it (docs/engineering/access-door.md); `openers` for anyone but a super admin. */
     accessPage(as?: As): { ok: boolean; message?: string; openers?: PartOpeners[]; [field: string]: unknown };
     changeAccess(change: unknown, as?: As): unknown;
+    /** A center's move to People and access (docs/engineering/access-move.md), for core/door/moveDesk.ts alone, which asks who may. */
+    moveLook(answers: unknown, as?: As & MoveFrom): MoveLook;
+    moveOver(answers: unknown, as?: As & MoveFrom & { text?: string }): { ok: true } & MovedOver | { ok: false; why: 'moved' | 'shown' | 'unanswered' | 'unexplained' | 'notKept' };
+    moveCheck(kept: MovedOver, as?: As): { zone: unknown; [field: string]: unknown };
     /** For a super admin alone: whether one person, whichever department they are in, has this whole name, to erase them. */
     findToErase(name: unknown, number?: unknown, as?: As): { ok: boolean; message?: string; [field: string]: unknown };
     file: {

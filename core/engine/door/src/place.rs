@@ -71,6 +71,11 @@ impl<H: Host> Door<H> {
         if self.access.is_some() {
             return self.opens_part(person, &c.get("Id"));
         }
+        self.opens_today(person, c)
+    }
+
+    /// By the rules that decide it until a center is moved over.
+    pub(crate) fn opens_today(&self, person: &Value, c: &Value) -> bool {
         !c.get("Only_People_Chosen__c").truthy()
             || self.overseers.iter().any(|o| o.same_zero(person))
             || c.get("OwnerId").same(person)

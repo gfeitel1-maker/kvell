@@ -325,3 +325,113 @@ fn a_center_not_moved_over_keeps_no_access_and_refuses_both_calls_without_moving
             .is_undefined()
     );
 }
+
+/// Two locations before a move: Maple is Dana's and Riley's, Oak is open to everyone.
+fn not_moved() -> Door<TestHost> {
+    let base = center();
+    let mut state = base.get("state").as_object().unwrap().clone();
+    state.remove("access");
+    state.set("chosen", list(vec![text("c1 u2")]));
+    let maple = r#"{ "Id": "c1", "Name": "Maple", "OwnerId": "u1", "Only_People_Chosen__c": true, "Time_Zone__c": "America/New_York" }"#;
+    let oak =
+        r#"{ "Id": "c2", "Name": "Oak", "OwnerId": "u1", "Time_Zone__c": "America/New_York" }"#;
+    let centers = list(vec![parse(maple).unwrap(), parse(oak).unwrap()]);
+    let records = base.get("records").with("centers", centers);
+    let base = base
+        .with("state", support::obj(state))
+        .with("records", records);
+    open(&base, TestHost)
+}
+
+const ANSWERS: &str = r#"{
+    "Keep": [{ "User": "u1", "Yes": true }, { "User": "u2", "Yes": true }],
+    "Supers": [{ "User": "u1", "Yes": true }], "One": true, "Name": "Whole example"
+}"#;
+
+#[test]
+fn a_move_makes_the_access_records_and_a_line_for_each_location_or_nothing() {
+    let mut door = not_moved();
+    let runner = text("u9");
+    let by = Some(&runner);
+    let answers = parse(ANSWERS).unwrap();
+    let from = |text_of: Value| {
+        parse(r#"{ "old": [], "came": ["u1"] }"#)
+            .unwrap()
+            .with("text", text_of)
+    };
+    let before = door.state();
+    let history = encode(&door.history());
+    let look = door.move_look(&answers, &from(Value::Null), by).unwrap();
+    assert_eq!(encode(&look.get("answer").get("Ask")), "[]");
+    // Anything but what was looked at moves nothing.
+    let no = door.move_over(&answers, &from(text("other")), by).unwrap();
+    assert!(no.get("why").is("shown"), "{}", encode(&no));
+    assert!(door.state().get("access").is_undefined());
+    assert_eq!(encode(&door.history()), history);
+
+    let mark = door.mark();
+    let over = from(look.get("text"));
+    let done = door.move_over(&answers, &over, by).unwrap();
+    assert!(done.get("ok").truthy(), "{}", encode(&done));
+    let access = door.state().get("access");
+    assert_eq!(encode(&done.get("supers")), r#"["u1"]"#);
+    assert!(access.get("record").get("0").get("What").is("moved"));
+    for field in ["chosen", "touched", "removed", "idLast"] {
+        assert_eq!(
+            encode(&door.state().get(field)),
+            encode(&before.get(field)),
+            "{field}"
+        );
+    }
+    let lines = door.history();
+    let lines = lines.as_array().unwrap();
+    assert_eq!(lines.len(), 4);
+    for (line, location) in lines[2..].iter().zip(["c1", "c2"]) {
+        assert!(line.get("location").is(location));
+        assert!(
+            line.get("label")
+                .is("Who can open this is in People and access now")
+        );
+        assert!(line.get("byId").is("u9"));
+    }
+    // Once only, and the check says each opens what was said.
+    let again = door.move_over(&answers, &over, by).unwrap();
+    assert!(again.get("why").is("moved"));
+    let check = door.move_check(&done, by).unwrap().get("check");
+    let opens = check.get("opens");
+    let opens = opens.as_array().unwrap();
+    assert_eq!(opens.len(), 4);
+    assert!(opens.iter().all(|o| o.get("After").same(&o.get("Now"))));
+    // It couldn't be kept after all: the center is as it was.
+    door.back(mark);
+    assert!(door.state().get("access").is_undefined());
+    assert_eq!(encode(&door.history()), history);
+    assert!(door.move_check(&done, by).is_err());
+}
+
+#[test]
+fn the_line_a_move_leaves_cant_be_undone() {
+    let mut door = not_moved();
+    let dana = text("u1");
+    let by = Some(&dana);
+    let answers = parse(ANSWERS).unwrap();
+    let from = parse(r#"{ "old": [], "came": ["u1"] }"#).unwrap();
+    let look = door.move_look(&answers, &from, by).unwrap();
+    let over = from.with("text", look.get("text"));
+    assert!(
+        door.move_over(&answers, &over, by)
+            .unwrap()
+            .get("ok")
+            .truthy()
+    );
+    let lines = door.history();
+    let line = lines.as_array().unwrap().last().unwrap().get("id");
+    let undo = record(vec![("undo", line), ("location", text("c2"))]);
+    let no = door.apply(&undo, by).unwrap();
+    assert!(
+        no.get("message")
+            .is("Moving to People and access can't be undone. Nothing was undone."),
+        "{}",
+        encode(&no)
+    );
+}

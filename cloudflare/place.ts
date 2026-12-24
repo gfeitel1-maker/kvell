@@ -13,6 +13,9 @@ import { rustDoor } from '../core/door/rustDoor.ts';
 import type { RustDoor } from '../core/door/rustDoor.ts';
 import { kvellHost, problemIn } from '../core/door/host.ts';
 import { keptIn } from '../core/door/kept.ts';
+import { moveDesk, NAMED_EMAIL } from '../core/door/moveDesk.ts';
+import type { MoveDesk } from '../core/door/moveDesk.ts';
+import { personOf } from './person.ts';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
@@ -74,7 +77,6 @@ export function deliverCloud(message: MessageRow): { status: string; result: str
  * a pattern) makes nobody an overseer, and says so in Cloudflare's log, so a slip never lets everyone in
  * everywhere; when it names nobody, or the setting was lost, nobody oversees too.
  */
-const NAMED_EMAIL = /^[^\s@,*?]+@[^\s@,*?]+\.[^\s@,*?]+$/;
 export function overseersOf(setting: unknown, log: (words: string) => void = console.error): Set<string> {
     const named = String(setting ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
     const wrong = named.filter((e) => !NAMED_EMAIL.test(e));
@@ -142,8 +144,8 @@ function formStartsOff(name: string, params: Params): Params {
     return { ...params, change: text ? JSON.stringify(change) : change };
 }
 
-/** The location a change removes (ACCESS-48), or null. */
-function removedLocation(name: string, params: Params): string | null {
+/** The change a call to save one brings, or null. */
+function changeOf(name: string, params: Params): Change | null {
     if (name !== 'KvellController.applyChange') return null;
     let change = params?.change as Change | undefined; // text or an object: parsed below when text (a cast: the check below is for text)
     if (typeof change === 'string') {
@@ -153,6 +155,12 @@ function removedLocation(name: string, params: Params): string | null {
             return null;
         }
     }
+    return change ?? null;
+}
+
+/** The location a change removes (ACCESS-48), or null. */
+function removedLocation(name: string, params: Params): string | null {
+    const change = changeOf(name, params);
     const step = Array.isArray(change?.steps) ? change.steps[0] : null;
     return step?.op === 'removeLocation' && typeof step.id === 'string' ? step.id : null;
 }
@@ -181,8 +189,10 @@ export class Place {
     declare users: Record<string, string>;
     declare emails: Record<string, string>;
     declare overseers: string[];
+    declare desk: MoveDesk | null;
 
-    constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm }: { clock?: () => number; wasm?: WebAssembly.Module } = {}) {
+    /** `openMoves`: whether KVELL_MOVE opens a move. Only a test sets it, until the last pull request of docs/engineering/access-move.md. */
+    constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm, openMoves = false }: { clock?: () => number; wasm?: WebAssembly.Module; openMoves?: boolean } = {}) {
         this.wasm = wasm;
         const sql = ctx.storage.sql;
         this.kept = keptIn({
@@ -202,6 +212,44 @@ export class Place {
         this.clock = clock;
         this.door = null;
         this.keys = null; // each location's form key, read from what is kept (CLOUD-552)
+        this.desk = openMoves ? this.deskFor(env) : null;
+    }
+
+    /** The page of the center's move (docs/engineering/access-move.md), and what it needs of this place. */
+    deskFor(env: Env): MoveDesk {
+        let isRead = true;
+        const emails = [...overseersOf(env.KVELL_OVERSEERS, () => (isRead = false))];
+        return moveDesk({
+            setting: env.KVELL_MOVE,
+            old: { emails, isRead },
+            settings: (['KVELL_MOVE', 'KVELL_OVERSEERS'] as const).filter((name) => String(env[name] ?? '').trim() !== ''),
+            clock: this.clock,
+            door: () => {
+                this.open();
+                return this.door!;
+            },
+            people: () => this.people,
+            know: (person) => this.know(person),
+            personOf,
+            recall: () => this.kept.recall('move'),
+            remember: (move) => this.kept.remember('move', move),
+            save: (move, known) => {
+                const people = { ...this.people, ...Object.fromEntries(known.map(({ id, email, name }) => [id, { email, name }])) };
+                try {
+                    this.kept.write(this.door!, { move, people });
+                } catch (e) {
+                    this.reopen();
+                    throw e;
+                }
+                this.people = people;
+                for (const { id, email, name } of known) {
+                    this.users[id] = name;
+                    this.emails[id] = email;
+                }
+            },
+            log: console.error,
+            keep: (problem) => keepInLog(problem)
+        });
     }
 
     /** CLOUD-552 (D269): each location's form key, kept beside the records, never in them: { location id: key }. */
@@ -241,6 +289,16 @@ export class Place {
         this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, emails: this.emails, overseers: this.overseers, saved });
     }
 
+    /** CLOUD-2: after a write that failed, the door goes back to what is kept. */
+    reopen(): void {
+        this.door = null;
+        try {
+            this.open();
+        } catch {
+            // Read again on the next call.
+        }
+    }
+
     /**
      * CLOUD-3: someone new, or with a new name, is known from now on, so history keeps their name. Only a super admin taking their name
      * out, in a center moved over, forgets it (`forgotten`): then they are known again by a new sign-in, let in or not.
@@ -264,15 +322,17 @@ export class Place {
 
     async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {
         const params = formStartsOff(name, params_);
+        await this.desk?.ready(); // before anything is read: from here on, as below, nothing waits
         try {
             this.open(); // tried again on every call until it reads
         } catch {
             throw Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
         }
         this.know(person);
+        this.desk?.arrive(person);
         // One call at a time, each told to the door as this person's: nothing below waits on anything outside
         // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door!, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), keep: (p) => keepInLog(p) });
+        const host = kvellHost(this.door!, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk?.callsFor(person), keep: (p) => keepInLog(p) });
         let value: Answered;
         try {
             value = (await host.call(name, params)) as Answered; // as the door answers it: only what is read below
@@ -292,16 +352,13 @@ export class Place {
         if (host.changes(name)) {
             try {
                 const people = this.forgotten();
-                this.kept.write(this.door!, people ? { people } : {});
+                const erased = value?.ok === true && Boolean((changeOf(name, params) as { erase?: unknown } | null)?.erase);
+                const move = erased ? this.desk?.withoutTyped() : null;
+                this.kept.write(this.door!, { ...(people ? { people } : {}), ...(move ? { move } : {}) });
                 if (people) this.people = people;
+                if (move) this.desk?.readAgain();
             } catch {
-                // CLOUD-2: never said saved when it isn't: the door goes back to what is kept.
-                this.door = null;
-                try {
-                    this.open();
-                } catch {
-                    // Read again on the next call.
-                }
+                this.reopen(); // CLOUD-2: never said saved when it isn't
                 if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message: NOT_SAVED };
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
@@ -375,12 +432,7 @@ export class Place {
             try {
                 this.kept.write(this.door!);
             } catch {
-                this.door = null;
-                try {
-                    this.open();
-                } catch {
-                    // Read again on the next call.
-                }
+                this.reopen();
                 throw new Error(NOT_SAVED);
             }
         }

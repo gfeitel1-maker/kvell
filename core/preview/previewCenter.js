@@ -6,11 +6,14 @@
  *
  * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
  * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
- * itself (centers/access.js), is what `people` (People and access's calls) answers from.
+ * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move`, a made-up
+ * Cloudflare setting ({ setting, old }), opens the center's move, answered as Cloudflare answers it: only a test gives
+ * one, until the last pull request of docs/engineering/access-move.md.
  */
 import { toCenterData } from 'c/kvellRecords';
 import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
+import { moveDesk } from '../door/moveDesk.ts';
 import { recordsOf } from './asRecords';
 
 /**
@@ -24,9 +27,11 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails }) {
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails = {}, move }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access }, emails } : {}) });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access } } : {}) });
+    const desk = move ? deskOver(door, { users, emails, ...move }) : null;
+    const mover = desk?.callsFor({ id: me, email: emails[me], name: users[me] });
     let here = null; // the location shown
     let locations = [];
     let data = null;
@@ -39,7 +44,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         here = answer.location;
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
-        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}) };
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
         alone = answer.noneToOpen === true && ['all', 'ask'].includes(answer.peopleAndAccess);
         seen = answer.now;
         return data;
@@ -83,9 +88,49 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
     // The page here always holds the whole record, so there is nothing older to ask for.
     const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => door.apply(change) };
 
+    /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
+    async function movePage() {
+        await desk.ready();
+        const answer = await mover.page();
+        if (!answer.ok) throw new Error(answer.message);
+        return answer;
+    }
+    async function changeMove(change) {
+        await desk.ready();
+        return mover.change(change);
+    }
+
     let saver = newSaver();
     read();
-    return { door, people, peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+    return { door, people, ...(desk ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk.ready(); desk.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+}
+
+/** The move's page over a door in memory: what Cloudflare keeps is held here, and gone with the page. */
+function deskOver(door, { users, emails, setting, old = [] }) {
+    let kept = null;
+    const know = ({ id, email, name }) => {
+        users[id] = name;
+        emails[id] = email;
+    };
+    return moveDesk({
+        setting,
+        old: { emails: old, isRead: true },
+        settings: ['KVELL_MOVE', ...(old.length ? ['KVELL_OVERSEERS'] : [])],
+        clock: () => Date.parse(door.now()),
+        door: () => door,
+        people: () => users,
+        know,
+        personOf: async (email) => ({ id: Object.keys(emails).find((id) => emails[id] === email) ?? `sign-in ${email}`, email, name: email.split('@')[0] }),
+        recall: () => kept,
+        remember: (value) => {
+            kept = value;
+        },
+        save: (value, known) => {
+            kept = value;
+            known.forEach(know);
+        },
+        log: () => {}
+    });
 }
 
 /** Several locations' records in one Salesforce: each record of `locations` ([{ id, data }]) says which it belongs to. */

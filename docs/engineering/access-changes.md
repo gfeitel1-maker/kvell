@@ -8,7 +8,7 @@ removing, taking a name out, stepping down. Who may do each is [the access quest
 - `{ "ok": true, "center": <the records after it>, "alone": true|false, "warn": null|"oneSuperAdmin" }`, or
 - `{ "ok": false, "why": <one of the words below> }`, and nothing has changed.
 
-It changes nothing it is given, keeps nothing between calls and never throws. **Only the doors call it, in a center moved over, and none is yet.** They (Cloudflare, the
+It changes nothing it is given, keeps nothing between calls and never throws. **Only the doors call it, in a center moved over, and none is yet: only a test can open a move.** They (Cloudflare, the
 preview, Salesforce to come) read the records, call it and save what it gives, all under one lock.
 
 `now` is `{ "day": "2026-12-23", "at": "2026-12-23T19:04:00.000Z", "id": "<a new id>", "known": [{ "Id": "u9", "Name": "Riley Example" }] }`. `day` is the
@@ -28,7 +28,7 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 
 - `requests`, waiting ones only: `{ "Id", "Want", "Part", "Position", "Under", "User", "SameAs", "From", "To", "AskedBy", "AskedAt" }`, holding only the
   fields its `Want` uses (the table below), those not given left out. Anything else in the ask is ignored and not kept.
-- `record`, only ever added to, but that erasing a person's details takes their name out of an `addedPosition`'s `Title` and a `removedPart`'s `Name` and titles ([access-door.md](access-door.md), "Erasing a person"): `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
+- `record`, only ever added to, but that erasing a person's details takes their name out of an `addedPosition`'s `Title`, a `removedPart`'s `Name` and titles, and the names and titles in `moved` ([access-door.md](access-door.md), "Erasing a person"): `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
 
 | `What` | Its other fields |
 |---|---|
@@ -39,6 +39,8 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 | `erasedName` | `User`, the one named. No name, as in every entry |
 | `steppedDown` | What went |
 | `addedPosition` | `Position` (its new `Id`), `Part`, `Title` |
+
+Two more kinds are written by the center's move and by nothing here: `moved` and `named` ([access-move.md](access-move.md), "The first entries of the access record"). The move also keeps `leftOut` beside these lists, the ids it left out. Every change keeps it as it is.
 
 **What went** is everything else the change took out, so the record alone says what someone had and when: `Holders`, each `{ "Position", "User", "From", "To" }`; `LetIns`, each
 `{ "LetIn", "User", "Part", "From", "To" }`; and `Requests`, each with the request's fields listed above but `Id`. `Position` and `LetIn` are the `Id`s. Each list is there only when something is in it, in the records' own order.

@@ -28,7 +28,8 @@
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
  *   ACCESS-47); only an empty location is removed (ACCESS-48), and its history goes with it;
  * - in a center moved over (its saved state holds `access`), who may do what is the access question's instead
- *   (mayAccess.ts), and accessPage and changeAccess show and change it (docs/engineering/access-door.md);
+ *   (mayAccess.ts), and accessPage and changeAccess show and change it (docs/engineering/access-door.md); moveLook, moveOver and
+ *   moveCheck move one over, for core/door/moveDesk.ts alone (docs/engineering/access-move.md);
  * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
  *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
  *   docs/engineering/door-contract.md);
@@ -40,12 +41,13 @@
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
  * save made earlier. Every name in any example is invented. Plain JavaScript, importing only the access
- * question, its changes and where a name is written in text (wholeName.ts): whether a usual block repeats onto a date (R36) is the keeper's own
+ * question, its changes, a center's move to it (moveAccess.ts) and where a name is written in text (wholeName.ts): whether a usual block repeats onto a date (R36) is the keeper's own
  * (blockAppliesOn, below), as KvellDoor has its own in Apex, both held to the door's cases.
  */
 import { change as accessAfter } from './changeAccess.ts';
 import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
-import { escaped, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
+import { move } from './moveAccess.ts';
+import { escaped, halfText, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
 
 const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
@@ -563,14 +565,30 @@ const listIn = (x) => (Array.isArray(x) ? x : []);
 /** Fields of an access record as they were, each `[its name there, its name here]`; one it never had is left out. */
 const asWas = (r, ...fields) => Object.fromEntries(fields.map((f) => (Array.isArray(f) ? f : [f, f])).filter(([f]) => r[f] !== undefined).map(([f, name]) => [name, r[f]]));
 const REQUESTED = ['Want', 'Part', 'Position', 'Under', 'User', 'SameAs', 'From', 'To', 'AskedBy', 'AskedAt'];
-/** Whether any text in `x` holds half a character or U+FFFD, which not every keeper keeps alike. */
-const halfText = (x) => (typeof x === 'string' ? /[\uD800-\uDFFF\uFFFD]/u.test(x) : typeof x === 'object' && x !== null && Object.entries(x).flat().some(halfText));
 /** The same JSON, whatever order the fields come in. */
 function same(a, b) {
     if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a === b;
     const keys = Object.keys(a);
     return Array.isArray(a) === Array.isArray(b) && keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
 }
+
+// ---------- moving a center over (docs/engineering/access-move.md) ----------
+const MOVE_GROUP = 'peopleAndAccess';
+const MOVE_LABEL = 'Who can open this is in People and access now';
+const NOT_UNDONE_MOVING = "Moving to People and access can't be undone. Nothing was undone.";
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** Whether this computer knows the time zone. */
+function isZone(zone) {
+    if (!isId(zone)) return false;
+    try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+        return true;
+    } catch {
+        return false;
+    }
+}
+const dayIn = (timeZone, at) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
+
 /** Someone removed: their entry, there once, or undefined. */
 function removedIn(users, id) {
     const entry = onlyEntry(users, id);
@@ -695,7 +713,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
     };
     let access = saved?.access;
-    const movedOver = access !== undefined;
+    let movedOver = access !== undefined; // the move (`moveOver`) alone makes it so, and nothing takes it back
     let words = {};
     let actor = null; // the admin the call under way is from, for that call only (`as`)
     let here = null; // the location the change under way is at
@@ -966,13 +984,74 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const take = (text) => (typeof text === 'string' ? takeOut(text, look) : text);
         const taken = (list, field) => (Array.isArray(list) ? list.map((r) => (isRecord(r) ? rewrite(r, [field], take) : r)) : list);
         const entry = (e) => {
-            if (!isRecord(e) || !['addedPosition', 'removedPart'].includes(e.What)) return e;
+            if (!isRecord(e) || !['addedPosition', 'removedPart', 'moved'].includes(e.What)) return e;
+            if (e.What === 'moved') return { ...e, ...('Parts' in e ? { Parts: taken(e.Parts, 'Name') } : {}), ...('Positions' in e ? { Positions: taken(e.Positions, 'Title') } : {}) };
             if (e.What === 'addedPosition') return rewrite(e, ['Title'], take);
             const next = rewrite(e, ['Name'], take);
             return Array.isArray(e.Positions) ? { ...next, Positions: taken(e.Positions, 'Title') } : next;
         };
         const lists = { parts: taken(access.parts, 'Name'), positions: taken(access.positions, 'Title'), record: Array.isArray(access.record) ? access.record.map(entry) : access.record };
         return { ...access, ...Object.fromEntries(Object.entries(lists).filter(([list]) => list in access)) };
+    }
+
+    // ---------- moving a center over (docs/engineering/access-move.md) ----------
+
+    /**
+     * Who there is and who opens what today, by the rules that decide it today, as `move` takes them, and what it makes of the
+     * `answers`, with `id` the new id. `old`: whoever holds the old permission and has never signed in, `{ id, name, email }`; `came`:
+     * the ids of those who opened Kvell since the move was opened. `text` is what the page's mark is a digest of.
+     */
+    function moveNow(answers, { old, came }, id) {
+        const zoneOf = (zone) => (isZone(zone) ? zone : null);
+        const given = isRecord(answers) && 'Zone' in answers && typeof answers.Zone === 'string' ? { ...answers, Zone: zoneOf(answers.Zone) } : answers;
+        const Locations = records.centers.map((c) => ({ Id: c.Id, Name: c.Name ?? null, Zone: zoneOf(c.Time_Zone__c) })).sort((a, b) => byText(a.Id, b.Id));
+        const zones = new Set(Locations.map((l) => l.Zone));
+        const zone = (zones.size === 1 ? Locations[0].Zone : null) ?? (isRecord(given) ? given.Zone : null) ?? null;
+        const clock = isZone(zone) ? zone : 'UTC'; // an answer that isn't one is `move`'s to refuse
+        const day = dayIn(clock, time);
+
+        const waiting = new Map(old.map((p) => [p.id, p]));
+        const known = (of, person) => (Object.hasOwn(of, person) ? of[person] : null);
+        const holds = (person) => overseers.includes(person) || waiting.has(person);
+        const keys = [...chosen].map((key) => [key, records.centers.find((c) => key.startsWith(`${c.Id} `))]).filter(([, c]) => c);
+        const ids = new Set([...Object.keys(users), ...waiting.keys(), ...overseers, ...records.centers.map((c) => c.OwnerId), ...keys.map(([key, c]) => key.slice(c.Id.length + 1))].filter(isId));
+        const last = new Map(history.map((e) => [e.byId, e.at]));
+        const People = [...ids].sort(byText).map((person) => ({
+            Id: person, Name: known(users, person) ?? waiting.get(person)?.name ?? null, Email: known(emails, person) ?? waiting.get(person)?.email ?? null,
+            Uses: 'unknown', Through: [], Old: holds(person), Mail: false, Runner: person === actor,
+            CameIn: came.includes(person), Changed: last.has(person) ? dayIn(clock, Date.parse(last.get(person))) : null
+        }));
+        const how = (person, c) => [['old', holds(person)], ['owns', c.OwnerId === person], ['everyone', !c.Only_People_Chosen__c], ['chosen', chosen.has(`${c.Id} ${person}`)]].filter(([, so]) => so).map(([reason]) => reason);
+        const Opens = Locations.flatMap(({ Id }) => {
+            const c = records.centers.find((x) => x.Id === Id);
+            return People.filter((p) => opensToday(p.Id, c) || waiting.has(p.Id)).map((p) => ({ User: p.Id, Location: Id, How: how(p.Id, c) }));
+        });
+        const facts = { Locations, People, Opens, Unusable: [], Shares: [] };
+        const answer = move(facts, given, { day, at: now(), id, by: actor, account: 'cloudflare' });
+        const lasting = People.map(({ Id, Name, Email, Uses, Through, Old, Mail, Runner }) => ({ Id, Name, Email, Uses, Through, Old, Mail, Runner })); // people go on working between the look and the yes
+        return { facts, answer, day, text: JSON.stringify([{ ...facts, People: lasting }, given, answer.Opens ?? null]) };
+    }
+
+    /**
+     * The newest entry of the access record, from the place `from` on, that changed whether `user` opens `location`: it gave or took them
+     * something there or above it, by any sign-in of theirs, removed them, added or removed the location, or moved a part it is under.
+     */
+    function whatChanged(user, location, from) {
+        const listed = entriesOf(access.users);
+        const person = onlyEntry(listed, user)?.Person;
+        const signIns = new Set([user, ...(isId(person) ? signInsOf(listed, person) : [])]);
+        const chain = chainOf(entriesOf(access.parts), location);
+        const above = (part) => part === location || Boolean(chain?.has(part));
+        const partAt = (x) => (isBlank(x.Position) ? x.Part : onlyEntry(entriesOf(access.positions), x.Position)?.Part);
+        const theirs = (x) => signIns.has(x.User) && above(partAt(x));
+        const changed = (e) => {
+            if (e.What === 'addedPart' || e.What === 'removedPart') return e.Part === location;
+            if (e.What === 'removed') return signIns.has(e.User);
+            if (e.What === 'approved' && e.Want === 'place') return above(e.Part);
+            return (e.What === 'approved' || e.What === 'ended') && [e, ...entriesOf(e.Holders), ...entriesOf(e.LetIns)].some(theirs);
+        };
+        const found = listIn(access.record).slice(from).filter((e) => isRecord(e) && changed(e)).at(-1);
+        return found ? { At: found.At, By: found.By, What: found.What } : null;
     }
 
     // ---------- locations (D119, D126) ----------
@@ -1836,6 +1915,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (done.group?.startsWith('file:')) throw refused('Opening a Kvell file can\'t be undone.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
         if (done.group === ERASE_GROUP) throw refused(NOT_UNDONE_ERASING); // HIST-28
+        if (movedOver && done.group === MOVE_GROUP) throw refused(NOT_UNDONE_MOVING);
         {
             const gone = erasedIds();
             if (gone.size && done.records.some((r) => [...idsNamed(r)].some((v) => gone.has(v)) || records[LISTS[r.o] ?? 'teachers'].some((x) => x.Id === r.id && ofErased(x, gone)))) throw refused(NOT_UNDONE_ERASED);
@@ -1909,6 +1989,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         } catch (e) {
             idLast = last;
             access = accessBefore;
+            movedOver = access !== undefined;
             for (const [k, v] of Object.entries(lists)) records[k] = v;
             touchedAt.clear();
             for (const [k, v] of stamps) touchedAt.set(k, v);
@@ -2059,6 +2140,84 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 if (change.do === 'eraseName') forget(change.user);
                 const made = ['requests', 'letIns', 'positions'].some((list) => entriesOf(access[list]).some((e) => e.Id === id));
                 return { ok: true, alone: done.alone, id: made ? id : null };
+            });
+        },
+        /**
+         * A center's move to People and access (docs/engineering/access-move.md), for core/door/moveDesk.ts alone, which asks who may. Worked
+         * out as things are now; nothing is saved.
+         */
+        moveLook(answers, { by = me, old = [], came = [] } = {}) {
+            return as(by, () => {
+                tick(0);
+                const { facts, answer, day, text } = moveNow(answers, { old, came }, freeId().id);
+                return clone({ facts, answer, day, at: now(), text });
+            });
+        },
+        /**
+         * The switch, all or nothing: refused, with nothing changed, unless it all comes to the same `text` as was looked at and nothing is
+         * left to ask or explain. It makes the access records, their first entries and a line in each location's history, and nothing else.
+         */
+        moveOver(answers, { by = me, old = [], came = [], text } = {}) {
+            return as(by, () => {
+                const no = (why) => ({ ok: false, why });
+                if (movedOver) return no('moved');
+                tick(1000);
+                const { id, next } = freeId();
+                const looked = moveNow(answers, { old, came }, id);
+                if (looked.text !== text) return no('shown');
+                const { Stop, Ask, Center, Entries, Opens } = looked.answer;
+                if (Stop === 'unreadable') throw new Error('The move could not be read.');
+                if (Ask.length) return no('unanswered');
+                if (Stop) return no('unexplained');
+                const lines = history.length;
+                const rest = () => JSON.stringify([records, history.slice(0, lines), [...touchedAt], [...chosen], [...removed], idLast]);
+                const before = rest();
+                const countBefore = n;
+                const done = atomically(() => {
+                    n = next;
+                    access = clone({ ...Center, record: Entries });
+                    movedOver = true;
+                    for (const { Id } of looked.facts.Locations) {
+                        here = Id;
+                        log(MOVE_LABEL, 'Setup', 'Changed', MOVE_GROUP, [], null);
+                    }
+                    if (rest() !== before || !same(access, { ...Center, record: Entries })) throw refused('');
+                    return { ok: true };
+                });
+                if (!done.ok) {
+                    n = countBefore;
+                    return no('notKept');
+                }
+                return clone({ ok: true, day: looked.day, opens: Opens, users: Center.users.map((u) => u.Id), supers: Center.users.filter((u) => u.Super).map((u) => u.Id), entries: Entries.length });
+            });
+        },
+        /**
+         * Once moved over: who opens each location now beside who was to, by `kept`, what `moveOver` answered. Nothing of who may is asked
+         * here: the account runner may be no user of Kvell.
+         */
+        moveCheck(kept, { by = me } = {}) {
+            return as(by, () => {
+                if (!movedOver) throw new Error('This center is not moved over.');
+                tick(0);
+                const listed = entriesOf(handedOver()?.users);
+                const were = entriesOf(kept.opens).filter((o) => !isBlank(o.After));
+                const places = [...new Set([...records.centers.map((c) => c.Id), ...were.map((o) => o.Location)])].sort(byText);
+                const opens = openersOf(places).flatMap(({ part, people }) => {
+                    const after = new Map(were.filter((o) => o.Location === part).map((o) => [o.User, o.After]));
+                    const at = new Map(people.map((p) => [p.id, p.how]));
+                    return [...new Set([...after.keys(), ...at.keys()])].sort(byText).map((User) => {
+                        const [After, Now] = [after.get(User) ?? null, at.get(User) ?? null];
+                        return { User, Location: part, After, Now, ...(After && Now ? {} : { Entry: whatChanged(User, part, kept.entries) }) };
+                    });
+                });
+                const supers = { said: kept.supers, now: listed.filter((u) => u.Super === true && userWhoCounts(listed, u.Id)).map((u) => u.Id) };
+                const leftOut = listIn(access.leftOut).filter((id) => !userWhoCounts(listed, id));
+                const named = new Set([by, ...opens.flatMap((o) => [o.User, o.Entry?.By]), ...supers.said, ...supers.now, ...leftOut].filter(isId));
+                const erased = (id) => removedIn(entriesOf(access.users), id)?.Erased === true;
+                const known = (of, id) => (Object.hasOwn(of, id) ? of[id] : null) ?? null;
+                const people = [...named].sort(byText).map((Id) => (erased(Id) ? { Id, Name: null, Email: null, Erased: true } : { Id, Name: known(users, Id), Email: known(emails, Id) }));
+                const locations = places.map((Id) => ({ Id, Name: records.centers.find((c) => c.Id === Id)?.Name ?? null }));
+                return clone({ zone: access.zone, locations, people, check: { opens, supers, leftOut } });
             });
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */

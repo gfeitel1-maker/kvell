@@ -56,3 +56,7 @@ export function wholeNameAt(text: unknown, name: unknown): [number, number][] {
 }
 /** Whether `text` holds any of these names whole, of those with two words or more: a position's title may not. */
 export const namesSomeone = (text: unknown, names: unknown[]): boolean => names.some((name) => nameWords(name).length > 1 && wholeNameAt(text, name).length > 0);
+
+/** Whether any text in `x` holds half a character or U+FFFD, which not every keeper keeps alike. */
+export const halfText = (x: unknown): boolean =>
+    typeof x === 'string' ? /[\uD800-\uDFFF\uFFFD]/u.test(x) : typeof x === 'object' && x !== null && Object.entries(x).flat().some(halfText);
