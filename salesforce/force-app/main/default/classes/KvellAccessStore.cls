@@ -9,8 +9,8 @@
  * Every save of the records keeps the same text once more in the move's record, with the place of the newest entry, so there is a
  * copy that is never behind (docs/engineering/access-move.md, "The way back in"). Only KvellWayBack puts it back.
  *
- * No center is moved over yet. The one way to move one is moveOver(), which KvellMove alone calls, and nobody can open a move
- * outside a test. A test can also make the record that says so (`openInTest`).
+ * The one way to move a center over is moveOver(), which KvellMove's switch alone calls. A test can also make the record that says
+ * so (`openInTest`).
  */
 public without sharing class KvellAccessStore {
     /** Someone else is changing access, and Salesforce stopped waiting for them. Nothing was saved. */

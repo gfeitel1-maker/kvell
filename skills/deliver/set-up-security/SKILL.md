@@ -84,6 +84,9 @@ account):
 
 ## 2. Who oversees [person decides, agent sets]
 
+**Skip this section, and check 4 of the checks, in a center moved over to People and access:** super admins decide there, in Kvell, and this permission
+does nothing. Moving one over is a job of its own: `salesforce/skills/move-over` or `cloudflare/skills/move-over-cloudflare`.
+
 1. **[person]** The center names the overseers: each one's own email, in full. Never `everyone`,
    `*`, or a domain such as `@example.org` (CLOUD-8: that makes nobody an overseer).
 2. **Salesforce [agent, after a yes for each person]:** show "give Kvell Overseer to <name>

@@ -77,7 +77,7 @@ private class KvellEraseElsewhereTest {
         });
     }
 
-    // ACCESS-53: Salesforce shows a super admin nothing there, and Kvell finds one person by a whole name, and erases them.
+    // ACCESS-53 ACCESS-70: Salesforce shows a super admin nothing there, and Kvell finds one person by a whole name, and erases them.
     @IsTest
     static void aPersonIsFoundAndErasedWhereTheSuperAdminOpensNothing() {
         moveOver();
@@ -129,7 +129,7 @@ private class KvellEraseElsewhereTest {
         Test.stopTest();
     }
 
-    // Someone who is no super admin is told only that, by both, and nothing is changed.
+    // ACCESS-70: Someone who is no super admin is told only that, by both, and nothing is changed.
     @IsTest
     static void onlyASuperAdminFindsOrErases() {
         moveOver();

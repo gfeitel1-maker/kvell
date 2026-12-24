@@ -57,16 +57,21 @@ private class KvellMoveTest {
 
     // ---------- who may open it ----------
 
-    // Until the last pull request nobody can open a move, and one there is as if it weren't: every call refuses and a load says nothing.
+    // ACCESS-73: Until someone who runs the account opens one there is no move for anybody: not for them, not for an admin, not for who holds the old permission.
     @IsTest
-    static void nobodyMovesACenterOutsideATest() {
-        KvellTestMove.meet();
-        KvellMove.movesInTest = false;
-        Assert.areEqual(KvellMove.NOT_YET, refusalOf('Riley', false), 'open');
-        Assert.areEqual(KvellMove.NOT_YET, refusalOf('Riley', true), 'takeOver');
-        noPageFor('Riley', 'the page');
+    static void nobodyElseOpensAMove() {
+        withNoMove();
+        for (String first : new List<String>{ 'Dana', 'Oakley' }) {
+            for (Boolean takesOver : new List<Boolean>{ false, true }) Assert.areEqual(KvellMove.NOT_THE_RUNNER, refusalOf(first, takesOver), first + ', takes over: ' + takesOver);
+        }
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Move__c], 'nothing is made');
+        for (String first : new List<String>{ 'Dana', 'Oakley', 'Riley' }) {
+            noPageFor(first, first);
+            Assert.isFalse(isShownTo(first), 'nor does a load say so to ' + first);
+        }
         KvellTestMove.refused('notYours', 'There\'s no move here for you to look at.' + NOTHING_SAVED, KvellTestMove.sent(KvellTestMove.doing('look')), 'a change');
-        Assert.isFalse(isShownTo('Riley'), 'a load');
+        Assert.isNull(refusalOf('Riley', false), 'whoever runs the account opens it');
+        Assert.isTrue(isShownTo('Riley') && !isShownTo('Dana') && !isShownTo('Oakley'), 'and it is shown to them alone');
     }
 
     // It takes someone who runs the account, and one of them at a time: another is told whose it is, and may throw the draft away.
@@ -89,7 +94,7 @@ private class KvellMoveTest {
         Assert.areEqual('looking', KvellTestMove.page('Morgan').get('stage'), 'and Kvell looks again');
     }
 
-    // Whoever opened it must still run the account when they look: both rights, looked up then.
+    // ACCESS-73: Whoever opened it must still run the account when they look: both rights, looked up then.
     @IsTest
     static void whoeverNoLongerRunsTheAccountSeesNoPage() {
         KvellTestMove.meet();
@@ -466,7 +471,7 @@ private class KvellMoveTest {
         Assert.areEqual(new List<Object>(), page.get('ask'), 'nothing is left to answer');
     }
 
-    // A reason that isn't true, though it is well formed, is a difference nobody can explain: a yes is stopped, with a support code.
+    // ACCESS-74: A reason that isn't true, though it is well formed, is a difference nobody can explain: a yes is stopped, with a support code.
     @IsTest
     static void aDifferenceNobodyCanExplainStopsTheYes() {
         KvellTestMove.meet();
@@ -524,6 +529,7 @@ private class KvellMoveTest {
         Test.stopTest();
     }
 
+    // ACCESS-74: someone chosen since the look is a difference nobody confirmed.
     @IsTest
     static void someoneChosenSinceStopsIt() {
         sayYes();
@@ -587,7 +593,7 @@ private class KvellMoveTest {
         Test.stopTest();
     }
 
-    // The runner's own rights are asked again as it is moved.
+    // ACCESS-73: The runner's own rights are asked again as it is moved.
     @IsTest
     static void aRunnerWhoIsNoneAnyMoreMovesNothing() {
         sayYes();

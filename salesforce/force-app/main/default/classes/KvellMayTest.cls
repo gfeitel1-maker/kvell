@@ -55,7 +55,7 @@ private class KvellMayTest {
         return value instanceof String ? (String) value : null;
     }
 
-    // The table every keeper answers alike: each case that differs is listed.
+    // ACCESS-54 ACCESS-56 ACCESS-58 ACCESS-59: The table every keeper answers alike: each case that differs is listed.
     @IsTest
     static void everyCaseIsAnsweredAsTheTableSays() {
         StaticResource file = [SELECT Body FROM StaticResource WHERE Name = 'KvellAccessCases' LIMIT 1];
@@ -264,7 +264,7 @@ private class KvellMayTest {
         Assert.areEqual('no', KvellMay.may(twice, 'u3', act('open', 'kids'), DAY));
     }
 
-    // One super admin left: decides for themselves alone, asks anywhere, and can't be removed or step down.
+    // ACCESS-59 ACCESS-62: One super admin left: decides for themselves alone, asks anywhere, and can't be removed or step down.
     @IsTest
     static void theOnlySuperAdmin() {
         Map<String, Object> c = center();
@@ -394,7 +394,7 @@ private class KvellMayTest {
         }
     }
 
-    // First and last days are included; a last day that can't be read is never no last day.
+    // ACCESS-56: First and last days are included; a last day that can't be read is never no last day.
     @IsTest
     static void aLetInRunsFromItsFirstDayToItsLast() {
         Map<String, String> days = new Map<String, String>{ '2026-11-30' => 'no', '2026-12-01' => 'yes', '2026-12-31' => 'yes', '2027-01-01' => 'no' };

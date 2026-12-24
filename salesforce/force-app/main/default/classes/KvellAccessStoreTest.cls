@@ -434,17 +434,14 @@ private class KvellAccessStoreTest {
     static void oneWayInMakesTheRecord() {
         Map<String, Object> center = record('{"zone":"America/New_York","parts":[{"Id":"p1","Name":"  Center  ","Under":null}],"users":[]}');
         List<Object> first = new List<Object>{ record('{"What":"moved","At":"2026-12-01T15:00:00.000Z"}'), record('{"What":"named","User":"u1"}') };
-        // Whoever calls it: only inside the switch, and not even there while no move can be opened.
-        for (Boolean inSwitch : new List<Boolean>{ false, true }) {
-            KvellMove.switching = inSwitch;
-            try {
-                KvellAccessStore.moveOver(center, first);
-                Assert.fail('moved over past the switch: ' + inSwitch);
-            } catch (KvellAccessStore.UnreadableException e) {
-                Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c], 'nothing is made');
-            }
+        // Whoever calls it: only inside the switch.
+        try {
+            KvellAccessStore.moveOver(center, first);
+            Assert.fail('moved over past the switch');
+        } catch (KvellAccessStore.UnreadableException e) {
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c], 'nothing is made');
         }
-        KvellMove.movesInTest = true;
+        KvellMove.switching = true;
         for (List<Object> bad : new List<List<Object>>{ new List<Object>(), null }) {
             try {
                 if (bad == null) KvellAccessStore.moveOver(null, first);

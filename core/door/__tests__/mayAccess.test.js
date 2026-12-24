@@ -16,7 +16,7 @@ function center() {
 }
 const open = (part) => ({ do: 'open', part });
 
-describe('the access question, the shared cases', () => {
+describe('ACCESS-54 ACCESS-56 ACCESS-58 ACCESS-59 the access question, the shared cases', () => {
     test('the table has cases, each named once and about a center it holds', () => {
         expect(table.cases.length).toBeGreaterThan(0);
         expect(new Set(table.cases.map((c) => c.name)).size).toBe(table.cases.length);
@@ -47,7 +47,7 @@ describe('the access question, the rules by hand', () => {
     const decide = (askedBy, forPerson, part) => ({ do: 'decide', askedBy, forPerson, part });
     const decideSuper = (askedBy, forPerson) => ({ do: 'decideSuper', askedBy, forPerson });
 
-    test('a request lapses when its asker may no longer ask for that part', () => {
+    test('ACCESS-58 a request lapses when its asker may no longer ask for that part', () => {
         const c = two();
         expect(may(c, 'u1', decide('u3', 'riley', 'kids'), DAY)).toBe('yes');
         expect(may(c, 'u1', decide('u3', 'riley', 'c'), DAY)).toBe('no');
@@ -59,7 +59,7 @@ describe('the access question, the rules by hand', () => {
         expect(may(c, 'u1', decide('u3', 'riley', 'kids'), DAY)).toBe('no');
     });
 
-    test('only a super admin asks for a super admin, and another person decides', () => {
+    test('ACCESS-59 ACCESS-63 only a super admin asks for a super admin, and another person decides', () => {
         const c = two();
         expect(may(c, 'u1', { do: 'askSuper' }, DAY)).toBe('yes');
         expect(may(c, 'u3', { do: 'askSuper' }, DAY)).toBe('no');
@@ -71,7 +71,7 @@ describe('the access question, the rules by hand', () => {
         expect(may(c, 'u1', decideSuper('u1', 'sam'), DAY)).toBe('alone');
     });
 
-    test('the last super admin is a person, whichever of their sign-ins is named', () => {
+    test('ACCESS-62 the last super admin is a person, whichever of their sign-ins is named', () => {
         const c = two();
         c.users[4].Super = true;
         // Whoever else is named, stepping down is for the one asking.

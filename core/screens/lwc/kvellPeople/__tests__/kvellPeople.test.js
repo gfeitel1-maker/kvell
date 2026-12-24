@@ -54,7 +54,7 @@ test('who a key opens the made-up center as', () => {
 });
 
 describe('for a super admin', () => {
-    test('everything, requests first', async () => {
+    test('ACCESS-64 everything, requests first', async () => {
         const { el } = await render('morgan');
         expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Erase a person's details", "Outside Kvell's walls", 'Access record']);
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
@@ -65,7 +65,7 @@ describe('for a super admin', () => {
     describe('what was done from the account', () => {
         const seen = (el) => press(el, '[data-action=seen]');
 
-        test('it is said at the top until one super admin says they have seen it, and then only in the record', async () => {
+        test('ACCESS-77 it is said at the top until one super admin says they have seen it, and then only in the record', async () => {
             const { el, asked, center } = await render('morgan', { key: 'access-named' });
             expect(cards(el)[0]).toBe('Done by whoever runs your Salesforce account');
             expect([...$(el, '[data-to-see]').querySelectorAll('b')].map((b) => b.textContent)).toEqual(['Riley Example made a super admin from the account', expect.stringMatching(/^Someone who runs the \w+ account tried to name a new super admin$/)]);
@@ -338,7 +338,7 @@ describe('for a super admin', () => {
         expect(el.shadowRoot.textContent).not.toContain('Chris');
     });
 
-    test('leaving one super admin waits for a yes to the door\'s own warning', async () => {
+    test('ACCESS-60 leaving one super admin waits for a yes to the door\'s own warning', async () => {
         const { el, center } = await render('morgan');
         await press(el, '[data-action=remove][data-id=dana]');
         await press(el, '[data-action=take-yes]');

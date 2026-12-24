@@ -1,13 +1,13 @@
 # Access at the door
 
-How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-71, planned). Those two pages decide who may and what a
+How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-71). Those two pages decide who may and what a
 change does; this one says what a door reads, saves, answers and refuses around them. It is for the Rust door and `memoryDoor.js`; Salesforce's follows.
-**No center has been moved over, and nothing here can move one** (that comes later), so nothing changes for anyone yet.
+**No center has been moved over yet.** One is moved only by whoever runs its account ([access-move.md](access-move.md)); until then nothing here changes for anyone there.
 
 ## Moved over or not
 
 A door's saved state may hold `access`: the center's access records. **A door whose state has no `access` works exactly as today**, in every answer and everything it keeps. A door whose state has it, whatever it
-holds, null too, is moved over: one that can't be read opens nothing. Only the move puts it there ([access-move.md](access-move.md)), which nobody can open yet, and nothing takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it,
+holds, null too, is moved over: one that can't be read opens nothing. Only the move puts it there ([access-move.md](access-move.md)), which only whoever runs the account can open, and nothing takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it,
 and it is never one of `records`' lists, which `load` and a Kvell file read whole.
 
 `access` holds `parts`, `users`, `positions`, `letIns`, `requests`, `record`, and `zone`, the time zone whose day is "today" for access. A `zone` that isn't text, is empty or is unknown gives no day, so every answer is a no: never this

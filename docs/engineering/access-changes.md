@@ -1,6 +1,6 @@
 # Changes to access
 
-How access changes once a center has several departments (protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, ending,
+How access changes once a center has several departments (protocol ACCESS-54 to ACCESS-71): asking, deciding, ending,
 removing, taking a name out, stepping down, and saying that what was done from the account was seen. Who may do each is [the access question](access-question.md)'s, always; this page says what a change does.
 
 `change(center, by, change, now)` takes the center's access records, the id of who is asking, one change and the moment, and answers
@@ -8,8 +8,8 @@ removing, taking a name out, stepping down, and saying that what was done from t
 - `{ "ok": true, "center": <the records after it>, "alone": true|false, "warn": null|"oneSuperAdmin" }`, or
 - `{ "ok": false, "why": <one of the words below> }`, and nothing has changed.
 
-It changes nothing it is given, keeps nothing between calls and never throws. **Only the doors call it, in a center moved over, and none is yet: only a test can open a move.** They (Cloudflare, the
-preview, Salesforce to come) read the records, call it and save what it gives, all under one lock.
+It changes nothing it is given, keeps nothing between calls and never throws. **Only the doors call it, in a center moved over; none has been yet.** They (Cloudflare, the
+preview, Salesforce) read the records, call it and save what it gives, all under one lock.
 
 `now` is `{ "day": "2026-12-23", "at": "2026-12-23T19:04:00.000Z", "id": "<a new id>", "known": [{ "Id": "u9", "Name": "Riley Example" }] }`. `day` is the
 center's own day. `at` is kept as given. `id` is an id nothing in the records holds. `known` is everyone the sign-in lets through, users of Kvell or not, and

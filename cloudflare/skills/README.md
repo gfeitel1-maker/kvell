@@ -45,6 +45,10 @@ Kvell there again keeps them. Kvell's address is its `workers.dev` one, with Acc
 the admins who have signed in at least once. Someone taken out of Access can't get in, but stays in
 Kvell's list of people.
 
+That is a center not moved over. One can be moved to **People and access**, once and for good, by whoever runs its
+Cloudflare account: super admins then decide who opens what, and `KVELL_OVERSEERS` does nothing (ACCESS-54 to
+ACCESS-77, CLOUD-4). How: [move-over-cloudflare](move-over-cloudflare/SKILL.md). No center has been moved.
+
 ## Where the records are kept
 
 One Durable Object, `KvellPlace`, on the center's account, with its own SQLite storage, kept as on one
@@ -81,6 +85,7 @@ undo it (set it aside instead). Its day and the daily limits are counted on the 
 Cloudflare's docs say a Durable Object's SQLite can be put back to any moment in the last 30 days;
 whether the free plan includes that is not known yet. Setup's History, "Back up or move", saves and opens a
 Kvell file as everywhere (FILE-1 to FILE-10); that is the backup to keep, and how a center leaves.
+Never put back Cloudflare's own copy from before a center was moved over: everyone removed since would come back with it.
 
 ## What doesn't work here
 
@@ -92,7 +97,8 @@ records, and the keys are kept beside them, not in them (D269).
 It has run on Cloudflare for real once, with one admin signed in through Access; letting in single
 email addresses (Cloudflare's Zero Trust) hasn't been tried. Putting a newer Kvell over one already there has been done once (2026-12-20, the
 builders' own account) but not yet checked by anyone signing in. A center with no time zone set is read in UTC. Two admins
-working at once has been tested with made-up calls, not yet by two people.
+working at once has been tested with made-up calls, not yet by two people. Moving a center over, and naming a super
+admin again, have been tried on this Mac with made-up centers (2026-12-24), never on a real account.
 
 ## Skills
 
@@ -103,3 +109,4 @@ First read [the rules for every part](../../MENU.md#rules-for-every-part).
 | [put-kvell-on-cloudflare](put-kvell-on-cloudflare/SKILL.md) | Put Kvell on a center's Cloudflare account, with Access signing its admins in |
 | [run-kvell-cloud-here](run-kvell-cloud-here/SKILL.md) | Run Kvell on Cloudflare on this Mac, with a made-up center |
 | [put-trial-online](put-trial-online/SKILL.md) | Put the trial site (the example centers, open to anyone with the link) on the builders' own account |
+| [move-over-cloudflare](move-over-cloudflare/SKILL.md) | Move a center over to People and access, once; or name a super admin again when all are lost |

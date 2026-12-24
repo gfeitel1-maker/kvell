@@ -1,11 +1,11 @@
 # The access question
 
 One question decides who may do what once a center has several departments (protocol ACCESS-54 to
-ACCESS-70, planned). It is answered in three places, since the wall must be where the records are:
+ACCESS-71). It is answered in three places, since the wall must be where the records are:
 Rust (`core/engine/access`), Apex (`KvellMay`) and JavaScript beside `core/door/memoryDoor.js`. One
 table of cases, `core/door/cases/staticresources/KvellAccessCases.json`, holds all three to the same answers.
 
-**Only the doors ask it, in a center moved over, and none is yet.** Until a center is moved over, who opens a location is decided as ACCESS-42 to
+**Only the doors ask it, in a center moved over; none has been yet.** Until a center is moved over, who opens a location is decided as ACCESS-42 to
 ACCESS-47 say.
 
 ## The question

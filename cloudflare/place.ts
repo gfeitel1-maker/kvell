@@ -191,11 +191,10 @@ export class Place {
     declare users: Record<string, string>;
     declare emails: Record<string, string>;
     declare overseers: string[];
-    declare desk: MoveDesk | null;
-    declare wayBack: WayBack | null;
+    declare desk: MoveDesk;
+    declare wayBack: WayBack;
 
-    /** `openMoves`: whether KVELL_MOVE opens a move, and KVELL_NEW_SUPER_ADMIN the way back in. Only a test sets it, until the last pull request of docs/engineering/access-move.md. */
-    constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm, openMoves = false }: { clock?: () => number; wasm?: WebAssembly.Module; openMoves?: boolean } = {}) {
+    constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm }: { clock?: () => number; wasm?: WebAssembly.Module } = {}) {
         this.wasm = wasm;
         const sql = ctx.storage.sql;
         this.kept = keptIn({
@@ -215,8 +214,8 @@ export class Place {
         this.clock = clock;
         this.door = null;
         this.keys = null; // each location's form key, read from what is kept (CLOUD-552)
-        this.desk = openMoves ? this.deskFor(env) : null;
-        this.wayBack = openMoves ? this.wayBackFor(env) : null;
+        this.desk = this.deskFor(env);
+        this.wayBack = this.wayBackFor(env);
     }
 
     /** The way back in (docs/engineering/access-move.md), and what it needs of this place. */
@@ -348,7 +347,7 @@ export class Place {
 
     async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {
         const params = formStartsOff(name, params_);
-        await Promise.all([this.desk?.ready(), this.wayBack?.ready()]); // before anything is read: from here on, as below, nothing waits
+        await Promise.all([this.desk.ready(), this.wayBack.ready()]); // before anything is read: from here on, as below, nothing waits
         const unread = () => Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
         try {
             this.open(); // tried again on every call until it reads
@@ -356,14 +355,14 @@ export class Place {
             throw unread();
         }
         this.know(person);
-        this.wayBack?.arrive(person);
+        this.wayBack.arrive(person);
         if (!this.door) throw unread(); // a write of its own failed, and what is kept couldn't be read after it
-        this.desk?.arrive(person);
+        this.desk.arrive(person);
         // Each call is told to the door as this person's, and nothing below waits on anything outside this place. Two
         // that came at the same moment can both have changed the door before the first is written: when that write
         // fails, the door is opened again from what is kept, without either change, so the second isn't saved either.
         const door = this.door!;
-        const host = kvellHost(door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk?.callsFor(person), keep: (p) => keepInLog(p) });
+        const host = kvellHost(door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk.callsFor(person), keep: (p) => keepInLog(p) });
         let value: Answered;
         try {
             value = (await host.call(name, params)) as Answered; // as the door answers it: only what is read below
@@ -385,10 +384,10 @@ export class Place {
                 if (this.door !== door) throw new Error(NOT_SAVED);
                 const people = this.forgotten();
                 const erased = value?.ok === true && Boolean((changeOf(name, params) as { erase?: unknown } | null)?.erase);
-                const move = erased ? this.desk?.withoutTyped() : null;
+                const move = erased ? this.desk.withoutTyped() : null;
                 this.kept.write(door, { ...(people ? { people } : {}), ...(move ? { move } : {}) });
                 if (people) this.people = people;
-                if (move) this.desk?.readAgain();
+                if (move) this.desk.readAgain();
             } catch {
                 if (this.door === door) this.reopen(); // CLOUD-2: never said saved when it isn't
                 if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message: NOT_SAVED };

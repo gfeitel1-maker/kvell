@@ -15,11 +15,10 @@ public without sharing class KvellTestMove {
         return u;
     }
 
-    /** Lets this test open a move, knows who and what was made, and keeps the jobs asked for in place of starting them. Call it first in each test, and after making people. */
+    /** Knows who and what was made, and keeps the jobs asked for in place of starting them. Call it first in each test, and after making people. */
     public static void meet() {
         people = KvellTestAccess.people();
         places = KvellTestAccess.locations();
-        KvellMove.movesInTest = true;
         KvellMove.askedInTest = new List<String>();
         KvellMove.runningInTest = true;
         KvellMoveFacts.knownInTest = new Map<Id, User>(people.values()).keySet();

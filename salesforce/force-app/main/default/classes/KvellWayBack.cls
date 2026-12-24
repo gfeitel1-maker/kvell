@@ -2,8 +2,7 @@
  * The way back in, on Salesforce (docs/engineering/access-move.md, "The way back in"), for a center moved over to People and access
  * where no super admin can sign in, or whose access records are lost. Whoever runs the Salesforce account runs one of the two in the Developer
  * Console, and there is no other way to either: no screen, no call, not the connector. It holds to this:
- * - nobody uses it outside a test yet: the move's one flag (KvellMove.mayMove) is asked before anything else;
- * - then whoever runs it must run the account, looked up at that moment. Holding Kvell Admin or being a super admin is not enough;
+ * - whoever runs it must run the account, looked up at that moment, before anything else. Holding Kvell Admin or being a super admin is not enough;
  * - it names one super admin, only while none can sign in, and does nothing else: it opens no location and removes nobody.
  *   So it can't be used twice: whoever it named can sign in;
  * - what it did is an entry in the access record, with who ran it, and every super admin is shown it until one says they have seen it.
@@ -15,8 +14,6 @@ public without sharing class KvellWayBack {
     public class RefusedException extends Exception {}
 
     private static final String NOTHING = ' Nothing was changed.';
-    @TestVisible
-    private static final String NOT_YET = 'The way back in can\'t be used yet.' + NOTHING;
     @TestVisible
     private static final String NOT_THE_RUNNER = 'Only someone who runs this Salesforce account can do this: they need both Modify All Data and Manage Users.' + NOTHING;
     @TestVisible
@@ -114,13 +111,12 @@ public without sharing class KvellWayBack {
             + (isNamed ? person.Name + ' is a super admin now.' : 'Someone who is a super admin can sign in, so ' + person.Name + ' wasn\'t made one.'));
     }
 
-    /** For KvellAccessStore.putBack alone: whether it is putBack() that asks, while the way back in can be used at all. */
+    /** For KvellAccessStore.putBack alone: whether it is putBack() that asks. */
     public static Boolean isPuttingBack() {
-        return puttingBack && KvellMove.mayMove();
+        return puttingBack;
     }
 
     private static void mustBeTheRunner() {
-        if (!KvellMove.mayMove()) throw new RefusedException(NOT_YET);
         if (!KvellMove.runsTheAccount(UserInfo.getUserId())) throw new RefusedException(NOT_THE_RUNNER);
         if (!KvellAccessStore.movedOverByNow() && !KvellAccessStore.hasCopy()) throw new RefusedException(NOT_MOVED);
     }

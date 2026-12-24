@@ -39,4 +39,7 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
    as an address that isn't there, and the new one opens the form.
 8. **Two admins.** One `.dev.vars` names one person. To try two, use the tests
    (`node --test cloudflare/cloud.test.mjs`), which sign in several made-up admins.
-9. **Clean up.** Stop it and delete the folder.
+9. **Try a move to People and access** ([move-over-cloudflare](../move-over-cloudflare/SKILL.md)), with made-up people only. One person is signed in at
+   a time: change `KVELL_LOCAL_PERSON` and start it again with the same folder to be someone else, so that several have come. Then put its settings
+   (`KVELL_MOVE`, later `KVELL_NEW_SUPER_ADMIN`) in `.dev.vars`, a line each, where the skill sends them to Cloudflare. The Worker's log is what the local tool prints.
+10. **Clean up.** Stop it and delete the folder, and `cloudflare/.dev.vars`.

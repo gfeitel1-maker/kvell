@@ -98,7 +98,7 @@ describe('who opens what', () => {
         expect(v.removal('x1').first).toBe('Alex (a@example.invalid)');
     });
 
-    test('what is said of Salesforce comes only with its page: who sees past Kvell, and a check gone late', () => {
+    test('ACCESS-66 what is said of Salesforce comes only with its page: who sees past Kvell, and a check gone late', () => {
         expect(view().late).toBe('');
         const with_ = (sharesAt) => view({ salesforce: { from: 0, left: {}, sharesAt } }).late;
         expect(with_('2026-12-22T18:00:00Z')).toBe('');

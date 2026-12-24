@@ -79,7 +79,7 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 ## Who may, in a center moved over
 
 A center whose door's state holds `access` asks another question for who may do what, and has two more calls:
-[access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center is moved over yet.
+[access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center has been moved over yet.
 
 ## The shared table
 
