@@ -162,7 +162,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
             size += chunk.length;
             if (size <= LIMIT) chunks.push(chunk);
         });
-        req.on('end', async () => {
+        const reply = async () => {
             if (size > LIMIT) return send(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
             let params;
             try {
@@ -177,7 +177,8 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
             } catch (e) {
                 send(200, 'application/json', JSON.stringify({ ok: false, error: { message: (e as Thrown).body?.message ?? problemIn(call[1], e, { keep, by: me.id }).message } }));
             }
-        });
+        };
+        req.on('end', () => void reply());
     });
 
     await new Promise<void>((resolve, reject) => {
@@ -244,7 +245,7 @@ async function main() {
     }
     console.log(`Kvell is open in your browser. Keep this window open while you use Kvell; close it to stop.\nYour Kvell is kept in ${folder}`);
     if (!process.env.KVELL_NO_BROWSER) openBrowser(kvell.url);
-    const stop = () => kvell.stop().then(() => process.exit(0));
+    const stop = () => void kvell.stop().then(() => process.exit(0));
     // Ctrl+C, a stop, or the window closed (SIGHUP, also on Windows): the file is closed cleanly.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
 }
@@ -257,4 +258,4 @@ const ranDirectly = (() => {
     }
     return process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 })();
-if (ranDirectly) main();
+if (ranDirectly) void main();

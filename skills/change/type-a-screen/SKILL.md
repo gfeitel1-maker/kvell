@@ -15,7 +15,9 @@ shared between them and the check that compares code.
    compares them with real answers: a field the rules add or drop fails it. A shape only one file uses is a `type` in that file.
 2. **The checker is never told to look away.** `npm run -s types` runs strict, writes nothing, and reads the shared types too. No
    `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`, and no `any` without a comment starting `any:` that says why (`scripts/types.test.js`
-   fails each).
+   fails each). `npm run lint` then runs the rules in `.oxlintrc.json`, which read the types too (ESLint reads the files with their types
+   erased): above all, work started and not waited for is refused. Wait for it; or, where nobody needs to, first see that it says its own
+   failures, then write `void` before it. Never turn a rule off in a file. A new rule comes with its planted mistake in `scripts/types.test.js`.
 3. **Show Salesforce is sent the same code:** `node skills/change/type-a-screen/same-code.mjs --copy [base]` (base defaults to
    `origin/main`) makes the copy `deploy-copy.mjs` would send and compares it with the deploy folders on the base: a file is the same bytes,
    or (JavaScript) the same code with comments, layout and brackets dropped, and nothing may be added, missing or different. It prints one line

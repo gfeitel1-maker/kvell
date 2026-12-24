@@ -624,7 +624,7 @@ export default class KvellMessageWording extends LightningElement {
         this.autosave();
         // Focus back in the box, the cursor after the field put in.
         this.focusNext = null;
-        Promise.resolve().then(() => {
+        void Promise.resolve().then(() => {
             // The template is this component's shadow root, and the selector names the subject or the
             // text, a box (the casts).
             const box = (this.template as ShadowRoot).querySelector(`[data-field="${field}"]`) as HTMLInputElement | HTMLTextAreaElement | null;
