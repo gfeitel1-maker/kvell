@@ -1,6 +1,6 @@
 # Access at the door
 
-How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-70, planned). Those two pages decide who may and what a
+How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-71, planned). Those two pages decide who may and what a
 change does; this one says what a door reads, saves, answers and refuses around them. It is for the Rust door and `memoryDoor.js`; Salesforce's follows.
 **No center has been moved over, and nothing here can move one** (that comes later), so nothing changes for anyone yet.
 
@@ -58,7 +58,7 @@ for no access, "You don't have access to Kvell. Please ask whoever manages it at
   door doesn't know. It is the same list, by the same rule, for anyone who may ask.
   Each request also has `may` and `shows`. `may` is what their deciding yes, saying back the request's own `sameAs`, would be now: `"yes"`, `"alone"`, or `"no"` when it would be refused for any reason. And `pointOut`: the places in `record`, from 0, of every super admin made by a decision marked alone.
 - **For anyone else who may ask for some part** (the question's `ask`): only `parts`, those they may ask for, without `Under` when it isn't one of these, null included, so nobody is told what is above; the `positions` on those; `requests`, those they asked for and whose every part they may still ask for, as stored; and `people`.
-  And `openers`, who opens each of those parts today: for each, in `parts`' order, `{ part, people: [{ id, how }] }`, each user once, `how` being the first of these that is so: `inCharge` (they hold a position on that very part), `above` (they hold one on a part above it) or `letIn` (let in by hand, there or above).
+  And `openers`, who opens each of those parts today (ACCESS-71): for each, in `parts`' order, `{ part, people: [{ id, how }] }`, each user once, `how` being the first of these that is so: `inCharge` (they hold a position on that very part), `above` (they hold one on a part above it) or `letIn` (let in by hand, there or above).
   Those in charge come first, then `above`, then `letIn`, each in `users`' order. It is the question's `open` that says, each time: of the records as handed over, then without the let-ins, then with every part apart from the others too. So whoever is turned off, removed or doesn't count, and any time that is over or hasn't begun, is left out.
   That someone opens a part by a position above it, or by hand, is all it says: never which part or position, its name, title or id, how many there are, or that a let-in was to a part above.
   Nothing else: no `may` or `shows` either, since who a move would open a part to is about parts they may not ask for.

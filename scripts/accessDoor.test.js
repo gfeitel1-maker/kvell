@@ -75,6 +75,12 @@ test('whoever isn\'t a super admin is told of no part, position or let-in but th
     }
 });
 
+test('the people a page lists are in name order, the one order Salesforce gives them in, where the table says nothing else for it', () => {
+    const lists = table.cases.filter((c) => c.answer?.people && !c.keepers?.salesforce).map((c) => [c.name, c.answer.people.map((p) => p.name)]);
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists).toEqual(lists.map(([name, names]) => [name, [...names].sort()]));
+});
+
 // ---------- by hand ----------
 
 const AT = Date.UTC(2026, 11, 23, 19);
