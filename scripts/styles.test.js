@@ -1009,7 +1009,7 @@ describe('SHOW-763 one spacing rule: the frame sets the margin of the top bar an
     });
 
     test('SHOW-763 every screen under the top bar is one of the frame\'s pages, and the frame\'s own rows keep to its edges', () => {
-        expect(pages.sort()).toEqual(['kvellCalendar', 'kvellDailyView', 'kvellHome', 'kvellLeave', 'kvellOverview', 'kvellRoomWeek', 'kvellRooms',
+        expect(pages.sort()).toEqual(['kvellCalendar', 'kvellDailyView', 'kvellHome', 'kvellLeave', 'kvellOverview', 'kvellPeople', 'kvellRoomWeek', 'kvellRooms',
             'kvellSchoolYear', 'kvellSetup', 'kvellTeacherWeek', 'kvellTeachers', 'kvellToSend']);
         // Between the bar and the screen: the title row, the row under it, the offers after a cover and the way on from
         // This week, none with a side space of its own; and the saved line's notice and the loading notice, cards whose

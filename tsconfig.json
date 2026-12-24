@@ -149,6 +149,18 @@
             "c/kvellPayrollHours": [
                 "./core/screens/lwc/kvellPayrollHours/kvellPayrollHours"
             ],
+            "c/kvellPeople": [
+                "./core/screens/lwc/kvellPeople/kvellPeople"
+            ],
+            "c/kvellPeopleAsk": [
+                "./core/screens/lwc/kvellPeopleAsk/kvellPeopleAsk"
+            ],
+            "c/kvellPeopleDesk": [
+                "./core/screens/lwc/kvellPeopleDesk/kvellPeopleDesk"
+            ],
+            "c/kvellPeopleWords": [
+                "./core/screens/lwc/kvellPeopleWords/kvellPeopleWords"
+            ],
             "c/kvellPlacing": [
                 "./core/screens/lwc/kvellPlacing/kvellPlacing"
             ],

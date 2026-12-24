@@ -76,7 +76,7 @@ function timeOf(v: string): string {
  *
  * Inputs: `data`, `today`, `saved` (the answer to a change sent with a token), `locations`, `location`.
  * Events: `save` { change } (with its token); `openfile` (Setup's History, holding Back up or move, FILE-9, D262);
- * `location` { id } (another location, with several); `finished` once setting up is saved as finished.
+ * `openpeople` (People and access, offered where the records say it is theirs); `location` { id } (another location, with several); `finished` once setting up is saved as finished.
  */
 export default class KvellFirstSetup extends LightningElement {
     @api today: DateText | undefined;
@@ -240,6 +240,15 @@ export default class KvellFirstSetup extends LightningElement {
 
     get locationChoices() {
         return (this.locations ?? []).map((l) => ({ id: l.id, name: l.name, selected: l.id === this.location }));
+    }
+
+    /** As the door's load says, which says nothing of it in a center whose access Kvell doesn't keep. */
+    get opensPeople() {
+        return ['all', 'ask'].includes(this.source?.['peopleAndAccess'] as string);
+    }
+
+    openPeople() {
+        this.dispatchEvent(new CustomEvent('openpeople'));
     }
 
     chooseLocation(event: { target: { value: string } }) {

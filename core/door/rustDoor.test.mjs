@@ -219,6 +219,24 @@ test('CLOUD-3 an admin added to `users` and `overseers` while the door is open i
     assert.deepEqual(clone(answers[1]), clone(answers[0]));
 });
 
+test('an email added or changed while the door is open is known from the next call, as memoryDoor knows it', () => {
+    const access = { zone: 'UTC', parts: [], users: [{ Id: 'u1', Person: 'p1', Super: true }], positions: [], letIns: [], requests: [], record: [] };
+    const answers = [memoryDoor, rustDoor].map((make) => {
+        const users = { u1: 'Sam' };
+        const emails = { u1: 'sam@example.invalid' };
+        const door = make({}, { wasm, me: 'u1', users, emails, overseers: [], saved: { touched: [], chosen: [], removed: [], access } });
+        const seen = () => clone(door.accessPage().people);
+        const alone = seen();
+        Object.assign(users, { u2: 'Sam' });
+        Object.assign(emails, { u2: 'other@example.invalid' });
+        const two = seen();
+        emails.u1 = 'new@example.invalid';
+        return [alone, two, seen()];
+    });
+    assert.deepEqual(answers[0].map((people) => people.map((p) => p.email)), [[undefined], ['sam@example.invalid', 'other@example.invalid'], ['new@example.invalid', 'other@example.invalid']]);
+    assert.deepEqual(answers[1], answers[0]);
+});
+
 test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
     const [mem, rust] = both;
@@ -656,7 +674,7 @@ test('CLOUD-7 a lone half of a UTF-16 pair is stored as U+FFFD by the keeper in 
 // ---------- a center moved over (docs/engineering/access-door.md) ----------
 
 const accessTable = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellAccessDoorCases.json'), 'utf8'));
-const optionsOf = (base) => clone({ me: null, users: base.users, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
+const optionsOf = (base) => clone({ me: null, users: base.users, emails: base.emails ?? {}, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
 /** One call of the table, as scripts/accessDoor.test.js plays it. */
 function playAccess(door, { by, do: name, with: given }) {
     const as = { by };

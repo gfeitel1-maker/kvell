@@ -101,6 +101,9 @@ const AREAS = ['Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 
 const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages', 'KvellPeople.change']);
 /** What the door says of who can open a location in a center moved over (docs/engineering/access-door.md), said as it is. */
 const IN_PEOPLE = "That's in People and access now.";
+/** As the door says it to anyone who may not see all of People and access. */
+const NOT_IN_CHARGE = "You can't change who has access. Please ask whoever is in charge.";
+const OLDER = 500; // the most entries of the access record at once, as KvellPeople.older gives
 
 /** Apex's AuraHandledException, as a screen receives it. */
 export function refusal(message: string): Refusal {
@@ -205,6 +208,14 @@ export function kvellHost(
         return entry;
     }
 
+    /** The access page, or its refusal thrown; `whole`, refused to all but a super admin, who alone is given the access record. */
+    function peoplePage(whole = false) {
+        const page = door.accessPage(as);
+        if (!page.ok) throw refusal(page.message as string); // a refusal always has its words
+        if (whole && !Array.isArray(page['record'])) throw refusal(NOT_IN_CHARGE);
+        return page as typeof page & { record: unknown[] }; // there, as just said, when `whole` was asked for
+    }
+
     // Parameters come in as `unknown`. Where a method passes one on without checking it (as it always did), it is
     // cast to what kvellSalesforceApp sends for it: a date or id as text, a list of ids, or nothing.
     const methods: Record<string, (params: Params) => unknown> = {
@@ -258,12 +269,18 @@ export function kvellHost(
             }
         },
         // Who has access, and a change to it (docs/engineering/access-door.md).
-        'KvellPeople.page': () => {
-            const page = door.accessPage(as);
-            if (!page.ok) throw refusal(page.message as string); // a refusal always has its words
-            return page;
+        'KvellPeople.page': () => peoplePage(),
+        // The page gives the whole access record here, so nothing is older than it: the entries before a place, asked for all the same.
+        'KvellPeople.older': ({ before }) => {
+            const { record } = peoplePage(true);
+            const end = before === null || before === undefined ? record.length : Math.min(Number(before) || 0, record.length);
+            const from = Math.max(0, end - OLDER);
+            return { ok: true, from: end > 0 ? from : null, record: record.slice(from, Math.max(end, 0)) };
         },
-        'KvellPeople.change': ({ change }) => door.changeAccess(change, as),
+        // Taking someone out is one save here, with nothing left to do after it: there is never anything to finish.
+        'KvellPeople.finish': () => peoplePage(true) && { ok: true },
+        // The screens send it as text, as KvellPeople's takes it in Salesforce.
+        'KvellPeople.change': ({ change }) => door.changeAccess(typeof change === 'string' ? JSON.parse(change) : change, as),
         // FORM-26, FORM-27 (D269): where Kvell keeps the location's key, its link, read or made new, only for
         // a location this admin can open. FORM-28: where there is no form, said so, never pretended.
         'KvellFormLink.readLink': ({ locationId }) => {
@@ -302,7 +319,7 @@ export function kvellHost(
     };
 
     return {
-        names: Object.keys(methods).filter((name) => !name.startsWith('KvellPeople.')), // what the screens call: none calls those yet (DESK-6)
+        names: Object.keys(methods), // what the screens call (DESK-6)
         changes: (name) => CHANGING.has(name),
         async call(name: string, params: unknown = {}) {
             const method = methods[name];

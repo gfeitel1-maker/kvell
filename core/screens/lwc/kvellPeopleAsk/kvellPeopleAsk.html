@@ -1,0 +1,70 @@
+<template>
+    <!-- Asking for someone to get in, or to be made a super admin: nothing is given by it, a super admin decides. -->
+    <div class="kv-form">
+        <c-kvell-teacher-picker
+            data-field="user"
+            label="Name"
+            list-label="People"
+            hint={notListed}
+            error={errors.user}
+            required
+            options={choices}
+            search={userText}
+            chosen={user}
+            chosen-text={userText}
+            no-matches-text="No one here is called that."
+            ontype={typeUser}
+            onpick={pickUser}
+        ></c-kvell-teacher-picker>
+        <p lwc:if={isBack} class="kv-label kv-status">They were removed before. A yes lets them back in.</p>
+        <fieldset lwc:if={isNew} class="kv-fieldset" aria-describedby="who-error">
+            <legend>Who is this?</legend>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who" value="new" aria-invalid={whoInvalid} aria-describedby="who-error" checked={saysNew} onchange={chooseWho} />Someone new to Kvell</label>
+            <label class="kv-check"><input type="radio" class="kv-focus" name="who" value="same" aria-invalid={whoInvalid} aria-describedby="who-error" checked={saysSame} onchange={chooseWho} />Someone already here, by another sign-in</label>
+            <span lwc:if={errors.who} id="who-error" class="kv-error">{errors.who}</span>
+        </fieldset>
+        <c-kvell-teacher-picker
+            lwc:if={saysSame}
+            data-field="sameAs"
+            label="Who they are here"
+            list-label="People here"
+            error={errors.sameAs}
+            required
+            options={already}
+            search={sameText}
+            chosen={sameAs}
+            chosen-text={sameText}
+            no-matches-text="No one here is called that."
+            ontype={typeSame}
+            onpick={pickSame}
+        ></c-kvell-teacher-picker>
+        <template lwc:if={asksForPlace}>
+            <div lwc:if={hasPlaces} class="kv-field">
+                <label for="place">Department</label>
+                <select id="place" class="kv-select" data-field="place" onchange={choosePlace}>
+                    <template for:each={placeOptions} for:item="p">
+                        <option key={p.id} value={p.id} selected={p.selected}>{p.name}</option>
+                    </template>
+                </select>
+            </div>
+            <fieldset class="kv-fieldset" aria-describedby="gets-error">
+                <legend>What they get</legend>
+                <template for:each={gets} for:item="g">
+                    <label key={g.id} class="kv-check"><input type="radio" class="kv-focus" name="gets" value={g.id} aria-invalid={getsInvalid} aria-describedby="gets-error" checked={g.checked} onchange={chooseGets} />{g.label}</label>
+                </template>
+                <p lwc:if={opensText} class="kv-label" data-opens>{opensText}</p>
+                <p lwc:if={hasNoPosition} class="kv-label">It has no position to be in charge of it.</p>
+                <span lwc:if={errors.gets} id="gets-error" class="kv-error">{errors.gets}</span>
+            </fieldset>
+            <div class="kv-pair">
+                <c-kvell-date-field data-field="from" label="From" calendar-name="the first day" value={from} error={errors.from} required today={today} onchange={changeDate}></c-kvell-date-field>
+                <c-kvell-date-field data-field="to" label="Until (optional)" calendar-name="the last day" value={to} error={errors.to} today={today} onchange={changeDate}></c-kvell-date-field>
+            </div>
+        </template>
+        <p lwc:if={problem} class="kv-warning kv-status" role="alert">{problem}</p>
+        <div class="kv-actions">
+            <button class="kv-button kv-focus" data-action="ask" aria-disabled={busy} onclick={send}>{askLabel}</button>
+            <button lwc:if={canCancel} class="kv-button kv-button_secondary kv-focus" data-action="cancel" aria-disabled={busy} onclick={cancel}>Cancel</button>
+        </div>
+    </div>
+</template>

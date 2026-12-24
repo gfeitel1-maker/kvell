@@ -28,6 +28,9 @@ export type Screen = { key: string, label?: string | ((words: Words) => string),
  */
 export const START_PAGE = 'This week';
 
+/** People and access's key: the one screen not everyone is offered. */
+export const PEOPLE = 'people';
+
 export const SCREENS: Screen[] = [
     // D208: daily work first (the start page, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
     { key: 'home', label: START_PAGE, group: 1, component: 'c-kvell-home', takes: [] },
@@ -42,6 +45,8 @@ export const SCREENS: Screen[] = [
     // Another screen may open one of its sections, as the first setup's "Open a Kvell file" opens History, holding Back up or move (FILE-9, D262);
     // anything asking for History opens Setup's History section (D151).
     { key: 'setup', label: 'Setup', group: 2, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
+    // Who may open what, only where the door says the center uses it and whoever is signed in may (kvellApp `opensPeople`).
+    { key: PEOPLE, label: 'People and access', group: 2, component: 'c-kvell-people', takes: [] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
     { key: 'locations', label: (words) => `All ${word('locations', words)}`, takes: [] },
     {

@@ -15,5 +15,14 @@ export const PART = Object.freeze({
     // TEACH-669, CLOUD-583: what erasing a person can't reach in the cloud.
     hostCopies: "Cloudflare's own copies of what Kvell keeps, which it holds for about 30 days",
     // Never shown here: Kvell on Cloudflare serves the form itself (CLOUD-550).
-    formNotOnline: (center: string) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`
+    formNotOnline: (center: string) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`,
+    // People and access, as Cloudflare lets people in: by its own sign-in, which Kvell never changes.
+    people: Object.freeze({
+        outside: () => ["Whoever runs your Cloudflare account can see your records. Kvell can't stop them."],
+        removing: () => [],
+        stays: (first: string) => [`${first}'s Cloudflare sign-in is still there. Whoever runs your Cloudflare account closes it.`],
+        left: () => [],
+        notListed: "Someone who isn't listed has to sign in to Kvell once first.",
+        late: ''
+    })
 });

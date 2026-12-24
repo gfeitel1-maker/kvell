@@ -38,6 +38,7 @@ fn open<H: Host>(base: &Value, host: H) -> Door<H> {
     let options = record(vec![
         ("me", Value::Null),
         ("users", base.get("users")),
+        ("emails", base.get("emails")),
         ("overseers", or_none("overseers")),
         ("left", or_none("left")),
         ("saved", base.get("state")),

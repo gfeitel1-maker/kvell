@@ -200,9 +200,9 @@ public without sharing class KvellAccessNow {
         return named(found);
     }
 
-    /** These people with their names, by name. */
+    /** These people with their names, and what tells two of one name apart, by name. */
     public static List<User> named(Set<Id> people) {
-        return [SELECT Id, Name FROM User WHERE Id IN :people WITH SYSTEM_MODE ORDER BY Name, Id];
+        return [SELECT Id, Name, Email, Username FROM User WHERE Id IN :people WITH SYSTEM_MODE ORDER BY Name, Id];
     }
 
     /** What every location is called, by its id. */

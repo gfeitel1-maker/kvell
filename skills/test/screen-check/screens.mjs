@@ -55,6 +55,9 @@ const outAllDay = `${today} const r = sr('c-kvell-home'); r.querySelector('[data
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
+// People and access open, its page read.
+const people = `nav('People and access'); await settle(); if (!sr('c-kvell-people').querySelector('section')) throw new Error('People and access shows nothing'); blurAll();`;
+
 // SHOW-763 (D239): one spacing rule. On every screen in the frame, at every size, the top bar's left edge and the cards'
 // under it start in one place: the bar's own edge wider than 900px, the start of its words in the title row at 900px
 // and narrower (on a phone the bar runs edge to edge, its words one space in). The cards' edge is the leftmost card
@@ -193,6 +196,15 @@ export const SCREENS = [
     // SETUP-170, SETUP-172: a new Kvell opens on the box; "Start by hand" leaves the four cards, the center's open.
     { name: 'first-setup', center: 'empty', wide: '' },
     { name: 'first-setup-cards', center: 'empty', wide: `clickText('c-kvell-first-setup', /^Start by hand/); await settle();` },
+    // People and access (docs/engineering/access-door.md), in the made-up center whose access Kvell keeps: a super admin's, one request
+    // to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees, which names no other.
+    { name: 'people', center: 'access', wide: people },
+    { name: 'people-decide', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=look][data-id=ask-riley]').click(); await settle(); blurAll();` },
+    { name: 'people-remove', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=remove][data-id=jordan]').click(); await settle(); blurAll();` },
+    { name: 'people-end', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=end][data-user=lee]').click(); await settle(); blurAll();` },
+    { name: 'people-step-down', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=step-down]').click(); await settle(); blurAll();` },
+    { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
+        const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
     { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },
     // D262: History holds the day's changes, then Back up or move.
     { name: 'setup-history', wide: `nav('Setup'); await settle(); clickText('c-kvell-app', /^History$/); await settle();` },

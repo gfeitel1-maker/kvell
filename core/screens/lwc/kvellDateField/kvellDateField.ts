@@ -14,6 +14,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
  * never clips it; it closes when the page scrolls and follows the box when the window is resized.
  *
  * Inputs: `label`, `value` ("YYYY-MM-DD" or ''), `hint`, `error` (the screen's own, shown first),
+ * `calendarName` (what the calendar's button calls the date, where the label alone doesn't read well: "the first day"),
  * `required`, `disabled`, `min`, `max`, `today` (the center's today, for "today" and the mark in the
  * calendar). It fires `change` (not bubbling) when the value changes; `event.target.value` and
  * `event.target.dataset` read as from a native box. Text it can't read is never taken as blank: the
@@ -26,6 +27,7 @@ export default class KvellDateField extends LightningElement {
     static delegatesFocus = true;
 
     @api label = '';
+    @api calendarName = '';
     @api hint = '';
     @api error: string | undefined = '';
     @api required = false;
@@ -103,7 +105,7 @@ export default class KvellDateField extends LightningElement {
         return describedBy(this);
     }
     get calendarLabel() {
-        return `Choose ${this.label ? this.label.replace(/\s*\(required\)$/, '').toLowerCase() : 'a date'} from a calendar`;
+        return `Choose ${this.calendarName || (this.label || '').replace(/\s*\((required|optional)\)$/, '').toLowerCase() || 'a date'} from a calendar`;
     }
 
     typing(event: Event & { target: HTMLInputElement }) {

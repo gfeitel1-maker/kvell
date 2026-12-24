@@ -3,7 +3,7 @@
  * `npm run door:build`), with the same calls as the door in memory (core/door/memoryDoor.js), so
  * core/door/host.ts and core/door/kept.ts take either as they are (step 4 of the Rust plan, D177).
  *
- * rustDoor(records, { wasm, start, me, users, overseers, left, clock, saved }) -> the door: `wasm` is
+ * rustDoor(records, { wasm, start, me, users, emails, overseers, left, clock, saved }) -> the door: `wasm` is
  * the compiled module (a WebAssembly.Module: Node compiles the file's bytes; Cloudflare, which compiles
  * nothing at run time, imports the file); the rest is as memoryDoor takes it. Each door has its own
  * instance of the module, so doors never share anything.
@@ -16,7 +16,7 @@
  *   as memoryDoor does.
  *
  * Admins added to `users` or `overseers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
- * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
+ * and names or emails changed in `users` and `emails`, are passed on to the keeper before the next call. Removals are not:
  * place.ts never forgets an admin, so nothing removes anyone from either list.
  *
  * When something the keeper asks of this file throws (the clock, a zone's words, the order of names,
@@ -72,6 +72,7 @@ interface Options {
     start?: number;
     me?: string | null;
     users?: Record<string, string>;
+    emails?: Record<string, string>;
     overseers?: string[];
     left?: string[];
     saved?: Saved;
@@ -216,7 +217,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'know', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'know', 'email', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -263,7 +264,9 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     // is told too. Removals aren't followed: nothing removes an admin (place.ts never forgets one).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
     const overseers = Array.isArray(options.overseers) ? options.overseers : null;
+    const emails = options.emails && typeof options.emails === 'object' ? options.emails : null;
     const told = { ...users };
+    const toldEmails = { ...emails };
     let toldOverseers = overseers?.length ?? 0;
     function tell() {
         if (users) {
@@ -271,6 +274,13 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
                 if (Object.hasOwn(told, id) && Object.is(told[id], name)) continue;
                 ask('know', { id, name });
                 told[id] = name;
+            }
+        }
+        if (emails) {
+            for (const [id, email] of Object.entries(emails)) {
+                if (toldEmails[id] === email) continue;
+                ask('email', { id, email });
+                toldEmails[id] = email;
             }
         }
         if (overseers) {

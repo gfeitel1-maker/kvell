@@ -247,6 +247,29 @@ private class KvellPeopleTest {
 
     // ---------- the page ----------
 
+    // Two people of one name are told apart by their emails, or by their usernames where they share the email too, and nobody else's is given.
+    @IsTest
+    static void twoPeopleOfOneNameAreToldApart() {
+        // Two Alexes with an email each, and two Quinns who share one.
+        List<User> made = new List<User>();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            for (List<String> one : new List<List<String>>{
+                new List<String>{ 'Alex', 'alex.one' }, new List<String>{ 'Alex', 'alex.two' }, new List<String>{ 'Quinn', 'quinn' }, new List<String>{ 'Quinn', 'quinn' }
+            }) {
+                User person = KvellTestAccess.person(one[0], new List<String>{ 'Kvell_Admin' }, null, 'kvell.' + one[1] + '@example.invalid');
+                made.add([SELECT Id, Email, Username FROM User WHERE Id = :person.Id]);
+            }
+        }
+        moveOver();
+
+        Object given = page('Casey').get('people');
+        for (User person : made) {
+            String expected = person.Email.startsWith('kvell.alex') ? person.Email : person.Username;
+            Assert.areEqual(expected, byField(given, 'id', person.Id).get('email'), 'what tells them apart');
+        }
+        for (String first : new List<String>{ 'Casey', 'Dana', 'Sam' }) Assert.isFalse(byField(given, 'id', idOf(first)).containsKey('email'), first + ' is the only one of that name');
+    }
+
     // A super admin sees all of it: names, how each person stands, what a yes to each request would be and show, and what Salesforce shows past Kvell.
     @IsTest
     static void aSuperAdminSeesEverything() {
@@ -273,7 +296,7 @@ private class KvellPeopleTest {
         Integer queries = Limits.getQueries();
         Test.stopTest();
         Assert.areEqual(
-            new Set<String>{ 'ok', 'me', 'day', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'salesforce' }, page.keySet(), 'its fields'
+            new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'salesforce' }, page.keySet(), 'its fields'
         );
         Assert.areEqual((String) idOf('Casey'), page.get('me'), 'who asks');
         Assert.areEqual(KvellTestAccess.day(0), page.get('day'), 'the center\'s day');
@@ -331,13 +354,22 @@ private class KvellPeopleTest {
         moveOver(center);
         Test.startTest(); // its own count of queries
         Map<String, Object> page = page('Dana');
-        Assert.areEqual(new Set<String>{ 'ok', 'me', 'day', 'parts', 'positions', 'requests', 'people' }, page.keySet(), 'its fields');
+        Assert.areEqual(new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'positions', 'requests', 'openers', 'people' }, page.keySet(), 'its fields');
         Assert.areEqual(3, ((List<Object>) page.get('parts')).size(), 'the division and the two under it');
         Assert.isFalse(byField(page.get('parts'), 'Id', DIVISION).containsKey('Under'), 'nobody says there is something above');
         Assert.areEqual(DIVISION, byField(page.get('parts'), 'Id', places.get('Maple')).get('Under'), 'what is theirs is said');
         Assert.areEqual(1, ((List<Object>) page.get('positions')).size(), 'the positions there');
         Assert.areEqual(1, ((List<Object>) page.get('requests')).size(), 'what she asked for, where she still may');
         Assert.areEqual(new Set<String>{ 'Id', 'Want', 'Part', 'User', 'From', 'AskedBy' }, byField(page.get('requests'), 'Id', 'q1').keySet(), 'as it is stored');
+
+        Map<String, Object> birch = byField(page.get('openers'), 'part', places.get('Birch'));
+        Assert.areEqual(
+            new List<Object>{
+                new Map<String, Object>{ 'id' => (String) idOf('Dana'), 'how' => 'above' }, new Map<String, Object>{ 'id' => (String) idOf('Robin'), 'how' => 'above' },
+                new Map<String, Object>{ 'id' => (String) idOf('Blake'), 'how' => 'letIn' }
+            }, birch.get('people'), 'who opens Birch, and only by which way'
+        );
+        Assert.isFalse(JSON.serialize(page).contains('"top"'), 'what is above is never named');
 
         Assert.areEqual(KvellPeople.NOT_IN_CHARGE, refusalOf('page', 'Blake'), 'someone let in');
         Assert.areEqual(KvellPeople.NOT_IN_CHARGE, refusalOf('older', 'Dana'), 'the record is a super admin\'s');
@@ -650,8 +682,8 @@ private class KvellPeopleTest {
 
     // ---------- a center after five years ----------
 
-    /** As many requests as may wait (access-changes.md, tooMany). */
-    private static final Integer MOST_WAITING = 300;
+    /** As many requests as may ever wait, super admins' own last hundred too (access-changes.md, tooMany). */
+    private static final Integer MOST_WAITING = 400;
 
     /** An id no record has, of the kind this prefix is, as Salesforce writes one. */
     private static String madeId(String prefix, Integer n) {
@@ -753,6 +785,30 @@ private class KvellPeopleTest {
         Map<String, Object> salesforce = salesforceOf(page);
         Assert.areEqual(501, salesforce.get('entries'), 'of how many');
         Assert.areEqual(500, ((List<Object>) ((Map<String, Object>) salesforce.get('seenPast')).get('most')).size(), 'everyone Salesforce shows too much');
+    }
+
+    // Who opens every part there, for whoever is in charge at the top: asked of the records themselves, as no test can make that many real accounts.
+    @IsTest
+    static void whoOpensEveryPartOfALargeCenterFits() {
+        meet();
+        Map<String, Object> center = fiveYears();
+        List<Object> parts = (List<Object>) center.get('parts');
+        for (Object one : parts) {
+            Map<String, Object> part = (Map<String, Object>) one;
+            if (part.get('Under') == null && !DIVISION.equals((String) part.get('Id'))) part.put('Under', DIVISION);
+        }
+        Test.startTest(); // its own limits
+        Integer before = Limits.getHeapSize();
+        List<Object> found = KvellPeople.openers(center, parts, '2026-12-23');
+        Integer heap = Limits.getHeapSize() - before;
+        logUsed('Who opens every part of a large center');
+        Assert.isTrue(heap <= 2000000, 'over 2 MB more of the 6 a call may hold: ' + heap);
+        Assert.isTrue(Limits.getCpuTime() <= 5000, 'over half the time a call may take: ' + Limits.getCpuTime());
+        Test.stopTest();
+        Assert.areEqual(parts.size(), found.size(), 'every part');
+        Integer people = 0;
+        for (Object one : found) people += ((List<Object>) ((Map<String, Object>) one).get('people')).size();
+        Assert.isTrue(people > 3000, 'as many as the design\'s page allows for: ' + people);
     }
 
     // And so does a removal there.

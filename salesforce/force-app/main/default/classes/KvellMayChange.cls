@@ -31,9 +31,10 @@ public with sharing class KvellMayChange {
     private static final List<String> SAME_REQUEST = new List<String>{ 'Want', 'Part', 'Position', 'Under', 'User' };
     private static final Set<String> NAMING_SOMEONE = new Set<String>{ 'AskedBy', 'User', 'SameAs' };
     private static final Integer LONGEST_TITLE = 80;
-    /** The most requests that may wait: one person's, and everyone's. So nobody can ask until the page that decides on them is too large to open. */
+    /** The most requests that may wait: one sign-in's; everyone's; and everyone's where a super admin asks, who so always has places nobody else can fill. So nobody can ask until the page that decides on them is too large to open. */
     private static final Integer MOST_BY_ONE = 100;
     private static final Integer MOST_IN_ALL = 300;
+    private static final Integer MOST_FOR_SUPERS = 400;
 
     /** What the change is made on: a copy, but for changeGiven. Every check, and every question, comes before anything in it is changed. */
     private final Map<String, Object> center;
@@ -517,7 +518,7 @@ public with sharing class KvellMayChange {
             all++;
             if (asker.equals(KvellMay.idOf(waiting.get('AskedBy')))) mine++;
         }
-        return all >= MOST_IN_ALL || mine >= MOST_BY_ONE;
+        return mine >= MOST_BY_ONE || all >= (KvellMay.isSuper(me) ? MOST_FOR_SUPERS : MOST_IN_ALL);
     }
 
     /** The decision says who someone new is, as the request does. Leaving it out isn't saying null. */

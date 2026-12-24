@@ -141,6 +141,20 @@ impl<H: Host> Door<H> {
         }
     }
 
+    /// What `person` may see of People and access: "all" of it (a super admin), what they may "ask"
+    /// for, or "none".
+    pub(crate) fn people_and_access(&self, person: &Value) -> &'static str {
+        let Some(access) = &self.access else {
+            return "none";
+        };
+        if self.may_now(person, vec![("do", "runAccess".into())]) {
+            return "all";
+        }
+        let may_ask = entries(access, "parts")
+            .any(|part| self.may_now(person, vec![("do", "ask".into()), ("part", part.get("Id"))]));
+        if may_ask { "ask" } else { "none" }
+    }
+
     /// Whether `person` is a user who counts and isn't turned off.
     pub(crate) fn is_user(&self, person: &Value) -> bool {
         self.access
@@ -309,6 +323,7 @@ impl<H: Host> Door<H> {
             ("ok", true.into()),
             ("me", by.clone()),
             ("day", self.access_day()),
+            ("zone", access.get("zone")),
         ];
         if self.may_now(&by, vec![("do", "runAccess".into())]) {
             let at = self.now()?;
@@ -372,6 +387,7 @@ impl<H: Host> Door<H> {
                 ("parts", list(shown.collect())),
                 ("positions", list(positions.cloned().collect())),
                 ("requests", list(requests.cloned().collect())),
+                ("openers", self.openers(&access, &parts)),
                 ("people", self.people(&access)),
             ]);
         }
@@ -524,6 +540,43 @@ impl<H: Host> Door<H> {
         ])
     }
 
+    /// Who opens each of these parts today, each once, and which way: in charge of it, by a position above
+    /// it, or let in by hand, the first that is so. The question's to say each time, asked of the records
+    /// whole, then without the let-ins, and then with every part apart.
+    fn openers(&self, access: &Value, parts: &[&Value]) -> Value {
+        let day = self.access_day();
+        let handed = self.handed(access, None);
+        let held = handed.with("letIns", list(vec![]));
+        let alone = entries(&handed, "parts").map(|part| part.with("Under", Value::Null));
+        let apart = held.with("parts", list(alone.collect()));
+        let openers = parts.iter().map(|part| {
+            let part = part.get("Id");
+            let open = record(vec![("do", "open".into()), ("part", part.clone())]);
+            let opens = |center: &Value, id: &Value| may(center, id, &open, &day) == Answer::Yes;
+            let all: Vec<(Value, &str)> = entries(&handed, "users")
+                .map(|user| user.get("Id"))
+                .filter(|id| opens(&handed, id))
+                .map(|id| {
+                    let how = if opens(&apart, &id) {
+                        "inCharge"
+                    } else if opens(&held, &id) {
+                        "above"
+                    } else {
+                        "letIn"
+                    };
+                    (id, how)
+                })
+                .collect();
+            let people = ["inCharge", "above", "letIn"].iter().flat_map(|way| {
+                all.iter()
+                    .filter(move |(_, how)| how == way)
+                    .map(|(id, how)| record(vec![("id", id.clone()), ("how", (*how).into())]))
+            });
+            record(vec![("part", part), ("people", list(people.collect()))])
+        });
+        list(openers.collect())
+    }
+
     /// A part with its name: its location's, or its own.
     fn named(&self, part: &Value) -> Value {
         if part.as_object().is_none() {
@@ -545,8 +598,12 @@ impl<H: Host> Door<H> {
                 ids.push(id);
             }
         }
-        let person = |id: Value| {
+        let name_of = |id: &Value| {
             let name = id.as_str().and_then(|id| self.users.get(id)).cloned();
+            name.unwrap_or_default().or_else(Value::Null)
+        };
+        let names: Vec<Value> = ids.iter().map(name_of).collect();
+        let person = |(id, name): (Value, &Value)| {
             let standing = match standing(access, &id) {
                 Standing::Removed => "removed",
                 Standing::Unclear => "unclear",
@@ -554,13 +611,21 @@ impl<H: Host> Door<H> {
                 Standing::Absent => "new",
                 Standing::User => "user",
             };
-            record(vec![
+            // Two of one name are told apart by the email each signs in with; nobody else's is given.
+            let is_shared =
+                !name.is_nullish() && names.iter().filter(|other| other.same(name)).count() > 1;
+            let email = id.as_str().and_then(|id| self.emails.get(id)).cloned();
+            let mut entry = vec![
                 ("id", id),
-                ("name", name.unwrap_or_default().or_else(Value::Null)),
+                ("name", name.clone()),
                 ("standing", standing.into()),
-            ])
+            ];
+            if let Some(email) = email.filter(|email| is_shared && email.truthy()) {
+                entry.push(("email", email));
+            }
+            record(entry)
         };
-        list(ids.into_iter().map(person).collect())
+        list(ids.into_iter().zip(&names).map(person).collect())
     }
 }
 

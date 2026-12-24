@@ -9,6 +9,8 @@
 // until the page is reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
+// Outside the trial, ?center=access opens a center whose access Kvell keeps itself, for People and access (centers/access.js):
+// as a super admin, or as someone else there (access-casey, in charge of one department).
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 // Outside the trial, the 30-room test fixture (syntheticCenter.js, its key below) opens too, never offered in the picker
 // (D274), so the screen check can print the Daily summary of a center of about 30 rooms on one page (PRINT-6).
@@ -21,6 +23,7 @@
 // a preview, in the page's title, with no line describing the center or what the preview is (D228).
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
+import KvellPeople from 'c/kvellPeople';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
@@ -28,7 +31,9 @@ import { shownDay, thirtyRoomFixture } from './syntheticCenter';
 import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
+import { accessCenter, accessPerson } from './centers/access';
 import { previewCenter } from './previewCenter';
+import { peopleDesk } from 'c/kvellPeopleDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
@@ -37,7 +42,8 @@ import { rulesReady } from 'c/kvellRules';
 import { TRIAL } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
-const ME = 'preview-you';
+const accessAs = TRIAL ? null : accessPerson(new URLSearchParams(window.location.search).get('center'));
+const ME = accessAs ?? 'preview-you';
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
@@ -63,8 +69,11 @@ try {
     document.getElementById('app').appendChild(note);
     throw e;
 }
-const places = several ? exampleLocations(SHOWN) : null;
-const data = several ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
+// The moment its access records are placed from: now, or the middle of the day asked for.
+const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
+const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW) : null;
+const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
+const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
@@ -82,14 +91,15 @@ if (alone) {
     });
 }
 // The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins.
-const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, overseers: [ME, FORM_BY], today: TODAY });
+const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, emails: kept.emails } : {}) });
 const { door, saver } = center;
 const status = document.getElementById('status');
 const firstLocation = center.location();
 const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
 const history = () => [...center.history().map(named), ...(center.location() === firstLocation ? earlier : [])];
 const form = previewForm(door, { today: TODAY, base: () => `${window.location.origin}${window.location.pathname}${window.location.search}` });
-listen();
+if (center.peopleAlone()) showPeopleAlone();
+else listen();
 
 /** Hands the frame its records, and answers its events. */
 function listen() {
@@ -127,6 +137,7 @@ function listen() {
         // The synthetic center's usual weeks cover every date already.
         if (!TRIAL) status.textContent = `Showing ${e.detail.date}.`;
     });
+    listenForPeople();
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
     });
@@ -166,6 +177,33 @@ function listen() {
         // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
         if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${refusal}`, result.draftProblem].filter(Boolean).join(' '), refused: !result.ok };
         if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : refusal, said: result.said ?? null };
+    });
+}
+
+/** People and access, answered as Kvell in Salesforce answers it: through c/kvellPeopleDesk, the records read again after a change. */
+function listenForPeople() {
+    const shown = app;
+    const desk = peopleDesk(center.people, (people) => (shown.people = people), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('peoplework', async ({ detail }) => {
+        const answer = await desk(detail);
+        if (!answer?.ok || detail.do !== 'change' || shown !== app || center.peopleAlone()) return;
+        app.data = center.read();
+        app.locations = center.locations();
+    });
+}
+
+/** Someone who opens no department and still runs access, or is in charge of a part of the center: that screen, by itself. */
+function showPeopleAlone() {
+    app = createElement('c-kvell-people', { is: KvellPeople });
+    app.alone = true;
+    listenForPeople();
+    app.addEventListener('lookagain', () => {
+        center.read();
+        if (center.peopleAlone()) return;
+        const next = createElement('c-kvell-app', { is: KvellApp });
+        app.replaceWith(next);
+        app = next;
+        listen();
     });
 }
 
@@ -247,6 +285,7 @@ function showPicker(chosen) {
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
     if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
+    if (!TRIAL && accessAs) select.append(new Option('People and access', 'access', false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);

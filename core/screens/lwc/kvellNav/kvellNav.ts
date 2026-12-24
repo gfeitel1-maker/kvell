@@ -49,6 +49,8 @@ const ICONS: Record<string, string> = {
     teachers: 'M10.5 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0M3 14c0-2.75 2.25-4.5 5-4.5s5 1.75 5 4.5',
     // Setup: two sliders.
     setup: 'M2.5 5h11M2.5 11h11M5.5 3.25v3.5M10.5 9.25v3.5',
+    // People and access: a key.
+    people: 'M7.5 8a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0M7.5 8H14M10.75 8v2.25M13.25 8v2.25',
     // History: a clock.
     history: 'M14.25 8a6.25 6.25 0 1 1-12.5 0a6.25 6.25 0 1 1 12.5 0M8 4.5V8l2.5 1.5',
     // Print day: a printer.

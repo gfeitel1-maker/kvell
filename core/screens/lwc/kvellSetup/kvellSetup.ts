@@ -567,7 +567,26 @@ export default class KvellSetup extends LightningElement {
 
     /** Once open it stays, though the only location has just been opened to every admin there. */
     get hasWhoOpens() {
-        return this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+        return this.isMovedOver || this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+    }
+
+    /** Whether Kvell itself keeps who opens what here: only then does the door's load say what of People and access is theirs. */
+    get isMovedOver() {
+        return this.data?.['peopleAndAccess'] !== undefined;
+    }
+
+    get opensPeople() {
+        return this.data?.['peopleAndAccess'] === 'all' || this.data?.['peopleAndAccess'] === 'ask';
+    }
+
+    get whoOpensNow() {
+        return this.opensPeople
+            ? `Who can open this ${word('location', this.words)} is in People and access.`
+            : `Whoever is in charge of this ${word('location', this.words)}, or a super admin, can tell you who opens it and ask for someone to get in.`;
+    }
+
+    openPeople() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'people' } }));
     }
 
     get isWhoOpens() {

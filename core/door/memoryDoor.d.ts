@@ -15,5 +15,6 @@ export function memoryDoor(
         left?: string[];
         clock?: (() => number) | null;
         saved?: Saved | null;
+        emails?: Record<string, string>;
     }
 ): Door;

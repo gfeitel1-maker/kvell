@@ -102,6 +102,16 @@ public without sharing class KvellAccessStore {
         return KvellAccessNow.day(center) != null && KvellMay.counting(KvellMay.records(center.get('users'))).containsKey(UserInfo.getUserId());
     }
 
+    /**
+     * What whoever is signed in may see of People and access, for its place in the menu: 'all' of it (a super admin), what they may
+     * 'ask' for (someone in charge of a part), or 'none'. As the other doors' load answers it (docs/engineering/access-door.md).
+     */
+    public static String peopleAndAccess() {
+        if (may(new Map<String, Object>{ 'do' => 'runAccess' }) == 'yes') return 'all';
+        Map<String, Object> center = knownNow();
+        return KvellMay.asksFor(center, UserInfo.getUserId(), KvellAccessNow.day(center)).isEmpty() ? 'none' : 'ask';
+    }
+
     /** The records to ask of about whoever is signed in: as read, with that person as removed when they are turned off. */
     private static Map<String, Object> knownNow() {
         if (!isKnown) {
