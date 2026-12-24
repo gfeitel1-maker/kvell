@@ -397,7 +397,7 @@ private class KvellAccessStoreTest {
         KvellAccessStore.lock();
         Map<String, Object> after = KvellAccessStore.takeNamesOut(new Without());
         String wanted = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Former teacher House"},{"Id":"Ana Example"},7],"positions":[{"Id":"Ana Example","Title":"Lead, Former teacher"},{"Title":null}],"letIns":"Ana Example"}';
-        Assert.areEqual(written(record(wanted)), written(JSON.deserializeUntyped(String.join(pieces(), ''))), 'the records');
+        Assert.areEqual(written(record(wanted)), written(JSON.deserializeUntyped(pieces()[0])), 'the records');
         Assert.areEqual(written(record(wanted).get('parts')), written(after.get('parts')), 'and as answered');
         List<String> bodies = new List<String>();
         for (Kvell_Access_Entry__c one : [SELECT Body__c FROM Kvell_Access_Entry__c ORDER BY Seq__c]) bodies.add(written(record(one.Body__c)));
