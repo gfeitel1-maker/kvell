@@ -20,7 +20,7 @@
         <!-- What whoever runs the account did there, by nobody's yes here: said until a super admin has seen it. -->
         <section lwc:if={toSee} class="kv-card kv-surface card" aria-labelledby="to-see-title" data-to-see>
             <div class="kv-list-head">
-                <h2 id="to-see-title" class="kv-title">Done from the account Kvell is kept in</h2>
+                <h2 id="to-see-title" class="kv-title">{fromAccount}</h2>
             </div>
             <p class="kv-panel-card kv-label">No super admin said yes to this here. If you didn't expect it, ask whoever runs the account.</p>
             <ul class="kv-plain-list">
@@ -41,7 +41,7 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="seen" aria-disabled={busy} onclick={saySeen}>Seen</button>
                     </div>
                 </template>
-                <p lwc:else class="kv-status" data-about-you>Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first.</p>
+                <p lwc:else class="kv-status" data-about-you>Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first.</p>
             </div>
         </section>
 

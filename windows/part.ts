@@ -18,6 +18,7 @@ export const PART = Object.freeze({
     formNotOnline: (center: string) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`,
     // Never shown here yet: Kvell on one computer has one user.
     people: Object.freeze({
+        fromAccount: 'Done by whoever runs this computer',
         outside: () => ["Anyone who can open this computer's files can see your records. Kvell can't stop them."],
         removing: () => [],
         stays: (first: string) => [`If ${first} can still sign in to this computer, they can still open what is on it.`],

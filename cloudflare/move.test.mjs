@@ -527,8 +527,10 @@ test('an erasure while the move is a draft takes what was typed into it away too
     const now = await page(k);
     assert.deepEqual([now.answers, now.draft, now.cloudflare.typedGone], [{ One: true }, 2, true], 'and the page is told');
     assert.equal((await change(k, { do: 'yes', mark })).why, 'shown');
-    assert.deepEqual(await change(k, { do: 'answer', draft: 2, answers: { One: true, Name: 'Example center' } }), { ok: true });
-    assert.equal((await page(k)).cloudflare.typedGone, false, 'until the next answer');
+    assert.deepEqual(await change(k, { do: 'answer', draft: 2, answers: { One: false } }), { ok: true });
+    assert.equal((await page(k)).cloudflare.typedGone, true, 'whatever else is answered');
+    assert.deepEqual(await change(k, { do: 'answer', draft: 3, answers: { One: false, Titles: [{ Location: 'a', Title: 'Lead' }] } }), { ok: true });
+    assert.equal((await page(k)).cloudflare.typedGone, false, 'until a name or a title is typed');
 });
 
 test('a draft so long that it is kept in pieces is kept whole or not at all, whichever write fails', async () => {

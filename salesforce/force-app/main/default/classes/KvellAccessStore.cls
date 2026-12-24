@@ -616,11 +616,11 @@ public without sharing class KvellAccessStore {
         return places;
     }
 
-    /** The same, each entry by its place. */
+    /** The same, each entry by its place: read a few at a time from the newest, however many there are, and no further than the last `seen`. */
     public static Map<Integer, Map<String, Object>> waitingToBeSeen() {
         Map<Integer, Map<String, Object>> waiting = new Map<Integer, Map<String, Object>>();
         for (Kvell_Access_Entry__c entry : [
-            SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 200
+            SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC
         ]) {
             Object held = entryIn(entry);
             if (!(held instanceof Map<String, Object>)) continue;

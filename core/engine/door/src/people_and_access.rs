@@ -52,7 +52,7 @@ fn words(why: &str) -> &'static str {
         }
         "namesSomeone" => "A title is what the position is called, not who holds it.",
         "aboutYou" => {
-            "Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first."
+            "Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first."
         }
         "shown" => "Something changed since you opened this. Please look at it again.",
         "oneSuperAdmin" => "This leaves one super admin, who will decide alone.",

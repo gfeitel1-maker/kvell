@@ -12,6 +12,7 @@
  * hostCopies: the copies the part's host keeps that erasing a person can't reach, said after "Kvell also can't reach" (TEACH-669).
  * formNotOnline(center): where the time-off form's page isn't online, in the center's own word (FORM-29).
  * people: what People and access says of the part itself (docs/engineering/access-salesforce.md), each a list of lines or none:
+ *   fromAccount: the title over what was done from the account and no super admin has seen yet;
  *   outside(more): who sees past Kvell; `more` is what the page says of Salesforce, null elsewhere;
  *   removing(first): what removing someone also does there; stays(first): what of theirs is still there afterwards;
  *   nameOut: what taking out the name of someone removed also does there; nameStays: what there still has their name;
@@ -87,6 +88,7 @@ export const PART = Object.freeze({
         `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step: `
         + `a Salesforce Site, whose terms your ${center} accepts. Whoever looks after your Kvell does it by the deploy-to-org skill, step 7, "Turn on the teacher's time-off form".`,
     people: Object.freeze({
+        fromAccount: 'Done by whoever runs your Salesforce account',
         outside: (more: PeopleMore | null) => {
             const all = more?.seesAll;
             const named = (all?.people ?? []).slice(0, 10).map((p) => p.name).filter(Boolean);

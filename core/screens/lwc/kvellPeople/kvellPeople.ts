@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { tellBar } from 'c/kvellBar';
 import { escapeKeeps } from 'c/kvellAskFirst';
+import { PART } from 'c/kvellPart';
 import { peopleView } from 'c/kvellPeopleWords';
 import type { DateText, Id } from 'kvell/types';
 import type { People, PeopleAnswer, PeopleWork } from 'c/kvellPeopleDesk';
@@ -424,6 +425,10 @@ export default class KvellPeople extends LightningElement {
     get toSee() {
         const found = this.decision || this.taking ? null : this.view?.toSee() ?? null;
         return found && { ...found, olderLine: inOlder(found.older) };
+    }
+
+    get fromAccount() {
+        return PART.people.fromAccount;
     }
 
     saySeen() {

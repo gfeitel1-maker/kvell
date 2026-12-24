@@ -48,17 +48,18 @@ export type MoveSaid = { do: Change, ok: boolean, kind?: string, why?: string, m
 /**
  * what the screen is given: `page`, the last whole one; `stage`, how it stands now, which may be looking or holding while `page` is still the last whole
  * one; `now`, the part's own fields of that; `before`, the page as it was before the facts last changed, to mark what is new against; `answers`, those
- * kept with every one still being kept laid over them; `answerProblem`, why the last couldn't be; `ranOut`, a yes ended with nothing moved and no reason given
+ * kept with every one still being kept laid over them; `answerProblem`, why the last couldn't be; `ranOut`, a yes ended with nothing moved and no reason given;
+ * `unheard`, a yes had no answer and no page was read since, so it may have been taken
  */
 export type Move = {
     page: MovePage | null, stage: Stage | null, now: InSalesforce | null, before: MovePage | null, answers: Answers, isKeeping: boolean, unkept: number, answerProblem: string,
-    reading: boolean, error: string, sending: Change | '', answer: MoveSaid | null, ranOut: boolean
+    reading: boolean, error: string, sending: Change | '', answer: MoveSaid | null, ranOut: boolean, unheard: boolean
 };
 
 /** the move's two calls (KvellMove), however a part makes them */
 export type MoveCalls = { page: () => Promise<unknown>, change: (change: Record<string, unknown>) => Promise<unknown> };
 
-const NOTHING: Move = { page: null, stage: null, now: null, before: null, answers: {}, isKeeping: false, unkept: 0, answerProblem: '', reading: false, error: '', sending: '', answer: null, ranOut: false };
+const NOTHING: Move = { page: null, stage: null, now: null, before: null, answers: {}, isKeeping: false, unkept: 0, answerProblem: '', reading: false, error: '', sending: '', answer: null, ranOut: false, unheard: false };
 /** How often a page that is looking, holding or tidying is read again. */
 const AGAIN_AFTER = 5000;
 /** How often an answer is sent again when another tab kept some in between. */
@@ -128,7 +129,8 @@ export function answered(answers: Answers, edit: Edit): Answers {
  * - after every change the page is read again before what became of it is said, so nothing is said to be moved before the page says so;
  * - one change at a time: a second yes isn't sent;
  * - while Kvell looks, holds or tidies, the page is asked for again every few seconds, for as long as it is shown, and what it last showed stays;
- * - an answer landing after a newer reading began changes nothing.
+ * - an answer landing after a newer reading began changes nothing;
+ * - names an erasure cleared are said to be until one is typed after that was shown: one typed before, and only sent again since, is no sign that it was seen.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -141,6 +143,7 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
     let adding = ''; // the email of someone just added here, until the page has them
     const added = new Set<Id>(); // everyone added here: nothing new to whoever did it
     const edits = new Map<string, Edit>(); // given, and not known to be kept
+    let isTypedGone = false; // an erasure cleared what was typed, and nothing was typed since that was shown
     const tell = (more: Partial<Move>) => show((held = { ...held, ...more }));
     const laidOver = (answers: Answers | undefined): Answers => [...edits.values()].reduce(answered, answers ?? {});
 
@@ -169,6 +172,12 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         return isChanged ? was : isFresh || !held.before ? null : withAdded(held.before, page);
     }
 
+    /** The page, still saying that typed names were cleared where the door has stopped too soon. */
+    function withTypedGone(page: MovePage): MovePage {
+        if (page.cloudflare?.typedGone && !held.page?.cloudflare?.typedGone) isTypedGone = true;
+        return isTypedGone && page.cloudflare ? { ...page, cloudflare: { ...page.cloudflare, typedGone: true } } : page;
+    }
+
     /** The page read again; false when it couldn't be, or a newer reading began. */
     async function read(): Promise<boolean> {
         const ticket = ++newest;
@@ -178,11 +187,12 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
             const page = await calls.page() as MovePage; // KvellMove.page's answer, which refuses by throwing
             if (ticket !== newest) return false;
             const ranOut = held.stage === 'holding' ? page.stage === 'draft' && !page.salesforce?.stopped : held.ranOut && page.stage === 'draft';
-            const common = { stage: page.stage, now: page.salesforce ?? null, reading: false, error: '', ranOut };
+            const common = { stage: page.stage, now: page.salesforce ?? null, reading: false, error: '', ranOut, unheard: false };
             if (isWaiting(page.stage)) tell(held.page ? common : { ...common, page });
             else {
-                for (const [key, edit] of edits) if (page.stage !== 'draft' || JSON.stringify(answered(page.answers ?? {}, edit)) === JSON.stringify(page.answers ?? {})) edits.delete(key);
-                tell({ ...common, page, before: changedFrom(page), answers: laidOver(page.answers), unkept: edits.size, ...(edits.size ? {} : { answerProblem: '' }) });
+                // Together, not one by one: one that matches alone may be what puts right what another takes back.
+                if (page.stage !== 'draft' || JSON.stringify(laidOver(page.answers)) === JSON.stringify(page.answers ?? {})) edits.clear();
+                tell({ ...common, page: withTypedGone(page), before: changedFrom(page), answers: laidOver(page.answers), unkept: edits.size, ...(edits.size ? {} : { answerProblem: '' }) });
                 isFresh = false;
             }
             if (isWaiting(page.stage) || page.salesforce?.running) again();
@@ -235,6 +245,7 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         } catch (e) {
             answer = { do: work.do, ok: false, kind: 'refused', message: words.of(e), ...(words.isUnknown(e) ? { unknown: true } : {}) };
         }
+        if (work.do === 'yes' && answer.unknown) held = { ...held, unheard: true }; // until a page is read, by this reading or a later one
         adding = work.do === 'add' && answer.ok ? work.email.trim().toLowerCase() : '';
         const isRead = await read();
         adding = '';
@@ -259,9 +270,13 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         }
         else if (work.do === 'keepAnswers') await keepAnswers();
         else if (work.do === 'answer') {
+            const { One } = held.answers;
             edits.delete(about(work.edit)); // the last given is laid over last
             edits.set(about(work.edit), work.edit);
-            tell({ answers: laidOver(held.page?.answers), unkept: edits.size });
+            const answers = laidOver(held.page?.answers);
+            if (One && !answers.One && work.edit.q !== 'one') edits.delete('one'); // taken back, so not to be given again with the rest
+            if (work.edit.q === 'name' || work.edit.q === 'title') isTypedGone = false;
+            tell({ answers, unkept: edits.size });
             await keepAnswers();
         } else await change(work);
     };

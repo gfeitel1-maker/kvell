@@ -1096,6 +1096,9 @@ describe('Salesforce files', () => {
         const isOneAdmin = store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0];
         expect(isOneAdmin).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
         expect(isOneAdmin).toContain('!waitingToBeSeen().isEmpty()) return false;');
+        // However many were done, each is waited for: the other keepers count them all.
+        const waiting = store.slice(store.indexOf('waitingToBeSeen() {')).split('\n    }')[0];
+        expect(waiting).toMatch(/ORDER BY Seq__c DESC\s+\]/);
         expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
         const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
         expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);

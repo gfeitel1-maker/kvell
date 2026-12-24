@@ -86,7 +86,7 @@ test('someone who has never signed in is added by the email they will use; one t
     expect(q(el, '[data-questions]').parentElement.parentElement.textContent).toMatch(/Keep kim/);
 });
 
-test("once an erasure cleared what was typed the page says so where it is typed, until the next answer", async () => {
+test("once an erasure cleared what was typed the page says so where it is typed, until one is typed again", async () => {
     const { el, center } = await open();
     const typed = async (title) => {
         const box = q(el, 'input[data-text=title]');
@@ -101,6 +101,8 @@ test("once an erasure cleared what was typed the page says so where it is typed,
     await settle();
     expect(q(el, '[data-typed-gone]').textContent).toMatch(/^Someone's details were erased, so the names typed on this page were cleared\. Please type them again\.$/);
     expect(q(el, 'input[data-text=title]').value).toBe('Whole center');
+    await tick(el, q(el, 'fieldset input[data-set]').dataset.set, q(el, 'fieldset input[data-set]').dataset.option);
+    expect(q(el, '[data-typed-gone]')).not.toBeNull(); // another answer isn't a name typed
     await typed('Lead of all');
     expect(q(el, '[data-typed-gone]')).toBeNull();
     expect(q(el, 'input[data-text=title]').value).toBe('Lead of all');

@@ -23,6 +23,7 @@ export const PART = Object.freeze({
     formNotOnline: (center) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`,
     // The preview says nothing of what it is (D228).
     people: Object.freeze({
+        fromAccount: 'Done by whoever runs the account Kvell is kept in',
         outside: () => ["Whoever runs the account Kvell is kept in can see your records. Kvell can't stop them."],
         removing: () => [],
         /** @param {string} first */

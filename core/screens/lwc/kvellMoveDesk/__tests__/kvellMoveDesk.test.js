@@ -40,6 +40,8 @@ test('an answer takes the place of one about the same thing, and leaves the rest
     a = answered(a, { q: 'same', users: ['lee', 'ana'], yes: false });
     a = answered(a, { q: 'gain', user: 'ana', location: 'oak', yes: true });
     a = answered(a, { q: 'one', yes: true });
+    expect(answered(a, { q: 'same', users: ['ana', 'lee'], yes: null }).Same).toEqual([]);
+    expect(answered(a, { q: 'zone', zone: 'America/New_York' }).Zone).toBe('America/New_York');
     a = answered(a, { q: 'name', name: 'Maple' });
     a = answered(a, { q: 'title', location: null, title: 'Director' });
     expect(a).toEqual({
@@ -249,4 +251,212 @@ test('an answer that lands after a newer reading began changes nothing', async (
     late({ ...DRAFT, mark: 'old' });
     await first;
     expect(d.last().page.mark).toBe('m0');
+});
+
+test('a yes nobody heard back about stays so while the page can\'t be read, looked at again or left and come back to, and only a page read clears it', async () => {
+    let isDown = false;
+    const d = door({ change: async () => {
+        if (isDown) throw lost();
+        return null;
+    } });
+    const page = d.calls.page.getMockImplementation();
+    d.calls.page.mockImplementation(async () => {
+        if (isDown) throw lost();
+        return page();
+    });
+    await d.work({ do: 'open' });
+    expect(d.last().unheard).toBe(false);
+    isDown = true;
+    await d.work({ do: 'yes' });
+    expect(d.last()).toMatchObject({ unheard: true, answer: { do: 'yes', ok: false, unknown: true } });
+    await d.work({ do: 'look' });
+    expect(d.last()).toMatchObject({ unheard: true, answer: { do: 'look' } });
+    await d.work({ do: 'close' });
+    await d.work({ do: 'open' });
+    expect(d.last()).toMatchObject({ unheard: true, answer: null });
+    isDown = false;
+    await d.work({ do: 'read' });
+    expect(d.last()).toMatchObject({ unheard: false, error: '' });
+});
+
+test('answers given with no connection are held together, so one super admin swapped for another and said to be enough again stays said', async () => {
+    let isDown = false;
+    const d = door({ change: async () => {
+        if (isDown) throw lost();
+        return null;
+    } });
+    d.kept.answers = { Supers: [{ User: 'dana', Yes: true }, { User: 'casey', Yes: false }], One: true };
+    await d.work({ do: 'open' });
+    isDown = true;
+    for (const edit of [{ q: 'super', user: 'dana', yes: false }, { q: 'super', user: 'casey', yes: true }, { q: 'one', yes: true }]) await d.work({ do: 'answer', edit });
+    const swapped = { Supers: [{ User: 'dana', Yes: false }, { User: 'casey', Yes: true }], One: true };
+    expect(d.last().answers).toEqual(swapped);
+    isDown = false;
+    await d.work({ do: 'read' });
+    expect(d.kept.answers).toEqual(swapped);
+    expect(d.last()).toMatchObject({ answers: swapped, unkept: 0 });
+});
+
+test('answers kept though the connection was lost are known to be, together, once the page is read', async () => {
+    let isDown = true;
+    const d = door({ change: async (c, kept) => {
+        if (!isDown) return null;
+        Object.assign(kept, { answers: c.answers, draft: kept.draft + 1 });
+        throw lost();
+    } });
+    await d.work({ do: 'open' });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.last()).toMatchObject({ unkept: 0, answerProblem: '' });
+    isDown = false;
+    await d.work({ do: 'read' });
+    expect(d.sent()).toHaveLength(1);
+});
+
+test('a yes to one super admin that another answer took back is not sent again with it', async () => {
+    let isDown = true;
+    const d = door({ change: async (c, kept) => {
+        if (!isDown) return null;
+        if (c.answers.Name) Object.assign(kept, { answers: c.answers, draft: kept.draft + 1 });
+        throw lost();
+    } });
+    d.kept.answers = { Supers: [{ User: 'dana', Yes: true }], One: false };
+    await d.work({ do: 'open' });
+    for (const edit of [{ q: 'one', yes: true }, { q: 'super', user: 'dana', yes: false }]) await d.work({ do: 'answer', edit });
+    expect(d.last().answers.One).toBe(false);
+    d.kept.answers = { Supers: [{ User: 'dana', Yes: false }], One: false };
+    isDown = false;
+    await d.work({ do: 'read' });
+    expect(d.kept.answers.One).toBe(false);
+});
+
+test('the yes to one super admin can be taken back by itself, and that is kept', async () => {
+    const d = door();
+    d.kept.answers = { One: true };
+    await d.work({ do: 'open' });
+    await d.work({ do: 'answer', edit: { q: 'one', yes: false } });
+    expect(d.kept.answers).toEqual({ One: false });
+});
+
+describe('names an erasure cleared', () => {
+    const name = (text) => ({ q: 'name', name: text });
+    const gone = (d) => d.last().page.cloudflare.typedGone;
+    /** The door, clearing what was typed as an erasure does, and saying so until a name is there again. */
+    async function erased() {
+        const d = door({ page: { cloudflare: { typedGone: false } } });
+        const change = d.calls.change.getMockImplementation();
+        d.calls.change.mockImplementation(async (c) => {
+            const said = await change(c);
+            if (said.ok && c.answers?.Name !== undefined) d.kept.page = { cloudflare: { typedGone: false } };
+            return said;
+        });
+        await d.work({ do: 'open' });
+        const erase = () => Object.assign(d.kept, { answers: {}, draft: d.kept.draft + 1, page: { cloudflare: { typedGone: true } } });
+        return { d, erase };
+    }
+
+    test('are said to be after an answer typed before that was known is sent again by itself, until one is typed since', async () => {
+        const { d, erase } = await erased();
+        expect(gone(d)).toBe(false);
+        erase();
+        await d.work({ do: 'answer', edit: name('Maple') });
+        expect(d.kept.answers).toEqual({ Name: 'Maple' });
+        expect(gone(d)).toBe(true);
+        await d.work({ do: 'answer', edit: keep('dana') });
+        expect(gone(d)).toBe(true);
+        await d.work({ do: 'answer', edit: name('Maple House') });
+        expect(gone(d)).toBe(false);
+    });
+
+    test('are not said any more once one is typed after it was shown', async () => {
+        const { d, erase } = await erased();
+        erase();
+        await d.work({ do: 'read' });
+        expect(gone(d)).toBe(true);
+        await d.work({ do: 'answer', edit: { q: 'title', location: null, title: 'Director' } });
+        expect(gone(d)).toBe(true); // this door only hears of a name
+        await d.work({ do: 'answer', edit: name('Maple') });
+        expect(gone(d)).toBe(false);
+    });
+});
+
+describe('asked about again by itself', () => {
+    const HOLDING = { stage: 'holding' };
+    const after = (ms = 5000) => jest.advanceTimersByTimeAsync(ms);
+
+    test('not once the page was left while it was being read', async () => {
+        const d = door({ page: HOLDING });
+        let go;
+        d.calls.page.mockReturnValueOnce(new Promise((resolve) => (go = resolve)));
+        const opening = d.work({ do: 'open' });
+        await d.work({ do: 'close' });
+        go({ ...DRAFT, ...HOLDING });
+        await opening;
+        await after(20000);
+        expect(d.calls.page).toHaveBeenCalledTimes(1);
+    });
+
+    test('still, when the connection is lost in the middle of a move; not when it is refused', async () => {
+        const d = door({ page: HOLDING });
+        await d.work({ do: 'open' });
+        d.calls.page.mockRejectedValueOnce(lost());
+        await after();
+        expect(d.last()).toMatchObject({ stage: 'holding', error: lost().message });
+        await after();
+        expect(d.last()).toMatchObject({ stage: 'holding', error: '' });
+        d.calls.page.mockRejectedValueOnce(new Error("There's no move here for you to look at."));
+        await after();
+        await after(20000);
+        expect(d.calls.page).toHaveBeenCalledTimes(4);
+    });
+
+    test('but never in the middle of a change: it waits for that', async () => {
+        let go;
+        const d = door({ page: { stage: 'moved', check: {}, salesforce: { running: true } }, change: () => new Promise((resolve) => (go = () => resolve({ ok: true }))) });
+        await d.work({ do: 'open' });
+        const going = d.work({ do: 'goOn' });
+        await after();
+        expect(d.calls.page).toHaveBeenCalledTimes(1);
+        go();
+        await going;
+        expect(d.calls.page).toHaveBeenCalledTimes(2);
+        await d.work({ do: 'close' });
+    });
+});
+
+test('a refusal of an older reading takes nothing away from a newer one', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    let fail;
+    d.calls.page.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const first = d.work({ do: 'read' });
+    await d.work({ do: 'read' });
+    fail(new Error("There's no move here for you to look at."));
+    await first;
+    expect(d.last()).toMatchObject({ page: { stage: 'draft' }, error: '' });
+});
+
+test('a change refused outright is said in its words, and is no unheard yes; an answer refused without any says that it may not be saved', async () => {
+    const d = door({ change: async (c) => {
+        if (c.do === 'yes') throw new Error('Please sign in again.');
+        return c.do === 'answer' ? { ok: false } : null;
+    } });
+    await d.work({ do: 'open' });
+    await d.work({ do: 'yes' });
+    expect(d.last()).toMatchObject({ unheard: false, answer: { do: 'yes', ok: false, message: 'Please sign in again.' } });
+    expect(d.last().answer).not.toHaveProperty('unknown');
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.last()).toMatchObject({ unkept: 1, answerProblem: WORDS.unknown });
+});
+
+test('an answer given while Kvell is asked to look again is kept once it has', async () => {
+    let go;
+    const d = door({ change: (c) => (c.do === 'look' ? new Promise((resolve) => (go = () => resolve({ ok: true }))) : null) });
+    await d.work({ do: 'open' });
+    const looking = d.work({ do: 'look' });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.sent().map((c) => c.do)).toEqual(['look']);
+    go();
+    await looking;
+    expect(d.sent().map((c) => c.do)).toEqual(['look', 'answer']);
+    expect(d.last().unkept).toBe(0);
 });

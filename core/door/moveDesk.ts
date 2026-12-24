@@ -39,7 +39,7 @@ const KINDS: Partial<Record<keyof typeof WORDS, 'changed' | 'problem'>> = { show
 
 /** A change on the page as it came in: each field is checked where it is read. */
 type Asked = Partial<Record<'do' | 'answers' | 'draft' | 'email' | 'mark', unknown>>;
-/** `typedGone`: an erasure took out what was typed, and nothing has been answered since. */
+/** `typedGone`: an erasure took out what was typed, and no name or title has been typed since. */
 interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean; typedGone?: boolean }
 /** The page, or its refusal. */
 type MovePage = Awaited<ReturnType<MoveCalls['page']>>;
@@ -212,7 +212,9 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (refused) return refused;
             const draft = move.draft!; // there, as just asked
             if (does.draft !== draft.number) return no('shown');
-            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: false } });
+            const { Name, Titles } = does.answers as Record<string, unknown>; // a record, as just asked
+            const isTyped = Name !== undefined || Titles !== undefined;
+            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: draft.typedGone === true && !isTyped } });
             return { ok: true };
         }
         if (does.do === 'look') return notFor('draft') ?? { ok: true };

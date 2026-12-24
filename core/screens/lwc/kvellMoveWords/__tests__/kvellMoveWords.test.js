@@ -14,7 +14,7 @@ const YES = { Keep: [{ User: 'dana', Yes: true }], Supers: [{ User: 'dana', Yes:
 /** The page in words, for these facts and answers; `page` over what the calls gave, `move` over what the desk holds. */
 async function view(f, answers = YES, { page = {}, move = {} } = {}) {
     const given = { ...await playMove({ facts: f, answers }, NOW).page(), ...page };
-    return moveView({ page: given, stage: given.stage, now: given.salesforce ?? null, before: null, answers, isKeeping: false, unkept: 0, answerProblem: '', reading: false, error: '', sending: '', answer: null, ranOut: false, ...move }, { now: NOW });
+    return moveView({ page: given, stage: given.stage, now: given.salesforce ?? null, before: null, answers, isKeeping: false, unkept: 0, answerProblem: '', reading: false, error: '', sending: '', answer: null, ranOut: false, unheard: false, ...move }, { now: NOW });
 }
 const legends = (v) => v.before.rows.flatMap((r) => r.sets.map((s) => s.legend));
 const cloud = { salesforce: undefined, cloudflare: { thrownAway: false, oldSetting: true } };
@@ -28,7 +28,7 @@ test('the ordinary move: everything said, nothing different, and yes can be pres
     expect(before.everyone).toEqual(expect.arrayContaining([expect.stringMatching(/^The old permission stops working/), expect.stringMatching(/Today those with the old permission open it at once/)]));
 });
 
-test('names an erasure cleared are said to be, wherever one is typed, until something is answered', async () => {
+test('names an erasure cleared are said to be, wherever one is typed, until one is typed again', async () => {
     const two = facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm')] });
     const erased = (typedGone) => view(two, YES, { page: { ...cloud, cloudflare: { ...cloud.cloudflare, typedGone } } });
     const { before } = await erased(true);
@@ -130,6 +130,18 @@ test('a yes that moved nothing says why, at the top', async () => {
     expect(await top({ page: { ...cloud, cloudflare: { thrownAway: true, oldSetting: true } } })).toEqual(["This took the place of a move someone else had begun. Their answers are gone."]);
 });
 
+test("nothing says that the move changed nothing, or that the last yes moved nothing, while a yes went unheard", async () => {
+    const f = facts();
+    const before = await playMove({ facts: { ...f, People: [dana], Opens: [opens('dana', 'oak', 'old')] }, answers: YES }, NOW).page();
+    const stopped = { at: '', why: 'shown', message: 'Something changed since you read this.' };
+    const said = async (unheard) => {
+        const v = (await view(f, YES, { page: { salesforce: { queue: 'ready', stopped } }, move: { before, unheard } })).before;
+        return [...v.notices, v.changed].join(' ');
+    };
+    expect(await said(false)).toMatch(/^Your last yes moved nothing\. .*This move has changed nothing\./);
+    expect(await said(true)).toBe('The center itself changed since you last looked. What is new is marked.');
+});
+
 test('a difference nobody can explain is said beside the yes, which is still offered', async () => {
     const f = facts();
     const page = await playMove({ facts: f, answers: YES }, NOW).page();
@@ -168,7 +180,7 @@ describe('since the last look', () => {
     test('a change that marks nothing says so', async () => {
         const f = facts();
         const before = await since(f, { ...f, People: [...f.People, person('kim', 'Kim Example')] });
-        expect(before.changed).toMatch(/, but not who opens what\.$/);
+        expect(before.changed).toBe('This move has changed nothing. But the center itself changed since you last looked. Who opens what is still the same.');
     });
 
     test('what went away is said by the email too, where two have one name', async () => {
@@ -264,4 +276,202 @@ describe('after it', () => {
         expect(await step()).toMatchObject({ canTick: true, ticked: '' });
         expect(await step({ looked: { at: '2026-12-07T14:00:00Z', by: 'dana' } })).toMatchObject({ canTick: false, ticked: 'Dana Example looked today at 9:00 AM.' });
     });
+});
+
+const rowOf = (v, key) => v.before.rows.flatMap((r) => r.sets).find((x) => x.key === key);
+const old = (Id, Name, more) => person(Id, Name, { Old: true, ...more });
+
+test('a page still being looked at, with nobody and no location on it yet, says who it is for and what it waits for', () => {
+    const v = moveView({ page: { ok: true, me: 'dana', stage: 'looking', until: '2026-12-21', zone: null }, stage: 'looking', now: null, answers: {} }, { now: NOW });
+    expect(v).toMatchObject({ kind: 'Signed in: who runs the Salesforce account', before: null, after: null, waiting: { lines: [expect.stringMatching(/^Kvell is looking at who opens what/), expect.stringMatching(/^This page looks again by itself/)] } });
+});
+
+describe('who someone is, beside the question about them', () => {
+    test('whoever makes the move, who opens nothing today, is told that keeping themselves in brings nothing over', async () => {
+        const f = facts({ People: [person('dana', 'Dana Example', { Runner: true, Uses: 'unknown', Mail: true }), person('lee', 'Lee Example')], Opens: [opens('lee', 'oak', 'chosen')] });
+        const asked = rowOf(await view(f, {}), 'keep dana');
+        expect(asked.legend).toBe('You are making this move. Keep yourself in?');
+        expect(asked.whys).toEqual([expect.stringMatching(/^This is the account Kvell's own email runs as/), expect.stringMatching(/^You open nothing today, so even with "Keep" you won't be brought over\./)]);
+    });
+
+    test('whoever makes the move and holds the old permission, opening nothing, is asked both at once and not said to open Kvell', async () => {
+        const f = facts({ People: [old('dana', 'Dana Example', { Runner: true, Uses: 'unknown', Mail: true }), person('lee', 'Lee Example')], Opens: [opens('lee', 'oak', 'chosen')] });
+        const { before } = await view(f, { Keep: YES.Keep });
+        expect(before.rows[0]).toMatchObject({ lead: 'You are making this move, and you hold the old permission.', sets: [{ whys: [expect.stringMatching(/own email runs as/)] }, { key: 'super dana', isDone: false }] });
+    });
+
+    test('whether they changed anything, when, and whose account it may be, where Kvell can\'t tell who may still sign in', async () => {
+        const f = facts({ People: [dana, person('sam', 'Sam Example', { Uses: 'unknown', Email: null }), person('kim', 'Kim Example', { Uses: 'unknown', Changed: '2026-03-02' }), old('mail', 'Office Mail', { Mail: true, Uses: 'yes' })], Opens: [opens('dana', 'oak', 'old')] });
+        const v = await view(f);
+        expect(rowOf(v, 'keep sam').whys[0]).toBe('Has never changed anything.');
+        expect(rowOf(v, 'keep kim').whys[0]).toBe('kim@example.com. Last changed something Mar 2.');
+        expect(rowOf(v, 'super mail').whys).toEqual(['Holds the old permission today.', expect.stringMatching(/own email runs as/)]);
+    });
+
+    test('everyone a permission set brings is answered at once, by name; one who opens nothing is said to hold the old permission', async () => {
+        const by = (Id, Name, more) => person(Id, Name, { Uses: 'otherSet', Through: ['Desk', 'Front'], ...more });
+        const f = facts({ People: [dana, by('ana', 'Ana Example'), by('lee', 'Lee Example'), by('sam', 'Sam Example', { Through: [], Old: true })], Opens: [opens('dana', 'oak', 'old'), opens('ana', 'oak', 'chosen'), opens('lee', 'oak', 'chosen')] });
+        const { before } = await view(f);
+        const [both, one] = before.rows.flatMap((r) => r.sets).filter((x) => x.key.startsWith('through'));
+        expect(both).toMatchObject({ legend: '2 people use Kvell today without Kvell Admin: Ana Example and Lee Example.', isDone: false, options: [{ label: 'Leave all 2 out', on: { q: 'keep', users: ['ana', 'lee'], yes: false } }], after: expect.stringMatching(/^To keep any of them,/) });
+        expect(both.whys[0]).toBe('It comes from the permission sets and profiles "Desk", "Front". After the move Kvell answers only people who have Kvell Admin.');
+        expect(one).toMatchObject({ legend: 'Sam Example holds the old permission without Kvell Admin.', whys: ['After the move Kvell answers only people who have Kvell Admin.'], options: [{ label: 'Leave out' }] });
+        const out = await view(f, { ...YES, Keep: [...YES.Keep, ...['ana', 'lee', 'sam'].map((User) => ({ User, Yes: false }))] });
+        expect(out.before.rows.flatMap((r) => r.sets).filter((x) => x.key.startsWith('through')).map((x) => x.isDone)).toEqual([true, true]);
+    });
+});
+
+describe('who will be a super admin', () => {
+    test('with a no to everyone who holds the old permission, someone else has to be named, and why is said', async () => {
+        const v = await view(facts(), { ...YES, Supers: [{ User: 'dana', Yes: false }] });
+        expect(rowOf(v, 'nameSuper')).toMatchObject({ isDone: false, options: [{ key: 'lee' }], whys: [expect.stringMatching(/^You said no to everyone who holds the old permission, so name at least one\./)] });
+    });
+
+    test('with nobody left to name, that is said in place of choices', async () => {
+        const v = await view(facts({ People: [dana], Opens: [opens('dana', 'oak', 'old')] }), { ...YES, Supers: [{ User: 'dana', Yes: false }] });
+        expect(rowOf(v, 'nameSuper')).toMatchObject({ options: [], whys: [expect.stringMatching(/^Nobody who is kept opens a location, so there is nobody to name yet/)] });
+    });
+
+    test('one who hasn\'t opened Kvell since is to do it once first; who has is said where Kvell can\'t tell otherwise', async () => {
+        const one = (CameIn) => facts({ People: [{ ...dana, Uses: 'unknown', CameIn }, person('lee', 'Lee Example')] });
+        const never = await view(one(false));
+        expect(rowOf(never, 'comeIn')).toMatchObject({ isDone: false, whys: ['Ask Dana Example to open Kvell once, so you know that a super admin can sign in. Then press "Look again".'] });
+        expect(never.before.cameIn).toBe('');
+        expect((await view(one(true))).before.cameIn).toBe('Opened Kvell since this move was opened: Dana Example.');
+    });
+});
+
+describe('what is asked of the center itself', () => {
+    test('the time zone: among those the locations have, or the one here where none has any', async () => {
+        const two = facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm', 'America/Chicago')], Opens: [...facts().Opens, opens('dana', 'elm', 'old')] });
+        expect(rowOf(await view(two, { ...YES, Name: 'Maple' }), 'zone')).toMatchObject({ isDone: false, options: [{ label: 'America/New York', isOn: false }, { label: 'America/Chicago', isOn: false }] });
+        expect(rowOf(await view(two, { ...YES, Name: 'Maple', Zone: ZONE }), 'zone')).toMatchObject({ isDone: true, options: [{ isOn: true }, { isOn: false }] });
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        expect(rowOf(await view(facts({ Locations: [place('oak', 'Oak', null)] })), 'zone').options.map((o) => o.key)).toEqual([here]);
+    });
+
+    test('a name too long, and a title that is someone\'s name, each say so where they are typed', async () => {
+        const two = facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm')], Opens: [...facts().Opens, opens('dana', 'elm', 'old')] });
+        const v = await view(two, { ...YES, Name: 'x'.repeat(300), Titles: [{ Location: 'elm', Title: 'Lee Example' }, { Location: null, Title: 'Lee Example' }] });
+        expect(rowOf(v, 'name')).toMatchObject({ isDone: false, text: { error: expect.stringMatching(/^Write a name of \d+ characters or fewer\.$/) } });
+        expect(v.before.titles.map((t) => [t.label, t.value, t.error !== ''])).toEqual([['Whole center', 'Lee Example', true], ['Oak', expect.any(String), false], ['Elm', 'Lee Example', true]]);
+        expect(v.before.left).toBe(3);
+    });
+
+    test('a location with no name has to be given one, one that can\'t be read waits for somebody else, and neither breaks the page', async () => {
+        const v = await view(facts({ Locations: [place('oak', ' ')] }), { ...YES, Name: 'Maple' });
+        expect(rowOf(v, 'location oak')).toMatchObject({ legend: 'A location has no name.', whys: [expect.stringMatching(/^Give it one in Setup/)], isDone: false });
+        expect(v.before.places[0].name).toBe('A location with no name');
+        const unread = await view(facts({ Locations: [place('oak', 'Oak'), place(null, null)] }), { ...YES, Name: 'Maple' });
+        expect(rowOf(unread, 'location ')).toMatchObject({ legend: "A location can't be read.", whys: [expect.stringMatching(/^The move waits until/)] });
+        expect(unread.before.places.map((p) => p.id)).toEqual(['oak']);
+    });
+
+    test('with no location at all there is still a page', async () => {
+        const v = await view(facts({ Locations: [], Opens: [] }), { ...YES, Name: 'Maple' });
+        expect(v.before.lines.slice(0, 2)).toEqual(['No location yet.', 'People who can open Kvell today: 0.']);
+        expect(rowOf(v, 'name').whys).toEqual([]);
+    });
+});
+
+describe('two sign-ins', () => {
+    const f = (...People) => facts({ People: [dana, ...People], Opens: [opens('dana', 'oak', 'old'), ...People.map((p) => opens(p.Id, 'oak', 'chosen'))] });
+
+    test('of one email and two names are asked about by both; with more than one pair, how many people there are is only an upper bound', async () => {
+        const [ana, bea] = [person('ana', 'Ana Example', { Email: 'desk@example.com' }), person('bea', 'Bea Example', { Email: 'desk@example.com' })];
+        const v = await view(f(ana, bea));
+        expect(rowOf(v, 'same ana bea').legend).toBe('Are Ana Example and Bea Example one person?');
+        expect(v.before.lines[1]).toBe('People who can open Kvell today: 3, or 2 if Ana Example and Bea Example are one person.');
+        const more = await view(f(ana, bea, person('kim', 'Kim Example'), person('kim2', 'Kim Example')));
+        expect(more.before.lines[1]).toBe('People who can open Kvell today: 5, or fewer if some of them are one person.');
+    });
+
+    test('of one name are told apart by email, or not at all where there is none; the answer stays, and more join by it', async () => {
+        const v = await view(f(person('ana', 'Ana Example', { Email: null }), person('ana2', 'Ana Example')), { ...YES, Same: [{ Users: ['ana', 'ana2'], Yes: false }] });
+        expect(rowOf(v, 'same ana ana2')).toMatchObject({ legend: 'Are these two Ana Examples one person?', isDone: true, options: [{ isOn: false }, { isOn: true }], whys: ['Ana Example opens Oak. ana2@example.com opens Oak.'] });
+    });
+
+    test('of a super admin are one super admin, each said to be', async () => {
+        const two = facts({ People: [dana, old('dana2', 'Dana Example'), old('morgan', 'Morgan Example')], Opens: ['dana', 'dana2', 'morgan'].map((id) => opens(id, 'oak', 'old')) });
+        const v = await view(two, { Keep: YES.Keep, Supers: ['dana', 'dana2', 'morgan'].map((User) => ({ User, Yes: true })), Same: [{ Users: ['dana', 'dana2'], Yes: true }] });
+        expect(v.before.supers.map((r) => r.lines)).toEqual([['You', 'One person with two sign-ins, counted once.'], ['One person with two sign-ins, counted once.'], []]);
+    });
+});
+
+describe('what each location comes to', () => {
+    test('someone who could only look and will save, and those who lose it, are counted', async () => {
+        const f = facts({ People: [dana, person('sam', 'Sam Example'), person('kim', 'Kim Example'), person('lee', 'Lee Example')], Opens: [opens('dana', 'oak', 'old'), opens('sam', 'oak', 'look'), opens('kim', 'oak', 'look'), opens('lee', 'oak', 'salesforce')] });
+        const as = (User, As) => ({ User, Location: 'oak', As });
+        const one = (await view(f, { ...YES, Places: [as('sam', 'letIn'), as('kim', 'leaveOut'), as('lee', 'letIn')] })).before;
+        expect(one.places[0]).toMatchObject({ loses: '1 person loses access.', more: '1 person will now be able to save.' });
+        expect(one.differences.map((d) => [d.name, d.tag])).toEqual([['Kim Example will no longer open Oak', 'Loses access'], ['Sam Example will be able to save in Oak', 'Can now save']]);
+        const two = (await view(f, { ...YES, Places: [as('sam', 'letIn'), as('kim', 'letIn'), as('lee', 'leaveOut')] })).before;
+        expect(two.places[0].more).toBe('2 people will now be able to save.');
+        const none = (await view(f, { ...YES, Places: ['sam', 'kim', 'lee'].map((u) => as(u, 'leaveOut')) })).before;
+        expect(none.places[0].loses).toBe('3 people lose access.');
+    });
+
+    test('one open to every admin says how many come to be in charge, and that each can be changed', async () => {
+        const open = (...ids) => facts({ People: [person('dana', 'Dana Example', { Runner: true }), person('lee', 'Lee Example')], Opens: ids.map((id) => opens(id, 'oak', 'everyone')) });
+        const line = async (f) => (await view(f)).before.places[0].lines[0];
+        expect(await line(open('dana'))).toBe('Oak is open to every admin today, so the one person this is about becomes in charge of it. You can change that to "let in".');
+        expect(await line(open('dana', 'lee'))).toBe('Oak is open to every admin today, so all 2 become in charge of it. You can change any of them to "let in".');
+    });
+
+    test('one nobody opens, nor will, says who can let someone in', async () => {
+        const f = facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm')], People: [person('dana', 'Dana Example', { Runner: true }), person('lee', 'Lee Example')], Opens: [opens('dana', 'oak', 'chosen'), opens('lee', 'oak', 'chosen')] });
+        expect((await view(f, { ...YES, Name: 'Maple' })).before.places[1].lines).toEqual(['Nobody opens it today, and nobody will after the move until a super admin lets someone in.']);
+    });
+
+    test('while an answer is waited for, nobody is said to lose it yet', async () => {
+        const f = facts({ People: [dana, person('sam', 'Sam Example')], Opens: [opens('dana', 'oak', 'old'), opens('sam', 'oak', 'look')] });
+        expect((await view(f)).before.places[0]).toMatchObject({ loses: '', counts: 'Open today: 2. After: waiting for your answers.', people: [{}, { text: 'Today: can look, but not save. After: waiting for your answer.', change: null }] });
+    });
+});
+
+test('those not brought over are said with what they are named at, or open, and what to do about it', async () => {
+    const f = facts({ People: [dana, person('jordan', 'Jordan Example', { Uses: 'no' }), person('kim', 'Kim Example', { Uses: 'no' }), person('x', null)], Unusable: [{ User: 'jordan', Location: 'oak' }], Opens: [opens('dana', 'oak', 'old')] });
+    const { rows } = (await view(f)).before.groups.find((g) => g.key === 'notOver');
+    expect(rows.map((r) => r.lines[0])).toEqual(["Still named at Oak. Can't sign in today. If they come back, ask for them in People and access.", "Can't sign in today. If they come back, ask for them in People and access.", 'If it is someone you know, let them in from People and access afterwards.']);
+});
+
+test('a location gone since, someone newly shared with and someone now turned off are each said to be new, or gone', async () => {
+    const was = await playMove({ facts: facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm'), place('ash', null)], People: [dana, person('lee', 'Lee Example')] }), answers: YES }, NOW).page();
+    const f = facts({ People: [dana, person('lee', 'Lee Example', { Uses: 'no' })], Opens: [opens('dana', 'oak', 'old')], Shares: [{ Id: 's', Location: 'oak', To: '00G000000000001' }] });
+    const { before } = await view(f, YES, { move: { before: was } });
+    expect(before.gone).toEqual(['Elm is gone.', 'A location is gone.', 'Lee Example no longer opens Oak today.']);
+    expect(before.groups.map((g) => [g.key, g.rows.map((r) => [r.isNew, r.lines[0]])])).toEqual([['notOver', [[true, expect.stringMatching(/^Can't sign in today/)]]], ['shares', [[true, 'A share to a group, a role or a queue.']]]]);
+    // With nothing left to mark, what is gone is all there is to say.
+    const less = await view(facts(), YES, { move: { before: { ...await playMove({ facts: facts(), answers: YES }, NOW).page(), locations: [place('oak', 'Oak'), place('elm', 'Elm')] } } });
+    expect(less.before).toMatchObject({ changed: 'This move has changed nothing. But the center itself changed since you last looked.', gone: ['Elm is gone.'] });
+});
+
+test('someone gone whom Kvell never had a name for is said to be, never by an id', async () => {
+    const was = await playMove({ facts: facts({ People: [dana, person('x', null)], Opens: [opens('dana', 'oak', 'old'), opens('x', 'oak', 'chosen')] }), answers: YES }, NOW).page();
+    expect((await view(facts({ People: [dana], Opens: [opens('dana', 'oak', 'old')] }), YES, { move: { before: was } })).before.gone).toEqual(['A sign-in Kvell has no name for no longer opens Oak today.']);
+});
+
+test('after it, what changed since is said both ways, whoever did it, at a location that is gone too', async () => {
+    const at = '2026-12-05T14:00:00Z';
+    const page = {
+        stage: 'done', people: [{ Id: 'dana', Name: 'Dana Example' }, { Id: 'lee', Name: 'Lee Example' }], locations: [place('oak', 'Oak')], salesforce: undefined,
+        check: { opens: [{ User: 'lee', Location: 'oak', After: null, Now: 'letIn', Entry: { At: at, What: 'asked' } }, { User: 'dana', Location: 'elm', After: 'above', Now: 'above', Entry: null }], supers: { said: ['dana', 'lee'], now: ['dana'] }, leftOut: [] }
+    };
+    const { after } = await view(facts(), YES, { page });
+    expect(after.locations.map((l) => [l.name, l.tag, l.lines])).toEqual([
+        ['Oak', 'Changed since', ['0 were to open it. 1 does.', "Lee Example opens it, and wasn't to. Changed in People and access on Dec 5 at 9:00 AM."]], ['A location that is gone', '', ['1 was to open it. 1 does.']]
+    ]);
+    expect(after.supers.map((r) => r.lines[0])).toEqual(['You. Named in your yes.', "Named in your yes, and isn't one now."]);
+    expect(after.seen).toEqual([]);
+});
+
+test('after it, who sees past Kvell in Salesforce is said where that is known', async () => {
+    const page = { stage: 'moved', check: { opens: [], supers: { said: [], now: [] }, leftOut: [] } };
+    const { after } = await view(facts(), YES, { page: { ...page, salesforce: { left: [], seesAll: { count: 3, people: [{ name: 'Pat Example' }, { name: null }] }, seenPast: { people: 2, most: [{ name: 'Sam Example', count: 3, first: ['Oak', 'Elm'] }, { name: null, count: 1, first: ['Oak'] }] } } } });
+    expect(after.seen.slice(1)).toEqual([
+        'Salesforce lets these people see all data: Pat Example, and 2 more.',
+        'Salesforce also shows 2 people a department Kvell refuses them: Sam Example (Oak, Elm, and 1 more); someone with no name here (Oak). Whoever runs Salesforce can take that away.'
+    ]);
+    const one = await view(facts(), YES, { page: { ...page, salesforce: { left: [], seenPast: { people: 1, most: [{ name: 'Sam Example', count: 1, first: ['Oak'] }] } } } });
+    expect(one.after.seen[1]).toMatch(/^Salesforce also shows one person a department/);
 });

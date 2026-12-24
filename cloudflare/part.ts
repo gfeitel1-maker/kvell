@@ -46,6 +46,7 @@ export const PART = Object.freeze({
     formNotOnline: (center: string) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`,
     // People and access, as Cloudflare lets people in: by its own sign-in, which Kvell never changes.
     people: Object.freeze({
+        fromAccount: 'Done by whoever runs your Cloudflare account',
         outside: () => ["Whoever runs your Cloudflare account can see your records. Kvell can't stop them."],
         removing: () => [],
         stays: (first: string) => [`${first}'s Cloudflare sign-in is still there. Whoever runs your Cloudflare account closes it.`],

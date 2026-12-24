@@ -34,8 +34,8 @@ async function type(el, input, value) {
 }
 
 /** The page over these calls; `more` changes what the page's call answers, `change` what a change is answered with (nothing: as played). */
-async function open(center = 'move', { more = () => ({}), change = () => null, alone = false } = {}) {
-    const { calls } = moveCenter(center, '2026-12-07', NOW).move;
+async function open(center = 'move', { more = () => ({}), change = () => null, alone = false, played } = {}) {
+    const calls = played ? playMove(played, NOW) : moveCenter(center, '2026-12-07', NOW).move.calls;
     const sent = [];
     const over = {
         page: jest.fn(async () => {
@@ -252,6 +252,120 @@ describe('before the yes', () => {
     });
 });
 
+describe('before the yes, in the middle of something', () => {
+    /** A change the test answers when it likes. */
+    const held = (what) => {
+        const now = {};
+        return { now, change: (c) => (c.do === what ? new Promise((resolve) => (now.go = () => resolve({ ok: true }))) : null) };
+    };
+
+    test('a question that its own answer takes off the page leaves the focus on the list, not on nothing', async () => {
+        const person = (Id, Name, more) => ({ Id, Name, Email: `${Id}@example.com`, Uses: 'yes', Through: [], Old: false, Mail: false, Runner: false, CameIn: true, Changed: null, ...more });
+        const all3 = [person('dana', 'Dana Example', { Old: true, Runner: true }), person('casey', 'Casey Example'), person('lee', 'Lee Example')];
+        const both = (a, b) => ({ Users: [a, b], Yes: true });
+        page = await open('', { played: {
+            facts: { Locations: [{ Id: 'oak', Name: 'Oak', Zone: 'America/New_York' }], People: all3, Opens: [['dana', 'old'], ['casey', 'chosen'], ['lee', 'chosen']].map(([User, how]) => ({ User, Location: 'oak', How: [how] })), Unusable: [], Shares: [] },
+            answers: { Keep: [{ User: 'dana', Yes: true }, { User: 'casey', Yes: false }], Supers: [{ User: 'dana', Yes: true }], One: true, Same: [both('dana', 'casey'), both('casey', 'lee')] }
+        } });
+        const { el } = page;
+        const no = answers(el, 'same casey dana').find((i) => i.dataset.option === 'no');
+        no.focus();
+        await tick(el, 'same casey dana', 'no');
+        expect(answers(el, 'same casey dana')).toHaveLength(0);
+        expect(focused(el)).toBe(q(el, '[data-questions]'));
+    });
+
+    test('while Kvell is asked to look, nothing else is sent: no answer, nobody added, no second look', async () => {
+        const { now, change } = held('look');
+        page = await open('move-ready', { change, more: () => ({ cloudflare: {} }) });
+        const { el, sent } = page;
+        await press(el, 'look');
+        expect(q(el, '[data-said]').textContent).toBe('Looking…');
+        await tick(el, 'super morgan', 'no');
+        await press(el, 'look');
+        await press(el, 'yes');
+        expect(sent).toEqual([{ do: 'look' }]);
+        now.go();
+        await settle();
+        expect(q(el, '[data-said]').textContent).toBe('Kvell looked again.');
+    });
+
+    test('a title being typed stays in its box whatever is read meanwhile, and going on to another keeps the first', async () => {
+        page = await open('move-ready');
+        const { el, sent } = page;
+        const box = (at) => q(el, `[data-text=title][data-location=${at}]`);
+        const letters = async (at, value) => {
+            box(at).value = value;
+            box(at).dispatchEvent(new CustomEvent('input'));
+            await settle();
+        };
+        await letters('oak', 'Direc');
+        el.dispatchEvent(new CustomEvent('movework', { detail: { do: 'read' } }));
+        await settle();
+        expect([box('oak').value, sent]).toEqual(['Direc', []]);
+        expect(button(el, 'yes').getAttribute('aria-disabled')).toBe('true');
+        await letters('maple', 'Lead');
+        expect(sent.at(-1).answers.Titles).toEqual([{ Location: 'oak', Title: 'Direc' }]);
+        expect(box('maple').value).toBe('Lead');
+        await press(el, 'look'); // what is typed goes first
+        expect(sent.map((c) => c.do)).toEqual(['answer', 'answer', 'look']);
+        expect(sent[1].answers.Titles).toContainEqual({ Location: 'maple', Title: 'Lead' });
+    });
+
+    test('the names of a location can be hidden again, and saying that two are one person can be left', async () => {
+        page = await open('move-ordinary');
+        const { el, sent } = page;
+        await press(el, 'names');
+        await press(el, 'names');
+        expect([all(el, '.name').length, button(el, 'names').textContent]).toEqual([0, 'Show the names']);
+        await press(el, 'pair');
+        await press(el, 'pair-no');
+        expect([q(el, '[data-pair]'), focused(el), sent]).toEqual([null, button(el, 'pair'), []]);
+    });
+
+    test('while an answer is being kept the button that sends them again waits', async () => {
+        let isRefused = true;
+        const { now, change } = held('answer');
+        page = await open('move', { change: (c) => (isRefused && c.do === 'answer' ? { ok: false, message: "That didn't go through." } : change(c)) });
+        const { el } = page;
+        await tick(el, 'super morgan', 'yes');
+        isRefused = false;
+        await press(el, 'keep-answers');
+        expect(q(el, '[data-yes-note]').textContent).toBe('Keeping your answer…');
+        now.go();
+        await settle();
+        expect(q(el, '[data-answer-problem]')).toBeNull();
+    });
+});
+
+test('a page that could not be read at first is tried again, once at a time, and has the focus on its title then', async () => {
+    let isDown = true;
+    page = await open('move-ready', { more: () => {
+        if (isDown) throw Object.assign(new Error('No connection.'), { lost: true });
+        return {};
+    } });
+    const { el, calls } = page;
+    expect([q(el, '[data-error]').textContent, title(el)]).toEqual(['No connection.', undefined]);
+    isDown = false;
+    const before = calls.page.mock.calls.length;
+    button(el, 'read').click();
+    button(el, 'read').click();
+    await settle();
+    expect(calls.page.mock.calls.length).toBe(before + 1);
+    expect(focused(el)).toBe(q(el, '[data-title]'));
+});
+
+test('a move being made that ends with nothing moved has the focus on its title, and why', async () => {
+    let more = { stage: 'holding' };
+    page = await open('move-ready', { more: () => more });
+    const { el } = page;
+    more = {};
+    el.dispatchEvent(new CustomEvent('movework', { detail: { do: 'read' } }));
+    await settle();
+    expect([title(el), q(el, '[data-notice]').textContent]).toEqual(['Nothing has changed yet.', 'Your last yes ran out of time, so nothing was moved. Please press yes again.']);
+    expect(focused(el)).toBe(q(el, '[data-title]'));
+});
+
 describe('the yes', () => {
     test('is pressed once, says it is looking, and nothing says moved until the page does; focus goes to what it says then', async () => {
         let answer;
@@ -331,17 +445,42 @@ describe('the yes', () => {
             await press(el, 'yes');
             expect(title(el)).toBe(said);
             if (!isTaken) {
-                expect(q(el, '[data-yes-note]').textContent).toMatch(/^Press "Try again" first/);
-                expect(button(el, 'yes').getAttribute('aria-disabled')).toBe('true');
+                // Looked at again with the connection still gone, or left and come back to, it is no surer.
+                await press(el, 'look');
+                expect([title(el), button(el, 'yes').getAttribute('aria-disabled')]).toEqual([said, 'true']);
+                el.remove();
+                const back = await page.show();
+                await settle();
+                expect([title(back), button(back, 'yes').getAttribute('aria-disabled')]).toEqual([said, 'true']);
+                expect(q(back, '[data-yes-note]').textContent).toMatch(/^Press "Try again" first/);
                 isDown = false;
-                await press(el, 'read');
-                expect(title(el)).toBe('Nothing has changed yet.');
-                expect(q(el, '[data-problem]').textContent).toMatch(/^Kvell didn't hear back, and nothing is moved so far\./);
-                expect(button(el, 'yes').getAttribute('aria-disabled')).toBeNull();
+                await press(back, 'read');
+                expect([title(back), button(back, 'yes').getAttribute('aria-disabled')]).toEqual(['Nothing has changed yet.', null]);
             }
             page.stop();
             resetPage();
         }
+    });
+
+    test('once the page is read after a yes nobody heard back about, it says so, and yes can be pressed again', async () => {
+        let isDown = false;
+        const down = () => Object.assign(new Error('No connection.'), { lost: true });
+        page = await open('move-ready', { more: () => {
+            if (isDown) throw down();
+            return {};
+        }, change: (c) => {
+            if (c.do !== 'yes') return null;
+            isDown = true;
+            throw down();
+        } });
+        const { el } = page;
+        await press(el, 'yes');
+        expect(q(el, '[data-problem]').textContent).toMatch(/^Kvell didn't hear back after your yes\. Press "Try again"/);
+        isDown = false;
+        await press(el, 'read');
+        expect(title(el)).toBe('Nothing has changed yet.');
+        expect(q(el, '[data-problem]').textContent).toMatch(/^Kvell didn't hear back, and nothing is moved so far\./);
+        expect(button(el, 'yes').getAttribute('aria-disabled')).toBeNull();
     });
 
     test.each([
@@ -399,6 +538,32 @@ describe('after it', () => {
         await press(el, 'go-on');
         expect(sent).toHaveLength(1);
         expect(q(el, '[data-line]').textContent).toMatch(/^Kvell is putting the rest right now/);
+    });
+
+    test('Go on that leaves nothing has the focus on what is said then', async () => {
+        let left = [{ What: 'job' }];
+        page = await open('move-done', { more: (p) => ({ salesforce: { ...p.salesforce, left } }), change: (c) => {
+            if (c.do !== 'goOn') return null;
+            left = [];
+            return { ok: true };
+        } });
+        await press(page.el, 'go-on');
+        expect(button(page.el, 'go-on')).toBeNull();
+        expect(focused(page.el)).toBe(q(page.el, '[data-title]'));
+    });
+
+    test('while that one looked is being saved, it is neither said twice nor looked at again', async () => {
+        let go;
+        page = await open('move-done', { change: () => new Promise((resolve) => (go = () => resolve(null))) });
+        const { el, sent, calls } = page;
+        const before = calls.page.mock.calls.length;
+        await press(el, 'looked');
+        await press(el, 'looked');
+        await press(el, 'check');
+        expect([sent.length, calls.page.mock.calls.length]).toEqual([1, before]);
+        go();
+        await settle();
+        expect(q(el, '[data-ticked]')).not.toBeNull();
     });
 
     test('saying that one looked at the dashboards is kept, with who and when, and focus on it', async () => {

@@ -331,7 +331,7 @@ Each needs the Salesforce dry run, a security review, and every existing test un
 
 **Also left for the move, and needed before any center is moved:**
 
-- **The way back in** (ACCESS-62), and what puts back a record that is lost or can't be read. Built since: `KvellWayBack`, never compiled or run yet.
+- **The way back in** (ACCESS-62), and what puts back a record that is lost or can't be read. Built since: `KvellWayBack`, whose Apex had two compile errors in a test, since fixed.
 - The queue made where the package didn't bring it.
 - A look by hand for dashboards on Kvell's records that run as one chosen person, beside unticking the hierarchy.
 

@@ -82,7 +82,7 @@ export default class KvellMove extends LightningElement {
         if (set && option) this.heldFocus = { set, option };
         this._move = value;
         this.view = value?.page ? moveView(value, { now: Date.now() }) : null;
-        const isHeardSince = this.problem !== '' && Boolean(was?.error) && !value?.error && value?.answer?.do === 'yes' && value.answer.unknown === true;
+        const isHeardSince = this.problem !== '' && was?.unheard === true && !value?.unheard && value?.answer?.do === 'yes' && value.answer.unknown === true;
         if (isHeardSince) this.problem = '';
         if (value?.answer && (value.answer !== was?.answer || isHeardSince)) this.settle(value.answer);
         if (this.isChecking && was?.reading && !value?.reading) {
@@ -126,9 +126,8 @@ export default class KvellMove extends LightningElement {
         this.dispatchEvent(new CustomEvent('movework', { detail: work }));
     }
 
-    /** One change, with what was said before put away. */
+    /** One change, with what was said before put away. Each button asks first whether one is being sent. */
     send(work: MoveWork) {
-        if (this._move?.sending) return;
         this.said = '';
         this.problem = '';
         this.work(work);
@@ -181,8 +180,7 @@ export default class KvellMove extends LightningElement {
 
     /** A yes with no answer, and no page read since: it may have been taken. */
     get isUnsure() {
-        const { answer, error } = this._move ?? {};
-        return answer?.do === 'yes' && answer.unknown === true && Boolean(error);
+        return this._move?.unheard === true;
     }
 
     get openingTitle() {
