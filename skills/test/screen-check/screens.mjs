@@ -197,10 +197,12 @@ export const SCREENS = [
     { name: 'first-setup', center: 'empty', wide: '' },
     { name: 'first-setup-cards', center: 'empty', wide: `clickText('c-kvell-first-setup', /^Start by hand/); await settle();` },
     // People and access (docs/engineering/access-door.md), in the made-up center whose access Kvell keeps: a super admin's, one request
-    // to decide, a removal before its yes, and what someone in charge of one department sees, which names no other.
+    // to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees, which names no other.
     { name: 'people', center: 'access', wide: people },
     { name: 'people-decide', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=look][data-id=ask-riley]').click(); await settle(); blurAll();` },
     { name: 'people-remove', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=remove][data-id=jordan]').click(); await settle(); blurAll();` },
+    { name: 'people-end', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=end][data-user=lee]').click(); await settle(); blurAll();` },
+    { name: 'people-step-down', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=step-down]').click(); await settle(); blurAll();` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
         const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
     { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },

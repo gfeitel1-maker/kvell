@@ -42,6 +42,10 @@ describe('asking for someone to get in', () => {
         expect($(el, '[data-field=from]').error).toBe('Choose the first day.');
     });
 
+    test('what each choice opens is said beside them', () => {
+        expect($(render(), '[data-opens]').textContent).toBe('Both can open Camp and plan in it. Someone in charge can also ask for others to get in.');
+    });
+
     test('a last day before the first is said beside it, and asks nothing', async () => {
         const el = render();
         const asked = listen(el, 'ask');

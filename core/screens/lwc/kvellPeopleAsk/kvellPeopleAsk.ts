@@ -175,6 +175,13 @@ export default class KvellPeopleAsk extends LightningElement {
         return !this.chosenPlace?.positions.length;
     }
 
+    /** What each choice opens, and how they differ. */
+    get opensText() {
+        const { chosenPlace } = this;
+        if (!chosenPlace || this.hasNoPosition) return '';
+        return `${chosenPlace.positions.length > 1 ? 'All of these' : 'Both'} can open ${chosenPlace.name} and plan in it. Someone in charge can also ask for others to get in.`;
+    }
+
     choosePlace(event: Event & { target: HTMLSelectElement }) {
         this.place = event.target.value;
         if (this.got !== LET_IN) this.got = ''; // a position there isn't one here

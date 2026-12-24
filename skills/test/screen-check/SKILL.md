@@ -24,7 +24,7 @@ What it takes is listed in `screens.mjs`:
 - Time off and To send
 - Setup, Setup's History (the day's changes, then Back up or move, D262), and Setup's New school year
 - People and access, in a made-up center whose access Kvell keeps itself (`access`): a super admin's whole screen, and at 1440 and
-  on a phone one request to decide, a removal before its yes, and what someone in charge of one department sees (`access-casey`)
+  on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`)
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open

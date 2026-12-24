@@ -52,6 +52,7 @@
                 <template for:each={gets} for:item="g">
                     <label key={g.id} class="kv-check"><input type="radio" class="kv-focus" name="gets" value={g.id} aria-invalid={getsInvalid} aria-describedby="gets-error" checked={g.checked} onchange={chooseGets} />{g.label}</label>
                 </template>
+                <p lwc:if={opensText} class="kv-label" data-opens>{opensText}</p>
                 <p lwc:if={hasNoPosition} class="kv-label">It has no position to be in charge of it.</p>
                 <span lwc:if={errors.gets} id="gets-error" class="kv-error">{errors.gets}</span>
             </fieldset>

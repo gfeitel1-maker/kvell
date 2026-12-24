@@ -31,6 +31,17 @@
     grid-template-columns: calc(3 * var(--kv-space-5)) minmax(0, 1fr);
 }
 
+/* Someone in charge, and the way to end it at the row's far edge. */
+.holder {
+    display: flex;
+    align-items: center;
+}
+
+.holder > span {
+    flex: 1;
+    min-width: 0;
+}
+
 /* A decision's facts: what each is, then what it says. */
 .facts,
 .fact > dd {

@@ -69,8 +69,8 @@ public with sharing class KvellPeople {
 
     /**
      * What whoever is signed in may see of who has access: { ok, me, day, zone, parts, users, positions, letIns, requests, record, people,
-     * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, people }, of the parts they may ask for, for
-     * someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
+     * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
+     * for, for someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
      * there are and where these start (`entries`, `from`; ask older() for those before), who sees past Kvell there (`seesAll`,
      * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`).
      */
@@ -114,7 +114,7 @@ public with sharing class KvellPeople {
         };
     }
 
-    /** Only the parts they may ask for, without saying what is above one when that isn't theirs, the positions there, what they asked for themselves, and the people. */
+    /** Only the parts they may ask for, without saying what is above one when that isn't theirs, the positions there, what they asked for themselves, who opens each, and the people. */
     private static Map<String, Object> whatTheyMayAskFor(Asked asked) {
         Set<String> theirs = KvellMay.asksFor(asked.handed, asked.me, asked.day);
         if (theirs.isEmpty()) throw KvellAnswers.refusal(NOT_IN_CHARGE);
@@ -137,8 +137,52 @@ public with sharing class KvellPeople {
             if (asked.me.equals(KvellMay.idOf(request.get('AskedBy'))) && isAbout(request, shows, theirs)) requests.add(request);
         }
         return new Map<String, Object>{
-            'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'), 'parts' => parts, 'positions' => positions, 'requests' => requests, 'people' => people(center, asked.known)
+            'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'), 'parts' => parts, 'positions' => positions, 'requests' => requests,
+            'openers' => openers(asked.handed, parts, asked.day), 'people' => people(center, asked.known)
         };
+    }
+
+    /**
+     * Who opens each of these parts that day, each once, and which way: { part, people: [{ id, how }] }, `how` being `inCharge` of it, by a
+     * position `above` it, or `letIn` by hand, the first that is so, and in that order. The question's to say each time (KvellMay.whoOpens),
+     * asked of the records whole, then without the let-ins, and then with every part apart. `handed` has those turned off as removed.
+     */
+    @TestVisible
+    private static List<Object> openers(Map<String, Object> handed, List<Object> parts, String day) {
+        Set<String> asked = new Set<String>();
+        for (Object part : parts) asked.add(KvellMay.idOf(((Map<String, Object>) part).get('Id')));
+        Map<String, Object> held = handed.clone();
+        held.put('letIns', new List<Object>());
+        List<Object> alone = new List<Object>();
+        for (Map<String, Object> one : KvellMay.records(handed.get('parts'))) {
+            Map<String, Object> part = one.clone();
+            part.put('Under', null);
+            alone.add(part);
+        }
+        Map<String, Object> apart = held.clone();
+        apart.put('parts', alone);
+        Map<String, Set<String>> all = KvellMay.whoOpens(handed, asked, day);
+        Map<String, Set<String>> byPosition = KvellMay.whoOpens(held, asked, day);
+        Map<String, Set<String>> inCharge = KvellMay.whoOpens(apart, asked, day);
+        List<String> users = new List<String>(); // whoOpens answers in no order; these are in the records'
+        for (Map<String, Object> user : KvellMay.records(handed.get('users'))) users.add(KvellMay.idOf(user.get('Id')));
+        List<Object> found = new List<Object>();
+        for (Object one : parts) {
+            String part = KvellMay.idOf(((Map<String, Object>) one).get('Id'));
+            List<Object> people = new List<Object>();
+            List<Object> above = new List<Object>();
+            List<Object> letIn = new List<Object>();
+            for (String id : users) {
+                if (!all.get(part).contains(id)) continue;
+                if (inCharge.get(part).contains(id)) people.add(new Map<String, Object>{ 'id' => id, 'how' => 'inCharge' });
+                else if (byPosition.get(part).contains(id)) above.add(new Map<String, Object>{ 'id' => id, 'how' => 'above' });
+                else letIn.add(new Map<String, Object>{ 'id' => id, 'how' => 'letIn' });
+            }
+            people.addAll(above);
+            people.addAll(letIn);
+            found.add(new Map<String, Object>{ 'part' => part, 'people' => people });
+        }
+        return found;
     }
 
     /** Whether every part a request is for is one of these; one to be a super admin is for none. */

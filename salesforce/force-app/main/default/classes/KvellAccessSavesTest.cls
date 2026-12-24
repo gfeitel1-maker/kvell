@@ -3,7 +3,7 @@
  * over"): Kvell's door, erasing a person's details, and Kvell's email address. Maple and Birch are under one division, Cedar on
  * its own. Dana is in charge of the division, Blake is let in to Birch, Sam to nothing, and Casey is a super admin, which opens
  * nothing. Oak, the first location there was, came from a file of Dana's, and has a part only where a test gives it one.
- * Every name is invented.
+ * No test here deletes a location: those that do are in KvellAccessRemovalsTest, which says why. Every name is invented.
  */
 @IsTest
 private class KvellAccessSavesTest {
@@ -262,36 +262,28 @@ private class KvellAccessSavesTest {
         Test.stopTest();
     }
 
-    // With no location at all, a user adds the first, and access gains the lists it lacked; nobody else does.
-    @IsTest
-    static void aUserAddsTheFirstLocation() {
-        meet();
-        List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c];
-        delete all;
-        KvellTestAccess.moveOver(new Map<String, Object>{ 'zone' => KvellTestAccess.ZONE, 'users' => new List<Object>{ KvellTestAccess.user(people.get('Sam').Id, false) } });
-        Test.startTest(); // its own count of queries
-        refused(NO_ACCESS, send('Dana', null, adding('Elm Example')), 'no user there');
-        Id elm = made(send('Sam', null, adding('Elm Example')));
-        Test.stopTest();
-        Assert.areEqual(said(new List<Object>{ KvellTestAccess.part(elm, null) }), said(kept('parts')), 'its part is the only one');
-        Assert.areEqual(1, kept('letIns').size(), 'as is its let-in');
-        Assert.isFalse(kept().containsKey('positions'), 'a list with nothing to add isn\'t made');
-        Assert.areEqual(new Set<String>{ 'Elm' }, KvellTestAccess.seen(people.get('Sam')), 'Salesforce shows it to him');
-        Assert.isTrue(KvellTestAccess.seen(people.get('Dana')).isEmpty(), 'the first is every admin\'s no longer');
-    }
-
     // ---------- the lock, and records that aren't right ----------
 
-    // While someone else changes access, a location is neither added nor removed; any other save doesn't wait for them.
+    // While someone else changes access, a location is neither added nor removed.
     @IsTest
-    static void onlyAddingAndRemovingALocationWaitForAccess() {
+    static void addingAndRemovingALocationWaitForAccess() {
         moveOver();
         String before = everything();
         Test.startTest(); // its own count of queries
         KvellAccessStore.busyInTest = true;
         refused(BUSY, send('Dana', 'Maple', adding('Elm Example')), 'adding one');
         refused(BUSY, send('Dana', 'Maple', removing('Maple')), 'removing one');
+        KvellAccessStore.busyInTest = false;
+        Test.stopTest();
         Assert.areEqual(before, everything(), 'nothing is saved');
+    }
+
+    // Any other save doesn't wait for them.
+    @IsTest
+    static void aLocationsSettingsAreSavedWhileAccessIsChanged() {
+        moveOver();
+        Test.startTest(); // its own count of queries
+        KvellAccessStore.busyInTest = true;
         worked(send('Dana', 'Maple', changing('Maple', new Map<String, Object>{ 'Name' => 'Maple Changed' })));
         KvellAccessStore.busyInTest = false;
         Test.stopTest();
@@ -316,58 +308,6 @@ private class KvellAccessSavesTest {
 
     // ---------- removing a location ----------
 
-    // Its part goes, and everything given or asked for there; the entry says what, and nothing of any other department goes.
-    @IsTest
-    static void aLocationRemovedTakesItsPartAndWhatWasThere() {
-        moveOver();
-        String birch = places.get('Birch');
-        String maple = places.get('Maple');
-        String sam = people.get('Sam').Id;
-        String blake = people.get('Blake').Id;
-        Map<String, Object> center = usual();
-        String otherParts = said(new List<Object>{ KvellTestAccess.part(DIVISION, null), KvellTestAccess.part(maple, DIVISION), KvellTestAccess.part(places.get('Cedar'), null) });
-        String otherPositions = said(center.get('positions'));
-        Map<String, Object> lead = KvellTestAccess.position(birch, (Id) sam, '2026-01-01', '2026-02-01');
-        ((List<Object>) center.get('positions')).add(lead);
-        ((List<Object>) center.get('positions')).add(new Map<String, Object>{ 'Id' => 'helper', 'Part' => birch });
-        Map<String, Object> stays = new Map<String, Object>{ 'Id' => 'q2', 'Want' => 'letIn', 'Part' => maple, 'User' => sam };
-        center.put('requests', new List<Object>{
-            new Map<String, Object>{ 'Id' => 'q1', 'Want' => 'hold', 'Position' => 'helper', 'User' => sam, 'From' => '2026-12-01', 'To' => null, 'AskedBy' => blake },
-            stays,
-            new Map<String, Object>{ 'Id' => 'q3', 'Want' => 'letIn', 'Part' => birch, 'User' => sam },
-            new Map<String, Object>{ 'Id' => 'q4', 'Want' => 'place', 'Part' => maple, 'Under' => birch },
-            'no record'
-        });
-        KvellTestAccess.keep(center);
-        Test.startTest(); // its own count of queries
-        Map<String, Object> answer = send('Dana', 'Birch', removing('Birch'));
-        Test.stopTest();
-        worked(answer);
-        Assert.areEqual(false, answer.get('more'), 'gone at once');
-
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :birch], 'the location is gone');
-        Assert.isFalse(KvellDoor.isRemoving(places.get('Birch')), 'and the door no longer says it is removing it');
-        Assert.areEqual(otherParts, said(kept('parts')), 'its part alone');
-        Assert.areEqual(otherPositions, said(kept('positions')), 'its positions alone');
-        Assert.areEqual('[]', said(kept('letIns')), 'its let-in');
-        Assert.areEqual(said(new List<Object>{ stays, 'no record' }), said(kept('requests')), 'the requests about it, what is no record left as it was');
-
-        List<Map<String, Object>> entries = entries();
-        Assert.areEqual(1, entries.size(), 'one entry');
-        Assert.isNotNull(entries[0].remove('At'), 'when');
-        Assert.areEqual(said(new Map<String, Object>{
-            'By' => (String) people.get('Dana').Id, 'What' => 'removedPart', 'Part' => birch, 'Name' => 'Birch Example',
-            'Positions' => new List<Object>{ new Map<String, Object>{ 'Position' => lead.get('Id'), 'Title' => 'Director' }, new Map<String, Object>{ 'Position' => 'helper' } },
-            'Holders' => new List<Object>{ new Map<String, Object>{ 'Position' => lead.get('Id'), 'User' => sam, 'From' => '2026-01-01', 'To' => '2026-02-01' } },
-            'LetIns' => new List<Object>{ new Map<String, Object>{ 'LetIn' => 'let-in ' + birch + ' ' + blake, 'User' => blake, 'Part' => birch, 'From' => KvellTestAccess.day(-30), 'To' => KvellTestAccess.day(30) } },
-            'Requests' => new List<Object>{
-                new Map<String, Object>{ 'Want' => 'hold', 'Position' => 'helper', 'User' => sam, 'From' => '2026-12-01', 'AskedBy' => blake },
-                new Map<String, Object>{ 'Want' => 'letIn', 'Part' => birch, 'User' => sam },
-                new Map<String, Object>{ 'Want' => 'place', 'Part' => maple, 'Under' => birch }
-            }
-        }), said(entries[0]), 'what it says');
-    }
-
     // One with another part under it stays, whole; what is in it is said first.
     @IsTest
     static void aLocationWithAPartUnderItIsNotRemoved() {
@@ -385,32 +325,28 @@ private class KvellAccessSavesTest {
         Test.stopTest();
     }
 
-    // A big one goes over several calls: its part stays until the call that deletes it.
+    // A refused removal never deletes the location first: Salesforce refuses to save one deleted and put back, even to someone it
+    // shows it to (docs/engineering/access-salesforce.md, "A location deleted and put back").
     @IsTest
-    static void aLocationRemovedOverSeveralCallsKeepsItsPartUntilItIsGone() {
-        meet();
+    static void aLocationWhoseRemovalIsRefusedCanStillBeSaved() {
+        moveOver();
         Map<String, Object> center = usual();
-        ((List<Object>) center.get('parts')).add(KvellTestAccess.part(places.get('Oak'), DIVISION));
-        KvellTestAccess.moveOver(center); // Oak is as its file left it, and shared with every admin still
-        share('Maple', 'Dana');
-        String before = text();
-        KvellLocations.MOST_AT_ONCE = 1;
-        Map<String, Object> first = send('Dana', 'Oak', removing('Oak'));
-        worked(first);
-        Assert.areEqual(true, first.get('more'), 'there is more to remove');
-        Assert.areEqual(before, text(), 'its part is there still');
-        Assert.areEqual(0, entries().size(), 'and nothing is said of it yet');
+        ((List<Object>) center.get('parts')).add(KvellTestAccess.part('a group with no location', places.get('Birch')));
+        KvellTestAccess.keep(center);
         Test.startTest(); // its own count of queries
-        Map<String, Object> last = send('Dana', 'Oak', removing('Oak'));
+        refused('Another department is under this one. Move it first. Nothing was saved.', send('Dana', 'Birch', removing('Birch')), 'one with a part under it');
+        worked(send('Dana', 'Birch', changing('Birch', new Map<String, Object>{ 'Name' => 'Birch Changed' })));
+        center = usual();
+        center.put('requests', 'none');
+        KvellTestAccess.keep(center);
+        refused(RELOAD, send('Dana', 'Maple', removing('Maple')), 'one with access that can\'t be read');
+        KvellTestAccess.keep(usual());
+        worked(send('Dana', 'Maple', changing('Maple', new Map<String, Object>{ 'Name' => 'Maple Changed' })));
         Test.stopTest();
-        worked(last);
-        Assert.areEqual(false, last.get('more'), 'gone');
-        Assert.areEqual(said(usual().get('parts')), said(kept('parts')), 'and its part with it');
-        Assert.areEqual(1, entries().size(), 'one entry for it all');
-        Assert.areEqual('Oak Example', entries()[0].get('Name'), 'what it was called');
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Center__c WHERE Name IN ('Birch Changed', 'Maple Changed')], 'both are saved');
     }
 
-    // With a part under it, the first of those calls is refused and removes nothing.
+    // With a part under it, a big one is refused at the first of the calls it takes, and nothing is removed.
     @IsTest
     static void aBigLocationWithAPartUnderItIsRefusedAtTheFirstCall() {
         meet();
@@ -448,9 +384,9 @@ private class KvellAccessSavesTest {
         String before = everything();
         Test.startTest(); // its own count of queries
         Map<String, Object> toEveryone = new Map<String, Object>{ 'op' => 'whoOpens', 'o' => 'Kvell_Center__c', 'id' => places.get('Birch'), 'name' => 'Birch Example', 'everyone' => true };
+        refused(IN_PEOPLE, send('Blake', places.get('Birch'), null, new List<Object>{ changing('Birch', new Map<String, Object>{ 'Name' => 'Birch Changed' }), toEveryone }), 'after a step that was made');
         refused(IN_PEOPLE, send('Blake', 'Birch', toEveryone), 'someone who opens it');
         refused(NOT_THERE + 'Nothing was saved.', send('Casey', 'Birch', toEveryone), 'someone who doesn\'t');
-        refused(IN_PEOPLE, send('Blake', places.get('Birch'), null, new List<Object>{ changing('Birch', new Map<String, Object>{ 'Name' => 'Birch Changed' }), toEveryone }), 'after a step that was made');
         refused(IN_PEOPLE, send('Blake', 'Birch', changing('Birch', new Map<String, Object>{ 'OwnerId' => (String) people.get('Sam').Id })), 'its owner');
         refused(IN_PEOPLE, send('Blake', 'Birch', changing('Birch', new Map<String, Object>{ 'Only_People_Chosen__c' => false })), 'its box');
         try {
@@ -623,30 +559,6 @@ private class KvellAccessSavesTest {
     }
 
     // ---------- a center not moved over ----------
-
-    // A location is added and removed there as today, whoever added it owning it, with nothing kept of access and no query more.
-    @IsTest
-    static void inACenterNotMovedOverALocationComesAndGoesAsToday() {
-        meet();
-        Test.startTest(); // its own count of queries
-        Id elm = made(send('Dana', 'Oak', adding('Elm Example')));
-        Kvell_Center__c saved = [SELECT OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :elm];
-        Assert.areEqual(people.get('Dana').Id, saved.OwnerId, 'hers');
-        Assert.isTrue(saved.Only_People_Chosen__c, 'kept to the people chosen');
-        KvellAccessStore.busyInTest = true; // nothing there takes the lock
-        Integer before = Limits.getQueries();
-        KvellAccessParts.hold();
-        KvellAccessParts.added(elm);
-        KvellAccessParts.removed(elm, 'Elm Example', true);
-        Assert.areEqual(before, Limits.getQueries(), 'it is known already that the center isn\'t moved over');
-        places.put('Elm', elm);
-        Map<String, Object> answer = send('Dana', 'Elm', removing('Elm'));
-        Test.stopTest();
-        worked(answer);
-        Assert.areEqual(false, answer.get('more'), 'gone');
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :elm], 'and not there');
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c] + [SELECT COUNT() FROM Kvell_Access_Entry__c], 'nothing of access is kept');
-    }
 
     // Who opens one is still changed in Setup there, by an overseer.
     @IsTest

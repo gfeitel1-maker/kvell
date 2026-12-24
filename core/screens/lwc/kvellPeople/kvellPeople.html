@@ -20,7 +20,7 @@
         <template lwc:if={view}>
             <!-- One request, whole, before anyone says yes to it. -->
             <template lwc:if={decision}>
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={back}>People and access</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
                 <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="decision-title">
                     <h2 id="decision-title" class="kv-title kv-focus" tabindex="-1" data-title>{decision.title}</h2>
                     <dl class="kv-lines facts">
@@ -42,26 +42,26 @@
                 </section>
             </template>
 
-            <!-- Removing someone: what it does and leaves, before it is done. -->
-            <template lwc:elseif={removal}>
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={back}>People and access</button>
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="removal-title">
-                    <h2 id="removal-title" class="kv-title kv-focus" tabindex="-1" data-title>{removalTitle}</h2>
+            <!-- Removing someone, ending one thing of theirs, or stepping down: what it does and leaves, before it is done. -->
+            <template lwc:elseif={take}>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
+                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="take-title">
+                    <h2 id="take-title" class="kv-title kv-focus" tabindex="-1" data-title>{take.title}</h2>
                     <p class="kv-part">Kvell does this at once:</p>
                     <ul class="steps">
-                        <template for:each={removal.now} for:item="line">
+                        <template for:each={take.now} for:item="line">
                             <li key={line}>{line}</li>
                         </template>
                     </ul>
                     <p class="kv-part">Stays as it is:</p>
                     <ul class="steps">
-                        <template for:each={removal.stays} for:item="line">
+                        <template for:each={take.stays} for:item="line">
                             <li key={line}>{line}</li>
                         </template>
                     </ul>
-                    <div class="kv-ask" role="group" aria-label={removalTitle} onkeydown={removalKey}>
+                    <div class="kv-ask" role="group" aria-label={take.title} onkeydown={takeKey}>
                         <p lwc:if={warned} class="kv-warning" role="alert" data-warned>{warned}</p>
-                        <button class="kv-button kv-button_small kv-focus" data-action="remove-yes" aria-disabled={busy} onclick={remove}>{removeLabel}</button>
+                        <button class="kv-button kv-button_small kv-focus" data-action="take-yes" aria-disabled={busy} onclick={takeAway}>{takeLabel}</button>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" aria-disabled={busy} onclick={keep}>Keep</button>
                     </div>
                 </section>
@@ -97,7 +97,7 @@
                             <li key={r.id} class="kv-row kv-row_still row" data-request={r.id}>
                                 <span class="kv-row-what"><b>{r.title}</b><span>{r.line}</span></span>
                                 <span lwc:if={r.tag} class="kv-tag">{r.tag}</span>
-                                <button lwc:if={r.canLook} class="kv-button kv-button_small kv-focus" data-action="look" data-id={r.id} aria-label={r.lookLabel} onclick={look}>Look</button>
+                                <button lwc:if={r.canLook} class="kv-button kv-button_small kv-focus" data-action="look" data-id={r.id} aria-label={r.lookLabel} aria-disabled={busy} onclick={look}>Look</button>
                                 <button lwc:if={r.canWithdraw} class="kv-button kv-button_text kv-focus" data-action="withdraw" data-id={r.id} aria-label={r.withdrawLabel} aria-disabled={busy} onclick={withdraw}>Withdraw</button>
                             </li>
                         </template>
@@ -105,7 +105,7 @@
                     <p lwc:else class="kv-empty">Nothing is waiting.</p>
                 </section>
 
-                <section class="kv-card kv-surface card" aria-labelledby="tree-title">
+                <section lwc:if={showTree} class="kv-card kv-surface card" aria-labelledby="tree-title">
                     <div class="kv-list-head">
                         <h2 id="tree-title" class="kv-title kv-focus" tabindex="-1" data-title>{treeTitle}</h2>
                     </div>
@@ -117,7 +117,15 @@
                                         <b>{p.name}</b>
                                         <span lwc:if={p.above} class="sr">{p.above}</span>
                                         <template for:each={p.positions} for:item="x">
-                                            <span key={x.id}>{x.title}: {x.names}</span>
+                                            <template lwc:if={x.canEnd}>
+                                                <template for:each={x.holders} for:item="h">
+                                                    <div key={h.id} class="holder">
+                                                        <span>{x.title}: {h.text}</span>
+                                                        <button class="kv-button kv-button_text kv-focus" data-action="end" data-position={x.id} data-user={h.id} aria-label={h.endLabel} aria-disabled={busy} onclick={openEndHolder}>End</button>
+                                                    </div>
+                                                </template>
+                                            </template>
+                                            <span lwc:else key={x.id}>{x.title}: {x.names}</span>
                                         </template>
                                         <span lwc:if={p.note}>{p.note}</span>
                                     </div>
@@ -126,8 +134,21 @@
                             </li>
                         </template>
                     </ul>
-                    <p lwc:if={isAsker} class="kv-panel-card kv-label">This is who is in charge here. Others may be able to open it too, and a super admin can tell you who.</p>
                 </section>
+
+                <!-- For someone in charge: everyone each of their departments opens to, and only the way, never what is above. -->
+                <template for:each={openers} for:item="o">
+                    <section key={o.id} class="kv-card kv-surface card" aria-labelledby={o.titleId} data-openers={o.id}>
+                        <div class="kv-list-head">
+                            <h2 id={o.titleId} class="kv-title kv-focus" tabindex="-1" data-title>{o.title}</h2>
+                        </div>
+                        <ul class="kv-plain-list">
+                            <template for:each={o.people} for:item="p">
+                                <li key={p.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{p.name}</b><span>{p.text}</span></span></li>
+                            </template>
+                        </ul>
+                    </section>
+                </template>
 
                 <section lwc:if={canAsk} class="kv-card kv-surface kv-panel-card card" aria-labelledby="ask-title">
                     <h2 id="ask-title" class="kv-title">Ask for someone to get in</h2>
@@ -143,7 +164,9 @@
                         </div>
                         <ul lwc:if={letIns.length} class="kv-plain-list">
                             <template for:each={letIns} for:item="l">
-                                <li key={l.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{l.name}</b><span>{l.text}</span></span></li>
+                                <li key={l.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{l.name}</b><span>{l.text}</span></span>
+                                    <button class="kv-button kv-button_text kv-focus" data-action="end" data-id={l.id} aria-label={l.endLabel} aria-disabled={busy} onclick={openEndLetIn}>End</button>
+                                </li>
                             </template>
                         </ul>
                         <p lwc:else class="kv-empty">Nobody is let in by hand.</p>
@@ -159,9 +182,12 @@
                         </div>
                         <ul class="kv-plain-list">
                             <template for:each={superAdmins} for:item="s">
-                                <li key={s.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{s.name}</b><span>{s.text}</span></span></li>
+                                <li key={s.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{s.name}</b><span>{s.text}</span></span>
+                                    <button lwc:if={s.canStepDown} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="step-down" aria-disabled={busy} onclick={openStepDown}>Step down</button>
+                                </li>
                             </template>
                         </ul>
+                        <p lwc:if={isOnlySuper} class="kv-panel-card kv-label">You are the only super admin, so you can't step down. Ask to add another first.</p>
                     </section>
 
                     <!-- What one super admin decided alone, to look over: Kvell can't tell that two sign-ins are one person. -->
@@ -186,7 +212,7 @@
                             <template for:each={everyone} for:item="p">
                                 <li key={p.id} class="kv-row kv-row_still row" data-person={p.id}>
                                     <span class="kv-row-what"><b>{p.name}</b><span>{p.text}</span></span>
-                                    <button lwc:if={p.canRemove} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="remove" data-id={p.id} aria-label={p.removeLabel} onclick={openRemoval}>Remove</button>
+                                    <button lwc:if={p.canRemove} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="remove" data-id={p.id} aria-label={p.removeLabel} aria-disabled={busy} onclick={openRemoval}>Remove</button>
                                 </li>
                             </template>
                         </ul>
