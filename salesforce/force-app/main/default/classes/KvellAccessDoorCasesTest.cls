@@ -393,7 +393,7 @@ private class KvellAccessDoorCasesTest {
     /** What the page says that no other keeper does: its fields, and that every entry was given. KvellPeopleTest proves the rest. */
     private static void onlySalesforces(Map<String, Object> said, Integer entries, String at) {
         Assert.isNotNull(said, at + ' has no field of Salesforce\'s own');
-        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt' }, said.keySet(), at + ': its field of Salesforce\'s own');
+        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt', 'moveLeft' }, said.keySet(), at + ': its field of Salesforce\'s own');
         Assert.areEqual(entries, said.get('entries'), at + ': how many entries');
         if (entries == 0) Assert.isNull(said.get('from'), at + ': no entry, so no place');
         else Assert.areEqual(0, said.get('from'), at + ': from the first');

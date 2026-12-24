@@ -36,10 +36,14 @@
  *   written without that entry. (The refusal is the CLI's own, so it is tried on the Mac, not here:
  *   salesforce/skills/deploy-to-org/SKILL.md says how. deploy-copy.test.mjs holds that the entry is there
  *   and the folder is not.)
+ *
+ * A version of Kvell that doesn't know People and access is never sent to an org whose center is moved over to it
+ * (docs/engineering/access-move.md, "Going back to an older version of Kvell"): `olderFiles` and `isMovedOver` below. The org's own
+ * test KvellStaysMovedTest refuses such a deploy too; this says why before anything is sent.
  */
 /* global process, console */
-import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -246,6 +250,35 @@ function runSf(args, cwd) {
     });
 }
 
+/** What decides who opens a location: each asks KvellAccessStore whether the center is moved over, from the version that knows of it on. */
+const MUST_ASK = ['KvellCenter.trigger', 'KvellLocations.cls', 'KvellAccess.cls'];
+
+/** Those of MUST_ASK anywhere under `dir` that don't ask, a comment aside: an older version of Kvell. None when `dir` isn't a folder. */
+export function olderFiles(dir) {
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
+    return filesUnder(dir).filter((f) => {
+        if (!MUST_ASK.includes(path.basename(f))) return false;
+        const code = readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+        return !/\bKvellAccessStore\s*\.\s*movedOver\s*\(/i.test(code);
+    }).map((f) => path.basename(f));
+}
+
+/** Whether the org's center is moved over to People and access: it has the access record or any entry. Stops, in words, when the org can't be asked; one that has no such object has none. */
+export function isMovedOver(org, cwd) {
+    return ['Kvell_Access__c', 'Kvell_Access_Entry__c'].some((object) => {
+        const asked = spawnSync('sf', ['data', 'query', '--target-org', org, '--query', `SELECT COUNT() FROM ${object}`, '--json'], { cwd, encoding: 'utf8' });
+        let answer = null;
+        try {
+            answer = JSON.parse(asked.stdout);
+        } catch {
+            // Said below: it isn't an answer.
+        }
+        if (asked.status === 0 && Number.isInteger(answer?.result?.totalSize)) return answer.result.totalSize > 0;
+        if (answer?.name === 'INVALID_TYPE' || new RegExp(`sObject type '${object}' is not supported`).test(answer?.message ?? '')) return false;
+        throw new Error(`This is an older version of Kvell, and ${org} couldn't be asked whether its center is moved over to People and access. Nothing was sent.`);
+    });
+}
+
 function fail(words) {
     console.error(words);
     process.exit(1);
@@ -315,6 +348,14 @@ async function main(args) {
             } else {
                 makeBareProject(repoOf, out);
                 console.error(`Running sf project deploy ${DEPLOY_COMMANDS[command]} in a temporary project at ${out}, outside the repository`);
+            }
+            if (command === 'deploy') {
+                // What is sent: the copy, or the folder named instead of it.
+                const older = olderFiles(copies ? out : options[options.indexOf('--metadata-dir') + 1]);
+                const { org } = readOptions(given);
+                if (older.length && isMovedOver(org, out)) {
+                    throw new Error(`The center in ${org} is moved over to People and access, and this version of Kvell doesn't know that (${older.join(', ')}). First and last days would stop, and nobody could change who opens a location. Send a newer Kvell instead. Nothing was sent.`);
+                }
             }
             // Told to stop while the copy was being made (a signal is only seen between steps): nothing is sent.
             if (interrupted) return exitFor(interrupted);

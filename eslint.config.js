@@ -59,6 +59,11 @@ module.exports = [
         languageOptions: { globals: { WebAssembly: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' } }
     },
     {
+        // The page of a center's move makes its digests with what Node, a browser and Cloudflare's Worker all have.
+        files: ['core/door/moveDesk.ts'],
+        languageOptions: { globals: { crypto: 'readonly', TextEncoder: 'readonly' } }
+    },
+    {
         files: ['core/door/*.test.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },

@@ -43,6 +43,7 @@ public with sharing class KvellController {
             'canErase' => KvellAccess.canErase() // ACCESS-52: only an overseer is offered Erase
         };
         if (KvellAccessStore.movedOver()) answer.put('peopleAndAccess', KvellAccessStore.peopleAndAccess());
+        if (KvellMove.isShown()) answer.put('move', true); // for whoever opened the center's move alone
         return answer;
     }
 

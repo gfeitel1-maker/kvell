@@ -1069,6 +1069,10 @@ impl<H: Host> Door<H> {
             if e.get("What").is("addedPosition") {
                 return taken(e, "Title");
             }
+            if e.get("What").is("moved") {
+                let named = each(e, "Parts", &|p| taken(p, "Name")).unwrap_or_else(|| e.clone());
+                return Some(each(&named, "Positions", &|p| taken(p, "Title")).unwrap_or(named));
+            }
             if !e.get("What").is("removedPart") {
                 return None;
             }

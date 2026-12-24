@@ -47,7 +47,7 @@
  *   for the second (each one batch for under 15 entries, so about 33 then, about 42 with the door's own, the two that
  *   ask whether the center is moved over among them). Moved over, five more: the access lock (2), the names taken out of
  *   access (2) and those of people removed (1). The first
- *   read may spend half of what is left but QUERIES_KEPT = 28, the second what is left but QUERIES_AFTER = 3; over it
+ *   read may spend half of what is left but QUERIES_KEPT = 27, the second what is left but QUERIES_AFTER = 3; over it
  *   the erasure is refused. At about 4 KB of heap an entry a batch holds about 375 entries and the first read about 24
  *   batches, so about 9,000 entries is what one erasure can read in practice, under the cap of MOST_ENTRIES = 20,000.
  * - Rows (50,000 a transaction): each read of the history costs its entries once, so at most 20,000 entries (40,000
@@ -118,9 +118,9 @@ public with sharing class KvellErase {
     /** Tenths of the heap a batch of history may fill, what is already held counted. */
     private static final Integer BATCH_TENTHS = 5;
     /** Queries kept, while the history is first read, for everything after it (other reads, the second check, the second read's start, the door's log). */
-    private static final Integer QUERIES_KEPT = 28;
-    /** And, in a center moved over, for its access (outOfAccess). */
-    private static final Integer QUERIES_ACCESS = 3;
+    private static final Integer QUERIES_KEPT = 27;
+    /** And, in a center moved over, for its access (outOfAccess), and in place of the one that asks whether there is a move (KvellMove.holdForErasing). */
+    private static final Integer QUERIES_ACCESS = 4;
     /**
      * Queries kept, while the history is read the second time, for what follows it: at most two by the location's trigger, when
      * its contact named the person (KvellAccess.share), and one for the center's words in the answer.
@@ -298,8 +298,9 @@ public with sharing class KvellErase {
         // Checked again with the row still locked, just before the first write (HIST-25).
         if (elsewhere) KvellEraseElsewhere.nothingPlanned(t.Id, today);
         else nothingPlanned(t, today);
-        // Written from here: access, the history as it is read the second time, then the records outside it and the person.
+        // Written from here: access, or the draft of a move to it, the history as it is read the second time, then the records outside it and the person.
         Boolean isOffered = KvellAccessStore.movedOver() && isNameOfSomeoneRemoved(outOfAccess(eraser.namesLookedFor()), t.Name);
+        KvellMove.takeNamesOut(eraser.namesLookedFor()); // the draft of a move not made yet; it holds one only when the center isn't moved over
         eraser.write();
         List<Map<String, Object>> touched = new List<Map<String, Object>>{
             new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => t.Id, 'op' => 'erase', 'name' => FORMER, 'before' => null, 'after' => null }

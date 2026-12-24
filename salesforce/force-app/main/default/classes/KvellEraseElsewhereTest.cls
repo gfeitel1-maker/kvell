@@ -36,7 +36,7 @@ private class KvellEraseElsewhereTest {
         KvellTestAccess.past('insert', new Kvell_Access_Entry__c(Seq__c = 0, What__c = 'addedPosition', Body__c = JSON.serialize(new Map<String, Object>{
             'At' => '2026-12-01T15:00:00.000Z', 'By' => people.get('Dana').Id, 'What' => 'addedPosition', 'Part' => (String) maple, 'Title' => 'Director (was Ana Example)'
         })));
-        update new Kvell_Center__c(Id = maple); // the queue's from here on
+        KvellTestAccess.giveToQueue();
         KvellTestAccess.run(false);
     }
 

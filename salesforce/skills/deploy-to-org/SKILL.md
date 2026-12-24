@@ -37,6 +37,12 @@ types are erased by that Node; this Mac's own is newer): run it as `npx -y node@
 (`--this-node-anyway` goes on with this Node). That check, and the copy, are only for what erases types: a `deploy` without `--metadata-dir`, `make`, and `add-locations/lookup-variant.mjs --whole`; `report`, `resume`, `cancel`, `quick` and a `--metadata-dir` deploy need neither. Options are written apart from their value (`-o kvell`, not `-okvell`), and a path is compared as it really is (links and `..` resolved). Its own lines are on stderr, so `--json` output can be read. If `sf` isn't installed
 it says so.
 
+**An older Kvell never goes to a center moved over to People and access:** it doesn't know who may open what there, so first and last days
+would stop and nobody could change who opens a location. When what `deploy` is about to send has a `KvellCenter` trigger, `KvellLocations` or
+`KvellAccess` that doesn't ask `KvellAccessStore`, it asks the org named whether its center is moved over. If it is, or the org can't be asked, it says so and sends nothing.
+An older checkout has an older `deploy-copy.mjs`, so the org refuses too: its own test `KvellStaysMovedTest` fails. That holds only where the deploy runs the org's tests
+(`RunLocalTests`). Never send a version from before People and access with its tests turned off, or only some run: a center moved over would go on without its access rules.
+
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
 `sfdx-project.json` ends with a package folder that is never there
 (`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and

@@ -5,7 +5,7 @@
  * alters nothing it is given and never throws: what it can't read is "unreadable". Rust (core/engine/access) and Apex
  * (KvellMayMove) answer it too, all three held to core/door/cases/staticresources/KvellAccessMoveCases.json.
  *
- * Nothing calls it yet. Who opens a location after the move is asked of may() on the very records that would be
+ * On Cloudflare and in the preview the door calls it (memoryDoor's moveLook and moveOver); on Salesforce nothing does yet. Who opens a location after the move is asked of may() on the very records that would be
  * saved, and why someone no longer does is worked out from the facts and the answers alone, so a mistake in making
  * the records shows as a difference nobody can explain, and stops the move.
  * As in mayAccess.ts, an id is never an object's key.

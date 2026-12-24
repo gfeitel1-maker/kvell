@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stage__c</fullName>
+    <description>How far the move is: looking, draft, holding (a yes was said, and nothing is moved yet), moved (tidying is left) or done.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>How far the move to People and access is. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Stage</label>
+    <length>20</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

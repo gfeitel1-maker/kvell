@@ -95,13 +95,38 @@ private class KvellAccessDepartmentsTest {
 
     // ---------- a center moved over ----------
 
-    // The queue owns it and it is kept to the people chosen, whatever is sent, by hand too.
+    // Until the move's tidying reaches it, a department keeps the owner and the box it had, whatever is sent and whoever saves it: its owner may have no share.
+    @IsTest
+    static void aDepartmentKeepsItsOwnerUntilItIsGivenToTheQueue() {
+        Id maple = KvellTestLocations.add('Maple Example', ZONE);
+        Id birch = KvellTestLocations.forPeopleChosen('Birch Example', ZONE);
+        User dana = madeDana();
+        update new Kvell_Center__c(Id = maple, OwnerId = dana.Id);
+        moveOver(new List<Id>{ maple, birch }, dana.Id);
+        System.runAs(dana) {
+            update as user new Kvell_Center__c(Id = maple, Name = 'Maple Changed');
+        }
+        update new Kvell_Center__c(Id = maple, OwnerId = UserInfo.getUserId(), Only_People_Chosen__c = true);
+        Assert.areEqual('Maple Changed', saved(maple).Name, 'its owner saves its settings');
+        Assert.areEqual(dana.Id, saved(maple).OwnerId, 'and owns it still');
+        Assert.isFalse(saved(maple).Only_People_Chosen__c, 'its box as it was');
+        Assert.isTrue(KvellTestAccess.seen(dana).contains('Maple'), 'and Salesforce shows it to her');
+        Assert.areEqual(new Set<Id>{ maple, birch }, new Set<Id>(KvellAccessDepartments.notGiven()), 'both are left to give');
+        KvellTestAccess.giveToQueue(new Set<Id>{ maple });
+        KvellTestAccess.giveToQueue(new Set<Id>{ maple }); // twice is the same
+        Assert.areEqual(KvellTestAccess.queue(), saved(maple).OwnerId, 'given to the queue');
+        Assert.isTrue(saved(maple).Only_People_Chosen__c, 'and kept to the people chosen');
+        Assert.areEqual(new List<Id>{ birch }, KvellAccessDepartments.notGiven(), 'one is left');
+    }
+
+    // Once the queue owns it, it does whatever is sent, by hand too, and it stays kept to the people chosen.
     @IsTest
     static void theQueueOwnsEveryDepartmentWhateverIsSent() {
         Id maple = KvellTestLocations.add('Maple Example', ZONE);
         Id birch = KvellTestLocations.forPeopleChosen('Birch Example', ZONE);
         User dana = madeDana();
         moveOver(new List<Id>{ maple, birch }, null);
+        KvellTestAccess.giveToQueue();
         KvellAccessShares.match(new Set<Id>{ maple, birch }, new Set<Id>()); // Maple was every admin's: that share goes
         Id queue = KvellTestAccess.queue();
         update new Kvell_Center__c(Id = maple, Name = 'Maple Changed');
@@ -126,7 +151,8 @@ private class KvellAccessDepartmentsTest {
         KvellAccessDepartments.queueName = 'Not_There';
         update new Kvell_Center__c(Id = maple, Name = 'Maple Changed', OwnerId = dana.Id, Only_People_Chosen__c = false);
         Assert.areEqual(owner, saved(maple).OwnerId, 'the owner it had');
-        Assert.isTrue(saved(maple).Only_People_Chosen__c, 'kept to the people chosen all the same');
+        Assert.isFalse(saved(maple).Only_People_Chosen__c, 'its box as it was');
+        Assert.isFalse(KvellAccessDepartments.giveToQueue(maple), 'nor can it be given to one that isn\'t there');
         Assert.areEqual('Maple Changed', saved(maple).Name, 'and saved');
         KvellDoor.adding = true;
         assertRefused('insert', location('Cedar Example'), KvellAccessDepartments.NOT_SET_UP, 'by the door');
@@ -206,7 +232,7 @@ private class KvellAccessDepartmentsTest {
         KvellTestLocations.fill(birch);
         User dana = madeDana();
         moveOver(new List<Id>{ maple }, dana.Id);
-        update new List<Kvell_Center__c>{ new Kvell_Center__c(Id = maple), new Kvell_Center__c(Id = birch) }; // the queue's from here on
+        KvellTestAccess.giveToQueue();
         KvellAccessShares.match(new Set<Id>{ maple, birch }, new Set<Id>());
         Id queue = KvellTestAccess.queue();
         Assert.areEqual(queue, saved(maple).OwnerId, 'the queue owns it');

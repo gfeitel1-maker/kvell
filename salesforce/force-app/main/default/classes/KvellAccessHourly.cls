@@ -1,6 +1,6 @@
 /**
- * What Salesforce runs every hour in a center moved over to People and access, once it is scheduled there, which is a step of
- * the move and which nothing in Kvell does (docs/engineering/access-salesforce.md, "Shares"). It only finds the worker by its
+ * What Salesforce runs every hour in a center moved over to People and access, once it is scheduled there, a step of
+ * the move (KvellMoveStep; docs/engineering/access-salesforce.md, "Shares"). It only finds the worker by its
  * name, so that a job waiting for its hour needn't hold up a deploy of the worker.
  */
 public without sharing class KvellAccessHourly implements Schedulable {

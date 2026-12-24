@@ -26,12 +26,13 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         expect(host.names.sort()).toEqual([
             'KvellAccess.whoCanOpen', 'KvellController.applyChange', 'KvellController.changesSince', 'KvellController.loadCenter',
             'KvellController.loadHistory', 'KvellController.sendMessages', 'KvellFile.readPart', 'KvellFile.soFar',
-            'KvellFormLink.readLink', 'KvellFormLink.replaceLink',
+            'KvellFormLink.readLink', 'KvellFormLink.replaceLink', 'KvellMove.change', 'KvellMove.page',
             'KvellPeople.change', 'KvellPeople.findToErase', 'KvellPeople.finish', 'KvellPeople.older', 'KvellPeople.page'
         ]);
         const frame = require('../../../scripts/lib/sourceFiles').readSource(require('path').join(__dirname, '../../screens/lwc/kvellSalesforceApp/kvellSalesforceApp.ts'));
         const imported = [...frame.matchAll(/from '@salesforce\/apex\/(\w+\.\w+)'/g)].map((m) => m[1]).sort();
-        expect(imported).toEqual([...host.names].sort());
+        // The page of a center's move comes to the screens with the last pull request of docs/engineering/access-move.md.
+        expect(imported).toEqual(host.names.filter((n) => !n.startsWith('KvellMove.')).sort());
         expect(host.changes('KvellController.applyChange') && host.changes('KvellController.sendMessages') && !host.changes('KvellController.loadCenter')).toBe(true);
         return expect(host.call('Nothing.here')).rejects.toMatchObject({ body: { message: "That isn't something Kvell does." } });
     });

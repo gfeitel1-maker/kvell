@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The move of this center to People and access (docs/engineering/access-move.md): a single record, key &quot;center&quot;, made when whoever runs the Salesforce account opens the move. It says how far the move is, holds the draft of their answers and what was last found, and afterwards what they said yes to. No permission set gives any right to it: only KvellMove reads and saves it, and a trigger refuses everything else.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Kvell Move</label>
+    <nameField>
+        <displayFormat>MV-{0000}</displayFormat>
+        <label>Move Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Kvell Moves</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -89,6 +89,16 @@ public with sharing class KvellDoor {
 
     // ---------- a change ----------
 
+    /** Whether any of these steps says who opens a location, adds one or removes one. */
+    private static Boolean changesWhoOpens(List<Object> steps) {
+        for (Object raw : steps) {
+            Map<String, Object> step = (Map<String, Object>) raw;
+            Object op = step.get('op');
+            if (op == 'whoOpens' || op == 'removeLocation' || (op == 'create' && step.get('o') == 'Kvell_Center__c')) return true;
+        }
+        return false;
+    }
+
     private static Map<String, Object> run(Map<String, Object> change, String label) {
         Datetime seen = parseSeen(change.get('seen'));
         takenOff.clear();
@@ -96,6 +106,8 @@ public with sharing class KvellDoor {
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         Map<String, Object> first = (Map<String, Object>) steps[0];
+        // While the center is being moved over nobody changes who opens a location, adds one or removes one: that lock comes before even the next.
+        if (changesWhoOpens(steps)) KvellMove.refuseWhileMoving();
         // Adding or removing a location changes access too, moved over: that lock is taken before anything else is read or locked.
         if (first.get('op') == 'removeLocation' || (first.get('op') == 'create' && first.get('o') == 'Kvell_Center__c')) KvellAccessParts.hold('Nothing was saved.');
         // A change that begins by adding a location happens at the new one (create).
@@ -307,6 +319,7 @@ public with sharing class KvellDoor {
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
+        KvellMove.holdForErasing(); // a move being made may have the person's name in its draft: that lock comes before even the next
         KvellAccessParts.hold(KvellErase.NOTHING); // moved over, names are taken out of access too: that lock comes before any other
         Boolean elsewhere = KvellAccessStore.movedOver() && change.get('elsewhere') == true;
         if (!elsewhere) arrive((String) change.get('location'), KvellErase.NOTHING);
@@ -1919,6 +1932,7 @@ public with sharing class KvellDoor {
             throw new RefusalException('That change was already undone.');
         }
         if (done.Group__c == KvellErase.GROUP_ID) throw new RefusalException(NOT_UNDONE_ERASING); // HIST-28
+        if (done.Group__c == KvellMove.GROUP_ID) throw new RefusalException(KvellMove.NOT_UNDONE);
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
         undoneForNobodyErased(records); // HIST-28: it would bring a person's details back, or change them
         // HIST-8 (D288): undoing an add would remove a teacher or a room, which is never done; the admin makes them inactive instead.

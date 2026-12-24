@@ -7,6 +7,7 @@
  * - a change is made under the access lock, taken before anything else is read. All of it is saved, or none: any refusal puts
  *   everything back, and the job that takes Salesforce's permission sets is asked for last;
  * - in a center not moved over, which every center is yet, each call is refused and does nothing.
+ * The page of the move (KvellMove) shows some of the same things, and asks here for them once it has asked who asks.
  *
  * page, older, findToErase and finish throw a refusal, as every read does; change answers one, as every change does.
  */
@@ -75,7 +76,8 @@ public with sharing class KvellPeople {
      * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
      * for, for someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
      * there are and where these start (`entries`, `from`; ask older() for those before), who sees past Kvell there (`seesAll`,
-     * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`).
+     * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`),
+     * and what the center's move left to do there (`moveLeft`).
      */
     @AuraEnabled
     public static Map<String, Object> page() {
@@ -110,8 +112,7 @@ public with sharing class KvellPeople {
         Map<String, Object> center = asked.center;
         Map<String, Object> entries = KvellAccessStore.entriesBefore(null);
         Map<String, String> departments = KvellAccessNow.departmentNames();
-        Set<String> nameless = erasedIn(center).keySet().clone();
-        nameless.removeAll(asked.known);
+        Set<String> nameless = nameless(center, asked.known);
         return new Map<String, Object>{
             'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'),
             'parts' => named(listIn(center, 'parts'), departments),
@@ -128,7 +129,8 @@ public with sharing class KvellPeople {
                 'seesAll' => KvellAccessInSalesforce.seesAll(nameless),
                 'seenPast' => seenPast(departments, nameless),
                 'left' => KvellAccessInSalesforce.left(KvellAccessNow.accounts(KvellAccessNow.removed(center))),
-                'sharesAt' => KvellAccessNow.written(KvellAccessStore.sharesAt())
+                'sharesAt' => KvellAccessNow.written(KvellAccessStore.sharesAt()),
+                'moveLeft' => KvellMove.left()
             }
         };
     }
@@ -164,10 +166,10 @@ public with sharing class KvellPeople {
     /**
      * Who opens each of these parts that day, each once, and which way: { part, people: [{ id, how }] }, `how` being `inCharge` of it, by a
      * position `above` it, or `letIn` by hand, the first that is so, and in that order. The question's to say each time (KvellMay.whoOpens),
-     * asked of the records whole, then without the let-ins, and then with every part apart. `handed` has those turned off as removed.
+     * asked of the records whole, then without the let-ins, and then with every part apart. `handed` has those turned off as removed. The check
+     * after a move asks it too (KvellMove).
      */
-    @TestVisible
-    private static List<Object> openers(Map<String, Object> handed, List<Object> parts, String day) {
+    public static List<Object> openers(Map<String, Object> handed, List<Object> parts, String day) {
         Set<String> asked = new Set<String>();
         for (Object part : parts) asked.add(KvellMay.idOf(((Map<String, Object>) part).get('Id')));
         Map<String, Object> held = handed.clone();
@@ -324,6 +326,13 @@ public with sharing class KvellPeople {
         return found;
     }
 
+    /** The sign-ins whose names were taken out, but for those among `known`, who can sign in again. */
+    public static Set<String> nameless(Map<String, Object> center, Set<String> known) {
+        Set<String> found = erasedIn(center).keySet().clone();
+        found.removeAll(known);
+        return found;
+    }
+
     /** When each of these people was last removed, by whichever of their sign-ins, by person; one the access record says nothing of isn't there. */
     private static Map<String, Object> lastRemovals(List<Map<String, Object>> users, Set<String> people) {
         Map<String, Object> found = new Map<String, Object>();
@@ -353,7 +362,7 @@ public with sharing class KvellPeople {
      * { at, day, people, most: [{ id, name, count, first: [names] }] }; null when nothing has been found yet, or it can't be read.
      * Those in `nameless`, whose names were taken out, have none.
      */
-    private static Map<String, Object> seenPast(Map<String, String> departments, Set<String> nameless) {
+    public static Map<String, Object> seenPast(Map<String, String> departments, Set<String> nameless) {
         String text = KvellAccessStore.seenPast();
         if (String.isBlank(text)) return null;
         try {
@@ -542,7 +551,7 @@ public with sharing class KvellPeople {
     }
 
     /** Whether any text in this, a field's name too, holds half a character or U+FFFD, which not every keeper keeps alike. */
-    private static Boolean holdsHalfText(Object value) {
+    public static Boolean holdsHalfText(Object value) {
         if (value instanceof String) return isHalf((String) value);
         if (value instanceof List<Object>) {
             for (Object one : (List<Object>) value) if (holdsHalfText(one)) return true;
@@ -595,7 +604,7 @@ public with sharing class KvellPeople {
     // ---------- what is left in Salesforce ----------
 
     /**
-     * A super admin alone: tries again what a removal, or a night, left undone in Salesforce. Every department's shares are matched, as
+     * A super admin alone: tries again what a removal, a night, or the center's move, left undone in Salesforce. Every department's shares are matched, as
      * a job; and when `user` is someone removed, any department they still own goes to the queue, and Kvell's own permission sets
      * are taken from that person's removed sign-ins, as another: nobody else's, since someone else may be on their way back. Answers { ok: true }: the
      * page, read again, says what is left.
@@ -609,7 +618,7 @@ public with sharing class KvellPeople {
         theirs.retainAll(KvellAccessNow.removed(asked.center));
         Set<Id> removed = KvellAccessNow.accounts(theirs);
         if (!removed.isEmpty()) KvellAccessDepartments.takeFrom(removed);
-        KvellAccessShares.matchEverything();
+        if (!KvellMove.goOn()) KvellAccessShares.matchEverything(); // the last thing the move's own steps do
         KvellAccessSets.take(removed);
         return new Map<String, Object>{ 'ok' => true };
     }

@@ -10,7 +10,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_HERE, copyFolder, deployFolders, inTemporaryFolder, makeCopy, makeCopyOrClean, nodeProblem, readOptions } from './deploy-copy.mjs';
+import { NOT_HERE, copyFolder, deployFolders, inTemporaryFolder, makeCopy, makeCopyOrClean, nodeProblem, olderFiles, readOptions } from './deploy-copy.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
@@ -472,4 +472,64 @@ test('options written joined to their value (-okvell, -ukvell, -dcore/screens, -
     assert.deepEqual(readOptions(['-u=kvell'], here2).args, ['--target-org', 'kvell']);
     assert.throws(() => readOptions(['-o', 'kvell', '-u', 'kvell'], here2), /named 2 times/);
     assert.match(tool(['deploy', '--this-node-anyway', '-okvell']).stderr, /written joined to its value.*Nothing was sent/);
+});
+
+// ---------- an older version, and a center moved over to People and access ----------
+
+const ASKS = 'if (KvellAccessStore.movedOver()) return;';
+/** Runs a deploy of a folder outside the repository against a stand-in `sf` that answers a query with `answer` (its exit status is `status`), and says what else it is run with. */
+const deployOf = (dir, folder, answer, status = 0) => {
+    put(dir, 'answer.json', typeof answer === 'string' ? answer : JSON.stringify(answer));
+    put(dir, 'bin/sf', `#!/bin/sh\necho "$*" >> "${dir}/asked"\nif [ "$1" = data ]; then cat "${dir}/answer.json"; exit ${status}; fi\necho "ARGS $*"\n`);
+    chmodSync(join(dir, 'bin/sf'), 0o755);
+    rmSync(join(dir, 'asked'), { force: true });
+    const r = tool(['deploy', '--target-org', 'kvell', '--metadata-dir', join(dir, folder)], { bin: join(dir, 'bin') });
+    const asked = existsSync(join(dir, 'asked')) ? readFileSync(join(dir, 'asked'), 'utf8').trim().split('\n') : [];
+    return { ...r, queries: asked.filter((a) => a.startsWith('data query')), sent: asked.some((a) => a.startsWith('project deploy start')) };
+};
+
+test('what this repository sends asks whether the center is moved over, and an older version is told from it, a comment aside', () => {
+    assert.deepEqual(olderFiles(join(repo, 'salesforce/force-app')), []);
+    scratch((dir) => {
+        put(dir, 'new/classes/KvellAccess.cls', `public class KvellAccess { static void a() { ${ASKS} } }`);
+        put(dir, 'new/classes/Other.cls', 'public class Other {}');
+        assert.deepEqual(olderFiles(join(dir, 'new')), []);
+        put(dir, 'old/classes/KvellAccess.cls', `/* ${ASKS} */ public class KvellAccess {} // ${ASKS}`);
+        put(dir, 'old/triggers/KvellCenter.trigger', 'trigger KvellCenter on Kvell_Center__c (before insert) {}');
+        assert.deepEqual(olderFiles(join(dir, 'old')).sort(), ['KvellAccess.cls', 'KvellCenter.trigger']);
+        assert.deepEqual(olderFiles(join(dir, 'not-there')), []);
+        assert.deepEqual(olderFiles(join(dir, 'new/classes/Other.cls')), [], 'a file, as a zip is');
+    });
+});
+
+test('an older version is refused by an org whose center is moved over, before anything is sent, and goes to one that is not', () => {
+    scratch((dir) => {
+        put(dir, 'new/classes/KvellAccess.cls', `public class KvellAccess { static void a() { ${ASKS} } }`);
+        put(dir, 'old/classes/KvellAccess.cls', 'public class KvellAccess {}');
+        const count = (totalSize) => ({ status: 0, result: { totalSize, done: true, records: [] } });
+
+        const moved = deployOf(dir, 'old', count(1));
+        assert.equal(moved.status, 1);
+        assert.match(moved.stderr, /The center in kvell is moved over to People and access, and this version of Kvell doesn't know that \(KvellAccess\.cls\)\..*Nothing was sent\./);
+        assert.equal(moved.sent, false);
+        assert.deepEqual(moved.queries, ['data query --target-org kvell --query SELECT COUNT() FROM Kvell_Access__c --json'], 'asked of the org the command names');
+
+        const notMoved = deployOf(dir, 'old', count(0));
+        assert.equal(notMoved.status, 0, notMoved.stderr);
+        assert.equal(notMoved.queries.length, 2, 'the record, and the entries in case it is lost');
+        assert.equal(notMoved.sent, true);
+        const never = deployOf(dir, 'old', { status: 1, name: 'INVALID_TYPE', message: "sObject type 'Kvell_Access__c' is not supported." }, 1);
+        assert.equal(never.sent, true, 'an org that has no such object');
+
+        for (const [answer, status] of [['no answer', 1], [{ status: 1, name: 'NoOrgFound', message: 'No authorization' }, 1], [{ status: 0, result: {} }, 0]]) {
+            const unknown = deployOf(dir, 'old', answer, status);
+            assert.equal(unknown.status, 1);
+            assert.match(unknown.stderr, /couldn't be asked whether its center is moved over to People and access\. Nothing was sent\./);
+            assert.equal(unknown.sent, false);
+        }
+
+        const newer = deployOf(dir, 'new', count(1));
+        assert.equal(newer.sent, true, 'a version that knows goes to either');
+        assert.deepEqual(newer.queries, [], 'and nothing is asked for it');
+    });
 });

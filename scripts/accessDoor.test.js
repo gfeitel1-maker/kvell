@@ -487,7 +487,7 @@ describe('keeping it', () => {
         const rows = look('SELECT rowid, * FROM access');
         expect(rows).toHaveLength(2);
         expect(rows[0]).toEqual(first[0]);
-        expect(JSON.parse(look("SELECT value FROM kept WHERE key = 'state'")[0].value).access.record).toEqual([]);
+        expect(JSON.parse(look("SELECT value FROM kept WHERE key = 'state over'")[0].value).access.record).toEqual([]);
         const again = open();
         expect(again.read().state).toEqual(clone(door.state()));
         door.changeAccess({ do: 'withdraw', request: 'new-1' }, { by: 'u3' });

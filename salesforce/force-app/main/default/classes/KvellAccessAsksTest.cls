@@ -61,8 +61,7 @@ private class KvellAccessAsksTest {
     private static void moveOver() {
         meet();
         KvellTestAccess.moveOver(usual());
-        List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c];
-        update all;
+        KvellTestAccess.giveToQueue();
         KvellTestAccess.run(false);
     }
 

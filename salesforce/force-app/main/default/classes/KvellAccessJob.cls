@@ -5,8 +5,8 @@
  * Kvell refuses them ("Who still sees a department in Salesforce"); while there is no day, every hourly run does. Each piece is a
  * save of its own, so one that fails undoes no other.
  *
- * KvellAccessHourly starts it every hour, finding it by name, once someone schedules that: nothing here does. In a center not
- * moved over it ends at once.
+ * KvellAccessHourly starts it every hour, finding it by name, once the move has scheduled that (KvellMoveStep). When every share is
+ * right it says so to KvellMove, whose move is done once nothing else of it is left. In a center not moved over it ends at once.
  */
 public without sharing class KvellAccessJob implements Database.Batchable<String>, Database.Stateful, Schedulable {
     private static final String NAME = 'KvellAccessJob';
@@ -110,6 +110,7 @@ public without sharing class KvellAccessJob implements Database.Batchable<String
         Datetime sharesAt = toMatch == 0 ? begun : null;
         String seenPast = toLook == 0 ? JSON.serialize(new Map<String, Object>{ 'At' => Datetime.now(), 'Day' => day, 'People' => people, 'Most' => kept() }) : null;
         if (sharesAt != null || seenPast != null) KvellAccessStore.keepFound(sharesAt, seenPast);
+        if (sharesAt != null) KvellMove.sharesAreRight();
     }
 
     private List<Object> kept() {
