@@ -264,7 +264,7 @@ Two calls that come at the same moment can both be answered before the first is 
 Owners, boxes and people chosen stay stored as they were. Nothing reads them any more. There is no half finished move on Cloudflare.
 The mark is a digest of all that `move` was given and what it answered, but for when it was asked. The digest is waited for, so the yes checks it, and then the door works the same out again inside the switch and stops if it differs by a letter.
 The door compares everything else it keeps before and after, and takes the switch back if any of it changed. The access records are read back from SQLite inside the same save, and must be what was written. Whoever has the old permission, never signed in and was brought over is remembered with their name and email in that save too, as if they had signed in.
-The kept comparison is ids only: who was to open what, the super admins, how many entries the access record had, and the answers without `Name` and `Titles`, `Zone` only when it was used. Those two are the only answers that are typed. While the move is a draft, erasing anyone's details drops both from it in the same save, since either may hold their name, and the account runner types them again.
+The kept comparison is ids only: who was to open what, the super admins, how many entries the access record had, and the answers without `Name` and `Titles`, `Zone` only when it was used. Those two are the only answers that are typed. While the move is a draft, erasing anyone's details drops both from it in the same save, since either may hold their name, and the page tells the account runner, who types them again.
 
 ### Salesforce
 
@@ -451,7 +451,7 @@ A field that is there only on its own platform. The screen shows that part only 
 
 **`cloudflare`:**
 
-- Before: `thrownAway`, true when this move took the place of someone else's draft; and `oldSetting`, false when `KVELL_OVERSEERS` holds something that isn't an email, so nobody has the old permission.
+- Before: `thrownAway`, true when this move took the place of someone else's draft; `typedGone`, true when an erasure took out the names and titles typed here and nothing has been answered since; and `oldSetting`, false when `KVELL_OVERSEERS` holds something that isn't an email, so nobody has the old permission.
 - After: `settings`, which of `KVELL_MOVE` and `KVELL_OVERSEERS` are still there to delete.
 
 The preview answers as Cloudflare does.
@@ -602,7 +602,7 @@ What goes and what stays is as now. Three things change.
 
 In a department they open, everything is as now.
 
-**Names typed in a move not made yet.** The draft holds a center's name and titles, as typed, and a draft that ran out keeps them. So an erasure locks the move's record before anything else, and takes the names out of those two answers in its own save. The draft's number goes up, so a page open elsewhere can't send them back. During a hold it is not refused: it changes no answer about who opens what, and the switch then writes what the erasure left. If the switch has the record just then, or moved the center over while the erasure waited, it is refused: "Access is being moved just now. Please try again in a few minutes. Nothing was erased." That is Salesforce. On Cloudflare and in the preview an erasure while the move is a draft drops the typed name and titles whole, in the same save, and they are asked again.
+**Names typed in a move not made yet.** The draft holds a center's name and titles, as typed, and a draft that ran out keeps them. So an erasure locks the move's record before anything else, and takes the names out of those two answers in its own save. The draft's number goes up, so a page open elsewhere can't send them back. During a hold it is not refused: it changes no answer about who opens what, and the switch then writes what the erasure left. If the switch has the record just then, or moved the center over while the erasure waited, it is refused: "Access is being moved just now. Please try again in a few minutes. Nothing was erased." That is Salesforce. On Cloudflare and in the preview an erasure while the move is a draft drops the typed name and titles whole, in the same save. Only the name of a center with several locations is asked again, so the page is told (`typedGone`) and says so until the next answer: a title left alone goes back to the words filled in.
 
 **Titles, and names kept in the access record.** A name can be in a position's `Title` or a part's `Name`, and in the entries that copied them: `addedPosition`, `removedPart`, `moved`. In the same save, the erasure replaces the names it looks for (HIST-30) in those fields alone, with "Former teacher". It takes the access lock first, as every save that needs it does.
 This is the one time an entry is changed: a new way in to `KvellAccessStore` and `kept.ts` that can write only those two fields, and only from an erasure. Everything else in an entry is an id, a date or one of Kvell's own words.
