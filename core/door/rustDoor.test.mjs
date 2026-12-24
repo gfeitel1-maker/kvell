@@ -652,3 +652,96 @@ test('CLOUD-7 a lone half of a UTF-16 pair is stored as U+FFFD by the keeper in 
     assert.equal(mem.records.teachers.at(-1).Name, name);
     assert.equal(rust.records.teachers.at(-1).Name, 'Ana � Example');
 });
+
+// ---------- a center moved over (docs/engineering/access-door.md) ----------
+
+const accessTable = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellAccessDoorCases.json'), 'utf8'));
+const optionsOf = (base) => clone({ me: null, users: base.users, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
+/** One call of the table, as scripts/accessDoor.test.js plays it. */
+function playAccess(door, { by, do: name, with: given }) {
+    const as = { by };
+    try {
+        if (name === 'load') return clone(door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as));
+        if (name === 'whoCanOpen') return clone(door.whoCanOpen(given?.location ?? given, as));
+        if (name === 'accessPage') return clone(door.accessPage(as));
+        return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
+    } catch (e) {
+        return { throws: e.message };
+    }
+}
+
+test('the keeper in Rust, as built, answers every case of access at the door, and keeps what it says, read whole or as only what changed', () => {
+    assert.ok(accessTable.cases.length > 0);
+    for (const c of accessTable.cases) {
+        for (const whole of [false, true]) {
+            const base = accessTable.bases[c.base];
+            const door = rustDoor(clone(base.records), { wasm, whole, ...optionsOf(base) });
+            for (const call of c.earlier ?? []) playAccess(door, call);
+            const kept = () => clone({ records: door.records, history: door.history, access: door.state().access ?? null });
+            const before = kept();
+            assert.deepEqual(playAccess(door, c.call), c.answer, c.name);
+            if (c.access) assert.deepEqual(kept().access, c.access, c.name);
+            if (c.unchanged) assert.deepEqual(kept(), before, c.name);
+            assert.equal('access' in door.state(), 'access' in base.state, c.name);
+        }
+    }
+});
+
+test('a center moved over goes by the real clock in every call, and its access goes back with a call that fails, as memoryDoor\'s does', async () => {
+    let at = Date.UTC(2026, 11, 24, 4, 59, 57, 400); // just before midnight in New York, part way through a second
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return at;
+    };
+    const access = {
+        parts: [{ Id: 'c1', Under: null }],
+        users: ['u1', 'u2', 'u3'].map((Id) => ({ Id, Person: `p${Id}`, Super: Id === 'u1' })),
+        letIns: [{ Id: 'l1', User: 'u2', Part: 'c1', From: '2026-12-01', To: '2026-12-23' }, { Id: 'l2', User: 'u3', Part: 'c1', From: '2026-12-24' }],
+        zone: 'America/New_York'
+    };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple' }], teachers: [{ Id: 't1', Name: 'Ana Example', Employee_Number__c: '7' }], messages: ['m1', 'm2', 'm3'].map((Id) => ({ Id, Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' })) };
+    const options = () => ({ me: null, users: { u1: 'Dana', u2: 'Riley', u3: 'Sam' }, start: Date.UTC(2026, 11, 23, 12), clock, saved: { time: Date.UTC(2026, 11, 23, 12), n: 0, touched: [], chosen: [], removed: [], idLast: 7, access: clone(access) } });
+    const [rust, js] = [rustDoor(clone(records), { wasm, ...options() }), memoryDoor(clone(records), options())];
+    const calls = [
+        (d, by) => d.file.part('c1', 'teachers', null, { by }),
+        (d, by) => d.send(['m1'], 'Sent', { by }),
+        (d, by) => d.send(['m2'], 'Sent', { by }),
+        (d, by) => d.file.look('c1', '2026-12-01', { by }),
+        (d, by) => d.file.soFar('file:a', { by }),
+        (d, by) => d.load(null, null, 'c1', null, { by }),
+        (d) => d.changeAccess({ do: 'ask', want: 'super', user: 'u2' }, { by: 'u1' }),
+        (d) => d.accessPage({ by: 'u1' }),
+        (d, by) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'create', o: 'Kvell_Room__c', fields: { Name: 'Bees' } }] }, { by }),
+        (d, by) => d.whoCanOpen('c1', { by })
+    ];
+    const said = async (d, call, by) => {
+        try {
+            return clone((await call(d, by)) ?? null);
+        } catch (e) {
+            return { throws: e.message };
+        }
+    };
+    const answers = [];
+    for (const step of [0, 4000]) {
+        at += step;
+        for (const call of calls) {
+            for (const by of ['u2', 'u3']) {
+                answers.push(await said(js, call, by));
+                assert.deepEqual(await said(rust, call, by), answers.at(-1));
+                assert.deepEqual(clone(rust.state()), clone(js.state()), String(call));
+            }
+            at += 10; // well within a second
+        }
+    }
+    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[20].throws !== undefined, answers[21].more], [false, true, true, false]); // the let-ins change at midnight
+    const before = clone(rust.state());
+    broken = true;
+    assert.throws(() => rust.changeAccess({ do: 'addPosition', part: 'c1', title: 'Lead' }, { by: 'u1' }), /the clock stopped/);
+    broken = false;
+    assert.deepEqual(clone(rust.state()), before);
+    // Half a character, in a field's name too, is never saved.
+    for (const odd of [{ title: 'Lead \ud800' }, { title: 'Lead', '\udc00': 1 }]) {
+        for (const d of [rust, js]) assert.equal(d.changeAccess({ do: 'addPosition', part: 'c1', ...odd }, { by: 'u1' }).why, 'unreadable');
+    }
+});

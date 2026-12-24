@@ -127,9 +127,11 @@ impl<H: Host> Door<H> {
         let entries = self.history.mark(); // and the entries an erasure rewrote (HIST-27)
         let rewritten = self.rewritten.clone();
         let last = self.id_last; // the center's last ID number, put back too
+        let access = self.access.clone(); // and who has access
         let out = work(self);
         if out.is_err() {
             self.id_last = last;
+            self.access = access;
             self.kept.back(kept);
             self.history.back(entries);
             self.rewritten = rewritten;
@@ -470,6 +472,7 @@ impl<H: Host> Door<H> {
         let id = self.insert(o, list, &fields)?;
         if o == "Kvell_Center__c" {
             self.here = id.clone();
+            self.part_added(&id)?;
         }
         let r = step.get("ref");
         if r.truthy() {

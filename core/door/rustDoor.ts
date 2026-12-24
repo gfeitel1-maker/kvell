@@ -98,10 +98,10 @@ interface RecordsAnswer {
 /** One change to an ordered map (Ordered::edits in Rust): an operation 0 to 3, then what it takes. */
 type Edit = unknown[];
 
-/** `state.since`: the state whole, or each map's edits. */
+/** `state.since`: the state whole, or each map's edits; `access` whole either way, and only in a center moved over (docs/engineering/access-door.md). */
 interface StateAnswer {
     full?: DoorState;
-    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[] };
+    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[]; access?: unknown };
 }
 
 /** What a call to the place's own answers threw (`place`), or what unwound through the keeper. */
@@ -216,7 +216,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'know', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -317,7 +317,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         const got = call<StateAnswer>('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
-            const { time, n, idLast, touched, chosen, removed } = got.patch;
+            const { time, n, idLast, touched, chosen, removed, access } = got.patch;
             // Each edit is [operation, index or key, …] as Ordered::edits writes it, read here by the operation.
             const replay = (items: unknown[], edits: Edit[], keysOnly: boolean) => {
                 for (const e of edits) {
@@ -333,10 +333,10 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             replay((stateHeld as DoorState).touched, touched, false);
             replay((stateHeld as DoorState).chosen, chosen, true);
             replay((stateHeld as DoorState).removed, removed, false);
-            Object.assign(stateHeld as DoorState, { time, n, idLast });
+            Object.assign(stateHeld as DoorState, { time, n, idLast, access });
         }
-        const { time, n, touched, chosen, removed, idLast } = stateHeld as DoorState; // held, by one way or the other, just above
-        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast };
+        const { time, n, touched, chosen, removed, idLast, access } = stateHeld as DoorState; // held, by one way or the other, just above
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast, ...(access === undefined ? {} : { access }) };
     }
 
     return {
@@ -398,10 +398,13 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         form: (request) => call<{ answer: unknown; saved: boolean }>('form', { request }),
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
+        /** Who has access, and a change to it, in a center moved over (docs/engineering/access-door.md), as memoryDoor answers them. */
+        accessPage: ({ by } = {}) => call<ReturnType<Door['accessPage']>>('accessPage', { by }),
+        changeAccess: (change, { by } = {}) => call('changeAccess', { change, by }),
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
             part: async (location, list, after, { by } = {}) => call('file.part', { location, list, after, by }),
-            look: async (location, since) => call('file.look', { location, since }),
+            look: async (location, since, { by } = {}) => call('file.look', { location, since, by }),
             soFar: async (group, { by } = {}) => call('file.soFar', { group, by })
         }
     };

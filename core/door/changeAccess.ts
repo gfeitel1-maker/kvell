@@ -4,7 +4,7 @@
  * or why not. Who may do each is the access question's, asked of may() in mayAccess.ts; this says what a
  * change does. It alters nothing it is given and never throws: what it can't read is "unreadable".
  *
- * Nothing calls it yet. The records it answers with share with the ones it was given whatever didn't change.
+ * The doors call it only in a center moved over (docs/engineering/access-door.md); none is yet. The records it answers with share with the ones it was given whatever didn't change.
  * As in mayAccess.ts, ids are only ever compared, never used as an object's keys.
  */
 import { chainOf, isBlank, isDate, isId, isRecord, isSuper, may, mightBeSuper, onlyEntry, records, userWhoCounts } from './mayAccess.ts';

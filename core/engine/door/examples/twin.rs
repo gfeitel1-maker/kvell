@@ -5,7 +5,7 @@
 //!   {"kept": true}                                      -> {"records": ..., "history": ..., "state": ...}
 //!
 //! Calls: apply, load, whoCanOpen, send (its third argument "cloud" for Cloudflare's way), filePart,
-//! fileLook, fileSoFar, wait. Its host is the tests' (tests/support): no real clock, UTC and the United
+//! fileLook, fileSoFar, accessPage, changeAccess, wait. Its host is the tests' (tests/support): no real clock, UTC and the United
 //! States' zones, plain name order. The twin run moves to the WebAssembly build once that is built (C).
 
 #[path = "../tests/support/mod.rs"]
@@ -50,7 +50,9 @@ fn call(door: &mut Door<TestHost>, line: &Value) -> Result<Value, String> {
             door.send(&arg("0"), &arg("1"), by, how)
         }
         "filePart" => door.file_part(&arg("0"), &arg("1").to_text(), by),
-        "fileLook" => door.file_look(&arg("0"), &arg("1")),
+        "fileLook" => door.file_look(&arg("0"), &arg("1"), by),
+        "accessPage" => door.access_page(by),
+        "changeAccess" => door.change_access(&arg("0"), by),
         "fileSoFar" => door.file_so_far(&arg("0"), by),
         "wait" => {
             door.wait(arg("0").to_number());

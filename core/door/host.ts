@@ -13,8 +13,8 @@
  * A problem Kvell can't explain (anything thrown that isn't a refusal) is answered as Salesforce's door
  * answers one (HIST-10, D233): what didn't happen, ending with a support code ("For support: K7Q-4MX."), the
  * change taken back whole by the door (a send is not: what was sent stays sent, so its words, as Salesforce's
- * KvellApi says them for a send, are the same fixed ones); applyChange answers it as { ok: false, kind: 'problem',
- * message }, any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
+ * KvellApi says them for a send, are the same fixed ones); applyChange (and KvellPeople.change) answers it as
+ * { ok: false, kind: 'problem', message }, any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
  * this part keeps such things (one computer: its file; Cloudflare: the Worker's log), fixed words only: the
  * call, the kind of problem and where in Kvell's code. The code is said even when it couldn't be kept.
  *
@@ -76,7 +76,7 @@ export function problemDetail(error: unknown): string {
 }
 
 /** HIST-10, in Salesforce's words: what didn't happen, by the call (KvellDoor for a change, KvellApi otherwise). */
-const NOT_DONE: Record<string, string> = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
+const NOT_DONE: Record<string, string> = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellPeople.change': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
 
 /**
  * HIST-10 (D233): a problem in answering `name` (kept only as Class.method, else "unknown"), kept for support by `keep` (as `by`) and said with its code:
@@ -98,7 +98,9 @@ export function problemIn(
 
 const NO_DAY = '0000-00-00'; // a day no record is on: no real date is before 0001-01-01
 const AREAS = ['Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages'];
-const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages']);
+const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages', 'KvellPeople.change']);
+/** What the door says of who can open a location in a center moved over (docs/engineering/access-door.md), said as it is. */
+const IN_PEOPLE = "That's in People and access now.";
 
 /** Apex's AuraHandledException, as a screen receives it. */
 export function refusal(message: string): Refusal {
@@ -185,6 +187,8 @@ export function kvellHost(
      * (CLOUD-7); otherwise they are found in `door.history`.
      */
     function findHistory(query: HistoryQuery): HistoryFound {
+        // In a center moved over, someone who opens no location is given nothing, an entry with none included.
+        if (query.location === null && door.state().access !== undefined) return { entries: [], more: false, undone: [] };
         if (door.historyFind) return door.historyFind(query);
         const { location, from, to, areas, most } = query;
         const all = door.history;
@@ -249,10 +253,17 @@ export function kvellHost(
         'KvellAccess.whoCanOpen': ({ locationId }) => {
             try {
                 return door.whoCanOpen(locationId, as);
-            } catch {
-                throw GONE();
+            } catch (e) {
+                throw (e as Thrown)?.message === IN_PEOPLE ? refusal(IN_PEOPLE) : GONE();
             }
         },
+        // Who has access, and a change to it (docs/engineering/access-door.md).
+        'KvellPeople.page': () => {
+            const page = door.accessPage(as);
+            if (!page.ok) throw refusal(page.message as string); // a refusal always has its words
+            return page;
+        },
+        'KvellPeople.change': ({ change }) => door.changeAccess(change, as),
         // FORM-26, FORM-27 (D269): where Kvell keeps the location's key, its link, read or made new, only for
         // a location this admin can open. FORM-28: where there is no form, said so, never pretended.
         'KvellFormLink.readLink': ({ locationId }) => {
@@ -291,7 +302,7 @@ export function kvellHost(
     };
 
     return {
-        names: Object.keys(methods),
+        names: Object.keys(methods).filter((name) => !name.startsWith('KvellPeople.')), // what the screens call: none calls those yet (DESK-6)
         changes: (name) => CHANGING.has(name),
         async call(name: string, params: unknown = {}) {
             const method = methods[name];
@@ -302,7 +313,7 @@ export function kvellHost(
                 if ((e as Refusal | undefined)?.body) throw e; // a refusal, said as it is
                 // HIST-10 (D233): a problem Kvell can't explain; the door has taken the change back whole.
                 const { message } = problemIn(name, e, { keep, by: me });
-                if (name === 'KvellController.applyChange') return { ok: false, kind: 'problem', message };
+                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'problem', message };
                 throw refusal(message);
             }
         }

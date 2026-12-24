@@ -103,6 +103,9 @@ impl<H: Host> Door<H> {
             .iter()
             .find(|c| c.get("Id").same(&other.get("Center__c")));
         let who = match center {
+            _ if self.access.is_some() && !self.opens_record("teachers", &other) => {
+                "Another teacher".to_string()
+            }
             Some(c) if !self.opens(&self.actor, c) => "Another teacher".to_string(),
             _ => self.name_of("teachers", &other.get("Id")),
         };

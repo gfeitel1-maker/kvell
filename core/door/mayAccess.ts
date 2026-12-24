@@ -4,7 +4,7 @@
  * as "one super admin"). It never throws: anything it can't read is a no. Rust (core/engine/access) and Apex
  * (KvellMay) answer it too, all three held to core/door/cases/staticresources/KvellAccessCases.json.
  *
- * Nothing asks it yet: who opens a location is still decided as memoryDoor.js does (ACCESS-42 to ACCESS-47).
+ * The doors ask it only in a center moved over (docs/engineering/access-door.md). None is yet; any other goes by ACCESS-42 to ACCESS-47.
  * Ids are only ever looked up by comparing them, never as an object's keys, so one such as "constructor"
  * is an id like any other.
  */

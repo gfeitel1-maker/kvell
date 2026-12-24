@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Private</cacheControl>
+    <contentType>application/json</contentType>
+    <description>Kvell's access door cases: one table of what a door answers and keeps around access, in a center moved over and one not (docs/engineering/access-door.md), that every door must answer alike.</description>
+</StaticResource>

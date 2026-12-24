@@ -70,6 +70,8 @@ export interface DoorState {
     chosen: unknown[];
     removed: unknown[];
     idLast: number;
+    /** The access records, only in a center moved over (docs/engineering/access-door.md), where whatever it is counts. */
+    access?: unknown;
 }
 
 /** What a part saved of a door, to open it again: its state, with its history. */
@@ -120,8 +122,11 @@ export interface Door {
     apply(change: unknown, as?: As): unknown;
     send(ids: string[], label: unknown, options?: As & { deliver?: Deliver }): { ok: boolean; message?: string; [field: string]: unknown };
     whoCanOpen(location: unknown, as?: As): unknown;
+    /** Who has access, and a change to it (docs/engineering/access-door.md). */
+    accessPage(as?: As): { ok: boolean; message?: string; [field: string]: unknown };
+    changeAccess(change: unknown, as?: As): unknown;
     file: {
-        look(location: string | null, since: string | null): Promise<{ now: string; [field: string]: unknown }>;
+        look(location: string | null, since: string | null, as?: As): Promise<{ now: string; [field: string]: unknown }>;
         part(location: unknown, list: unknown, after: unknown, as?: As): Promise<unknown>;
         soFar(group: unknown, as?: As): Promise<unknown>;
     };

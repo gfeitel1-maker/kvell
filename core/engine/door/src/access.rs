@@ -6,6 +6,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, record, text};
 
 use crate::change::{NOTHING, entry, obj, or};
+use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::{Door, Host, Step, refused};
 
 impl<H: Host> Door<H> {
@@ -17,12 +18,15 @@ impl<H: Host> Door<H> {
         self.overseers.iter().any(|o| o.same_zero(person))
     }
 
-    fn has_left(&self, person: &Value) -> bool {
+    pub(crate) fn has_left(&self, person: &Value) -> bool {
         self.left.iter().any(|o| o.same_zero(person))
     }
 
     /// ACCESS-43: a step changing who may open the location the change is at.
     pub(crate) fn who_opens(&mut self, step: &Value, seen: f64) -> Step<Object> {
+        if self.access.is_some() {
+            return refused(format!("{IN_PEOPLE_AND_ACCESS} {NOTHING}"));
+        }
         let id = step.get("id");
         if !id.same(&self.here) {
             return refused(format!(
@@ -117,6 +121,7 @@ impl<H: Host> Door<H> {
                 "This location still has teachers, rooms or time-off requests, so it can't be removed.",
             );
         }
+        self.part_removed(&id, current.get("Name"))?;
         let names: Vec<String> = self
             .kept
             .records
@@ -158,6 +163,10 @@ impl<H: Host> Door<H> {
     /// it; an overseer also sees who could be chosen. Err (thrown) when the location isn't one they open.
     pub fn who_can_open(&mut self, location: &Value, by: Option<&Value>) -> Result<Value, String> {
         let by = self.asking(by)?;
+        if self.access.is_some() {
+            self.tick(0.0);
+            return Err(IN_PEOPLE_AND_ACCESS.into());
+        }
         self.as_by(by.clone(), |door| {
             let Some(c) = door.open().into_iter().find(|x| x.get("Id").same(location)) else {
                 return Err(door.gone());

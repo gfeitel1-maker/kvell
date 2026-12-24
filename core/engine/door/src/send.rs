@@ -13,6 +13,9 @@ use crate::{Door, Host};
 /// history entry, as memoryDoor leaves them.
 pub type Deliver<'a> = &'a mut dyn FnMut(&Value, &Value) -> Result<Value, String>;
 
+const NOT_AVAILABLE: &str =
+    "Nothing was sent: some of those messages are no longer available. Please reload the page.";
+
 impl<H: Host> Door<H> {
     /// Sends the messages `ids`, from `by`. Err (thrown) when `ids` isn't a list.
     pub fn send(
@@ -30,6 +33,16 @@ impl<H: Host> Door<H> {
         let mut deliver = deliver;
         self.as_by(by.clone(), |door| {
             door.tick(1000.0);
+            // In a center moved over, each is a message at a location they open.
+            if door.access.is_some()
+                && (ids.is_empty()
+                    || !ids.iter().all(|id| {
+                        door.find("messages", id)
+                            .is_some_and(|m| door.opens_record("messages", &m))
+                    }))
+            {
+                return Ok(answer_no("refused", NOT_AVAILABLE));
+            }
             let mut from: Vec<Value> = Vec::new();
             for id in &ids {
                 if let Some(m) = door.find("messages", id) {

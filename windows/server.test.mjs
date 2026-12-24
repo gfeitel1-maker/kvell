@@ -8,6 +8,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { startKvell, dataFolder, asset } from './server.ts';
 import { openStore } from './store.ts';
+import { memoryDoor } from '../core/door/memoryDoor.js';
 
 const ME = { id: 'here-dana', name: 'Dana' };
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-test-'));
@@ -111,6 +112,35 @@ test('DESK-2 a change is in the file before Kvell says it is saved; one not writ
         assert.equal((await addTeacher(again, again.door().now(), 'Frankie Hazelwick')).body.value.ok, true);
     } finally {
         await again.stop();
+    }
+});
+
+test('DESK-2 in a center moved over, a change to access that could not be written is answered as any change is', async () => {
+    const where = folder();
+    const first = await start(where);
+    await addCenter(first);
+    const { records, history } = first.door();
+    // Moved over by hand, as no call can.
+    const access = { parts: [{ Id: records.centers[0].Id, Under: null }], users: [{ Id: ME.id, Person: 'p1', Super: true, Removed: false }], positions: [], letIns: [], requests: [], record: [], zone: 'America/New_York' };
+    const moved = memoryDoor(records, { me: ME.id, users: { [ME.id]: ME.name }, saved: { ...first.door().state(), history, access } });
+    await first.stop();
+    const store = openStore(path.join(where, 'kvell.db'));
+    store.read();
+    store.write(moved);
+    store.close();
+    let failing = true;
+    const kvell = await startKvell({ folder: where, port: 0, me: ME, open: (file) => {
+        const whole = openStore(file);
+        return { ...whole, write: (door) => (failing ? (() => { throw new Error('disk full'); })() : whole.write(door)) };
+    } });
+    try {
+        const add = () => call(kvell, 'KvellPeople.change', { change: { do: 'addPosition', part: access.parts[0].Id, title: 'Director' } });
+        assert.deepEqual((await add()).body.value, { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
+        assert.deepEqual(kvell.door().state().access, access);
+        failing = false;
+        assert.equal((await add()).body.value.ok, true);
+    } finally {
+        await kvell.stop();
     }
 });
 

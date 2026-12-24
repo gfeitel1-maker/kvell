@@ -1,0 +1,419 @@
+/**
+ * The in-memory door in a center moved over (docs/engineering/access-door.md): the shared table both doors
+ * answer (core/door/cases/staticresources/KvellAccessDoorCases.json), then what the table doesn't show: the
+ * clock, every call that opens a location, the host's words, and how the access record is kept. Every name
+ * is invented.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { memoryDoor } = require('../core/door/memoryDoor');
+const { kvellHost } = require('../core/door/host.ts');
+const { keptIn, PIECE } = require('../core/door/kept.ts');
+const { openStore } = require('../windows/store.ts');
+const table = require('../core/door/cases/staticresources/KvellAccessDoorCases.json');
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const NO_ACCESS = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+const IN_PEOPLE = "That's in People and access now.";
+
+// ---------- the shared table ----------
+
+const openOf = (base) => memoryDoor(clone(base.records), { me: null, users: clone(base.users), overseers: clone(base.overseers ?? []), left: clone(base.left ?? []), saved: clone(base.state) });
+function play(door, { by, do: name, with: given }) {
+    const as = { by };
+    if (name === 'load') return door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as);
+    if (name === 'whoCanOpen') {
+        try {
+            return door.whoCanOpen(given?.location ?? given, as);
+        } catch (e) {
+            return { throws: e.message };
+        }
+    }
+    if (name === 'accessPage') return door.accessPage(as);
+    if (name === 'changeAccess') return door.changeAccess(given, as);
+    return door.apply(given, as); // a change, an undo or an erasure
+}
+
+test('the table names every case once, about a base it holds', () => {
+    expect(table.cases.length).toBeGreaterThan(0);
+    expect(new Set(table.cases.map((c) => c.name)).size).toBe(table.cases.length);
+    expect(table.cases.filter((c) => !Object.hasOwn(table.bases, c.base)).map((c) => c.name)).toEqual([]);
+});
+
+test.each(table.cases)('$name', (c) => {
+    const door = openOf(table.bases[c.base]);
+    for (const call of c.earlier ?? []) play(door, call);
+    const before = clone({ records: door.records, history: door.history, access: door.state().access ?? null });
+    expect(clone(play(door, c.call))).toEqual(c.answer);
+    if (c.access) expect(clone(door.state().access)).toEqual(c.access);
+    if (c.unchanged) expect(clone({ records: door.records, history: door.history, access: door.state().access ?? null })).toEqual(before);
+});
+
+// ---------- by hand ----------
+
+const AT = Date.UTC(2026, 11, 23, 19);
+const USERS = { u1: 'Dana Example', u2: 'Jordan Example', u3: 'Sam Example', u4: 'Riley Example', u5: 'Robin Example' };
+/** Dana and Jordan are super admins, Sam is in charge of Maple, Riley is let in to Oak until today, Robin opens nothing. */
+const ACCESS = {
+    parts: [{ Id: 'c1', Under: null }, { Id: 'c2', Under: null }],
+    users: ['u1', 'u2', 'u3', 'u4', 'u5'].map((Id, i) => ({ Id, Person: `p${i + 1}`, Super: i < 2, Removed: false })),
+    positions: [{ Id: 'h1', Part: 'c1', Title: 'Director', Holders: [{ User: 'u3', From: '2026-12-01', To: null }] }],
+    letIns: [{ Id: 'l1', User: 'u4', Part: 'c2', From: '2026-12-01', To: '2026-12-23' }],
+    requests: [],
+    record: [],
+    zone: 'America/New_York'
+};
+const RECORDS = {
+    centers: [{ Id: 'c1', Name: 'Maple' }, { Id: 'c2', Name: 'Oak' }],
+    teachers: [{ Id: 't1', Name: 'Ana Example', Center__c: 'c1', Active__c: true, Employee_Number__c: '7', Email__c: 'ana@example.com' }, { Id: 't2', Name: 'Ben Example', Center__c: 'c2', Active__c: true, Employee_Number__c: '8' }, { Id: 't3', Name: 'Lost Example', Active__c: true, Employee_Number__c: '9' }],
+    messages: [{ Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' }, { Id: 'm3', Teacher__c: 't3', Status__c: 'Draft', Channel__c: 'Copy' }]
+};
+function moved(access = ACCESS, { records = RECORDS, ...options } = {}) {
+    return memoryDoor(clone(records), { me: null, users: USERS, overseers: ['u5'], start: AT, saved: { time: AT, n: 0, access: clone(access) }, ...options });
+}
+const notMoved = () => moved(null, { saved: { time: AT, n: 0 } });
+const oneLocation = { centers: [RECORDS.centers[0]], teachers: [RECORDS.teachers[0]], messages: [RECORDS.messages[0]] };
+const change = (door, more) => ({ seen: door.now(), label: 'A change', ...more });
+const addLocation = (door, more = {}) => change(door, { steps: [{ op: 'create', o: 'Kvell_Center__c', ref: 'c', fields: { Name: 'Birch' } }], ...more });
+const letIn = (user, more = {}) => ({ do: 'ask', want: 'letIn', part: 'c1', user, from: '2026-12-23', ...more });
+
+describe('a center not moved over', () => {
+    test('keeps and answers no more than it did, and refuses the two calls without moving', () => {
+        const door = memoryDoor(clone(RECORDS), { me: 'u1', users: USERS, start: AT });
+        const before = JSON.stringify(door.state());
+        const no = { ok: false, kind: 'refused', message: "People and access isn't set up here." };
+        expect(door.accessPage()).toEqual(no);
+        expect(door.changeAccess(letIn('u4'))).toEqual(no);
+        expect(JSON.stringify(door.state())).toBe(before);
+        expect(Object.keys(door.state())).toEqual(['time', 'n', 'touched', 'chosen', 'removed', 'idLast']);
+        expect(door.apply(addLocation(door, { location: 'c1' })).ok).toBe(true);
+        expect('access' in door.state()).toBe(false);
+    });
+});
+
+describe('who opens a location, in a center moved over', () => {
+    const locations = (door, by) => door.load(null, null, null, null, { by }).locations.map((l) => l.id);
+
+    test('is the access question\'s to say, not an all-locations admin\'s, an owner\'s or the people chosen', () => {
+        const door = moved();
+        expect(['u1', 'u3', 'u4', 'u5'].map((by) => locations(door, by))).toEqual([[], ['c1'], ['c2'], []]);
+    });
+
+    test('someone who opens none is given no record, with one location or several, nor any by a record with no location', () => {
+        for (const records of [RECORDS, oneLocation]) {
+            const got = moved(ACCESS, { records }).load(null, null, null, null, { by: 'u5' });
+            expect(got).toMatchObject({ location: null, locations: [], noneToOpen: true, canErase: false });
+            expect(Object.values(got.records).flat()).toEqual([]);
+        }
+        expect(moved(ACCESS, { records: {} }).load(null, null, null, null, { by: 'nobody' }).noneToOpen).toBe(true);
+        expect(moved(ACCESS, { records: {} }).load(null, null, null, null, { by: 'u5' }).noneToOpen).toBe(false);
+    });
+
+    test('whatever `access` holds, null too, the center is moved over, and one that can\'t be read opens nothing', () => {
+        for (const access of [null, 'x', 7, [], {}, { ...ACCESS, zone: undefined }, { ...ACCESS, zone: '' }, { ...ACCESS, zone: 5 }, { ...ACCESS, zone: 'Nowhere/Here' }]) {
+            const door = moved(access);
+            expect(['u1', 'u3', 'u4', 'u5'].map((by) => locations(door, by))).toEqual([[], [], [], []]);
+            expect('access' in door.state()).toBe(true);
+            expect(door.accessPage({ by: 'u1' }).ok).toBe(false);
+            expect(door.changeAccess(letIn('u5'), { by: 'u1' })).toMatchObject({ ok: false, why: 'unreadable' });
+            expect(door.apply(addLocation(door), { by: 'u1' }).message).toBe(`${NO_ACCESS} Nothing was saved.`);
+        }
+    });
+
+    test('a let-in that ends today is over tomorrow, by every call, by the center\'s own clock', async () => {
+        const calls = [
+            async (door) => door.load(null, null, 'c2', null, { by: 'u4' }).locations.length > 0,
+            async (door) => door.file.part('c2', 'teachers', null, { by: 'u4' }).then(() => true, () => false),
+            async (door) => (await door.file.look('c2', '2026-12-01', { by: 'u4' })).entries.length > 0,
+            async (door) => (await door.file.soFar('file:a', { by: 'u4' })) !== null,
+            async (door) => door.apply(change(door, { location: 'c2', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't2', fields: { Role__c: 'Lead' } }] }), { by: 'u4' }).ok
+        ];
+        const history = [{ id: 'e1', location: 'c2', group: 'file:a', byId: 'u4', at: '2026-12-20T00:00:00.000Z', records: [{ o: 'Kvell_Teacher__c', id: 't2', from: 'x' }] }];
+        for (const call of calls) {
+            // Five to midnight, then midnight, in New York.
+            const opens = [];
+            for (const real of [Date.UTC(2026, 11, 24, 4, 55), Date.UTC(2026, 11, 24, 5)]) {
+                opens.push(await call(moved(ACCESS, { clock: () => real, saved: { time: AT, access: clone(ACCESS), history: clone(history) } })));
+            }
+            expect(opens).toEqual([true, false]);
+        }
+    });
+
+    test('someone turned off is nobody who counts, by any call', () => {
+        const door = moved(ACCESS, { left: ['u1', 'u3'] });
+        expect(locations(door, 'u3')).toEqual([]);
+        expect(door.accessPage({ by: 'u1' })).toEqual({ ok: false, kind: 'refused', message: NO_ACCESS });
+        expect(door.changeAccess('odd \ud800', { by: 'u1' })).toEqual({ ok: false, kind: 'refused', why: 'notAUser', message: `${NO_ACCESS} Nothing was saved.` });
+        expect(door.accessPage({ by: 'u2' }).people.map((p) => p.standing)).toEqual(['off', 'user', 'off', 'user', 'user']);
+    });
+});
+
+describe('calls that asked nobody, in a center moved over', () => {
+    const NOT_SENT = { ok: false, kind: 'refused', message: 'Nothing was sent: some of those messages are no longer available. Please reload the page.' };
+
+    test('messages are sent only when every one is at a location they open, and none is refused too', () => {
+        const door = moved();
+        for (const [ids, by] of [[[], 'u3'], [['m1'], 'u5'], [['m1'], 'u4'], [['m1', 'nowhere'], 'u3'], [['m1', 'm3'], 'u3']]) expect(door.send(ids, 'Sent', { by })).toEqual(NOT_SENT);
+        expect(door.history).toEqual([]);
+        expect(door.send(['m1'], 'Sent', { by: 'u3' }).ok).toBe(true);
+    });
+
+    test('changes at a location and an opened file so far are only for someone who opens it', async () => {
+        const door = moved();
+        door.apply(change(door, { location: 'c1', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't1', fields: { Role__c: 'Lead' } }] }), { by: 'u3' });
+        expect((await door.file.look('c1', '2026-12-01', { by: 'u3' })).entries).toHaveLength(1);
+        expect((await door.file.look('c1', '2026-12-01', { by: 'u4' })).entries).toEqual([]);
+        expect((await door.file.look(null, null)).now).toBe(door.now());
+        await expect(door.file.look('c1', '2026-12-01')).rejects.toThrow('which admin');
+    });
+
+    test('a held ID number names its teacher only to someone who opens their location', () => {
+        const door = moved();
+        const add = (number) => door.apply(change(door, { location: 'c1', steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Kai Example', Employee_Number__c: number } }] }), { by: 'u3' }).message;
+        expect(['7', '8'].map(add)).toEqual(['Ana Example already has ID number 7.', 'Another teacher already has ID number 8.']);
+    });
+});
+
+describe('a location added or removed, in a center moved over', () => {
+    test('one added opens to whoever added it; one removed takes its part; a refusal puts all of it back', () => {
+        const door = moved();
+        const refusedLater = addLocation(door, { location: 'c1' });
+        refusedLater.steps.push({ op: 'odd' });
+        const before = clone(door.state().access);
+        expect(door.apply(refusedLater, { by: 'u3' }).ok).toBe(false);
+        expect(door.state().access).toEqual(before);
+        const { c } = door.apply(addLocation(door, { location: 'c1' }), { by: 'u3' }).ids;
+        const { parts, letIns, record } = door.state().access;
+        expect(parts.at(-1)).toEqual({ Id: c, Under: null });
+        expect(letIns.at(-1)).toEqual({ Id: expect.stringMatching(/^new-\d+$/), User: 'u3', Part: c, From: '2026-12-23', To: null });
+        expect(record).toEqual([{ At: door.now(), By: 'u3', What: 'addedPart', Part: c, LetIn: letIns.at(-1).Id }]);
+        const gone = door.apply(change(door, { location: c, steps: [{ op: 'removeLocation', o: 'Kvell_Center__c', id: c }] }), { by: 'u3' });
+        expect(gone).toEqual({ ok: true, ids: {}, more: false });
+        expect(door.state().access).toEqual({ ...before, record: [record[0], { At: door.now(), By: 'u3', What: 'removedPart', Part: c, Name: 'Birch', LetIns: [{ LetIn: letIns.at(-1).Id, User: 'u3', Part: c, From: '2026-12-23', To: null }] }] });
+    });
+
+    test('a new id passes over any the access records hold, as an Id or a Person', () => {
+        const door = moved({ ...ACCESS, parts: [...ACCESS.parts, { Id: 'new-3' }], users: [...ACCESS.users, { Id: 'u9', Person: 'new-2' }] });
+        door.apply(addLocation(door, { location: 'c1' }), { by: 'u3' });
+        expect(door.state().access.letIns.at(-1).Id).toBe('new-4');
+    });
+
+    test('a list that isn\'t one, a part already there, and a part under it are refused', () => {
+        const words = (access) => {
+            const door = moved(access);
+            const said = door.apply(addLocation(door, { location: 'c1' }), { by: 'u3' }).message;
+            expect(door.state().access).toEqual(clone(access));
+            return said;
+        };
+        const unreadable = "That didn't go through. Please reload the page and try again. Nothing was saved.";
+        expect(words({ ...ACCESS, requests: 'odd' })).toBe(unreadable);
+        expect(words({ ...ACCESS, parts: [...ACCESS.parts, { Id: 'new-1' }] })).toBe(unreadable);
+        const door = moved({ ...ACCESS, parts: [...ACCESS.parts, { Id: 'x', Under: 'c2' }], letIns: [...ACCESS.letIns, { Id: 'l2', User: 'u4', Part: 'c1', From: '2026-12-01', To: null }] }, { records: { centers: RECORDS.centers } });
+        expect(door.apply(change(door, { location: 'c2', steps: [{ op: 'removeLocation', o: 'Kvell_Center__c', id: 'c2' }] }), { by: 'u4' }).message).toBe('Another department is under this one. Move it first. Nothing was saved.');
+        expect(door.records.centers).toHaveLength(2);
+    });
+});
+
+describe('changes to access at the door', () => {
+    const page = (door, by = 'u1') => clone(door.accessPage({ by }));
+
+    test('a yes is saved only with what the request shows now, and gives what was asked', () => {
+        const door = moved();
+        const asked = door.changeAccess(letIn('u5'), { by: 'u3' });
+        expect(asked).toEqual({ ok: true, alone: false, id: 'new-1' });
+        const [request] = page(door).requests;
+        expect(request).toMatchObject({ may: 'yes', shows: { opens: ['c1'], to: ['u5'], who: 'user', person: null, removedAt: null, users: null } });
+        const yes = { do: 'decide', request: 'new-1', yes: true };
+        for (const shows of [undefined, null, {}, { ...request.shows, opens: [] }, { ...request.shows, more: 1 }]) {
+            expect(door.changeAccess({ ...yes, shows }, { by: 'u1' })).toEqual({ ok: false, kind: 'changed', why: 'shown', message: 'Something changed since you opened this. Please look at it again. Nothing was saved.' });
+        }
+        expect(page(door).requests).toHaveLength(1);
+        const turned = Object.fromEntries(Object.entries(request.shows).reverse());
+        const { id, ...saved } = door.changeAccess({ ...yes, shows: turned }, { by: 'u1' });
+        expect(saved).toEqual({ ok: true, alone: false });
+        expect(door.state().access.letIns.at(-1)).toEqual({ Id: id, User: 'u5', Part: 'c1', From: '2026-12-23', To: null });
+    });
+
+    test('a change that leaves one super admin waits for a yes to that', () => {
+        const door = moved();
+        expect(door.changeAccess({ do: 'remove', user: 'u2', sure: 'yes' }, { by: 'u1' })).toEqual({ ok: false, kind: 'warn', why: 'oneSuperAdmin', message: 'This leaves one super admin, who will decide alone. Nothing was saved.' });
+        expect(door.state().access.record).toEqual([]);
+        expect(door.changeAccess({ do: 'remove', user: 'u2', sure: true }, { by: 'u1' })).toEqual({ ok: true, alone: false, id: null });
+    });
+
+    test('someone turned off can be removed, and nobody else turned off is saved as removed', () => {
+        const access = clone(ACCESS);
+        delete access.users[3].Removed;
+        const door = moved(access, { left: ['u3', 'u4'] });
+        expect(door.changeAccess({ do: 'remove', user: 'u3' }, { by: 'u1' }).ok).toBe(true);
+        const { users, positions } = door.state().access;
+        expect(users[2]).toEqual({ ...ACCESS.users[2], Removed: true });
+        expect(users[3]).toStrictEqual(access.users[3]);
+        expect(positions[0].Holders).toEqual([]);
+    });
+
+    test('half a character anywhere in a change is refused, and a whole one isn\'t', () => {
+        const add = (title) => ({ do: 'addPosition', part: 'c1', title });
+        const door = moved();
+        for (const odd of [add('Lead \ud800'), add('Lead \ufffd'), { ...add('Lead'), shows: [{ '\udc00': 1 }] }]) expect(door.changeAccess(odd, { by: 'u1' })).toMatchObject({ ok: false, why: 'unreadable' });
+        expect(door.changeAccess(add('Lead \u{1f33b}'), { by: 'u1' })).toEqual({ ok: true, alone: false, id: 'new-4' });
+    });
+
+    test('someone in charge sees only what they may ask for, never the part above it', () => {
+        const under = clone(ACCESS);
+        under.parts = [{ Id: 'top', Name: 'Whole center', Under: null }, { Id: 'c1', Under: 'top' }, { Id: 'kids', Name: 'Kids', Under: 'c1' }, { Id: 'c2', Under: 'top' }];
+        const door = moved(under);
+        door.changeAccess(letIn('u5'), { by: 'u3' });
+        const seen = page(door, 'u3');
+        expect(Object.keys(seen).sort()).toEqual(['day', 'me', 'ok', 'parts', 'people', 'positions', 'requests']);
+        expect(seen.parts).toEqual([{ Id: 'c1', Name: 'Maple' }, { Id: 'kids', Name: 'Kids', Under: 'c1' }]);
+        expect(seen.requests).toEqual(door.state().access.requests);
+        expect(door.accessPage({ by: 'u5' })).toEqual({ ok: false, kind: 'refused', message: "You can't change who has access. Please ask whoever is in charge." });
+    });
+
+    test('what is answered is a copy: altering it alters nothing kept', () => {
+        const door = moved();
+        const before = JSON.stringify(door.state().access);
+        const got = door.accessPage({ by: 'u1' });
+        got.users[0].Super = false;
+        got.positions[0].Holders.length = 0;
+        expect(JSON.stringify(door.state().access)).toBe(before);
+    });
+});
+
+describe('the host, over a center moved over', () => {
+    const call = (door, me, name, params) => kvellHost(door, { me }).call(name, params);
+
+    test('the page throws a refusal, a change answers one, and only the change is written after', async () => {
+        const door = moved();
+        expect(await call(door, 'u1', 'KvellPeople.page')).toMatchObject({ ok: true, me: 'u1' });
+        await expect(call(door, 'u5', 'KvellPeople.page')).rejects.toMatchObject({ body: { message: expect.stringContaining("can't change who has access") } });
+        expect(await call(door, 'u5', 'KvellPeople.change', { change: letIn('u4') })).toMatchObject({ ok: false, kind: 'refused', why: 'notAllowed' });
+        const host = kvellHost(door, { me: 'u1' });
+        expect(['KvellPeople.page', 'KvellPeople.change'].map(host.changes)).toEqual([false, true]);
+        door.changeAccess = () => { throw new Error('odd'); };
+        expect(await call(door, 'u1', 'KvellPeople.change', {})).toMatchObject({ ok: false, kind: 'problem', message: expect.stringMatching(/^Something went wrong, and nothing was saved\. .*For support: /) });
+    });
+
+    test('who can open a location is said to be elsewhere, whichever is asked for, and the history gives nothing to someone who opens none', async () => {
+        const history = [{ id: 'e1', label: 'Old', area: 'Setup', at: '2026-12-23T15:00:00.000Z', location: null, records: [] }];
+        const door = moved(ACCESS, { saved: { time: AT, access: clone(ACCESS), history } });
+        for (const locationId of ['c1', 'nowhere']) await expect(call(door, 'u1', 'KvellAccess.whoCanOpen', { locationId })).rejects.toMatchObject({ body: { message: IN_PEOPLE } });
+        expect((await call(door, 'u5', 'KvellController.loadHistory', { day: '2026-12-23' })).entries).toEqual([]);
+        expect((await call(door, 'u5', 'KvellController.changesSince', { since: '2026-12-01T00:00:00Z' })).entries).toEqual([]);
+        await expect(call(door, 'u5', 'KvellController.sendMessages', { messageIds: ['m1'] })).rejects.toMatchObject({ body: { message: expect.stringMatching(/^Nothing was sent/) } });
+    });
+});
+
+describe('keeping it', () => {
+    let folder;
+    const stores = [];
+    const open = () => {
+        const store = openStore(path.join(folder, 'kvell.db'));
+        stores.push(store);
+        return store;
+    };
+    const { DatabaseSync } = require('node:sqlite');
+    const look = (query) => {
+        const db = new DatabaseSync(path.join(folder, 'kvell.db'));
+        const rows = db.prepare(query).all();
+        db.close();
+        return rows;
+    };
+    const tables = () => look("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name);
+    beforeEach(() => (folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-access-'))));
+    afterEach(() => {
+        stores.splice(0).forEach((s) => s.close());
+        fs.rmSync(folder, { recursive: true, force: true });
+    });
+
+    test('the access record is a row an entry, never written over, and comes back whole', () => {
+        const long = { At: 'x', What: 'asked', Note: 'n'.repeat(PIECE + 5) };
+        const door = moved({ ...ACCESS, record: [long] });
+        const store = open();
+        store.read();
+        store.write(door);
+        const first = look('SELECT rowid, * FROM access');
+        door.changeAccess(letIn('u5'), { by: 'u3' });
+        store.write(door);
+        const rows = look('SELECT rowid, * FROM access');
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toEqual(first[0]);
+        expect(JSON.parse(look("SELECT value FROM kept WHERE key = 'state'")[0].value).access.record).toEqual([]);
+        const again = open();
+        expect(again.read().state).toEqual(clone(door.state()));
+        door.changeAccess({ do: 'withdraw', request: 'new-1' }, { by: 'u3' });
+        again.write(door);
+        expect(open().read().state.access.record).toEqual(clone(door.state().access.record));
+    });
+
+    test('a record that isn\'t a list, and access that isn\'t a record, are kept as they are', () => {
+        for (const access of [null, 'odd', { ...ACCESS, record: 'odd' }, { zone: 'UTC' }]) {
+            const store = open();
+            store.read();
+            store.write(moved(access));
+            expect(open().read().state.access).toEqual(access);
+        }
+    });
+
+    test('a state that holds its whole access record is read, and kept a row an entry from then on', () => {
+        const record = [{ At: 'x', What: 'asked' }];
+        const kept = new Map([['state', JSON.stringify({ time: AT, n: 0, access: { ...ACCESS, record } })]]);
+        const rows = [];
+        const sql = {
+            all: (query, key) => (query.includes('FROM kept') ? (kept.has(key) ? [{ value: kept.get(key) }] : []) : query.includes('FROM access') ? rows : []),
+            run: (query, ...values) => {
+                if (query.startsWith('INSERT INTO kept')) kept.set(values[0], values[1]);
+                if (query.startsWith('INSERT INTO access')) rows.push({ seq: values[0], data: values[1] });
+            },
+            transaction: (fn) => fn()
+        };
+        const keeper = keptIn(sql);
+        const { state } = keeper.read();
+        expect(state.access.record).toEqual(record);
+        keeper.write(moved(ACCESS, { saved: state }));
+        expect(rows.map((r) => JSON.parse(r.data))).toEqual(record);
+        expect(keptIn(sql).read().state.access.record).toEqual(record);
+    });
+
+    test('a center not moved over keeps what it did, with no table for access', () => {
+        const store = open();
+        store.read();
+        const door = notMoved();
+        store.write(door);
+        expect(tables().sort()).toEqual(['changes', 'kept', 'pieces', 'records']);
+        expect(look("SELECT value FROM kept WHERE key = 'state'")[0].value).toBe(JSON.stringify(door.state()));
+    });
+
+    test('a state that lost who has access is never written over one that has it', () => {
+        for (const read of [true, false]) {
+            const store = open();
+            store.read();
+            store.write(moved(null));
+            const later = open();
+            if (read) later.read();
+            const lost = notMoved();
+            lost.records.centers[0].Name = 'Renamed';
+            expect(() => later.write(lost)).toThrow('lost who has access');
+            const kept = open().read();
+            expect(kept.state.access).toBe(null);
+            expect(kept.records.centers[0].Name).toBe('Maple');
+        }
+    });
+
+    test('a change that could not be kept is kept whole by the next save', () => {
+        const store = open();
+        store.read();
+        const door = moved();
+        store.write(door);
+        door.changeAccess(letIn('u5'), { by: 'u3' });
+        const { state } = door;
+        door.state = () => ({ ...state(), odd: 1n }); // can't be written, after the entry's row was
+        expect(() => store.write(door)).toThrow();
+        expect(look('SELECT * FROM access')).toEqual([]);
+        door.state = state;
+        store.write(door);
+        expect(open().read().state.access).toEqual(clone(door.state().access));
+    });
+});

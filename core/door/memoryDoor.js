@@ -27,6 +27,8 @@
  * - a location kept to the people chosen (Only_People_Chosen__c) is open to its owner, to overseers and
  *   to those; nobody else is answered anything of it, and only an overseer changes who (ACCESS-42 to
  *   ACCESS-47); only an empty location is removed (ACCESS-48), and its history goes with it;
+ * - in a center moved over (its saved state holds `access`), who may do what is the access question's instead
+ *   (mayAccess.ts), and accessPage and changeAccess show and change it (docs/engineering/access-door.md);
  * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
  *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
  *   docs/engineering/door-contract.md);
@@ -37,10 +39,12 @@
  * changes in range. Support codes are the host's (core/door/host.ts, HIST-10).
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
- * save made earlier. Every name in any example is invented. Plain JavaScript with no import: whether a
- * usual block repeats onto a date (R36) is the keeper's own (blockAppliesOn, below), as KvellDoor has its
- * own in Apex, both held to the door's cases.
+ * save made earlier. Every name in any example is invented. Plain JavaScript, importing only the access
+ * question and its changes: whether a usual block repeats onto a date (R36) is the keeper's own
+ * (blockAppliesOn, below), as KvellDoor has its own in Apex, both held to the door's cases.
  */
+import { change as accessAfter } from './changeAccess.ts';
+import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
 
 const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
@@ -566,6 +570,75 @@ const changed = (message) => new Answer('changed', message);
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+// ---------- access, in a center moved over (docs/engineering/access-door.md) ----------
+const NO_ACCESS = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+const NOT_SET_UP = "People and access isn't set up here.";
+const IN_PEOPLE = "That's in People and access now.";
+/** Why a change to access isn't saved, in words ("Nothing was saved." follows). */
+const WHY = {
+    notAUser: NO_ACCESS,
+    notAllowed: "You can't make that change.",
+    gone: "That isn't there any more. Please reload the page.",
+    unknownPerson: "That person can't be given access. They need to sign in to Kvell once first.",
+    badDates: 'Please check the dates.',
+    already: 'They already have that, or someone has already asked for it.',
+    loop: "A department can't go under itself.",
+    whichPerson: 'Please say whether this is someone new or another sign-in of someone here.',
+    lastSuperAdmin: 'Kvell needs at least one super admin. Make someone else a super admin first.',
+    unreadable: "That didn't go through. Please reload the page and try again.",
+    shown: 'Something changed since you opened this. Please look at it again.',
+    oneSuperAdmin: 'This leaves one super admin, who will decide alone.'
+};
+const notSaved = (kind, why) => ({ ok: false, kind, why, message: `${WHY[why]} Nothing was saved.` });
+const listIn = (x) => (Array.isArray(x) ? x : []);
+/** Fields of an access record as they were, each `[its name there, its name here]`; one it never had is left out. */
+const asWas = (r, ...fields) => Object.fromEntries(fields.map((f) => (Array.isArray(f) ? f : [f, f])).filter(([f]) => r[f] !== undefined).map(([f, name]) => [name, r[f]]));
+const REQUESTED = ['Want', 'Part', 'Position', 'Under', 'User', 'SameAs', 'From', 'To', 'AskedBy', 'AskedAt'];
+/** Whether any text in `x` holds half a character or U+FFFD, which not every keeper keeps alike. */
+const halfText = (x) => (typeof x === 'string' ? /[\uD800-\uDFFF\uFFFD]/u.test(x) : typeof x === 'object' && x !== null && Object.entries(x).flat().some(halfText));
+/** The same JSON, whatever order the fields come in. */
+function same(a, b) {
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a === b;
+    const keys = Object.keys(a);
+    return Array.isArray(a) === Array.isArray(b) && keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
+}
+/** Someone removed: their entry, there once, or undefined. */
+function removedIn(users, id) {
+    const entry = onlyEntry(users, id);
+    return entry?.Removed === true && isId(entry.Person) ? entry : undefined;
+}
+/** The part a request to hold, let in or move is for. */
+const partOf = (access, r) => (r.Want === 'hold' ? onlyEntry(entriesOf(access.positions), r.Position)?.Part : r.Part);
+
+/** What a request shows whoever decides on it, from the records as they are kept. */
+function shownOf(access, r, day) {
+    const [parts, users, positions, letIns] = ['parts', 'users', 'positions', 'letIns'].map((list) => entriesOf(access[list]));
+    const part = partOf(access, r);
+    const opens = r.Want === 'super' ? [] : parts.filter((p) => chainOf(parts, p.Id)?.has(part)).map((p) => p.Id);
+    const shown = { opens, to: [], who: null, person: r.SameAs ?? null, removedAt: null, users: null };
+    if (r.Want === 'place') {
+        const [above, own] = [chainOf(parts, r.Under), chainOf(parts, r.Part)];
+        const gained = (id) => Boolean(above?.has(id)) && !own?.has(id);
+        const lasts = (e) => isBlank(e.To) || (isDate(e.To) && e.To >= day);
+        const theirs = (id) => (e) => e.User === id && lasts(e);
+        const gains = ({ Id }) => positions.some((p) => gained(p.Part) && entriesOf(p.Holders).some(theirs(Id))) || letIns.some((l) => gained(l.Part) && theirs(Id)(l));
+        shown.to = users.filter((u) => userWhoCounts(users, u.Id) && gains(u)).map((u) => u.Id);
+        return shown;
+    }
+    shown.to = isBlank(r.User) ? [] : [r.User];
+    const gone = removedIn(users, r.User);
+    if (userWhoCounts(users, r.User)) shown.who = 'user';
+    else if (gone) shown.who = 'removed';
+    else if (isId(r.User) && !users.some((u) => u.Id === r.User)) shown.who = isBlank(r.SameAs) ? 'new' : 'sameAs';
+    const person = (gone ?? (shown.who === 'sameAs' ? removedIn(users, r.SameAs) : undefined))?.Person;
+    if (person !== undefined) {
+        const signIns = new Set(users.filter((u) => u.Person === person && isId(u.Id)).map((u) => u.Id));
+        shown.removedAt = entriesOf(access.record).filter((e) => e.What === 'removed' && signIns.has(e.User)).at(-1)?.At ?? null;
+    }
+    if (shown.who === 'new') shown.users = listIn(access.users).length;
+    return shown;
+}
+
 /** "13:05:00.000Z" or "13:05" as minutes, for comparing times. */
 function minutes(value) {
     const m = /^(\d{2}):(\d{2})/.exec(value ?? '');
@@ -609,6 +682,7 @@ export function runsOn(d, day) {
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
  * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive.
+ * A center whose `saved` holds `access`, whatever it is, is moved over, and stays so.
  */
 export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
@@ -646,6 +720,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const tick = (step) => {
         time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
     };
+    let access = saved?.access;
+    const movedOver = access !== undefined;
     let words = {};
     let actor = null; // the admin the call under way is from, for that call only (`as`)
     let here = null; // the location the change under way is at
@@ -671,7 +747,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const other = holderOf(number, except);
         if (!other) return;
         const c = records.centers.find((x) => x.Id === other.Center__c);
-        const who = !c || opens(actor, c) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
+        const who = (movedOver ? opensHolderOf('teachers', other) : !c || opens(actor, c)) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
         throw refused(`${who} already has ID number ${numberText(other[NUMBER])}.`);
     }
     /** A teacher's number set to `value` (a record `id` already holding `current`): checked, and as it is kept. */
@@ -721,6 +797,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             actor = null;
         }
     }
+    /** The same, for a call that doesn't move the clock: moved over, no day that is over decides who may. */
+    const asToday = (by, call) => as(by, () => {
+        if (movedOver) tick(0);
+        return call();
+    });
 
     function zone() {
         const center = records.centers.find((c) => c.Id === here);
@@ -752,12 +833,122 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return `${who(r)} changed ${label} ${when(modified(r))}${nothing === 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. '}${nothing}`;
     }
 
+    // ---------- access, in a center moved over (docs/engineering/access-door.md) ----------
+
+    /** Today where the center is, "YYYY-MM-DD"; null, which every answer is a no to, when its zone can't be read. */
+    function today() {
+        if (!isId(access?.zone)) return null; // none given would be this computer's own
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: access.zone }).format(new Date(time));
+        } catch {
+            return null;
+        }
+    }
+
+    /** The access records with those turned off as removed, but for every sign-in of whoever `removing` names. */
+    function handedOver(removing) {
+        if (!Array.isArray(access?.users) || !left.length) return access;
+        const person = onlyEntry(entriesOf(access.users), removing)?.Person;
+        const off = (u) => isRecord(u) && left.includes(u.Id) && !(isId(person) && u.Person === person);
+        return { ...access, users: access.users.map((u) => (off(u) ? { ...u, Removed: true } : u)) };
+    }
+
+    /** `after`, made from what was `handed` over, with each Removed only the handing over had set as it is kept. */
+    function putBack(handed, after) {
+        if (handed === access) return after;
+        const users = after.users.map((u, i) => {
+            if (handed.users[i] === access.users[i]) return u; // someone added, or handed over as kept
+            const { Removed } = access.users[i];
+            return Removed === undefined ? Object.fromEntries(Object.entries(u).filter(([f]) => f !== 'Removed')) : { ...u, Removed };
+        });
+        return { ...after, users };
+    }
+
+    const asked = (person, action) => may(handedOver(), person, action, today());
+    const counts = (person) => userWhoCounts(entriesOf(handedOver()?.users), person) !== undefined;
+
+    /** An id no access record holds, and the number it is made from. */
+    function freeId() {
+        const taken = new Set(['parts', 'users', 'positions', 'letIns', 'requests'].flatMap((list) => entriesOf(access?.[list])).flatMap((e) => [e.Id, e.Person]));
+        let next = n + 1;
+        while (taken.has(`new-${next}`)) next += 1;
+        return { id: `new-${next}`, next };
+    }
+    function takeId() {
+        const { id, next } = freeId();
+        n = next;
+        return id;
+    }
+
+    /** What the change would make of the access records, `id` being the new id it may use. */
+    function tryAccess(change, id) {
+        if (halfText(change)) return { ok: false, why: 'unreadable' };
+        const known = Object.entries(users).filter(([Id]) => !left.includes(Id)).map(([Id, Name]) => ({ Id, Name }));
+        const handed = handedOver(change?.do === 'remove' ? change.user : undefined);
+        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known });
+        return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
+    }
+
+    /** A part with its name: a department's is its location's. */
+    function namedPart(p) {
+        const c = records.centers.find((x) => x.Id === p.Id);
+        return { ...p, Name: (c ? c.Name : p.Name) ?? null };
+    }
+
+    /** Everyone the door or the access records know, and how each stands, as kept. */
+    function everyone() {
+        const kept = entriesOf(access.users);
+        const standing = (id) => {
+            if (removedIn(kept, id)) return 'removed';
+            const there = kept.some((u) => u.Id === id);
+            if (there && !userWhoCounts(kept, id)) return 'unclear';
+            if (left.includes(id)) return 'off';
+            return there ? 'user' : 'new';
+        };
+        const ids = new Set([...Object.keys(users), ...kept.map((u) => u.Id).filter(isId)]);
+        return [...ids].map((id) => ({ id, name: (Object.hasOwn(users, id) ? users[id] : null) ?? null, standing: standing(id) }));
+    }
+
+    /** What a location added or removed does to the access records, kept with one entry in their record. */
+    function accessKept(lists, What, fields) {
+        access = { ...access, ...lists, record: [...listIn(access.record), { At: now(), By: actor, What, ...fields }] };
+    }
+    function listsReadable() {
+        if (['parts', 'users', 'positions', 'letIns', 'requests', 'record'].some((list) => !isBlank(access[list]) && !Array.isArray(access[list]))) throw refused(`${WHY.unreadable} Nothing was saved.`);
+    }
+    /** ACCESS-69: a location added starts open to whoever added it, and nobody else. */
+    function partAdded(Part) {
+        listsReadable();
+        if (entriesOf(access.parts).some((p) => p.Id === Part)) throw refused(`${WHY.unreadable} Nothing was saved.`);
+        const LetIn = takeId();
+        const parts = [...listIn(access.parts), { Id: Part, Under: null }];
+        const letIns = [...listIn(access.letIns), { Id: LetIn, User: actor, Part, From: today(), To: null }];
+        accessKept({ parts, letIns }, 'addedPart', { Part, LetIn });
+    }
+    /** ACCESS-48: a location removed takes its part, and everything given or asked for there, with it. */
+    function partRemoved(Part, Name) {
+        listsReadable();
+        if (entriesOf(access.parts).some((p) => p.Under === Part)) throw refused('Another department is under this one. Move it first. Nothing was saved.');
+        const at = (e) => e.Part === Part;
+        const positions = entriesOf(access.positions).filter(at);
+        const ids = new Set(positions.map((p) => p.Id).filter(isId));
+        const goes = { parts: (p) => p.Id === Part, positions: at, letIns: at, requests: (r) => at(r) || r.Under === Part || ids.has(r.Position) };
+        const went = {
+            Positions: positions.map((p) => asWas(p, ['Id', 'Position'], 'Title')),
+            Holders: positions.flatMap((p) => entriesOf(p.Holders).map((h) => ({ ...asWas(p, ['Id', 'Position']), ...asWas(h, 'User', 'From', 'To') }))),
+            LetIns: entriesOf(access.letIns).filter(at).map((l) => asWas(l, ['Id', 'LetIn'], 'User', 'Part', 'From', 'To')),
+            Requests: entriesOf(access.requests).filter(goes.requests).map((r) => asWas(r, ...REQUESTED.filter((f) => r[f] !== null)))
+        };
+        const lists = Object.entries(goes).filter(([list]) => Array.isArray(access[list])).map(([list, going]) => [list, access[list].filter((e) => !isRecord(e) || !going(e))]);
+        accessKept(Object.fromEntries(lists), 'removedPart', { Part, Name: Name ?? null, ...Object.fromEntries(Object.entries(went).filter(([, entries]) => entries.length)) });
+    }
+
     // ---------- locations (D119, D126) ----------
 
     const chosen = new Set(saved?.chosen ?? []); // `${location} ${person}`: the people chosen (ACCESS-43)
-    const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
+    const opens = (person, c) => (movedOver ? asked(person, { do: 'open', part: c.Id }) === 'yes' : opensToday(person, c));
+    const opensToday = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
     const open = () => records.centers.filter((c) => opens(actor, c));
-    const NONE = `You don't have access to Kvell. Please ask whoever manages it at your center.`;
     const GONE = () => `That ${word('location', 'location')} isn't available. Please reload the page.`;
     const byName = () => open().sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
     /** The location a record of `list` belongs to, or undefined when it doesn't say. */
@@ -767,12 +958,20 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const [parents, id] = r.Special_Day__c ? ['specialDays', r.Special_Day__c] : r.Teacher__c ? ['teachers', r.Teacher__c] : ['rooms', r.Room__c];
         return records[parents].find((x) => x.Id === id)?.Center__c;
     }
+    /** Moved over: whether whoever asks opens the location of a record of `list`; one that can't be found is the only one's. */
+    function opensHolderOf(list, r) {
+        const at = locationOf(list, r);
+        const c = records.centers.find((x) => x.Id === at) ?? (records.centers.length === 1 ? records.centers[0] : null);
+        return c !== null && opens(actor, c);
+    }
+    /** Whether whoever asks has no location to open, rather than none being there yet (ACCESS-47). */
+    const shutOut = () => !open().length && (records.centers.length > 0 || (movedOver && !counts(actor)));
 
     function arrive(named, nothing) {
         const all = open();
         const found = named ? all.find((c) => c.Id === named) : all.length === 1 ? all[0] : null;
         if (!found && named) throw refused(`${GONE()} ${nothing}`);
-        if (!all.length && records.centers.length) throw refused(`${NONE} ${nothing}`);
+        if (shutOut()) throw refused(`${NO_ACCESS} ${nothing}`);
         if (!found && !records.centers.length) throw refused(`Please set up your center first, in Setup. ${nothing}`);
         if (!found) throw refused(`That didn't go through. Please reload the page and try again. ${nothing}`);
         here = found.Id;
@@ -780,13 +979,15 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     /** ACCESS-47, HIST-22: a location is begun from one that can be opened, or when there is none at all. */
     function mayBegin(named) {
+        if (movedOver && !(counts(actor) && today())) throw refused(`${NO_ACCESS} Nothing was saved.`);
         const all = open();
         if (named ? all.some((c) => c.Id === named) : !records.centers.length) return;
-        throw refused(!all.length && records.centers.length ? `${NONE} Nothing was saved.` : `That didn't go through. Please reload the page and try again. Nothing was saved.`);
+        throw refused(!all.length && records.centers.length ? `${NO_ACCESS} Nothing was saved.` : `That didn't go through. Please reload the page and try again. Nothing was saved.`);
     }
 
     /** ACCESS-43: who may open a location. */
     function whoOpens(step, seen) {
+        if (movedOver) throw refused(`${IN_PEOPLE} Nothing was saved.`);
         if (step.id !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was saved.`);
         const current = held('Kvell_Center__c', step.id, step.name || 'It');
         if (modified(current) > seen) throw changed(changedText(current, step.name || 'It'));
@@ -1160,6 +1361,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         const r = insert(o, fields);
         if (o === 'Kvell_Center__c') here = r.Id;
+        if (o === 'Kvell_Center__c' && movedOver) partAdded(r.Id);
         if (step.ref) made[step.ref] = r.Id;
         return entry(o, r.Id, 'create', step.name || o, null, fields);
     }
@@ -1246,6 +1448,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!copy && ['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
             throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
         }
+        if (movedOver) partRemoved(step.id, current.Name);
         for (const list of Object.keys(records).filter((l) => l !== 'centers')) {
             for (const r of records[list]) if (locationOf(list, r) === step.id) removed.set(r.Id, step.id);
         }
@@ -1458,7 +1661,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
      */
     function erase(change, seen) {
         arrive(change.location, NOTHING_ERASED);
-        if (!overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
+        if (movedOver && asked(actor, { do: 'erase' }) !== 'yes') throw refused(`Only a super admin can erase a person's details. ${NOTHING_ERASED}`);
+        if (!movedOver && !overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
         const id = change.erase;
         stay([{ id }], NOTHING_ERASED);
         const t = find('Kvell_Teacher__c', id);
@@ -1634,7 +1838,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return id;
     }
 
-    /** Runs `work` all or nothing: any refusal puts every list back as it was, and who is chosen to open each location. */
+    /** Runs `work` all or nothing: any refusal puts every list back as it was, and who may open each location. */
     function atomically(work) {
         const lists = Object.fromEntries(Object.values(LISTS).map((k) => [k, records[k]]));
         const copies = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, [...v]]));
@@ -1643,12 +1847,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const gone = new Map(removed); // what was removed (HIST-21), put back too
         const entries = history.length;
         const last = idLast; // the center's last ID number, put back too
+        const accessBefore = access;
         for (const [k, v] of Object.entries(copies)) records[k] = v;
         rollbackErase = null;
         try {
             return work();
         } catch (e) {
             idLast = last;
+            access = accessBefore;
             for (const [k, v] of Object.entries(lists)) records[k] = v;
             touchedAt.clear();
             for (const [k, v] of stamps) touchedAt.set(k, v);
@@ -1670,7 +1876,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         now,
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
         state() {
-            return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed], idLast };
+            return { time, n, touched: [...touchedAt], chosen: [...chosen], removed: [...removed], idLast, ...(movedOver ? { access } : {}) };
         },
         /** HIST-27: the history entries an erasure rewrote and the keeper hasn't kept yet, whole; `keptRewritten()` says they are. */
         rewrittenEntries: () => history.filter((e) => rewritten.has(e.id)),
@@ -1693,39 +1899,92 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
                 for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
                 const out = clone(records);
+                if (movedOver && !mine) for (const key of Object.keys(out)) out[key] = [];
                 if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, canErase: overseers.includes(by), noneToOpen: !locations.length && records.centers.length > 0, records: out };
+                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
-            part: async (location, list, after, { by = me } = {}) => as(by, () => {
+            part: async (location, list, after, { by = me } = {}) => asToday(by, () => {
                 if (!open().some((c) => c.Id === location)) throw new Error(GONE());
                 if (list === 'idLast') return { records: [{ Last__c: idLast }], more: false }; // FILE-21: the center's last, kept apart from the locations
                 if (list !== 'changes') return { records: clone(records[list].filter((r) => records.centers.length < 2 || locationOf(list, r) === location)), more: false };
                 const entries = history.filter((e) => e.location === location);
                 return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
             }),
-            look: async (location, since) => ({ now: (tick(0), now()), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
-            soFar: async (group, { by = me } = {}) => as(by, () => {
+            // Moved over, asking for entries says who asks; the time alone is anyone's.
+            look: async (location, since, { by = me } = {}) => ({ now: (tick(0), now()), entries: since && (!movedOver || as(by, () => open().some((c) => c.Id === location))) ? history.filter((e) => e.location === location && e.at > since) : [] }),
+            soFar: async (group, { by = me } = {}) => asToday(by, () => {
                 const entries = history.filter((e) => e.group === group && e.byId === by && records.centers.some((c) => c.Id === e.location));
                 const location = entries.at(-1)?.location;
                 if (!location || !onlyFrom(location, group)) return null;
+                if (movedOver && !open().some((c) => c.Id === location)) return null;
                 return { location, refs: Object.fromEntries(entries.flatMap((e) => e.records).filter((r) => r.from).map((r) => [r.from, r.id])) };
             })
         },
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen(location, { by = me } = {}) {
-            return as(by, () => {
+            return asToday(by, () => {
+                if (movedOver) throw new Error(IN_PEOPLE);
                 const c = open().find((x) => x.Id === location);
                 if (!c) throw new Error(GONE());
                 const canChange = overseers.includes(by);
                 const how = (id) => (left.includes(id) ? (chosen.has(`${c.Id} ${id}`) ? 'gone' : null) : overseers.includes(id) ? 'overseer' : c.OwnerId === id ? 'owner' : chosen.has(`${c.Id} ${id}`) ? 'chosen' : null);
                 const people = Object.entries(users).map(([id, name]) => ({ id, name, opens: !left.includes(id) && opens(id, c), how: how(id) })).filter((p) => (canChange ? p.how || !left.includes(p.id) : p.opens));
                 return { location, everyone: !c.Only_People_Chosen__c, canChange, more: false, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+            });
+        },
+        /** What someone may see of who has access: everything for a super admin, what they may ask for otherwise. */
+        accessPage({ by = me } = {}) {
+            return asToday(by, () => {
+                const no = (message) => ({ ok: false, kind: 'refused', message });
+                if (!movedOver) return no(NOT_SET_UP);
+                if (!counts(by)) return no(NO_ACCESS);
+                const day = today();
+                const all = Object.fromEntries(['parts', 'users', 'positions', 'letIns', 'requests', 'record'].map((list) => [list, listIn(access[list])]));
+                const parts = all.parts.map((p) => (isRecord(p) ? namedPart(p) : p));
+                if (asked(by, { do: 'runAccess' }) === 'yes') {
+                    const wouldBe = (r) => {
+                        const done = tryAccess({ do: 'decide', request: r.Id, yes: true, sameAs: r.SameAs ?? null }, freeId().id);
+                        return !done.ok ? 'no' : done.alone ? 'alone' : 'yes';
+                    };
+                    const requests = all.requests.map((r) => (isRecord(r) ? { ...r, may: wouldBe(r), shows: shownOf(access, r, day) } : r));
+                    const pointOut = all.record.flatMap((e, i) => (isRecord(e) && e.What === 'approved' && e.Want === 'super' && e.Alone === true ? [i] : []));
+                    return clone({ ok: true, me: by, day, ...all, parts, requests, people: everyone(), pointOut });
+                }
+                const mayAsk = (part) => asked(by, { do: 'ask', part }) === 'yes';
+                const theirs = parts.filter((p) => isRecord(p) && mayAsk(p.Id));
+                if (!theirs.length) return no("You can't change who has access. Please ask whoever is in charge.");
+                const has = (id) => theirs.some((p) => p.Id === id);
+                const about = (r) => (r.Want === 'super' ? [] : r.Want === 'place' ? [r.Part, r.Under] : [partOf(access, r)]);
+                return clone({
+                    ok: true, me: by, day,
+                    parts: theirs.map(({ Under, ...p }) => (has(Under) ? { ...p, Under } : p)),
+                    positions: entriesOf(access.positions).filter((p) => has(p.Part)),
+                    requests: entriesOf(access.requests).filter((r) => r.AskedBy === by && about(r).every(has)),
+                    people: everyone()
+                });
+            });
+        },
+        /** One change to access (changeAccess.ts), saved only when what it shows and warns of was seen. */
+        changeAccess(change, { by = me } = {}) {
+            asking(by);
+            if (!movedOver) return { ok: false, kind: 'refused', message: NOT_SET_UP };
+            tick(1000);
+            return as(by, () => {
+                const id = takeId();
+                if (left.includes(by)) return notSaved('refused', 'notAUser');
+                const done = tryAccess(change, id);
+                if (!done.ok) return notSaved('refused', done.why);
+                if (change.do === 'decide' && change.yes && !same(change.shows, shownOf(access, onlyEntry(entriesOf(access.requests), change.request), today()))) return notSaved('changed', 'shown');
+                if (done.warn && change.sure !== true) return notSaved('warn', done.warn);
+                access = done.center;
+                const made = ['requests', 'letIns', 'positions'].some((list) => entriesOf(access[list]).some((e) => e.Id === id));
+                return { ok: true, alone: done.alone, id: made ? id : null };
             });
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
@@ -1757,6 +2016,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         send(ids, label, { by = me, deliver } = {}) {
             return as(by, () => {
                 tick(1000);
+                const theirs = (id) => {
+                    const m = find('Kvell_Message__c', id);
+                    return m !== undefined && opensHolderOf('messages', m);
+                };
+                if (movedOver && !(ids.length && ids.every(theirs))) {
+                    return { ok: false, kind: 'refused', message: 'Nothing was sent: some of those messages are no longer available. Please reload the page.' };
+                }
                 const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
                 if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
                 here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);

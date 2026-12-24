@@ -1,0 +1,806 @@
+//! People and access (docs/engineering/access-door.md, which decides every answer; protocol ACCESS-54 to
+//! ACCESS-70, planned), for a center moved over: one whose kept state holds `access`. Who may is always
+//! kvell-access's `may` to say, and what a change does its `change`; here is what the door reads, saves,
+//! answers and refuses around them. A door whose state holds no `access` never comes past `access` being
+//! none, and works as it always has.
+
+use kvell_access::{Answer, change, may};
+use kvell_rules::Value;
+use kvell_rules::value::{list, record, text};
+
+use crate::change::{NOTHING, RELOAD, answer_no, obj};
+use crate::place::NONE;
+use crate::{Door, Host, Step, refused};
+
+const NOT_HERE: &str = "People and access isn't set up here.";
+const NOT_IN_CHARGE: &str = "You can't change who has access. Please ask whoever is in charge.";
+pub(crate) const IN_PEOPLE_AND_ACCESS: &str = "That's in People and access now.";
+/// A day for asking what no day changes.
+const ANY_DAY: &str = "2026-01-01";
+/// The lists whose entries have an `Id`.
+const LISTS_WITH_IDS: [&str; 5] = ["parts", "users", "positions", "letIns", "requests"];
+
+/// A request's fields as the access record keeps them: all but its `Id`.
+const REQUEST_FIELDS: [&str; 10] = [
+    "Want", "Part", "Position", "Under", "User", "SameAs", "From", "To", "AskedBy", "AskedAt",
+];
+
+/// What is said for each reason nothing was saved.
+fn words(why: &str) -> &'static str {
+    match why {
+        "notAUser" => NONE,
+        "notAllowed" => "You can't make that change.",
+        "gone" => "That isn't there any more. Please reload the page.",
+        "unknownPerson" => {
+            "That person can't be given access. They need to sign in to Kvell once first."
+        }
+        "badDates" => "Please check the dates.",
+        "already" => "They already have that, or someone has already asked for it.",
+        "loop" => "A department can't go under itself.",
+        "whichPerson" => {
+            "Please say whether this is someone new or another sign-in of someone here."
+        }
+        "lastSuperAdmin" => {
+            "Kvell needs at least one super admin. Make someone else a super admin first."
+        }
+        "shown" => "Something changed since you opened this. Please look at it again.",
+        "oneSuperAdmin" => "This leaves one super admin, who will decide alone.",
+        _ => RELOAD, // unreadable
+    }
+}
+
+/// { ok: false, kind, why, message }, for a change to access.
+fn not_saved(kind: &str, why: &str) -> Value {
+    record(vec![
+        ("ok", false.into()),
+        ("kind", kind.into()),
+        ("why", why.into()),
+        ("message", format!("{} {NOTHING}", words(why)).into()),
+    ])
+}
+
+/// How someone stands in the records, as stored.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// A user who counts.
+    User,
+    Removed,
+    /// Not in `users`.
+    Absent,
+    /// There, and not counting for another reason than being removed.
+    Unclear,
+}
+
+impl<H: Host> Door<H> {
+    // ---------- The question, asked by the door ----------
+
+    /// Today, on the clock of the center's zone for access; missing when that can't be read, so every
+    /// answer is a no.
+    fn access_day(&self) -> Value {
+        match self.access.as_ref().map(|a| a.get("zone")) {
+            Some(Value::String(zone)) if !zone.is_empty() => self
+                .host
+                .local(self.time, &zone)
+                .map_or(Value::Undefined, |local| local.date.into()),
+            _ => Value::Undefined,
+        }
+    }
+
+    /// The records as the question is given them: whoever is turned off as removed, but for the sign-ins
+    /// of `leaving`, the user a `remove` names, who are handed over as stored.
+    fn handed(&self, access: &Value, leaving: Option<&Value>) -> Value {
+        let users = access.get("users");
+        let Some(users) = users.as_array().filter(|_| !self.left.is_empty()) else {
+            return access.clone();
+        };
+        let person = leaving
+            .and_then(|id| with_id(access, "users", id).next())
+            .map(|user| user.get("Person"))
+            .filter(is_id);
+        let users = users.iter().map(|user| {
+            let is_leaving = person
+                .as_ref()
+                .is_some_and(|p| user.get_ref("Person").same(p));
+            if user.as_object().is_some() && self.has_left(user.get_ref("Id")) && !is_leaving {
+                user.with("Removed", true.into())
+            } else {
+                user.clone()
+            }
+        });
+        access.with("users", list(users.collect()))
+    }
+
+    /// Whether the question answers yes to `by` today; no in a center not moved over.
+    fn may_now(&self, by: &Value, action: Vec<(&str, Value)>) -> bool {
+        self.access.as_ref().is_some_and(|access| {
+            may(
+                &self.handed(access, None),
+                by,
+                &record(action),
+                &self.access_day(),
+            ) != Answer::No
+        })
+    }
+
+    /// Whether `person` opens the location's part today.
+    pub(crate) fn opens_part(&self, person: &Value, location: &Value) -> bool {
+        self.may_now(
+            person,
+            vec![("do", "open".into()), ("part", location.clone())],
+        )
+    }
+
+    /// HIST-25: who may erase a person's details.
+    pub(crate) fn may_erase(&self, person: &Value) -> bool {
+        match self.access {
+            Some(_) => self.may_now(person, vec![("do", "erase".into())]),
+            None => self.is_overseer(person),
+        }
+    }
+
+    /// Whether `person` is a user who counts and isn't turned off.
+    pub(crate) fn is_user(&self, person: &Value) -> bool {
+        self.access
+            .as_ref()
+            .is_some_and(|access| counts(&self.handed(access, None), person))
+    }
+
+    /// In a center moved over, whether whoever asks isn't a user who counts: they aren't asked to set one up.
+    pub(crate) fn is_no_user(&self) -> bool {
+        self.access.is_some() && !self.is_user(&self.actor)
+    }
+
+    /// In a center moved over, whoever adds a location is a user who counts, on a day that can be read.
+    pub(crate) fn may_add_location(&self) -> bool {
+        self.access.is_none() || (self.is_user(&self.actor) && !self.access_day().is_undefined())
+    }
+
+    /// In a center moved over, whether the admin asking opens the location a record of `list` is at: the
+    /// only one there is, whatever the record says.
+    pub(crate) fn opens_record(&self, list: &str, r: &Value) -> bool {
+        let at = match self.centers() {
+            [only] => only.get("Id"),
+            _ => self.location_of(list, r),
+        };
+        self.opens_location(&at)
+    }
+
+    pub(crate) fn opens_location(&self, location: &Value) -> bool {
+        self.open().iter().any(|c| c.get("Id").same(location))
+    }
+
+    // ---------- A location added or removed ----------
+
+    /// The next id the door would make that is no `Id` or `Person` in `access`, and its number.
+    fn next_access_id(&self, access: &Value) -> (f64, Value) {
+        let mut n = self.n;
+        loop {
+            n += 1.0;
+            let id = text(&format!("new-{}", Value::Number(n).to_text()));
+            let is_held = LISTS_WITH_IDS.iter().any(|name| {
+                entries(access, name)
+                    .any(|e| e.get_ref("Id").same(&id) || e.get_ref("Person").same(&id))
+            });
+            if !is_held {
+                return (n, id);
+            }
+        }
+    }
+
+    fn take_access_id(&mut self, access: &Value) -> Value {
+        let (n, id) = self.next_access_id(access);
+        self.n = n;
+        id
+    }
+
+    /// A location added is a part under nothing, open to whoever added it.
+    pub(crate) fn part_added(&mut self, location: &Value) -> Step<()> {
+        let Some(access) = self.access.clone() else {
+            return Ok(());
+        };
+        lists_are_lists(&access)?;
+        if with_id(&access, "parts", location).next().is_some() {
+            return unreadable();
+        }
+        let let_in = self.take_access_id(&access);
+        let by = self.actor.clone();
+        let part = record(vec![("Id", location.clone()), ("Under", Value::Null)]);
+        let open_to_them = record(vec![
+            ("Id", let_in.clone()),
+            ("User", by.clone()),
+            ("Part", location.clone()),
+            ("From", self.access_day()),
+            ("To", Value::Null),
+        ]);
+        let entry = record(vec![
+            ("At", self.now().map_err(crate::Stop::Fault)?.into()),
+            ("By", by),
+            ("What", "addedPart".into()),
+            ("Part", location.clone()),
+            ("LetIn", let_in),
+        ]);
+        let access = with_added(&access, "parts", part);
+        let access = with_added(&access, "letIns", open_to_them);
+        self.access = Some(with_added(&access, "record", entry));
+        Ok(())
+    }
+
+    /// ACCESS-48: a location removed takes its part, and everything that was for it.
+    pub(crate) fn part_removed(&mut self, location: &Value, name: Value) -> Step<()> {
+        let Some(access) = self.access.clone() else {
+            return Ok(());
+        };
+        lists_are_lists(&access)?;
+        if entries(&access, "parts").any(|part| part.get_ref("Under").same(location)) {
+            return refused(format!(
+                "Another department is under this one. Move it first. {NOTHING}"
+            ));
+        }
+        let is_its = |of: &Value| of.get_ref("Part").same(location);
+        let positions: Vec<&Value> = entries(&access, "positions")
+            .filter(|p| is_its(p))
+            .collect();
+        let closes = |request: &Value| {
+            let position = request.get_ref("Position");
+            is_its(request)
+                || request.get_ref("Under").same(location)
+                || (is_id(position) && positions.iter().any(|p| p.get_ref("Id").same(position)))
+        };
+        let titles = positions
+            .iter()
+            .map(|p| as_it_was(p, "Position", &["Id", "Title"]));
+        let holders = positions.iter().flat_map(|p| {
+            entries(p, "Holders").map(|holder| {
+                let mut held = as_it_was(p, "Position", &["Id"]);
+                held.append(&mut as_it_was(holder, "", &["User", "From", "To"]));
+                held
+            })
+        });
+        let let_ins = entries(&access, "letIns")
+            .filter(|l| is_its(l))
+            .map(|l| as_it_was(l, "LetIn", &["Id", "User", "Part", "From", "To"]));
+        let requests = entries(&access, "requests").filter(|r| closes(r)).map(|r| {
+            let mut fields = as_it_was(r, "", &REQUEST_FIELDS);
+            fields.retain(|(_, value)| !value.is_null());
+            fields
+        });
+        let went: [(&str, Vec<Value>); 4] = [
+            ("Positions", titles.map(record).collect()),
+            ("Holders", holders.map(record).collect()),
+            ("LetIns", let_ins.map(record).collect()),
+            ("Requests", requests.map(record).collect()),
+        ];
+        let mut entry = vec![
+            ("At", self.now().map_err(crate::Stop::Fault)?.into()),
+            ("By", self.actor.clone()),
+            ("What", "removedPart".into()),
+            ("Part", location.clone()),
+            ("Name", name.or_else(Value::Null)),
+        ];
+        entry.extend(
+            went.into_iter()
+                .filter(|(_, items)| !items.is_empty())
+                .map(|(name, items)| (name, list(items))),
+        );
+        let after = without(&access, "parts", |part| part.get_ref("Id").same(location));
+        let after = without(&after, "positions", is_its);
+        let after = without(&after, "letIns", is_its);
+        let after = without(&after, "requests", closes);
+        self.access = Some(with_added(&after, "record", record(entry)));
+        Ok(())
+    }
+
+    // ---------- The two calls ----------
+
+    /// Who has access and what is asked for, as far as whoever asks may see it. Nothing is saved.
+    pub fn access_page(&mut self, by: Option<&Value>) -> Result<Value, String> {
+        let by = self.asking(by)?;
+        let Some(access) = self.access.clone() else {
+            return Ok(answer_no("refused", NOT_HERE));
+        };
+        self.tick(0.0);
+        if !self.is_user(&by) {
+            return Ok(answer_no("refused", NONE));
+        }
+        let mut page = vec![
+            ("ok", true.into()),
+            ("me", by.clone()),
+            ("day", self.access_day()),
+        ];
+        if self.may_now(&by, vec![("do", "runAccess".into())]) {
+            let at = self.now()?;
+            let parts = items(&access, "parts").iter().map(|p| self.named(p));
+            let requests = items(&access, "requests").iter().map(|request| {
+                if request.as_object().is_none() {
+                    return request.clone();
+                }
+                request
+                    .with("may", self.may_approve(&access, &by, request, &at).into())
+                    .with("shows", self.shows(&access, request))
+            });
+            let made_alone = items(&access, "record")
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| {
+                    e.get_ref("What").is("approved")
+                        && e.get_ref("Want").is("super")
+                        && matches!(e.get_ref("Alone"), Value::Bool(true))
+                });
+            let as_stored = |name| list(items(&access, name).to_vec());
+            page.extend([
+                ("parts", list(parts.collect())),
+                ("users", as_stored("users")),
+                ("positions", as_stored("positions")),
+                ("letIns", as_stored("letIns")),
+                ("requests", list(requests.collect())),
+                ("record", as_stored("record")),
+                ("people", self.people(&access)),
+                (
+                    "pointOut",
+                    list(made_alone.map(|(i, _)| Value::Number(i as f64)).collect()),
+                ),
+            ]);
+        } else {
+            let may_ask = |part: &Value| {
+                self.may_now(&by, vec![("do", "ask".into()), ("part", part.clone())])
+            };
+            let parts: Vec<&Value> = entries(&access, "parts")
+                .filter(|part| may_ask(part.get_ref("Id")))
+                .collect();
+            if parts.is_empty() {
+                return Ok(answer_no("refused", NOT_IN_CHARGE));
+            }
+            let is_shown = |id: &Value| parts.iter().any(|part| part.get_ref("Id").same(id));
+            let shown = parts.iter().map(|part| {
+                let mut shown = self.named(part).as_object().cloned().unwrap_or_default();
+                shown.remove("Under");
+                // A part above it that they may not ask for isn't said to be there.
+                if is_shown(part.get_ref("Under")) {
+                    shown.set("Under", part.get("Under"));
+                }
+                obj(shown)
+            });
+            let positions = entries(&access, "positions").filter(|p| is_shown(p.get_ref("Part")));
+            let requests = entries(&access, "requests").filter(|request| {
+                request.get_ref("AskedBy").same(&by)
+                    && parts_of(&access, request).iter().all(is_shown)
+            });
+            page.extend([
+                ("parts", list(shown.collect())),
+                ("positions", list(positions.cloned().collect())),
+                ("requests", list(requests.cloned().collect())),
+                ("people", self.people(&access)),
+            ]);
+        }
+        Ok(record(page))
+    }
+
+    /// One change to who has access, answered as docs/engineering/access-door.md says.
+    pub fn change_access(&mut self, asked: &Value, by: Option<&Value>) -> Result<Value, String> {
+        let by = self.asking(by)?;
+        let Some(access) = self.access.clone() else {
+            return Ok(answer_no("refused", NOT_HERE));
+        };
+        self.tick(1000.0);
+        let id = self.take_access_id(&access);
+        if self.has_left(&by) {
+            return Ok(not_saved("refused", "notAUser"));
+        }
+        if has_broken_text(asked) {
+            return Ok(not_saved("refused", "unreadable"));
+        }
+        let leaving = asked.get_ref("do").is("remove").then(|| asked.get("user"));
+        let handed = self.handed(&access, leaving.as_ref());
+        let now = self.moment(&id, &self.now()?);
+        let answer = change(&handed, &by, asked, &now);
+        if !answer.get_ref("ok").truthy() {
+            return Ok(not_saved("refused", &answer.get_ref("why").to_text()));
+        }
+        let says_yes =
+            asked.get_ref("do").is("decide") && matches!(asked.get_ref("yes"), Value::Bool(true));
+        if says_yes {
+            let shown = with_id(&access, "requests", asked.get_ref("request"))
+                .next()
+                .map_or(Value::Undefined, |request| self.shows(&access, request));
+            if !equal(asked.get_ref("shows"), &shown) {
+                return Ok(not_saved("changed", "shown"));
+            }
+        }
+        if let Some(warn) = answer.get_ref("warn").as_str()
+            && !matches!(asked.get_ref("sure"), Value::Bool(true))
+        {
+            return Ok(not_saved("warn", warn));
+        }
+        let after = removed_as_stored(answer.get_ref("center"), &handed, &access);
+        let is_kept = ["requests", "letIns", "positions"]
+            .iter()
+            .any(|name| with_id(&after, name, &id).next().is_some());
+        self.access = Some(after);
+        Ok(record(vec![
+            ("ok", true.into()),
+            ("alone", answer.get("alone")),
+            ("id", if is_kept { id } else { Value::Null }),
+        ]))
+    }
+
+    /// The moment a change is made, as `change` takes it.
+    fn moment(&self, id: &Value, at: &str) -> Value {
+        let known = self
+            .users
+            .entries()
+            .filter(|(id, _)| !self.has_left(&text(id)))
+            .map(|(id, name)| record(vec![("Id", id.into()), ("Name", name.clone())]));
+        record(vec![
+            ("day", self.access_day()),
+            ("at", at.into()),
+            ("id", id.clone()),
+            ("known", list(known.collect())),
+        ])
+    }
+
+    /// What `by` deciding yes on a request, saying back who it says they are, would be now.
+    fn may_approve(&self, access: &Value, by: &Value, request: &Value, at: &str) -> &'static str {
+        let yes = record(vec![
+            ("do", "decide".into()),
+            ("request", request.get("Id")),
+            ("yes", true.into()),
+            ("sameAs", request.get("SameAs").or_else(Value::Null)),
+        ]);
+        let now = self.moment(&self.next_access_id(access).1, at);
+        let answer = change(&self.handed(access, None), by, &yes, &now);
+        if !answer.get_ref("ok").truthy() {
+            Answer::No.text()
+        } else if answer.get_ref("alone").truthy() {
+            Answer::Alone.text()
+        } else {
+            Answer::Yes.text()
+        }
+    }
+
+    /// What whoever decides on a request is shown, from the records alone, as stored.
+    fn shows(&self, access: &Value, request: &Value) -> Value {
+        let is_place = request.get_ref("Want").is("place");
+        let part = match request.get_ref("Want").as_str() {
+            Some("super") => Value::Undefined,
+            _ => parts_of(access, request)
+                .first()
+                .cloned()
+                .unwrap_or_default(),
+        };
+        let opens = entries(access, "parts")
+            .map(|p| p.get("Id"))
+            .filter(|id| is_under(access, id, &part));
+        let user = request.get("User");
+        let to = if is_place {
+            let under = request.get_ref("Under");
+            let day = self.access_day();
+            let is_new_above = |held_at: &Value| {
+                is_under(access, under, held_at) && !is_under(access, &part, held_at)
+            };
+            let held: Vec<&Value> = entries(access, "positions")
+                .filter(|p| is_new_above(p.get_ref("Part")))
+                .flat_map(|p| entries(p, "Holders"))
+                .chain(entries(access, "letIns").filter(|l| is_new_above(l.get_ref("Part"))))
+                .filter(|held| has_not_ended(held.get_ref("To"), &day))
+                .collect();
+            entries(access, "users")
+                .map(|user| user.get("Id"))
+                .filter(|id| counts(access, id) && held.iter().any(|h| h.get_ref("User").same(id)))
+                .collect()
+        } else if user.is_nullish() {
+            vec![]
+        } else {
+            vec![user.clone()]
+        };
+        let same_as = request.get("SameAs").or_else(Value::Null);
+        let standing = if is_place || !is_id(&user) {
+            Standing::Unclear
+        } else {
+            standing(access, &user)
+        };
+        let who = match standing {
+            Standing::User => Some("user"),
+            Standing::Removed => Some("removed"),
+            Standing::Absent if same_as.is_null() => Some("new"),
+            Standing::Absent => Some("sameAs"),
+            Standing::Unclear => None,
+        };
+        let removed_at = match who {
+            Some("removed") => last_removed_at(access, &user),
+            Some("sameAs") => last_removed_at(access, &same_as),
+            _ => Value::Null,
+        };
+        let users = (who == Some("new")).then(|| items(access, "users").len() as f64);
+        record(vec![
+            ("opens", list(opens.collect())),
+            ("to", list(to)),
+            ("who", who.into()),
+            ("person", same_as),
+            ("removedAt", removed_at),
+            ("users", users.into()),
+        ])
+    }
+
+    /// A part with its name: its location's, or its own.
+    fn named(&self, part: &Value) -> Value {
+        if part.as_object().is_none() {
+            return part.clone();
+        }
+        let name = match self.find("centers", part.get_ref("Id")) {
+            Some(location) => location.get("Name"),
+            None => part.get("Name"),
+        };
+        part.with("Name", name.or_else(Value::Null))
+    }
+
+    /// Everyone the door or the records know, each once, and how they stand.
+    fn people(&self, access: &Value) -> Value {
+        let mut ids: Vec<Value> = self.users.entries().map(|(id, _)| text(id)).collect();
+        for user in entries(access, "users") {
+            let id = user.get("Id");
+            if is_id(&id) && !ids.iter().any(|held| held.same(&id)) {
+                ids.push(id);
+            }
+        }
+        let person = |id: Value| {
+            let name = id.as_str().and_then(|id| self.users.get(id)).cloned();
+            let standing = match standing(access, &id) {
+                Standing::Removed => "removed",
+                Standing::Unclear => "unclear",
+                _ if self.has_left(&id) => "off",
+                Standing::Absent => "new",
+                Standing::User => "user",
+            };
+            record(vec![
+                ("id", id),
+                ("name", name.unwrap_or_default().or_else(Value::Null)),
+                ("standing", standing.into()),
+            ])
+        };
+        list(ids.into_iter().map(person).collect())
+    }
+}
+
+fn unreadable<T>() -> Step<T> {
+    refused(format!("{RELOAD} {NOTHING}"))
+}
+
+/// Refused when a list in `access` is given and isn't one.
+fn lists_are_lists(access: &Value) -> Step<()> {
+    let is_wrong = |name: &&str| {
+        let held = access.get_ref(name);
+        !held.is_nullish() && held.as_array().is_none()
+    };
+    if LISTS_WITH_IDS.iter().chain(&["record"]).any(is_wrong) {
+        return unreadable();
+    }
+    Ok(())
+}
+
+// ---------- The records, read ----------
+
+fn is_id(id: &Value) -> bool {
+    id.as_str().is_some_and(|id| !id.is_empty())
+}
+
+/// What a list holds; nothing when it is missing or isn't one.
+fn items<'a>(of: &'a Value, name: &str) -> &'a [Value] {
+    of.get_ref(name).as_array().unwrap_or_default()
+}
+
+/// The records in a list.
+fn entries<'a>(of: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
+    items(of, name).iter().filter(|e| e.as_object().is_some())
+}
+
+fn with_id<'a>(of: &'a Value, name: &str, id: &'a Value) -> impl Iterator<Item = &'a Value> {
+    entries(of, name).filter(move |e| is_id(id) && e.get_ref("Id").same(id))
+}
+
+/// Asks the question of a center where `who`, and nobody else, is let in to the part `at` from `day`: how
+/// the door learns, by the question's own reading, whether a user counts, a part is on another's chain, or
+/// a time has ended.
+fn would_open(
+    users: Value,
+    who: &Value,
+    parts: Value,
+    at: &Value,
+    part: &Value,
+    to: &Value,
+    day: &Value,
+) -> bool {
+    let let_in = record(vec![
+        ("User", who.clone()),
+        ("Part", at.clone()),
+        ("From", day.clone()),
+        ("To", to.clone()),
+    ]);
+    let center = record(vec![
+        ("parts", parts),
+        ("users", users),
+        ("letIns", list(vec![let_in])),
+    ]);
+    let open = record(vec![("do", "open".into()), ("part", part.clone())]);
+    may(&center, who, &open, day) == Answer::Yes
+}
+
+fn one_part() -> Value {
+    list(vec![record(vec![("Id", "part".into())])])
+}
+
+fn one_user() -> Value {
+    list(vec![record(vec![
+        ("Id", "user".into()),
+        ("Person", "person".into()),
+    ])])
+}
+
+/// Whether someone is a user who counts.
+fn counts(access: &Value, id: &Value) -> bool {
+    let part = "part".into();
+    would_open(
+        access.get("users"),
+        id,
+        one_part(),
+        &part,
+        &part,
+        &Value::Null,
+        &ANY_DAY.into(),
+    )
+}
+
+/// Whether `above` is on the chain of `part`, which isn't broken.
+fn is_under(access: &Value, part: &Value, above: &Value) -> bool {
+    would_open(
+        one_user(),
+        &"user".into(),
+        access.get("parts"),
+        above,
+        part,
+        &Value::Null,
+        &ANY_DAY.into(),
+    )
+}
+
+/// Whether a time that ends at `to` hasn't ended by `day`.
+fn has_not_ended(to: &Value, day: &Value) -> bool {
+    let part = "part".into();
+    would_open(
+        one_user(),
+        &"user".into(),
+        one_part(),
+        &part,
+        &part,
+        to,
+        day,
+    )
+}
+
+fn standing(access: &Value, id: &Value) -> Standing {
+    let mut held = with_id(access, "users", id);
+    match (held.next(), held.next()) {
+        (None, _) => Standing::Absent,
+        (Some(user), None)
+            if matches!(user.get_ref("Removed"), Value::Bool(true))
+                && is_id(user.get_ref("Person")) =>
+        {
+            Standing::Removed
+        }
+        _ if counts(access, id) => Standing::User,
+        _ => Standing::Unclear,
+    }
+}
+
+/// When someone removed was, by whichever of their sign-ins; null for anyone else.
+fn last_removed_at(access: &Value, id: &Value) -> Value {
+    if standing(access, id) != Standing::Removed {
+        return Value::Null;
+    }
+    let person = with_id(access, "users", id)
+        .next()
+        .map(|user| user.get("Person"))
+        .unwrap_or_default();
+    let is_theirs = |sign_in: &Value| {
+        with_id(access, "users", sign_in).any(|user| user.get_ref("Person").same(&person))
+    };
+    entries(access, "record")
+        .filter(|e| e.get_ref("What").is("removed") && is_theirs(e.get_ref("User")))
+        .last()
+        .map_or(Value::Null, |e| e.get("At").or_else(Value::Null))
+}
+
+/// The parts a request is for: the first is the one it would open.
+fn parts_of(access: &Value, request: &Value) -> Vec<Value> {
+    match request.get_ref("Want").as_str() {
+        Some("hold") => {
+            let mut held = with_id(access, "positions", request.get_ref("Position"));
+            match (held.next(), held.next()) {
+                (Some(position), None) => vec![position.get("Part")],
+                _ => vec![Value::Undefined],
+            }
+        }
+        Some("super") => vec![],
+        Some("place") => vec![request.get("Part"), request.get("Under")],
+        _ => vec![request.get("Part")],
+    }
+}
+
+/// Whether any text in `v` holds what JavaScript's half a character is read as.
+fn has_broken_text(v: &Value) -> bool {
+    match v {
+        Value::String(s) => s.contains('\u{fffd}'),
+        Value::Array(items) => items.iter().any(has_broken_text),
+        Value::Object(o) => o
+            .entries()
+            .any(|(name, x)| name.contains('\u{fffd}') || has_broken_text(x)),
+        _ => false,
+    }
+}
+
+/// The same value: a record's fields in any order, a list's items in theirs. A missing field isn't null.
+fn equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| equal(a, b))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.entries().count() == b.entries().count()
+                && a.entries()
+                    .all(|(name, value)| b.get(name).is_some_and(|other| equal(value, other)))
+        }
+        _ => a.same(b),
+    }
+}
+
+// ---------- The records after a change ----------
+
+/// `after` with `Removed` as stored for each user handed over as removed only for being turned off. A
+/// change keeps every user in their place, and adds new ones last.
+fn removed_as_stored(after: &Value, handed: &Value, stored: &Value) -> Value {
+    let (was, given) = (items(stored, "users"), items(handed, "users"));
+    if !was.iter().zip(given).any(|(was, given)| !was.same(given)) {
+        return after.clone();
+    }
+    let users = items(after, "users").iter().enumerate().map(|(i, user)| {
+        match (was.get(i), given.get(i)) {
+            (Some(was), Some(given)) if !was.same(given) => {
+                let mut user = user.as_object().cloned().unwrap_or_default();
+                match was.get("Removed") {
+                    Value::Undefined => user.remove("Removed"),
+                    removed => user.set("Removed", removed),
+                }
+                obj(user)
+            }
+            _ => user.clone(),
+        }
+    });
+    after.with("users", list(users.collect()))
+}
+
+/// Fields of a record as they were, its `Id` as the access record calls it: one it never had is left out,
+/// and a null stays.
+fn as_it_was(of: &Value, id: &'static str, names: &[&'static str]) -> Vec<(&'static str, Value)> {
+    names
+        .iter()
+        .map(|name| (if *name == "Id" { id } else { *name }, of.get(name)))
+        .filter(|(_, value)| !value.is_undefined())
+        .collect()
+}
+
+/// `of` with one more in one of its lists, last; a list that isn't there starts empty.
+fn with_added(of: &Value, name: &str, entry: Value) -> Value {
+    let mut all = items(of, name).to_vec();
+    all.push(entry);
+    of.with(name, list(all))
+}
+
+/// `of` without the records in one of its lists that `goes` names; a list that isn't there isn't written.
+fn without(of: &Value, name: &str, goes: impl Fn(&Value) -> bool) -> Value {
+    if of.get_ref(name).as_array().is_none() {
+        return of.clone();
+    }
+    let stay = items(of, name)
+        .iter()
+        .filter(|e| e.as_object().is_none() || !goes(e));
+    of.with(name, list(stay.cloned().collect()))
+}
