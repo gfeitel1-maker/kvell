@@ -279,9 +279,9 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 235 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 238 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 228**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 231**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 

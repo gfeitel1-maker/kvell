@@ -463,7 +463,8 @@ fn capitalized(s: &str) -> String {
 /// why their name was left (`left`), the rooms, programs and age groups whose name still holds it
 /// (`still_in`, three named in the center's words, then "and N more"), with the screen each is renamed
 /// in, and one sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is
-/// the center's word for a key.
+/// the center's word for a key. `elsewhere`, in a department whoever erased may not open, nothing is said
+/// of who or what else is there: no place is named, and all else left is one sentence, whatever it is.
 fn erased_said(
     left: &str,
     still_in: &[Place],
@@ -472,7 +473,7 @@ fn erased_said(
     elsewhere: bool,
 ) -> String {
     let mut said = vec![format!("{ERASE_LABEL}.")];
-    if !left.is_empty() {
+    if !left.is_empty() && !elsewhere {
         said.push(format!(
             "Their name was left in messages, notes and history lines: {left}."
         ));
@@ -518,7 +519,11 @@ fn erased_said(
         .filter(|&(_, on)| on)
         .map(|(words, _)| (*words).to_string())
         .collect();
-    if !phrases.is_empty() {
+    if elsewhere {
+        if !left.is_empty() || !phrases.is_empty() {
+            said.push("Their name or some of their details may still be in other text there. Someone who opens that department can look.".to_string());
+        }
+    } else if !phrases.is_empty() {
         said.push(format!(
             "Some of their details may still be in other text: {}.",
             listed(&phrases)
@@ -747,6 +752,11 @@ fn rewrite(values: &Value, fields: &[&str], put: &dyn Fn(&Value) -> Value) -> Op
         }
     }
     next.map(obj)
+}
+
+/// HIST-25: whether what was `typed` is the whole name of the teacher `t`.
+fn is_name_of(typed: &Value, t: &Value) -> bool {
+    typed.is_string() && same_name(typed, &t.get("Name"))
 }
 
 /// Why someone found from People and access isn't erased, whatever the reason: each would tell something
@@ -1159,8 +1169,9 @@ impl<H: Host> Door<H> {
     }
 
     /// An erasure `elsewhere`: the change is at the person's own location, which whoever asks may not open,
-    /// and says nothing of.
-    fn arrive_at_person(&mut self, id: &Value, seen: f64) -> Step<()> {
+    /// and says nothing of. The name comes before `seen`: answered otherwise, any id would tell whether it
+    /// is someone there, and when they last changed.
+    fn arrive_at_person(&mut self, id: &Value, typed: &Value, seen: f64) -> Step<()> {
         let person = self.find("teachers", id);
         let Some(t) = person.filter(|t| !t.get(ERASED).truthy()) else {
             return refused(NOT_YET);
@@ -1170,7 +1181,7 @@ impl<H: Host> Door<H> {
             [only] => Some(only.get("Id")),
             all => all.iter().map(|c| c.get("Id")).find(|c| c.same(&center)),
         };
-        let Some(here) = here else {
+        let Some(here) = here.filter(|_| is_name_of(typed, &t)) else {
             return refused(NOT_YET);
         };
         if self.modified(&t).gt(&number(seen)) {
@@ -1240,7 +1251,7 @@ impl<H: Host> Door<H> {
         }
         let id = change.get("erase");
         if elsewhere {
-            self.arrive_at_person(&id, seen)?;
+            self.arrive_at_person(&id, &change.get("name"), seen)?;
         }
         self.stay(
             &list(vec![record(vec![("id", id.clone())])]),
@@ -1269,9 +1280,7 @@ impl<H: Host> Door<H> {
         let from = t.get("Inactive_From__c");
         let is_active = t.get("Active__c").truthy() && !(from.truthy() && from.le(&today));
         let ahead = self.planned(&t, &today);
-        let typed = change.get("name");
-        let is_typed = typed.is_string() && same_name(&typed, &t.get("Name"));
-        if elsewhere && (is_active || !ahead.is_empty() || !is_typed) {
+        if elsewhere && (is_active || !ahead.is_empty()) {
             return refused(NOT_YET);
         }
         if is_active {
@@ -1284,7 +1293,7 @@ impl<H: Host> Door<H> {
                 "{name} still has {ahead}. Take those off first. {NOTHING_ERASED}"
             ));
         }
-        if !is_typed {
+        if !is_name_of(&change.get("name"), &t) {
             return refused(format!("The name typed doesn't match. {NOTHING_ERASED}"));
         }
 
@@ -1814,6 +1823,31 @@ mod tests {
             ),
             "Erased a person's details. Their name is still in the age group Ana Example Tots. Rename it in Classrooms. \
              Messages and history that mention it keep the old name. Some of their details may still be in other text: an email address or mobile another teacher also has and their mobile written another way."
+        );
+    }
+
+    #[test]
+    fn elsewhere_the_answer_tells_nothing_of_who_or_what_else_is_there() {
+        let none = Kept::default();
+        let shared = Kept {
+            shared: true,
+            ..Kept::default()
+        };
+        let said = |left, still_in: &[Place], kept| erased_said(left, still_in, kept, &word, true);
+        let one = "Erased a person's details. Their name or some of their details may still be in other text there. Someone who opens that department can look.";
+        assert_eq!(said("", &[], &none), "Erased a person's details.");
+        assert_eq!(
+            said("another teacher here has the same name", &[], &none),
+            one
+        );
+        assert_eq!(said("", &[], &shared), one);
+        assert_eq!(
+            said("another teacher here has the same name", &[], &shared),
+            one
+        );
+        assert_eq!(
+            said("", &[place("room", "Ana Example Room")], &shared),
+            "Erased a person's details. Their name is still in the name of a room, program or age group. Someone who opens that department can rename it. Their name or some of their details may still be in other text there. Someone who opens that department can look."
         );
     }
 

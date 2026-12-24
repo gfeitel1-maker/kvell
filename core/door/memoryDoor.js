@@ -508,11 +508,12 @@ const NAMED_PLACES = 3;
  * programs and age groups whose name still holds it (`stillIn`, three named in the center's words, then "and N more"),
  * with the screen each is renamed in (rooms and age groups in Rooms, in the center's word; programs in Calendar), and one
  * sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is the center's word for a key.
- * `elsewhere`, in a department whoever erased may not open, no place is named.
+ * `elsewhere`, in a department whoever erased may not open, nothing is said of who or what else is there: no place is named, and
+ * all else left is one sentence, whatever it is.
  */
 export function erasedSaid({ left, stillIn, kept }, word, elsewhere = false) {
     const said = [`${ERASE_LABEL}.`];
-    if (left) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
+    if (left && !elsewhere) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
     if (stillIn.length && elsewhere) {
         said.push('Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.');
     } else if (stillIn.length) {
@@ -526,7 +527,9 @@ export function erasedSaid({ left, stillIn, kept }, word, elsewhere = false) {
         said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}. ${stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
     const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => words);
-    if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
+    if (elsewhere) {
+        if (left || phrases.length) said.push('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
+    } else if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
     return said.join(' ');
 }
 /** Why someone found from People and access isn't erased, whatever the reason: each would tell something of a department's schedule. */
@@ -1733,10 +1736,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const isActive = (t, today) => Boolean(t.Active__c) && !(t.Inactive_From__c && t.Inactive_From__c <= today);
     const typed = (change, t) => typeof change.name === 'string' && sameName(change.name, t.Name);
 
-    /** An erasure `elsewhere`: the change is at the person's own location, which whoever asks may not open, and says nothing of. */
-    function arriveAt(t, seen) {
+    /**
+     * An erasure `elsewhere`: the change is at the person's own location, which whoever asks may not open, and says nothing of. The
+     * name comes before `seen`: answered otherwise, any id would tell whether it is someone there, and when they last changed.
+     */
+    function arriveAt(t, change, seen) {
         const c = !t || t[ERASED] ? undefined : records.centers.length === 1 ? records.centers[0] : records.centers.find((x) => x.Id === t.Center__c);
-        if (!c) throw refused(NOT_YET);
+        if (!c || !typed(change, t)) throw refused(NOT_YET);
         if (modified(t) > seen) throw changed(CHANGED_ELSEWHERE);
         here = c.Id;
     }
@@ -1755,13 +1761,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!movedOver && !overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
         const id = change.erase;
         const t = find('Kvell_Teacher__c', id);
-        if (elsewhere) arriveAt(t, seen);
+        if (elsewhere) arriveAt(t, change, seen);
         stay([{ id }], NOTHING_ERASED);
         if (!t) throw refused(`That person isn't here any more. ${NOTHING_ERASED}`);
         if (t[ERASED]) throw refused(`This person's details were already erased. ${NOTHING_ERASED}`);
         if (modified(t) > seen) throw changed(changedText(t, t.Name, NOTHING_ERASED));
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(new Date(time));
-        if (elsewhere && (isActive(t, today) || planned(t, today) || !typed(change, t))) throw refused(NOT_YET);
+        if (elsewhere && (isActive(t, today) || planned(t, today))) throw refused(NOT_YET);
         if (isActive(t, today)) throw refused(`${t.Name} is still active. Make them inactive first. ${NOTHING_ERASED}`);
         const ahead = planned(t, today);
         if (ahead) throw refused(`${t.Name} still has ${ahead}. Take those off first. ${NOTHING_ERASED}`);

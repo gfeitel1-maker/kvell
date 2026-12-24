@@ -10,7 +10,8 @@ import type { Saved } from 'c/kvellErasePerson';
  * a teacher's card; why it can't be done yet is the door's to say.
  *
  * Inputs: `found` (what the door said of the name last looked for), `finding`, `problem` (why it couldn't be looked for), `today`,
- * `saved` (what became of an erasure, as c/kvellErasePerson takes it), `sending`. Events: `find` { name, number }, and
+ * `saved` (what became of an erasure, as c/kvellErasePerson takes it), `sending` (nothing can be typed meanwhile: it would take away the
+ * one place that says what became of an erasure). Events: `find` { name, number }, and
  * `erase` { change }, c/kvellErasePerson's own.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.

@@ -293,7 +293,7 @@ private class KvellAccessRemovalsTest {
         Assert.isTrue(saved.Only_People_Chosen__c, 'kept to the people chosen');
         KvellAccessStore.busyInTest = true; // nothing there takes the lock
         Integer before = Limits.getQueries();
-        KvellAccessParts.hold();
+        KvellAccessParts.hold('Nothing was saved.');
         KvellAccessParts.added(elm);
         KvellAccessParts.removed(elm, 'Elm Example', true);
         Assert.areEqual(before, Limits.getQueries(), 'it is known already that the center isn\'t moved over');

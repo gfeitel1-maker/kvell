@@ -106,6 +106,19 @@ describe('for a super admin', () => {
             expect(center.door.findToErase('Pat Example').found).toBe('one');
         });
 
+        test('nobody else\'s name can be typed until the door has answered, so its answer is always said', async () => {
+            let refuse;
+            const { el } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), calls: { erase: () => new Promise((done) => (refuse = () => done({ ok: false, kind: 'refused', message: 'Not yet. Nothing was erased.' }))) } });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(asks(el, '[data-erase-status]').textContent).toBe('Erasing…');
+            expect(inside(el, '[data-field=name]').readOnly).toBe(true);
+            refuse();
+            await settle();
+            expect(asks(el, '[data-erase-status]').textContent).toBe('Not yet. Nothing was erased.');
+            expect(inside(el, '[data-field=name]').readOnly).toBe(false);
+        });
+
         test('someone who changed since they were found is to be found again', async () => {
             const { el } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), calls: { erase: async () => ({ ok: false, kind: 'changed', message: 'Please find them again. Nothing was erased.' }) } });
             await find(el, 'Pat Example');

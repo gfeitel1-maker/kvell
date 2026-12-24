@@ -53,7 +53,11 @@ private class KvellEraseElsewhereTest {
     }
 
     private static Map<String, Object> erase(String first, Id teacherId, Object seen) {
-        String change = JSON.serialize(new Map<String, Object>{ 'erase' => teacherId, 'name' => 'ana  example', 'seen' => seen, 'elsewhere' => true });
+        return erase(first, teacherId, seen, 'ana  example');
+    }
+
+    private static Map<String, Object> erase(String first, Id teacherId, Object seen, String name) {
+        String change = JSON.serialize(new Map<String, Object>{ 'erase' => teacherId, 'name' => name, 'seen' => seen, 'elsewhere' => true });
         Map<String, Object> answer;
         System.runAs(people.get(first)) {
             answer = KvellController.applyChange(change);
@@ -153,11 +157,30 @@ private class KvellEraseElsewhereTest {
         Map<String, Object> late = erase('Dana', teacherId, '2020-01-06T15:00:00.000Z');
         Assert.areEqual('changed', late.get('kind'), String.valueOf(late));
         Assert.areEqual(KvellEraseElsewhere.CHANGED, late.get('message'));
+        Assert.areEqual(NOT_YET, erase('Dana', teacherId, '2020-01-06T15:00:00.000Z', '?').get('message'), 'a wrong name, never that they changed');
         insert new Kvell_Meeting__c(Teacher__c = teacherId, Label__c = 'Staff meeting', Meeting_Key__c = 'm-staff', Weekday__c = 'Monday', Start_Time__c = Time.newInstance(12, 0, 0, 0), End_Time__c = Time.newInstance(13, 0, 0, 0));
         String before = everything();
         Assert.areEqual(NOT_YET, erase('Dana', teacherId, fresh()).get('message'), 'a meeting place');
         Assert.areEqual(NOT_YET, erase('Dana', people.get('Ana').Id, fresh()).get('message'), 'no teacher at all');
         Test.stopTest();
+        Assert.areEqual(before, everything(), 'nothing is erased');
+    }
+
+    // HIST-31: Salesforce's limits refuse it whole, in words that tell nothing of how much the department holds.
+    @IsTest
+    static void tooMuchForOneGoTellsNothingOfTheDepartment() {
+        moveOver();
+        Id teacherId = teacher().Id;
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>();
+        for (Integer i = 0; i < 2; i++) lines.add(new Kvell_Change__c(Center__c = maple, Label__c = 'Changed Ana Example', Area__c = 'Teachers', Action__c = 'Changed', Records__c = '[]'));
+        insert lines;
+        String before = everything();
+        Test.startTest(); // its own count of queries
+        KvellErase.MOST_REWRITTEN = 1; // two entries to rewrite
+        Map<String, Object> answer = erase('Dana', teacherId, fresh());
+        Test.stopTest();
+        Assert.areEqual('refused', answer.get('kind'), String.valueOf(answer));
+        Assert.areEqual(KvellEraseElsewhere.NOT_IN_ONE_GO, answer.get('message'));
         Assert.areEqual(before, everything(), 'nothing is erased');
     }
 

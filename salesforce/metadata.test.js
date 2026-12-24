@@ -1039,6 +1039,10 @@ describe('Salesforce files', () => {
         const erases = door.slice(door.indexOf('Object> erase('));
         expect(erases.indexOf('KvellAccessParts.hold(KvellErase.NOTHING);')).toBeGreaterThan(0);
         expect(erases.indexOf('KvellAccessParts.hold(KvellErase.NOTHING);')).toBeLessThan(erases.indexOf('arrive((String)'));
+        // GitHub doesn't compile Apex: each call, the tests' too, says what a refusal leaves undone.
+        const holds = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls')).flatMap((f) => [...fs.readFileSync(path.join(root, 'classes', f), 'utf8').matchAll(/KvellAccessParts\.hold\(([^)]*)\)/g)].map((m) => [f, m[1]]));
+        expect(holds.length).toBeGreaterThan(2);
+        expect(holds.filter(([, said]) => !said)).toEqual([]);
         // Each of its three does nothing at all in a center not moved over.
         const parts = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessParts.cls'), 'utf8'));
         expect(parts.match(/public static void \w+\([^)]*\) \{\s+if \(!KvellAccessStore\.movedOver\(\)\) return;/g)).toHaveLength(3);

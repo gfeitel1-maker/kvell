@@ -62,6 +62,24 @@ describe('finding someone to erase', () => {
         expect(find.mock.calls.at(-1)[0].detail).toEqual({ name: 'Kim Example', number: null });
     });
 
+    test('nothing can be typed over someone while they are erased, so what the door says of it stays on screen', async () => {
+        const el = render();
+        await type(el, 'name', 'Ana Example');
+        await press(el);
+        await answer(el, { found: 'several' });
+        await type(el, 'number', '7');
+        await press(el);
+        await answer(el, { found: 'one', id: 't1', name: 'Ana Example' });
+        const locked = () => ['name', 'number'].map((field) => $(el, `[data-field=${field}]`).readOnly);
+        expect(locked()).toEqual([false, false]);
+        el.sending = true;
+        await settle();
+        expect(locked()).toEqual([true, true]);
+        el.sending = false;
+        await settle();
+        expect(locked()).toEqual([false, false]);
+    });
+
     test('one person found is handed to the warning, until another name is typed; a problem is said', async () => {
         const el = render();
         await type(el, 'name', 'ana example');

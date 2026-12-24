@@ -487,7 +487,7 @@ describe('a name taken out', () => {
         expect(card).toMatchObject({ title: "Take Gus Example's name out?", yes: 'Take their name out', done: 'Taken out. Kvell now says "an erased person" in place of their name.' });
         expect(card.now[0]).toBe('Says "an erased person" in place of their name everywhere on People and access, in the old lines of the access record too, for each of their 2 sign-ins: Gus Example, G Example.');
         expect(card.now).toEqual(expect.arrayContaining(PART.people.nameOut));
-        expect(card.stays).toEqual(['The history of each department: it still says who made each past change.', "Their job's record, if they have one here. It is erased in their department.", ...PART.people.nameStays, 'Kvell files already saved.']);
+        expect(card.stays).toEqual(['The history of each department: it still says who made each past change.', 'The messages they sent: each still says who sent it.', "Their job's record, if they have one here. You can erase it under \"Erase a person's details\" on this page.", ...PART.people.nameStays, 'Kvell files already saved.']);
         const again = v.taking({ do: 'eraseName', user: 'pat' });
         expect(again).toMatchObject({ title: 'Take their name out again?', yes: 'Take it out again' });
         expect(JSON.stringify(again)).not.toContain('Pat Example');

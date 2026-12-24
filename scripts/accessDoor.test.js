@@ -385,7 +385,7 @@ describe('erasing a person from People and access, in a center moved over', () =
         const door = withAna({ access: { positions }, teachers: [{ ...RECORDS.teachers[0], Active__c: false }, { Id: 't8', Name: 'ANA example', Center__c: 'c1', Active__c: true, Employee_Number__c: '8' }] });
         expect(find(door)).toEqual({ ok: true, now: expect.any(String), found: 'several' });
         const said = eraseFound(door, find(door, 'Ana Example', '7')).said;
-        expect(said).toBe("Erased a person's details. Their name was left in messages, notes and history lines: another teacher here has the same name.");
+        expect(said).toBe("Erased a person's details. Their name or some of their details may still be in other text there. Someone who opens that department can look.");
         expect(door.state().access.positions).toEqual(positions);
         const odd = withAna({ access: { positions, parts: 'odd', record: [null, { What: 'removedPart', Name: 'Ana Example', Positions: 'odd' }, { What: 'asked', Title: 'Ana Example' }] } });
         odd.state().access.users.forEach((u) => expect(u.Id).toBeTruthy());

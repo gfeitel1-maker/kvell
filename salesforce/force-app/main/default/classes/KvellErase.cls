@@ -74,8 +74,7 @@ public with sharing class KvellErase {
     public static final String LABEL = 'Erased a person\'s details';
     public static final String GROUP_ID = 'erase';
     public static final String NOTHING = 'Nothing was erased.';
-    @TestVisible
-    private static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
+    public static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
     /** HIST-32: what an address or a mobile taken out of text is written as. */
     @TestVisible
     private static final String REMOVED = '(removed)';
@@ -371,11 +370,12 @@ public with sharing class KvellErase {
      * HIST-30, HIST-34: an erasure's answer (memoryDoor's erasedSaid): "Erased a person's details.", then why their name was
      * left (`left`), the rooms, programs and age groups whose name still holds it (`stillIn`, three named in the center's
      * words, then "and N more") with the screen each is renamed in, and one sentence of what else was knowingly left
-     * (`kept`, in KEPT_ORDER). `elsewhere`, in a department whoever erased may not open, no place is named.
+     * (`kept`, in KEPT_ORDER). `elsewhere`, in a department whoever erased may not open, nothing is said of who or what else
+     * is there: no place is named, and all else left is one sentence, whatever it is.
      */
     private static String erasedSaid(String left, List<Place> stillIn, Set<String> kept, Boolean elsewhere) {
         List<String> said = new List<String>{ LABEL + '.' };
-        if (left != '') said.add('Their name was left in messages, notes and history lines: ' + left + '.');
+        if (left != '' && !elsewhere) said.add('Their name was left in messages, notes and history lines: ' + left + '.');
         if (!stillIn.isEmpty() && elsewhere) {
             said.add('Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.');
         } else if (!stillIn.isEmpty()) {
@@ -403,7 +403,9 @@ public with sharing class KvellErase {
         }
         List<String> phrases = new List<String>();
         for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(KEPT_WORDS.get(key));
-        if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
+        if (elsewhere) {
+            if (left != '' || !phrases.isEmpty()) said.add('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
+        } else if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
         return String.join(said, ' ');
     }
 

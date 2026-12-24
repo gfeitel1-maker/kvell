@@ -500,7 +500,8 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
                 "You can't undo it. Their name comes back only if they are let in again."
             ],
             stays: [
-                "The history of each department: it still says who made each past change.", "Their job's record, if they have one here. It is erased in their department.",
+                "The history of each department: it still says who made each past change.", "The messages they sent: each still says who sent it.",
+                `Their job's record, if they have one here. You can erase it under "Erase a person's details" on this page.`,
                 ...PART.people.nameStays, 'Kvell files already saved.'
             ],
             yes: row.isAgain ? 'Take it out again' : 'Take their name out',

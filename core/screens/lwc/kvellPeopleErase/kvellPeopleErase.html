@@ -4,11 +4,11 @@
         <p class="kv-label">For someone in a department you don't open. Type their whole name: part of a name finds nobody.</p>
         <label class="kv-field">
             <span>Their whole name</span>
-            <input class="kv-input" data-field="name" autocomplete="off" value={name} oninput={typeName} onkeydown={enter} />
+            <input class="kv-input" data-field="name" autocomplete="off" value={name} readonly={sending} oninput={typeName} onkeydown={enter} />
         </label>
         <label lwc:if={asksNumber} class="kv-field">
             <span>Their ID number</span>
-            <input class="kv-input" data-field="number" autocomplete="off" value={number} oninput={typeNumber} onkeydown={enter} />
+            <input class="kv-input" data-field="number" autocomplete="off" value={number} readonly={sending} oninput={typeNumber} onkeydown={enter} />
         </label>
         <p class="kv-status" role="status" data-says>{says}</p>
         <p lwc:if={problem} class="kv-warning kv-status" role="alert" data-problem>{problem}</p>

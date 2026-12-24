@@ -5,7 +5,8 @@
  *
  * It asks who may first, before it reads anything, and tells nothing of the department: `find` answers only that one person, or
  * none, or several, have a whole name, and every reason they can't be erased yet is one sentence (NOT_YET), since each would say
- * something of its schedule. It answers as core/door/memoryDoor.js does.
+ * something of its schedule. The name typed is looked at before whether the person changed: answered otherwise, any id would tell
+ * whether it is someone there, and when they last changed. It answers as core/door/memoryDoor.js does.
  */
 public without sharing class KvellEraseElsewhere {
     @TestVisible
@@ -14,6 +15,10 @@ public without sharing class KvellEraseElsewhere {
     private static final String NOT_YET = 'This person can\'t be erased yet. Their department has to make them inactive and clear what is still planned. ' + KvellErase.NOTHING;
     @TestVisible
     private static final String CHANGED = 'Something about this person changed since you looked. Please find them again. ' + KvellErase.NOTHING;
+
+    /** In place of KvellErase.TOO_MUCH, which would tell how much history the department has. Salesforce's limits alone refuse so. */
+    @TestVisible
+    private static final String NOT_IN_ONE_GO = 'Kvell can\'t erase this person in one go. ' + KvellErase.NOTHING;
 
     /**
      * Whoever, not erased, has this whole name, compared as an erasure compares the typed one: { ok, now, found }, `found` being
@@ -63,12 +68,17 @@ public without sharing class KvellEraseElsewhere {
         ];
         if (found.isEmpty() || found[0].Erased__c) throw new KvellDoor.RefusalException(NOT_YET);
         Kvell_Teacher__c t = found[0];
+        if (!(change.get('name') instanceof String) || !KvellErase.sameName((String) change.get('name'), t.Name)) throw new KvellDoor.RefusalException(NOT_YET);
         if (KvellDoor.savedSince(t, seen)) throw new KvellDoor.ChangedSinceException(CHANGED);
         Date today = Date.valueOf(Datetime.now().format('yyyy-MM-dd', KvellLocations.zoneOf(t.Center__r)));
         if (t.Active__c && !(t.Inactive_From__c != null && t.Inactive_From__c <= today)) throw new KvellDoor.RefusalException(NOT_YET);
         nothingPlanned(t.Id, today);
-        if (!(change.get('name') instanceof String) || !KvellErase.sameName((String) change.get('name'), t.Name)) throw new KvellDoor.RefusalException(NOT_YET);
-        return KvellErase.carryOut(t.Center__c, t, today, true);
+        try {
+            return KvellErase.carryOut(t.Center__c, t, today, true);
+        } catch (KvellDoor.RefusalException e) {
+            if (e.getMessage() != KvellErase.TOO_MUCH) throw e;
+            throw new KvellDoor.RefusalException(NOT_IN_ONE_GO);
+        }
     }
 
     /** Refused when anything is planned for the person from today on: what KvellErase looks for, without saying what. */
