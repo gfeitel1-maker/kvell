@@ -1,8 +1,9 @@
 /**
  * What the KvellCenter trigger does in a center moved over to People and access (docs/engineering/access-salesforce.md, "Who
  * owns a department"): every location is a department the empty queue owns, kept to the people chosen, and is added and
- * removed by Kvell's door alone, so access comes and goes with it. No center is moved over yet; in any other the trigger never
- * comes here.
+ * removed by Kvell's door alone, so access comes and goes with it. One the center had before it was moved over keeps its owner
+ * and its box until the move's tidying gives it to the queue (docs/engineering/access-move.md, "The switch"). No center is moved
+ * over yet; in any other the trigger never comes here.
  */
 public without sharing class KvellAccessDepartments {
     @TestVisible
@@ -14,11 +15,15 @@ public without sharing class KvellAccessDepartments {
     /** The queue with nobody in it (queues/); a test gives another name to be without one. */
     @TestVisible
     private static String queueName = 'Kvell_Departments';
+    /** True only while this class gives locations to the queue, so the trigger does that to them. */
+    private static Boolean giving = false;
 
     /**
      * For the trigger alone, whoever saves, a system administrator too. It holds to this:
-     * - before a location is added, or changed, its owner is the queue and it is kept to the people chosen, whatever was sent;
-     *   where the queue isn't there, one isn't added, and one changed keeps the owner it had;
+     * - before a location is added its owner is the queue and it is kept to the people chosen, whatever was sent; where the queue
+     *   isn't there, one isn't added;
+     * - one changed keeps the owner and the box it had, whatever was sent, since its owner may have no share of their own yet.
+     *   Only giveToQueue and takeFrom hand one to the queue, and then it is kept to the people chosen too;
      * - one is added only by Kvell's door, one at a time, and never restored: it would have no part, and open to nobody;
      * - one is deleted only by Kvell's door, or when the access records can be read and no part is its own, so a stray can be
      *   cleared; and either way only when it is empty (DATA-41).
@@ -45,8 +50,15 @@ public without sharing class KvellAccessDepartments {
     }
 
     private static void changing(List<Kvell_Center__c> locations, Map<Id, Kvell_Center__c> before) {
-        Id queue = queueId();
-        for (Kvell_Center__c c : locations) keep(c, queue == null ? before.get(c.Id).OwnerId : queue);
+        Id queue = giving ? queueId() : null;
+        for (Kvell_Center__c c : locations) {
+            if (queue != null) {
+                keep(c, queue);
+                continue;
+            }
+            c.OwnerId = before.get(c.Id).OwnerId;
+            c.Only_People_Chosen__c = before.get(c.Id).Only_People_Chosen__c;
+        }
     }
 
     private static void keep(Kvell_Center__c c, Id owner) {
@@ -78,7 +90,34 @@ public without sharing class KvellAccessDepartments {
     public static void takeFrom(Set<Id> people) {
         if (!KvellAccessStore.movedOver()) return;
         List<Kvell_Center__c> theirs = [SELECT Id FROM Kvell_Center__c WHERE OwnerId IN :people WITH SYSTEM_MODE];
-        if (!theirs.isEmpty()) Database.update(theirs, false, AccessLevel.SYSTEM_MODE);
+        give(theirs);
+    }
+
+    /** For the move's tidying alone (KvellMoveTidy): gives the queue this department, and keeps it to the people chosen. Whether it is the queue's now. */
+    public static Boolean giveToQueue(Id department) {
+        return KvellAccessStore.movedOver() && queueId() != null && give(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = department) });
+    }
+
+    /** Whether every one was saved. */
+    private static Boolean give(List<Kvell_Center__c> locations) {
+        Boolean allSaved = true;
+        giving = true;
+        try {
+            for (Database.SaveResult result : Database.update(locations, false, AccessLevel.SYSTEM_MODE)) allSaved = allSaved && result.isSuccess();
+        } finally {
+            giving = false;
+        }
+        return allSaved;
+    }
+
+    /** The departments the queue doesn't own yet, or that aren't kept to the people chosen, by name; every one when there is no queue. */
+    public static List<Id> notGiven() {
+        Id queue = queueId();
+        List<Id> found = new List<Id>();
+        for (Kvell_Center__c c : [SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WITH SYSTEM_MODE ORDER BY Name, Id]) {
+            if (queue == null || c.OwnerId != queue || !c.Only_People_Chosen__c) found.add(c.Id);
+        }
+        return found;
     }
 
     /** Those of these people who own a department. */
@@ -107,7 +146,7 @@ public without sharing class KvellAccessDepartments {
     }
 
     /** The queue, when it is there and may own a location; null otherwise. */
-    private static Id queueId() {
+    public static Id queueId() {
         for (QueueSobject q : [SELECT QueueId FROM QueueSobject WHERE SobjectType = 'Kvell_Center__c' AND Queue.DeveloperName = :queueName WITH SYSTEM_MODE LIMIT 1]) return q.QueueId;
         return null;
     }

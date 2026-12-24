@@ -1,6 +1,6 @@
 /**
- * A center moved over to People and access, for tests alone (docs/engineering/access-salesforce.md). `past` is the only way
- * one is made anywhere in Kvell yet: it sets a flag private to KvellAccessStore, which only test code can reach and which
+ * A center moved over to People and access, for tests alone (docs/engineering/access-salesforce.md). `past` makes one without
+ * the move (KvellTestMove goes through it): it sets a flag private to KvellAccessStore, which only test code can reach and which
  * counts only while a test runs. Every name is invented.
  */
 @IsTest
@@ -45,6 +45,21 @@ public without sharing class KvellTestAccess {
         Kvell_Access__c row = new Kvell_Access__c(Key__c = 'center', Body_1__c = JSON.serialize(center));
         past('insert', row);
         return row;
+    }
+
+    /** Every department given to the queue and kept to the people chosen, as the move's tidying does; the shares stay as they are. */
+    public static void giveToQueue() {
+        giveToQueue(new Map<Id, Kvell_Center__c>([SELECT Id FROM Kvell_Center__c]).keySet());
+    }
+
+    /** The same, of these alone. */
+    public static void giveToQueue(Set<Id> departments) {
+        for (Id department : departments) Assert.isTrue(KvellAccessDepartments.giveToQueue(department), 'a department given to the queue');
+    }
+
+    /** The center moved over by someone else in the middle of a call: what that call has read already it still remembers. */
+    public static void moveOverMeanwhile() {
+        pastTheTriggers('insert', new List<SObject>{ new Kvell_Access__c(Key__c = 'center', Body_1__c = '{}') });
     }
 
     /** These records in place of those kept, as if a change had made them; nothing else is touched. */

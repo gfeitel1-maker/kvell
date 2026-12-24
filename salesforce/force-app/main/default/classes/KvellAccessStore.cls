@@ -6,7 +6,8 @@
  * about who may, nor who may read the access record: KvellMay answers that. may, opens and counts ask it about whoever is
  * signed in; whoever reads or saves here for anything else must ask it themselves.
  *
- * No center is moved over yet, and nothing here can move one: only a test can make the record that says so (`openInTest`).
+ * No center is moved over yet. The one way to move one is moveOver(), which KvellMove alone calls, and nobody can open a move
+ * outside a test. A test can also make the record that says so (`openInTest`).
  */
 public without sharing class KvellAccessStore {
     /** Someone else is changing access, and Salesforce stopped waiting for them. Nothing was saved. */
@@ -43,6 +44,8 @@ public without sharing class KvellAccessStore {
     private static Boolean saving = false;
     /** True only while takeNamesOut() writes entries over, so their trigger lets that through. */
     private static Boolean takingOut = false;
+    /** True only while moveOver() makes the record, so its trigger lets that one through. */
+    private static Boolean beginning = false;
     /**
      * Lets a test, and nothing else, past the triggers: to make the record that moves a center over, or to lose it. It is
      * private, so outside this class only test code can set it, and it counts only while a test runs. Nothing here sets it.
@@ -163,7 +166,7 @@ public without sharing class KvellAccessStore {
             if (Test.isRunningTest() && busyInTest) throw new QueryException('Record Currently Unavailable: the record is being modified by another user.');
             rows = [SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE];
         } catch (QueryException e) {
-            if (e.getMessage().contains('Record Currently Unavailable') || e.getMessage().contains('UNABLE_TO_LOCK_ROW')) throw new BusyException();
+            if (isBusy(e)) throw new BusyException();
             throw e;
         }
         Map<String, Object> center = recordsIn(rows);
@@ -175,6 +178,11 @@ public without sharing class KvellAccessStore {
         if (Test.isRunningTest() && takenInTest) nextPlace = 0;
         locked = rows[0].Id;
         return center;
+    }
+
+    /** Whether a query that locks a record failed because someone else holds it. */
+    public static Boolean isBusy(QueryException e) {
+        return e.getMessage().contains('Record Currently Unavailable') || e.getMessage().contains('UNABLE_TO_LOCK_ROW');
     }
 
     /**
@@ -207,6 +215,64 @@ public without sharing class KvellAccessStore {
         } finally {
             saving = false;
         }
+    }
+
+    // ---------- a center moved over ----------
+
+    /**
+     * For KvellMove alone, in the one save that moves a center over, under its own lock: makes the access records with these first
+     * entries, in order, and reads all of it back. UnreadableException when the center is moved over already, or anything doesn't
+     * fit or isn't there exactly as it was made: the caller then puts everything back. What it is given stays as it was.
+     */
+    public static void moveOver(Map<String, Object> center, List<Object> firstEntries) {
+        locked = null;
+        moved = null; // whatever was found before the caller's lock
+        forget();
+        if (movedOver() || center == null || firstEntries.isEmpty()) throw new UnreadableException();
+        Map<String, Object> kept = center.clone();
+        kept.remove('record');
+        Kvell_Access__c row = new Kvell_Access__c(Key__c = KEY);
+        putBodies(row, kept);
+        List<Kvell_Access_Entry__c> entries = new List<Kvell_Access_Entry__c>();
+        for (Object one : firstEntries) {
+            Kvell_Access_Entry__c entry = entryFrom(new List<Object>{ one });
+            entry.Seq__c = entries.size();
+            entries.add(entry);
+        }
+        beginning = true;
+        saving = true;
+        try {
+            insert as system row;
+            insert as system entries;
+        } finally {
+            saving = false;
+            beginning = false;
+            moved = null; // asked again: it is there now, or the caller is putting it back
+        }
+        Boolean same = true;
+        Kvell_Access__c saved = [SELECT Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :row.Id WITH SYSTEM_MODE];
+        for (SObjectField body : BODIES) same = same && isSameText((String) row.get(body), (String) saved.get(body));
+        List<Kvell_Access_Entry__c> there = [SELECT Body__c FROM Kvell_Access_Entry__c WITH SYSTEM_MODE ORDER BY Seq__c];
+        same = same && there.size() == entries.size();
+        for (Integer i = 0; same && i < entries.size(); i++) same = isSameText(entries[i].Body__c, there[i].Body__c);
+        if (!same) throw new UnreadableException();
+    }
+
+    /** The very same text, capitals too, or both nothing. */
+    private static Boolean isSameText(String one, String other) {
+        return String.isEmpty(one) || String.isEmpty(other) ? String.isEmpty(one) && String.isEmpty(other) : one.equals(other);
+    }
+
+    /** For the record's trigger alone: whether moveOver() is what is making it. */
+    public static Boolean isBeginning() {
+        return beginning;
+    }
+
+    /** After a wait for KvellMove's lock, or a save put back: whether the center is moved over is asked again. */
+    public static Boolean movedOverByNow() {
+        moved = null;
+        forget();
+        return movedOver();
     }
 
     // ---------- a person erased ----------
@@ -243,14 +309,17 @@ public without sharing class KvellAccessStore {
             }
         }
         List<Kvell_Access_Entry__c> changed = new List<Kvell_Access_Entry__c>();
-        for (Kvell_Access_Entry__c entry : [SELECT Id, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('addedPosition', 'removedPart') WITH SYSTEM_MODE]) {
+        for (Kvell_Access_Entry__c entry : [SELECT Id, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('addedPosition', 'removedPart', 'moved') WITH SYSTEM_MODE]) {
             Object held = entryIn(entry);
             if (!(held instanceof Map<String, Object>)) continue;
             Map<String, Object> fields = (Map<String, Object>) held;
-            Boolean isPart = 'removedPart'.equals(KvellMay.idOf(fields.get('What')));
-            if (!isPart && !'addedPosition'.equals(KvellMay.idOf(fields.get('What')))) continue;
-            Boolean took = takenFrom(new List<Object>{ fields }, isPart ? 'Name' : 'Title', names);
-            if (isPart && takenFrom(fields.get('Positions'), 'Title', names)) took = true;
+            String what = KvellMay.idOf(fields.get('What'));
+            Boolean took = false;
+            if ('removedPart'.equals(what)) took = takenFrom(new List<Object>{ fields }, 'Name', names);
+            else if ('addedPosition'.equals(what)) took = takenFrom(new List<Object>{ fields }, 'Title', names);
+            else if ('moved'.equals(what)) took = takenFrom(fields.get('Parts'), 'Name', names);
+            else continue;
+            if (!'addedPosition'.equals(what) && takenFrom(fields.get('Positions'), 'Title', names)) took = true;
             if (!took) continue;
             String body = JSON.serialize(fields);
             if (body.length() > MOST) throw new UnreadableException();
@@ -385,8 +454,8 @@ public without sharing class KvellAccessStore {
 
     /**
      * For the two objects' triggers alone: refuses these rows, whoever saves them, a system administrator too. Only this class
-     * gets through, and only with what it does (`isOurs`): a change to the record, a new entry, or an entry written over by
-     * takeNamesOut(). So making, deleting or restoring the record, and deleting or restoring an entry, are refused always.
+     * gets through, and only with what it does (`isOurs`): the record made by moveOver(), a change to it, a new entry, or an entry
+     * written over by takeNamesOut(). So deleting or restoring the record, or an entry, is refused always.
      */
     public static void guard(List<SObject> rows, Boolean isOurs) {
         if ((saving || takingOut) && isOurs) return;
@@ -443,10 +512,10 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * The text in pieces that fit the fields, in order. Salesforce may trim white space at a field's ends, and half an emoji
+     * The text in pieces that fit the fields, in order, at most as many as there are (KvellMove has as many, as long). Salesforce may trim white space at a field's ends, and half an emoji
      * is no character, so a cut is moved back until the characters on both sides of it are plain ones.
      */
-    private static List<String> cut(String text) {
+    public static List<String> cut(String text) {
         List<String> pieces = new List<String>();
         Integer start = 0;
         while (start < text.length()) {

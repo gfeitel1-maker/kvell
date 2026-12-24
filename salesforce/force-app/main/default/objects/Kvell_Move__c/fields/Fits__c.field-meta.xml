@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fits__c</fullName>
+    <description>Whether a move of what was last found can be worked out in what Salesforce allows one call: trying while that is being tried, then yes or no. Still trying with no job left means that Salesforce stopped it, so it is too large.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Whether this center is small enough to be moved. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Fits</label>
+    <length>20</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

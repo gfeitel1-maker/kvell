@@ -369,6 +369,38 @@ private class KvellAccessStoreTest {
         Assert.areEqual('[]', JSON.serialize(KvellAccessStore.read().get('record')), 'nor read with them');
     }
 
+    // The one way a center is moved over: the records and first entries read back as given, once, and nothing kept when anything is wrong.
+    @IsTest
+    static void oneWayInMakesTheRecord() {
+        Map<String, Object> center = record('{"zone":"America/New_York","parts":[{"Id":"p1","Name":"  Center  ","Under":null}],"users":[]}');
+        List<Object> first = new List<Object>{ record('{"What":"moved","At":"2026-12-01T15:00:00.000Z"}'), record('{"What":"named","User":"u1"}') };
+        for (List<Object> bad : new List<List<Object>>{ new List<Object>(), null }) {
+            try {
+                if (bad == null) KvellAccessStore.moveOver(null, first);
+                else KvellAccessStore.moveOver(center, bad);
+                Assert.fail('nothing to begin with');
+            } catch (KvellAccessStore.UnreadableException e) {
+                Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c], 'nothing is made');
+            }
+        }
+        KvellAccessStore.moveOver(center, first);
+        Assert.isTrue(KvellAccessStore.movedOver(), 'moved over from here on');
+        Assert.areEqual(written(center), written(JSON.deserializeUntyped(pieces()[0])), 'as given');
+        List<Kvell_Access_Entry__c> entries = [SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c ORDER BY Seq__c];
+        Assert.areEqual(2, entries.size(), 'each entry');
+        for (Integer i = 0; i < 2; i++) {
+            Assert.areEqual(i, entries[i].Seq__c.intValue(), 'from the first place');
+            Assert.areEqual(written(first[i]), written(record(entries[i].Body__c)), 'in order');
+        }
+        try {
+            KvellAccessStore.moveOver(center, first);
+            Assert.fail('a second time');
+        } catch (KvellAccessStore.UnreadableException e) {
+            Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Access__c], 'one record still');
+        }
+        assertRefused('insert', new Kvell_Access_Entry__c(Seq__c = 7, Body__c = '{}'), 'once it is done');
+    }
+
     /** Takes out one made-up name, as an erasure would. */
     private class Without implements KvellAccessStore.TakesOut {
         public String takeOut(String text) {
@@ -385,7 +417,9 @@ private class KvellAccessStoreTest {
             record('{"What":"addedPosition","Title":"Lead, Ana Example","User":"Ana Example"}'),
             record('{"What":"removedPart","Name":"Ana Example House","Part":"Ana Example","Positions":[{"Position":"q1","Title":"Ana Example"},{"Position":"q2"}]}'),
             record('{"What":"removedPart","Name":"Elsewhere","Positions":"Ana Example"}'),
-            record('{"What":"steppedDown","Title":"Ana Example"}')
+            record('{"What":"steppedDown","Title":"Ana Example"}'),
+            record('{"What":"moved","Parts":[{"Id":"p1","Name":"Ana Example House"},{"Id":"Ana Example"}],"Positions":[{"Id":"q1","Title":"Ana Example","Holders":[{"User":"Ana Example"}]}],"LeftOut":[{"User":"Ana Example"}]}'),
+            record('{"What":"moved","Parts":"Ana Example","Positions":[7,{"Id":"Ana Example"}]}')
         };
         for (Map<String, Object> one : made) change(record(held), one);
         try {
@@ -404,7 +438,9 @@ private class KvellAccessStoreTest {
         Assert.areEqual(new List<String>{
             written(record('{"What":"addedPosition","Title":"Lead, Former teacher","User":"Ana Example"}')),
             written(record('{"What":"removedPart","Name":"Former teacher House","Part":"Ana Example","Positions":[{"Position":"q1","Title":"Former teacher"},{"Position":"q2"}]}')),
-            written(made[2]), written(made[3])
+            written(made[2]), written(made[3]),
+            written(record('{"What":"moved","Parts":[{"Id":"p1","Name":"Former teacher House"},{"Id":"Ana Example"}],"Positions":[{"Id":"q1","Title":"Former teacher","Holders":[{"User":"Ana Example"}]}],"LeftOut":[{"User":"Ana Example"}]}')),
+            written(made[5])
         }, bodies, 'the entries');
         Kvell_Access_Entry__c entry = [SELECT Id FROM Kvell_Access_Entry__c WHERE Seq__c = 0];
         assertRefused('update', new Kvell_Access_Entry__c(Id = entry.Id, Body__c = '{}'), 'once it is done');

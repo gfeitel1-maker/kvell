@@ -4,7 +4,7 @@
  * and who opens each location today and after, with why for every difference. Rust (core/engine/access) and JavaScript
  * (core/door/moveAccess.ts) answer it too, all three held to core/door/cases/staticresources/KvellAccessMoveCases.json.
  *
- * Nothing calls it yet. It reads nothing from Salesforce, saves nothing, and changes nothing it is given. Who opens a
+ * KvellMove calls it, by KvellMoveFacts. It reads nothing from Salesforce, saves nothing, and changes nothing it is given. Who opens a
  * location after the move is asked of the access question (KvellMay) on the very records that would be saved, and why
  * someone no longer does is worked out from the facts and the answers alone. So a mistake in making the records shows
  * as a difference nobody can explain, and stops the move.

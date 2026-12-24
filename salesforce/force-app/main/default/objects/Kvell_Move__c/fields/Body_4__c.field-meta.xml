@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Body_4__c</fullName>
+    <description>The fourth of four pieces of one text, cut across the four in order. Before the switch, what the last look found; after it, what the yes was said to (who was to open each location), as ids. Blank when the text ends before it.</description>
+    <inlineHelpText>Part of what the move found, as Kvell writes it. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Body 4</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

@@ -135,7 +135,7 @@ public without sharing class KvellAccessShares {
     }
 
     /** An owner's row, a sharing rule's or a role's is Salesforce's own, and can't be deleted. */
-    private static Boolean canDelete(String cause) {
+    public static Boolean canDelete(String cause) {
         return cause == 'Manual' || cause.endsWith('__c');
     }
 

@@ -4,8 +4,7 @@ What the records, shares, jobs and Apex classes are on Salesforce for a center m
 [access-question.md](access-question.md), what a change does is [access-changes.md](access-changes.md), what a door does around them is
 [access-door.md](access-door.md). This page changes none of their answers; where Salesforce can't follow one exactly, the end says what it does.
 
-**No center is moved over yet, and nothing here can move one.** Only a test makes the record that says so: the triggers refuse it to everyone,
-`KvellAccessStore` too, unless a flag private to that class is set, which only test code can set and which counts only while a test runs. Moving a center is a later step.
+**No center is moved over yet.** One thing can move one, the switch of [access-move.md](access-move.md) (`KvellMove`), and outside a test nobody can open a move: a flag private to that class says so, which only test code can set and which counts only while a test runs.
 
 Facts marked (step 0) ran on the real org. Facts marked (to check) are from Salesforce's published behaviour or are estimates, and the first dry run has to show them.
 
@@ -49,25 +48,25 @@ Two new objects. No permission set of Kvell's gives any right to either; Apex re
 - Salesforce lets a lock go at a rollback past it and at a callout, and `KvellAccessStore` isn't told. Whoever does either must lock and decide again. If they don't and someone else's change was saved in between, that change's entry has the place read with the lock, so the save is refused whole.
 - `Body__c` decides; the three copies only find. `removedAt` in what a request shows is read by `What__c = 'removed'` and `User__c` in the person's sign-ins, highest `Seq__c`.
 - An entry holds ids, not people's names, so taking out a sign-in's name changes none. An entry too long for its field refuses the change.
-- **Erasing a person's details is the one time an entry is changed.** Someone may have put a name in a position's title or a part's name, which `addedPosition` and `removedPart` copy. `KvellAccessStore.takeNamesOut` rewrites those texts alone, in the access records and in those entries, in the erasure's own save and under the lock, which an erasure in a center moved over takes before it reads anything. Someone else changing access just then is told apart: "Someone is changing access right now. Please try again in a moment. Nothing was erased."
+- **Erasing a person's details is the one time an entry is changed.** Someone may have put a name in a position's title or a part's name, which `addedPosition`, `removedPart` and `moved` copy. `KvellAccessStore.takeNamesOut` rewrites those texts alone, in the access records and in those entries, in the erasure's own save and under the lock, which an erasure in a center moved over takes before it reads anything. Someone else changing access just then is told apart: "Someone is changing access right now. Please try again in a moment. Nothing was erased."
 
 **What protects both**
 
 - Organization-wide default Private, no tab, no reports, no search, no history, no feed. No permission set of Kvell's names them, so a Kvell user finds nothing through a list view, a report or the API.
-- A trigger on each (`KvellAccessRecords`, `KvellAccessEntry`) refuses every insert, update, delete and undelete but the three things `KvellAccessStore` does while it saves (a private static flag, set around its own save and always cleared): changing the record (a change to access, or only `Shares_At__c` and `Seen_Past__c`, which takes no lock and adds no entry), adding an entry, and taking a name out of an entry's text for an erasure. Making, deleting or restoring the record, deleting or restoring an entry, and changing one for anything else, are refused even then. The move will need its own way to make the record.
+- A trigger on each (`KvellAccessRecords`, `KvellAccessEntry`) refuses every insert, update, delete and undelete but the four things `KvellAccessStore` does while it saves (a private static flag, set around its own save and always cleared): changing the record (a change to access, or only `Shares_At__c` and `Seen_Past__c`, which takes no lock and adds no entry), adding an entry, taking a name out of an entry's text for an erasure, and making the record where there is none (`moveOver`, for the switch of a center's move alone). Deleting or restoring the record, deleting or restoring an entry, and changing one for anything else, are refused even then.
 - `metadata.test.js` requires `Kvell_Admin` to cover every object and field but those on one named list, which no permission set may name, checked both ways. It also holds that no other class or trigger names either object.
-- **What this does not stop:** whoever administers Salesforce can read both, change the code, run Apex by hand that calls `KvellAccessStore` (which, in a center moved over, saves any access with any entry), build a flow on either object that changes the text or adds an entry while Kvell saves, or empty an object without its triggers running. None of these but changing the code can make the record that moves a center over. That is outside the wall, and People and access says so by naming them (below).
+- **What this does not stop:** whoever administers Salesforce can read both, change the code, run Apex by hand that calls `KvellAccessStore` (which, in a center moved over, saves any access with any entry), build a flow on either object that changes the text or adds an entry while Kvell saves, or empty an object without its triggers running. None of these but changing the code, or Apex by hand that calls `KvellAccessStore.moveOver`, can make the record that moves a center over. That is outside the wall, and People and access says so by naming them (below).
 
 ## Moved over
 
 A center is moved over when `Kvell_Access__c` has its record, **or** any `Kvell_Access_Entry__c` exists. The second is for a record lost some way the trigger didn't see: the center is then moved over with nothing readable, and opens nothing. With no record to lock, every change to access is refused as `unreadable`, and none is made.
 
 - `KvellAccessStore.movedOver()` is the only place that decides. It is asked once a transaction, at most two queries of one row, and remembered.
-- **Only a test moves one,** through `KvellTestAccess`, a test class no shipped code can use.
-- **One way only.** The record can't be deleted through a trigger, and no class has a call that makes or removes it.
+- **Only the switch moves one,** by `KvellAccessStore.moveOver`: the record and the first entries, read back in the same save and refused whole unless they are exactly what was given. `metadata.test.js` holds that `KvellMove` alone calls it, once. A test may also make one past the triggers, through `KvellTestAccess`, a test class no shipped code can use.
+- **One way only.** The record can't be deleted through a trigger, and no class has a call that removes it.
 - **No way back in yet** when no super admin who can sign in is left (ACCESS-62). It is left for the move (below), and no center may be moved before it exists.
 - If both objects were emptied, Kvell would answer as before the move. Every department would still be owned by the empty queue and kept to chosen people, so only those with today's all-locations permission would open anything.
-- **A center not moved over:** each class asks `movedOver()` first and, on no, runs today's lines as they are. The one new event, before update on a location, then does nothing at all. The added cost is those two small queries. Erasing keeps two fewer in reserve (`KvellErase`), so a history of any size is erased or refused as today; only a center moved over keeps three more, for the access records. Its owners, `Only_People_Chosen__c`, shares and every answer stay. The scheduled job ends at once. The one test whose count of queries takes them in (`KvellCalendarEventTest`, its first change) is raised by exactly that, and the check in `metadata.test.js` that pins the `KvellCenter` trigger's events gains `before update`. No other test there is today changes.
+- **A center not moved over:** each class asks `movedOver()` first and, on no, runs today's lines as they are. The one new event, before update on a location, then does nothing at all. The added cost is those two small queries. Erasing keeps two fewer in reserve (`KvellErase`), so a history of any size is erased or refused as today; only a center moved over keeps three more, for the access records. A load, and a change of who opens a location, or that adds or removes one, pay one more, which asks whether there is a move (access-move.md). Its owners, `Only_People_Chosen__c`, shares and every answer stay. The scheduled job ends at once. The one test whose count of queries takes them in (`KvellCalendarEventTest`, its first change) is raised by exactly that, and the check in `metadata.test.js` that pins the `KvellCenter` trigger's events gains `before update`. No other test there is today changes.
 
 ## Ids, day and people
 
@@ -92,11 +91,12 @@ A center is moved over when `Kvell_Access__c` has its record, **or** any `Kvell_
 
 ## Who owns a department
 
-A queue, `Kvell_Departments`, for `Kvell_Center__c`, with no members, kept in `queues/` with the rest of the package. Queue ownership, and people let in working normally under it, are proven (step 0). Whether an unmanaged package can carry a queue is not (to check): where it isn't there, the move's step makes it in Apex, as step 0 did.
+A queue, `Kvell_Departments`, for `Kvell_Center__c`, with no members, kept in `queues/` with the rest of the package. Queue ownership, and people let in working normally under it, are proven (step 0). Whether an unmanaged package can carry a queue is not (to check): where it isn't there, a job of the move makes it (`KvellMoveStep`), as step 0 did.
 
 In the `KvellCenter` trigger, only when moved over (`KvellAccessDepartments`; `KvellLocations.begin` is still called on insert alone: on an update it would close an open location):
 
-- **Before insert and before update:** `OwnerId` is set to the queue and `Only_People_Chosen__c` to true, whatever was sent. An owner changed by hand is put back in the same save.
+- **Before insert:** `OwnerId` is set to the queue and `Only_People_Chosen__c` to true, whatever was sent.
+- **Before update:** both stay as they were, whatever was sent, so an owner changed by hand is put back in the same save. Only `KvellAccessDepartments` itself gives a location to the queue: in the move's tidying (`giveToQueue`), and for someone removed (`takeFrom`). Until the tidying reaches it, a location is its old owner's, who may have no share of their own.
 - **Insert** is refused unless Kvell's door is adding it, one at a time; **after undelete,** always, since the door restores none: "Locations are added in Kvell, in Setup. Nothing was saved." The door says what it adds, and which one it removes, in two private fields of `KvellDoor`, set around that one save and cleared after it. Made or restored any other way, one would have no part, open to nobody, and could never be used ("Settled here", 6).
 - **After insert and update:** no `Every_Kvell_Admin__c` share is written.
 - **Before delete:** refused unless Kvell's door is removing that very one, so its part never stays behind: "Locations are removed in Kvell, in Setup. Nothing was saved." One with no part may be deleted in Salesforce when it is empty, as today, so a stray can be cleared; only when `parts` can be read (a list, every entry with an id) and none there has its id. Whoever deletes it, one with teachers, rooms or requests is refused, as today.
@@ -140,7 +140,7 @@ The second half of the first row is for access that had already run out: ending 
 - **The hourly job** is what makes dates work: a first day adds shares, a last day removes them, within the hour after midnight wherever the center is. It is also the repair. A failed run, a share made or deleted by hand, or an account turned back on is put right by the next one. Hourly costs little and needs no memory of which nights were missed; nightly would leave a failed night wrong for a day.
 - It is one scheduled job (`KvellAccessHourly`) that starts a batch over the departments, 10 at a time, each piece under the lock with a fresh read. If a batch is waiting or still running, the hourly start does nothing. A full matching asked for by a save or by `finish` is always started, unless one is waiting that hasn't begun: one already running may be past those departments, and matching twice does no harm. If Salesforce takes no more jobs at that moment, the save goes through all the same and the hourly job does it. `Shares_At__c` is set only when every piece finished with no failed row.
 - The scheduled class only finds the worker by name (`Type.forName`), so a waiting job shouldn't block a deploy of the worker (to check).
-- The job runs as whoever scheduled it, and is expected to stop if that person's account is turned off (to check). Kvell can't rely on it silently: when `Shares_At__c` is over 3 hours old, People and access says so. Scheduling it is a step of the move, not of this work.
+- The job runs as whoever scheduled it, and is expected to stop if that person's account is turned off (to check). Kvell can't rely on it silently: when `Shares_At__c` is over 3 hours old, People and access says so. The move schedules it (`KvellMoveStep`), and "Put this right" does it again when it is that late. `KvellAccessJob` tells `KvellMove` when every share is right, which is when the move is done.
 
 ## Who still sees a department in Salesforce
 
@@ -188,7 +188,7 @@ Nothing takes sets on a schedule: someone coming back is given Kvell Admin first
 | `changeAccess(change)` | `KvellPeople.change(change)`: text of JSON in, the door's answer out |
 | `findToErase(name, idNumber)` | `KvellPeople.findToErase(name, idNumber)`: a refusal is thrown. It saves nothing |
 | (Salesforce only) | `KvellPeople.older(before)`: super admins only; the entries of the access record just before that place, 500 at most, as `{ ok, from, record }`. Ask again from `from`, until it is 0 |
-| (Salesforce only) | `KvellPeople.finish(user)`: super admins only; starts the full matching and, when `user` is someone removed, gives the queue any department they still own and starts the sets job for that person's removed sign-ins and nobody else's, since another may be on their way back. With no `user`, as beside "over 3 hours old", the matching alone. It answers `{ ok: true }`, and `page` says what is left |
+| (Salesforce only) | `KvellPeople.finish(user)`: super admins only; starts the full matching and, when `user` is someone removed, gives the queue any department they still own and starts the sets job for that person's removed sign-ins and nobody else's, since another may be on their way back. With no `user`, as beside "over 3 hours old", the matching alone. When the center's move left something to do, it goes on with all of that, which ends with the matching. It answers `{ ok: true }`, and `page` says what is left |
 
 - `KvellPeople` is `with sharing`, answers only through the question, and is added to `Kvell_Admin`'s class access. A center not moved over is told "People and access isn't set up here."
 - For a super admin, `page` has one field more, `salesforce`. Other keepers don't send it, and the screen shows that part only when it is there:
@@ -196,13 +196,15 @@ Nothing takes sets on a schedule: someone coming back is given Kvell Admin first
   - `seesAll`: `{ count, people: [{ id, name }] }`, 500 people at most, by name, those whose name was taken out last and with none;
   - `seenPast`: `{ at, day, people, most: [{ id, name, count, first: [names] }] }`, null until the daily look has run, with no name for someone whose name was taken out;
   - `left`, by removed sign-in, one with nothing left out: `{ sets, shares, group, reads: [names], on }`, in the order of the list under "Removing someone". `shares` is also true while they still own a department;
-  - `sharesAt`, null until a full run has found every share right.
+  - `sharesAt`, null until a full run has found every share right;
+  - `moveLeft`, what the center's move left to do in Salesforce, as `left` in access-move.md; empty when nothing is.
 - A change someone else's gets ahead of, so that its entry's place is taken, is told the same as one that finds the lock held.
 - What anyone with Kvell Admin can send is read before the lock is taken, so a long text can't hold it: a change is parsed and looked over for half a character first, and what that found is said once it is known who asks. One of over 100,000 characters is `unreadable`, on Salesforce only; the longest real one, a yes that says back 800 people a move opens a part to, is about 20,000.
 - `KvellMayChange` is the change of access-changes.md in Apex, as `KvellMay` is the question: no query, no save, held to its 531 cases. Its `now.id` is made as above.
 - `email` in `people` is that account's email in Salesforce; where two of one name share the email as well, both have their username instead, which no two accounts share.
 - `KvellController.loadCenter` has `peopleAndAccess` as access-door.md says (`KvellAccessStore.peopleAndAccess`), and only in a center moved over.
-- The connector offers neither call.
+- `KvellMove.page()` and `KvellMove.change(change)` are the two calls of the move's page (access-move.md, "The calls the page makes"), for whoever opened the move alone. `KvellMove` is in `Kvell_Admin`'s class access, and asks who asks first at each.
+- The connector offers none of these calls.
 
 **What must ask, once moved over.** Everything goes through `KvellAccessStore.may(action)` for whoever is signed in, or `opens()` for every part at once and `counts()` for whether they are a user who counts on a day that can be read.
 All three read the records, and whether that person is turned off, once a transaction, and again after `lock()` or `save()`. `mayNow(action)` reads both again first.
@@ -247,6 +249,8 @@ Every class that queries `Kvell_Center__c`, or anything under it, in system mode
 | `KvellErase.Eraser` | Erasing must find a person's details wherever they are at that location, once the door and `KvellErase.erase` have checked who asks |
 | `KvellIdNumbers.Everywhere` | One series of ID numbers runs across every location, so making or checking one reads them all. `KvellDoor.alreadyHas` decides whether a name is said |
 | `KvellLocations.Everywhere` | Where a record belongs, whether there is a location at all, and what a location holds before it is removed. It answers ids and yes or no, never shown |
+| `KvellMoveFacts` | Who opens each location today and why, for a center's move: `KvellMove` has asked that whoever asks opened the move and runs the Salesforce account |
+| `KvellMoveTidy` | A job, once the center is moved over: only the ids of every department, to give each to the queue. It says nothing of them |
 | `KvellRequestEmail.AsTeacher` | A teacher's own email, from someone with no login: it finds the one teacher with that address, and answers nothing of them |
 | `KvellRequestEmail.ByAddress` | Which location an email came to, by its address, before there is anyone to ask about |
 | `KvellTimeOffForm.Guarded` | The teacher form's guest, who has no login: only the location whose key was given, and nothing read is shown but a refusal's words |

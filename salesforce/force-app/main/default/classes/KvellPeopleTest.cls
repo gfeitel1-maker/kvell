@@ -37,8 +37,7 @@ private class KvellPeopleTest {
     /** The center moved over, its access holding these records, the queue owning its departments and their shares right. */
     private static void moveOver(Map<String, Object> center) {
         KvellTestAccess.moveOver(center);
-        List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c];
-        update all; // the queue's from here on
+        KvellTestAccess.giveToQueue();
         KvellAccessShares.match(new Set<Id>(places.values()), new Set<Id>());
     }
 
@@ -560,7 +559,7 @@ private class KvellPeopleTest {
         meet();
         update new Kvell_Center__c(Id = places.get('Cedar'), OwnerId = idOf('Bo'));
         KvellTestAccess.moveOver(usual()); // Cedar is still Bo's
-        update new List<Kvell_Center__c>{ new Kvell_Center__c(Id = places.get('Maple')), new Kvell_Center__c(Id = places.get('Birch')) };
+        KvellTestAccess.giveToQueue(new Set<Id>{ places.get('Maple'), places.get('Birch') });
         KvellAccessShares.match(new Set<Id>(places.values()), new Set<Id>());
         insert new List<Kvell_Center__Share>{
             new Kvell_Center__Share(ParentId = places.get('Cedar'), UserOrGroupId = idOf('Blake'), RowCause = 'Manual', AccessLevel = 'Read'),

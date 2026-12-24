@@ -19,8 +19,7 @@ private class KvellAccessSharesTest {
         }
         for (String name : new List<String>{ 'Maple Example', 'Birch Example', 'Cedar Example' }) KvellTestLocations.forPeopleChosen(name, KvellTestAccess.ZONE);
         KvellTestAccess.moveOver(new Map<String, Object>());
-        List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c];
-        update all; // the queue's from here on
+        KvellTestAccess.giveToQueue();
         meet();
         KvellTestAccess.keep(usual());
     }
