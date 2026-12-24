@@ -73,7 +73,7 @@ Checked in this order:
    a let-in of `user`'s for that very part of which the same is true; for `place`, the part's `Under` is `under`: `"already"`. Two times meet unless one's `To` is a real date before the other's `From`, a real date too.
    So next season can be asked for while this one runs.
 8. No waiting request has the same `Want`, `Part`, `Position`, `Under` and `User`: `"already"`.
-9. Fewer than 100 waiting requests have who is asking as their `AskedBy` (each sign-in counts for itself), and, unless they are a super admin, fewer than 300 wait in all: `"tooMany"`. A request waits until it is decided, withdrawn or closed, though its last day is past or its asker is no longer in charge, so several people together can stop anyone but a super admin asking. So nobody can ask until the page that decides on them is too large to open. Deciding isn't refused for it, however many wait.
+9. Fewer than 100 waiting requests have who is asking as their `AskedBy` (each sign-in counts for itself), and fewer than 300 wait in all, or fewer than 400 where a super admin asks: `"tooMany"`. A request waits until it is decided, withdrawn or closed, though its last day is past or its asker is no longer in charge, so several people together can stop anyone but a super admin asking. So nobody can ask until the page that decides on them is too large to open. Deciding isn't refused for it, however many wait.
 
 **`{ "do": "decide", "request", "yes": true|false, "sameAs"? }`.** `runAccess` must be yes (`"notAllowed"`). The request is the one entry in `requests` with that `Id` (`"gone"` for none, or several).
 `yes` is true or false (`"unreadable"`).

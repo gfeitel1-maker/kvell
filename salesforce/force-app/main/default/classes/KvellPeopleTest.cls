@@ -682,8 +682,8 @@ private class KvellPeopleTest {
 
     // ---------- a center after five years ----------
 
-    /** As many requests as may wait (access-changes.md, tooMany). */
-    private static final Integer MOST_WAITING = 300;
+    /** As many requests as may ever wait, super admins' own last hundred too (access-changes.md, tooMany). */
+    private static final Integer MOST_WAITING = 400;
 
     /** An id no record has, of the kind this prefix is, as Salesforce writes one. */
     private static String madeId(String prefix, Integer n) {

@@ -40,10 +40,12 @@ pub fn change(center: &Value, by: &Value, change: &Value, now: &Value) -> Value 
     }
 }
 
-/// The most requests that may wait: one sign-in's, and everyone's, which holds no super admin back.
-/// So nobody can ask until the page that decides on them is too large to open.
+/// The most requests that may wait: one sign-in's; everyone's; and everyone's where a super admin
+/// asks, who so always has places nobody else can fill. So nobody can ask until the page that
+/// decides on them is too large to open.
 const MOST_BY_ONE: usize = 100;
 const MOST_IN_ALL: usize = 300;
+const MOST_FOR_SUPERS: usize = 400;
 
 /// Why a change is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,9 +274,13 @@ impl<'a> Change<'a> {
         check(!is_waiting, Why::Already)?;
         let waiting = || entries(self.center.records, "requests");
         let by_me = waiting().filter(|one| one.get_ref("AskedBy").is(self.me.id));
+        let most_in_all = if self.check_runs_access().is_ok() {
+            MOST_FOR_SUPERS
+        } else {
+            MOST_IN_ALL
+        };
         check(
-            by_me.count() < MOST_BY_ONE
-                && (waiting().count() < MOST_IN_ALL || self.check_runs_access().is_ok()),
+            by_me.count() < MOST_BY_ONE && waiting().count() < most_in_all,
             Why::TooMany,
         )?;
 

@@ -48,9 +48,10 @@ const WANTS = new Map<unknown, readonly (keyof Plain)[]>([
     ['super', ['User', 'SameAs']],
     ['place', ['Part', 'Under']]
 ]);
-/** The most requests that may wait: one sign-in's, and everyone's, which holds no super admin back. So nobody can ask until the page that decides on them is too large to open. */
+/** The most requests that may wait: one sign-in's; everyone's; and everyone's where a super admin asks, who so always has places nobody else can fill. So nobody can ask until the page that decides on them is too large to open. */
 const MOST_BY_ONE = 100;
 const MOST_IN_ALL = 300;
+const MOST_FOR_SUPERS = 400;
 const REQUEST_FIELDS: readonly (keyof Plain)[] = ['Want', 'Part', 'Position', 'Under', 'User', 'SameAs', 'From', 'To', 'AskedBy', 'AskedAt'];
 
 /** These fields of a record, those not given left out. */
@@ -191,7 +192,7 @@ function ask(a: Asking): Outcome {
         const all = records(center.requests);
         if (all.some(same)) return 'already';
         if (all.filter((r) => r.AskedBy === by).length >= MOST_BY_ONE) return 'tooMany';
-        return all.length >= MOST_IN_ALL && a.ask({ do: 'runAccess' }) !== 'yes' ? 'tooMany' : null;
+        return all.length >= (a.ask({ do: 'runAccess' }) === 'yes' ? MOST_FOR_SUPERS : MOST_IN_ALL) ? 'tooMany' : null;
     };
     const why =
         checks.position(a, request) ?? allowed() ?? checks.loop(a, request) ?? checks.person(a, request) ??

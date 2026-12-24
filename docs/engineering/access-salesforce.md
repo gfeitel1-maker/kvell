@@ -252,7 +252,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 |---|---|---|---|
 | The access records | 85,000 characters | 336,000 (800 users, 500 of them removed; 1,800 let-ins; 120 positions of 5) | 524,288 in the four fields |
 | Memory to read them | under 1 MB (estimate) | about 2.5 MB (estimate) | 6 MB a call, 12 MB in a job |
-| Waiting requests | 300 at most, 100 of them one sign-in's, and up to 100 more for each super admin ([access-changes.md](access-changes.md), `tooMany`), about 60,000 characters | the same | 10 seconds of processor time a call, for what the page says of each |
+| Waiting requests | 400 at most, 100 of them one sign-in's, the last 100 for super admins only ([access-changes.md](access-changes.md), `tooMany`), about 80,000 characters | the same | 10 seconds of processor time a call, for what the page says of each |
 | Entries, at 1,500 a year | | 7,500, about 285 characters each | none on number; about 2 KB of storage each, so 15 MB |
 | One entry removing a department with 300 let-ins and 50 holders | 39,300 characters | | 131,072 |
 | Shares, typical | 2,000 | 2,000 | |
