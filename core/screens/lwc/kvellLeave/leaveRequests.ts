@@ -1,4 +1,4 @@
-import { openWeekdays, choosable, requestChecks } from 'c/kvellRules';
+import { openWeekdays, choosable, onTheList, requestChecks } from 'c/kvellRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { plain } from 'c/kvellSearch';
 import { readRequest, requestReason, isSickReason } from 'c/kvellDates';
@@ -69,7 +69,7 @@ export function reasonTag(request: LeaveRequest, reasonNames: readonly string[],
 
 /**
  * What is read from a request's text, as pasted text is when added (its sender, teacher, days, times
- * and reason): only a teacher active on its first day is matched (LEAVE-1, R5); "to close" ends at the center's closing
+ * and reason): only a teacher active on its first day is matched, or with no day yet one who hasn't left (LEAVE-1, R5, DATA-68); "to close" ends at the center's closing
  * time (LEAVE-3); the reason is the closest of the center's own (LEAVE-70). Whether the text lists
  * separate days is shown from the text, never saved.
  */
@@ -80,12 +80,13 @@ export function readFrom(text: string | null | undefined, day: DateText, data: R
     // Whether the text lists separate days is shown from it, never saved, so it goes (the cast: what
     // readRequest gives always has it).
     delete (guess as { scattered?: boolean }).scattered;
-    // R5 (D153): matched only when active on the request's own first day (else the day it counts from).
-    // With no such single match (an address a former teacher shared, say), matched again over only
-    // those active that day.
-    const when = guess.startDate || guess.endDate || day;
+    // R5 (D153): matched only when active on the request's own first day. One with no day yet is about no
+    // date, so it asks only whether they have left by the day it counts from (DATA-68: someone who starts later is matched).
+    // With no such single match (an address a former teacher shared, say), matched again over only those there.
+    const when = guess.startDate || guess.endDate;
+    const there = (t: Teacher) => (when ? choosable(t, when) : onTheList(t, day));
     const who = teachers.find((t) => t.id === guess.teacherId);
-    if (!who || !choosable(who, when)) guess.teacherId = read(teachers.filter((t) => choosable(t, when))).teacherId ?? null;
+    if (!who || !there(who)) guess.teacherId = read(teachers.filter(there)).teacherId ?? null;
     return guess;
 }
 

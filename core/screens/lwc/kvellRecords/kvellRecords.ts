@@ -154,6 +154,8 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             name: t.Name,
             role: own(ROLES, t.Role__c) ?? t.Role__c,
             active: t.Active__c,
+            // R5, DATA-68: the first day they count as active, only when they have one (none: always).
+            ...(t.First_Day__c ? { firstDay: t.First_Day__c } : {}),
             // R5, DATA-44 (D153): the first day they count as inactive, for one not returning at a new school year.
             inactiveFrom: t.Inactive_From__c ?? null,
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
@@ -467,7 +469,7 @@ const FIELDS: Record<string, Record<string, FieldMap>> = {
         openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
     },
     teacher: {
-        name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
+        name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], firstDay: ['First_Day__c', (v) => v || null], inactiveFrom: ['Inactive_From__c', (v) => v || null],
         qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], employeeNumber: ['Employee_Number__c'], preferredChannel: ['Preferred_Channel__c', channelName],
         // FILE-22: only a file's records carry this; the keeper refuses it in any other change (DATA-67).
         erased: ['Erased__c']

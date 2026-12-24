@@ -9,7 +9,7 @@ import { sortPlaces, NO_NAME } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
-import { choosable } from 'c/kvellRules';
+import { onTheList } from 'c/kvellRules';
 import type { Records, Id, DateText, MessageTemplate } from 'kvell/types';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 import type { FieldErrors } from 'c/kvellFieldErrors';
@@ -150,7 +150,7 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get teachers() {
-        return (this.records?.teachers ?? []).filter((t) => choosable(t, this.today)).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+        return (this.records?.teachers ?? []).filter((t) => onTheList(t, this.today)).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
     }
 
     get startChoices() {

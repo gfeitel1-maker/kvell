@@ -7,7 +7,7 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverFor, dayStatus, groupCoverOptions, activeOn } from 'c/kvellRules';
+import { planDay, coverFor, dayStatus, groupCoverOptions, activeOn, hasLeft, startsOn } from 'c/kvellRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
@@ -205,7 +205,8 @@ async function readTeacherWeek(session: KvellSession, args: Args): Promise<Resul
     const date = dateArg(session, args.date);
     const data = await session.load(date);
     const teacher = teacherArg(session, args.teacher);
-    const lines = [heading(session, date), `${teacher.name.trim()}'s week${!activeOn(teacher, date) ? ` (no longer an active ${word('teacher', data.words)})` : ''}`];
+    const starts = startsOn(teacher, date); // DATA-68: a first day still to come
+    const lines = [heading(session, date), `${teacher.name.trim()}'s week${hasLeft(teacher, date) ? ` (no longer an active ${word('teacher', data.words)})` : starts ? ` (starts ${shortDate(starts)})` : ''}`];
     for (const day of weekOf(date)) {
         const plan = planDay(data, day);
         // R30: a closed day still lists a special program the teacher covers that day.
@@ -395,6 +396,8 @@ async function recordAbsence(session: KvellSession, args: Args, ctx: Confirming)
     const data = await session.load(date);
     const words = data.words;
     const teacher = teacherArg(session, args.teacher);
+    const starts = startsOn(teacher, date);
+    if (starts) throw new Refusal(`${teacher.name.trim()} starts ${shortDate(starts)}, so Kvell doesn't record an ${word('absence', words)} for them before that.`);
     if (!activeOn(teacher, date)) throw new Refusal(`${teacher.name.trim()} is no longer an active ${word('teacher', words)}, so Kvell doesn't record an ${word('absence', words)} for them.`);
     if (start || end) {
         const problem = timeProblem(start, end);

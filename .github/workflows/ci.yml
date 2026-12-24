@@ -129,6 +129,10 @@ jobs:
       - name: The page's side of the WebAssembly build
         working-directory: .
         run: node --no-warnings --test core/engine/wasm/engine.test.mjs
+      # When a person is taken (R63), as kept, against the whole plan, on random made-up centers.
+      - name: The kept times through the WebAssembly build
+        working-directory: .
+        run: node --no-warnings --test core/engine/wasm/taken.test.mjs
       # Every door case through the record keeper as built, from JavaScript, as Cloudflare will run it.
       - name: The record keeper's JavaScript side
         working-directory: .

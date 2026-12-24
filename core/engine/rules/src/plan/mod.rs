@@ -53,28 +53,30 @@ pub struct Teacher {
     pub role: Value,
     /// R13a: their role is "lead".
     pub lead: bool,
-    /// R5: a record that is something and not marked `active: false`.
-    on_list: bool,
-    /// R5 (D153): the day they stop being active, when `inactiveFrom` is a date.
-    inactive_from: Option<Value>,
+    /// R5 (D153): on the list or not, their first day and the day they stop.
+    activity: crate::records::Activity,
 }
 
 impl Teacher {
     pub fn read(rec: &Value) -> Teacher {
-        let (on_list, inactive_from) = crate::records::activity(rec);
         Teacher {
             id: rec.get("id"),
             name: rec.get("name"),
             role: rec.get("role"),
             lead: is_lead(rec),
-            on_list,
-            inactive_from,
+            activity: crate::records::Activity::read(rec),
         }
     }
 
-    /// R5 (D153): active on a date unless marked inactive, or inactive from a day on or before it.
+    /// R5 (D153): active on a date from their first day on, unless marked inactive, or inactive from a day
+    /// on or before it.
     pub fn active_on(&self, date: &Value) -> bool {
-        crate::records::still_active(self.on_list, &self.inactive_from, date)
+        self.activity.active_on(date)
+    }
+
+    /// R5: they haven't left by a date, and their first day is after it.
+    pub fn not_started(&self, date: &Value) -> bool {
+        self.activity.starts_after(date) && !self.activity.has_left(date)
     }
 }
 
@@ -330,6 +332,8 @@ pub struct Ctx {
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
     pub absences: Vec<Absence>,
+    /// R61: when a person can't be here that day, in minutes, as the records were given it.
+    not_here: Vec<(Value, i32, i32)>,
     covers: Vec<Cover>,
     overrides_by_room: KeyMap<Vec<Value>>,
     problems: Problems,
@@ -357,6 +361,8 @@ pub enum WhereKind {
     Conflict,
     /// R44: in a meeting.
     Meeting,
+    /// R61: at a time they can't be here.
+    NotHere,
 }
 
 impl WhereKind {
@@ -370,6 +376,7 @@ impl WhereKind {
             WhereKind::Room => "room",
             WhereKind::Conflict => "conflict",
             WhereKind::Meeting => "meeting",
+            WhereKind::NotHere => "notHere",
         }
     }
     fn breakish(&self) -> bool {
@@ -392,6 +399,8 @@ pub struct Whereabouts {
     pub meeting_id: Value,
     /// R60: the absence an absent slot comes from.
     pub absence_id: Value,
+    /// R61: where the plan put them at a time they can't be here, when it put them anywhere.
+    pub planned: Option<Box<Whereabouts>>,
 }
 
 impl Whereabouts {
@@ -406,6 +415,7 @@ impl Whereabouts {
             day_change_id: Value::Undefined,
             meeting_id: Value::Undefined,
             absence_id: Value::Undefined,
+            planned: None,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -833,6 +843,10 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
     }
     if problem.get("roomId").truthy() {
         room_ids.add(problem.get("roomId"));
+    }
+    // R61: every room a person planned while they can't be here would be in.
+    for id in items(&problem.get("roomIds").or_else(list(vec![])))? {
+        room_ids.add(id.clone());
     }
     if problem.get("coverId").truthy() {
         from_record(

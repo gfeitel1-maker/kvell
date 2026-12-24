@@ -1627,6 +1627,61 @@
             "change": {"erase": "t1", "name": "Kim \u00b5\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88", "location": "c1"},
             "answer": {"ok": true, "said": "Erased a person's details."},
             "fields": {"overrides": {"$made.o0": {"Note__c": "Former teacher, Former teacher, Kim \u03bc\u0432\u0434\u043e\u0441\u0442\u0442\u044a\u0463\ua64bs"}}}
+        },
+        {
+            "name": "HIST-25 DATA-68 someone whose first day is still to come has not left, so erasing them is refused, with nothing erased",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Active__c": true, "First_Day__c": "2099-01-05", "Email__c": "ana@example.com" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "change": { "erase": "t1", "name": "Ana Example", "location": "c1" },
+            "answer": { "ok": false, "kind": "refused", "message": "Ana Example is still active. Make them inactive first. Nothing was erased." },
+            "fields": { "teachers": { "t1": { "Name": "Ana Example", "Email__c": "ana@example.com", "First_Day__c": "2099-01-05" } } },
+            "history": []
+        },
+        {
+            "name": "HIST-26 DATA-68 someone made inactive before their first day is erased, and the day stays, as the day a person left does",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Active__c": false, "First_Day__c": "2099-01-05", "Email__c": "ana@example.com" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "change": { "erase": "t1", "name": "Ana Example", "location": "c1" },
+            "answer": { "ok": true, "said": "Erased a person's details." },
+            "fields": { "teachers": { "t1": { "Name": "Former teacher", "Email__c": null, "Active__c": false, "First_Day__c": "2099-01-05", "Erased__c": true } } }
+        },
+        {
+            "name": "DATA-68 DATA-62 a first day on the day they are inactive from is refused in Salesforce's words",
+            "set": { "teachers": { "t1": { "Inactive_From__c": "2027-01-04" } } },
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "2027-01-04" } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "The first day must be before the day they are inactive from." },
+            "fields": { "teachers": { "t1": { "Inactive_From__c": "2027-01-04" } } },
+            "history": []
+        },
+        {
+            "name": "DATA-68 DATA-62 an inactive from day before the first day they have is refused in the same words",
+            "set": { "teachers": { "t1": { "First_Day__c": "2027-01-04" } } },
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Inactive_From__c": "2026-12-21" } }] },
+            "answer": { "ok": false, "kind": "refused", "message": "The first day must be before the day they are inactive from." },
+            "fields": { "teachers": { "t1": { "First_Day__c": "2027-01-04" } } },
+            "history": []
+        },
+        {
+            "name": "DATA-68 a first day the day before they are inactive from is one day of work, and saves",
+            "set": { "teachers": { "t1": { "Inactive_From__c": "2027-01-05" } } },
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "2027-01-04" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "First_Day__c": "2027-01-04", "Inactive_From__c": "2027-01-05" } } }
+        },
+        {
+            "name": "DATA-68 HIST-6 undoing a changed first day puts back the one before it",
+            "set": { "teachers": { "t1": { "First_Day__c": "2026-09-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "2027-01-04" } }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "First_Day__c": "2026-09-01" } } }
+        },
+        {
+            "name": "DATA-68 HIST-6 undoing a first day given to someone with none leaves them with none",
+            "earlier": [{ "by": "u1", "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "2027-01-04" } }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "First_Day__c": null } } }
         }
     ],
     "fieldCases": [
@@ -1836,6 +1891,17 @@
         {
             "name": "DATA-47 DATA-63 an ID number one character over its length is refused",
             "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Employee_Number__c": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } }] },
+            "answer": { "ok": false, "kind": "refused" }
+        },
+        {
+            "name": "DATA-47 DATA-68 a first day that is a date saves",
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "2027-01-04" } }] },
+            "answer": { "ok": true },
+            "fields": { "teachers": { "t1": { "First_Day__c": "2027-01-04" } } }
+        },
+        {
+            "name": "DATA-47 DATA-68 a first day that isn't a date is refused",
+            "change": { "label": "Changed a teacher", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "First_Day__c": "soon" } }] },
             "answer": { "ok": false, "kind": "refused" }
         }
     ]

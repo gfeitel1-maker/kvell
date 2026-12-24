@@ -6,7 +6,8 @@ use crate::dates::{SLOT_MINUTES, SLOTS, check_time_pair, check_times, to_minutes
 use crate::order::{TextOrder, name_text};
 use crate::plan::{
     CenterRecords, Counted, WhereKind, Work, absence_counted, analyse, analyse_day,
-    available_blocks, shifts, shifts_are_covers, slot_range, stretches, without_absences,
+    available_blocks, shifts, shifts_are_covers, slot_range, stretches, when_here,
+    without_absences,
 };
 use crate::records::{Absence, items};
 use crate::sort::{by_key, sort_by, sort_by_keys};
@@ -96,13 +97,14 @@ pub fn cover_options(
     Ok(list(out))
 }
 
-/// R37: when a teacher is available that day, less any time they are absent, as [{ start, end }].
+/// R37: when a teacher is available that day, less any time they are absent or can't be here (R61), as
+/// [{ start, end }].
 fn available_times(work: &Work, teacher_id: &Value) -> Value {
     let Some(joined) = available_blocks(&work.ctx, teacher_id) else {
         return list(vec![]);
     };
     list(
-        without_absences(&work.ctx, teacher_id, &joined)
+        when_here(&work.ctx, teacher_id, &joined)
             .into_iter()
             .map(|(a, b)| {
                 record(vec![
@@ -282,8 +284,9 @@ type Shifts = Vec<(i32, i32)>;
 
 /// R38 (D163): an absent teacher's day as Kvell shows it without their absence, as the pieces a
 /// stand-in takes: each stretch they would be in a room or special program, joined where one place
-/// runs on, in time order. With them, R40 (D175): the teacher's shifts that day from their usual
-/// blocks (R39), in minutes; none for a teacher whose shifts are their covers (a substitute).
+/// runs on, in time order. A time they can't be here (R61) is set aside too: the day still needs someone.
+/// With them, R40 (D175): the teacher's shifts that day from their usual blocks (R39), in minutes; none
+/// for a teacher whose shifts are their covers (a substitute).
 fn pieces_of(
     data: &Value,
     records: &CenterRecords,
@@ -298,7 +301,14 @@ fn pieces_of(
             kept.push(a.clone());
         }
     }
-    let work = analyse_day(&records.with_absences(list(kept)), date, order)?;
+    let mut records = records.with_absences(list(kept));
+    let not_here = data.get("notHere");
+    if not_here.truthy() {
+        let others = items(&not_here)?.iter();
+        let others = others.filter(|n| !n.get("teacherId").same(teacher_id));
+        records = records.with_not_here(list(others.cloned().collect()));
+    }
+    let work = analyse_day(&records, date, order)?;
     let mut pieces: Vec<(Value, i32, i32)> = Vec::new();
     let mine = work.ctx.teachers.iter().position(|t| t.id.same(teacher_id));
     for seg in mine.map(|i| &work.segments[i][..]).unwrap_or(&[]) {
@@ -609,8 +619,8 @@ impl Piece {
     }
 }
 
-/// R38: the pieces one person can take (absent nowhere in them, and within when they said they are
-/// available that day), and the rest, each with why.
+/// R38: the pieces one person can take (absent nowhere in them, able to be here (R61), and within when
+/// they said they are available that day), and the rest, each with why.
 fn stand_in_parts(
     work: &Work,
     teacher_id: &Value,
@@ -618,12 +628,25 @@ fn stand_in_parts(
 ) -> (Vec<Piece>, Vec<(Piece, &'static str)>) {
     let ctx = &work.ctx;
     let said = available_blocks(ctx, teacher_id);
-    let free = without_absences(ctx, teacher_id, &[(0, 24 * 60)]);
+    let day = [(0, 24 * 60)];
+    let free = without_absences(ctx, teacher_id, &day);
+    let here = when_here(ctx, teacher_id, &day);
     let can = match said {
-        None => free.clone(),
-        Some(said) => without_absences(ctx, teacher_id, &said),
+        None => here.clone(),
+        Some(said) => when_here(ctx, teacher_id, &said),
     };
-    let is_free = |m: i32| free.iter().any(|&(a, b)| a <= m && m < b);
+    let within = |all: &[(i32, i32)], m: i32| all.iter().any(|&(a, b)| a <= m && m < b);
+    // Time they'd be absent is said so, then time they can't be here; the rest of what they can't take is
+    // outside when they said they are available.
+    let why_at = |m: i32| {
+        if !within(&free, m) {
+            "absent"
+        } else if !within(&here, m) {
+            "notHere"
+        } else {
+            "notAvailable"
+        }
+    };
     let mut takes = Vec::new();
     let mut misses = Vec::new();
     let part = |p: &Piece, start: i32, end: i32| Piece {
@@ -636,18 +659,14 @@ fn stand_in_parts(
         let (s0, e) = (p.start, p.end);
         let mut cursor = s0;
         let gap = |from: i32, to: i32, misses: &mut Vec<(Piece, &'static str)>| {
-            // Time they'd be absent is said so; the rest of a gap is outside when they are available.
             let mut m = from;
             while m < to {
-                let absent = !is_free(m);
+                let why = why_at(m);
                 let mut next = m + SLOT_MINUTES;
-                while next < to && !is_free(next) == absent {
+                while next < to && why_at(next) == why {
                     next += SLOT_MINUTES;
                 }
-                misses.push((
-                    part(p, m, next.min(to)),
-                    if absent { "absent" } else { "notAvailable" },
-                ));
+                misses.push((part(p, m, next.min(to)), why));
                 m = next.min(to);
             }
         };
@@ -689,18 +708,21 @@ enum CoverGroup {
     Off,
     Here,
     Absent,
+    /// R61: can't be here for any of it.
+    NotHere,
 }
 
 impl CoverGroup {
     /// Assign cover's groups, in their order: the order they are declared in, so `g as usize` is
     /// a group's place here.
-    const ALL: [CoverGroup; 6] = [
+    const ALL: [CoverGroup; 7] = [
         CoverGroup::Free,
         CoverGroup::Away,
         CoverGroup::Elsewhere,
         CoverGroup::Off,
         CoverGroup::Here,
         CoverGroup::Absent,
+        CoverGroup::NotHere,
     ];
 }
 
@@ -722,6 +744,7 @@ impl CoverGroup {
             CoverGroup::Off => "off",
             CoverGroup::Here => "here",
             CoverGroup::Absent => "absent",
+            CoverGroup::NotHere => "notHere",
         }
     }
 
@@ -740,12 +763,14 @@ impl CoverGroup {
             Some("notScheduled") => CoverGroup::Off,
             Some("inThisRoom") => CoverGroup::Here,
             Some("absent") => CoverGroup::Absent,
+            Some("notHere") => CoverGroup::NotHere,
             _ => CoverGroup::Elsewhere,
         }
     }
 }
 
-/// Where a partial fit goes: the first of these that any part of their stretch has.
+/// Where a partial fit goes: the first of these that any part of their stretch has. Time they can't be here
+/// (R61) isn't among them: a partial fit always has another part, and goes by that.
 pub const PARTIAL_ORDER: [&str; 6] = ["elsewhere", "absent", "away", "here", "off", "free"];
 /// R38: in the stand-in list, already in the absent teacher's room comes ahead of a break.
 pub const STAND_IN_ORDER: [&str; 6] = ["elsewhere", "absent", "here", "away", "off", "free"];
@@ -840,6 +865,8 @@ enum Slot {
     Absent,
     /// R44: in a meeting.
     Meeting,
+    /// R61: can't be here.
+    NotHere,
     Here,
     Away,
     Free,
@@ -880,8 +907,8 @@ fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
 
 /// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any
 /// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap in all (or
-/// all of a shorter gap), they are not absent, not on a break or planning time, not already counted in
-/// this place, and either on shift in no place, not scheduled, or in another place that keeps its need
+/// all of a shorter gap), they are not absent, able to be here (R61), not on a break or planning time, not
+/// already counted in this place, and either on shift in no place, not scheduled, or in another place that keeps its need
 /// without them then, and its lead when the center requires one (R13a; never a special
 /// program's, R33); `gives`
 /// those times, joined; `whole` when that is all of the gap. `group` is by role alone (substitutes and
@@ -922,6 +949,7 @@ pub fn could_go_in(
                 WhereKind::Absent => Slot::Absent,
                 WhereKind::Break | WhereKind::Planning => Slot::Away,
                 WhereKind::Meeting => Slot::Meeting,
+                WhereKind::NotHere => Slot::NotHere,
                 WhereKind::OnShift => Slot::Free,
                 WhereKind::None => Slot::Off,
                 WhereKind::Conflict => Slot::DoubleBooked,
@@ -1019,6 +1047,8 @@ pub fn could_go_in(
             }
         } else if all(Slot::Absent) {
             "absent"
+        } else if all(Slot::NotHere) {
+            "notHere"
         } else if all(Slot::Here) {
             "here"
         } else if let Some((room, by)) = &short {
@@ -1034,6 +1064,8 @@ pub fn could_go_in(
             "break"
         } else if has(Slot::Absent) {
             "absent"
+        } else if has(Slot::NotHere) {
+            "notHere"
         } else if has(Slot::Here) {
             "here"
         } else if has(Slot::DoubleBooked) {

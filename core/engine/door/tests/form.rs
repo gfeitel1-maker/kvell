@@ -17,7 +17,8 @@ fn door(form_off: &str) -> Door<TestHost> {
         "centers": [{{ "Id": "c1", "Name": "Birch Example", "Time_Zone__c": "America/New_York" {form_off} }}],
         "teachers": [
             {{ "Id": "t1", "Name": "Cara Float", "Email__c": "Cara.Float@example.org", "Active__c": true }},
-            {{ "Id": "t2", "Name": "Ari Lead", "Email__c": "ari.lead@example.org", "Active__c": true, "Inactive_From__c": "2026-12-01" }}
+            {{ "Id": "t2", "Name": "Ari Lead", "Email__c": "ari.lead@example.org", "Active__c": true, "Inactive_From__c": "2026-12-01" }},
+            {{ "Id": "t3", "Name": "Noa Later", "Email__c": "noa.later@example.org", "Active__c": true, "First_Day__c": "2027-01-04" }}
         ],
         "specialDays": [{{ "Id": "s1", "Name": "Inspection", "Date__c": "2026-12-16", "No_New_Time_Off__c": true }}],
         "requests": []
@@ -171,4 +172,21 @@ fn every_address_the_form_takes_is_saved_as_salesforce_saves_it() {
         assert_eq!(answer(&mut d, &over), SENT, "{email}");
     }
     assert_eq!(requests(&d).len(), 3);
+}
+
+// CLOUD-550 FORM-6 DATA-68
+#[test]
+fn someone_who_has_not_started_yet_is_matched_as_one_who_has_not_left() {
+    let mut d = on();
+    assert_eq!(
+        answer(&mut d, r#"{ "email": "noa.later@example.org" }"#),
+        SENT
+    );
+    assert_eq!(
+        answer(&mut d, r#"{ "email": "ari.lead@example.org" }"#),
+        SENT
+    );
+    let kept: Vec<Value> = requests(&d).iter().map(|r| r.get("Teacher__c")).collect();
+    assert_eq!(kept[0].as_str(), Some("t3"));
+    assert_ne!(kept[1].as_str(), Some("t2"));
 }
