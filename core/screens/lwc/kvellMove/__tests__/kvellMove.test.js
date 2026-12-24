@@ -276,6 +276,41 @@ describe('before the yes, in the middle of something', () => {
         expect(focused(el)).toBe(q(el, '[data-questions]'));
     });
 
+    test('the yes to one super admin names whoever the answers now make the only one, though the page can\'t be read again; until that is one person, it waits', async () => {
+        const holder = (Id, Name, more) => ({ Id, Name, Email: `${Id}@example.com`, Uses: 'yes', Through: [], Old: true, Mail: false, Runner: false, CameIn: true, Changed: null, ...more });
+        let isDown = false;
+        const ifUp = () => {
+            if (isDown) throw Object.assign(new Error('No connection.'), { lost: true });
+        };
+        page = await open('', { played: {
+            facts: { Locations: [{ Id: 'oak', Name: 'Oak', Zone: 'America/New_York' }], People: [holder('dana', 'Dana Example', { Runner: true }), holder('casey', 'Casey Example')], Opens: ['dana', 'casey'].map((User) => ({ User, Location: 'oak', How: ['old'] })), Unusable: [], Shares: [] },
+            answers: { Keep: [{ User: 'dana', Yes: true }], Supers: [{ User: 'dana', Yes: true }, { User: 'casey', Yes: false }] }
+        }, more: () => {
+            ifUp();
+            return {};
+        }, change: () => {
+            ifUp();
+            return null;
+        } });
+        const { el, sent } = page;
+        const box = () => q(el, '[data-set=one]').textContent;
+        expect(box()).toContain('Dana Example will decide alone');
+        isDown = true;
+        await tick(el, 'super dana', 'no');
+        expect(answers(el, 'one')).toHaveLength(0);
+        expect(box()).toContain('Who will be a super admin has changed above. You can answer this once that is kept and Kvell has read the page again.');
+        await tick(el, 'super casey', 'yes');
+        expect(box()).toContain('Casey Example will decide alone');
+        expect(box()).not.toContain('Dana Example');
+        await tick(el, 'one', 'yes');
+        expect(answers(el, 'one')[0].checked).toBe(true);
+        isDown = false;
+        await press(el, 'read');
+        expect(sent.at(-1).answers).toMatchObject({ One: true, Supers: [{ User: 'dana', Yes: false }, { User: 'casey', Yes: true }] });
+        expect(box()).toContain('Casey Example will decide alone');
+        expect(answers(el, 'one')[0].checked).toBe(true);
+    });
+
     test('while Kvell is asked to look, nothing else is sent: no answer, nobody added, no second look', async () => {
         const { now, change } = held('look');
         page = await open('move-ready', { change, more: () => ({ cloudflare: {} }) });

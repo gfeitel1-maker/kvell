@@ -88,8 +88,9 @@ function put<T>(list: T[] | undefined, isSame: (one: T) => boolean, said: T | nu
     return at < 0 ? [...held, said] : held.map((one, i) => (i === at ? said : one));
 }
 
-/** Who is said to be a super admin, and is kept: the yes to one super admin is to them alone. */
-const supersIn = (answers: Answers): string => JSON.stringify((answers.Supers ?? []).filter((s) => s.Yes && answers.Keep?.find((k) => k.User === s.User)?.Yes !== false).map((s) => s.User).sort());
+/** Who is said to be a super admin, and is kept: the yes to one super admin is to them alone, and names them (c/kvellMoveWords). */
+export const superIds = (answers: Answers): Id[] => (answers.Supers ?? []).filter((s) => s.Yes && answers.Keep?.find((k) => k.User === s.User)?.Yes !== false).map((s) => s.User).sort();
+const supersIn = (answers: Answers): string => JSON.stringify(superIds(answers));
 /** So it is taken back where another answer changes who that is. */
 const oneHeld = (was: Answers, now: Answers): Answers => (was.One && supersIn(was) !== supersIn(now) ? { ...now, One: false } : now);
 

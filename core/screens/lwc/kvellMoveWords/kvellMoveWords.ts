@@ -1,6 +1,7 @@
 import { PART } from 'c/kvellPart';
 import { clock, monthDay } from 'c/kvellDateTime';
 import { listed, moveSteps, onClock } from 'c/kvellPeopleWords';
+import { superIds } from 'c/kvellMoveDesk';
 import type { Id } from 'kvell/types';
 import type { After, Answers, Edit, Move, MoveAsk, MoveOpen, MovePage, MovePerson, Reason } from 'c/kvellMoveDesk';
 
@@ -225,8 +226,12 @@ export function moveView(move: Move, { now }: { now: number }) {
         }
         const superPersons = new Set(supers.map((u) => u.Person));
         if (isAsked('one') || (answers.One === true && superPersons.size === 1)) {
-            const who = supers.map((u) => nameOf(u.Id));
-            add([question({
+            // Whoever the answers make the only one now, whom the yes is kept for. The page read last may be older than those.
+            const said = superIds(answers);
+            const isRead = JSON.stringify(said) === JSON.stringify(superIds(page.answers ?? {}));
+            const who = (isRead ? supers.map((u) => u.Id) : said).map(nameOf);
+            if (!isRead && said.length !== 1) add([question({ key: 'one', legend: 'Is one super admin enough?', whys: ['Who will be a super admin has changed above. You can answer this once that is kept and Kvell has read the page again.'], isDone: false })]);
+            else add([question({
                 key: 'one', legend: 'Is one super admin enough?', isTick: true, isDone: isDone(isAsked('one'), answers.One === true),
                 whys: [...(who.length > 1 ? [`${listed(who)} are one person, so that is one super admin.`] : []), 'Two is better: each can check the other.'],
                 options: [option('yes', `${who[0]} will decide alone, on their own access too. Each time is marked in the access record.`, answers.One === true, { q: 'one', yes: true }, { q: 'one', yes: false })]
