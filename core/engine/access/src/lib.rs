@@ -15,6 +15,7 @@
 mod change;
 pub mod letters;
 mod move_over;
+pub mod names;
 
 pub use change::change;
 pub use move_over::move_over;

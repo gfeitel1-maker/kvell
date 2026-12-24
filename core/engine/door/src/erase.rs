@@ -8,7 +8,8 @@
 
 use std::cell::Cell;
 
-use kvell_access::letters::{decimal_digit, fold, letter_or_number, mark};
+use kvell_access::letters::{decimal_digit, fold, letter_or_number};
+use kvell_access::names::{Words, at, back, name_words, spans, whole_name_at, wordy};
 use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
@@ -16,7 +17,7 @@ use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 use crate::cascade::{repeats_on, runs_on};
 use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
-use crate::numbers::{NUMBER, is_space as space, number_text};
+use crate::numbers::{NUMBER, number_text};
 use crate::place::{names_many, names_one};
 use crate::{Door, Host, Step, Stop, changed, refused};
 
@@ -128,129 +129,13 @@ pub(crate) fn same_name(a: &Value, b: &Value) -> bool {
 
 /// Text with the spaces every keeper trims (SPACE) left off either end.
 fn trimmed(s: &str) -> &str {
-    s.trim_matches(space)
-}
-
-/// The character at `i`, if any.
-fn at(text: &[char], i: usize) -> Option<char> {
-    text.get(i).copied()
-}
-
-/// The character `back` places before `i`, if any.
-fn back(text: &[char], i: usize, back: usize) -> Option<char> {
-    i.checked_sub(back).and_then(|j| at(text, j))
-}
-
-/// HIST-30: a letter, a digit or a mark joined to a letter (`[\p{L}\p{N}\p{M}]`): what makes a word longer.
-fn wordy(c: Option<char>) -> bool {
-    c.is_some_and(|c| letter_or_number(c) || mark(c))
-}
-
-/// HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019).
-fn apostrophe(c: Option<char>) -> bool {
-    matches!(c, Some('\'' | '\u{2018}' | '\u{2019}'))
+    s.trim_matches(kvell_access::names::is_space)
 }
 
 /// HIST-32: an address character (`[\p{L}\p{N}._%+@-]`), which joined to an address makes it part of a
 /// longer one.
 fn addressy(c: Option<char>) -> bool {
     c.is_some_and(|c| letter_or_number(c) || "._%+@-".contains(c))
-}
-
-/// A name's words, each as its characters.
-type Words = Vec<Vec<char>>;
-
-/// HIST-30: the words of a name, split at any spaces (the same spaces every keeper trims, SPACE).
-fn name_words(name: &str) -> Words {
-    name.split(space)
-        .filter(|w| !w.is_empty())
-        .map(|w| w.chars().collect())
-        .collect()
-}
-
-/// Where the name `words` is written from `start` in `text` (its words with any spaces between them, any
-/// kind of apostrophe, letter case ignored): where it ends.
-fn name_at(text: &[char], start: usize, words: &Words) -> Option<usize> {
-    let mut end = start;
-    for (k, word) in words.iter().enumerate() {
-        if k > 0 {
-            let from = end;
-            while at(text, end).is_some_and(space) {
-                end += 1;
-            }
-            if end == from {
-                return None;
-            }
-        }
-        for &p in word {
-            let c = at(text, end)?;
-            let alike = if apostrophe(Some(p)) {
-                apostrophe(Some(c))
-            } else {
-                c == p || fold(c) == fold(p)
-            };
-            if !alike {
-                return None;
-            }
-            end += 1;
-        }
-    }
-    Some(end)
-}
-
-/// HIST-30: whether a name found at `text[start..end]` stands whole: no letter, digit or hyphen touches
-/// either end, nor an apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other
-/// names); "'s" or a bare apostrophe after it is its possessive ("Kim Sample's", "Kim Sample'"), and
-/// quotes about it ('Kim Sample') don't join.
-fn stands_whole(text: &[char], start: usize, end: usize) -> bool {
-    let before = back(text, start, 1);
-    if wordy(before) || before == Some('-') {
-        return false;
-    }
-    if apostrophe(before) && wordy(back(text, start, 2)) {
-        return false;
-    }
-    let after = at(text, end);
-    if wordy(after) || after == Some('-') {
-        return false;
-    }
-    if !apostrophe(after) || !wordy(at(text, end + 1)) {
-        return true;
-    }
-    matches!(at(text, end + 1), Some('s' | 'S'))
-        && !wordy(at(text, end + 2))
-        && at(text, end + 2) != Some('-')
-}
-
-/// Every place, left to right, where `found` finds something from `start` that `whole` says stands on
-/// its own, as a global regular expression scans: after one that stands, the scan goes on from its end;
-/// after one that doesn't, from the character after its start (a whole one may start inside it).
-fn spans(
-    text: &[char],
-    found: impl Fn(&[char], usize) -> Option<usize>,
-    whole: impl Fn(&[char], usize, usize) -> bool,
-) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut start = 0;
-    while start < text.len() {
-        match found(text, start) {
-            Some(end) if whole(text, start, end) => {
-                out.push((start, end));
-                start = end;
-            }
-            _ => start += 1,
-        }
-    }
-    out
-}
-
-/// HIST-30: where the name `words` stands whole in `text`, as character places [start, end), first to
-/// last (memoryDoor's `wholeNameAt`).
-fn whole_name_at(text: &[char], words: &Words) -> Vec<(usize, usize)> {
-    if words.is_empty() {
-        return Vec::new();
-    }
-    spans(text, |t, start| name_at(t, start, words), stands_whole)
 }
 
 /// HIST-30: two names are the same name: the one is the other whole, by the same matching.
@@ -266,14 +151,6 @@ fn names_equal(a: &str, b: &str) -> bool {
 fn holds(longer: &str, name: &str) -> bool {
     let chars: Vec<char> = trimmed(longer).chars().collect();
     !names_equal(name, longer) && !whole_name_at(&chars, &name_words(name)).is_empty()
-}
-
-/// Whether `text` holds this name whole, when it has two words or more: a position's title may not hold the
-/// name of anyone on People and access.
-pub(crate) fn holds_full_name(text: &str, name: &str) -> bool {
-    let words = name_words(name);
-    let chars: Vec<char> = text.chars().collect();
-    words.len() > 1 && !whole_name_at(&chars, &words).is_empty()
 }
 
 /// HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's,

@@ -11,6 +11,7 @@
  * As in mayAccess.ts, an id is never an object's key.
  */
 import { isDate, isId, isRecord, may } from './mayAccess.ts';
+import { namesSomeone } from './wholeName.ts';
 
 type Reason = 'old' | 'owns' | 'everyone' | 'chosen' | 'salesforce' | 'look';
 type Uses = 'yes' | 'unknown' | 'otherSet' | 'no';
@@ -214,37 +215,6 @@ function read(facts: unknown, answers: unknown, now: unknown): Given {
     };
 }
 
-// ---- Titles.
-
-const SPACES = '\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isWordy = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}\p{M}]/u.test(c);
-const isApostrophe = (c: string | undefined): boolean => c === "'" || c === '\u2018' || c === '\u2019';
-
-/**
- * Whether text holds a full name (of two words or more), as an erasure looks for one (HIST-30): whole, with any spaces between its words, any
- * apostrophe and capitals aside. When the check for adding a position is here too (memoryDoor's namesSomeone), the two should be that one.
- */
-function namesSomeone(text: string, name: string): boolean {
-    const spaces = `[${SPACES}]+`;
-    const words = name.split(new RegExp(spaces)).filter(Boolean);
-    if (words.length < 2) return false;
-    const written = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2018\u2019]/g, "['\u2018\u2019]"));
-    const pattern = new RegExp(written.join(spaces), 'giu');
-    for (let found = pattern.exec(text); found; found = pattern.exec(text)) {
-        if (isWhole([...text.slice(0, found.index)], [...text.slice(pattern.lastIndex)])) return true;
-        // A whole one may start inside one that wasn't.
-        pattern.lastIndex = found.index + (text.codePointAt(found.index)! > 0xffff ? 2 : 1);
-    }
-    return false;
-}
-/** Whether what is before and after a name leaves it whole. */
-function isWhole(before: string[], after: string[]): boolean {
-    if (isWordy(before.at(-1)) || before.at(-1) === '-' || isWordy(after[0]) || after[0] === '-') return false;
-    if (isApostrophe(before.at(-1)) && isWordy(before.at(-2))) return false;
-    if (!isApostrophe(after[0]) || !isWordy(after[1])) return true;
-    return (after[1] === 's' || after[1] === 'S') && !isWordy(after[2]) && after[2] !== '-';
-}
-
 // ---- What is decided about each person.
 
 /** Can be brought over: has a name, and can use Kvell with Kvell Admin, or as far as can be known. */
@@ -400,7 +370,7 @@ function worked(given: Given): Move {
     const users = over.map((d): User => ({ Id: d.person.id, Person: personOf(d.person.id), Super: isSuper(d), Removed: false }));
 
     const fullNames = people.flatMap((p) => (p.name === null ? [] : [p.name]));
-    const canBeTitle = (title: string): boolean => says(title) && title.length <= LONGEST && !fullNames.some((name) => namesSomeone(title, name));
+    const canBeTitle = (title: string): boolean => says(title) && title.length <= LONGEST && !namesSomeone(title, fullNames);
     const positionAt = (location: string | null, otherwise: string, held: (d: Decided) => boolean): Position => {
         const title = given.titles.get(location) ?? otherwise;
         const usable = title === otherwise || canBeTitle(title);

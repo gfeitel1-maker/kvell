@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use kvell_rules::Value;
 use kvell_rules::value::{list, record};
 
-use crate::letters::{fold, letter_or_number, mark};
+use crate::names::holds_full_name;
 use crate::{Answer, id_of, may, real_date};
 
 /// What can be asked, in the order it is.
@@ -378,78 +378,6 @@ impl<'a> Given<'a> {
             account,
         })
     }
-}
-
-// ---------- Titles ----------
-
-fn is_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t'..='\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-    )
-}
-
-/// A letter, a digit or a mark: what makes a word longer.
-fn is_wordy(c: Option<&char>) -> bool {
-    c.is_some_and(|c| letter_or_number(*c) || mark(*c))
-}
-
-fn is_apostrophe(c: Option<&char>) -> bool {
-    matches!(c, Some('\'' | '\u{2018}' | '\u{2019}'))
-}
-
-/// Whether text holds a full name (of two words or more), as an erasure looks for one (HIST-30): whole, with
-/// any spaces between its words, any apostrophe and capitals aside. When the check for adding a position is
-/// here too (the door's `holds_full_name`, in erase.rs), the two should be one, in this crate: the door can ask
-/// it, and it can't ask the door.
-fn names_someone(text: &str, name: &str) -> bool {
-    let words: Vec<Vec<char>> = name
-        .split(is_space)
-        .filter(|word| !word.is_empty())
-        .map(|word| word.chars().collect())
-        .collect();
-    let at: Vec<char> = text.chars().collect();
-    let alike = |a: char, b: char| {
-        a == b || fold(a) == fold(b) || (is_apostrophe(Some(&a)) && is_apostrophe(Some(&b)))
-    };
-    // Where the name ends when it starts here.
-    let end_of = |start: usize| {
-        let mut i = start;
-        for (n, word) in words.iter().enumerate() {
-            let from = i;
-            while n > 0 && at.get(i).is_some_and(|c| is_space(*c)) {
-                i += 1;
-            }
-            if n > 0 && i == from {
-                return None;
-            }
-            for c in word {
-                at.get(i).filter(|here| alike(**here, *c))?;
-                i += 1;
-            }
-        }
-        Some(i)
-    };
-    let is_whole = |start: usize, end: usize| {
-        let before = |back: usize| start.checked_sub(back).and_then(|i| at.get(i));
-        let after = |on: usize| at.get(end + on);
-        if is_wordy(before(1)) || before(1) == Some(&'-') {
-            return false;
-        }
-        if is_wordy(after(0)) || after(0) == Some(&'-') {
-            return false;
-        }
-        if is_apostrophe(before(1)) && is_wordy(before(2)) {
-            return false;
-        }
-        if !is_apostrophe(after(0)) || !is_wordy(after(1)) {
-            return true;
-        }
-        matches!(after(1), Some('s' | 'S')) && !is_wordy(after(2)) && after(2) != Some(&'-')
-    };
-    words.len() > 1
-        && (0..at.len()).any(|start| end_of(start).is_some_and(|end| is_whole(start, end)))
 }
 
 // ---------- What is decided about each person ----------
@@ -897,7 +825,7 @@ impl<'a> Given<'a> {
         };
         let title = self.titles.get(&location).copied().unwrap_or(otherwise);
         let mut names = self.people.iter().filter_map(|p| p.name);
-        if title == otherwise || (fits(title) && !names.any(|name| names_someone(title, name))) {
+        if title == otherwise || (fits(title) && !names.any(|name| holds_full_name(title, name))) {
             return title;
         }
         asks.push(Ask::new("title", vec![("Location", location.into())]));

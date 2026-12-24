@@ -3,7 +3,7 @@
 How one center goes from today's access (ACCESS-42 to ACCESS-53) to People and access (ACCESS-54 to ACCESS-70), and how a person is erased after that. Who may is [the access question](access-question.md)'s,
 what a change does is [changes to access](access-changes.md)'s, and what the doors do around them is [access at the door](access-door.md)'s and [Salesforce's page](access-salesforce.md)'s. The last section lists what this page changes in those.
 
-**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it only working out the move is built, `move(facts, answers, now)` (the first of "The pull requests"), and nothing calls it. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed. No center is moved.**
+**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it two parts are built: erasing (5 of "The pull requests"), and working out the move, `move(facts, answers, now)` (1), which nothing calls. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed. No center is moved.**
 
 Three limits hold throughout:
 
@@ -532,10 +532,10 @@ Each goes into `departments`, with GitHub's checks and a security review. Those 
 | 6 | **The page**, before the yes and for the check, that the move goes one way, the words for the new entries, and the one-admin center. **The owner sees a picture of the page first** | Screen pictures, keyboard and screen reader checks; every "must be answered" holds the button off; a stop and a "Go on" | Only in the preview's made-up centers |
 | 7 | **Ready.** The flag taken away, statements in force, the skills (a new `move-over` for Salesforce and one for Cloudflare, and `deploy-to-org`, `private-locations`, `put-kvell-on-cloudflare` and `move-kvell` brought up to date), and the written result of the rehearsal | `protocol.test.js`; the rehearsal followed from the skill alone by someone who didn't write it; every center not moved over the same as before in every shared case | Not until a center is moved |
 
-**5 goes first.** It needs only what is built now, and is being built in a pull request of its own, before the rest. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through.
-The check on titles in the move itself comes with 1, in a small form of its own, since 5 is on another branch. When the two meet they should be one, 5's: `namesSomeone` in `core/door/memoryDoor.js`, `holds_full_name` in `core/engine/door/src/erase.rs` and `KvellErase.namesSomeone`, in place of the private ones in `moveAccess.ts`, `move_over.rs` and `KvellMayMove`. `KvellMayMove` already asks `KvellErase`, after a quick look of its own that only ever finds too much. In Rust the letters both match by are already in one place, `core/engine/access/src/letters.rs`; the one check has to be in that crate too, since the door can ask it and it can't ask the door. And the copy an erasure saves comes with 4.
+**5 went first, and is built.** It needed only what was built before it. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through. The copy an erasure saves comes with 4.
+The check that a title holds nobody's full name is one in each language, by the matching an erasure uses (HIST-30), and both adding a position and the move ask it: `holds_full_name` in `core/engine/access/src/names.rs`, `namesSomeone` in `core/door/wholeName.ts`, and `KvellErase.namesSomeone`.
 
-Then 1. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
+1 came next. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.
 
 ## What this changes in the other pages

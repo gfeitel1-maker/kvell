@@ -187,9 +187,9 @@ public with sharing class KvellErase {
     private static final String LONG_S = '\u017F';
     private static final String KELVIN = '\u212A';
 
-    // ---------- the characters (as memoryDoor's SPACE, APOSTROPHES, wordy, addressy) ----------
+    // ---------- the characters (as wholeName.ts's SPACE, APOSTROPHES and wordy, and memoryDoor's addressy) ----------
 
-    /** The spaces trimmed from either end and between a name's words, as memoryDoor's SPACE (no U+FEFF). */
+    /** The spaces trimmed from either end and between a name's words, as wholeName.ts's SPACE (no U+FEFF). */
     private static final Set<Integer> SPACES = new Set<Integer>{
         9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288
     };
@@ -224,6 +224,8 @@ public with sharing class KvellErase {
     private static final Integer DOTTED_I = 304;
 
     private static Map<Integer, String> foldedOf = new Map<Integer, String>();
+    /** The words of each name looked for in a title, as plainText has them. */
+    private static Map<String, List<String>> plainWordsOf = new Map<String, List<String>>();
     private static Map<Integer, Boolean> wordyOf = new Map<Integer, Boolean>();
     private static Map<Integer, Boolean> digitOf = new Map<Integer, Boolean>();
     private static Map<Integer, Boolean> addressyOf = new Map<Integer, Boolean>();
@@ -544,12 +546,12 @@ public with sharing class KvellErase {
         return String.fromCharArray(new List<Integer>{ cp });
     }
 
-    /** The code point at `i`, or -1 past either end (memoryDoor's pointAt). */
+    /** The code point at `i`, or -1 past either end (wholeName.ts's pointAt). */
     private static Integer pointAt(String text, Integer i) {
         return i >= 0 && i < text.length() ? text.codePointAt(i) : -1;
     }
 
-    /** The code point ending just before `i`, or -1 at the start (memoryDoor's pointBefore). */
+    /** The code point ending just before `i`, or -1 at the start (wholeName.ts's pointBefore). */
     private static Integer pointBefore(String text, Integer i) {
         return i <= 0 || i > text.length() ? -1 : text.codePointBefore(i);
     }
@@ -581,7 +583,7 @@ public with sharing class KvellErase {
         return folded(a).equals(folded(b));
     }
 
-    /** HIST-30: a letter, a digit or a mark (memoryDoor's wordy); -1 (no character) is none. */
+    /** HIST-30: a letter, a digit or a mark (wholeName.ts's wordy); -1 (no character) is none. */
     private static Boolean wordy(Integer cp) {
         if (cp < 0) return false;
         if (cp < 128) return (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122);
@@ -631,8 +633,8 @@ public with sharing class KvellErase {
 
     // ---------- names, addresses and mobiles found (HIST-30, HIST-32), as memoryDoor's ----------
 
-    /** HIST-30: the words of a name, split at any spaces (SPACES), each as its code points (memoryDoor's nameWords). */
-    public static List<List<Integer>> wordsOf(String name) {
+    /** HIST-30: the words of a name, split at any spaces (SPACES), each as its code points (wholeName.ts's nameWords). */
+    private static List<List<Integer>> wordsOf(String name) {
         List<List<Integer>> words = new List<List<Integer>>();
         List<Integer> word = new List<Integer>();
         for (Integer c : pointsOf(numberText(name))) {
@@ -667,7 +669,7 @@ public with sharing class KvellErase {
     }
 
     /**
-     * HIST-30: whether a name found at text[start, finish) stands whole (memoryDoor's standsWhole): no letter, digit or
+     * HIST-30: whether a name found at text[start, finish) stands whole (wholeName.ts's standsWhole): no letter, digit or
      * hyphen touches either end, nor an apostrophe that joins it to a letter; "'s" or a bare apostrophe after it is its
      * possessive, and quotes about it don't join.
      */
@@ -683,8 +685,8 @@ public with sharing class KvellErase {
         return (s == 115 || s == 83) && !wordy(third) && third != HYPHEN;
     }
 
-    /** HIST-30: where the name of `words` stands whole in `text`, as start and end pairs, first to last (memoryDoor's wholeNameAt). */
-    public static List<Integer> wholeNameAt(String text, List<List<Integer>> words) {
+    /** HIST-30: where the name of `words` stands whole in `text`, as start and end pairs, first to last (wholeName.ts's wholeNameAt). */
+    private static List<Integer> wholeNameAt(String text, List<List<Integer>> words) {
         List<Integer> found = new List<Integer>();
         if (text == null || words.isEmpty()) return found;
         Integer n = text.length();
@@ -702,15 +704,36 @@ public with sharing class KvellErase {
         return found;
     }
 
-    /** Whether a position's title holds any of these names whole, of those with two words or more (memoryDoor's namesSomeone). One over 80 characters is refused before this is asked of it, so it isn't looked through. */
+    /**
+     * Whether a position's title holds any of these names whole, of those with two words or more (wholeName.ts's namesSomeone): when one is
+     * added, and for each title typed when a center is moved over (KvellMayMove). One over 80 characters is refused before this is asked of
+     * it, so it isn't looked through. A title without every word of a name is passed quickly: looking a character at a time is too slow for
+     * every title and every name. Letters are folded there as sameLetter folds them, so it only ever looks too widely (HIST-33).
+     */
     public static Boolean namesSomeone(String title, Set<String> names) {
         if (title == null || title.length() > 80) return false;
+        String plainTitle = plainText(pointsOf(title));
         for (String name : names) {
             if (name == null) continue;
-            List<List<Integer>> words = wordsOf(name);
-            if (words.size() > 1 && !wholeNameAt(title, words).isEmpty()) return true;
+            List<String> plainWords = plainWordsOf.get(name);
+            if (plainWords == null) {
+                plainWords = new List<String>();
+                for (List<Integer> word : wordsOf(name)) plainWords.add(plainText(word));
+                plainWordsOf.put(name, plainWords);
+            }
+            if (plainWords.size() < 2) continue;
+            Boolean mayHold = true;
+            for (String word : plainWords) mayHold = mayHold && plainTitle.contains(word);
+            if (mayHold && !wholeNameAt(title, wordsOf(name)).isEmpty()) return true;
         }
         return false;
+    }
+
+    /** Text with each letter folded and every apostrophe the straight one, so what matches ignoring them is the same text. */
+    private static String plainText(List<Integer> points) {
+        List<String> plain = new List<String>();
+        for (Integer c : points) plain.add(APOSTROPHES.contains(c) ? '\'' : folded(c));
+        return String.join(plain, '');
     }
 
     /** HIST-30: two names are the same name: the one is the other whole, by the same matching (memoryDoor's namesEqual). */

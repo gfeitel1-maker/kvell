@@ -96,8 +96,8 @@ public with sharing class KvellMayMove {
     private final List<Object> leftOut = new List<Object>();
     /** How many ids were made: each is the new id, then -1, -2 and so on. */
     private Integer made = 0;
-    /** The names a title may not hold, each with a quick look for it; null until a title is typed. */
-    private Map<String, Pattern> fullNames;
+    /** The names a title may not hold; null until a title is typed. */
+    private Set<String> fullNames;
     private final List<Object> entries = new List<Object>();
     /** The `moved` entry being filled, and how much more it takes. */
     private Map<String, Object> filling;
@@ -488,37 +488,13 @@ public with sharing class KvellMayMove {
         return otherwise;
     }
 
-    /**
-     * Whether a title holds the full name (of two words or more) of anyone in the facts, found as an erasure finds one (HIST-30). When the
-     * check for adding a position is here too (KvellErase.namesSomeone), this should be that one.
-     */
+    /** Whether a title holds the full name (of two words or more) of anyone in the facts (KvellErase.namesSomeone, HIST-30). */
     private Boolean namesSomeone(String title) {
         if (fullNames == null) {
-            fullNames = new Map<String, Pattern>();
-            for (Person person : people) {
-                if (person.name != null && !fullNames.containsKey(person.name)) fullNames.put(person.name, quickLook(person.name));
-            }
+            fullNames = new Set<String>();
+            for (Person person : people) if (person.name != null) fullNames.add(person.name);
         }
-        for (String name : fullNames.keySet()) {
-            Pattern quick = fullNames.get(name);
-            if (quick != null && quick.matcher(title).find() && !KvellErase.wholeNameAt(title, KvellErase.wordsOf(name)).isEmpty()) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Finds this name's words wherever they are written, in any capitals, whole or not; null for a name of one word. It is quick, and only
-     * ever finds too much: an erasure's own look goes a character at a time, too slow for every title and every name.
-     */
-    private static Pattern quickLook(String name) {
-        String space = '[\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+';
-        List<String> words = new List<String>();
-        for (String word : name.split(space)) {
-            if (word.length() == 0) continue;
-            String quoted = Pattern.quote(word.replace('\u2018', '\'').replace('\u2019', '\''));
-            words.add(quoted.replace('\'', '\\E[\'\\u2018\\u2019]\\Q'));
-        }
-        return words.size() < 2 ? null : Pattern.compile('(?iu)' + String.join(words, space));
+        return KvellErase.namesSomeone(title, fullNames);
     }
 
     // ---------- the records ----------

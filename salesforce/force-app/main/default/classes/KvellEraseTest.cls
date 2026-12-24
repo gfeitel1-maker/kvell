@@ -661,6 +661,9 @@ private class KvellEraseTest {
         for (String title : new List<String>{ 'Ana Example', 'For ana   EXAMPLE\'s room', 'Cover (Ana Example)' }) Assert.isTrue(KvellErase.namesSomeone(title, names), title);
         for (String title : new List<String>{ 'Ana', 'Sam', 'Head of art', 'Ana Examples', 'Ana Example-Lead', 'Joana Example', '', null, 'Ana Example ' + 'x'.repeat(80) }) Assert.isFalse(KvellErase.namesSomeone(title, names), 'not ' + title);
         Assert.isFalse(KvellErase.namesSomeone('Ana Example', new Set<String>()), 'nobody\'s name');
+        // The quick look before it folds letters and apostrophes as the look itself does, so it passes none of these by.
+        Assert.isTrue(KvellErase.namesSomeone('Lead: KIM O\u2019WEI\u1E9E', new Set<String>{ 'Kim O\'Wei\u00DF' }), 'a capital sharp s and a curly apostrophe');
+        Assert.isFalse(KvellErase.namesSomeone('Example, Ana', names), 'its words, but not the name');
     }
 
     // HIST-25

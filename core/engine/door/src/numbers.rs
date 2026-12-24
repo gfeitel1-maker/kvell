@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use kvell_access::names::is_space;
 use kvell_rules::Value;
 use kvell_rules::value::{number, text};
 
@@ -16,16 +17,6 @@ pub(crate) const NUMBER: &str = "Employee_Number__c";
 pub(crate) const LAST_MAX: f64 = 999_999_999_999_999.0;
 const NEEDS_A_NUMBER: &str = "Every teacher needs an ID number.";
 const NO_MORE: &str = "Kvell can't make another ID number. Type one instead. Nothing was saved.";
-
-/// The spaces trimmed from either end of an ID number, the same in every keeper (not every kind of
-/// white space: no U+0085 and no U+FEFF).
-pub(crate) fn is_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-    )
-}
 
 /// An ID number as text, spaces at either end left out: a JSON number reads as its digits.
 pub(crate) fn number_text(v: &Value) -> String {
