@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Alone__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Ticked on a yes that made someone a super admin and was decided by the only one there was (What approved, Want super, Alone true), which People and access points out.</description>
+    <inlineHelpText>Someone was made a super admin by one super admin alone. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Alone</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

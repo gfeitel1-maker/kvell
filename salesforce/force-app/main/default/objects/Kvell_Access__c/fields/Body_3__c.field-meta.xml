@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Body_3__c</fullName>
+    <description>The third of four pieces of the access records, one JSON text (zone, parts, users, positions, letIns, requests; never the access record, whose entries are Kvell_Access_Entry__c) cut across the four in order. Blank when the text ends before it.</description>
+    <inlineHelpText>Part of who may do what, as Kvell writes it. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Body 3</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

@@ -42,6 +42,8 @@ const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Calendar_Event__c', 'Kvell_C
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 // DATA-63: the center's one series of ID numbers is kept by Kvell's door (Apex without sharing) alone; the admin may only read it.
 const READ_ONLY = ['Kvell_Id_Series__c'];
+// Who may do what in a center moved over (docs/engineering/access-salesforce.md): no permission set may cover either; KvellAccessStore alone reads and saves them.
+const NOBODYS = ['Kvell_Access__c', 'Kvell_Access_Entry__c'];
 
 describe('Salesforce files', () => {
     test('every file is well-formed XML', () => {
@@ -84,12 +86,12 @@ describe('Salesforce files', () => {
         }
         // No record is ever moved to another parent, so none can leave its location.
         for (const o of objects) for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'MasterDetail')) expect([o.api, f.file, text(f.doc, 'reparentableMasterDetail')]).toEqual([o.api, f.file, 'false']);
-        // Up through its parents, every object but the support log reaches the location, by one way only.
+        // Up through its parents, every object but the support log, the ID series and the access records reaches the location, by one way only.
         for (const o of objects) {
             let at = o;
             while (at && at.api !== 'Kvell_Center__c') {
                 const parents = parentsOf(at);
-                expect([at.api, parents.length]).toEqual([at.api, ['Kvell_Support_Log__c', 'Kvell_Id_Series__c'].includes(at.api) ? 0 : 1]);
+                expect([at.api, parents.length]).toEqual([at.api, ['Kvell_Support_Log__c', 'Kvell_Id_Series__c', ...NOBODYS].includes(at.api) ? 0 : 1]);
                 at = objects.find((x) => x.api === parents[0]);
             }
         }
@@ -119,7 +121,8 @@ describe('Salesforce files', () => {
     test('ACCESS-2 the admin permission set covers every object, and every field that can carry access', () => {
         const objectPerms = [...permissionSet.getElementsByTagName('objectPermissions')].map((p) => text(p, 'object'));
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
-        expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
+        // Checked both ways: an object left out of the set is on NOBODYS, and one on NOBODYS is left out (of every set, below).
+        expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).filter((api) => !NOBODYS.includes(api)).sort());
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             if (READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue; // ACCESS-20, ACCESS-21
             if (READ_ONLY.includes(text(p, 'object'))) {
@@ -134,7 +137,7 @@ describe('Salesforce files', () => {
             const changed = String(!['Kvell_Center__c.Only_People_Chosen__c', 'Kvell_Id_Series__c.Last__c', 'Kvell_Teacher__c.Erased__c'].includes(text(p, 'field')));
             expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', changed]);
         }
-        for (const o of objects) {
+        for (const o of objects.filter((x) => !NOBODYS.includes(x.api))) {
             for (const f of o.fields) {
                 const name = `${o.api}.${text(f.doc, 'fullName')}`;
                 // Master-detail and required fields can't have field access entries; they are always visible.
@@ -896,6 +899,105 @@ describe('Salesforce files', () => {
         expect(door.indexOf('if (touchesNumbers(steps)) numbersLocked();')).toBeLessThan(door.indexOf('for (Object raw : steps) {\n            Map<String, Object> step = (Map<String, Object>) raw;\n            String op'));
         // The deploy step numbers existing centers.
         expect(fs.readFileSync(path.join(__dirname, 'skills', 'deploy-to-org', 'SKILL.md'), 'utf8')).toContain('KvellIdNumbers.numberWaiting()');
+    });
+
+    // ---------- what is kept of who may do what, once a center is moved over (docs/engineering/access-salesforce.md) ----------
+
+    const shippedApex = () => ['classes', 'triggers'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((f) => /\.(cls|trigger)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(root, dir, f), 'utf8')]))
+        .filter(([, src]) => !/^@IsTest\b/im.test(src.slice(0, src.search(/\bclass\b.*\{|\btrigger \w+ on\b/))));
+    // Apex with its comments taken out. (No block comment here: protocol.test.js would pair it with the '/**' in quotes above, and miss the tests between.)
+    const bare = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, ' ');
+
+    test('no permission set names the access records, their entries or any field of them, and nothing shows, searches or tracks them', () => {
+        expect(NOBODYS.filter((api) => !objects.some((o) => o.api === api))).toEqual([]);
+        for (const file of fs.readdirSync(path.join(root, 'permissionsets'))) {
+            expect([file, /Kvell_Access(_Entry)?__c/.test(fs.readFileSync(path.join(root, 'permissionsets', file), 'utf8'))]).toEqual([file, false]);
+        }
+        for (const o of objects.filter((x) => NOBODYS.includes(x.api))) {
+            expect([o.api, ...['sharingModel', 'externalSharingModel', 'enableReports', 'enableSearch', 'enableHistory', 'enableFeeds', 'enableActivities'].map((t) => text(o.doc, t))])
+                .toEqual([o.api, 'Private', 'Private', 'false', 'false', 'false', 'false', 'false']);
+            for (const f of o.fields) expect([f.file, text(f.doc, 'trackHistory')]).toEqual([f.file, 'false']);
+        }
+        expect(fs.readdirSync(path.join(root, 'tabs'))).toEqual(['Kvell.tab-meta.xml']);
+    });
+
+    test('the access records are one record, whose key is always center, and an entry\'s place is held once', () => {
+        const access = objects.find((o) => o.api === 'Kvell_Access__c');
+        const entry = objects.find((o) => o.api === 'Kvell_Access_Entry__c');
+        const facts = (o, name, tags) => tags.map((t) => text(o.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
+        expect(access.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body_1__c', 'Body_2__c', 'Body_3__c', 'Body_4__c', 'Key__c', 'Seen_Past__c', 'Shares_At__c']);
+        expect(entry.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Alone__c', 'Body__c', 'Seq__c', 'User__c', 'What__c']);
+        expect(facts(access, 'Key__c', ['type', 'length', 'required', 'unique', 'caseSensitive'])).toEqual(['Text', '20', 'true', 'true', 'false']);
+        expect(access.rules.map((r) => [r.file, text(r.doc, 'active'), text(r.doc, 'errorConditionFormula')])).toEqual([['Only_Center.validationRule-meta.xml', 'true', 'Key__c <> "center"']]);
+        expect(facts(entry, 'Seq__c', ['type', 'precision', 'scale', 'required', 'unique'])).toEqual(['Number', '9', '0', 'true', 'true']);
+        expect([facts(entry, 'What__c', ['type', 'length', 'externalId']), facts(entry, 'User__c', ['type', 'length', 'externalId'])]).toEqual([['Text', '40', 'true'], ['Text', '18', 'true']]);
+        // The store cuts by the fields' own length, and holds the copies to theirs.
+        const store = fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8');
+        expect(store).toContain('MOST = 131072;');
+        for (const [o, name] of [...[1, 2, 3, 4].map((n) => [access, `Body_${n}__c`]), [entry, 'Body__c']]) expect([name, ...facts(o, name, ['type', 'length'])]).toEqual([name, 'LongTextArea', '131072']);
+        expect(store).toContain("What__c = copyOf(entry.get('What'), 40), User__c = copyOf(entry.get('User'), 18)");
+    });
+
+    test('a trigger on each of the two asks the store about every way of changing them', () => {
+        for (const [name, api, ours] of [['KvellAccessRecords', 'Kvell_Access__c', 'Trigger.isUpdate'], ['KvellAccessEntry', 'Kvell_Access_Entry__c', 'Trigger.isInsert']]) {
+            const trigger = bare(fs.readFileSync(path.join(root, `triggers/${name}.trigger`), 'utf8')).replace(/\s+/g, ' ').trim();
+            expect(trigger).toBe(`trigger ${name} on ${api} (before insert, before update, before delete, after undelete) { KvellAccessStore.guard(Trigger.isDelete ? Trigger.old : Trigger.new, ${ours}); }`);
+            expect(text(parse(path.join(root, `triggers/${name}.trigger-meta.xml`)), 'status')).toBe('Active');
+        }
+    });
+
+    test('only KvellAccessStore touches the two, in system mode, and no shipped code can make or remove the record that moves a center over', () => {
+        const shipped = shippedApex();
+        expect(shipped.length).toBeGreaterThan(10);
+        expect(shipped.filter(([, src]) => /Kvell_Access(_Entry)?__/i.test(src)).map(([f]) => f).sort()).toEqual(['KvellAccessEntry.trigger', 'KvellAccessRecords.trigger', 'KvellAccessStore.cls']);
+        const store = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8'));
+        expect(store).toMatch(/public without sharing class KvellAccessStore/);
+        const queries = [...store.matchAll(/\[\s*SELECT [\s\S]+?\]/g)].map(([q]) => q);
+        expect(queries).toHaveLength(5);
+        for (const q of queries) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        // No Apex test can see a lock held, one test being one transaction: lock() alone locks the record, then finds the next entry's place, and save() looks for none.
+        const queriesIn = (name) => queries.filter((q) => store.split(/(?=\b(?:public|private) static )/).find((m) => m.includes(` ${name}(`)).includes(q));
+        expect(queries.filter((q) => /FOR UPDATE/i.test(q))).toHaveLength(1);
+        expect(queriesIn('lock')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE\]$/), expect.stringMatching(/^\[SELECT Seq__c FROM Kvell_Access_Entry__c .*ORDER BY Seq__c DESC LIMIT 1\]$/)]);
+        expect(queriesIn('read')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE\]$/)]);
+        expect(queriesIn('save')).toEqual([]);
+        // Its whole writing: the record it has locked, and a new entry.
+        const code = store.replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
+        expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual(['update as system row;', 'insert as system entry;']);
+        expect(code.match(/Database\.\w+/g)).toEqual(['Database.setSavepoint', 'Database.rollback']);
+        expect(code.match(/new Kvell_\w+\([^)]+/g).map((m) => m.replace(/\s+/g, ' '))).toEqual(['new Kvell_Access__c(Id = record', expect.stringMatching(/^new Kvell_Access_Entry__c\( Body__c = body/)]);
+        // The way past the triggers is private, counts only in a test, and is set by nothing here.
+        expect(code).toMatch(/@TestVisible\s+private static Boolean openInTest = false;/);
+        expect(code.split('\n').filter((l) => l.includes('openInTest')).map((l) => l.trim())).toEqual(['private static Boolean openInTest = false;', 'if (Test.isRunningTest() && openInTest) return;']);
+        expect(code).not.toMatch(/@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
+    });
+
+    test('every Apex file shipped is where the check above looks, and no flow or workflow is shipped, which could change the two while the store saves', () => {
+        const { packageDirectories } = JSON.parse(fs.readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
+        const shipped = packageDirectories.map((d) => path.join(repo, d.path)).filter((dir) => fs.existsSync(dir)).flatMap(walk);
+        expect(shipped.length).toBeGreaterThan(100);
+        const looked = ['classes', 'triggers'].map((dir) => path.join(root, dir));
+        expect(shipped.filter((f) => /\.(cls|trigger)$/i.test(f) && !looked.includes(path.dirname(f)))).toEqual([]);
+        expect(shipped.filter((f) => /\.(flow|flowDefinition|workflow)(-meta\.xml)?$/i.test(f))).toEqual([]);
+    });
+
+    test('nothing calls KvellAccessStore yet but its triggers and its test', () => {
+        const callers = shippedApex().filter(([f, src]) => f !== 'KvellAccessStore.cls' && /\bKvellAccessStore\b/i.test(bare(src))).map(([f]) => f);
+        expect(callers.sort()).toEqual(['KvellAccessEntry.trigger', 'KvellAccessRecords.trigger']);
+    });
+
+    test('the queue that will own departments is for locations alone and has nobody in it', () => {
+        expect(fs.readdirSync(path.join(root, 'queues'))).toEqual(['Kvell_Departments.queue-meta.xml']);
+        const queue = parse(path.join(root, 'queues/Kvell_Departments.queue-meta.xml'));
+        expect([...queue.getElementsByTagName('sobjectType')].map((t) => t.textContent)).toEqual(['Kvell_Center__c']);
+        expect([...queue.documentElement.children].map((e) => e.tagName)).toEqual(['doesSendEmailToMembers', 'name', 'queueSobject']);
+        expect(text(queue, 'doesSendEmailToMembers')).toBe('false');
+    });
+
+    test('no long text field is marked required, which Salesforce refuses to deploy', () => {
+        for (const o of objects) {
+            for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'LongTextArea')) expect([o.api, f.file, text(f.doc, 'required') === 'true']).toEqual([o.api, f.file, false]);
+        }
     });
 
     test('DATA-63 what Salesforce refuses to deploy: an object with only some of sharing, bulk and streaming on, and a whole number too long for an Integer without its L', () => {

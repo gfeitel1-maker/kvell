@@ -4,7 +4,8 @@ What the records, shares, jobs and Apex classes are on Salesforce for a center m
 [access-question.md](access-question.md), what a change does is [access-changes.md](access-changes.md), what a door does around them is
 [access-door.md](access-door.md). This page changes none of their answers; where Salesforce can't follow one exactly, the end says what it does.
 
-**No center is moved over yet, and nothing here can move one.** Only a test makes the record that says so. Moving a center is a later step.
+**No center is moved over yet, and nothing here can move one.** Only a test makes the record that says so: the triggers refuse it to everyone,
+`KvellAccessStore` too, unless a flag private to that class is set, which only test code can set and which counts only while a test runs. Moving a center is a later step.
 
 Facts marked (step 0) ran on the real org. Facts marked (to check) are from Salesforce's published behaviour or are estimates, and the first dry run has to show them.
 
@@ -23,36 +24,38 @@ Two new objects. No permission set of Kvell's gives any right to either; Apex re
 
 | Field | Type | Holds |
 |---|---|---|
-| `Key__c` | Text(20), required, unique | always `center`, so a second record can't be saved |
+| `Key__c` | Text(20), required, unique | always `center`, and a validation rule refuses any other, so a second record can't be saved |
 | `Body_1__c` to `Body_4__c` | LongTextArea(131072) each | the access records as one JSON text, cut across the four in order: `zone`, `parts`, `users`, `positions`, `letIns`, `requests`, never `record` |
 | `Shares_At__c` | Date/Time | when every department's shares were last found right, or put right, in one full run |
 | `Seen_Past__c` | LongTextArea(131072) | who Salesforce shows a department that Kvell refuses them, as last looked for (JSON): when that look finished, how many people, and for the 500 with the most departments, how many and the first three |
 
 - One text keeps a field that is missing, one that is null, and an entry that can't be read, exactly as they were. Rows in five objects would not, and would need five reads and a way to lock them together.
-- Salesforce may trim spaces at the ends of a field (to check). A cut is moved back until the characters on both sides of it are not white space, nor the two halves of one character (an emoji is two to Apex). Unused fields are null.
-- A text that would not fit the four fields (524,288 characters) refuses the change as `unreadable`; nothing is saved.
-- A body that is empty, isn't JSON, or isn't an object is a center moved over whose access holds nothing: every answer is no.
+- Salesforce may trim spaces at the ends of a field (to check). A cut is moved back until the characters on both sides of it are plain ones (U+0021 to U+007E), so neither is white space of any kind, nor half of one character (an emoji is two to Apex). Unused fields are null.
+- A text that would not fit the four fields (524,288 characters), or has nowhere to cut it, refuses the change as `unreadable`; nothing is saved.
+- A body that is empty, isn't JSON, or isn't an object is a center moved over whose access holds nothing: every answer is no. Every change is refused as `unreadable`, so what is there is never written over.
 
 **`Kvell_Access_Entry__c`**: one record for each entry of the access record.
 
 | Field | Type | Holds |
 |---|---|---|
 | `Seq__c` | Number(9,0), required, unique | its place in `record`, from 0 |
-| `Body__c` | LongTextArea(131072), required | the entry's JSON, exactly as the change made it |
+| `Body__c` | LongTextArea(131072) | the entry's JSON, exactly as the change made it. Never blank: the store always gives it, as Salesforce can't mark a long text required |
 | `What__c` | Text(40), indexed (external id) | a copy of `What`, for finding |
-| `User__c` | Text(18), indexed (external id) | a copy of `User`, for finding |
+| `User__c` | Text(18), indexed (external id) | a copy of `User`, for finding; blank when it isn't text, or is longer than an id |
 | `Alone__c` | Checkbox | set when the page must point it out: `approved`, `super`, `Alone` true |
 
-- **Only ever added to.** A change is handed `record: []` and gives back one entry, which is inserted with the next `Seq__c` (the highest held, plus one, read under the lock). Two at once can't both save.
+- **Only ever added to.** A change is handed `record: []` and gives back one entry, which is inserted with the next `Seq__c` (the highest held, plus one, read as the lock is taken). Two at once can't both save.
+- The record and its entry are saved both or neither, and each save needs a lock of its own just before it, so what was read before another save is never written over it.
+- Salesforce lets a lock go at a rollback past it and at a callout, and `KvellAccessStore` isn't told. Whoever does either must lock and decide again. If they don't and someone else's change was saved in between, that change's entry has the place read with the lock, so the save is refused whole.
 - `Body__c` decides; the three copies only find. `removedAt` in what a request shows is read by `What__c = 'removed'` and `User__c` in the person's sign-ins, highest `Seq__c`.
 - An entry holds ids, not people's names, so erasing a person's details changes none. An entry too long for its field refuses the change.
 
 **What protects both**
 
 - Organization-wide default Private, no tab, no reports, no search, no history, no feed. No permission set of Kvell's names them, so a Kvell user finds nothing through a list view, a report or the API.
-- A trigger on each refuses every insert, update, delete and undelete unless `KvellAccessStore` is doing it (a private static flag, set around its own save and always cleared). Entries refuse update, delete and undelete even then.
-- `metadata.test.js` today requires `Kvell_Admin` to cover every object and field. It needs one named list of objects that no permission set may cover, checked both ways.
-- **What this does not stop:** whoever administers Salesforce can read both, change the code, or empty an object without its triggers running. That is outside the wall, and People and access says so by naming them (below).
+- A trigger on each (`KvellAccessRecords`, `KvellAccessEntry`) refuses every insert, update, delete and undelete but the two things `KvellAccessStore` does while it saves (a private static flag, set around its own save and always cleared): changing the record, and adding an entry. Making, deleting or restoring the record, and changing, deleting or restoring an entry, are refused even then. The move will need its own way to make the record.
+- `metadata.test.js` requires `Kvell_Admin` to cover every object and field but those on one named list, which no permission set may name, checked both ways. It also holds that no other class or trigger names either object.
+- **What this does not stop:** whoever administers Salesforce can read both, change the code, run Apex by hand that calls `KvellAccessStore` (which, in a center moved over, saves any access with any entry), build a flow on either object that changes the text or adds an entry while Kvell saves, or empty an object without its triggers running. None of these but changing the code can make the record that moves a center over. That is outside the wall, and People and access says so by naming them (below).
 
 ## Moved over
 
@@ -216,7 +219,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 - **The entries can't all go to the page after some years:** 7,500 are over 2 million characters, and building the answer would pass 6 MB. See "Settled here", 2.
 - A free Developer Edition org has 5 MB of data storage (to check), about 2,500 records of every kind, so it can't hold a center this size, with or without access.
-- Reading 336,000 characters on every ordinary call is the likeliest thing here to be too slow. If the dry run shows it over half a second of processor time or 3 MB, ended let-ins are the ones to move out, not the design to change.
+- Reading 336,000 characters on every ordinary call is the likeliest thing here to be too slow. `KvellAccessStoreTest` fails when that read takes over 3 MB, or over two seconds of processor time (four times what is wanted, since time varies from run to run), and says how much; the exact figures of a run that passes are only in its debug log. If the read goes past half a second or 3 MB, ended let-ins are the ones to move out, not the design to change.
 
 ## The shared door cases
 
@@ -239,7 +242,7 @@ Case 5 (not moved over, someone who opens nothing) answers no records on Salesfo
 
 Each needs the Salesforce dry run, a security review, and every existing test unchanged for a center not moved over, but for those "Moved over" names. None can move a center.
 
-1. **What is kept.** The two objects, their triggers, `KvellAccessStore` (moved over, read, lock, save), the queue, the metadata checks. *Proved by:* a plain edit refused, as a system administrator too; an entry never changed; a second record refused; every table center read back exactly as saved, one of 336,000 characters with its time and memory, one with an emoji where the cut would fall; every change refused with the record gone; a Kvell Admin finding neither object.
+1. **What is kept** (built; its first dry run is still to come). The two objects, their triggers, `KvellAccessStore` (moved over, read, lock, save), the queue, the metadata checks. *Proved by:* a plain edit refused, as a system administrator too; an entry never changed; a second record refused; every table center read back exactly as saved, one of 336,000 characters with its time and memory, one with an emoji and one with spaces where the cut would fall; every change refused with the record gone; a Kvell Admin finding neither object (with this change's permission sets, only once it is really deployed); the entries' order kept, and no two in one place.
 2. **The change.** `KvellMayChange`, called by nobody (being built beside this page). *Proved by:* the 489 change cases.
 3. **Shares.** `KvellMay`'s two methods, matching, the trigger's part, the hourly job and daily look. *Proved by:* an open location edited in a center not moved over, its box and shares unchanged; one made, restored or deleted outside Kvell refused once moved over, and a stray with no part cleared; a share left by access that ran out gone when it is ended; a row of the wrong kind replaced; the look over someone with a copied set; the two methods equal to `may` over every table center; and step 0's tests on the real code: queue ownership, a position's first and last day, shares worked out again from nothing, a failed run put right by the next.
 4. **Every call asks.** The table above, for reads, saves, files, email and erasing. *Proved by:* door cases 0 to 126, less those not played; a frozen forwarder refused; the Jest list of classes.
