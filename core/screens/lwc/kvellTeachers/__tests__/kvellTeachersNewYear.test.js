@@ -118,6 +118,21 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         expect(host.data().teachers.find((t) => t.id === 't-ben').inactiveFrom).toBeNull();
     });
 
+    test('TEACH-59 SETUP-110 DATA-68 unticking Active for one who would only start on that day or later makes them inactive and ends their week, as Not returning does', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2027-02-01' } : t));
+        const el = render(data);
+        const host = testHost(el, data);
+        el.from = FIRST;
+        await flush();
+        await choose(el, 't-ben');
+        await untick(el, false);
+        await host.settle();
+        expect(host.data().usualBlocks.find((b) => b.id === 'b2').effectiveUntil).toBe('2027-01-03');
+        const ben = host.data().teachers.find((t) => t.id === 't-ben');
+        expect([ben.active, ben.inactiveFrom ?? null, ben.firstDay]).toEqual([false, null, '2027-02-01']);
+    });
+
     test('TEACH-59 in new-year mode, one already not returning: ticking Active again takes effect today, and the hint says so', async () => {
         const data = smallCenter();
         data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));

@@ -83,7 +83,7 @@ A center whose door's state holds `access` asks another question for who may do 
 
 ## The shared table
 
-`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 156 cases and 38 field
+`core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 198 cases and 40 field
 cases; its `about` explains the case format (`earlier`, `seen`, `gone`, `also`, `answer`, `counts`,
 `madeAt`, `$last`, `$first`, `$<n>`, `$made.<ref>`), and cases may also give `fields`: the values
 records must then hold, by list and id (an id may be `$made.<ref>`), and `set`: fields of the base

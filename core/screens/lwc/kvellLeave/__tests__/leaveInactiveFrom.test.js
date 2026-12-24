@@ -107,4 +107,21 @@ describe('DATA-68 someone whose first day is still to come', () => {
         ]);
         expect(acceptPlan(later(), { id: 'rq' }, { ...draft, startDate: FIRST }).errors).toEqual([]);
     });
+
+    test('DATA-68 LEAVE-16 Record absence before their first day is refused with the day they start, on the date', () => {
+        const d = later();
+        const check = (teacherId, date) => recordCheck({ teacherId, date, wholeDay: true }, null, { data: d, words: d.words, isHeld: () => true, need: () => {} }).errors;
+        expect(check('t-ben', BEFORE)).toEqual({ date: 'Ben Sample starts Mon, Jan 4. Enter that day or a later one.' });
+        expect(check('t-ben', FIRST)).toEqual({});
+        expect(check('', BEFORE)).toEqual({ teacherId: 'Choose who is absent.' });
+    });
+
+    test('DATA-68 LEAVE-1 a request with no day yet is matched to them, and to nobody who has left; one for a day before their first is not', () => {
+        const d = later();
+        const from = (text, center = d) => readFrom(`From: Ben Sample <ben@center.test>\n${text}`, BEFORE, center, ['Sick']).teacherId ?? null;
+        expect(from('I need a day off soon')).toBe('t-ben');
+        expect(from('Out on Jan 6, 2027')).toBe('t-ben');
+        expect(from('Out on Dec 31, 2026')).toBeNull();
+        expect(from('I need a day off soon', { ...d, teachers: d.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: null, inactiveFrom: '2026-12-01' } : t)) })).toBeNull();
+    });
 });

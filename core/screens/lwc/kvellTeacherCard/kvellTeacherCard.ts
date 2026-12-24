@@ -18,7 +18,7 @@ import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { BUILT_CHANNELS, channelName, wayLabel } from 'c/kvellMessages';
-import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
+import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, stopFrom, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { NO_SESSION, arrive, hear, say, slot, inSlot, withAway, withActions, moved, failedAway } from 'c/kvellEditorSession';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
@@ -968,7 +968,7 @@ export default class KvellTeacherCard extends LightningElement {
     /**
      * TEACH-59 (R5, D153): what Active writes. Left as it was, the teacher's own Active stays as saved (a
      * stop already planned for a later day is kept). Unticked while a new school year is prepared, they
-     * stay active now and are inactive from its first day; ticked, any planned stop is cleared.
+     * stay active now and are inactive from its first day (one who would only start then or later is made inactive, stopFrom); ticked, any planned stop is cleared.
      */
     activeFields(draft: TeacherValues, baseline: TeacherValues | null | undefined): { active?: boolean, inactiveFrom?: DateText | null } {
         const held = draft.id ? this.teachers().find((t) => t.id === draft.id) : null;
@@ -976,7 +976,7 @@ export default class KvellTeacherCard extends LightningElement {
         const toggled = Boolean(draft.active) !== Boolean(baseline?.active ?? true);
         if (!toggled) return { active: held.active !== false };
         if (draft.active) return { active: true, inactiveFrom: null };
-        if (this.state.today !== this.state.realToday) return { active: held.active !== false, inactiveFrom: this.state.today };
+        if (this.state.today !== this.state.realToday) return { active: held.active !== false, ...stopFrom(held, this.state.today as DateText) };
         return { active: false };
     }
 
@@ -986,15 +986,17 @@ export default class KvellTeacherCard extends LightningElement {
      * their record, so both routes leave the same result. Anything else is the record alone.
      * @param record the teacher's record, as checkTeacher makes it
      */
-    teacherChange(record: { id?: Id, inactiveFrom?: DateText | null }): object {
+    teacherChange(record: { id?: Id, active?: boolean, inactiveFrom?: DateText | null }): object {
         const { today, realToday } = this.state;
-        if (!record.id || !record.inactiveFrom || today === realToday) return { type: 'saveRecord', kind: 'teacher', record };
+        // Made inactive with no day (stopFrom), their week still ends with the new year's first day.
+        const on = record.inactiveFrom ?? (record.active === false ? today : null);
+        if (!record.id || !on || today === realToday) return { type: 'saveRecord', kind: 'teacher', record };
         // The editor is open only on a screen drawn, which has today (the cast).
-        const plan = planNotReturning(this.state.data, realToday as DateText, record.inactiveFrom, [record.id]);
+        const plan = planNotReturning(this.state.data, realToday as DateText, on, [record.id]);
         // Every change carries its kind (the cast).
         const ends = plan.ok ? plan.change.changes.filter((c) => (c as { kind?: string }).kind !== 'teacher') : [];
         if (!ends.length) return { type: 'saveRecord', kind: 'teacher', record };
-        return { type: 'saveRecords', changes: [...ends, { type: 'saveRecord', kind: 'teacher', record }], how: 'notReturning', startDate: record.inactiveFrom, teacherIds: [record.id] };
+        return { type: 'saveRecords', changes: [...ends, { type: 'saveRecord', kind: 'teacher', record }], how: 'notReturning', startDate: on, teacherIds: [record.id] };
     }
 
     /** Try again, after Salesforce refused (or another admin changed it too): the draft sent again, with the records as now read. */

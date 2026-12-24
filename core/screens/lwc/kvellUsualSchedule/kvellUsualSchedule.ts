@@ -427,7 +427,7 @@ function blockErrors(b: UsualBlock | FormBlock, words: CenterWords | undefined, 
  * (today or later), as one change: every usual block of theirs still on the schedule that day ends the
  * day before it (or is removed, if it would only start on or after it), so nothing before that day
  * changes, and they are inactive from it (R5): from a later day by `inactiveFrom`, from today by
- * Active. Nobody is ever deleted (ACCESS-3), and their covers are left as they are (the admin's call).
+ * Active, as is one whose first day is on or after it (stopFrom). Nobody is ever deleted (ACCESS-3), and their covers are left as they are (the admin's call).
  * A teacher with nothing to change is left out of the change (`unchanged`); when nobody has anything,
  * nothing is sent.
  * Answers { ok: true, change, said, inactiveNow, changed, unchanged, covers, coversTo } or { ok: false,
@@ -456,7 +456,7 @@ export function planNotReturning(data: Records | null | undefined, today: DateTe
         }
         // Already inactive from that day or before: nothing more to say about them.
         // isDate checked it is a date (it answers a plain true or false, so it doesn't narrow; the cast).
-        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && (t.inactiveFrom as DateText) <= on ? null : { inactiveFrom: on };
+        const stop = inactiveNow ? { active: false } : isDate(t.inactiveFrom) && (t.inactiveFrom as DateText) <= on ? null : stopFrom(t, on);
         if (!ends.length && !stop) {
             unchanged.push(id);
             continue;
@@ -473,6 +473,14 @@ export function planNotReturning(data: Records | null | undefined, today: DateTe
     const who = count(changed.length, 'teacher', words);
     const said = inactiveNow ? `Making ${who} inactive from today.` : `Saving ${who} not returning from ${monthDay(on)}.`;
     return { ok: true, change: { type: 'saveRecords', changes, how: 'notReturning', startDate: on, teacherIds: changed }, said, inactiveNow, changed, unchanged, covers, coversTo };
+}
+
+/**
+ * How a teacher is made inactive from a later day `on`: by `inactiveFrom`, so they stay active until then; or, when their
+ * first day is that day or later (DATA-68), by Active: they never start, and an inactive day on or before a first day is refused.
+ */
+export function stopFrom(t: Teacher, on: DateText): { active: false } | { inactiveFrom: DateText } {
+    return isDate(t.firstDay) && (t.firstDay as DateText) >= on ? { active: false } : { inactiveFrom: on };
 }
 
 /** DATA-43: the days after a new school year's first day whose covers are read with it (as KvellController's FIRST_DAY_COVERS). */

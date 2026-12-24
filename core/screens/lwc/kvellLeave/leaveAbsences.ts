@@ -1,4 +1,4 @@
-import { planDay, dayStatus, hasLeft } from 'c/kvellRules';
+import { planDay, dayStatus, hasLeft, startsOn } from 'c/kvellRules';
 import { daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { plain } from 'c/kvellSearch';
@@ -83,7 +83,12 @@ export function recordCheck(f: AbsenceForm, editing: Id | null | undefined, { da
     const errors: Refusal[] = [];
     const add = (field: string | null, text: string) => errors.push({ field, text });
     const keeps = Boolean(editing) && (data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
-    if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', words)}.`);
+    if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) {
+        // DATA-68: someone who hasn't started by then is said so, as Accept does; the date is what to change.
+        const starts = startsOn(teachers.find((t) => t.id === f.teacherId), f.date);
+        if (starts) add('date', `${teacherName(teachers, f.teacherId)} starts ${shortDate(starts)}. Enter that day or a later one.`);
+        else add('teacherId', `Choose who is ${word('absent', words)}.`);
+    }
     if (!isDate(f.date)) add('date', 'Enter the date.');
     if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
     const record = { ...(editing ? { id: editing } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
