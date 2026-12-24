@@ -160,6 +160,7 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
             // R61: a special program running can still be covered (R30), so who can't be here is known.
             if !ctx.running.is_empty() {
                 not_here(ctx, t, &mut slots);
+                absent_not_here(ctx, &teacher_id, &mut slots);
             }
             return Ok(slots);
         }
@@ -454,6 +455,32 @@ fn not_here(ctx: &mut Ctx, t: usize, slots: &mut [Whereabouts]) {
             ("start", start),
             ("end", end),
         ]);
+    }
+}
+
+/// R3, R61: on a closed day, where an absence is otherwise left unsaid, the time they can't be here that an
+/// absence takes too is the absence's.
+fn absent_not_here(ctx: &Ctx, teacher_id: &Value, slots: &mut [Whereabouts]) {
+    for absence in ctx
+        .absences
+        .iter()
+        .filter(|a| a.teacher_id.same(teacher_id))
+    {
+        let (from, to) = match absence_counted(ctx, absence) {
+            Counted::WholeDay => (0, SLOTS),
+            Counted::Times(from, to) | Counted::OneTime { from, to, .. } => {
+                ((from / SLOT_MINUTES) as usize, (to / SLOT_MINUTES) as usize)
+            }
+            Counted::Unusable(_) => continue,
+        };
+        for slot in &mut slots[from..to] {
+            if slot.kind == WhereKind::NotHere {
+                *slot = Whereabouts {
+                    absence_id: absence.id.clone(),
+                    ..Whereabouts::of(WhereKind::Absent)
+                };
+            }
+        }
     }
 }
 

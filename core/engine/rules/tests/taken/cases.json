@@ -50,6 +50,21 @@
     },
     {
       "rule": "R62",
+      "name": "a usual block or a cover in an inactive room is not taken",
+      "with": {"rooms": [{"id": "r", "name": "Bees", "active": false, "childCount": 4, "ageGroupIds": ["g"]}, {"id": "q", "name": "Ants", "active": true, "childCount": 4, "ageGroupIds": ["g"]}], "usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "b", "teacherId": "noa", "kind": "room", "weekday": 2, "start": "09:00", "end": "12:00", "roomId": "q"}], "covers": [{"id": "c1", "teacherId": "noa", "roomId": "r", "date": "2026-12-08", "start": "12:00", "end": "14:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [], "2026-12-08": [{"start": "09:00", "end": "12:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "a room open later than the center is stayed in to its own hours, and on a day that closes early, to that",
+      "center": {"specialDays": [{"id": "s1", "date": "2026-12-14", "closeTime": "19:00"}]},
+      "with": {"rooms": [{"id": "r", "name": "Bees", "active": true, "childCount": 4, "ageGroupIds": ["g"], "closeTime": "20:00"}, {"id": "q", "name": "Ants", "active": true, "childCount": 4, "ageGroupIds": ["g"]}], "usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "14:00", "end": "20:00", "roomId": "r"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "14:00", "end": "20:00"}], "2026-12-14": [{"start": "14:00", "end": "19:00"}], "2026-12-21": [{"start": "14:00", "end": "20:00"}]}
+    },
+    {
+      "rule": "R62",
       "name": "the hours a substitute is available are not taken",
       "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "available", "weekday": 1, "start": "08:00", "end": "16:00"}]},
       "from": "2026-12-07",

@@ -2,7 +2,7 @@
 //! day by day, as the center's whole plan with no time out in it, read from the plan's own answer (each
 //! person's segments, joined where they meet), not from the code that makes the kept form. The centers have
 //! first and last days, special days and program days that repeat and skip, covers, one-day changes,
-//! meetings, schedules repeating over 1 to 8 weeks, weeks numbered on the calendar, and dates as far as the
+//! meetings, inactive rooms, rooms with opening hours of their own, schedules repeating over 1 to 8 weeks, weeks numbered on the calendar, and dates as far as the
 //! last there is. The days compared are every one of the first months, and those around every date in the
 //! records, wherever it is.
 
@@ -354,13 +354,24 @@ fn center(seed: u32) -> (Value, Dates) {
             ("end", end),
         ])
     });
+    // Some inactive, and some with opening hours of their own, shorter or longer than the center's.
     let rooms = ROOMS.map(|id| {
-        record(vec![
+        let mut room = vec![
             ("id", id.into()),
             ("name", id.into()),
             ("childCount", number(4.0)),
             ("ageGroupIds", list(vec!["g".into()])),
-        ])
+        ];
+        if r.chance(0.15) {
+            room.push(("active", false.into()));
+        }
+        if r.chance(0.2) {
+            room.push(("openTime", time(r.int(6, 11) * 60)));
+        }
+        if r.chance(0.2) {
+            room.push(("closeTime", time(r.int(13, 19) * 60)));
+        }
+        record(room)
     });
     let data = record(vec![
         (

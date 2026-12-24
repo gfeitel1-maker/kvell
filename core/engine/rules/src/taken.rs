@@ -16,7 +16,8 @@ use crate::{Answer, Thrown};
 
 /// The version of what these questions answer, which each kept form carries: one made by an older version is
 /// worked out again. Raised by hand when the answers change; tests/taken/answers.json holds what each version
-/// answered, so a change that doesn't raise it fails a test.
+/// answered for the made-up centers of tests/taken_random.rs, so a change to any of those answers that doesn't
+/// raise it fails a test. A kind of record those centers don't have is not watched: add it to them.
 pub const TAKEN_VERSION: i32 = 1;
 
 /// The questions this module answers (crate::ask). They have cases and random centers of their own

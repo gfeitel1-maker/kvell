@@ -1,6 +1,6 @@
 // R61: when a person can't be here, given to the rules beside the records, and the hours planned then (R60).
 // Every name is invented.
-import { planDay, coverOptions, groupCoverOptions, coverGroupOf, couldGoIn, standInOptions, standInPieces, dayHours, problemSubjects } from 'kvell-test/testRules';
+import { planDay, coverOptions, groupCoverOptions, coverGroupOf, couldGoIn, standInOptions, standInPieces, dayHours, problemSubjects, requestChecks } from 'kvell-test/testRules';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 const away = (teacherId, start = '00:00', end = '24:00', date = MONDAY) => ({ teacherId, date, start, end });
@@ -97,6 +97,25 @@ describe('R61 a time a person can\'t be here', () => {
         expect(of(coverOptions(data, MONDAY, 'p', '10:00', '12:00'), 't-ben').facts).toEqual([{ status: 'notHere', start: '10:00', end: '12:00' }]);
     });
 
+    test('R61 R3 R30 on a closed day with a special program too, time that is an absence as well is the absence\'s', () => {
+        const small = smallCenter();
+        const closed = (absence, notHere) => ({
+            ...small,
+            center: { ...small.center, specialDays: [{ id: 's', date: MONDAY, closed: true }] },
+            programs: [{ id: 'p', name: 'Swim', staffNeeded: 1, start: '10:00', end: '12:00' }],
+            programDays: [{ id: 'pd', programId: 'p', date: MONDAY }],
+            absences: [{ id: 'ab', teacherId: 't-ben', date: MONDAY, ...absence }],
+            notHere
+        });
+        const facts = (data) => of(coverOptions(data, MONDAY, 'p', '10:00', '12:00'), 't-ben').facts;
+        const all = closed({}, [away('t-ben')]);
+        expect(facts(all)).toEqual([{ status: 'absent', start: '10:00', end: '12:00' }]);
+        expect(of(couldGoIn(all, MONDAY, 'p', '10:00', '12:00'), 't-ben').fact).toEqual({ kind: 'absent' });
+        expect(planDay(all, MONDAY).problems).toEqual([]);
+        // Out to 11:00: the rest is time they can't be here.
+        expect(facts(closed({ start: '09:00', end: '11:00' }, [away('t-ben')]))).toEqual([{ status: 'absent', start: '10:00', end: '11:00' }, { status: 'notHere', start: '11:00', end: '12:00' }]);
+    });
+
     test('R61 R11 times that can\'t be used count for nothing and are said', () => {
         const bad = [away('t-ana', '11:00', '09:00'), away('t-ana', '09:02', '10:00'), away('t-ana', null, '10:00')];
         const plan = planDay(smallCenter({ notHere: bad }), MONDAY);
@@ -175,6 +194,17 @@ describe('R61 as a choice, the fact has a name of its own', () => {
     test('R61 R38 the absent teacher\'s own day is read without it: it still needs someone', () => {
         const out = smallCenter({ absences: [{ id: 'ab', teacherId: 't-dov', date: MONDAY }] });
         expect(standInPieces({ ...out, notHere: [away('t-dov', '09:00', '12:00')] }, MONDAY, 't-dov')).toEqual(standInPieces(out, MONDAY, 't-dov'));
+    });
+});
+
+describe('R61 R47 a time-off request', () => {
+    test('R61 R47 only an absence counts as someone out of the room: time they can\'t be here isn\'t noted', () => {
+        // Ana and Ben share Toddlers.
+        const small = smallCenter();
+        const center = (more) => ({ ...small, center: { ...small.center, noteRoomOut: true }, ...more });
+        const request = { teacherId: 't-ana', startDate: MONDAY, endDate: null, start: null, end: null, sick: false };
+        expect(requestChecks(center({ absences: [{ id: 'ab', teacherId: 't-ben', date: MONDAY }] }), request, null)).toEqual([{ check: 'roomOut', roomIds: ['r-tod'], refuses: false }]);
+        expect(requestChecks(center({ notHere: [away('t-ben')] }), request, null)).toEqual([]);
     });
 });
 
