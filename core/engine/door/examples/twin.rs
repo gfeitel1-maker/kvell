@@ -57,6 +57,8 @@ fn call(door: &mut Door<TestHost>, line: &Value) -> Result<Value, String> {
         "nameSuperAdmin" => door.name_super_admin(&arg("0")),
         "triedToName" => door.tried_to_name(),
         "moveLook" => door.move_look(&arg("0"), &arg("1"), by),
+        "changePerson" => door.change_person(&arg("0"), by),
+        "jobsOf" => door.jobs_of(&arg("0"), by),
         "moveOver" => door.move_over(&arg("0"), &arg("1"), by),
         "moveCheck" => door.move_check(&arg("0"), by),
         "fileSoFar" => door.file_so_far(&arg("0"), by),

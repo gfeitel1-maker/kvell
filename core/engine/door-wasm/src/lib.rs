@@ -408,6 +408,9 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
         "accessPage" => door.access_page(Some(&by)),
         "changeAccess" => door.change_access(&args.get("change"), Some(&by)),
         "findToErase" => door.find_to_erase(&args.get("name"), &args.get("number"), Some(&by)),
+        // One person with several jobs (docs/engineering/access-one-person.md), in a center moved over.
+        "changePerson" => door.change_person(&args.get("change"), Some(&by)),
+        "jobsOf" => door.jobs_of(&args.get("job"), Some(&by)),
         // The way back in (docs/engineering/access-move.md), for cloudflare/wayBack.ts alone.
         "nameSuperAdmin" => door.name_super_admin(&args.get("user")),
         "triedToName" => door.tried_to_name(),

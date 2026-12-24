@@ -247,14 +247,14 @@ impl<H: Host> Door<H> {
             let is_held = LISTS_WITH_IDS.iter().any(|name| {
                 entries(access, name)
                     .any(|e| e.get_ref("Id").same(&id) || e.get_ref("Person").same(&id))
-            });
+            }) || self.is_key_of_joined(&id);
             if !is_held {
                 return (n, id);
             }
         }
     }
 
-    fn take_access_id(&mut self, access: &Value) -> Value {
+    pub(crate) fn take_access_id(&mut self, access: &Value) -> Value {
         let (n, id) = self.next_access_id(access);
         self.n = n;
         id
@@ -477,6 +477,7 @@ impl<H: Host> Door<H> {
             })
             .cloned()
             .collect();
+        let named = self.each_once(named);
         let given = number.as_str().map(|n| number_text(&text(n)));
         let given = given.filter(|n| !n.is_empty()).map(|n| n.to_lowercase());
         let is_theirs = |t: &&Value| {

@@ -27,6 +27,7 @@ mod history;
 mod kept;
 mod moving;
 mod numbers;
+mod one_person;
 mod people_and_access;
 mod place;
 mod send;
@@ -102,6 +103,7 @@ pub struct DoorMark {
     overseers: Vec<Value>,
     left: Vec<Value>,
     access: Option<Value>,
+    joined: Option<Value>,
 }
 
 #[derive(Clone)]
@@ -126,6 +128,9 @@ pub struct Door<H: Host> {
     /// The center's access records (docs/engineering/access-door.md); none in a center not moved over,
     /// which works as it always has.
     access: Option<Value>,
+    /// Who has several jobs, a row a job (docs/engineering/access-one-person.md); none until the first two are
+    /// joined.
+    joined: Option<Value>,
     // For the call under way only.
     words: Value,
     actor: Value,
@@ -188,6 +193,7 @@ impl<H: Host> Door<H> {
             left: list_of(options.get("left"), Vec::new())?,
             // Whatever it holds, null too: one that can't be read opens nothing.
             access: saved.as_object().and_then(|s| s.get("access").cloned()),
+            joined: saved.as_object().and_then(|s| s.get("joined").cloned()),
             me,
             users: by_id("users"),
             emails: by_id("emails"),
@@ -295,8 +301,8 @@ impl<H: Host> Door<H> {
     }
 
     /// `state()` for a reader holding it as last read (`since`), as only what changed since ({ patch }:
-    /// time, n, the steps of `Ordered::edits` for touched, chosen and removed, and `access` whole when the
-    /// center is moved over), or all of it ({ full }).
+    /// time, n, the steps of `Ordered::edits` for touched, chosen and removed, `access` whole when the center is
+    /// moved over, and `joined` whole once anyone was), or all of it ({ full }).
     pub fn state_since(&mut self, since: bool) -> Value {
         let edits = [
             self.kept.touched.edits(),
@@ -342,6 +348,7 @@ impl<H: Host> Door<H> {
             overseers: self.overseers.clone(),
             left: self.left.clone(),
             access: self.access.clone(),
+            joined: self.joined.clone(),
         }
     }
 
@@ -361,6 +368,7 @@ impl<H: Host> Door<H> {
         self.overseers = mark.overseers;
         self.left = mark.left;
         self.access = mark.access;
+        self.joined = mark.joined;
     }
 
     /// `mark` let go: the call it was made for is done.
@@ -401,12 +409,16 @@ impl<H: Host> Door<H> {
         ]))
     }
 
-    /// `kept` with the access records last, when the center is moved over.
+    /// `kept` with the access records after it, when the center is moved over, and then who has several jobs,
+    /// once anyone was joined.
     fn with_access(&self, kept: Value) -> Value {
-        match &self.access {
-            Some(access) => kept.with("access", access.clone()),
-            None => kept,
-        }
+        let parts = [("access", &self.access), ("joined", &self.joined)];
+        parts
+            .into_iter()
+            .fold(kept, |kept, (name, part)| match part {
+                Some(part) => kept.with(name, part.clone()),
+                None => kept,
+            })
     }
 
     /// The door's time now, as Salesforce gives it ("2026-12-07T14:00:00.000Z").

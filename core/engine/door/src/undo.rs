@@ -7,6 +7,7 @@ use kvell_rules::value::{Object, list, record, text};
 
 use crate::change::{entry, obj};
 use crate::kept::list_of;
+use crate::numbers::NUMBER;
 use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::{Door, Host, Step, changed, refused};
 
@@ -120,6 +121,14 @@ impl<H: Host> Door<H> {
             match r.get("op").as_str().unwrap_or("") {
                 op @ ("create" | "update") => {
                     let current = self.held(l, &rid, &name.to_text(), UNDONE)?;
+                    let before = r.get("before");
+                    if op == "update"
+                        && o == "Kvell_Teacher__c"
+                        && before.as_object().is_some_and(|b| b.has(NUMBER))
+                    {
+                        let held = current.get(NUMBER);
+                        self.number_stays(&before.get(NUMBER), &rid, &held, UNDONE)?;
+                    }
                     if self.modified(&current).gt(&Value::Number(since)) {
                         return changed(self.changed_text(&current, &name.to_text(), UNDONE));
                     }
@@ -130,7 +139,6 @@ impl<H: Host> Door<H> {
                     } else {
                         let mut now = Object::new();
                         let mut back = Object::new();
-                        let before = r.get("before");
                         for (field, value) in before
                             .as_object()
                             .map(|b| b.entries().collect::<Vec<_>>())
@@ -139,7 +147,7 @@ impl<H: Host> Door<H> {
                             self.not_who_opens(&o, field, UNDONE)?;
                             now.set(field, current.get(field).or_else(Value::Null));
                             let mut value = remapped(value);
-                            if o == "Kvell_Teacher__c" && field == crate::numbers::NUMBER {
+                            if o == "Kvell_Teacher__c" && field == NUMBER {
                                 value = self.number_set(&value, &rid, &current.get(field))?;
                             }
                             back.set(field, value);

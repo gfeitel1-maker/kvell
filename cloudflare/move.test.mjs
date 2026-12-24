@@ -1096,6 +1096,35 @@ test('ACCESS-76 an older version of Kvell put over a center moved over reads not
     }
 });
 
+test('DATA-74 once two teachers are one person, no older version reads what is kept or writes a word, and this one goes on', async () => {
+    const older = await olderKvell();
+    try {
+        const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
+        await moved(k, HOW);
+        k.restart();
+        const kept = (key) => k.store.db.prepare('SELECT value FROM kept WHERE key = ?').get(key)?.value;
+        assert.ok(JSON.parse(kept('state over')).access); // what a Kvell that knows access and not this reads
+        const door = k.door();
+        const by = await idOf('dana');
+        const [one, other] = ['a', 'b'].map((id) => door.records.teachers.find((t) => t.Center__c === id).Id);
+        assert.deepEqual(door.changePerson({ do: 'join', one, other, keep: one, seen: door.now() }, { by }), { ok: true });
+        k.place.kept.write(door);
+        for (const name of ['state', 'state over']) assert.equal(kept(name), 'Moved over to People and access. This needs a newer Kvell.');
+        const before = everything(k.store);
+        const UNREAD = { refused: "Kvell couldn't read what it keeps. Please try again in a minute." };
+        assert.deepEqual(await older.open(k).call('dana', 'KvellController.loadCenter', { fromDate: '2027-03-01', toDate: '2027-03-12' }), UNREAD);
+        assert.equal(everything(k.store), before);
+        k.restart();
+        assert.equal((await load(k, 'dana', 'a')).location, 'a');
+        assert.deepEqual(k.door().jobsOf(one, { by }).jobs.map((j) => j.location), ['a', 'b']);
+        assert.equal((await rename(k, 'dana', 'a', 'Room renamed')).ok, true);
+        k.restart();
+        assert.equal(k.door().jobsOf(one, { by }).jobs.length, 2);
+    } finally {
+        fs.rmSync(older.folder, { recursive: true, force: true });
+    }
+});
+
 test('a center kept by an older version opens here as it was, stays not moved over, and keeps its state where it was', async () => {
     const older = await olderKvell();
     try {

@@ -62,6 +62,8 @@ fn play<H: Host>(door: &mut Door<H>, call: &Value) -> Value {
         "accessPage" => door.access_page(Some(by)),
         "changeAccess" => door.change_access(&with, Some(by)),
         "findToErase" => door.find_to_erase(&with.get("name"), &with.get("number"), Some(by)),
+        "changePerson" => door.change_person(&with, Some(by)),
+        "jobsOf" => door.jobs_of(&with.get("job"), Some(by)),
         other => panic!("no call {other}"),
     };
     as_sent(&answer.unwrap_or_else(|why| record(vec![("throws", why.into())])))
@@ -72,7 +74,28 @@ fn kept<H: Host>(door: &Door<H>) -> Value {
         ("records", door.records()),
         ("history", door.history()),
         ("access", door.state().get("access")),
+        ("joined", door.state().get("joined")),
     ]))
+}
+
+/// What a case about someone with several jobs says is kept: who is joined, every ID number, and each line of
+/// the history.
+fn jobs_kept<H: Host>(door: &Door<H>) -> Value {
+    let (records, history) = (door.records(), door.history());
+    let teachers = records.get("teachers");
+    let mut numbers = record(vec![]);
+    for t in teachers.as_array().unwrap() {
+        numbers = numbers.with(&t.get("Id").to_text(), t.get("Employee_Number__c"));
+    }
+    let lines = history.as_array().unwrap().iter().map(|e| {
+        let fields = ["location", "label", "byId"];
+        record(fields.map(|f| (f, e.get(f))).to_vec())
+    });
+    record(vec![
+        ("joined", door.state().get("joined")),
+        ("numbers", numbers),
+        ("history", list(lines.collect())),
+    ])
 }
 
 #[test]
@@ -116,6 +139,9 @@ fn every_case_of_the_table_gets_its_whole_answer_and_keeps_what_it_says() {
         let after = kept(&door);
         if !case.get("access").is_undefined() {
             check("access", &after.get("access"), &case.get("access"));
+        }
+        if !case.get("keeps").is_undefined() {
+            check("keeps", &jobs_kept(&door), &case.get("keeps"));
         }
         if case.get("unchanged").truthy() {
             check("unchanged", &after, &before);

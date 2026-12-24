@@ -152,7 +152,7 @@ The door can't tell what a removal's card listed, so the page is read again just
 
 ## Keeping it
 
-`state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
+`state()` holds `access`, after everything but `joined` ([one person with several jobs](access-one-person.md)), only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
 puts the rows back in it. The one time a row is written over is an erasure, which rewrites the entries that held the person's name, in the same save. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that. So a state with `access` is kept under a name of its own, `state over`, and under `state` is left a text that isn't JSON: an older version can't read it, says so to everyone and writes nothing ([access-move.md](access-move.md), "Going back to an older version of Kvell"). A

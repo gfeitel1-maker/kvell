@@ -80,6 +80,8 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 
 A center whose door's state holds `access` asks another question for who may do what, and has two more calls:
 [access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center has been moved over yet.
+There two teachers in different departments may be one person: [one person with several jobs](access-one-person.md), two more calls, in the
+same table. Salesforce's door doesn't have them yet.
 
 ## The shared table
 

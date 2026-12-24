@@ -33,8 +33,15 @@ function play(door, { by, do: name, with: given }) {
     if (name === 'accessPage') return door.accessPage(as);
     if (name === 'changeAccess') return door.changeAccess(given, as);
     if (name === 'findToErase') return door.findToErase(given.name, given.number, as);
+    if (name === 'changePerson') return door.changePerson(given, as);
+    if (name === 'jobsOf') return door.jobsOf(given.job, as);
     return door.apply(given, as); // a change, an undo or an erasure
 }
+
+/** Everything a case may leave unchanged. */
+const allKept = (door) => clone({ records: door.records, history: door.history, access: door.state().access ?? null, joined: door.state().joined ?? null });
+/** What a case about someone with several jobs says is kept: who is joined, every ID number, and each line of the history. */
+const jobsKept = (door) => clone({ joined: door.state().joined ?? null, numbers: Object.fromEntries(door.records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: door.history.map(({ location, label, byId }) => ({ location, label, byId })) });
 
 test('the table names every case once, about a base it holds', () => {
     expect(table.cases.length).toBeGreaterThan(0);
@@ -45,10 +52,11 @@ test('the table names every case once, about a base it holds', () => {
 test.each(table.cases)('$name', (c) => {
     const door = openOf(table.bases[c.base]);
     for (const call of c.earlier ?? []) play(door, call);
-    const before = clone({ records: door.records, history: door.history, access: door.state().access ?? null });
+    const before = allKept(door);
     expect(clone(play(door, c.call))).toEqual(c.answer);
     if (c.access) expect(clone(door.state().access)).toEqual(c.access);
-    if (c.unchanged) expect(clone({ records: door.records, history: door.history, access: door.state().access ?? null })).toEqual(before);
+    if (c.keeps) expect(jobsKept(door)).toEqual(c.keeps);
+    if (c.unchanged) expect(allKept(door)).toEqual(before);
 });
 
 test('ACCESS-57 ACCESS-71 whoever isn\'t a super admin is told of no part, position or let-in but their own, by id, name or title, nor how many there are', () => {

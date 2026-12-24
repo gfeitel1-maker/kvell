@@ -72,6 +72,8 @@ export interface DoorState {
     idLast: number;
     /** The access records, only in a center moved over (docs/engineering/access-door.md), where whatever it is counts. */
     access?: unknown;
+    /** Who has several jobs, a row a job; there only once two teachers were joined (docs/engineering/access-one-person.md), and then whatever it is counts. */
+    joined?: unknown;
 }
 
 /** What a part saved of a door, to open it again: its state, with its history. */
@@ -154,6 +156,9 @@ export interface Door {
     /** Who has access, and a change to it (docs/engineering/access-door.md); `openers` for anyone but a super admin. */
     accessPage(as?: As): { ok: boolean; message?: string; openers?: PartOpeners[]; [field: string]: unknown };
     changeAccess(change: unknown, as?: As): unknown;
+    /** Two teachers joined as one person, or one job taken apart, in one save; and a person's jobs, for whoever opens them all (docs/engineering/access-one-person.md). */
+    changePerson(change: unknown, as?: As): unknown;
+    jobsOf(job: unknown, as?: As): { ok: true; now: string; jobs: { id: string; location: string; by: string | null; at: string; number: string }[] };
     /** The way back in (docs/engineering/access-move.md), for cloudflare/wayBack.ts alone, which settles that it may be: someone named a super admin from the account, and a try that came to nothing. */
     nameSuperAdmin(user: string): { ok: true } | { ok: false; why: string };
     triedToName(): { ok: true } | { ok: false; why: string };

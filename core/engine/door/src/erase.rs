@@ -614,6 +614,7 @@ fn is_name_of(typed: &Value, t: &Value) -> bool {
 /// Why someone found from People and access isn't erased, whatever the reason: each would tell something
 /// of a department's schedule.
 const NOT_YET: &str = "This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased.";
+const NOT_YET_HERE: &str = "This person's details can't be erased yet. Nothing was erased.";
 const CHANGED_ELSEWHERE: &str = "Something about this person changed since you looked. Please find them again. Nothing was erased.";
 /// Said to a super admin once a person is erased, when someone removed from Kvell has that name: whether
 /// the two are one person, only people know.
@@ -1151,6 +1152,11 @@ impl<H: Host> Door<H> {
         }
         if !is_name_of(&change.get("name"), &t) {
             return refused(format!("The name typed doesn't match. {NOTHING_ERASED}"));
+        }
+        // DATA-73: not while they have several jobs, last of all and without saying why: another may be where
+        // this admin can't look.
+        if !self.jobs_with(&id).is_empty() {
+            return refused(if elsewhere { NOT_YET } else { NOT_YET_HERE });
         }
 
         // Everything is worked out first; nothing is written until all of it is.

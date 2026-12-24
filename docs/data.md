@@ -14,7 +14,7 @@ Kvell's records, as built in `salesforce/force-app/main/default/objects/`. The s
 | `Kvell_Access__c` | Who may do what in a center moved over to People and access; none has been yet ([engineering/access-salesforce.md](engineering/access-salesforce.md)): one record, key "center", holding one JSON text cut across four fields, and beside it when Salesforce's shares were last right and who they show too much. Kept by `KvellAccessStore` alone; no permission set names it | The whole org |
 | `Kvell_Access_Entry__c` | One entry of the record of changes to who may do what, in order (`Seq__c`), only ever added to, by `KvellAccessStore` alone; no permission set names it | The whole org |
 | `Kvell_Move__c` | A center's move to People and access, which only whoever runs the Salesforce account can open ([engineering/access-move.md](engineering/access-move.md), "Salesforce"): one record, key "center", holding how far it is and since when, who opened it and until when, the answers kept as a draft, what the last look at who opens what found (JSON cut across four fields; once moved, who the yes said would open what), and why the last yes moved nothing. Kept by `KvellMove` alone; no permission set names it | The whole org |
-| `Kvell_Teacher__c` | Role, qualified as lead, active, first day (`First_Day__c`, a date, blank for always, DATA-68), inactive from (`Inactive_From__c`, DATA-44), email, mobile, ID number (`Employee_Number__c`, D235: one series for the whole center, made by Kvell when none is typed, never the same for two teachers, DATA-63 to DATA-66), preferred channel | Location |
+| `Kvell_Teacher__c` | Role, qualified as lead, active, first day (`First_Day__c`, a date, blank for always, DATA-68), inactive from (`Inactive_From__c`, DATA-44), email, mobile, ID number (`Employee_Number__c`, D235: one series for the whole center, made by Kvell when none is typed, never the same for two teachers but one person's own jobs, DATA-63 to DATA-66, DATA-71), preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind (room, break, planning, on shift, available), room, weekday, start, end, effective from and until, repeats (every week or on chosen dates; every 2, 3 or 4 weeks kept only as no longer used, D163), dates, weeks of the cycle (`Weeks__c`, such as `1,3`; blank is every week; D197, R45) | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end, stands in for (a teacher, for a whole-day stand-in, R38, or one shift of it, R40) | Teacher |
@@ -134,6 +134,9 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 - A location removed would take everything in it, its history too. Kvell removes only an
   empty one, or one opened from a Kvell file and not changed since (FILE-10), through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
   time-off requests (DATA-41, the `KvellCenter` trigger).
+- One person with a job at several locations (DATA-69) is a teacher at each, and that they are one is held apart
+  from the records, beside who may do what: on Cloudflare in the state it saves, as `joined`
+  ([engineering/access-one-person.md](engineering/access-one-person.md)). Salesforce has no object for it yet, so nobody is joined there.
 - A save holds its location's record for a moment, as any detail does its master.
 - To add locations to an org that has records already: `salesforce/skills/add-locations/`; to make
   them private in one that has them: `salesforce/skills/private-locations/`.
