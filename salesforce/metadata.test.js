@@ -1065,7 +1065,7 @@ describe('Salesforce files', () => {
             expect([name, store.slice(store.indexOf(`public static ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'Map<String, Object> center = knownNow();']);
         }
         // And the place People and access has in the menu, which asks may first.
-        expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return 'all';\s+Map<String, Object> center = knownNow\(\);/);
+        expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return isOneAdmin\(known\) \? 'one' : 'all';\s+Map<String, Object> center = knownNow\(\);/);
         expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
         const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
         expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);

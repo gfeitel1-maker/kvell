@@ -171,6 +171,12 @@ private class KvellAccessDoorCasesTest {
     private static void moveOver(Map<String, Object> state) {
         if (!state.containsKey('access')) return;
         Object access = translated(state.get('access'));
+        if (access instanceof Map<String, Object> && ((Map<String, Object>) access).get('leftOut') instanceof List<Object>) {
+            // An org's own admins are strangers to a base that says who was left out, so they are left out of it too.
+            Set<String> own = KvellAccessNow.known();
+            own.removeAll(ids.values());
+            for (String id : own) ((List<Object>) ((Map<String, Object>) access).get('leftOut')).add(id);
+        }
         Object entries = access instanceof Map<String, Object> ? ((Map<String, Object>) access).remove('record') : null; // kept apart, an entry a record
         Assert.isTrue(entries == null || entries instanceof List<Object>, 'a record that is no list can\'t be kept here');
         KvellTestAccess.past('insert', new Kvell_Access__c(Key__c = 'center', Body_1__c = JSON.serialize(access)));
@@ -393,7 +399,7 @@ private class KvellAccessDoorCasesTest {
     /** What the page says that no other keeper does: its fields, and that every entry was given. KvellPeopleTest proves the rest. */
     private static void onlySalesforces(Map<String, Object> said, Integer entries, String at) {
         Assert.isNotNull(said, at + ' has no field of Salesforce\'s own');
-        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt' }, said.keySet(), at + ': its field of Salesforce\'s own');
+        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt', 'moveLeft' }, said.keySet(), at + ': its field of Salesforce\'s own');
         Assert.areEqual(entries, said.get('entries'), at + ': how many entries');
         if (entries == 0) Assert.isNull(said.get('from'), at + ': no entry, so no place');
         else Assert.areEqual(0, said.get('from'), at + ': from the first');
@@ -460,10 +466,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(240, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(248, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 233 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 241 others have a method each');
     }
 
     @IsTest
@@ -1629,5 +1635,45 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case239() {
         play(239);
+    }
+
+    @IsTest
+    static void case240() {
+        play(240);
+    }
+
+    @IsTest
+    static void case241() {
+        play(241);
+    }
+
+    @IsTest
+    static void case242() {
+        play(242);
+    }
+
+    @IsTest
+    static void case243() {
+        play(243);
+    }
+
+    @IsTest
+    static void case244() {
+        play(244);
+    }
+
+    @IsTest
+    static void case245() {
+        play(245);
+    }
+
+    @IsTest
+    static void case246() {
+        play(246);
+    }
+
+    @IsTest
+    static void case247() {
+        play(247);
     }
 }

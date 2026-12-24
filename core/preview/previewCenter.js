@@ -6,9 +6,8 @@
  *
  * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
  * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
- * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move`, a made-up
- * Cloudflare setting ({ setting, old }), opens the center's move, answered as Cloudflare answers it: only a test gives
- * one, until the last pull request of docs/engineering/access-move.md.
+ * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
+ * it: a made-up Cloudflare setting ({ setting, old }), answered as Cloudflare answers it, or { calls }, played (centers/move.js).
  */
 import { toCenterData } from 'c/kvellRecords';
 import { saveSequence } from 'c/kvellSave';
@@ -30,14 +29,14 @@ export function sendInPreview(message, teacher) {
 export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails = {}, move }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
     const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access } } : {}) });
-    const desk = move ? deskOver(door, { users, emails, ...move }) : null;
+    const desk = move?.setting ? deskOver(door, { users, emails, ...move }) : null;
     /** A change to the door; an erasure takes what was typed into the move away too. */
     const apply = (change) => {
         const answer = door.apply(change);
         if (answer.ok && change.erase) desk?.dropTyped();
         return answer;
     };
-    const mover = desk?.callsFor({ id: me, email: emails[me], name: users[me] });
+    const mover = desk?.callsFor({ id: me, email: emails[me], name: users[me] }) ?? move?.calls;
     let here = null; // the location shown
     let locations = [];
     let data = null;
@@ -51,7 +50,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
         data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
-        alone = answer.noneToOpen === true && ['all', 'ask'].includes(answer.peopleAndAccess);
+        alone = answer.noneToOpen === true && ['all', 'ask', 'one'].includes(answer.peopleAndAccess);
         seen = answer.now;
         return data;
     }
@@ -96,19 +95,19 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
 
     /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
     async function movePage() {
-        await desk.ready();
+        await desk?.ready();
         const answer = await mover.page();
         if (!answer.ok) throw new Error(answer.message);
         return answer;
     }
     async function changeMove(change) {
-        await desk.ready();
+        await desk?.ready();
         return mover.change(change);
     }
 
     let saver = newSaver();
     read();
-    return { door, people, ...(desk ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk.ready(); desk.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+    return { door, people, ...(mover ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk?.ready(); desk?.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
 }
 
 /** The move's page over a door in memory: what Cloudflare keeps is held here, and gone with the page. */

@@ -327,6 +327,26 @@ describe('the access record', () => {
         return [r.head, r.line, ...r.details];
     };
 
+    test('what a center was moved over with, in as many entries as it took, and who was named from the account itself', () => {
+        expect(said({
+            At, By: 'morgan', What: 'moved', Parts: [{ Id: 'early', Under: 'maple' }], Users: [{ Id: 'dana', Person: 'dana', Super: true }, { Id: 'lee', Person: 'lee', Super: false }],
+            Positions: [{ Id: 'p-early', Part: 'early', Title: 'Department admin', Holders: [hold('jordan'), hold('lee')] }, { Id: 'p-after', Part: 'after', Title: 'Department admin', Holders: [] }],
+            LetIns: [{ Id: 'l1', User: 'sam', Part: 'after' }, { Id: 'l2', User: 'riley', Part: 'after' }], LeftOut: [{ User: 'alex', Parts: ['early', 'after'], Why: 'leftOut' }]
+        })).toEqual([
+            'Moved to People and access', 'Morgan Example moved this center over · Dec 22, 2:10 PM', 'Super admins: Dana Example', 'In charge of Early childhood: Jordan Example and Lee Example',
+            'Let in to After school: Sam Example and Riley Example', 'Alex Example no longer opens Early childhood and After school'
+        ]);
+        expect(said({ At, By: 'morgan', What: 'moved' })).toEqual(['Moved to People and access', 'Morgan Example moved this center over · Dec 22, 2:10 PM']);
+        expect(said({ At, By: 'casey', What: 'named', User: 'dana', Account: 'salesforce' }, { people: page().people.concat(person('casey')) })).toEqual(['Dana Example, the first super admin', 'Casey Example, who runs the Salesforce account, named them · Dec 22, 2:10 PM']);
+    });
+
+    test('what the move left to do there, for a super admin alone, until nothing is', () => {
+        const left = (moveLeft, more = {}) => view({ salesforce: { from: 0, sharesAt: '2026-12-22T19:30:00Z', moveLeft }, ...more }).moveUnfinished();
+        expect(left([{ What: 'location', Location: 'early' }, { What: 'matching' }])).toMatchObject({ title: "The move isn't finished in Salesforce", isByHand: false, steps: [{ title: 'Early childhood still has its old owner or shares in Salesforce' }] });
+        expect(left([{ What: 'oldPermission', User: 'lee', Group: 'Office Staff' }])).toMatchObject({ isByHand: true, steps: [{ title: 'Lee Example still has the old permission' }] });
+        expect([left([]), left(undefined), view().moveUnfinished(), left([{ What: 'job' }], { users: undefined })]).toEqual([null, null, null, null]);
+    });
+
     test('every kind of entry in words, with what went with it', () => {
         expect(said({ At, By: 'sam', What: 'asked', ...want })).toEqual(['Riley Example in charge of After school', 'Sam Example asked · Dec 22, 2:10 PM', 'Jan 4, 2027, no end date']);
         expect(said({ At, By: 'dana', What: 'approved', ...want, NewPerson: true })).toEqual(['Riley Example in charge of After school', 'Dana Example approved, Sam Example asked · Dec 22, 2:10 PM', 'Jan 4, 2027, no end date', 'Someone new to Kvell']);

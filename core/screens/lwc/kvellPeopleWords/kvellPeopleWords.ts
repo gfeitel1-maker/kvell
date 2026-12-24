@@ -19,10 +19,14 @@ export type Request = Asked & { Id: Id, may?: 'yes' | 'alone' | 'no', shows?: Sh
 export type Openers = { part: Id, people: { id: Id, how: 'inCharge' | 'above' | 'letIn' }[] };
 type Went = { Holders?: { Position: Id, User?: Id }[], LetIns?: LetIn[], Requests?: Asked[] };
 export type RecordEntry = Asked & Went & { At?: string, By?: Id, What?: string, Alone?: boolean, NewPerson?: boolean, Back?: boolean, LetIn?: Id, Title?: string | null, Name?: string | null, Positions?: { Position: Id, Title?: string | null }[] };
+/** what the center was moved over with, in as many entries as it took: who has access, who is in charge, who is let in, and who opens something no more (docs/engineering/access-move.md) */
+type MovedEntry = { Users?: { Id: Id, Super?: boolean }[], Positions?: { Part: Id, Holders?: { User: Id }[] }[], LetIns?: { User: Id, Part: Id }[], LeftOut?: { User: Id, Parts?: Id[] }[] };
+/** one thing the center's move left to do in the part's own place */
+export type MoveLeft = { What: string, Location?: Id, User?: Id, Group?: string | null };
 type User = { Id: Id, Person?: Id, Super?: boolean, Removed?: boolean };
 type Left = { sets?: boolean, shares?: boolean, group?: boolean, reads?: string[], on?: boolean };
 /** what only the page in Salesforce says; what is said of it is c/kvellPart's to say */
-export type More = { from: number | null, seesAll?: { count: number, people: { id?: Id, name: string | null }[] }, seenPast?: { people: number, most: { id?: Id, name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null };
+export type More = { from: number | null, seesAll?: { count: number, people: { id?: Id, name: string | null }[] }, seenPast?: { people: number, most: { id?: Id, name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null, moveLeft?: MoveLeft[] };
 /** the page (`zone`, the time zone its day and times are on): `users`, `letIns`, `record` and `pointOut` only for a super admin */
 export type PeoplePage = { ok: true, me: Id, day: DateText | null, zone?: string | null, parts: Part[], positions: Position[], requests: Request[], people: Person[], openers?: Openers[], users?: User[], letIns?: LetIn[], record?: (RecordEntry | null)[], pointOut?: number[], salesforce?: More };
 
@@ -50,9 +54,31 @@ const NAMELESS = 'Someone with no name here';
 const ERASED = 'an erased person';
 const LATE_AFTER = 3 * 3600000; // as the page says of Salesforce's own check, which runs each hour
 
+export type MoveStep = { key: string, title: string, lines: string[], byHand: boolean };
+/** What a move left to do, in the part's own words. The last matching ends by itself once the rest is done, so it is said only when it is all there is. */
+export function moveSteps(left: MoveLeft[], nameOf: (id: Id) => string, placeOf: (id: Id) => string, page: unknown): MoveStep[] {
+    const others = left.filter((l) => l.What !== 'matching');
+    const own = PART.move(page);
+    return own ? (others.length ? others : left).map((l, i) => ({ key: `${l.What} ${l.Location ?? l.User ?? ''} ${i}`, ...own.left({ What: l.What, name: l.User ? nameOf(l.User) : 'Someone', place: l.Location ? placeOf(l.Location) : 'A location', group: l.Group ?? '' }) })) : [];
+}
+
 /** "Camp", "Camp and Fitness", "Camp, Fitness and Seniors". */
 export function listed(names: string[]): string {
     return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+/** An instant as the day and the time on a zone's clock; null when it isn't one. */
+export function onClock(instant: string | null | undefined, zone: string | null | undefined): { date: DateText, time: string } | null {
+    const when = new Date(instant ?? '');
+    if (Number.isNaN(when.getTime())) return null;
+    const ask = (timeZone: string | undefined) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(when);
+    let found: Intl.DateTimeFormatPart[];
+    try {
+        found = ask(zone || undefined);
+    } catch {
+        found = ask(undefined); // a zone the browser doesn't know: its own
+    }
+    const of = (type: string) => found.find((p) => p.type === type)?.value ?? '';
+    return { date: `${of('year')}-${of('month')}-${of('day')}`, time: `${of('hour')}:${of('minute')}` };
 }
 const records = <T>(list: (T | null)[] | undefined): T[] => (Array.isArray(list) ? list.filter((e): e is T => Boolean(e) && typeof e === 'object') : []);
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -131,18 +157,9 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     const on = (date: DateText | null | undefined): string => (date ? `${monthDay(date)}${date.slice(0, 4) === day.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`}` : '');
     /** An instant on the center's clock: its day, and its time when `withTime`. */
     function at(instant: string | null | undefined, withTime = false): string {
-        const when = new Date(instant ?? '');
-        if (Number.isNaN(when.getTime())) return '';
-        const ask = (zone: string | undefined) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(when);
-        let found: Intl.DateTimeFormatPart[];
-        try {
-            found = ask(page.zone || undefined);
-        } catch {
-            found = ask(undefined); // a zone the browser doesn't know: its own
-        }
-        const of = (type: string) => found.find((p) => p.type === type)?.value ?? '';
-        const date = on(`${of('year')}-${of('month')}-${of('day')}`);
-        return withTime ? `${date}, ${clock(`${of('hour')}:${of('minute')}`)}` : date;
+        const found = onClock(instant, page.zone);
+        if (!found) return '';
+        return withTime ? `${on(found.date)}, ${clock(found.time)}` : on(found.date);
     }
     /** Each erased person in words: apart from the others by the day they were removed, and by a number where that is the same. */
     const erasedNames = (() => {
@@ -530,6 +547,19 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             ...records(e.Requests).map((r) => `Closed the request: ${subject(r)}, ${wanted(r)}`)
         ];
     }
+    /** What a center was moved over with, one line for each kind of thing. */
+    function movedWords(e: MovedEntry): string[] {
+        const names = (ids: Id[]) => listed(ids.map((id) => nameOf(id)));
+        const supers = records(e.Users).filter((u) => u.Super).map((u) => u.Id);
+        const lets = new Map<Id, Id[]>();
+        for (const l of records(e.LetIns)) lets.set(l.Part, [...(lets.get(l.Part) ?? []), l.User]);
+        return [
+            supers.length ? `Super admins: ${names(supers)}` : '',
+            ...records(e.Positions).filter((p) => p.Holders?.length).map((p) => `In charge of ${partName(p.Part)}: ${names((p.Holders ?? []).map((h) => h.User))}`),
+            ...[...lets].map(([part, ids]) => `Let in to ${partName(part)}: ${names(ids)}`),
+            ...records(e.LeftOut).map((l) => `${nameOf(l.User)} no longer opens ${listed((l.Parts ?? []).map((p) => partName(p)))}`)
+        ].filter(Boolean);
+    }
     /** An entry in words: what it is about, then who did what, and when. */
     function entryRow(e: RecordEntry | null, key: string): EntryRow {
         if (!e || typeof e !== 'object') return { key, head: "An entry Kvell can't read", line: '', details: [], isAlone: false };
@@ -551,6 +581,8 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             case 'addedPosition': return row(`A new position at ${partName(e.Part)}: ${e.Title || 'in charge'}`, `${by} added it`);
             case 'addedPart': return row(`${partName(e.Part)}, a new department`, `${by} added it, and it opens to them`);
             case 'removedPart': return row(`${e.Name || partName(e.Part)}, a department removed`, `${by} removed it`, records(e.Positions).map((p) => `Its position went: ${p.Title || 'in charge'}`));
+            case 'moved': return { ...row('Moved to People and access', `${by} moved this center over`), details: movedWords(e as MovedEntry) }; // what the move wrote (the cast); its let-ins came, and didn't go
+            case 'named': return row(`${nameOf(e.User)}, the first super admin`, `${[by, PART.move(page)?.runs].filter(Boolean).join(', ')}, named them`);
             default: return row('A change this version of Kvell has no words for', by);
         }
     }
@@ -598,6 +630,12 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         ...said, ...(said.seesAll ? { seesAll: { ...said.seesAll, people: said.seesAll.people.map(asErased) } } : {}), ...(said.seenPast ? { seenPast: { ...said.seenPast, most: said.seenPast.most.map(asErased) } } : {})
     };
 
+    /** What the center's move left to do there, for a super admin; null when nothing is. */
+    function moveUnfinished(): { title: string, steps: MoveStep[], isByHand: boolean } | null {
+        const steps = moveSteps(said?.moveLeft ?? [], nameOf, (id) => partName(id), page);
+        return isAll && steps.length ? { title: PART.move(page)?.unfinished ?? '', steps, isByHand: steps.every((s) => s.byHand) } : null;
+    }
+
     const standingWords = isAll ? 'super admin' : inChargeNow(page.me) && `in charge of ${inChargeNow(page.me)}`;
 
     return {
@@ -606,7 +644,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         outside: PART.people.outside(more),
         /** Said when the check of who Salesforce shows a department is late; '' where there is none. */
         late: page.salesforce && !(now - Date.parse(page.salesforce.sharesAt ?? '') < LATE_AFTER) ? PART.people.late : '',
-        nameOf, tree, openers, letInRows, superAdmins, everyone, leftBehind, removedPeople, waiting, decision, removal, taking, canStepDown, staysOf, record, madeAlone, places, choices, alreadyHere
+        moveUnfinished, nameOf, tree, openers, letInRows, superAdmins, everyone, leftBehind, removedPeople, waiting, decision, removal, taking, canStepDown, staysOf, record, madeAlone, places, choices, alreadyHere
     };
 }
 export type PeopleView = ReturnType<typeof peopleView>;

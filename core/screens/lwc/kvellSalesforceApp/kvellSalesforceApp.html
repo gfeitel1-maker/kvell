@@ -6,6 +6,8 @@
     </p>
     <!-- Someone who opens no location and still runs access, or is in charge of a part of the center: that screen, by itself. -->
     <c-kvell-people lwc:if={peopleAlone} alone told={toldAlone} people={people} onpeoplework={handlePeopleWork} onlookagain={tryAgain}></c-kvell-people>
+    <!-- Whoever runs the account may open no location, and still has the move to make (docs/engineering/access-move.md). -->
+    <c-kvell-move lwc:if={moveAlone} alone move={move} onmovework={handleMoveWork}></c-kvell-move>
     <template for:each={visits} for:item="v">
     <c-kvell-app
         key={v.key}
@@ -17,6 +19,7 @@
         overview={lines}
         access={access}
         people={people}
+        move={move}
         form-link={formLink}
         file-work={fileWork}
         data={data}
@@ -30,6 +33,7 @@
         onnewyear={handleNewYear}
         onneedaccess={handleNeedAccess}
         onpeoplework={handlePeopleWork}
+        onmovework={handleMoveWork}
         onneedformlink={handleNeedFormLink}
         onneedhistory={handleNeedHistory}
         onshown={handleShown}

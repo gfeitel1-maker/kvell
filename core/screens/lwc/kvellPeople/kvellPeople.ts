@@ -570,6 +570,11 @@ export default class KvellPeople extends LightningElement {
         return this.view?.outside ?? [];
     }
 
+    /** What the center's move left to do; not over a decision or a warning, which has the page to itself. */
+    get unfinished() {
+        return this.decision || this.taking ? null : this.view?.moveUnfinished() ?? null;
+    }
+
     get late() {
         return this.view?.late ?? '';
     }

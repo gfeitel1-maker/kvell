@@ -153,18 +153,50 @@ impl<H: Host> Door<H> {
         }
     }
 
-    /// What `person` may see of People and access: "all" of it (a super admin), what they may "ask"
-    /// for, or "none".
+    /// What `person` may see of People and access: "all" of it (a super admin), "one" when they are the
+    /// only one there is and nothing waits there for them, what they may "ask" for, or "none".
     pub(crate) fn people_and_access(&self, person: &Value) -> &'static str {
         let Some(access) = &self.access else {
             return "none";
         };
         if self.may_now(person, vec![("do", "runAccess".into())]) {
-            return "all";
+            return if self.is_one_admin(access) {
+                "one"
+            } else {
+                "all"
+            };
         }
         let may_ask = entries(access, "parts")
             .any(|part| self.may_now(person, vec![("do", "ask".into()), ("part", part.get("Id"))]));
         if may_ask { "ask" } else { "none" }
+    }
+
+    /// One department, one person among the users, no request waiting, and nobody new who could sign in
+    /// but those the move left out.
+    fn is_one_admin(&self, access: &Value) -> bool {
+        if self.centers().len() != 1 || entries(access, "requests").next().is_some() {
+            return false;
+        }
+        let mut one: Option<&Value> = None;
+        for user in entries(access, "users") {
+            match standing(access, user.get_ref("Id")) {
+                Standing::Removed => {}
+                Standing::User => {
+                    let person = user.get_ref("Person");
+                    if one.is_some_and(|other| !other.same(person)) {
+                        return false;
+                    }
+                    one = Some(person);
+                }
+                Standing::Absent | Standing::Unclear => return false,
+            }
+        }
+        let is_new = |id: &Value| {
+            standing(access, id) == Standing::Absent
+                && !self.has_left(id)
+                && !items(access, "leftOut").iter().any(|out| out.same(id))
+        };
+        one.is_some() && !self.users.entries().any(|(id, _)| is_new(&text(id)))
     }
 
     /// Whether `person` is a user who counts and isn't turned off.

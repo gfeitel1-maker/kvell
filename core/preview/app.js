@@ -10,7 +10,8 @@
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 // Outside the trial, ?center=access opens a center whose access Kvell keeps itself, for People and access (centers/access.js):
-// as a super admin, or as someone else there (access-casey, in charge of one department).
+// as a super admin, or as someone else there (access-casey, in charge of one department). ?center=move and the others of centers/move.js
+// open a center part way through its move to that.
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 // Outside the trial, the 30-room test fixture (syntheticCenter.js, its key below) opens too, never offered in the picker
 // (D274), so the screen check can print the Daily summary of a center of about 30 rooms on one page (PRINT-6).
@@ -32,8 +33,10 @@ import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { accessCenter, accessPerson } from './centers/access';
+import { moveCenter, moveKey } from './centers/move';
 import { previewCenter } from './previewCenter';
 import { peopleDesk } from 'c/kvellPeopleDesk';
+import { moveDesk } from 'c/kvellMoveDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
@@ -43,7 +46,8 @@ import { TRIAL } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
 const accessAs = TRIAL ? null : accessPerson(new URLSearchParams(window.location.search).get('center'));
-const ME = accessAs ?? 'preview-you';
+const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
+const ME = accessAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
@@ -71,7 +75,7 @@ try {
 }
 // The moment its access records are placed from: now, or the middle of the day asked for.
 const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
-const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW) : null;
+const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
 const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
@@ -90,9 +94,14 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-// The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins.
-const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, emails: kept.emails } : {}) });
+// The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins. A center in its
+// move, which has no such form here, would list it among who opens it.
+const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, emails: kept.emails, move: kept.move } : {}) });
 const { door, saver } = center;
+if (center.move) {
+    await center.move.arrive(ME); // they opened Kvell, and the move is worked out before the records are read, as Cloudflare does for every call
+    center.read();
+}
 const status = document.getElementById('status');
 const firstLocation = center.location();
 const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
@@ -138,6 +147,7 @@ function listen() {
         if (!TRIAL) status.textContent = `Showing ${e.detail.date}.`;
     });
     listenForPeople();
+    if (center.move) listenForMove();
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
     });
@@ -190,6 +200,20 @@ function listenForPeople() {
         app.data = center.read();
         app.locations = center.locations();
     });
+}
+
+/** The page of the move to People and access, through c/kvellMoveDesk, the records read again once the center is moved over. */
+function listenForMove() {
+    const shown = app;
+    const isMoved = (move) => move?.stage === 'moved' || move?.stage === 'done';
+    const desk = moveDesk(center.move, (move) => {
+        const was = shown.move;
+        shown.move = move;
+        if (!was?.stage || isMoved(was) || !isMoved(move) || shown !== app) return;
+        app.data = center.read();
+        app.locations = center.locations();
+    }, { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('movework', ({ detail }) => void desk(detail));
 }
 
 /** Someone who opens no department and still runs access, or is in charge of a part of the center: that screen, by itself. */
@@ -286,6 +310,7 @@ function showPicker(chosen) {
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
     if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
     if (!TRIAL && accessAs) select.append(new Option('People and access', 'access', false, true));
+    if (!TRIAL && moving) select.append(new Option('The move to People and access', moving, false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);

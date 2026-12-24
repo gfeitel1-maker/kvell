@@ -11,7 +11,7 @@ import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
 import { setupUnfinished, allMarked } from 'c/kvellFirstSetup';
 
-import { SCREENS, PEOPLE, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
+import { SCREENS, PEOPLE, MOVE, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
 import type { Records, Id, DateText, TimeText, Cover } from 'kvell/types';
 import type { Session, CoverRequest, Saved } from 'c/kvellCoverSession';
 import type { Target } from './screens';
@@ -181,6 +181,7 @@ export default class KvellApp extends LightningElement {
      * passed on to People and access, which reads it
      */
     @api people: unknown; // the access page and how the last asking went (kvellPeopleDesk)
+    @api move: unknown; // the page of the move to People and access, and how the last asking went (kvellMoveDesk)
     /**
      * passed on to Setup, which reads it
      */
@@ -370,7 +371,7 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks || (this.isPeople && this.barKind));
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
     }
 
     get barKind() {
@@ -453,6 +454,7 @@ export default class KvellApp extends LightningElement {
     /** The screen the menu marks as current: the one a screen sits within, or Coverage for a room's week opened from it (D223). */
     get withinKey() {
         if (this.cameFrom && this.screen === 'room') return 'day';
+        if (this.isPeople && !this.listsPeople) return 'setup';
         return screenOf(this.screen)?.within ?? '';
     }
 
@@ -463,7 +465,7 @@ export default class KvellApp extends LightningElement {
      */
     get backLabel() {
         if (this.cameFrom) return this.screen === 'room' ? `${labelOf(screenOf('day') as import('./screens').Screen, this.words)}, ${this.cameFrom.label}` : this.cameFrom.label;
-        const within = screenOf(screenOf(this.screen)?.within ?? '');
+        const within = screenOf(this.withinKey);
         return within ? labelOf(within, this.words) ?? '' : '';
     }
 
@@ -480,7 +482,7 @@ export default class KvellApp extends LightningElement {
             this.focusNext = from.roomId && this.screen === 'day' && from.view === 'rooms' ? { stretch: { roomId: from.roomId } } : 'title';
             return;
         }
-        const within = screenOf(this.screen)?.within;
+        const within = this.withinKey;
         if (within) this.show({ ...this.target, teacherId: this.target.teacherId ?? undefined, screen: within });
     }
 
@@ -720,11 +722,30 @@ export default class KvellApp extends LightningElement {
      */
     get opensPeople() {
         const may = this.state.data?.['peopleAndAccess'];
-        return may === 'all' || may === 'ask';
+        return may === 'all' || may === 'ask' || may === 'one';
+    }
+
+    /** Whether the list of screens has it: not while one person runs everything and opens everything, who reaches it from Setup. */
+    get listsPeople() {
+        return this.opensPeople && this.state.data?.['peopleAndAccess'] !== 'one';
     }
 
     get isPeople() {
         return this.screen === PEOPLE;
+    }
+
+    /** Whether the move to it is offered: only where the door's load says one is open, and theirs to make (docs/engineering/access-move.md). */
+    get opensMove() {
+        return this.state.data?.['move'] === true;
+    }
+
+    get isMove() {
+        return this.screen === MOVE;
+    }
+
+    /** The move's page: opened, read, answered or said yes to (kvellMoveDesk's MoveWork), passed on as asked. */
+    passMoveWork(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('movework', { detail: event.detail }));
     }
 
     /** Setup's teacher form link asks for it, or for a new one (FORM-29). */
@@ -1013,7 +1034,7 @@ export default class KvellApp extends LightningElement {
         noteRecords(value);
         this.update({ data: value });
         // No longer offered (their access changed): the start page, never a screen that isn't in the list.
-        if (value && this.isPeople && !this.opensPeople) this.show({ screen: 'home' });
+        if (value && ((this.isPeople && !this.opensPeople) || (this.isMove && !this.opensMove))) this.show({ screen: 'home' });
     }
 
     @api
@@ -1400,7 +1421,7 @@ export default class KvellApp extends LightningElement {
         };
         const items: { key: string, separator?: boolean, label?: string, badge?: string, badgeWords?: string, current?: boolean }[] = [];
         let group: number | null = null;
-        for (const screen of SCREENS.filter((s) => s.group && (s.key !== PEOPLE || this.opensPeople))) {
+        for (const screen of SCREENS.filter((s) => s.group && (s.key !== PEOPLE || this.listsPeople))) {
             // A line between groups, and a group's small label when it has one (D208).
             if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[(screen.group as number)]?.(words) });
             // Filtered to those with a group (the cast).
@@ -1686,7 +1707,7 @@ export default class KvellApp extends LightningElement {
         const detail = asked.screen === 'history' ? { screen: 'setup', startSection: 'history' } : asked;
         const { screen, recordAbsence, teacherId } = detail;
         const shown = screenOf(screen);
-        if (!shown || (screen === PEOPLE && !this.opensPeople)) return;
+        if (!shown || (screen === PEOPLE && !this.opensPeople) || (screen === MOVE && !this.opensMove)) return;
         // Stepped aside for "Open a Kvell file" (FILE-9) only while Setup shows: any other screen asked
         // for brings the first setup back while the location still isn't set up (SETUP-180).
         if (screen !== 'setup') this.setupAside = false;
@@ -1808,7 +1829,7 @@ export default class KvellApp extends LightningElement {
      * to do with whether a department is set up, so it shows all the same; any other screen asked for brings this back.
      */
     get settingUp() {
-        if (this.setupAside || this.leaving || this.isPeople) return false;
+        if (this.setupAside || this.leaving || this.isPeople || this.isMove) return false;
         return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }
 
@@ -1821,6 +1842,11 @@ export default class KvellApp extends LightningElement {
     /** The first setup's "People and access", there only where it is offered (`opensPeople`). */
     openPeople() {
         this.show({ screen: PEOPLE });
+    }
+
+    /** The first setup's way to the move, there only while one is open (`opensMove`). */
+    openMove() {
+        this.show({ screen: MOVE });
     }
 
     /** Setting up finished, said by the first setup: its Coverage card opens Coverage (SETUP-180); later openings are on Today (SHOW-638). */
@@ -2029,7 +2055,7 @@ export default class KvellApp extends LightningElement {
         }
         // Finished: the holders answer the last save only after its reload, by which time the first
         // setup has gone, so the frame itself opens Coverage, as the card said, focus on its title (SETUP-180).
-        if (this.wasSettingUp && !this.isPeople) {
+        if (this.wasSettingUp && !this.isPeople && !this.isMove) {
             this.wasSettingUp = false;
             // Not on the way to another location, which opens its own frame.
             if (!this.setupAside && !this.leaving) {

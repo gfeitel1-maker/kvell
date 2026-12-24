@@ -1,0 +1,373 @@
+// The move's page as whoever runs it uses it: over c/kvellMoveDesk and calls played by the move's own rules (centers/move.js), with each
+// stage, stop and refusal put in by the test. Every name is invented.
+import KvellMove from 'c/kvellMove';
+import { moveDesk } from 'c/kvellMoveDesk';
+import { moveCenter, playMove } from 'kvell-test/centers/move';
+import { flushTask, mount, resetPage, watchBar } from 'kvell-test/testSupport';
+
+const NOW = Date.parse('2026-12-07T13:00:00Z');
+const settle = async (turns = 12) => {
+    for (let i = 0; i < turns; i++) await flushTask();
+};
+const q = (el, selector) => el.shadowRoot.querySelector(selector);
+const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const button = (el, key) => q(el, `[data-action="${key}"]`);
+const words = (el) => el.shadowRoot.textContent;
+const title = (el) => q(el, '[data-title]')?.textContent;
+const focused = (el) => el.shadowRoot.activeElement;
+const answers = (el, set) => all(el, `input[data-set="${set}"]`);
+async function press(el, key) {
+    button(el, key).click();
+    await settle();
+}
+async function tick(el, set, option) {
+    const input = answers(el, set).find((i) => i.dataset.option === option);
+    input.checked = !input.checked || input.type === 'radio';
+    input.dispatchEvent(new CustomEvent('change'));
+    await settle();
+}
+async function type(el, input, value) {
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+    input.dispatchEvent(new CustomEvent('change'));
+    await settle();
+}
+
+/** The page over these calls; `more` changes what the page's call answers, `change` what a change is answered with (nothing: as played). */
+async function open(center = 'move', { more = () => ({}), change = () => null, alone = false } = {}) {
+    const { calls } = moveCenter(center, '2026-12-07', NOW).move;
+    const sent = [];
+    const over = {
+        page: jest.fn(async () => {
+            const page = await calls.page();
+            return { ...page, ...more(page) };
+        }),
+        change: jest.fn(async (asked) => {
+            sent.push(asked);
+            return (await change(asked)) ?? calls.change(asked);
+        })
+    };
+    const shown = {};
+    const desk = moveDesk(over, (move) => {
+        shown.move = move;
+        if (shown.el) shown.el.move = move;
+    }, { of: (e) => e.message, isUnknown: (e) => e.lost === true, unknown: "Kvell can't tell whether that was saved." });
+    const show = async () => {
+        const el = document.createElement('div');
+        document.body.appendChild(el);
+        shown.el = mount('c-kvell-move', KvellMove, { alone, move: shown.move });
+        return shown.el;
+    };
+    const listen = (e) => void desk(e.detail);
+    document.addEventListener('movework', listen, true);
+    const el = await show();
+    await settle();
+    return { el, sent, calls: over, shown, show, stop: () => document.removeEventListener('movework', listen, true) };
+}
+
+let page;
+beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(NOW));
+afterEach(() => {
+    page?.stop();
+    page = undefined;
+    resetPage();
+    jest.restoreAllMocks();
+});
+
+describe('before the yes', () => {
+    test('nothing has changed yet, four things need an answer, and yes waits for them', async () => {
+        page = await open();
+        const { el, sent } = page;
+        expect(title(el)).toBe('Nothing has changed yet.');
+        expect(all(el, '[data-question] .kv-tag_problem')).toHaveLength(4);
+        expect(words(el)).toContain('4 left');
+        expect(button(el, 'yes').getAttribute('aria-disabled')).toBe('true');
+        expect(q(el, '[data-yes-note]').textContent).toBe('Something still needs your answer: 4 questions, marked above.');
+        await press(el, 'yes');
+        expect(sent).toEqual([]);
+    });
+
+    test('answering one keeps it and takes it off the count, with focus still on it; the rest stay as they were', async () => {
+        page = await open();
+        const { el, sent } = page;
+        answers(el, 'super morgan')[0].focus();
+        await tick(el, 'super morgan', 'yes');
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ do: 'answer', draft: 1, answers: { Supers: [{ User: 'dana', Yes: true }, { User: 'morgan', Yes: true }], Keep: expect.any(Array), Places: expect.any(Array) } });
+        expect(words(el)).toContain('3 left');
+        expect(answers(el, 'super morgan')[0].checked).toBe(true);
+        expect(focused(el)).toBe(answers(el, 'super morgan')[0]);
+    });
+
+    test('a name being typed is kept once the box is left, and a title can be typed over', async () => {
+        page = await open();
+        const { el, sent } = page;
+        const name = q(el, '[data-text=name]');
+        name.value = 'Maple';
+        name.dispatchEvent(new CustomEvent('input'));
+        await settle();
+        expect(sent).toEqual([]);
+        name.dispatchEvent(new CustomEvent('change'));
+        await settle();
+        expect(sent.at(-1).answers.Name).toBe('Maple');
+        await type(el, q(el, '[data-text=title][data-location=oak]'), 'Director');
+        expect(sent.at(-1).answers.Titles).toEqual([{ Location: 'oak', Title: 'Director' }]);
+        expect(q(el, '[data-text=title][data-location=oak]').value).toBe('Director');
+    });
+
+    test('what is typed and not yet kept goes with the page as it is left', async () => {
+        page = await open();
+        const { el, sent } = page;
+        const name = q(el, '[data-text=name]');
+        name.value = 'Maple';
+        name.dispatchEvent(new CustomEvent('input'));
+        // The page is gone, so what it gives on the way out is heard on itself.
+        const given = [];
+        el.addEventListener('movework', (e) => given.push(e.detail));
+        el.remove();
+        expect(given.map((w) => w.do)).toEqual(['answer', 'close']);
+        expect(given[0].edit).toEqual({ q: 'name', name: 'Maple' });
+        expect(sent).toEqual([]);
+    });
+
+    test("a refused answer stays chosen, says what was wrong, and can be kept again", async () => {
+        let isDown = true;
+        page = await open('move', { change: (c) => (isDown && c.do === 'answer' ? { ok: false, kind: 'problem', message: "That didn't work. For support: K7Q-4MX." } : null) });
+        const { el } = page;
+        await tick(el, 'super morgan', 'yes');
+        expect(answers(el, 'super morgan')[0].checked).toBe(true);
+        expect(q(el, '[data-answer-problem]').textContent).toBe("That didn't work. For support: K7Q-4MX. What you answered is still here.");
+        expect(button(el, 'yes').getAttribute('aria-disabled')).toBe('true');
+        isDown = false;
+        await press(el, 'keep-answers');
+        expect(q(el, '[data-answer-problem]')).toBeNull();
+        expect(focused(el)).toBe(q(el, '[data-questions]'));
+    });
+
+    test('a page opened again shows every answer given', async () => {
+        page = await open();
+        await tick(page.el, 'super morgan', 'no');
+        page.el.remove();
+        const again = await page.show();
+        await settle();
+        expect(answers(again, 'super morgan').map((i) => i.checked)).toEqual([false, true]);
+    });
+
+    test('the names of a location show when asked for, and someone in charge can be let in instead', async () => {
+        page = await open('move-ordinary');
+        const { el, sent } = page;
+        const names = button(el, 'names');
+        expect([names.textContent, names.getAttribute('aria-expanded'), names.getAttribute('aria-label')]).toEqual(['Show the names', 'false', 'Show the names: Maple']);
+        names.focus();
+        await press(el, 'names');
+        expect(all(el, '.name')).toHaveLength(4);
+        expect(focused(el)).toBe(button(el, 'names'));
+        const change = q(el, '[data-change="ana maple"]');
+        expect(change.getAttribute('aria-label')).toBe('Change to let in: Ana Example, Maple');
+        change.click();
+        await settle();
+        expect(sent.at(-1).answers.Places).toEqual([{ User: 'ana', Location: 'maple', As: 'letIn' }]);
+        expect(q(el, '[data-change="ana maple"]').textContent).toBe('Put in charge');
+    });
+
+    test('two sign-ins Kvell does not ask about can be said to be one person', async () => {
+        page = await open('move-ordinary');
+        const { el, sent } = page;
+        await press(el, 'pair');
+        expect(focused(el)).toBe(q(el, '[data-twin="0"]'));
+        const second = q(el, '[data-twin="1"]');
+        second.value = 'dana';
+        second.dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(el, 'pair-yes');
+        expect(q(el, '[data-pair]').textContent).toContain('Choose two different sign-ins.');
+        second.value = 'riley';
+        second.dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(el, 'pair-yes');
+        expect(sent.at(-1).answers.Same).toEqual([{ Users: ['dana', 'riley'], Yes: true }]);
+        expect(focused(el)).toBe(button(el, 'pair'));
+    });
+
+    test('looking again says so, and what changed since is marked', async () => {
+        const extra = { Id: 'kim', Name: 'Kim Example', Email: 'kim@example.com', Uses: 'yes', Through: [], Old: false };
+        let isNew = false;
+        page = await open('move-ordinary', { more: (p) => (isNew && p.people ? { people: [...p.people, extra], opens: [...p.opens, { User: 'kim', Location: 'maple', Today: ['look'], After: null, Why: null }], ask: [{ What: 'place', User: 'kim', Location: 'maple' }] } : {}) });
+        const { el } = page;
+        await press(el, 'look');
+        expect(q(el, '[data-said]').textContent).toBe('Kvell looked again.');
+        expect(q(el, '[data-changed]')).toBeNull();
+        isNew = true;
+        await tick(el, 'nameSuper', 'ana');
+        expect(q(el, '[data-changed]').textContent).toBe('Something changed since you last looked. What is new is marked.');
+        expect(q(el, '[data-question="place kim maple"] [data-new]').textContent).toBe('New');
+        expect(all(el, '[data-question] [data-new]')).toHaveLength(1);
+    });
+});
+
+describe('the yes', () => {
+    test('is pressed once, says it is looking, and nothing says moved until the page does; focus goes to what it says then', async () => {
+        let answer;
+        page = await open('move-ready', { change: (c) => (c.do === 'yes' ? new Promise((resolve) => (answer = resolve)) : null) });
+        const { el, sent, calls } = page;
+        button(el, 'yes').click();
+        button(el, 'yes').click();
+        await settle();
+        button(el, 'yes').click();
+        await settle();
+        expect(sent).toEqual([{ do: 'yes', mark: 'mark 1' }]);
+        expect(button(el, 'yes').textContent).toBe('Looking once more…');
+        expect(words(el)).not.toMatch(/is moved over/);
+        expect(answers(el, 'super morgan')[0].closest('fieldset').disabled).toBe(true);
+        answer(null);
+        await settle();
+        expect(calls.page.mock.calls.length).toBeGreaterThan(1);
+        expect(title(el)).toBe('This center is moved over.');
+        expect(focused(el)).toBe(q(el, '[data-title]'));
+    });
+
+    test('while it is being moved the page says so and offers nothing to press', async () => {
+        let stage = {};
+        page = await open('move-ready', { more: () => stage, change: (c) => {
+            if (c.do !== 'yes') return null;
+            stage = { stage: 'holding' };
+            return { ok: true };
+        } });
+        const { el } = page;
+        await press(el, 'yes');
+        expect(title(el)).toBe("It's being moved now.");
+        expect(words(el)).toContain('Nothing is moved until this page says so.');
+        expect(button(el, 'yes')).toBeNull();
+        expect(focused(el)).toBe(q(el, '[data-title]'));
+    });
+
+    // Every refusal the calls can give, in the words the design has for it: said whole, with focus on it, and every answer still there.
+    test.each([
+        ['notYours', "There's no move here for you to look at. Nothing was moved."], ['unreadable', "That didn't go through. Please reload the page and try again. Nothing was moved."],
+        ['moved', 'This center is moved over already. Nothing was moved.'], ['holding', "It's being moved now. Nothing was moved."], ['notReady', 'Getting Salesforce ready. Please try again in a few minutes. Nothing was moved.'],
+        ['tooLarge', 'This center has too many people and locations for Kvell to move, so nothing was moved.'], ['queueHasPeople', 'Someone is in the Kvell Departments queue in Salesforce. Take them out first. Nothing was moved.'],
+        ['shown', 'Something changed since you read this. Please look at it again. Nothing was moved.'], ['unanswered', 'Something still needs your answer. Nothing was moved.'],
+        ['unexplained', "Kvell can't explain a difference, so nothing was moved. For support: K7Q-4MX."], ['notKept', "Kvell couldn't keep who has access, so nothing was moved."], [undefined, "That didn't work. Nothing was moved. For support: K7Q-4MX."]
+    ])('refused as %s, it says why and keeps every answer', async (why, message) => {
+        page = await open('move-ready', { change: (c) => (c.do === 'yes' ? { ok: false, kind: 'refused', why, message } : null) });
+        const { el } = page;
+        await press(el, 'yes');
+        expect(q(el, '[data-problem]').textContent).toBe(message);
+        expect(focused(el)).toBe(q(el, '[data-problem]'));
+        expect(title(el)).toBe('Nothing has changed yet.');
+        expect(answers(el, 'super morgan')[0].checked).toBe(true);
+    });
+
+    test("a connection lost at the yes doesn't say it was moved, nor that it wasn't for good", async () => {
+        page = await open('move-ready', { change: (c) => {
+            if (c.do === 'yes') throw Object.assign(new Error('lost'), { lost: true });
+            return null;
+        } });
+        await press(page.el, 'yes');
+        expect(q(page.el, '[data-problem]').textContent).toBe("Kvell didn't hear back, and nothing is moved so far. Look again in a moment before you press yes again.");
+    });
+
+    test.each([
+        ['stopped', { queue: 'ready', stopped: { at: '', why: 'shown', message: 'Something changed since you read this. Please look at it again. Nothing was moved.' } }, /^Your last yes moved nothing\./, null],
+        ['someone in the queue', { queue: 'hasPeople' }, /^Someone is in the Kvell Departments queue/, 'true'], ['the queue not made', { queue: 'failed' }, /^Kvell couldn't make/, 'true']
+    ])('%s: said at the top', async (_, salesforce, said, off) => {
+        page = await open('move-ready', { more: () => ({ salesforce }) });
+        expect(q(page.el, '[data-notice]').textContent).toMatch(said);
+        expect(button(page.el, 'yes').getAttribute('aria-disabled')).toBe(off);
+        expect(button(page.el, 'look').textContent).toBe(salesforce.queue === 'failed' ? 'Try again' : 'Look again');
+    });
+
+    test('a first look not finished shows only that it is getting ready', async () => {
+        page = await open('move', { more: () => ({ stage: 'looking', salesforce: { queue: 'making' }, people: undefined, opens: undefined }) });
+        expect(title(page.el)).toBe('Getting ready');
+        expect(all(page.el, 'button')).toHaveLength(0);
+    });
+});
+
+describe('after it', () => {
+    test('what only a person can do is said step by step, with Check again, which reads the page', async () => {
+        page = await open('move-done');
+        const { el, calls, sent } = page;
+        expect(all(el, '[data-step]')).toHaveLength(1);
+        expect(q(el, '[data-step]').textContent).toContain('In that group, take out the Kvell permission set that isn\'t "Kvell Admin" or "Kvell Time Off Form".');
+        expect(button(el, 'go-on')).toBeNull();
+        const before = calls.page.mock.calls.length;
+        button(el, 'check').focus();
+        await press(el, 'check');
+        expect(calls.page.mock.calls.length).toBe(before + 1);
+        expect([sent, q(el, '[data-said]').textContent]).toEqual([[], 'Kvell looked again.']);
+        expect(focused(el)).toBe(button(el, 'check'));
+    });
+
+    test('Check again that finds nothing left says so, focus on the title', async () => {
+        let left;
+        page = await open('move-done', { more: (p) => ({ salesforce: { ...p.salesforce, ...(left && { left }) } }) });
+        left = [];
+        await press(page.el, 'check');
+        expect(q(page.el, '[data-said]').textContent).toBe('Nothing is left to do.');
+        expect(all(page.el, '[data-step]')).toHaveLength(0);
+        expect(focused(page.el)).toBe(q(page.el, '[data-title]'));
+    });
+
+    test('Go on is there while Kvell can do some of it, waits while it runs, and is sent once', async () => {
+        let running = false;
+        page = await open('move-done', { more: (p) => ({ salesforce: { ...p.salesforce, running, left: [{ What: 'job' }, ...p.salesforce.left] } }), change: () => {
+            running = true;
+            return { ok: true };
+        } });
+        const { el, sent } = page;
+        await press(el, 'go-on');
+        expect(sent).toEqual([{ do: 'goOn' }]);
+        expect(button(el, 'go-on').getAttribute('aria-disabled')).toBe('true');
+        await press(el, 'go-on');
+        expect(sent).toHaveLength(1);
+        expect(q(el, '[data-line]').textContent).toMatch(/^Kvell is putting the rest right now/);
+    });
+
+    test('saying that one looked at the dashboards is kept, with who and when, and focus on it', async () => {
+        page = await open('move-done');
+        const { el, sent } = page;
+        await press(el, 'looked');
+        expect(sent).toEqual([{ do: 'sayLooked' }]);
+        expect(q(el, '[data-ticked]').textContent).toBe('Dana Example looked today at 8:00 AM.');
+        expect(focused(el)).toBe(q(el, '[data-ticked]'));
+        expect(button(el, 'looked')).toBeNull();
+    });
+});
+
+describe('the page itself', () => {
+    test("tells the frame's bar who is signed in; by itself it says its own name", async () => {
+        page = await open('move-ordinary');
+        const bar = watchBar(page.el);
+        expect(bar).toBeDefined();
+        expect(q(page.el, 'h1')).toBeNull();
+        page.stop();
+        page = await open('move-ordinary', { alone: true });
+        expect(q(page.el, 'h1').textContent).toBe('Move to People and access');
+        expect(words(page.el)).toContain('Signed in: Dana Example, who runs the Salesforce account');
+    });
+
+    test("someone it isn't for is told so, and sees nothing of it", async () => {
+        page = await open('move', { more: () => {
+            throw new Error("There's no move here for you to look at.");
+        } });
+        expect(q(page.el, '[data-error]').textContent).toBe("There's no move here for you to look at.");
+        expect(all(page.el, 'section')).toHaveLength(0);
+    });
+
+    test('every box, tick and choice has a name, and every card a heading', async () => {
+        page = await open();
+        for (const input of all(page.el, 'input, select')) expect(input.closest('label')?.textContent.trim()).toBeTruthy();
+        for (const set of all(page.el, 'fieldset')) expect(set.querySelector('legend').textContent.trim()).toBeTruthy();
+        for (const card of all(page.el, 'section')) expect(card.querySelector('h2').textContent.trim()).toBeTruthy();
+    });
+});
+
+test('the played calls refuse what the real ones do: another tab\'s draft, an old mark, and a second yes', async () => {
+    const { calls } = moveCenter('move-ready', '2026-12-07', NOW).move;
+    expect(await calls.change({ do: 'answer', answers: {}, draft: 0 })).toMatchObject({ ok: false, why: 'shown' });
+    expect(await calls.change({ do: 'yes', mark: 'old' })).toMatchObject({ ok: false, why: 'shown' });
+    expect(await calls.change({ do: 'yes', mark: 'mark 1' })).toEqual({ ok: true });
+    expect(await calls.change({ do: 'yes', mark: 'mark 1' })).toMatchObject({ ok: false, why: 'moved' });
+    expect(await playMove({ facts: { Locations: [] } }, NOW).shows()).toBe(true);
+});

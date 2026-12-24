@@ -31,6 +31,9 @@ export const START_PAGE = 'This week';
 /** People and access's key: the one screen not everyone is offered. */
 export const PEOPLE = 'people';
 
+/** The move to People and access (docs/engineering/access-move.md): there only while the door's load says a move is open, and only for whoever runs it. */
+export const MOVE = 'move';
+
 export const SCREENS: Screen[] = [
     // D208: daily work first (the start page, Coverage, Calendar, Time off, To send), then the center's own setup under GROUP_LABELS[2].
     { key: 'home', label: START_PAGE, group: 1, component: 'c-kvell-home', takes: [] },
@@ -47,6 +50,8 @@ export const SCREENS: Screen[] = [
     { key: 'setup', label: 'Setup', group: 2, component: 'c-kvell-setup', editor: 'c-kvell-setup', takes: ['startSection'] },
     // Who may open what, only where the door says the center uses it and whoever is signed in may (kvellApp `opensPeople`).
     { key: PEOPLE, label: 'People and access', group: 2, component: 'c-kvell-people', takes: [] },
+    // Reached from Setup, and in no list of screens (kvellApp `opensMove`).
+    { key: MOVE, label: 'Move to People and access', within: 'setup', component: 'c-kvell-move', takes: [] },
     // Reached from the list of locations (SHOW-140), so it isn't in the list of screens.
     { key: 'locations', label: (words) => `All ${word('locations', words)}`, takes: [] },
     {

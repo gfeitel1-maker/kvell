@@ -1,0 +1,194 @@
+// The calls of a center's move, over a door the test plays: what is held, sent, sent again and said.
+import { moveDesk, answered } from 'c/kvellMoveDesk';
+
+const WORDS = { of: (e) => e.message, isUnknown: (e) => e.lost === true, unknown: "Kvell can't tell whether that was saved." };
+const lost = () => Object.assign(new Error("Kvell can't tell whether that was saved."), { lost: true });
+const opens = (...ids) => ids.map((User) => ({ User, Location: 'oak', Today: ['chosen'], After: 'inCharge' }));
+const DRAFT = { ok: true, me: 'dana', stage: 'draft', until: '2026-12-21', zone: null, locations: [{ Id: 'oak', Name: 'Oak' }], people: [{ Id: 'dana', Name: 'Dana Example' }], opens: opens('dana'), shares: [], notOver: [], answers: {}, draft: 0, ask: [], lookedAt: '2026-12-07T13:00:00Z', mark: 'm0' };
+const keep = (user, yes = true) => ({ q: 'keep', users: [user], yes });
+
+/** A door that keeps answers as Kvell's do, by their number; `more` over its page, `change` over its answer. */
+function door({ page = {}, change } = {}) {
+    const kept = { answers: {}, draft: 0, page };
+    const calls = {
+        page: jest.fn(async () => ({ ...DRAFT, answers: kept.answers, draft: kept.draft, ...kept.page })),
+        change: jest.fn(async (asked) => {
+            const said = await change?.(asked, kept);
+            if (said) return said;
+            if (asked.do === 'answer') {
+                if (asked.draft !== kept.draft) return { ok: false, kind: 'changed', why: 'shown', message: 'Something changed since you read this. Please look at it again. Nothing was saved.' };
+                Object.assign(kept, { answers: asked.answers, draft: kept.draft + 1 });
+            }
+            return { ok: true };
+        })
+    };
+    const shown = [];
+    const work = moveDesk(calls, (m) => shown.push(m), WORDS);
+    return { kept, calls, shown, work, last: () => shown.at(-1), sent: () => calls.change.mock.calls.map(([c]) => c) };
+}
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+test('an answer takes the place of one about the same thing, and leaves the rest as it was', () => {
+    let a = answered({ Zone: 'UTC' }, { q: 'keep', users: ['ana', 'lee'], yes: true });
+    a = answered(a, { q: 'keep', users: ['lee'], yes: false });
+    a = answered(a, { q: 'place', user: 'sam', location: 'oak', as: 'letIn' });
+    a = answered(a, { q: 'place', user: 'sam', location: 'oak', as: 'leaveOut' });
+    a = answered(a, { q: 'super', user: 'ana', yes: true });
+    a = answered(a, { q: 'same', users: ['ana', 'lee'], yes: true });
+    a = answered(a, { q: 'same', users: ['lee', 'ana'], yes: false });
+    a = answered(a, { q: 'gain', user: 'ana', location: 'oak', yes: true });
+    a = answered(a, { q: 'one', yes: true });
+    a = answered(a, { q: 'name', name: 'Maple' });
+    a = answered(a, { q: 'title', location: null, title: 'Director' });
+    expect(a).toEqual({
+        Zone: 'UTC', Keep: [{ User: 'ana', Yes: true }, { User: 'lee', Yes: false }], Places: [{ User: 'sam', Location: 'oak', As: 'leaveOut' }], Supers: [{ User: 'ana', Yes: true }],
+        Same: [{ Users: ['lee', 'ana'], Yes: false }], Gains: [{ User: 'ana', Location: 'oak' }], One: true, Name: 'Maple', Titles: [{ Location: null, Title: 'Director' }]
+    });
+    expect(answered(answered(a, { q: 'super', user: 'ana', yes: null }), { q: 'gain', user: 'ana', location: 'oak', yes: false })).toMatchObject({ Supers: [], Gains: [] });
+});
+
+test('an answer shows at once, is kept with all there are, and is known to be kept only once the door has it', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    const going = d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.last()).toMatchObject({ answers: { Keep: [{ User: 'dana', Yes: true }] }, unkept: 1 });
+    await going;
+    await d.work({ do: 'answer', edit: { q: 'name', name: 'Maple' } });
+    expect(d.sent()).toEqual([{ do: 'answer', answers: { Keep: [{ User: 'dana', Yes: true }] }, draft: 0 }, { do: 'answer', answers: { Keep: [{ User: 'dana', Yes: true }], Name: 'Maple' }, draft: 1 }]);
+    expect(d.last()).toMatchObject({ unkept: 0, isKeeping: false, answerProblem: '' });
+});
+
+test('answers given while one is being kept go with the next, none lost', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    await Promise.all(['ana', 'lee', 'sam'].map((id) => d.work({ do: 'answer', edit: keep(id) })));
+    expect(d.kept.answers.Keep.map((k) => k.User)).toEqual(['ana', 'lee', 'sam']);
+    expect(d.last().unkept).toBe(0);
+});
+
+test("another tab's answers are kept, with this one laid over them; one that keeps being refused stays on the page and can be kept again", async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    Object.assign(d.kept, { answers: { Name: 'Theirs' }, draft: 5 });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.kept.answers).toEqual({ Name: 'Theirs', Keep: [{ User: 'dana', Yes: true }] });
+
+    let isDown = true;
+    const e = door({ change: async (c) => (isDown && c.do === 'answer' ? { ok: false, kind: 'refused', why: 'unreadable', message: "That didn't go through." } : null) });
+    await e.work({ do: 'open' });
+    await e.work({ do: 'answer', edit: keep('dana') });
+    expect(e.last()).toMatchObject({ answers: { Keep: [{ User: 'dana', Yes: true }] }, unkept: 1, answerProblem: "That didn't go through." });
+    isDown = false;
+    await e.work({ do: 'keepAnswers' });
+    expect(e.last()).toMatchObject({ unkept: 0, answerProblem: '' });
+});
+
+test('an answer the connection lost is still there after the page is left and opened again, and is kept then', async () => {
+    let isDown = true;
+    const d = door({ change: async () => {
+        if (isDown) throw lost();
+        return null;
+    } });
+    await d.work({ do: 'open' });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.last()).toMatchObject({ unkept: 1, answers: { Keep: [{ User: 'dana', Yes: true }] } });
+    await d.work({ do: 'close' });
+    isDown = false;
+    await d.work({ do: 'open' });
+    expect(d.kept.answers).toEqual({ Keep: [{ User: 'dana', Yes: true }] });
+});
+
+test('one yes is sent, with the mark of the page shown, however often it is pressed; what became of it is said only after the page is read again', async () => {
+    let answer;
+    const d = door({ change: () => new Promise((resolve) => (answer = resolve)) });
+    await d.work({ do: 'open' });
+    const first = d.work({ do: 'yes' });
+    await d.work({ do: 'yes' });
+    expect(d.sent()).toEqual([{ do: 'yes', mark: 'm0' }]);
+    expect(d.last()).toMatchObject({ sending: 'yes', stage: 'draft', answer: null });
+    d.kept.page = { stage: 'done', check: {} };
+    answer({ ok: true });
+    await first;
+    const said = d.shown.findIndex((m) => m.answer?.do === 'yes');
+    expect(d.shown.slice(0, said).some((m) => m.stage === 'done')).toBe(true);
+    expect(d.last()).toMatchObject({ sending: '', stage: 'done', answer: { do: 'yes', ok: true } });
+});
+
+test("a yes isn't sent while an answer isn't kept", async () => {
+    const d = door({ change: async (c) => (c.do === 'answer' ? { ok: false, message: 'No.' } : null) });
+    await d.work({ do: 'open' });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    await d.work({ do: 'yes' });
+    expect(d.sent().map((c) => c.do)).toEqual(['answer']);
+    expect(d.last().answer).toMatchObject({ do: 'yes', ok: false, why: 'unkept' });
+});
+
+test('looking, holding and tidying are asked about again every few seconds while the page is shown, what it last showed kept, and no longer once it is left', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    d.kept.page = { stage: 'holding', people: undefined };
+    await d.work({ do: 'yes' });
+    expect(d.last()).toMatchObject({ stage: 'holding', page: { stage: 'draft', people: DRAFT.people } });
+    const reads = () => d.calls.page.mock.calls.length;
+    const before = reads();
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(reads()).toBe(before + 1);
+    d.kept.page = { stage: 'moved', check: {}, salesforce: { running: true } };
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(d.last()).toMatchObject({ stage: 'moved', now: { running: true } });
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(reads()).toBe(before + 3);
+    await d.work({ do: 'close' });
+    await jest.advanceTimersByTimeAsync(20000);
+    expect(reads()).toBe(before + 3);
+});
+
+test('a hold that ends with nothing moved says so, or why it stopped when that is known', async () => {
+    for (const [salesforce, ranOut] of [[{ queue: 'ready', stopped: null }, true], [{ queue: 'ready', stopped: { at: '', why: 'shown', message: 'Something changed.' } }, false]]) {
+        const d = door({ page: { stage: 'holding' } });
+        await d.work({ do: 'open' });
+        d.kept.page = { salesforce };
+        await jest.advanceTimersByTimeAsync(5000);
+        expect(d.last()).toMatchObject({ stage: 'draft', ranOut });
+        await d.work({ do: 'close' });
+    }
+});
+
+test('a lost connection leaves what is shown; a refusal takes it away', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    d.calls.page.mockRejectedValueOnce(lost());
+    await d.work({ do: 'read' });
+    expect(d.last()).toMatchObject({ page: { stage: 'draft' }, error: lost().message });
+    d.calls.page.mockRejectedValueOnce(new Error("There's no move here for you to look at."));
+    await d.work({ do: 'read' });
+    expect(d.last()).toMatchObject({ page: null, stage: null, error: "There's no move here for you to look at." });
+});
+
+test("what is new is marked against the page before the center changed, not by one's own answers, until the next look", async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    await d.work({ do: 'answer', edit: keep('dana') });
+    expect(d.last().before).toBeNull();
+    d.kept.page = { opens: opens('dana', 'lee') };
+    await d.work({ do: 'answer', edit: keep('lee') });
+    expect(d.last().before.opens).toEqual(DRAFT.opens);
+    await d.work({ do: 'answer', edit: keep('dana', false) });
+    expect(d.last().before.opens).toEqual(DRAFT.opens);
+    await d.work({ do: 'look' });
+    expect(d.last().before).toBeNull();
+});
+
+test('an answer that lands after a newer reading began changes nothing', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    let late;
+    d.calls.page.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const first = d.work({ do: 'read' });
+    await d.work({ do: 'read' });
+    late({ ...DRAFT, mark: 'old' });
+    await first;
+    expect(d.last().page.mark).toBe('m0');
+});

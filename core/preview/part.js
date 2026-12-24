@@ -3,6 +3,9 @@
  * as `c/kvellPart` (core/preview/rollup.config.mjs, cloudflare/trial/rollup.config.mjs). Same keys as
  * Salesforce's (salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts, which says what each is).
  */
+import { PART as SALESFORCE } from '../../salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts';
+import { PART as CLOUDFLARE } from '../../cloudflare/part.ts';
+
 export const PART = Object.freeze({
     // D276: the preview and the trial imitate Kvell where it does the most (Salesforce, the Full part): Email and
     // Copy, a message by Email marked sent in the page (MSG-12), nothing sent.
@@ -29,5 +32,10 @@ export const PART = Object.freeze({
         left: () => [],
         notListed: "Someone who isn't listed has to sign in to Kvell once first.",
         late: ''
-    })
+    }),
+    /**
+     * The preview's made-up moves play a part's own, so the words are that part's, by what the page itself holds. The trial opens none.
+     * @param {{ salesforce?: unknown }} [page]
+     */
+    move: (page) => (page?.salesforce ? SALESFORCE : CLOUDFLARE).move()
 });

@@ -905,10 +905,22 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return { ...p, Name: (c ? c.Name : p.Name) ?? null };
     }
 
-    /** What someone may see of People and access: 'all' of it (a super admin), what they may 'ask' for, or 'none'. */
+    /**
+     * What someone may see of People and access: 'all' of it (a super admin), 'one' when they are the only one there is and nothing
+     * waits there for them, what they may 'ask' for, or 'none'.
+     */
     function peopleAndAccess(by) {
-        if (asked(by, { do: 'runAccess' }) === 'yes') return 'all';
+        if (asked(by, { do: 'runAccess' }) === 'yes') return isOneAdmin() ? 'one' : 'all';
         return entriesOf(access?.parts).some((p) => asked(by, { do: 'ask', part: p.Id }) === 'yes') ? 'ask' : 'none';
+    }
+
+    /** One department, one person among the users, no request waiting, and nobody new who could sign in but those the move left out. */
+    function isOneAdmin() {
+        if (records.centers.length !== 1 || entriesOf(access.requests).length) return false;
+        const kept = entriesOf(access.users).filter((u) => !removedIn(access.users, u.Id));
+        if (kept.some((u) => !userWhoCounts(entriesOf(access.users), u.Id))) return false;
+        const known = [...entriesOf(access.users).map((u) => u.Id), ...listIn(access.leftOut), ...left];
+        return new Set(kept.map((u) => u.Person)).size === 1 && Object.keys(users).every((id) => known.includes(id));
     }
 
     /** Everyone the door or the access records know, and how each stands, as kept. */

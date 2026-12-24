@@ -1,0 +1,355 @@
+<template>
+    <div class={pageClass}>
+        <template lwc:if={alone}>
+            <!-- Someone who opens no location has no other screen, so this one says its own name (the frame's bar says it elsewhere). -->
+            <h1 class="kv-panel-title kv-focus" tabindex="-1">Move to People and access</h1>
+            <p class="kv-label kv-status">{kind}</p>
+            <p class="kv-status">You don't open any location yourself.</p>
+        </template>
+        <p class="kv-status kv-small-strong kv-focus" role="status" tabindex="-1" data-said>{status}</p>
+        <p lwc:if={problem} class="kv-status kv-warning kv-focus" role="alert" tabindex="-1" data-problem>{problem}</p>
+        <div lwc:if={error} class="kv-actions">
+            <p class="kv-status kv-warning kv-focus" role="alert" tabindex="-1" data-error>{error}</p>
+            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="read" aria-disabled={reading} onclick={read}>Try again</button>
+        </div>
+        <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" role="status">Loading…</p>
+
+        <section lwc:if={waiting} class="kv-card kv-surface kv-panel-card card" aria-labelledby="waiting-title">
+            <h2 id="waiting-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>{waiting.title}</h2>
+            <template for:each={waiting.lines} for:item="line">
+                <p key={line} class="kv-status">{line}</p>
+            </template>
+        </section>
+
+        <template lwc:if={before}>
+            <!-- That nothing has changed, how many this is about, and that it goes one way. -->
+            <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="opening-title">
+                <h2 id="opening-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>Nothing has changed yet.</h2>
+                <template for:each={before.notices} for:item="line">
+                    <p key={line} class="kv-status kv-warning" data-notice>{line}</p>
+                </template>
+                <template lwc:if={before.isChanged}>
+                    <p class="kv-status kv-small-strong" data-changed>Something changed since you last looked. What is new is marked.</p>
+                    <template for:each={before.gone} for:item="line">
+                        <p key={line} class="kv-status">{line}</p>
+                    </template>
+                </template>
+                <template lwc:if={before.hasLooked}>
+                    <template for:each={before.lines} for:item="line">
+                        <p key={line} class="kv-status">{line}</p>
+                    </template>
+                </template>
+                <p class="kv-status kv-warning">{oneWay}</p>
+                <div class="kv-actions">
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="look" aria-disabled={busy} onclick={look}>{lookLabel}</button>
+                    <span class="kv-label">{before.looked}</span>
+                </div>
+            </section>
+
+            <template lwc:if={before.hasLooked}>
+                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="words-title">
+                    <h2 id="words-title" class="kv-title">Three words on this page</h2>
+                    <template for:each={threeWords} for:item="w">
+                        <p key={w.word} class="kv-status"><strong>{w.word}</strong> {w.says}</p>
+                    </template>
+                </section>
+
+                <section class="kv-card kv-surface card" aria-labelledby="questions-title">
+                    <div class="kv-list-head">
+                        <h2 id="questions-title" class="kv-title kv-focus" tabindex="-1" data-questions>{questionsTitle}</h2>
+                        <span class="kv-tag" role="status">{questionsCount}</span>
+                    </div>
+                    <ul class="kv-plain-list">
+                        <template for:each={rows} for:item="r">
+                            <li key={r.key} class="kv-row kv-row_still row" data-question={r.key}>
+                                <div class="kv-form question">
+                                    <template lwc:if={r.heading}>
+                                        <h3 class="kv-part">{r.heading}</h3>
+                                        <p class="kv-small-muted kv-status">{r.lead}</p>
+                                    </template>
+                                    <template for:each={r.sets} for:item="s">
+                                        <fieldset key={s.key} class="kv-fieldset" data-set={s.key} disabled={locked}>
+                                            <legend>{s.legend}</legend>
+                                            <template for:each={s.whys} for:item="why">
+                                                <p key={why} class="kv-small-muted">{why}</p>
+                                            </template>
+                                            <template for:each={s.options} for:item="o">
+                                                <label key={o.key} class="kv-check"><input type={o.type} class="kv-focus" name={s.key} data-set={s.key} data-option={o.key} checked={o.isOn} onchange={choose} />{o.label}</label>
+                                            </template>
+                                            <label lwc:if={s.text} class="kv-field">
+                                                <span>{s.text.label}</span>
+                                                <input class="kv-input" type="text" maxlength="80" autocomplete="off" data-text="name" value={s.text.value} aria-invalid={s.text.isWrong} oninput={type} onchange={typed} />
+                                                <span class="kv-error">{s.text.error}</span>
+                                            </label>
+                                            <p lwc:if={s.after} class="kv-label">{s.after}</p>
+                                        </fieldset>
+                                    </template>
+                                </div>
+                                <span lwc:if={r.isNew} class="kv-tag" data-new>New</span>
+                                <span lwc:if={r.isDone} class="kv-tag">Answered</span>
+                                <span lwc:else class="kv-tag kv-tag_problem">Needs your answer</span>
+                            </li>
+                        </template>
+                    </ul>
+                    <div class="kv-panel-card">
+                        <template lwc:if={answerProblem}>
+                            <p class="kv-status kv-warning" role="alert" data-answer-problem>{answerProblem} What you answered is still here.</p>
+                            <div class="kv-actions">
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-answers" aria-disabled={isKeeping} onclick={keepAnswers}>Send my answers again</button>
+                            </div>
+                        </template>
+                        <p class="kv-label">Answer in any order. Your answers are kept if you leave and come back. More questions can appear as you answer.</p>
+                        <form lwc:if={before.canAdd} class="kv-form adding" onsubmit={add} data-add>
+                            <label class="kv-field">
+                                <span>Add someone who has never signed in, by the email they will sign in with</span>
+                                <input class="kv-input" type="email" autocomplete="off" data-email value={email} aria-invalid={isEmailWrong} oninput={typeEmail} />
+                                <span class="kv-error" role="alert">{emailError}</span>
+                            </label>
+                            <div class="kv-actions">
+                                <button type="submit" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add" aria-disabled={busy}>Add them</button>
+                            </div>
+                        </form>
+                        <template lwc:if={canPair}>
+                            <div lwc:if={isPairClosed} class="kv-actions"><button class="kv-button kv-button_text kv-focus" data-action="pair" onclick={openPair}>Say that two sign-ins are one person</button></div>
+                            <fieldset lwc:else class="kv-fieldset" disabled={locked} data-pair>
+                                <legend>Which two are one person?</legend>
+                                <p class="kv-small-muted">Check first. No single change puts a wrong answer right afterwards.</p>
+                                <div class="kv-pair">
+                                    <label class="kv-field"><span>One sign-in</span>
+                                        <select class="kv-select" data-twin="0" onchange={choosePair}>
+                                            <template for:each={twins} for:item="t"><option key={t.id} value={t.id} selected={t.isFirst}>{t.name}</option></template>
+                                        </select>
+                                    </label>
+                                    <label class="kv-field"><span>The other</span>
+                                        <select class="kv-select" data-twin="1" onchange={choosePair}>
+                                            <template for:each={twins} for:item="t"><option key={t.id} value={t.id} selected={t.isSecond}>{t.name}</option></template>
+                                        </select>
+                                    </label>
+                                </div>
+                                <p lwc:if={pairError} class="kv-status kv-warning" role="alert">{pairError}</p>
+                                <div class="kv-actions">
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="pair-yes" onclick={sayPair}>They are one person</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="pair-no" onclick={closePair}>Cancel</button>
+                                </div>
+                            </fieldset>
+                        </template>
+                    </div>
+                </section>
+
+                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="titles-title">
+                    <h2 id="titles-title" class="kv-title">Position names: can't be changed later yet</h2>
+                    <div class="kv-pair">
+                        <template for:each={titles} for:item="t">
+                            <label key={t.key} class="kv-field">
+                                <span>{t.label}</span>
+                                <input class="kv-input" type="text" autocomplete="off" data-text="title" data-location={t.at} value={t.value} disabled={locked} aria-invalid={t.isWrong} oninput={type} onchange={typed} />
+                                <span class="kv-error">{t.error}</span>
+                            </label>
+                        </template>
+                    </div>
+                    <p lwc:if={before.topNote} class="kv-status">{before.topNote}</p>
+                    <p class="kv-status kv-small-muted">Filled in for you. Type over any of them before you say yes. Don't put anyone's name in one.</p>
+                </section>
+
+                <section class="kv-card kv-surface card" aria-labelledby="different-title">
+                    <div class="kv-list-head">
+                        <h2 id="different-title" class="kv-title">What will be different</h2>
+                    </div>
+                    <ul lwc:if={before.differences.length} class="kv-plain-list">
+                        <template for:each={before.differences} for:item="d">
+                            <li key={d.key} class="kv-row kv-row_still row" data-difference={d.key}>
+                                <div class="kv-row-what"><b>{d.name}</b>
+                                    <template for:each={d.lines} for:item="line"><span key={line}>{line}</span></template>
+                                </div>
+                                <span lwc:if={d.isNew} class="kv-tag" data-new>New</span>
+                                <span lwc:if={d.isProblem} class="kv-tag kv-tag_problem">{d.tag}</span>
+                                <span lwc:else class="kv-tag">{d.tag}</span>
+                            </li>
+                        </template>
+                    </ul>
+                    <div lwc:if={showDifferentNote} class="kv-panel-card">
+                        <p lwc:if={before.isSame} class="kv-status">Everyone opens exactly what they open today.</p>
+                        <p lwc:if={before.canGrow} class="kv-label">This list can grow until everything above is answered.</p>
+                    </div>
+                    <template for:each={before.groups} for:item="g">
+                        <div key={g.key} class="kv-group-head"><h3 class="kv-title">{g.title}</h3></div>
+                        <ul key={g.title} class="kv-plain-list" data-group={g.key}>
+                            <template for:each={g.rows} for:item="d">
+                                <li key={d.key} class="kv-row kv-row_still row">
+                                    <div class="kv-row-what"><b>{d.name}</b>
+                                        <template for:each={d.lines} for:item="line"><span key={line}>{line}</span></template>
+                                    </div>
+                                    <span lwc:if={d.isNew} class="kv-tag" data-new>New</span>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+                </section>
+
+                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="everyone-title">
+                    <h2 id="everyone-title" class="kv-title">What changes for everyone</h2>
+                    <ul class="steps">
+                        <template for:each={before.everyone} for:item="line">
+                            <li key={line}>{line}</li>
+                        </template>
+                    </ul>
+                </section>
+
+                <section lwc:if={places.length} class="kv-card kv-surface card" aria-labelledby="places-title">
+                    <div class="kv-list-head">
+                        <h2 id="places-title" class="kv-title">Each location</h2>
+                    </div>
+                    <ul class="kv-plain-list">
+                        <template for:each={places} for:item="p">
+                            <li key={p.id} class="kv-row kv-row_still row" data-place={p.id}>
+                                <div class="kv-row-what question">
+                                    <b>{p.name}</b>
+                                    <span>{p.counts}</span>
+                                    <strong lwc:if={p.strong}>{p.strong}</strong>
+                                    <template for:each={p.lines} for:item="line"><span key={line}>{line}</span></template>
+                                    <ul lwc:if={p.isOpen} class="kv-plain-list names">
+                                        <template for:each={p.people} for:item="x">
+                                            <li key={x.key} class="name">
+                                                <span>{x.name}. {x.text}</span>
+                                                <button lwc:if={x.change} class="kv-button kv-button_text kv-focus" data-change={x.key} aria-label={x.change.says} aria-disabled={locked} onclick={changeHow}>{x.change.label}</button>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <span lwc:if={p.showsHow}>Both open the location. Only someone in charge can ask for others to get in.</span>
+                                </div>
+                                <span lwc:if={p.isNew} class="kv-tag" data-new>New</span>
+                                <button lwc:if={p.people.length} class="kv-button kv-button_text kv-focus" data-action="names" data-id={p.id} aria-expanded={p.isOpenText} aria-label={p.namesLabel} onclick={toggleNames}>{p.namesText}</button>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+
+                <section class="kv-card kv-surface card" aria-labelledby="supers-title">
+                    <div class="kv-list-head">
+                        <h2 id="supers-title" class="kv-title">Super admins</h2>
+                    </div>
+                    <ul lwc:if={before.supers.length} class="kv-plain-list">
+                        <template for:each={before.supers} for:item="s">
+                            <li key={s.key} class="kv-row kv-row_still row"><div class="kv-row-what"><b>{s.name}</b>
+                                <template for:each={s.lines} for:item="line"><span key={line}>{line}</span></template>
+                            </div></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-empty">Nobody yet. It follows from your answers above.</p>
+                    <p lwc:if={before.cameIn} class="kv-panel-card kv-label">{before.cameIn}</p>
+                </section>
+
+                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="yes-title">
+                    <h2 id="yes-title" class="kv-title">Move this center</h2>
+                    <p class="kv-status kv-warning">{oneWay}</p>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-focus" data-action="yes" aria-disabled={cantSayYes} aria-describedby="yes-note" onclick={sayYes}>{yesLabel}</button>
+                    </div>
+                    <p id="yes-note" class="kv-status kv-small-strong" data-yes-note>{yesNote}</p>
+                    <p class="kv-status kv-label">{until}</p>
+                </section>
+            </template>
+        </template>
+
+        <template lwc:if={after}>
+            <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="moved-title">
+                <h2 id="moved-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>This center is moved over.</h2>
+                <p class="kv-status" data-line>{after.line}</p>
+            </section>
+
+            <section lwc:if={hasLeft} class="kv-card kv-surface card" aria-labelledby="left-title">
+                <div class="kv-list-head">
+                    <h2 id="left-title" class="kv-title">Left to do</h2>
+                </div>
+                <ul class="kv-plain-list">
+                    <template for:each={after.steps} for:item="s">
+                        <li key={s.key} class="kv-row kv-row_still row" data-step>
+                            <div class="kv-row-what question"><b>{s.title}</b>
+                                <template for:each={s.lines} for:item="line"><span key={line}>{line}</span></template>
+                            </div>
+                            <span class="kv-tag kv-tag_problem">Not done</span>
+                        </li>
+                    </template>
+                    <li lwc:if={after.settings.length} class="kv-row kv-row_still row" data-step>
+                        <div class="kv-row-what question"><b>Old settings to delete</b>
+                            <template for:each={after.settings} for:item="line"><span key={line}>{line}</span></template>
+                        </div>
+                        <span class="kv-tag kv-tag_problem">Not done</span>
+                    </li>
+                </ul>
+                <div class="kv-panel-card">
+                    <div class="kv-actions">
+                        <button lwc:if={canGoOn} class="kv-button kv-focus" data-action="go-on" aria-disabled={busyGoing} onclick={goOn}>Go on</button>
+                        <button lwc:else class="kv-button kv-focus" data-action="check" aria-disabled={busy} onclick={check}>Check again</button>
+                    </div>
+                </div>
+            </section>
+
+            <section lwc:if={after.locations.length} class="kv-card kv-surface card" aria-labelledby="checked-title">
+                <div class="kv-list-head">
+                    <h2 id="checked-title" class="kv-title">Each location</h2>
+                </div>
+                <ul class="kv-plain-list">
+                    <template for:each={after.locations} for:item="l">
+                        <li key={l.key} class="kv-row kv-row_still row" data-checked={l.key}>
+                            <div class="kv-row-what"><b>{l.name}</b>
+                                <template for:each={l.lines} for:item="line"><span key={line}>{line}</span></template>
+                            </div>
+                            <span lwc:if={l.tag} class="kv-tag">{l.tag}</span>
+                        </li>
+                    </template>
+                </ul>
+            </section>
+
+            <section class="kv-card kv-surface card" aria-labelledby="named-title">
+                <div class="kv-list-head">
+                    <h2 id="named-title" class="kv-title">Super admins</h2>
+                </div>
+                <ul class="kv-plain-list">
+                    <template for:each={after.supers} for:item="s">
+                        <li key={s.key} class="kv-row kv-row_still row"><div class="kv-row-what"><b>{s.name}</b>
+                            <template for:each={s.lines} for:item="line"><span key={line}>{line}</span></template>
+                        </div></li>
+                    </template>
+                </ul>
+            </section>
+
+            <section lwc:if={after.leftOut.length} class="kv-card kv-surface card" aria-labelledby="out-title">
+                <div class="kv-list-head">
+                    <h2 id="out-title" class="kv-title">Left out, and may still sign in</h2>
+                </div>
+                <ul class="kv-plain-list" data-left-out>
+                    <template for:each={after.leftOut} for:item="p">
+                        <li key={p.key} class="kv-row kv-row_still row"><div class="kv-row-what"><b>{p.name}</b></div></li>
+                    </template>
+                </ul>
+                <p class="kv-panel-card kv-label">{after.leftOutNote}</p>
+            </section>
+
+            <section lwc:if={after.seen.length} class="kv-card kv-surface kv-panel-card card" aria-labelledby="seen-title">
+                <h2 id="seen-title" class="kv-title">Outside Kvell's walls</h2>
+                <template for:each={after.seen} for:item="line">
+                    <p key={line} class="kv-status">{line}</p>
+                </template>
+            </section>
+
+            <template for:each={after.byHand} for:item="h">
+                <section key={h.key} class="kv-card kv-surface kv-panel-card card" aria-label={h.title} data-by-hand={h.key}>
+                    <h2 class="kv-title">{h.title}</h2>
+                    <template for:each={h.lines} for:item="line">
+                        <p key={line} class="kv-status">{line}</p>
+                    </template>
+                    <div lwc:if={h.canTick} class="kv-actions">
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="looked" aria-disabled={busy} onclick={sayLooked}>I have looked</button>
+                    </div>
+                    <p lwc:if={h.ticked} class="kv-status kv-small-strong kv-focus" tabindex="-1" data-ticked>{h.ticked}</p>
+                </section>
+            </template>
+
+            <section class="kv-card kv-surface kv-panel-card card" aria-label="If something is wrong">
+                <p class="kv-status kv-small-strong">If something else is wrong, a super admin puts it right in People and access. You can't from this page.</p>
+                <p class="kv-status kv-label">{until}</p>
+            </section>
+        </template>
+    </div>
+</template>

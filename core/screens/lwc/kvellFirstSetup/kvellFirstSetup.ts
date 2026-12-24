@@ -244,11 +244,20 @@ export default class KvellFirstSetup extends LightningElement {
 
     /** As the door's load says, which says nothing of it in a center whose access Kvell doesn't keep. */
     get opensPeople() {
-        return ['all', 'ask'].includes(this.source?.['peopleAndAccess'] as string);
+        return ['all', 'ask', 'one'].includes(this.source?.['peopleAndAccess'] as string);
     }
 
     openPeople() {
         this.dispatchEvent(new CustomEvent('openpeople'));
+    }
+
+    /** While a move to it is open, for whoever runs it, as the door's load says. */
+    get opensMove() {
+        return this.source?.['move'] === true;
+    }
+
+    openMove() {
+        this.dispatchEvent(new CustomEvent('openmove'));
     }
 
     chooseLocation(event: { target: { value: string } }) {

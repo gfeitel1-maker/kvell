@@ -18,10 +18,11 @@ const settle = async () => {
 };
 
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
-async function render(me, { calls = {}, alter = () => {}, ...props } = {}) {
+async function render(me, { calls = {}, alter = () => {}, held = {}, ...props } = {}) {
     const kept = accessCenter(DAY, NOW);
     alter(kept.access, kept.data);
     const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
+    held.center = center; // for a call that answers over the door's own
     const el = mount('c-kvell-people', KvellPeople, props);
     const asked = [];
     const desk = peopleDesk({ ...center.people, ...calls }, (people) => (el.people = people), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
@@ -58,6 +59,32 @@ describe('for a super admin', () => {
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
         expect(card(el, 'Who is in charge').querySelectorAll('.kv-tag_problem')).toHaveLength(3);
         expect($(el, 'h1')).toBeNull();
+    });
+
+    describe("while the center's move isn't finished", () => {
+        const unfinished = async (moveLeft) => {
+            const held = {};
+            const finish = jest.fn(async () => ({ ok: true }));
+            const made = await render('morgan', { calls: { page: async () => ({ ...await held.center.people.page(), salesforce: { from: 0, sharesAt: new Date(NOW).toISOString(), moveLeft } }), finish }, held });
+            return { ...made, finish };
+        };
+
+        test('it says so at the top, with what is left, and puts right what Kvell can', async () => {
+            const { el, finish } = await unfinished([{ What: 'location', Location: 'camp' }]);
+            expect(cards(el)[0]).toBe("The move isn't finished in Salesforce");
+            expect(text(el, '[data-unfinished]')).toContain('Camp still has its old owner or shares in Salesforce');
+            await press(el, '[data-action=finish-move]');
+            expect(finish).toHaveBeenCalledWith(null);
+        });
+
+        test('what only a person can do is looked at again instead; with nothing left it is gone', async () => {
+            const { el, finish } = await unfinished([{ What: 'oldPermission', User: 'lee', Group: 'Office Staff' }]);
+            expect($(el, '[data-action=finish-move]')).toBeNull();
+            await press(el, '[data-action=check-move]');
+            expect(finish).not.toHaveBeenCalled();
+            clearPage();
+            expect($((await unfinished([])).el, '[data-unfinished]')).toBeNull();
+        });
     });
 
     describe('erasing the details of someone in a department she doesn\'t open', () => {

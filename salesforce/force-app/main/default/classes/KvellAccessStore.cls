@@ -109,13 +109,43 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * What whoever is signed in may see of People and access, for its place in the menu: 'all' of it (a super admin), what they may
-     * 'ask' for (someone in charge of a part), or 'none'. As the other doors' load answers it (docs/engineering/access-door.md).
+     * What whoever is signed in may see of People and access, for its place in the menu: 'all' of it (a super admin), 'one' when they
+     * are the only one there is and nothing waits there for them, what they may 'ask' for (someone in charge of a part), or 'none'.
+     * As the other doors' load answers it (docs/engineering/access-door.md).
      */
     public static String peopleAndAccess() {
-        if (may(new Map<String, Object>{ 'do' => 'runAccess' }) == 'yes') return 'all';
+        if (may(new Map<String, Object>{ 'do' => 'runAccess' }) == 'yes') return isOneAdmin(known) ? 'one' : 'all';
         Map<String, Object> center = knownNow();
         return KvellMay.asksFor(center, UserInfo.getUserId(), KvellAccessNow.day(center)).isEmpty() ? 'none' : 'ask';
+    }
+
+    /**
+     * One department, one person among the users, no request waiting, nobody new who could sign in but those the move left out and the
+     * account Kvell's own mail runs as, and nothing the move left to do. What the records say is looked at first, so a center with a
+     * second person costs no query; the rest is one for the departments, three for who can sign in, and those KvellMove.left makes.
+     */
+    private static Boolean isOneAdmin(Map<String, Object> center) {
+        if (!KvellMay.records(center.get('requests')).isEmpty()) return false;
+        List<Map<String, Object>> users = KvellMay.records(center.get('users'));
+        Map<String, Map<String, Object>> counting = KvellMay.counting(users);
+        Set<String> removed = KvellAccessNow.removed(center);
+        Set<String> listed = new Set<String>();
+        Set<String> persons = new Set<String>();
+        for (Map<String, Object> user : users) {
+            String id = KvellMay.idOf(user.get('Id'));
+            listed.add(id);
+            if (removed.contains(id)) continue;
+            if (!counting.containsKey(id)) return false; // an entry only that page can say anything of
+            persons.add(KvellMay.idOf(user.get('Person')));
+        }
+        if (persons.size() != 1 || KvellAccessNow.departmentNames().size() != 1) return false;
+        Set<String> strangers = KvellAccessNow.known();
+        strangers.removeAll(listed);
+        if (center.get('leftOut') instanceof List<Object>) {
+            for (Object id : (List<Object>) center.get('leftOut')) strangers.remove(KvellMay.idOf(id));
+        }
+        if (!strangers.isEmpty()) strangers.remove((String) KvellMoveFacts.mailAccount());
+        return strangers.isEmpty() && KvellMove.left().isEmpty();
     }
 
     /** The records to ask of about whoever is signed in: as read, with that person as removed when they are turned off. */

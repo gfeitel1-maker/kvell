@@ -26,5 +26,7 @@ export const PART = Object.freeze({
         left: () => [],
         notListed: "Someone who isn't listed has to open Kvell once first.",
         late: ''
-    })
+    }),
+    // Never asked: a center on one computer isn't moved over until Kvell there has a sign-in of its own.
+    move: () => null
 });

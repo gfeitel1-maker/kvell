@@ -55,6 +55,8 @@ const outAllDay = `${today} const r = sr('c-kvell-home'); r.querySelector('[data
 // Every group of the stand-in list opened: the longest it gets.
 const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[data-action=toggle-group][aria-expanded=false]')) b.click(); await settle();`;
 
+// The move to People and access, opened from the quiet line at the end of Setup, Your Center, its page read.
+const move = `nav('Setup'); await settle(); sr('c-kvell-setup').querySelector('[data-action=open-move]').click(); await settle(); if (!sr('c-kvell-move').querySelector('[data-title]')) throw new Error('the move shows nothing'); blurAll();`;
 // People and access open, its page read.
 const people = `nav('People and access'); await settle(); if (!sr('c-kvell-people').querySelector('section')) throw new Error('People and access shows nothing'); blurAll();`;
 
@@ -213,6 +215,15 @@ export const SCREENS = [
         for (const card of sr('c-kvell-people').querySelectorAll('section')) if (!card.querySelector('[data-erase]')) card.style.display = 'none';` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
         const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
+    // The move to it (docs/engineering/access-move.md), in made-up centers: an ordinary one, one where everything needs an answer, before the
+    // yes and ready for it, and the check after it; then the two quiet lines of Setup, the move's and the one of a center one person runs.
+    { name: 'move-ordinary', center: 'move-ordinary', sizes: ['1440', '375'], wide: move },
+    { name: 'move', center: 'move', sizes: ['1440', '375'], wide: `${move} if (!sr('c-kvell-move').querySelector('[data-action=yes][aria-disabled=true]')) throw new Error('yes can be said with questions left');` },
+    { name: 'move-ready', center: 'move-ready', sizes: ['1440', '375'], wide: `${move} if (sr('c-kvell-move').querySelector('[data-action=yes]').getAttribute('aria-disabled')) throw new Error("yes can't be said with everything answered");` },
+    { name: 'move-done', center: 'move-done', sizes: ['1440', '375'], wide: move },
+    { name: 'setup-move', center: 'move', sizes: ['1440', '375'], wide: `nav('Setup'); await settle(); sr('c-kvell-setup').querySelector('[data-action=open-move]').scrollIntoView({ block: 'center' }); await settle();` },
+    { name: 'setup-one-admin', center: 'one-admin', sizes: ['1440', '375'], wide: `nav('Setup'); await settle(); if (deep(document, 'c-kvell-nav button').some((b) => /People and access/.test(b.textContent))) throw new Error('People and access is in the menu');
+        sr('c-kvell-setup').querySelector('[data-action=let-someone]').scrollIntoView({ block: 'center' }); await settle();` },
     { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },
     // D262: History holds the day's changes, then Back up or move.
     { name: 'setup-history', wide: `nav('Setup'); await settle(); clickText('c-kvell-app', /^History$/); await settle();` },

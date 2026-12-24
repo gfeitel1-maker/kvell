@@ -567,7 +567,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Once open it stays, though the only location has just been opened to every admin there. */
     get hasWhoOpens() {
-        return this.isMovedOver || this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+        return (this.isMovedOver && !this.isOneAdmin) || this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
     }
 
     /** Whether Kvell itself keeps who opens what here: only then does the door's load say what of People and access is theirs. */
@@ -576,7 +576,21 @@ export default class KvellSetup extends LightningElement {
     }
 
     get opensPeople() {
-        return this.data?.['peopleAndAccess'] === 'all' || this.data?.['peopleAndAccess'] === 'ask';
+        return this.data?.['peopleAndAccess'] === 'all' || this.data?.['peopleAndAccess'] === 'ask' || this.isOneAdmin;
+    }
+
+    /** One person who runs everything and opens everything: People and access is out of the list of screens, and reached from here. */
+    get isOneAdmin() {
+        return this.data?.['peopleAndAccess'] === 'one';
+    }
+
+    /** While a move to People and access is open, for whoever runs it (docs/engineering/access-move.md). */
+    get opensMove() {
+        return this.data?.['move'] === true;
+    }
+
+    openMove() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'move' } }));
     }
 
     get whoOpensNow() {

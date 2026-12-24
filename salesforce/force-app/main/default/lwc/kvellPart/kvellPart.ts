@@ -17,10 +17,63 @@
  *   nameOut: what taking out the name of someone removed also does there; nameStays: what there still has their name;
  *   left(what, first): what is still left there of someone removed, as the page looked it up; notListed: who isn't in the list to
  *   choose from; late: said when its nightly check is late, '' where there is none.
+ * move(page): what the page of a center's move to People and access says of the part itself (docs/engineering/access-move.md; c/kvellMoveWords reads it):
+ *   runs: whoever makes the move; looking, waitsFor(queue): said until it is ready; unusual, only, look: someone opening a location some other way, asked and in short;
+ *   through, toKeep: someone without Kvell's own permission; mail: the account mail runs as; shares, share(to), files: what goes, and what can't be removed after;
+ *   everyone: more of what changes for everyone; settingUnread: the old setting holds no email; add: whether someone who never signed in can be added;
+ *   notDone, unfinished, left(what), outOf(names), settings(names), byHand: after the move, what is left, who may still sign in, and what only a person can do or look at.
  */
 /** What the page says of Salesforce alone (docs/engineering/access-salesforce.md), as far as it is said here. */
 type PeopleMore = { seesAll?: { count: number, people: { name: string | null }[] }, seenPast?: { people: number, most: { name: string | null, count: number, first: string[] }[] } | null };
 type PeopleLeft = { sets?: boolean, shares?: boolean, group?: boolean, reads?: string[], on?: boolean };
+
+type MoveLeft = { What: string, name: string, place: string, group: string };
+type MoveStep = { title: string, lines: string[], byHand: boolean };
+
+const MOVE = Object.freeze({
+    runs: 'who runs the Salesforce account',
+    looking: 'Kvell is looking at who opens what in Salesforce. This can take a few minutes.',
+    waitsFor: (queue: string) => ({
+        making: 'Kvell is still making the place in Salesforce that will own the locations, a queue called Kvell Departments. Look again in a few minutes.',
+        failed: "Kvell couldn't make the place in Salesforce that will own the locations, a queue called Kvell Departments.",
+        hasPeople: 'Someone is in the Kvell Departments queue in Salesforce. Take them out first: Setup, Queues, "Kvell Departments", Edit, and take everyone out of its members. Then press "Look again".'
+    }[queue] ?? ''),
+    unusual: (name: string, place: string) => ({ title: `${name} opens ${place} only through Salesforce's own settings.`, why: 'A role above, a sharing rule or a share by hand. Nobody in Kvell decided it.' }),
+    look: (name: string, place: string) => ({ title: `${name} can look at ${place} in Salesforce, but not save.`, why: 'Kvell has no "look only".' }),
+    only: "Through Salesforce's own settings",
+    through: (sets: string[]) => (sets.length ? `It comes from ${sets.length === 1 ? 'the permission set or profile' : 'the permission sets and profiles'} ${sets.map((s) => `"${s}"`).join(', ')}. After the move Kvell answers only people who have Kvell Admin.` : 'After the move Kvell answers only people who have Kvell Admin.'),
+    toKeep: (who: string) => `To keep ${who}, give them Kvell Admin in Salesforce first, then press "Look again".`,
+    without: 'without Kvell Admin',
+    mail: "This is the account Kvell's own email runs as in Salesforce. It may not be a person's.",
+    shares: "Shares in Salesforce that Kvell didn't make, and will delete",
+    share: (to: string) => (/^00G/.test(to) ? 'A share to a group, a role or a queue.' : `A share to ${to}.`),
+    files: 'Opened from a Kvell file, and never changed in Kvell since. After the move it can\'t be taken away whole any more. If it was only for a look, remove it in Setup first.',
+    everyone: [] as string[],
+    settingUnread: '',
+    add: false,
+    notDone: 'left to put right in Salesforce',
+    unfinished: "The move isn't finished in Salesforce",
+    left: ({ What, name, place, group }: MoveLeft): MoveStep => {
+        if (What === 'job') return { title: "Kvell's hourly check in Salesforce isn't running", lines: ['It starts and ends what has a first or last day, and keeps what Salesforce shows people right.'], byHand: false };
+        if (What === 'location') return { title: `${place} still has its old owner or shares in Salesforce`, lines: ["Kvell already opens it only to the right people. Until this is done, Salesforce's own pages may show it to someone else."], byHand: false };
+        if (What === 'matching') return { title: "Salesforce's shares haven't all been checked yet", lines: ['Kvell checks them last, once everything else here is done.'], byHand: false };
+        if (!group) return { title: `${name} still has the old permission`, lines: [`Until it is taken away, Salesforce's own pages still show ${name} every location.`], byHand: false };
+        return {
+            title: `${name} still has the old permission`,
+            lines: [
+                `It comes through the permission set group "${group}", so only you can take it away. Until then, Salesforce's own pages still show ${name} every location.`,
+                `In Salesforce: Setup, Permission Set Groups, "${group}". In that group, take out the Kvell permission set that isn't "Kvell Admin" or "Kvell Time Off Form". Then press "Check again".`
+            ],
+            byHand: true
+        };
+    },
+    outOf: 'Left out, and they still have Kvell Admin in Salesforce. Kvell refuses them either way. If they need it no longer, take it away in Setup, Users.',
+    settings: (() => []) as (names: string[]) => string[],
+    byHand: Object.freeze([
+        Object.freeze({ key: 'roles', title: 'Only you can do: people above others in Salesforce', lines: ["Salesforce shows a location to whoever is above someone who opens it. Kvell refuses them, but Salesforce's own pages don't.", 'In Salesforce: Setup, Sharing Settings, Edit. At Kvell Center, untick "Grant Access Using Hierarchies", then Save.'], tick: false }),
+        Object.freeze({ key: 'reports', title: 'Only you can check: dashboards and emailed reports', lines: ["A dashboard that runs as one chosen person, or a report sent by email, can still show a location to others. Kvell can't check this."], tick: true })
+    ])
+});
 
 export const PART = Object.freeze({
     channels: Object.freeze(['email', 'copy']),
@@ -56,5 +109,6 @@ export const PART = Object.freeze({
         ].filter(Boolean),
         notListed: "Someone who isn't listed needs the Kvell Admin permission set in Salesforce first.",
         late: "Kvell hasn't been able to check for over 3 hours that Salesforce shows each department only to those who may open it."
-    })
+    }),
+    move: (() => MOVE) as (page?: unknown) => typeof MOVE
 });
