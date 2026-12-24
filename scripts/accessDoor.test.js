@@ -32,6 +32,7 @@ function play(door, { by, do: name, with: given }) {
     }
     if (name === 'accessPage') return door.accessPage(as);
     if (name === 'changeAccess') return door.changeAccess(given, as);
+    if (name === 'findToErase') return door.findToErase(given.name, given.number, as);
     return door.apply(given, as); // a change, an undo or an erasure
 }
 
@@ -110,12 +111,13 @@ const addLocation = (door, more = {}) => change(door, { steps: [{ op: 'create', 
 const letIn = (user, more = {}) => ({ do: 'ask', want: 'letIn', part: 'c1', user, from: '2026-12-23', ...more });
 
 describe('a center not moved over', () => {
-    test('keeps and answers no more than it did, and refuses the two calls without moving', () => {
+    test('keeps and answers no more than it did, and refuses the three calls without moving', () => {
         const door = memoryDoor(clone(RECORDS), { me: 'u1', users: USERS, start: AT });
         const before = JSON.stringify(door.state());
         const no = { ok: false, kind: 'refused', message: "People and access isn't set up here." };
         expect(door.accessPage()).toEqual(no);
         expect(door.changeAccess(letIn('u4'))).toEqual(no);
+        expect(door.findToErase('Ana Example')).toEqual(no);
         expect(JSON.stringify(door.state())).toBe(before);
         expect(Object.keys(door.state())).toEqual(['time', 'n', 'touched', 'chosen', 'removed', 'idLast']);
         expect(door.apply(addLocation(door, { location: 'c1' })).ok).toBe(true);
@@ -345,6 +347,70 @@ describe('changes to access at the door', () => {
     });
 });
 
+describe('erasing a person from People and access, in a center moved over', () => {
+    const NOTHING = 'Nothing was erased.';
+    const NOT_YET = `This person can't be erased yet. Their department has to make them inactive and clear what is still planned. ${NOTHING}`;
+    /** Ana, inactive, in Maple, which Dana doesn't open; `more` of the records or the access records. */
+    const withAna = ({ access = {}, ana = {}, ...records } = {}) => moved({ ...ACCESS, ...access }, { records: { ...RECORDS, messages: [], teachers: [{ ...RECORDS.teachers[0], Active__c: false, ...ana }, ...RECORDS.teachers.slice(1)], ...records } });
+    const find = (door, name = 'Ana Example', number = undefined) => door.findToErase(name, number, { by: 'u1' });
+    const eraseFound = (door, found, more = {}) => door.apply({ erase: found.id, name: 'Ana Example', seen: found.now, elsewhere: true, ...more }, { by: 'u1' });
+
+    test('someone changed since they were found is not erased, and the answer names nobody and no time', () => {
+        const door = withAna();
+        const found = find(door);
+        expect(door.apply({ label: 'Renamed', seen: door.now(), location: 'c1', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't1', fields: { Role__c: 'Float' } }] }, { by: 'u3' }).ok).toBe(true);
+        const before = JSON.stringify([door.records, door.history, door.state().access]);
+        expect(eraseFound(door, found)).toEqual({ ok: false, kind: 'changed', message: `Something about this person changed since you looked. Please find them again. ${NOTHING}` });
+        expect(JSON.stringify([door.records, door.history, door.state().access])).toBe(before);
+        expect(eraseFound(door, find(door)).ok).toBe(true);
+    });
+
+    test('the line in the department\'s history is as any erasure\'s, by the super admin, and `elsewhere` is only ever true', () => {
+        const door = withAna();
+        const found = find(door);
+        expect(eraseFound(door, found, { elsewhere: 'true' }).message).toContain("You don't have access to Kvell");
+        expect(eraseFound(door, found, { location: 'c2' }).ok).toBe(true); // a location sent along says nothing
+        expect(door.history.at(-1)).toMatchObject({ label: "Erased a person's details", location: 'c1', byId: 'u1', group: 'erase', records: [{ id: 't1', name: 'Former teacher' }] });
+        expect(door.records.teachers[0]).toMatchObject({ Name: 'Former teacher', Employee_Number__c: null, Email__c: null, Erased__c: true });
+    });
+
+    test('someone who says no location is found and refused, but at the only one there is', () => {
+        expect(eraseFound(withAna({ ana: { Center__c: undefined } }), { id: 't1', now: new Date(AT).toISOString() })).toMatchObject({ kind: 'refused', message: NOT_YET });
+        const one = moved(ACCESS, { records: { ...oneLocation, messages: [], teachers: [{ ...RECORDS.teachers[0], Active__c: false, Center__c: undefined }] } });
+        expect(eraseFound(one, find(one)).ok).toBe(true);
+    });
+
+    test('a name an erasure leaves in text, since another there has it, is left in access too; and access that can\'t be read stays as it is', () => {
+        const positions = [{ Id: 'h1', Part: 'c1', Title: 'Helps Ana Example', Holders: [] }, 'odd', { Id: 'h2', Title: 7 }];
+        const door = withAna({ access: { positions }, teachers: [{ ...RECORDS.teachers[0], Active__c: false }, { Id: 't8', Name: 'ANA example', Center__c: 'c1', Active__c: true, Employee_Number__c: '8' }] });
+        expect(find(door)).toEqual({ ok: true, now: expect.any(String), found: 'several' });
+        const said = eraseFound(door, find(door, 'Ana Example', '7')).said;
+        expect(said).toBe("Erased a person's details. Their name was left in messages, notes and history lines: another teacher here has the same name.");
+        expect(door.state().access.positions).toEqual(positions);
+        const odd = withAna({ access: { positions, parts: 'odd', record: [null, { What: 'removedPart', Name: 'Ana Example', Positions: 'odd' }, { What: 'asked', Title: 'Ana Example' }] } });
+        odd.state().access.users.forEach((u) => expect(u.Id).toBeTruthy());
+        expect(eraseFound(odd, find(odd)).ok).toBe(true);
+        expect(odd.state().access).toMatchObject({ parts: 'odd', positions: [{ Title: 'Helps Former teacher' }, 'odd', { Title: 7 }], record: [null, { Name: 'Former teacher', Positions: 'odd' }, { What: 'asked', Title: 'Ana Example' }] });
+    });
+
+    test('an erasure that fails leaves access as it was', () => {
+        const door = withAna({ access: { positions: [{ Id: 'h1', Part: 'c1', Title: 'Ana Example', Holders: [] }] } });
+        const found = find(door);
+        const before = JSON.stringify(door.state().access);
+        door.history.push = () => { throw new Error('odd'); };
+        expect(() => eraseFound(door, found)).toThrow('odd');
+        expect(JSON.stringify(door.state().access)).toBe(before);
+    });
+
+    test('through the host, finding throws a refusal and is never written after', async () => {
+        const door = withAna();
+        const host = (me) => kvellHost(door, { me });
+        expect(await host('u1').call('KvellPeople.findToErase', { name: 'Ana Example', idNumber: '7' })).toMatchObject({ found: 'one', id: 't1', name: 'Ana Example' });
+        await expect(host('u3').call('KvellPeople.findToErase', { name: 'Ana Example' })).rejects.toMatchObject({ body: { message: "Only a super admin can erase a person's details." } });
+        expect(host('u1').changes('KvellPeople.findToErase')).toBe(false);
+    });
+});
+
 describe('the host, over a center moved over', () => {
     const call = (door, me, name, params) => kvellHost(door, { me }).call(name, params);
 
@@ -409,7 +475,7 @@ describe('keeping it', () => {
         fs.rmSync(folder, { recursive: true, force: true });
     });
 
-    test('the access record is a row an entry, never written over, and comes back whole', () => {
+    test('the access record is a row an entry, never written over by a change to access, and comes back whole', () => {
         const long = { At: 'x', What: 'asked', Note: 'n'.repeat(PIECE + 5) };
         const door = moved({ ...ACCESS, record: [long] });
         const store = open();
@@ -427,6 +493,30 @@ describe('keeping it', () => {
         door.changeAccess({ do: 'withdraw', request: 'new-1' }, { by: 'u3' });
         again.write(door);
         expect(open().read().state.access.record).toEqual(clone(door.state().access.record));
+    });
+
+    test('an erasure takes a name out of the entries kept, each in its row, pieces and all, and leaves every other row', () => {
+        const named = { At: 'x', By: 'u1', What: 'addedPosition', Position: 'h1', Part: 'c1', Title: 'Ana Example' };
+        const long = { ...named, Title: `Ana Example ${'n'.repeat(PIECE)}` };
+        const door = moved({ ...ACCESS, record: [named, { At: 'x', What: 'asked' }, long] }, { records: { ...RECORDS, messages: [], teachers: [{ ...RECORDS.teachers[0], Active__c: false }] } });
+        const store = open();
+        store.read();
+        store.write(door);
+        const first = look('SELECT * FROM access');
+        const { now, id } = door.findToErase('Ana Example', null, { by: 'u1' });
+        expect(door.apply({ erase: id, name: 'Ana Example', seen: now, elsewhere: true }, { by: 'u1' }).ok).toBe(true);
+        const { state } = door;
+        door.state = () => ({ ...state(), odd: 1n }); // can't be written, after the rows were
+        expect(() => store.write(door)).toThrow();
+        expect(look('SELECT * FROM access')).toEqual(first);
+        door.state = state;
+        store.write(door);
+        const rows = look('SELECT * FROM access');
+        expect(rows.map((r) => r.seq)).toEqual([1, 2, 3]);
+        expect(rows[1]).toEqual(first[1]);
+        expect(JSON.stringify([rows, look('SELECT * FROM pieces')])).not.toContain('Ana');
+        expect(open().read().state.access).toEqual(clone(door.state().access));
+        expect(door.state().access.record.map((e) => e.Title?.slice(0, 14))).toEqual(['Former teacher', undefined, 'Former teacher']);
     });
 
     test('a record that isn\'t a list, and access that isn\'t a record, are kept as they are', () => {

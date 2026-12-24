@@ -128,6 +128,8 @@ export interface Door {
     /** Who has access, and a change to it (docs/engineering/access-door.md); `openers` for anyone but a super admin. */
     accessPage(as?: As): { ok: boolean; message?: string; openers?: PartOpeners[]; [field: string]: unknown };
     changeAccess(change: unknown, as?: As): unknown;
+    /** For a super admin alone: whether one person, whichever department they are in, has this whole name, to erase them. */
+    findToErase(name: unknown, number?: unknown, as?: As): { ok: boolean; message?: string; [field: string]: unknown };
     file: {
         look(location: string | null, since: string | null, as?: As): Promise<{ now: string; [field: string]: unknown }>;
         part(location: unknown, list: unknown, after: unknown, as?: As): Promise<unknown>;

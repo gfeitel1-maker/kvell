@@ -158,6 +158,9 @@
             "c/kvellPeopleDesk": [
                 "./core/screens/lwc/kvellPeopleDesk/kvellPeopleDesk"
             ],
+            "c/kvellPeopleErase": [
+                "./core/screens/lwc/kvellPeopleErase/kvellPeopleErase"
+            ],
             "c/kvellPeopleWords": [
                 "./core/screens/lwc/kvellPeopleWords/kvellPeopleWords"
             ],

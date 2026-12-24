@@ -186,7 +186,7 @@ function listenForPeople() {
     const desk = peopleDesk(center.people, (people) => (shown.people = people), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
     app.addEventListener('peoplework', async ({ detail }) => {
         const answer = await desk(detail);
-        if (!answer?.ok || detail.do !== 'change' || shown !== app || center.peopleAlone()) return;
+        if (!answer?.ok || !['change', 'erase'].includes(detail.do) || shown !== app || center.peopleAlone()) return;
         app.data = center.read();
         app.locations = center.locations();
     });

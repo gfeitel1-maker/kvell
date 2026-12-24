@@ -20,7 +20,7 @@ const settle = async () => {
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
 async function render(me, { calls = {}, alter = () => {}, ...props } = {}) {
     const kept = accessCenter(DAY, NOW);
-    alter(kept.access);
+    alter(kept.access, kept.data);
     const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
     const el = mount('c-kvell-people', KvellPeople, props);
     const asked = [];
@@ -54,10 +54,71 @@ test('who a key opens the made-up center as', () => {
 describe('for a super admin', () => {
     test('everything, requests first', async () => {
         const { el } = await render('morgan');
-        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Outside Kvell's walls", 'Access record']);
+        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Erase a person's details", "Outside Kvell's walls", 'Access record']);
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
         expect(card(el, 'Who is in charge').querySelectorAll('.kv-tag_problem')).toHaveLength(3);
         expect($(el, 'h1')).toBeNull();
+    });
+
+    describe('erasing the details of someone in a department she doesn\'t open', () => {
+        const inSeniors = (...teachers) => (access, data) => data.find((d) => d.id === 'seniors').data.teachers.push(...teachers.map((t, i) => ({ id: `gone-${i}`, active: false, employeeNumber: `7${i}`, ...t })));
+        const inside = (el, s) => $(el, '[data-erase]').shadowRoot.querySelector(s);
+        const asks = (el, s) => inside(el, 'c-kvell-erase-person').shadowRoot.querySelector(s);
+        const type = async (box, value) => {
+            box.value = value;
+            box.dispatchEvent(new CustomEvent('input'));
+            await settle();
+        };
+        const find = async (el, name) => {
+            await type(inside(el, '[data-field=name]'), name);
+            inside(el, '[data-action=find]').click();
+            await settle();
+        };
+        const erase = async (el, name) => {
+            asks(el, '[data-action=erase]').click();
+            await settle();
+            await type(asks(el, '[data-field=erase-name]'), name);
+            asks(el, '[data-action=erase-yes]').click();
+            await settle();
+        };
+
+        test('found by a whole name, warned of, and erased once the name is typed; a removed sign-in of that name is offered to take out', async () => {
+            const { el, center, asked } = await render('morgan', { alter: inSeniors({ name: 'Chris Example' }) });
+            await find(el, 'chris  example');
+            expect(inside(el, '[data-says]').textContent).toBe('One person is called Chris Example.');
+            expect($(el, '[data-erase]').shadowRoot.textContent).not.toContain('Seniors');
+            await erase(el, 'Chris Example');
+            const { change } = asked.at(-1);
+            expect(change).toEqual({ erase: 'gone-0', name: 'Chris Example', seen: expect.stringMatching(/^2026-12-07T/), elsewhere: true });
+            expect(text(el, '[data-said]')).toBe("Erased a person's details. Someone with this name was removed from Kvell. If it is the same person, take their name out there too.");
+            expect(focused(el)).toBe($(el, '[data-said]'));
+            expect(center.door.findToErase('Chris Example').found).toBe('none');
+            expect($(el, '[data-action=erase-name][data-id=chris]')).not.toBeNull();
+            expect(inside(el, '[data-field=name]').value).toBe('');
+            expect(inside(el, 'c-kvell-erase-person')).toBeNull();
+        });
+
+        test('why it can\'t be done yet is the door\'s to say, beside the button, and nothing is erased', async () => {
+            const { el, center } = await render('morgan', { alter: inSeniors({ name: 'Pat Example', active: true }) });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(asks(el, '[data-erase-status]').textContent).toBe("This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased.");
+            expect(center.door.findToErase('Pat Example').found).toBe('one');
+        });
+
+        test('someone who changed since they were found is to be found again', async () => {
+            const { el } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), calls: { erase: async () => ({ ok: false, kind: 'changed', message: 'Please find them again. Nothing was erased.' }) } });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(text(el, '[data-problem]')).toBe('Please find them again. Nothing was erased.');
+            expect(inside(el, 'c-kvell-erase-person')).toBeNull();
+            expect(inside(el, '[data-field=name]').value).toBe('Pat Example');
+        });
+
+        test('it isn\'t there for someone in charge of a department', async () => {
+            const { el } = await render('casey');
+            expect($(el, '[data-erase]')).toBeNull();
+        });
     });
 
     test('a request is decided on a card of its own; approved, it says so, opens, and is in the record', async () => {
@@ -123,7 +184,7 @@ describe('for a super admin', () => {
         await press(el, '[data-action=remove][data-id=jordan]');
         $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await settle();
-        expect(cards(el)).toHaveLength(8);
+        expect(cards(el)).toHaveLength(9);
         await press(el, '[data-action=remove][data-id=jordan]');
         await press(el, '[data-action=take-yes]');
         expect(cards(el)[0]).toBe('Jordan Example is removed');
@@ -573,5 +634,5 @@ test('a page that can\'t be read says why, with Try again, and shows nothing it 
     fails = false;
     await press(el, '[data-action=read]');
     expect($(el, '[data-error]')).toBeNull();
-    expect(cards(el)).toHaveLength(8);
+    expect(cards(el)).toHaveLength(9);
 });

@@ -243,6 +243,14 @@
                         </template>
                     </section>
 
+                    <!-- A job's record is its department's; only a super admin may erase one there without opening it. -->
+                    <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="erase-title">
+                        <h2 id="erase-title" class="kv-title">Erase a person's details</h2>
+                        <template for:each={eraseForms} for:item="form">
+                            <c-kvell-people-erase key={form.key} data-erase found={found} finding={finding} problem={findProblem} today={today} saved={eraseSaved} sending={sending} onfind={find} onerase={erase}></c-kvell-people-erase>
+                        </template>
+                    </section>
+
                     <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="outside-title">
                         <h2 id="outside-title" class="kv-title">Outside Kvell's walls</h2>
                         <template for:each={outside} for:item="line">

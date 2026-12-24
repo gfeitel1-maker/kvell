@@ -1,24 +1,32 @@
 import type { Id } from 'kvell/types';
 import type { PeoplePage, RecordEntry } from 'c/kvellPeopleWords';
 
-/** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), or what a removal left tried again; `isThere`, whether the screen that asked is still shown to say what became of it; `own`, for a change to the access of whoever is signed in, what is said once it is done, wherever they are then, and the parts it closes to them */
-export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, isThere?: () => boolean, own?: { said: string, closed: Id[] }, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null, isThere?: () => boolean };
+/** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), what a removal left tried again, someone found by their whole name to erase (`number`, their ID number, where that is asked for), or the erasure, sent as the door takes it; `isThere`, whether the screen that asked is still shown to say what became of it; `own`, for a change to the access of whoever is signed in, what is said once it is done, wherever they are then, and the parts it closes to them */
+export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, isThere?: () => boolean, own?: { said: string, closed: Id[] }, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null, isThere?: () => boolean } | { do: 'find', name: string, number: string | null } | { do: 'erase', token: number, change: Erasure, isThere?: () => boolean };
+
+/** an erasure in a department that may not open to whoever asks, as the door takes it: `seen` is the `now` they were found at */
+export type Erasure = { erase: Id, name: string, seen: string, elsewhere: true };
+
+/** what the door says of a whole name (KvellPeople.findToErase): whether anyone has it, and only of one person who and when that was */
+export type Found = { found: 'none' | 'one' | 'several' | 'otherNumber', now: string, id?: Id, name?: string };
 
 /**
  * what the door answered the change sent with `token`, said as it said it: `kind` is 'refused', 'changed' (what was shown isn't so any
- * more) or 'warn' (it waits for a yes to that) when it isn't `ok`, and `why` the door's word for it; `unread`, saved but the page couldn't be read again
+ * more) or 'warn' (it waits for a yes to that) when it isn't `ok`, and `why` the door's word for it; `unread`, saved but the page couldn't be read again; `said`, what an erasure did and knows it left
  */
-export type PeopleAnswer = { token: number, ok: boolean, kind?: string, why?: string, message?: string, alone?: boolean, unread?: boolean };
+export type PeopleAnswer = { token: number, ok: boolean, kind?: string, why?: string, message?: string, said?: string, alone?: boolean, unread?: boolean };
 
-/** what the screen is given: the page as last read, and how the last asking went */
-export type People = { page: PeoplePage | null, reading: boolean, error: string, readingOlder: boolean, olderError: string, answer: PeopleAnswer | null };
+/** what the screen is given: the page as last read, and how the last asking went; `found`, of the name last looked for, until the one found is erased or has changed */
+export type People = { page: PeoplePage | null, reading: boolean, error: string, readingOlder: boolean, olderError: string, finding: boolean, found: Found | null, findError: string, answer: PeopleAnswer | null };
 
 /** the door's calls (KvellPeople), however a part makes them */
 export type PeopleCalls = {
     page: () => Promise<unknown>,
     older: (before: number) => Promise<unknown>,
     change: (change: Record<string, unknown>) => Promise<unknown>,
-    finish: (user: Id | null) => Promise<unknown>
+    finish: (user: Id | null) => Promise<unknown>,
+    find: (name: string, number: string | null) => Promise<unknown>,
+    erase: (change: Erasure) => Promise<unknown>
 };
 
 /** the words of a refusal, and whether what failed may have gone through all the same */
@@ -28,7 +36,7 @@ export type PeopleWords = { of: (error: unknown) => string, isUnknown: (error: u
 const CHANGED = 'Something changed since you opened this. Please look at it again. Nothing was saved.';
 const UNCHECKED = "Kvell couldn't check that this is still right first. Nothing was saved.";
 
-const NOTHING: People = { page: null, reading: false, error: '', readingOlder: false, olderError: '', answer: null };
+const NOTHING: People = { page: null, reading: false, error: '', readingOlder: false, olderError: '', finding: false, found: null, findError: '', answer: null };
 
 /**
  * The calls of People and access, made one way by every part (docs/engineering/access-door.md): kvellSalesforceApp hands it
@@ -43,6 +51,7 @@ const NOTHING: People = { page: null, reading: false, error: '', readingOlder: f
 export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, words: PeopleWords): (work: PeopleWork) => Promise<PeopleAnswer | null> {
     let held = NOTHING;
     let newest = 0;
+    let newestFind = 0;
     const tell = (more: Partial<People>) => show((held = { ...held, ...more }));
 
     /** The page read again; false when it couldn't be, or a newer reading began. */
@@ -77,9 +86,21 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
         }
     }
 
+    async function find(name: string, number: string | null): Promise<void> {
+        const ticket = ++newestFind;
+        tell({ finding: true, found: null, findError: '' });
+        try {
+            const found = await calls.find(name, number) as Found; // KvellPeople.findToErase's answer, which refuses by throwing
+            if (ticket === newestFind) tell({ finding: false, found });
+        } catch (e) {
+            if (ticket === newestFind) tell({ finding: false, findError: words.of(e) });
+        }
+    }
+
     return async (work) => {
         if (work.do === 'read') await read();
         else if (work.do === 'older') await older();
+        else if (work.do === 'find') await find(work.name, work.number);
         else {
             let answer: PeopleAnswer;
             if (work.do === 'change' && work.stillSo) {
@@ -91,13 +112,14 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
                 }
             }
             try {
-                const said = await (work.do === 'finish' ? calls.finish(work.user ?? null) : calls.change(work.change)) as Omit<PeopleAnswer, 'token'>;
+                const said = await (work.do === 'finish' ? calls.finish(work.user ?? null) : work.do === 'erase' ? calls.erase(work.change) : calls.change(work.change)) as Omit<PeopleAnswer, 'token'>;
                 answer = { ...said, token: work.token, ok: said?.ok === true };
             } catch (e) {
                 answer = { token: work.token, ok: false, kind: 'refused', message: words.isUnknown(e) ? words.unknown : words.of(e) };
             }
             if (answer.kind !== 'warn' && !(await read()) && answer.ok) answer.unread = true;
-            tell({ answer });
+            // Found again before anything more is asked of someone erased, or changed since.
+            tell({ answer, ...(work.do === 'erase' && (answer.ok || answer.kind === 'changed') ? { found: null } : {}) });
             return answer;
         }
         return null;

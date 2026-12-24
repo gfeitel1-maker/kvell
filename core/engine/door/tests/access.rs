@@ -61,6 +61,7 @@ fn play<H: Host>(door: &mut Door<H>, call: &Value) -> Value {
         "whoCanOpen" => door.who_can_open(&with.get("location").or_else(with.clone()), Some(by)),
         "accessPage" => door.access_page(Some(by)),
         "changeAccess" => door.change_access(&with, Some(by)),
+        "findToErase" => door.find_to_erase(&with.get("name"), &with.get("number"), Some(by)),
         other => panic!("no call {other}"),
     };
     as_sent(&answer.unwrap_or_else(|why| record(vec![("throws", why.into())])))

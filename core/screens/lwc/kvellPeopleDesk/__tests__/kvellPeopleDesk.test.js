@@ -6,7 +6,7 @@ const PAGE = { ok: true, me: 'dana', day: '2026-12-22', parts: [], positions: []
 /** A desk over calls given by the test, everything it showed, and the last of it. */
 function desk(calls) {
     const shown = [];
-    const work = peopleDesk({ page: jest.fn(async () => PAGE), older: jest.fn(), change: jest.fn(async () => ({ ok: true, alone: false, id: null })), finish: jest.fn(async () => ({ ok: true })), ...calls }, (p) => shown.push(p), WORDS);
+    const work = peopleDesk({ page: jest.fn(async () => PAGE), older: jest.fn(), change: jest.fn(async () => ({ ok: true, alone: false, id: null })), finish: jest.fn(async () => ({ ok: true })), find: jest.fn(), erase: jest.fn(async () => ({ ok: true })), ...calls }, (p) => shown.push(p), WORDS);
     return { work, shown, last: () => shown.at(-1) };
 }
 /** A promise answered when the test says. */
@@ -116,5 +116,35 @@ describe('People and access: the calls, made one way by every part', () => {
         await d.work({ do: 'finish', token: 2 });
         expect(finish.mock.calls).toEqual([['gus'], [null]]);
         expect(d.last().answer).toEqual({ token: 2, ok: true });
+    });
+
+    test('someone is found by a whole name, the last one looked for, until they are erased or have changed', async () => {
+        const slow = later();
+        const one = { ok: true, now: 'then', found: 'one', id: 't1', name: 'Ana Example' };
+        const find = jest.fn().mockReturnValueOnce(slow.promise).mockResolvedValue(one);
+        const erase = jest.fn().mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Not yet.' }).mockResolvedValueOnce({ ok: false, kind: 'changed', message: 'Find them again.' }).mockResolvedValue({ ok: true, said: 'Erased.' });
+        const page = jest.fn(async () => PAGE);
+        const d = desk({ find, erase, page });
+        const first = d.work({ do: 'find', name: 'Kim', number: null });
+        expect(d.last()).toMatchObject({ finding: true, found: null });
+        await d.work({ do: 'find', name: 'Ana Example', number: '41' });
+        slow.answer({ ok: true, now: 'before', found: 'none' });
+        await first;
+        expect(find).toHaveBeenLastCalledWith('Ana Example', '41');
+        expect(d.last()).toMatchObject({ finding: false, found: one });
+        const change = { erase: 't1', name: 'Ana Example', seen: 'then', elsewhere: true };
+        const send = (token) => d.work({ do: 'erase', token, change });
+        expect(await send(1)).toMatchObject({ ok: false, message: 'Not yet.' });
+        expect(erase).toHaveBeenCalledWith(change);
+        expect(d.last().found).toBe(one);
+        await send(2);
+        expect(d.last()).toMatchObject({ found: null, answer: { kind: 'changed' } });
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(await send(3)).toEqual({ token: 3, ok: true, said: 'Erased.' });
+        expect(d.last().found).toBeNull();
+        expect(page).toHaveBeenCalledTimes(3);
+        find.mockRejectedValueOnce(new Error('Only a super admin.'));
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(d.last()).toMatchObject({ finding: false, found: null, findError: 'Only a super admin.' });
     });
 });

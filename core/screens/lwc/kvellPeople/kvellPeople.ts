@@ -6,18 +6,19 @@ import type { DateText, Id } from 'kvell/types';
 import type { People, PeopleAnswer, PeopleWork } from 'c/kvellPeopleDesk';
 import type { PeoplePage, PeopleView, Taking } from 'c/kvellPeopleWords';
 import type { Answers } from 'c/kvellPeopleAsk';
+import type { Saved } from 'c/kvellErasePerson';
 
 let tokens = 0; // each change's own token, so only the answer to it settles it
 const ENTRIES = 25; // of the access record at a time
 const WHAT_IS_SAID = 'what is said'; // focused: what was just said, or where nothing was, the first card's title
 
-/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, the parts it closes to oneself where it is one's own access, whether this page goes with it, and what is said where it isn't there to be done any more. */
-type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'other', user?: Id, request?: string, done: string, own?: Id[], isLast?: boolean, gone?: string };
+/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, the parts it closes to oneself where it is one's own access, whether this page goes with it, what is said where it isn't there to be done any more, and an erasure's own token (c/kvellErasePerson's). */
+type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'erase' | 'other', user?: Id, request?: string, done: string, own?: Id[], isLast?: boolean, gone?: string, erasure?: unknown };
 
 /**
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
  * admin: the requests waiting and what a yes to each would open and to whom, who is in charge, who is let in by hand, the super admins,
- * everyone who signs in and removing them, ending one position or let-in, stepping down, what is outside Kvell's walls, and the access record. For someone in charge of a department:
+ * everyone who signs in and removing them, erasing the details of someone whose department they don't open, ending one position or let-in, stepping down, what is outside Kvell's walls, and the access record. For someone in charge of a department:
  * who can open it, asking for someone, and what they asked for; with several, who is in charge of each too. The door decides which of the two its page is, and everything here
  * is worded from that page alone (c/kvellPeopleWords).
  *
@@ -63,6 +64,8 @@ export default class KvellPeople extends LightningElement {
     sent: Sent | null = null;
     focusAfter: string | null = null; // a selector, or WHAT_IS_SAID, focused once it is drawn
     olderFrom: number | null = null; // how many entries were shown when older ones were asked for: the next is focused once it is there
+    erased = 0; // each erasure done starts its form afresh
+    eraseSaved: Saved | undefined; // what became of the last erasure, for c/kvellErasePerson
     kept: { place?: Answers | null, super?: Answers | null } = {}; // what was filled in when a form went from the screen
 
     connectedCallback() {
@@ -175,7 +178,8 @@ export default class KvellPeople extends LightningElement {
         }
         if (!answer.ok) {
             const words = this.refusal(answer, sent);
-            if (sent.about === 'place' && this.canAsk) this.placeProblem = words;
+            if (sent.about === 'erase' && this.isAll && this.found) this.eraseSaved = { token: sent.erasure, ok: false, error: words };
+            else if (sent.about === 'place' && this.canAsk) this.placeProblem = words;
             else if (sent.about === 'super' && this.askingSuper && this.view) this.superProblem = words;
             else {
                 this.problem = words;
@@ -183,7 +187,7 @@ export default class KvellPeople extends LightningElement {
             }
             return;
         }
-        this.said = answer.alone ? `${sent.done} You decided it alone, and the access record says so.` : sent.done;
+        this.said = answer.said ?? (answer.alone ? `${sent.done} You decided it alone, and the access record says so.` : sent.done);
         this.deciding = null;
         this.taking = null;
         this.hasStepped = sent.isLast === true;
@@ -191,6 +195,7 @@ export default class KvellPeople extends LightningElement {
         if (sent.about === 'place' || sent.about === 'super') this.kept = { ...this.kept, [sent.about]: null };
         if (sent.about === 'place') this.asked += 1;
         if (sent.about === 'super') this.askingSuper = false;
+        if (sent.about === 'erase') this.erased += 1;
         if (sent.about === 'remove' && sent.user && !answer.unread) {
             this.removedId = sent.user;
             this.said = '';
@@ -521,6 +526,44 @@ export default class KvellPeople extends LightningElement {
         this.quiet();
         this.sent = { token: ++tokens, about: 'other', done: 'Kvell has started. It can take a few minutes, so open this page again to see it done.' };
         this.work({ do: 'finish', token: this.sent.token, user: event.currentTarget.dataset['id'] ?? null, isThere: this.isThere });
+    }
+
+    // ---------- erasing someone's details ----------
+
+    get found() {
+        return this._people?.found ?? null;
+    }
+
+    get finding() {
+        return this._people?.finding === true;
+    }
+
+    get eraseForms() {
+        return [{ key: `erase-${this.erased}` }];
+    }
+
+    get findProblem() {
+        return this._people?.findError ?? '';
+    }
+
+    find(event: CustomEvent<{ name: string, number: string | null }>) {
+        if (this.sent) return;
+        this.quiet();
+        this.work({ do: 'find', ...event.detail });
+    }
+
+    /** At the moment they were found, so a change since is refused; the door finds their department, and says nothing of it. */
+    erase(event: CustomEvent<{ change: { name: string, token: string } }>) {
+        const { found } = this;
+        const { name, token } = event.detail.change;
+        if (!found?.id) return;
+        if (this.sent) {
+            this.eraseSaved = { token, ok: false, error: 'Something else is still being saved. Please try again in a moment. Nothing was erased.' };
+            return;
+        }
+        this.quiet();
+        this.sent = { token: ++tokens, about: 'erase', done: "Erased a person's details.", erasure: token };
+        this.work({ do: 'erase', token: this.sent.token, change: { erase: found.id, name, seen: found.now, elsewhere: true }, isThere: this.isThere });
     }
 
     get outside() {

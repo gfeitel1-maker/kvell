@@ -469,6 +469,7 @@ fn erased_said(
     still_in: &[Place],
     kept: &Kept,
     word: &dyn Fn(&str, &str) -> String,
+    elsewhere: bool,
 ) -> String {
     let mut said = vec![format!("{ERASE_LABEL}.")];
     if !left.is_empty() {
@@ -476,7 +477,9 @@ fn erased_said(
             "Their name was left in messages, notes and history lines: {left}."
         ));
     }
-    if !still_in.is_empty() {
+    if !still_in.is_empty() && elsewhere {
+        said.push("Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.".to_string());
+    } else if !still_in.is_empty() {
         let kind_word = |kind: &str| match kind {
             "room" => word("room", "room"),
             "program" => word("program", "special program"),
@@ -745,6 +748,14 @@ fn rewrite(values: &Value, fields: &[&str], put: &dyn Fn(&Value) -> Value) -> Op
     }
     next.map(obj)
 }
+
+/// Why someone found from People and access isn't erased, whatever the reason: each would tell something
+/// of a department's schedule.
+const NOT_YET: &str = "This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased.";
+const CHANGED_ELSEWHERE: &str = "Something about this person changed since you looked. Please find them again. Nothing was erased.";
+/// Said to a super admin once a person is erased, when someone removed from Kvell has that name: whether
+/// the two are one person, only people know.
+const SAME_NAME_REMOVED: &str = "Someone with this name was removed from Kvell. If it is the same person, take their name out there too.";
 
 /// HIST-26: a message not yet sent (neither Sent nor Discarded) is set aside, so nothing of an erased
 /// person waits in "To send".
@@ -1147,10 +1158,77 @@ impl<H: Host> Door<H> {
         }
     }
 
+    /// An erasure `elsewhere`: the change is at the person's own location, which whoever asks may not open,
+    /// and says nothing of.
+    fn arrive_at_person(&mut self, id: &Value, seen: f64) -> Step<()> {
+        let person = self.find("teachers", id);
+        let Some(t) = person.filter(|t| !t.get(ERASED).truthy()) else {
+            return refused(NOT_YET);
+        };
+        let center = t.get("Center__c");
+        let here = match self.centers() {
+            [only] => Some(only.get("Id")),
+            all => all.iter().map(|c| c.get("Id")).find(|c| c.same(&center)),
+        };
+        let Some(here) = here else {
+            return refused(NOT_YET);
+        };
+        if self.modified(&t).gt(&number(seen)) {
+            return changed(CHANGED_ELSEWHERE);
+        }
+        self.here = here;
+        Ok(())
+    }
+
+    /// The access records without the `names` an erasure looks for, in the only places that hold words
+    /// someone typed: a position's title, a part's name, and the entries that copied them.
+    fn take_from_access(&mut self, names: &[(Words, Vec<Words>)]) {
+        let Some(access) = &self.access else {
+            return;
+        };
+        let look = Look {
+            names: names.to_vec(),
+            ..Look::default()
+        };
+        let take = |v: &Value| match v {
+            Value::String(s) => text(&take_out(s, &look)),
+            other => other.clone(),
+        };
+        let taken = |of: &Value, field: &str| rewrite(of, &[field], &take);
+        // The list `name` of a record, each of its entries as `put` makes it.
+        let each = |of: &Value, name: &str, put: &dyn Fn(&Value) -> Option<Value>| {
+            let items = of.get(name);
+            let items = items.as_array()?;
+            let items = items.iter().map(|e| put(e).unwrap_or_else(|| e.clone()));
+            Some(of.with(name, list(items.collect())))
+        };
+        let entry = |e: &Value| {
+            if e.get("What").is("addedPosition") {
+                return taken(e, "Title");
+            }
+            if !e.get("What").is("removedPart") {
+                return None;
+            }
+            let named = taken(e, "Name").unwrap_or_else(|| e.clone());
+            Some(each(&named, "Positions", &|p| taken(p, "Title")).unwrap_or(named))
+        };
+        let mut after = access.clone();
+        after = each(&after, "parts", &|p| taken(p, "Name")).unwrap_or(after);
+        after = each(&after, "positions", &|p| taken(p, "Title")).unwrap_or(after);
+        after = each(&after, "record", &entry).unwrap_or(after);
+        self.access = Some(after);
+    }
+
     /// HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Everything is worked
     /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
+    /// Moved over, only a super admin, `elsewhere` too: in a department they may not open. Their name goes
+    /// from the access records in the same save.
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
-        self.arrive(&change.get("location"), NOTHING_ERASED)?;
+        let elsewhere =
+            self.access.is_some() && matches!(change.get("elsewhere"), Value::Bool(true));
+        if !elsewhere {
+            self.arrive(&change.get("location"), NOTHING_ERASED)?;
+        }
         if !self.may_erase(&self.actor) {
             let who = match self.access {
                 Some(_) => "super admin",
@@ -1161,6 +1239,9 @@ impl<H: Host> Door<H> {
             ));
         }
         let id = change.get("erase");
+        if elsewhere {
+            self.arrive_at_person(&id, seen)?;
+        }
         self.stay(
             &list(vec![record(vec![("id", id.clone())])]),
             NOTHING_ERASED,
@@ -1186,19 +1267,24 @@ impl<H: Host> Door<H> {
                 .unwrap_or_default(),
         );
         let from = t.get("Inactive_From__c");
-        if t.get("Active__c").truthy() && !(from.truthy() && from.le(&today)) {
+        let is_active = t.get("Active__c").truthy() && !(from.truthy() && from.le(&today));
+        let ahead = self.planned(&t, &today);
+        let typed = change.get("name");
+        let is_typed = typed.is_string() && same_name(&typed, &t.get("Name"));
+        if elsewhere && (is_active || !ahead.is_empty() || !is_typed) {
+            return refused(NOT_YET);
+        }
+        if is_active {
             return refused(format!(
                 "{name} is still active. Make them inactive first. {NOTHING_ERASED}"
             ));
         }
-        let ahead = self.planned(&t, &today);
         if !ahead.is_empty() {
             return refused(format!(
                 "{name} still has {ahead}. Take those off first. {NOTHING_ERASED}"
             ));
         }
-        let typed = change.get("name");
-        if !typed.is_string() || !same_name(&typed, &t.get("Name")) {
+        if !is_typed {
             return refused(format!("The name typed doesn't match. {NOTHING_ERASED}"));
         }
 
@@ -1441,7 +1527,12 @@ impl<H: Host> Door<H> {
             other_form: other_form.get(),
             ..look.kept
         };
-        let said = erased_said(look.left, &look.still_in, &kept, &|k, f| self.word(k, f));
+        let word = |k: &str, f: &str| self.word(k, f);
+        let mut said = erased_said(look.left, &look.still_in, &kept, &word, elsewhere);
+        self.take_from_access(&look.names);
+        if self.is_name_of_someone_removed(&t.get("Name")) {
+            said = format!("{said} {SAME_NAME_REMOVED}");
+        }
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("entryId", text(&entry_id)),
@@ -1672,12 +1763,12 @@ mod tests {
     fn the_answer_says_what_was_left_in_order_three_places_named_then_how_many_more() {
         let none = Kept::default();
         assert_eq!(
-            erased_said("", &[], &none, &word),
+            erased_said("", &[], &none, &word, false),
             "Erased a person's details."
         );
         let one = [place("program", "Story Hour with Ana Example")];
         assert_eq!(
-            erased_said("", &one, &none, &word),
+            erased_said("", &one, &none, &word, false),
             "Erased a person's details. Their name is still in the special program Story Hour with Ana Example. Rename it in Calendar. Messages and history that mention it keep the old name."
         );
         let five = [
@@ -1695,7 +1786,13 @@ mod tests {
             other_form: true,
         };
         assert_eq!(
-            erased_said("another teacher here had the same name", &five, &all, &word),
+            erased_said(
+                "another teacher here had the same name",
+                &five,
+                &all,
+                &word,
+                false
+            ),
             "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name. \
              Their name is still in the classroom Ana Example Room, the classroom Ana Example Annex, the special program Ana Example Club and 2 more. \
              Rename them in Classrooms and Calendar. Messages and history that mention them keep the old names. Some of their details may still be in other text: a name they had before, \
@@ -1708,7 +1805,13 @@ mod tests {
             ..Kept::default()
         };
         assert_eq!(
-            erased_said("", &[place("ageGroup", "Ana Example Tots")], &two, &word),
+            erased_said(
+                "",
+                &[place("ageGroup", "Ana Example Tots")],
+                &two,
+                &word,
+                false
+            ),
             "Erased a person's details. Their name is still in the age group Ana Example Tots. Rename it in Classrooms. \
              Messages and history that mention it keep the old name. Some of their details may still be in other text: an email address or mobile another teacher also has and their mobile written another way."
         );

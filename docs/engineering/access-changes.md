@@ -28,7 +28,7 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 
 - `requests`, waiting ones only: `{ "Id", "Want", "Part", "Position", "Under", "User", "SameAs", "From", "To", "AskedBy", "AskedAt" }`, holding only the
   fields its `Want` uses (the table below), those not given left out. Anything else in the ask is ignored and not kept.
-- `record`, only ever added to: `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
+- `record`, only ever added to, but that erasing a person's details takes their name out of an `addedPosition`'s `Title` and a `removedPart`'s `Name` and titles ([access-door.md](access-door.md), "Erasing a person"): `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
 
 | `What` | Its other fields |
 |---|---|

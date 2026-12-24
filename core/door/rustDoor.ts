@@ -218,7 +218,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'know', 'email', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'know', 'email', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -421,6 +421,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
         /** Who has access, and a change to it, in a center moved over (docs/engineering/access-door.md), as memoryDoor answers them. */
         accessPage: ({ by } = {}) => call<ReturnType<Door['accessPage']>>('accessPage', { by }),
+        findToErase: (name, number, { by } = {}) => call<ReturnType<Door['findToErase']>>('findToErase', { name, number, by }),
         changeAccess: (change, { by } = {}) => {
             const answer = call('changeAccess', { change, by });
             const asked = change as { do?: unknown; user?: unknown } | null; // what the screen sent: an ok says the keeper could read it

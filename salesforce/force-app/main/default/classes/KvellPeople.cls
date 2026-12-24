@@ -8,7 +8,7 @@
  *   everything back, and the job that takes Salesforce's permission sets is asked for last;
  * - in a center not moved over, which every center is yet, each call is refused and does nothing.
  *
- * page, older and finish throw a refusal, as every read does; change answers one, as every change does.
+ * page, older, findToErase and finish throw a refusal, as every read does; change answers one, as every change does.
  */
 public with sharing class KvellPeople {
     @TestVisible
@@ -90,6 +90,20 @@ public with sharing class KvellPeople {
         Map<String, Object> found = KvellAccessStore.entriesBefore(before);
         found.put('ok', true);
         return found;
+    }
+
+    /**
+     * A super admin alone: whether anyone at all has this whole name, and the id and name of the one who has it, or of the one with
+     * this ID number too, for an erasure in a department they may not open (KvellEraseElsewhere.find).
+     */
+    @AuraEnabled
+    public static Map<String, Object> findToErase(String name, String idNumber) {
+        new Asked();
+        try {
+            return KvellEraseElsewhere.find(name, idNumber);
+        } catch (KvellDoor.RefusalException e) {
+            throw KvellAnswers.refusal(e.getMessage());
+        }
     }
 
     private static Map<String, Object> everything(Asked asked) {

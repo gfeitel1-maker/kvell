@@ -39,7 +39,7 @@ stored; and it puts back only their `Removed` before saving, left out again when
   waiting request whose `Part` or `Under` it is, or whose `Position` is one of those; one entry: `At`, `By`, `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`, as they were) before the rest.
 - **Both** are refused as `unreadable`, before anything else here is looked at, when one of the lists in `access` is given and isn't a list.
 - **A load says what they may see of People and access**, for its place in the menu: `peopleAndAccess`, `"all"` for a super admin (the question's `runAccess`), `"ask"` for anyone else who may ask for some part, `"none"` for the rest, and when no day can be read. In a center not moved over the field isn't there at all.
-- **Erasing a person's details** needs the question's `erase`, and still a location they open: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`. Erasing changes nothing in `access`.
+- **Erasing a person's details** needs the question's `erase`, and still a location they open, but for the one way in "Erasing a person" below: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`.
 
 All or nothing, as ever: a refused change leaves `access` as it was too, and so does a call that throws or can't be kept.
 
@@ -79,6 +79,32 @@ for no access, "You don't have access to Kvell. Please ask whoever manages it at
 `opens` is every part an approval would open, in `parts`' order: those whose chain, not broken, has the request's part on it (for `hold`, the position's `Part`); none for `super`. `to` is who it would open them to: the request's `User`; or, for `place`, in `users`' order, every user who counts with a holder entry or
 let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `who` is `user` for a user who counts, `removed` for someone removed, `sameAs` or `new` for someone not in `users`, with a `SameAs` or without; null for `place` and for anyone else. `person` is the request's `SameAs`, or null. `removedAt` is the `At` of the last `removed` entry in the record whose `User` is any sign-in of that person, for someone removed or a new sign-in of someone removed. `users` is how many entries `users` holds, for someone new, else null.
 
+## Erasing a person
+
+A person's record in a department (a teacher) and a sign-in are two things, and Kvell can't know that both are the same human, so it never erases one because of the other. A sign-in's name is `eraseName`'s ([access-changes.md](access-changes.md)). A person's details are the erasure of HIST-25 to HIST-35, with these in a center moved over:
+
+**`findToErase(name, idNumber)`** finds one person by their whole name in every department, for whoever the question's `erase` lets. It saves nothing. Anyone else is refused, "Only a super admin can erase a person's details."; a center not moved over and someone who isn't a user who counts are answered as by `accessPage`.
+It answers `{ ok: true, now, found }`, and never which department, whether they are active, or anything else of them. `now` is the moment it was read. `found` is:
+
+| `found` | When |
+|---|---|
+| `none` | nobody has that name. It is matched as the typed name is at an erasure, so part of a name finds nobody; nor is anyone found whose details were erased |
+| `one` | one person has it, and the ID number too when one was given. Only then are there `id` and `name` |
+| `several` | two or more do. The screen then asks for the ID number, which someone who opens that department can see |
+| `otherNumber` | someone has that name, but nobody of that name has the ID number given, even when only one person has the name |
+
+**`{ erase, name, seen, elsewhere: true }`** erases them, sent like any erasure, with no location (one that is sent is ignored): the door finds it from the person. `seen` is the `now` they were found at. Anything but exactly `true`, or a center not moved over, is an erasure as before. It asks everything an erasure asks, but says less, since each reason would tell something of the schedule:
+
+- Changed since: `{ ok: false, kind: "changed" }`, "Something about this person changed since you looked. Please find them again. Nothing was erased."
+- Any other reason, someone who isn't there or was erased already included: "This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased."
+- What it says when done names no room, program or age group: "Their name is still in the name of a room, program or age group. Someone who opens that department can rename it."
+- The line in that department's history is as for any erasure, made by the super admin.
+
+**Names in `access`.** Any erasure in a center moved over, there or in a department they open, puts "Former teacher" in place of the names it looks for (HIST-30) in every position's `Title`, every part's `Name`, and the entries of `record` that copied them: the `Title` of `addedPosition`, and the `Name` and each `Positions` `Title` of `removedPart`. Nothing else in `access` changes, no entry is added, and it is saved with the rest or not at all.
+The names looked for are worked out from the person's own location, as for the rest of the erasure. So someone else of the same whole name in a title elsewhere is taken out too.
+
+**The offer.** When someone removed, whose name isn't out already, has exactly the name of the person erased (compared as the typed name is), the answer ends: "Someone with this name was removed from Kvell. If it is the same person, take their name out there too." Kvell does nothing about it by itself.
+
 ## The words
 
 | `why` | `message` (a change adds "Nothing was saved.") |
@@ -114,15 +140,16 @@ The door can't tell what a removal's card listed, so the page is read again just
   Where ending one's own access or stepping down closes what is on screen, what is shown next says it was done, never that someone took it away.
 - **Taking a name out:** "Everyone who signs in" lists those removed whose name Kvell knows, each with "Take their name out", which opens a card of its own first, as removing does, with what still names them ("nameStays" in `c/kvellPart` says it of each part). From then on they are "an erased person" on every line, old ones too, whatever name the door gives.
   Several are told apart by the day they were removed, "an erased person (removed Jan 4, 2027)", and by a number where that is the same. Only the list to ask from says the name of one who can sign in again: "Sam Example, removed Jan 4, 2027, name taken out". The card of a request that would let them back in says a yes puts their name back; until one is given, "Take it out again" is beside them.
+- **Erasing someone's details in a department they don't open:** "Erase a person's details", for super admins alone (`c/kvellPeopleErase`). They type the whole name and press "Find"; the ID number is asked for only where several have that name. For one person it shows the warning a teacher's card shows (`c/kvellErasePerson`), with the name to type again. The door's words are said as they are, and the page is read again, so whoever the offer is about is in the list of those removed, with "Take their name out" beside them.
 - Not on the screen yet, though the door does them: adding a position, and asking for a department to be moved. When a position can be added there, the title's field says: "Don't put anyone's name in a title." On Cloudflare every name is one word, so the door refuses none there.
 - Someone in charge of a department has a card for each they may ask for, "Who can open Camp", from the page's `openers`: "In charge of Camp", "Through a position above" or "Let in by hand". With several they have "Who is in charge here" too, which says which are empty.
 - To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.
 
 ## Keeping it
 
-`state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, never written over, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
-puts the rows back in it. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
+`state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
+puts the rows back in it. The one time a row is written over is an erasure, which rewrites the entries that held the person's name, in the same save. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that, so once a center is moved over, no version from before this page may be put back on its data. A
-change to access is written with everything else before it is answered (CLOUD-2). On Cloudflare that is one save with the names and emails the place remembers, so a name taken out goes from them with the change or not at all, and is remembered again only by a new sign-in, let in or not. `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change` (a change in text, as the screens send it, or as it is); the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. It answers Salesforce's own two as well, for a super admin alone: `KvellPeople.older` gives the entries before a place, though the page already gives them all, and `KvellPeople.finish` says `{ ok: true }`, as a removal here leaves nothing to finish. Rust and `memoryDoor.js` keep and answer the same, held to
+change to access is written with everything else before it is answered (CLOUD-2). On Cloudflare that is one save with the names and emails the place remembers, so a name taken out goes from them with the change or not at all, and is remembered again only by a new sign-in, let in or not. `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change` (a change in text, as the screens send it, or as it is); the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do, and so does `KvellPeople.findToErase`, which gives `findToErase`. It answers Salesforce's own two as well, for a super admin alone: `KvellPeople.older` gives the entries before a place, though the page already gives them all, and `KvellPeople.finish` says `{ ok: true }`, as a removal here leaves nothing to finish. Rust and `memoryDoor.js` keep and answer the same, held to
 `KvellAccessDoorCases.json`, which Salesforce's door answers too ([access-salesforce.md](access-salesforce.md) says which cases), and to the random twin run.

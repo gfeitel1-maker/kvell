@@ -17,8 +17,8 @@
  * the file itself (Windows: the file is vacuumed and its journal emptied; Cloudflare has none, and says so).
  *
  * A center moved over (its state holds `access`, docs/engineering/access-door.md) keeps the access record a row an
- * entry (the `access` table, made only there), only ever added to, and an empty list in its place in the state; and a
- * state without `access` is never written over one with it, which would open the center as before.
+ * entry (the `access` table, made only there), only ever added to but when a person is erased (an entry then keeps its
+ * place, without their name), and an empty list in its place in the state; and a state without `access` is never written over one with it, which would open the center as before.
  *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
@@ -109,11 +109,15 @@ export function keptIn(sql: Sql) {
         return withRecord(state, [...held, ...rows.map((r) => JSON.parse(whole(`access ${r.seq}`, r.data as string)) as unknown)]);
     }
 
-    /** `state` kept: its access record's new entries a row each, the rest whole. */
-    function keepState(state: DoorState): void {
+    /** `state` kept: its access record's new entries a row each, the rest whole; `erased`, the entries a person's name was taken out of too, where they are. */
+    function keepState(state: DoorState, erased: boolean): void {
         const record = accessRecordOf(state);
         if (record) {
             sql.run(ACCESS_SHAPE);
+            for (const { seq, data } of erased ? sql.all('SELECT seq, data FROM access ORDER BY seq') : []) {
+                const entry = JSON.stringify(record[Number(seq) - 1]);
+                if (whole(`access ${seq}`, data as string) !== entry) sql.run('UPDATE access SET data = ? WHERE seq = ?', stored(`access ${seq}`, entry), seq);
+            }
             for (let i = accessWritten; i < record.length; i++) sql.run('INSERT INTO access (seq, data) VALUES (?, ?)', i + 1, stored(`access ${i + 1}`, JSON.stringify(record[i])));
         }
         remember('state', record ? withRecord(state, []) : state);
@@ -187,7 +191,7 @@ export function keptIn(sql: Sql) {
                 const row = sql.all('SELECT seq FROM changes WHERE id = ?', entry.id)[0];
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
-            keepState(state);
+            keepState(state, added.some((e) => e.group === 'erase'));
             for (const [key, value] of Object.entries(beside)) remember(key, value);
             // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
             // and the clean-up is cleaned at the next open.

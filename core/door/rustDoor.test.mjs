@@ -710,6 +710,7 @@ function playAccess(door, { by, do: name, with: given }) {
         if (name === 'load') return clone(door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as));
         if (name === 'whoCanOpen') return clone(door.whoCanOpen(given?.location ?? given, as));
         if (name === 'accessPage') return clone(door.accessPage(as));
+        if (name === 'findToErase') return clone(door.findToErase(given.name, given.number, as));
         return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
     } catch (e) {
         return { throws: e.message };
@@ -758,6 +759,7 @@ test('a center moved over goes by the real clock in every call, and its access g
         (d, by) => d.load(null, null, 'c1', null, { by }),
         (d) => d.changeAccess({ do: 'ask', want: 'super', user: 'u2' }, { by: 'u1' }),
         (d) => d.accessPage({ by: 'u1' }),
+        (d, by) => d.findToErase('Ana Example', '7', { by }),
         (d, by) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'create', o: 'Kvell_Room__c', fields: { Name: 'Bees' } }] }, { by }),
         (d, by) => d.whoCanOpen('c1', { by })
     ];
@@ -780,7 +782,7 @@ test('a center moved over goes by the real clock in every call, and its access g
             at += 10; // well within a second
         }
     }
-    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[20].throws !== undefined, answers[21].more], [false, true, true, false]); // the let-ins change at midnight
+    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[22].throws !== undefined, answers[23].more], [false, true, true, false]); // the let-ins change at midnight
     const before = clone(rust.state());
     broken = true;
     assert.throws(() => rust.changeAccess({ do: 'addPosition', part: 'c1', title: 'Lead' }, { by: 'u1' }), /the clock stopped/);

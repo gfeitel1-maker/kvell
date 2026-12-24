@@ -9,14 +9,15 @@ use kvell_rules::Value;
 use kvell_rules::value::{list, record, text};
 
 use crate::change::{NOTHING, RELOAD, answer_no, obj};
-use crate::erase::holds_full_name;
-use crate::numbers::number_text;
+use crate::erase::{ERASED, holds_full_name, same_name};
+use crate::numbers::{NUMBER, number_text};
 use crate::place::NONE;
 use crate::{Door, Host, Step, refused};
 
 const NOT_HERE: &str = "People and access isn't set up here.";
 const NOT_IN_CHARGE: &str = "You can't change who has access. Please ask whoever is in charge.";
 pub(crate) const IN_PEOPLE_AND_ACCESS: &str = "That's in People and access now.";
+const NOT_TO_ERASE: &str = "Only a super admin can erase a person's details.";
 /// A day for asking what no day changes.
 const ANY_DAY: &str = "2026-01-01";
 /// The lists whose entries have an `Id`.
@@ -317,7 +318,7 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    // ---------- The two calls ----------
+    // ---------- The calls ----------
 
     /// Who has access and what is asked for, as far as whoever asks may see it. Nothing is saved.
     pub fn access_page(&mut self, by: Option<&Value>) -> Result<Value, String> {
@@ -402,6 +403,78 @@ impl<H: Host> Door<H> {
             ]);
         }
         Ok(record(page))
+    }
+
+    /// For a super admin alone, who may have to erase someone in a department they don't open: whether
+    /// anyone at all has this whole name (as an erasure compares the typed one), and, when just one has, or
+    /// just one with this ID `number`, their id and name. Nothing else is ever told, so it is no way to see
+    /// who works there.
+    pub fn find_to_erase(
+        &mut self,
+        name: &Value,
+        number: &Value,
+        by: Option<&Value>,
+    ) -> Result<Value, String> {
+        let by = self.asking(by)?;
+        if self.access.is_none() {
+            return Ok(answer_no("refused", NOT_HERE));
+        }
+        self.tick(0.0);
+        if !self.is_user(&by) {
+            return Ok(answer_no("refused", NONE));
+        }
+        if !self.may_erase(&by) {
+            return Ok(answer_no("refused", NOT_TO_ERASE));
+        }
+        let is_name = name.is_string() && !same_name(name, &text(""));
+        let named: Vec<Value> = self
+            .kept
+            .records
+            .get("teachers")
+            .iter()
+            .filter(|t| {
+                is_name && !t.get_ref(ERASED).truthy() && same_name(t.get_ref("Name"), name)
+            })
+            .cloned()
+            .collect();
+        let given = number.as_str().map(|n| number_text(&text(n)));
+        let given = given.filter(|n| !n.is_empty()).map(|n| n.to_lowercase());
+        let is_theirs = |t: &&Value| {
+            given
+                .as_ref()
+                .is_none_or(|n| number_text(t.get_ref(NUMBER)).to_lowercase() == *n)
+        };
+        let found: Vec<&Value> = named.iter().filter(is_theirs).collect();
+        let says = match found[..] {
+            [_] => "one",
+            [] if named.is_empty() => "none",
+            [] => "otherNumber",
+            _ => "several",
+        };
+        let mut answer = vec![
+            ("ok", true.into()),
+            ("now", self.now()?.into()),
+            ("found", says.into()),
+        ];
+        if let [person] = found[..] {
+            answer.push(("id", person.get("Id")));
+            answer.push(("name", person.get_ref("Name").to_text().into()));
+        }
+        Ok(record(answer))
+    }
+
+    /// Whether someone removed has this name, and it isn't taken out yet.
+    pub(crate) fn is_name_of_someone_removed(&self, name: &Value) -> bool {
+        self.access.as_ref().is_some_and(|access| {
+            let people = self.people(access);
+            let people = people.as_array().unwrap_or_default();
+            people.iter().any(|p| {
+                p.get_ref("standing").is("removed")
+                    && !p.get_ref("erased").truthy()
+                    && p.get_ref("name").truthy()
+                    && same_name(p.get_ref("name"), name)
+            })
+        })
     }
 
     /// One change to who has access, answered as docs/engineering/access-door.md says.
