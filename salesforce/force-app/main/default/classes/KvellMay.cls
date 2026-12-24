@@ -4,7 +4,7 @@
  * record as "one super admin"). Rust (core/engine/access) and JavaScript (core/door/mayAccess.ts) answer it
  * too, all three held to core/door/cases/staticresources/KvellAccessCases.json.
  *
- * Nothing asks it yet: who opens a location is still decided by KvellAccess (ACCESS-42 to ACCESS-47).
+ * Only KvellMayChange asks it yet: who opens a location is still decided by KvellAccess (ACCESS-42 to ACCESS-47).
  * It reads only the records it is given, never Salesforce's, and changes none. Ids and names are compared
  * with equals, or as the keys of a Set or Map, since == on text ignores capitals in Apex.
  */
@@ -81,7 +81,7 @@ public with sharing class KvellMay {
 
     /** In charge of the part, or let in, that day, to a part on its chain. */
     private Boolean opens(String part) {
-        Set<String> chain = chainOf(part);
+        Set<String> chain = chainOf(parts, part);
         if (chain == null) return false;
         if (inCharge(chain).contains(asker)) return true;
         for (Map<String, Object> letIn : letIns) {
@@ -92,7 +92,7 @@ public with sharing class KvellMay {
 
     /** In charge of the part; or a super admin, when nobody is in charge of it or nobody else is a super admin. */
     private Boolean asks(String who, String part) {
-        Set<String> chain = chainOf(part);
+        Set<String> chain = chainOf(parts, part);
         if (chain == null) return false;
         Set<String> holders = inCharge(chain);
         if (holders.contains(who)) return true;
@@ -108,10 +108,10 @@ public with sharing class KvellMay {
         return isOnlySuper(me) ? ALONE : NO;
     }
 
-    // ---------- people ----------
+    // ---------- people (the public ones are read by KvellMayChange too, so both read the records one way) ----------
 
     /** The users who count, by id: an id no other entry holds, a person, and not removed. */
-    private static Map<String, Map<String, Object>> counting(List<Map<String, Object>> entries) {
+    public static Map<String, Map<String, Object>> counting(List<Map<String, Object>> entries) {
         Map<String, Map<String, Object>> held = heldOnce(entries);
         Map<String, Map<String, Object>> found = new Map<String, Map<String, Object>>();
         for (String key : held.keySet()) {
@@ -128,7 +128,7 @@ public with sharing class KvellMay {
     }
 
     /** `Super` is exactly true. */
-    private static Boolean isSuper(Map<String, Object> entry) {
+    public static Boolean isSuper(Map<String, Object> entry) {
         if (entry == null) return false;
         Object marked = entry.get('Super');
         return marked instanceof Boolean && (Boolean) marked;
@@ -147,7 +147,7 @@ public with sharing class KvellMay {
     }
 
     /** `Removed` isn't exactly true, and `Super` is there and isn't false. */
-    private static Boolean mightBeSuper(Map<String, Object> entry) {
+    public static Boolean mightBeSuper(Map<String, Object> entry) {
         Object removed = entry.get('Removed');
         Object marked = entry.get('Super');
         if (removed instanceof Boolean && (Boolean) removed) return false;
@@ -166,8 +166,8 @@ public with sharing class KvellMay {
 
     // ---------- parts ----------
 
-    /** The part and all it is under; null when the chain is broken or the part isn't there. */
-    private Set<String> chainOf(String part) {
+    /** The part and all it is under, `parts` being those there exactly once, by id; null when the chain is broken or the part isn't there. */
+    public static Set<String> chainOf(Map<String, Map<String, Object>> parts, String part) {
         Set<String> chain = new Set<String>();
         String key = part;
         while (key != null) {
@@ -197,7 +197,7 @@ public with sharing class KvellMay {
     // ---------- reading the records ----------
 
     /** The records in a list: none when it is missing or isn't a list, and an entry that isn't a record is skipped. */
-    private static List<Map<String, Object>> records(Object value) {
+    public static List<Map<String, Object>> records(Object value) {
         List<Map<String, Object>> found = new List<Map<String, Object>>();
         if (!(value instanceof List<Object>)) return found;
         for (Object entry : (List<Object>) value) {
@@ -207,7 +207,7 @@ public with sharing class KvellMay {
     }
 
     /** The entries by `Id`, without those whose `Id` isn't an id or is held by another entry too. */
-    private static Map<String, Map<String, Object>> heldOnce(List<Map<String, Object>> entries) {
+    public static Map<String, Map<String, Object>> heldOnce(List<Map<String, Object>> entries) {
         Map<String, Map<String, Object>> found = new Map<String, Map<String, Object>>();
         Set<String> seen = new Set<String>();
         for (Map<String, Object> entry : entries) {
@@ -220,7 +220,7 @@ public with sharing class KvellMay {
     }
 
     /** Text that isn't empty, exactly as it is; null for anything else. */
-    private static String idOf(Object value) {
+    public static String idOf(Object value) {
         if (!(value instanceof String)) return null;
         String text = (String) value;
         return text.length() == 0 ? null : text;
@@ -237,7 +237,7 @@ public with sharing class KvellMay {
     }
 
     /** A real date written "YYYY-MM-DD" as the number YYYYMMDD, which sorts as days do; null for anything else. */
-    private static Integer dayNumber(Object value) {
+    public static Integer dayNumber(Object value) {
         if (!(value instanceof String)) return null;
         String text = (String) value;
         if (text.length() != 10 || !Pattern.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}', text)) return null;
