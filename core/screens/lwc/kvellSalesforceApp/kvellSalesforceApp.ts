@@ -485,6 +485,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.shut = '';
             this.nowhere = false;
             this.peopleAlone = false;
+            if (arrived === here.id) this.told = null; // still open: whatever closes it later is another's doing
             this.locations = answer?.locations ?? [];
             // toCenterData passes odd values through as they came, for the rules' checks to name (docs/data.md),
             // so its own type is wider than Records in places (a time not read is kept); the screens take it as Records (the cast).
@@ -548,11 +549,16 @@ export default class KvellSalesforceApp extends LightningElement {
     letOut(last: string | undefined, range: DateRange, may?: string) {
         const theirs = isTheirs(may);
         this.locations = [];
-        if (this.closedByOwn) this.data = undefined; // their own doing: nothing here is left to finish
+        if (this.closedByOwn) {
+            // Their own doing: nothing here is left to finish.
+            this.data = undefined;
+            this.failed = null;
+        }
         if (this.data) {
             // Records held always have their center (toCenterData) (the cast).
             this.shut = `${last ?? (this.data.center as NonNullable<Records['center']>).name} is no longer available. Changes can't be saved.`;
-            if (this.data.peopleAndAccess) this.data = { ...this.data, peopleAndAccess: may ?? 'none' }; // that screen stays only while it is theirs
+            // Only when it changed: the screens are given nothing new while they hold what couldn't be saved.
+            if (this.data.peopleAndAccess && this.data.peopleAndAccess !== (may ?? 'none')) this.data = { ...this.data, peopleAndAccess: may ?? 'none' }; // that screen stays only while it is theirs
             this.error = this.shut;
             this.failed = range;
             return;
@@ -773,13 +779,14 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
         // One's own access changed: what it closed says that, rather than that someone else took it away.
         const own = work.do === 'change' ? work.own : undefined;
-        if (own) this.told = own;
+        if (own) this.told = { said: own.said, closed: [...this.told?.closed ?? [], ...own.closed] };
+        const { told } = this;
         await (this.data ? this.load(this.centeredOn()) : this.openOnToday());
         await this.settled(); // a newer read may have taken this one's place
-        if (!own || here !== this.here || this.leaving || this.told !== own) return;
+        if (!own || here !== this.here || this.leaving) return;
         if (this.data && this.data.peopleAndAccess && !isTheirs(this.data.peopleAndAccess)) this.notice = { text: own.said };
         await drawn(); // given to the screen that stands in, if one does
-        if (this.told === own && (this.shut || !this.failed)) this.told = null; // not read again yet: kept for when it is
+        if (this.told === told && (this.shut || !this.failed)) this.told = null; // not read again yet: kept for when it is
     }
 
     // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------

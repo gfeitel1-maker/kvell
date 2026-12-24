@@ -313,6 +313,55 @@ describe('a center whose access Kvell keeps', () => {
         expect(app(el).notice.text).toBe('You are no longer a super admin.');
     });
 
+    test('one\'s own ended, never read again until it was given back: taken away later by someone else, that is what is said', async () => {
+        const { el, door } = await open('morgan');
+        await go(el, 'people');
+        const read = loadCenter.getMockImplementation();
+        loadCenter.mockRejectedValue({ body: { message: 'The connection was lost.' } });
+        await endOwn(people(app(el)).shadowRoot);
+        const change = async (as, more) => {
+            const asked = door.changeAccess(as, { by: 'casey' });
+            const { shows } = door.accessPage({ by: 'dana' }).requests.find((r) => r.Id === asked.id);
+            expect(door.changeAccess({ do: 'decide', request: asked.id, yes: true, shows, ...more }, { by: 'dana' })).toMatchObject({ ok: true });
+        };
+        await change({ do: 'ask', want: 'letIn', part: 'camp', user: 'morgan', from: DAY });
+        loadCenter.mockImplementation(read);
+        const again = async () => {
+            app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: app(el).data.center ? `2027-08-${10 + loadCenter.mock.calls.length}` : '' } }));
+            await settle();
+        };
+        await again();
+        const back = door.accessPage({ by: 'dana' }).letIns.find((l) => l.User === 'morgan');
+        expect(door.changeAccess({ do: 'end', letIn: back.Id }, { by: 'dana' })).toMatchObject({ ok: true });
+        await again();
+        expect(app(el)).not.toBeNull();
+        expect(el.shadowRoot.querySelector('[role=alert]').textContent).toBe("Camp is no longer available. Changes can't be saved.");
+        // Looked at again, the screens are handed nothing new, so what is typed on them stays.
+        const held = app(el).data;
+        await again();
+        expect(app(el).data).toBe(held);
+    });
+
+    test('two of one\'s own ended, the second while the first is read again: still said to be one\'s own', async () => {
+        const { el } = await open('morgan', { alter: (access) => access.letIns.push({ Id: 'in-late', User: 'morgan', Part: 'fitness', From: '2027-01-04', To: null }) });
+        await go(el, 'people');
+        const read = loadCenter.getMockImplementation();
+        const waiting = [];
+        loadCenter.mockImplementation((given) => new Promise((resolve) => waiting.push(() => resolve(read(given)))));
+        const { shadowRoot } = people(app(el));
+        await endOwn(shadowRoot);
+        shadowRoot.querySelector('[data-action=end][data-id=in-late]').click();
+        await settle();
+        shadowRoot.querySelector('[data-action=take-yes]').click();
+        await settle();
+        while (waiting.length) {
+            waiting.shift()();
+            await settle();
+        }
+        expect(app(el)).toBeNull();
+        expect(people(el).shadowRoot.querySelector('[data-said]').textContent).toBe('Ended. You are no longer let in to Fitness.');
+    });
+
     test('one\'s own ended while a newer read takes the first one\'s place: still said to be one\'s own', async () => {
         const { el } = await open('morgan');
         await go(el, 'people');
