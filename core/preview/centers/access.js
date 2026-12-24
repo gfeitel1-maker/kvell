@@ -3,14 +3,15 @@
  * Center, with two divisions and five departments, someone in charge of most of them, two super admins, requests waiting and an access
  * record. Built around the moment it is given, as the other examples are around their day. Never offered in the picker, and left out of
  * the trial: ?center=access opens it as Morgan, a super admin also let in to Camp; ?center=access-<name> as anyone else in it, such as
- * access-casey (in charge of Camp) and access-dana (a super admin who opens no department). Every name is invented.
+ * access-casey (in charge of Camp) and access-dana (a super admin who opens no department). ?center=access-named is the same with Riley named a
+ * super admin from the account since, which nobody has said they have seen; access-named-riley opens it as Riley. Every name is invented.
  */
 import { smallExampleCenter } from './small.js';
 import { splitExampleCenter } from './split.js';
 import { emptyExampleCenter } from './empty.js';
 import { withOwnIds } from './locations.js';
 
-const KEY = /^access(?:-([a-z]+))?$/;
+const KEY = /^access(-named)?(?:-([a-z]+))?$/;
 const ZONE = 'America/New_York';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -25,7 +26,7 @@ const EMAILS = { quinn: 'quinn@example.invalid', quinn2: 'q.example@example.inva
 /** Who a key opens this center as, or null when it names another center or nobody here. */
 export function accessPerson(key) {
     const found = KEY.exec(key ?? '');
-    const id = found ? found[1] ?? 'morgan' : null;
+    const id = found ? found[2] ?? 'morgan' : null;
     return id && Object.hasOwn(USERS, id) ? id : null;
 }
 
@@ -40,8 +41,9 @@ function newDepartment(id, name) {
     };
 }
 
-/** { data (the departments, as exampleLocations gives them), access (the access records), users, emails }, `day` the day shown and `now` the moment (ms). */
-export function accessCenter(day, now) {
+/** { data (the departments, as exampleLocations gives them), access (the access records), users, emails }, `day` the day shown, `now` the moment (ms) and `key` which of the two it is. */
+export function accessCenter(day, now, key = 'access') {
+    const isNamed = Boolean(KEY.exec(key)?.[1]);
     const ago = (ms) => new Date(now - ms).toISOString();
     const date = (days) => new Date(now + days * DAY).toLocaleDateString('en-CA', { timeZone: ZONE });
     const named = (data, name) => ({ ...data, center: { ...data.center, name, timeZone: ZONE } });
@@ -76,7 +78,7 @@ export function accessCenter(day, now) {
             ],
             users: [
                 ...['alex', 'casey', 'jordan', 'lee', 'robin', 'sam'].map((id) => ({ Id: id, Person: id })),
-                ...['dana', 'morgan'].map((id) => ({ Id: id, Person: id, Super: true })),
+                ...['dana', 'morgan', ...(isNamed ? ['riley'] : [])].map((id) => ({ Id: id, Person: id, Super: true })),
                 ...['chris', 'gone'].map((id) => ({ Id: id, Person: id, Removed: true }))
             ],
             positions: [
@@ -99,7 +101,9 @@ export function accessCenter(day, now) {
                 decided('approved', 'dana', 30, { Want: 'letIn', Part: 'after', User: 'jordan', From: date(-30), To: date(190), AskedBy: 'sam' }),
                 { At: ago(14 * DAY), By: 'dana', What: 'removed', User: 'chris', Holders: [{ Position: 'seniors-lead', User: 'chris', From: date(-60), To: null }] },
                 decided('refused', 'morgan', 7, { Want: 'hold', Position: 'camp-lead', User: 'gone', From: date(-7), To: null, AskedBy: 'sam' }),
-                asked('asked', dana, 23), asked('asked', jordan, 5), asked('asked', riley, 2)
+                ...(isNamed ? [{ At: ago(5 * DAY), What: 'triedToName', Account: 'cloudflare' }] : []),
+                asked('asked', dana, 23), asked('asked', jordan, 5), asked('asked', riley, 2),
+                ...(isNamed ? [{ At: ago(HOUR), What: 'named', User: 'riley', Account: 'cloudflare', WayBack: true, NewPerson: true }] : [])
             ]
         }
     };

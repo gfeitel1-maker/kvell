@@ -1,5 +1,6 @@
 import { PART } from 'c/kvellPart';
 import { peopleView, listed } from 'c/kvellPeopleWords';
+import { isToSeeAbout } from '../../../../door/changeAccess.ts';
 
 const NOW = { now: Date.parse('2026-12-22T20:00:00Z') };
 const names = { alex: 'Alex Example', casey: 'Casey Example', dana: 'Dana Example', jordan: 'Jordan Example', lee: 'Lee Example', morgan: 'Morgan Example', riley: 'Riley Example', sam: 'Sam Example' };
@@ -342,6 +343,48 @@ describe('the access record', () => {
         expect(said({ At, By: 'morgan', What: 'moved', Parts: one, Positions: both }, { parts: one }).slice(2)).toEqual(['In charge of the whole center: Dana Example', 'In charge of Maple: Lee Example']);
         expect(said({ At, By: 'morgan', What: 'moved' })).toEqual(['Moved to People and access', 'Morgan Example moved this center over · Dec 22, 2:10 PM']);
         expect(said({ At, By: 'casey', What: 'named', User: 'dana', Account: 'salesforce' }, { people: page().people.concat(person('casey')) })).toEqual(['Dana Example, the first super admin', 'Casey Example, who runs the Salesforce account, named them · Dec 22, 2:10 PM']);
+    });
+
+    test('what the way back in writes: who was named and by whom where that is known, the copy put back, one that came to nothing, and all of it seen', () => {
+        const named = { At, What: 'named', User: 'riley', WayBack: true };
+        const people = page().people.concat(person('casey'));
+        expect(said({ ...named, By: 'casey', Account: 'salesforce', NewPerson: true }, { people })).toEqual(['Riley Example made a super admin from the account', 'Casey Example, who runs the Salesforce account, named them · Dec 22, 2:10 PM', 'Someone new to Kvell']);
+        expect(said({ ...named, Back: true, LetIns: [{ Part: 'after', User: 'riley' }] })).toEqual(['Riley Example made a super admin from the account', 'Dec 22, 2:10 PM', "Named from the Salesforce account. Kvell can't tell by whom.", 'Let back in after being removed', 'Was let in to After school']);
+        expect(said({ At, By: 'casey', What: 'putBack', Account: 'salesforce' }, { people })).toEqual(["Who has access was put back from Kvell's own copy", 'Casey Example, who runs the Salesforce account, put it back · Dec 22, 2:10 PM']);
+        expect(said({ At, By: 'casey', What: 'putBack', Account: 'salesforce', Behind: true }, { people })[2]).toBe('The copy was behind, so nobody in it kept what they had. Ask for each of them again.');
+        expect(said({ At, What: 'triedToName', Account: 'cloudflare' })).toEqual(['Someone who runs the Salesforce account tried to name a new super admin', 'Nobody was named · Dec 22, 2:10 PM']); // the words are the part's own
+        expect(said({ At, By: 'dana', What: 'seen' })).toEqual(['What was done from the account was seen', 'Dana Example said they have seen it · Dec 22, 2:10 PM']);
+    });
+
+    describe('what waits to be seen', () => {
+        const named = (User, By) => ({ At, ...(By ? { By } : {}), What: 'named', User, Account: 'salesforce', WayBack: true });
+        const tried = { At, What: 'triedToName', Account: 'cloudflare' };
+
+        test('newest first, and the newest place to say; nothing for anyone else, or with nothing waiting', () => {
+            const record = [{ At, By: 'dana', What: 'steppedDown' }, named('morgan'), tried];
+            expect(view({ record, toSee: [1, 2] }).toSee()).toMatchObject({ to: 2, older: 0, canSay: true, rows: [{ key: '2' }, { key: '1', head: 'Morgan Example made a super admin from the account' }] });
+            expect([view({ record, toSee: [] }).toSee(), view({ record }).toSee(), view({ record, toSee: [1], users: undefined }).toSee()]).toEqual([null, null, null]);
+        });
+
+        test('one it is about is told so just where the door would refuse them, by any sign-in and whoever is turned off', () => {
+            const users = [...page().users, { Id: 'dana2', Person: 'dana' }];
+            const people = page().people.concat(person('dana2'));
+            const turnedOff = people.map((p) => (p.id === 'morgan' ? { ...p, standing: 'off' } : p));
+            const removed = { users: users.map((u) => (u.Id === 'morgan' ? { ...u, Removed: true } : u)), people: people.map((p) => (p.id === 'morgan' ? { ...p, standing: 'removed' } : p)) };
+            for (const [record, more, canSay] of [
+                [[tried], {}, true], [[named('morgan')], {}, true], [[named('dana')], {}, false], [[named('dana2')], {}, false], [[named('riley', 'dana')], {}, false],
+                [[named('dana'), tried], {}, false], [[named('dana')], { people: turnedOff }, false], [[named('dana', 'morgan')], {}, true], [[named('dana')], removed, true]
+            ]) {
+                const given = { users, people, record, toSee: record.map((_, i) => i), ...more };
+                expect([record, view(given).toSee().canSay]).toEqual([record, canSay]);
+                expect([record, isToSeeAbout({ users: given.users, record }, 'dana')]).toEqual([record, !canSay]);
+            }
+        });
+
+        test('where some of it is in older entries the page can\'t tell, so the door is asked', () => {
+            const salesforce = { from: 7, sharesAt: null };
+            expect(view({ record: [named('dana')], toSee: [3, 7], salesforce }).toSee()).toMatchObject({ older: 1, to: 7, canSay: true, rows: [{ key: '7' }] });
+        });
     });
 
     test('what the move left to do there, for a super admin alone, until nothing is', () => {

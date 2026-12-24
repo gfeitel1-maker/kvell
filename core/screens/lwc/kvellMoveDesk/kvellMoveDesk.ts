@@ -27,7 +27,7 @@ export type InSalesforce = {
 export type Stage = 'looking' | 'draft' | 'holding' | 'moved' | 'done';
 /** the page: `stage` says which of the rest is there */
 export type MovePage = {
-    ok: true, me: Id, stage: Stage, until: string, zone: string | null, locations?: MovePlace[], people?: MovePerson[], salesforce?: InSalesforce, cloudflare?: { thrownAway?: boolean, oldSetting?: boolean, settings?: string[] },
+    ok: true, me: Id, stage: Stage, until: string, zone: string | null, locations?: MovePlace[], people?: MovePerson[], salesforce?: InSalesforce, cloudflare?: { thrownAway?: boolean, typedGone?: boolean, oldSetting?: boolean, settings?: string[] },
     shares?: { Id: Id, Location: Id, To: string }[], answers?: Answers, draft?: number, ask?: MoveAsk[], opens?: MoveOpen[], notOver?: { User: Id, Why: 'off' | 'noName', Locations: Id[] }[], nobody?: Id[],
     center?: { zone?: string | null, parts: { Id: Id, Name?: string | null, Under?: Id | null }[], users: { Id: Id, Person: Id, Super: boolean }[], positions: { Id: Id, Part: Id, Title: string }[] }, lookedAt?: string | null, mark?: string | null,
     check?: Checked

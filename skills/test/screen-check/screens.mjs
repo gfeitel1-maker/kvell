@@ -213,6 +213,8 @@ export const SCREENS = [
         if (!form().querySelector('c-kvell-erase-person')) throw new Error('nobody is found to erase'); clickText('c-kvell-erase-person', /^Erase this person$/); await settle(); blurAll();
         // Only its card is left, so the pictures are of it and not of the rest of a long page.
         for (const card of sr('c-kvell-people').querySelectorAll('section')) if (!card.querySelector('[data-erase]')) card.style.display = 'none';` },
+    // What was done from the account, until a super admin has seen it: with "Seen", and to whoever it is about without.
+    { name: 'people-to-see', center: 'access-named', sizes: ['1440', '375'], wide: `${people} if (!sr('c-kvell-people').querySelector('[data-to-see] [data-action=seen]')) throw new Error('nothing to say was seen');` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
         const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
     // The move to it (docs/engineering/access-move.md), in made-up centers: an ordinary one, one where everything needs an answer, before the

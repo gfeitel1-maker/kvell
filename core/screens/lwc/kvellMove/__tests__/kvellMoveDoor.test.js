@@ -25,6 +25,7 @@ afterEach(() => resetPage());
 
 async function open() {
     const made = moveCenter('move-door', DAY, NOW);
+    made.data[0].data.teachers.push({ id: 't-ana', name: 'Ana Example', role: 'lead', active: false });
     const center = previewCenter(made.data, { me: made.me, users: made.users, emails: made.emails, overseers: [made.me], today: DAY, at: NOW, move: made.move });
     await center.move.arrive('dana'); // she has opened Kvell
     let el;
@@ -83,4 +84,24 @@ test('someone who has never signed in is added by the email they will use; one t
     expect(q(el, '[data-said]').textContent).toBe('Added. Say whether to keep them, below.');
     expect(q(el, '[data-email]').value).toBe('');
     expect(q(el, '[data-questions]').parentElement.parentElement.textContent).toMatch(/Keep kim/);
+});
+
+test("once an erasure cleared what was typed the page says so where it is typed, until the next answer", async () => {
+    const { el, center } = await open();
+    const typed = async (title) => {
+        const box = q(el, 'input[data-text=title]');
+        box.value = title;
+        box.dispatchEvent(new CustomEvent('change'));
+        await settle();
+    };
+    await typed('Lead of all');
+    expect(q(el, '[data-typed-gone]')).toBeNull();
+    expect(await center.people.erase({ erase: 't-ana', name: 'Ana Example', seen: center.door.now(), location: center.location() })).toMatchObject({ ok: true });
+    q(el, '[data-action=look]').click();
+    await settle();
+    expect(q(el, '[data-typed-gone]').textContent).toMatch(/^Someone's details were erased, so the names typed on this page were cleared\. Please type them again\.$/);
+    expect(q(el, 'input[data-text=title]').value).toBe('Whole center');
+    await typed('Lead of all');
+    expect(q(el, '[data-typed-gone]')).toBeNull();
+    expect(q(el, 'input[data-text=title]').value).toBe('Lead of all');
 });

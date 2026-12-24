@@ -124,6 +124,7 @@ The names looked for are worked out from the person's own location, as for the r
 | `whichPerson` | Please say whether this is someone new or another sign-in of someone here. |
 | `lastSuperAdmin` | Kvell needs at least one super admin. Make someone else a super admin first. |
 | `namesSomeone` | A title is what the position is called, not who holds it. |
+| `aboutYou` | Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first. |
 | `unreadable` | That didn't go through. Please reload the page and try again. |
 | `shown` | Something changed since you opened this. Please look at it again. |
 | `oneSuperAdmin` | This leaves one super admin, who will decide alone. |
@@ -138,7 +139,8 @@ The door can't tell what a removal's card listed, so the page is read again just
 - A department whose first setup isn't finished shows only that (SETUP-180), so the first setup has a way to People and access where it is offered.
 - Someone who opens no location but has `"all"` or `"ask"` gets this screen by itself, with a button to look again.
 - In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
-- `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
+- What `toSee` names is at the top for a super admin, with "Seen", until one of them presses it. One the door would refuse has no button, and is told that another super admin has to; where some of it is in entries the page doesn't hold it can't tell, so the button is there and the door says why.
+- `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department, and `?center=access-named` opens it with something to see.
 - A super admin ends one let-in, or one person's being in charge, by "End" beside it, and steps down by "Step down" beside their own name; each is a card of its own first, with what it does, what they then no longer open, and what stays. Ending takes every time that person holds that position. The only super admin has no "Step down", and is told why.
   Where ending one's own access or stepping down closes what is on screen, what is shown next says it was done, never that someone took it away.
 - **Taking a name out:** "Everyone who signs in" lists those removed whose name Kvell knows, each with "Take their name out", which opens a card of its own first, as removing does, with what still names them ("nameStays" in `c/kvellPart` says it of each part). From then on they are "an erased person" on every line, old ones too, whatever name the door gives.

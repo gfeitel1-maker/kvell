@@ -140,6 +140,7 @@
 
                 <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="titles-title">
                     <h2 id="titles-title" class="kv-title">Position names: can't be changed later yet</h2>
+                    <p lwc:if={before.typedGone} class="kv-status kv-warning" data-typed-gone>{before.typedGone}</p>
                     <div class="kv-pair">
                         <template for:each={titles} for:item="t">
                             <label key={t.key} class="kv-field">

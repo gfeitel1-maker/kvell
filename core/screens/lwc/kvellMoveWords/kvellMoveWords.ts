@@ -273,11 +273,13 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
                 options: choices.map((zone) => option(zone, zone.replace(/_/g, ' '), answers.Zone === zone, { q: 'zone', zone })), after: 'Nothing can change this yet after the move.'
             })]);
         }
+        /** Said wherever a name is typed, until the next answer. */
+        const typedGone = page.cloudflare?.typedGone ? "Someone's details were erased, so the names typed on this page were cleared. Please type them again." : '';
         if (isAsked('name') || answers.Name !== undefined) {
             const name = answers.Name ?? '';
             const isGood = name.trim() !== '' && name.length <= LONGEST;
             add([question({
-                key: 'name', legend: 'What is the whole center called?', whys: page.locations?.length ? [`It sits above ${placesOf(page.locations.map((l) => l.Id as Id))}.`] : [], isDone: isDone(isAsked('name'), isGood),
+                key: 'name', legend: 'What is the whole center called?', whys: [typedGone, page.locations?.length ? `It sits above ${placesOf(page.locations.map((l) => l.Id as Id))}.` : ''].filter(Boolean), isDone: isDone(isAsked('name'), isGood),
                 text: { label: 'Name of the center', value: name, error: name && !isGood ? `Write a name of ${LONGEST} characters or fewer.` : '' }, after: 'Nothing can change this name yet after the move.'
             })]);
         }
@@ -457,7 +459,7 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
 
         return {
             hasLooked, notices, changed, gone, lines, looked: page.lookedAt ? `Kvell last looked ${at(page.lookedAt)}.` : '', canTryQueue: move.now?.queue === 'failed',
-            rows, left, total: sets.length, titles, topNote, differences, isSame: !differences.length && !asks.length, canGrow: asks.length > 0, groups,
+            rows, left, total: sets.length, titles, typedGone, topNote, differences, isSame: !differences.length && !asks.length, canGrow: asks.length > 0, groups,
             everyone: [
                 hasOld ? 'The old permission stops working. Super admins run access in its place.' : 'Super admins decide who has access.',
                 'Letting someone in takes two people, unless there is only one super admin.', "Someone in charge of a location can ask for others to get in. Someone let in can't.",

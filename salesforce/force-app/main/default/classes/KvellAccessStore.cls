@@ -129,9 +129,9 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * One department, one person among the users, no request waiting, nobody new who could sign in but those the move left out and the
-     * account Kvell's own mail runs as, nothing the move left to do, and nothing of Kvell's a removal left in Salesforce. What the records say is looked at first, so a center with a
-     * second person costs no query; the rest is one for the departments, three for who can sign in, and those KvellMove.left makes,
+     * One department, one person among the users, no request waiting, nothing done from the account to be seen, nobody new who could sign
+     * in but those the move left out and the account Kvell's own mail runs as, nothing the move left to do, and nothing of Kvell's a removal left in Salesforce. What the records say is looked at first, so a center with a
+     * second person costs no query; the rest is one for the departments, one for what waits to be seen, three for who can sign in, and those KvellMove.left makes,
      * with those KvellAccessInSalesforce.left makes only where someone was removed.
      */
     private static Boolean isOneAdmin(Map<String, Object> center) {
@@ -148,7 +148,7 @@ public without sharing class KvellAccessStore {
             if (!counting.containsKey(id)) return false; // an entry only that page can say anything of
             persons.add(KvellMay.idOf(user.get('Person')));
         }
-        if (persons.size() != 1 || KvellAccessNow.departmentNames().size() != 1) return false;
+        if (persons.size() != 1 || KvellAccessNow.departmentNames().size() != 1 || !waitingToBeSeen().isEmpty()) return false;
         Set<String> strangers = KvellAccessNow.known();
         strangers.removeAll(listed);
         if (center.get('leftOut') instanceof List<Object>) {

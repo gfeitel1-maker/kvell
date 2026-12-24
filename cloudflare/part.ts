@@ -5,6 +5,8 @@
  */
 const MOVE = Object.freeze({
     runs: 'who runs the Cloudflare account',
+    unnamed: "Named from the Cloudflare account. Kvell can't tell by whom.",
+    tried: 'Someone who runs the Cloudflare account tried to name a new super admin',
     // The ways in and the tidying that this part doesn't have are never said here.
     looking: 'Kvell is looking at who opens what.',
     waitsFor: () => '',

@@ -75,7 +75,7 @@ try {
 }
 // The moment its access records are placed from: now, or the middle of the day asked for.
 const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
-const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
+const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
 const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';

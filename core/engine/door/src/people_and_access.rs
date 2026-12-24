@@ -174,10 +174,13 @@ impl<H: Host> Door<H> {
         if may_ask { "ask" } else { "none" }
     }
 
-    /// One department, one person among the users, no request waiting, and nobody new who could sign in
-    /// but those the move left out.
+    /// One department, one person among the users, no request waiting, nothing done from the account to be
+    /// seen, and nobody new who could sign in but those the move left out.
     fn is_one_admin(&self, access: &Value) -> bool {
-        if self.centers().len() != 1 || entries(access, "requests").next().is_some() {
+        if self.centers().len() != 1
+            || entries(access, "requests").next().is_some()
+            || !to_see(access).is_empty()
+        {
             return false;
         }
         let mut one: Option<&Value> = None;

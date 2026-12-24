@@ -28,6 +28,16 @@ test('the ordinary move: everything said, nothing different, and yes can be pres
     expect(before.everyone).toEqual(expect.arrayContaining([expect.stringMatching(/^The old permission stops working/), expect.stringMatching(/Today those with the old permission open it at once/)]));
 });
 
+test('names an erasure cleared are said to be, wherever one is typed, until something is answered', async () => {
+    const two = facts({ Locations: [place('oak', 'Oak'), place('elm', 'Elm')] });
+    const erased = (typedGone) => view(two, YES, { page: { ...cloud, cloudflare: { ...cloud.cloudflare, typedGone } } });
+    const { before } = await erased(true);
+    expect(before.typedGone).toBe("Someone's details were erased, so the names typed on this page were cleared. Please type them again.");
+    expect(before.rows.find((r) => r.key === 'name').sets[0].whys).toEqual([before.typedGone, 'It sits above Oak and Elm.']);
+    const { before: after } = await erased(false);
+    expect([after.typedGone, after.rows.find((r) => r.key === 'name').sets[0].whys, (await view(two)).before.typedGone]).toEqual(['', ['It sits above Oak and Elm.'], '']);
+});
+
 test("where nobody holds the old permission it isn't mentioned, and the whole center's position says that nobody has it yet", async () => {
     const nobody = facts({ People: [person('dana', 'Dana Example', { Runner: true }), person('lee', 'Lee Example')], Opens: [opens('dana', 'oak', 'chosen'), opens('lee', 'oak', 'chosen')] });
     const { before } = await view(nobody);

@@ -916,9 +916,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return entriesOf(access?.parts).some((p) => asked(by, { do: 'ask', part: p.Id }) === 'yes') ? 'ask' : 'none';
     }
 
-    /** One department, one person among the users, no request waiting, and nobody new who could sign in but those the move left out. */
+    /** One department, one person among the users, no request waiting, nothing done from the account to be seen, and nobody new who could sign in but those the move left out. */
     function isOneAdmin() {
-        if (records.centers.length !== 1 || entriesOf(access.requests).length) return false;
+        if (records.centers.length !== 1 || entriesOf(access.requests).length || toSee(access.record).length) return false;
         const kept = entriesOf(access.users).filter((u) => !removedIn(access.users, u.Id));
         if (kept.some((u) => !userWhoCounts(entriesOf(access.users), u.Id))) return false;
         const known = [...entriesOf(access.users).map((u) => u.Id), ...listIn(access.leftOut), ...left];

@@ -18,8 +18,8 @@ const settle = async () => {
 };
 
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
-async function render(me, { calls = {}, alter = () => {}, held = {}, ...props } = {}) {
-    const kept = accessCenter(DAY, NOW);
+async function render(me, { calls = {}, alter = () => {}, held = {}, key, ...props } = {}) {
+    const kept = accessCenter(DAY, NOW, key);
     alter(kept.access, kept.data);
     const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
     held.center = center; // for a call that answers over the door's own
@@ -50,6 +50,7 @@ afterEach(clearPage);
 
 test('who a key opens the made-up center as', () => {
     expect(['access', 'access-casey', 'access-nobody', 'demo', null, 'access-constructor'].map(accessPerson)).toEqual(['morgan', 'casey', null, null, null, null]);
+    expect(['access-named', 'access-named-riley', 'access-named-nobody'].map(accessPerson)).toEqual(['morgan', 'riley', null]);
 });
 
 describe('for a super admin', () => {
@@ -59,6 +60,58 @@ describe('for a super admin', () => {
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
         expect(card(el, 'Who is in charge').querySelectorAll('.kv-tag_problem')).toHaveLength(3);
         expect($(el, 'h1')).toBeNull();
+    });
+
+    describe('what was done from the account', () => {
+        const seen = (el) => press(el, '[data-action=seen]');
+
+        test('it is said at the top until one super admin says they have seen it, and then only in the record', async () => {
+            const { el, asked, center } = await render('morgan', { key: 'access-named' });
+            expect(cards(el)[0]).toBe('Done from the account Kvell is kept in');
+            expect([...$(el, '[data-to-see]').querySelectorAll('b')].map((b) => b.textContent)).toEqual(['Riley Example made a super admin from the account', expect.stringMatching(/^Someone who runs the \w+ account tried to name a new super admin$/)]);
+            await seen(el);
+            expect(asked.at(-1).change).toEqual({ do: 'seen', to: 8 });
+            expect($(el, '[data-to-see]')).toBeNull();
+            expect(text(el, '[data-said]')).toBe('Seen. It stays in the access record.');
+            expect(focused(el)).toBe($(el, '[data-said]'));
+            expect($(el, '[data-entry]').textContent).toContain('Morgan Example said they have seen it');
+            expect(center.door.accessPage({ by: 'dana' }).toSee).toEqual([]);
+            clearPage();
+            expect($((await render('morgan')).el, '[data-to-see]')).toBeNull();
+        });
+
+        test('whoever it is about is told that another super admin has to, and has no button', async () => {
+            const { el } = await render('riley', { key: 'access-named' });
+            expect($(el, '[data-action=seen]')).toBeNull();
+            expect(text(el, '[data-about-you]')).toMatch(/^Some of this is about you, so another super admin has to say they have seen it\./);
+        });
+
+        test('it isn\'t over a decision, and is there again after', async () => {
+            const { el } = await render('morgan', { key: 'access-named' });
+            await press(el, '[data-action=look]');
+            expect($(el, '[data-to-see]')).toBeNull();
+            await press(el, '[data-action=back]');
+            expect($(el, '[data-to-see]')).not.toBeNull();
+        });
+
+        test('the door\'s own refusal is said in its words, and one that came late says which it was', async () => {
+            const { el, center } = await render('morgan', { key: 'access-named', calls: { change: async () => ({ ok: false, kind: 'refused', why: 'aboutYou', message: 'Some of this is about you. Nothing was saved.' }) } });
+            await seen(el);
+            expect(text(el, '[data-problem]')).toBe('Some of this is about you. Nothing was saved.');
+            expect(focused(el)).toBe($(el, '[data-problem]'));
+            expect(center.door.changeAccess({ do: 'seen', to: 8 }, { by: 'riley' }).message).toBe('Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first. Nothing was saved.');
+            clearPage();
+
+            const late = await render('morgan', { key: 'access-named' });
+            late.center.door.triedToName();
+            await seen(late.el);
+            expect(text(late.el, '[data-problem]')).toBe('Something more was done from the account since you opened this. Please look at it again. Nothing was saved.');
+            expect($(late.el, '[data-to-see]').querySelectorAll('li')).toHaveLength(3);
+            late.center.door.changeAccess({ do: 'seen', to: 9 }, { by: 'dana' });
+            await seen(late.el);
+            expect(text(late.el, '[data-problem]')).toBe('Another super admin has seen it already. Nothing was saved.');
+            expect($(late.el, '[data-to-see]')).toBeNull();
+        });
     });
 
     describe("while the center's move isn't finished", () => {

@@ -1092,8 +1092,10 @@ describe('Salesforce files', () => {
         }
         // And the place People and access has in the menu, which asks may first.
         expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return isOneAdmin\(known\) \? 'one' : 'all';\s+Map<String, Object> center = knownNow\(\);/);
-        // What a removal left in Salesforce is said only there, so it keeps that place.
-        expect(store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0]).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
+        // What a removal left in Salesforce, and what was done from the account, are said only there, so each keeps that place.
+        const isOneAdmin = store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0];
+        expect(isOneAdmin).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
+        expect(isOneAdmin).toContain('!waitingToBeSeen().isEmpty()) return false;');
         expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
         const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
         expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);

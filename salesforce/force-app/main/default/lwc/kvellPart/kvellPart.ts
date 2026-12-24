@@ -18,7 +18,7 @@
  *   left(what, first): what is still left there of someone removed, as the page looked it up; notListed: who isn't in the list to
  *   choose from; late: said when its nightly check is late, '' where there is none.
  * move(page): what the page of a center's move to People and access says of the part itself (docs/engineering/access-move.md; c/kvellMoveWords reads it):
- *   runs: whoever makes the move; looking, waitsFor(queue, isLooking): said until it is ready, with no button named while Kvell looks, since none is there; unusual, only, look: someone opening a location some other way, asked and in short;
+ *   runs: whoever makes the move; unnamed, tried: a super admin named from the account by nobody Kvell can tell, and one that came to nothing; looking, waitsFor(queue, isLooking): said until it is ready, with no button named while Kvell looks, since none is there; unusual, only, look: someone opening a location some other way, asked and in short;
  *   through, toKeep: someone without Kvell's own permission; mail: the account mail runs as; shares, share(to), files: what goes, and what can't be removed after;
  *   everyone: more of what changes for everyone; settingUnread: the old setting holds no email; add: whether someone who never signed in can be added;
  *   notDone, unfinished, left(what) (read by any super admin too, so it names who can do it), outOf(names), settings(names), byHand: after the move, what is left, who may still sign in, and what only a person can do or look at.
@@ -32,6 +32,8 @@ type MoveStep = { title: string, lines: string[], byHand: boolean };
 
 const MOVE = Object.freeze({
     runs: 'who runs the Salesforce account',
+    unnamed: "Named from the Salesforce account. Kvell can't tell by whom.",
+    tried: 'Someone who runs the Salesforce account tried to name a new super admin',
     looking: 'Kvell is looking at who opens what in Salesforce. This can take a few minutes.',
     waitsFor: (queue: string, isLooking = false) => ({
         making: `Kvell is still making the place in Salesforce that will own the locations, a queue called Kvell Departments.${isLooking ? '' : ' Press "Look again" in a few minutes.'}`,
