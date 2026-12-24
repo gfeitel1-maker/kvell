@@ -125,7 +125,7 @@ describe('for a super admin', () => {
         await settle();
         expect(cards(el)).toHaveLength(8);
         await press(el, '[data-action=remove][data-id=jordan]');
-        await press(el, '[data-action=remove-yes]');
+        await press(el, '[data-action=take-yes]');
         expect(cards(el)[0]).toBe('Jordan Example is removed');
         expect(el.shadowRoot.textContent).toContain("Jordan's Salesforce account is still there.");
         expect($(el, '[data-person=jordan]')).toBeNull();
@@ -138,11 +138,11 @@ describe('for a super admin', () => {
     test('leaving one super admin waits for a yes to the door\'s own warning', async () => {
         const { el, center } = await render('morgan');
         await press(el, '[data-action=remove][data-id=dana]');
-        await press(el, '[data-action=remove-yes]');
+        await press(el, '[data-action=take-yes]');
         expect(text(el, '[data-warned]')).toBe(center.door.changeAccess({ do: 'remove', user: 'dana' }).message);
         expect(center.door.accessPage().people.find((p) => p.id === 'dana').standing).toBe('user');
-        expect(focused(el)).toBe($(el, '[data-action=remove-yes]'));
-        await press(el, '[data-action=remove-yes]');
+        expect(focused(el)).toBe($(el, '[data-action=take-yes]'));
+        await press(el, '[data-action=take-yes]');
         expect(cards(el)[0]).toBe('Dana Example is removed');
         // The only one now: they may ask for any department, and decide it alone.
         await press(el, '[data-action=done]');
@@ -156,6 +156,83 @@ describe('for a super admin', () => {
         await press(el, '[data-action=approve]');
         expect(text(el, '[data-said]')).toContain('You decided it alone');
         expect(card(el, 'Access record').querySelector('li .kv-tag').textContent).toBe('one super admin');
+    });
+
+    test('one let-in ended: what it does first, then said, in the record, and nothing else of theirs goes', async () => {
+        const { el, center, asked } = await render('morgan');
+        const end = '[data-action=end][data-id=in-jordan]';
+        expect($(el, end).getAttribute('aria-label')).toMatch(/^End letting Jordan Example in to After school/);
+        await press(el, end);
+        expect(cards(el)).toEqual(['Stop letting Jordan Example in to After school?']);
+        expect(focused(el)).toBe($(el, '[data-title]'));
+        await press(el, '[data-action=keep]');
+        expect(focused(el)).toBe($(el, end));
+        expect(asked.filter((w) => w.do === 'change')).toHaveLength(0);
+        await press(el, end);
+        expect(text(el, '[data-action=take-yes]')).toBe('End it');
+        await press(el, '[data-action=take-yes]');
+        expect(asked.find((w) => w.do === 'change').change).toEqual({ do: 'end', letIn: 'in-jordan' });
+        expect(text(el, '[data-said]')).toBe('Ended. Jordan Example is no longer let in to After school.');
+        expect(focused(el)).toBe($(el, '[data-said]'));
+        expect($(el, end)).toBeNull();
+        expect(card(el, 'Access record').querySelector('li').textContent).toContain('Jordan Example no longer let in to After school');
+        expect(center.door.accessPage().positions.find((p) => p.Id === 'early-lead').Holders.map((h) => h.User)).toEqual(['jordan', 'lee']);
+    });
+
+    test('one of two in charge ended: each has a button of their own, and the other stays', async () => {
+        const { el, center } = await render('morgan');
+        const end = (user) => `[data-action=end][data-position=early-lead][data-user=${user}]`;
+        expect($(el, end('jordan')).getAttribute('aria-label')).toBe('End Jordan Example being in charge of Early childhood');
+        await press(el, end('lee'));
+        $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        expect(focused(el)).toBe($(el, end('lee')));
+        await press(el, end('lee'));
+        await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-said]')).toBe('Ended. Lee Example is no longer in charge of Early childhood.');
+        expect(center.door.accessPage().positions.find((p) => p.Id === 'early-lead').Holders.map((h) => h.User)).toEqual(['jordan']);
+        expect($(el, end('lee'))).toBeNull();
+    });
+
+    test('an end that would do something else by now isn\'t sent, and one already done is said to be gone', async () => {
+        const { el, center, asked } = await render('morgan');
+        await press(el, '[data-action=end][data-user=jordan]');
+        center.door.changeAccess({ do: 'end', position: 'early-lead', user: 'lee' }, { by: 'dana' });
+        await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-problem]')).toMatch(/^Something changed since you opened this\./);
+        expect(el.shadowRoot.textContent).toContain('Nobody else is in charge there, so it will be empty.');
+        center.door.changeAccess({ do: 'end', position: 'early-lead', user: 'jordan' }, { by: 'dana' });
+        await press(el, '[data-action=take-yes]');
+        expect(cards(el)[0]).toBe('Waiting for a yes');
+        expect(focused(el)).toBe($(el, '[data-problem]'));
+        expect(asked.at(-1).change).toEqual({ do: 'end', position: 'early-lead', user: 'jordan' });
+        expect(center.door.accessPage().record.filter((e) => e.What === 'ended' && e.By === 'morgan')).toHaveLength(0);
+    });
+
+    test('stepping down is one\'s own alone, waits for a yes to the warning, and then says so', async () => {
+        const { el, center } = await render('morgan');
+        expect(el.shadowRoot.querySelectorAll('[data-action=step-down]')).toHaveLength(1);
+        expect($(el, '[data-action=step-down]').closest('li').textContent).toContain('Morgan Example (you)');
+        await press(el, '[data-action=step-down]');
+        expect(cards(el)).toEqual(['Step down as a super admin?']);
+        expect(el.shadowRoot.textContent).toContain('You stay let in to Camp.');
+        await press(el, '[data-action=back]');
+        expect(focused(el)).toBe($(el, '[data-action=step-down]'));
+        await press(el, '[data-action=step-down]');
+        await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-warned]')).toMatch(/one super admin/);
+        expect(center.door.accessPage().ok).toBe(true);
+        expect(text(el, '[data-action=take-yes]')).toBe('Step down all the same');
+        await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-said]')).toBe('You are no longer a super admin.');
+        expect(center.door.accessPage().ok).toBe(false);
+        expect(center.door.accessPage({ by: 'dana' }).users.find((u) => u.Id === 'morgan').Super).toBe(false);
+    });
+
+    test('the only super admin has no way to step down, and is told why', async () => {
+        const { el } = await render('morgan', { alter: (access) => (access.users.find((u) => u.Id === 'dana').Super = false) });
+        expect($(el, '[data-action=step-down]')).toBeNull();
+        expect(card(el, 'Super admins').textContent).toContain("You are the only super admin, so you can't step down.");
     });
 
     test('another super admin is asked for, not made', async () => {
@@ -257,7 +334,7 @@ describe('while the door is asked, and when it can\'t be', () => {
         const wait = () => (now.wait = new Promise((resolve) => (go = resolve)));
         await press(el, '[data-action=remove][data-id=dana]');
         wait();
-        await press(el, '[data-action=remove-yes]');
+        await press(el, '[data-action=take-yes]');
         expect($(el, '[data-action=back]').getAttribute('aria-disabled')).toBe('true');
         await press(el, '[data-action=back]');
         expect(cards(el)).toEqual(['Remove Dana Example?']);
@@ -270,7 +347,7 @@ describe('while the door is asked, and when it can\'t be', () => {
         await press(el, '[data-action=add-super]');
         wait();
         await askFor(el, 'super', { do: 'ask', want: 'super', user: 'lee' });
-        for (const action of ['look', 'remove']) {
+        for (const action of ['look', 'remove', 'end', 'step-down']) {
             expect($(el, `[data-action=${action}]`).getAttribute('aria-disabled')).toBe('true');
             await press(el, `[data-action=${action}]`);
             expect(cards(el)[0]).toBe('Waiting for a yes');
@@ -286,12 +363,12 @@ describe('while the door is asked, and when it can\'t be', () => {
         await press(el, '[data-action=remove][data-id=lee]');
         expect(el.shadowRoot.textContent).toContain('Takes Lee out of charge of Early childhood. Jordan Example stays.');
         expect(door.changeAccess({ do: 'remove', user: 'jordan' }, { by: 'dana' })).toMatchObject({ ok: true });
-        await press(el, '[data-action=remove-yes]');
+        await press(el, '[data-action=take-yes]');
         expect(door.accessPage().people.find((p) => p.id === 'lee').standing).toBe('user');
         expect(text(el, '[data-problem]')).toMatch(/^Something changed since you opened this\./);
         expect(focused(el)).toBe($(el, '[data-title]'));
         expect(el.shadowRoot.textContent).toContain('Nobody else is in charge there, so it will be empty.');
-        await press(el, '[data-action=remove-yes]');
+        await press(el, '[data-action=take-yes]');
         expect(cards(el)[0]).toBe('Lee Example is removed');
     });
 
@@ -372,6 +449,7 @@ describe('for someone in charge of a department', () => {
     test('in charge of several: who is in charge of each, then who can open each', async () => {
         const { el } = await render('sam');
         const own = ['Children and youth', 'Early childhood', 'After school', 'Camp'];
+        expect($(el, '[data-action=end]')).toBeNull();
         expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge here', ...own.map((name) => `Who can open ${name}`), 'Ask for someone to get in']);
         expect(card(el, 'Who can open Children and youth').querySelector('li').textContent).toBe('Sam Example (you)In charge of Children and youth');
         for (const other of ['Maple Community Center', 'Fitness', 'Executive Director']) expect(el.shadowRoot.textContent).not.toContain(other);

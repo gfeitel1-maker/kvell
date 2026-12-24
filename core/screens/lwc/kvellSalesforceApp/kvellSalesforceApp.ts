@@ -41,6 +41,7 @@ const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the re
 const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages it at your center.";
 /** SETUP-101: said, beside "Saved.", when the list can't be read again after a change saved. */
 const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
+const STEPPED_DOWN = 'You are no longer a super admin.';
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /** the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52), and what of People and access is theirs, where the door says (`peopleAndAccess`) */
@@ -756,8 +757,11 @@ export default class KvellSalesforceApp extends LightningElement {
         const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish') && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
         if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
-        if (this.data) this.load(this.centeredOn());
-        else this.openOnToday();
+        await (this.data ? this.load(this.centeredOn()) : this.openOnToday());
+        // Stepping down may have taken the screen that says so with it.
+        if (work.do !== 'change' || work.change['do'] !== 'stepDown' || here !== this.here || this.leaving || this.peopleAlone || isTheirs(this.data?.peopleAndAccess)) return;
+        if (this.data && !this.shut) this.notice = { text: STEPPED_DOWN };
+        else this.error = [STEPPED_DOWN, this.error].filter(Boolean).join(' ');
     }
 
     // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------

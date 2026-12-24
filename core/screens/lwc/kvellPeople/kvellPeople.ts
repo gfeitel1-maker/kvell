@@ -4,7 +4,7 @@ import { escapeKeeps } from 'c/kvellAskFirst';
 import { peopleView } from 'c/kvellPeopleWords';
 import type { DateText, Id } from 'kvell/types';
 import type { People, PeopleAnswer, PeopleWork } from 'c/kvellPeopleDesk';
-import type { PeoplePage, PeopleView } from 'c/kvellPeopleWords';
+import type { PeoplePage, PeopleView, Taking } from 'c/kvellPeopleWords';
 import type { Answers } from 'c/kvellPeopleAsk';
 
 let tokens = 0; // each change's own token, so only the answer to it settles it
@@ -17,11 +17,11 @@ type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'o
 /**
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
  * admin: the requests waiting and what a yes to each would open and to whom, who is in charge, who is let in by hand, the super admins,
- * everyone who signs in and removing them, what is outside Kvell's walls, and the access record. For someone in charge of a department:
+ * everyone who signs in and removing them, ending one position or let-in, stepping down, what is outside Kvell's walls, and the access record. For someone in charge of a department:
  * who can open it, asking for someone, and what they asked for; with several, who is in charge of each too. The door decides which of the two its page is, and everything here
  * is worded from that page alone (c/kvellPeopleWords).
  *
- * Deciding and removing are each a card by itself, so what is about to happen is read alone. Nothing is said to be done before the door
+ * Deciding, and taking anything away, are each a card by itself, so what is about to happen is read alone. Nothing is said to be done before the door
  * says so; what it refuses, or warns of, is said in its own words, with what to do next beside it, but for its asking to have the page
  * reloaded, which has been done by then. Buttons keep focus while the door is asked, and it is never left on nothing after.
  *
@@ -37,7 +37,8 @@ export default class KvellPeople extends LightningElement {
     view: PeopleView | null = null;
 
     deciding: Id | null = null; // the request whose card is open
-    removing: Id | null = null; // the person whose removal is open
+    taking: Taking | null = null; // what is about to be taken away, its card open
+    openedBy = ''; // the button a card was opened from, by its selector
     removedId: Id | null = null; // the person just removed
     removedName = '';
     askingSuper = false;
@@ -46,7 +47,7 @@ export default class KvellPeople extends LightningElement {
     problem = ''; // what the door said instead, or what may not have saved
     placeProblem = '';
     superProblem = '';
-    warned = ''; // the door's warning, waiting for "remove all the same"
+    warned = ''; // the door's warning, waiting for "all the same"
     asked = 0; // each ask that went through starts the form afresh
     sent: Sent | null = null;
     focusAfter: string | null = null; // a selector, or WHAT_IS_SAID, focused once it is drawn
@@ -109,7 +110,7 @@ export default class KvellPeople extends LightningElement {
         this.view = page ? peopleView(page, { now: Date.now() }) : null;
         if (!page) return;
         if (this.deciding && !page.requests.some((r) => r.Id === this.deciding)) this.deciding = null;
-        if (this.removing && !page.people.some((p) => p.id === this.removing && p.standing !== 'removed')) this.removing = null;
+        if (this.taking && !this.take) this.taking = null;
     }
 
     // ---------- asking the door ----------
@@ -156,7 +157,7 @@ export default class KvellPeople extends LightningElement {
         this.sent = null;
         if (answer.kind === 'warn') {
             this.warned = answer.message ?? '';
-            this.focusAfter = '[data-action="remove-yes"]';
+            this.focusAfter = '[data-action="take-yes"]';
             return;
         }
         if (!answer.ok) {
@@ -165,13 +166,13 @@ export default class KvellPeople extends LightningElement {
             else if (sent.about === 'super' && this.askingSuper && this.view) this.superProblem = words;
             else {
                 this.problem = words;
-                this.focusAfter = this.decision || this.removal ? '[data-title]' : WHAT_IS_SAID; // no card where the page couldn't be read again
+                this.focusAfter = this.decision || this.take ? '[data-title]' : WHAT_IS_SAID; // no card where the page couldn't be read again
             }
             return;
         }
         this.said = answer.alone ? `${sent.done} You decided it alone, and the access record says so.` : sent.done;
         this.deciding = null;
-        this.removing = null;
+        this.taking = null;
         this.focusAfter = WHAT_IS_SAID;
         if (sent.about === 'place' || sent.about === 'super') this.kept = { ...this.kept, [sent.about]: null };
         if (sent.about === 'place') this.asked += 1;
@@ -263,10 +264,17 @@ export default class KvellPeople extends LightningElement {
 
     look(event: Event & { currentTarget: HTMLElement }) {
         if (this.sent) return;
+        const { id } = event.currentTarget.dataset;
+        this.openCard(`[data-action="look"][data-id="${id}"]`);
+        this.deciding = id ?? null;
+    }
+
+    /** A card by itself in place of the lists, opened from the button `openedBy` names. */
+    openCard(openedBy: string) {
         this.keepForms();
         this.quiet();
         this.removedId = null;
-        this.deciding = event.currentTarget.dataset['id'] ?? null;
+        this.openedBy = openedBy;
         this.focusAfter = '[data-title]';
     }
 
@@ -297,10 +305,10 @@ export default class KvellPeople extends LightningElement {
     /** Back to the lists, onto the button it was opened from. */
     back() {
         if (this.sent) return;
-        this.focusAfter = this.deciding ? `[data-action="look"][data-id="${this.deciding}"]` : `[data-action="remove"][data-id="${this.removing}"]`;
+        this.focusAfter = this.openedBy;
         this.quiet();
         this.deciding = null;
-        this.removing = null;
+        this.taking = null;
     }
 
     // ---------- who is in charge, and who is let in ----------
@@ -310,7 +318,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     get tree() {
-        return (this.view?.tree() ?? []).map((p) => ({ ...p, className: `under level-${Math.min(p.level, 3)}`, isEmpty: p.positions.length > 0 && p.positions.every((x) => x.isEmpty) }));
+        return (this.view?.tree() ?? []).map((p) => ({ ...p, positions: p.positions.map((x) => ({ ...x, canEnd: this.isAll && x.holders.length > 0, holders: x.holders.map((h) => ({ ...h, endLabel: `End ${h.name} being in charge of ${p.name}${p.positions.length > 1 ? `, as ${x.title}` : ''}` })) })), className: `under level-${Math.min(p.level, 3)}`, isEmpty: p.positions.length > 0 && p.positions.every((x) => x.isEmpty) }));
     }
 
     /** Someone with one department is told who is in charge of it by who can open it, below. */
@@ -323,7 +331,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     get letIns() {
-        return this.view?.letInRows() ?? [];
+        return (this.view?.letInRows() ?? []).map((l) => ({ ...l, endLabel: `End letting ${l.name} in to ${l.text}` }));
     }
 
     // ---------- asking ----------
@@ -358,12 +366,17 @@ export default class KvellPeople extends LightningElement {
     }
 
     get superAdmins() {
-        return this.view?.superAdmins() ?? [];
+        return (this.view?.superAdmins() ?? []).map((s) => ({ ...s, canStepDown: this.view?.canStepDown === true && s.id === this._people?.page?.me }));
     }
 
     get superChoices() {
         const supers = new Set(this.superAdmins.map((s) => s.id));
         return this.choices.filter((c) => !supers.has(c.id));
+    }
+
+    /** Why there is no way to step down. */
+    get isOnlySuper() {
+        return this.isAll && !this.view?.canStepDown;
     }
 
     get showAddSuper() {
@@ -396,7 +409,7 @@ export default class KvellPeople extends LightningElement {
         return older ? `${older} more ${older === 1 ? 'is' : 'are'} in the older entries of the access record below.` : '';
     }
 
-    // ---------- everyone, and removing ----------
+    // ---------- everyone, and taking access away ----------
 
     get everyone() {
         return (this.view?.everyone() ?? []).map((p) => ({ ...p, removeLabel: `Remove ${p.name}` }));
@@ -407,45 +420,58 @@ export default class KvellPeople extends LightningElement {
     }
 
     openRemoval(event: Event & { currentTarget: HTMLElement }) {
+        const user = event.currentTarget.dataset['id'] as Id; // each button carries it, as those below do (the casts)
+        this.openTaking({ do: 'remove', user }, `[data-action="remove"][data-id="${user}"]`);
+    }
+
+    openEndHolder(event: Event & { currentTarget: HTMLElement }) {
+        const { position, user } = event.currentTarget.dataset as { position: Id, user: Id };
+        this.openTaking({ do: 'end', position, user }, `[data-action="end"][data-position="${position}"][data-user="${user}"]`);
+    }
+
+    openEndLetIn(event: Event & { currentTarget: HTMLElement }) {
+        const letIn = event.currentTarget.dataset['id'] as Id;
+        this.openTaking({ do: 'end', letIn }, `[data-action="end"][data-id="${letIn}"]`);
+    }
+
+    openStepDown() {
+        this.openTaking({ do: 'stepDown' }, '[data-action="step-down"]');
+    }
+
+    openTaking(taking: Taking, openedBy: string) {
         if (this.sent) return;
-        this.keepForms();
-        this.quiet();
-        this.removedId = null;
-        this.removing = event.currentTarget.dataset['id'] ?? null;
-        this.focusAfter = '[data-title]';
+        this.openCard(openedBy);
+        this.taking = taking;
     }
 
-    get removal() {
-        return this.removing ? this.view?.removal(this.removing) ?? null : null;
+    get take() {
+        return this.taking ? this.view?.taking(this.taking) ?? null : null;
     }
 
-    get removalTitle() {
-        return `Remove ${this.removal?.name ?? ''}?`;
-    }
-
-    get removeLabel() {
-        return `Remove ${this.removal?.first ?? ''}${this.warned ? ' all the same' : ''}`;
+    get takeLabel() {
+        return `${this.take?.yes ?? ''}${this.warned ? ' all the same' : ''}`;
     }
 
     /**
      * `sure` only once the door has warned, and its warning is beside the button. The door can't tell what was listed here, so it is sent
-     * only when a removal still does just that.
+     * only when it still does just that.
      */
-    remove() {
-        const { removal } = this;
-        if (!removal || this.sent) return;
-        this.removedName = removal.name;
-        const listed = (lines: string[] | undefined) => JSON.stringify([...lines ?? []].sort());
-        this.send({ do: 'remove', user: removal.id, ...(this.warned ? { sure: true } : {}) }, { about: 'remove', user: removal.id, done: `${removal.name} is removed.` },
-            (page) => listed(peopleView(page).removal(removal.id)?.now) === listed(removal.now));
+    takeAway() {
+        const { take, taking } = this;
+        if (!take || !taking || this.sent) return;
+        const isRemoval = taking.do === 'remove';
+        if (isRemoval) this.removedName = this.view?.nameOf(taking.user) ?? '';
+        const listed = (shown: typeof take | null) => JSON.stringify([shown?.now, shown?.stays].map((lines) => [...lines ?? []].sort()));
+        this.send({ ...taking, ...(this.warned ? { sure: true } : {}) }, { about: isRemoval ? 'remove' : 'other', ...(isRemoval ? { user: taking.user } : {}), done: take.done },
+            (page) => listed(peopleView(page).taking(taking)) === listed(take));
     }
 
     keep() {
         this.back();
     }
 
-    /** Escape keeps them, as Keep does; never while the door is being asked. */
-    removalKey(event: KeyboardEvent) {
+    /** Escape leaves things as they are, as Keep does; never while the door is being asked. */
+    takeKey(event: KeyboardEvent) {
         if (escapeKeeps(event)) this.keep();
     }
 

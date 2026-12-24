@@ -175,7 +175,7 @@ describe('a center whose access Kvell keeps', () => {
             await settle();
             let answer;
             peopleChange.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-            screen.querySelector('[data-action=remove-yes]').click();
+            screen.querySelector('[data-action=take-yes]').click();
             await settle();
             const other = ['camp', 'early'].find((id) => id !== app(el).location);
             if (to === 'day') await go(el, 'day');
@@ -227,6 +227,28 @@ describe('a center whose access Kvell keeps', () => {
         screen.querySelector('[data-action=finish-all]').click();
         await settle();
         expect(peopleFinish).toHaveBeenCalledWith({ user: null });
+    });
+
+    test('stepping down that takes the screen with it is still said: on the start page, or where nothing opens at all', async () => {
+        for (const me of ['morgan', 'dana']) {
+            const { el } = await open(me);
+            if (me === 'morgan') await go(el, 'people');
+            const screen = people(me === 'morgan' ? app(el) : el).shadowRoot;
+            screen.querySelector('[data-action=step-down]').click();
+            await settle();
+            for (let i = 0; i < 2; i++) { // the second, to the door's warning
+                screen.querySelector('[data-action=take-yes]').click();
+                await settle();
+            }
+            if (me === 'morgan') {
+                expect(people(app(el))).toBeNull();
+                expect(app(el).notice.text).toBe('You are no longer a super admin.');
+            } else {
+                expect(people(el)).toBeNull();
+                expect(el.shadowRoot.querySelector('[role=alert]').textContent).toMatch(/^You are no longer a super admin\. You don't have access to Kvell\./);
+            }
+            el.remove();
+        }
     });
 
     test('Setup\'s Who can open points to it, and asks nothing', async () => {

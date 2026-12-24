@@ -99,14 +99,16 @@ let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `
 
 `c-kvell-people` draws the page. `c/kvellPeopleWords` puts it in words, from the page alone; `c/kvellPeopleDesk` makes the calls for every part (`kvellSalesforceApp`, which Windows and Cloudflare show too, and the preview) and holds to this: nothing is said to be done before the door says so, a
 refusal or a warning is said in the door's words, and after any answer but a warning the page is read again first. So for `gone` the screen leaves out the door's "Please reload the page", and names the request.
-The door can't tell what a removal's card listed, so the page is read again just before a removal is sent, and one that would do anything else is shown again instead. A yes or no pressed just before another location is chosen is waited for, and one refused is said there (SHOW-137). What only one part can say (who sees past Kvell there, what a removal leaves) is `c/kvellPart`'s `people`.
+The door can't tell what a removal's card listed, so the page is read again just before a removal, an ending or a stepping down is sent, and one that would do anything else is shown again instead. A yes or no pressed just before another location is chosen is waited for, and one refused is said there (SHOW-137). What only one part can say (who sees past Kvell there, what a removal leaves) is `c/kvellPart`'s `people`.
 
 - The list of screens has it only where the load's `peopleAndAccess` is `"all"` or `"ask"`. A load without the field, from a center not moved over, changes nothing on any screen, and none of the calls is made.
 - A department whose first setup isn't finished shows only that (SETUP-180), so the first setup has a way to People and access where it is offered.
 - Someone who opens no location but has `"all"` or `"ask"` gets this screen by itself, with a button to look again.
 - In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
 - `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
-- Not on the screen yet, though the door does them: ending one let-in or holder, stepping down, adding a position, and asking for a department to be moved.
+- A super admin ends one let-in, or one person's being in charge, by "End" beside it, and steps down by "Step down" beside their own name; each is a card of its own first, with what it does, what they then no longer open, and what stays. Ending takes every time that person holds that position. The only super admin has no "Step down", and is told why.
+  Where stepping down takes the screen away, the frame says it was done.
+- Not on the screen yet, though the door does them: adding a position, and asking for a department to be moved.
 - Someone in charge of a department has a card for each they may ask for, "Who can open Camp", from the page's `openers`: "In charge of Camp", "Through a position above" or "Let in by hand". With several they have "Who is in charge here" too, which says which are empty.
 - To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.
 
