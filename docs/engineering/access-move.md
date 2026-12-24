@@ -3,7 +3,7 @@
 How one center goes from today's access (ACCESS-42 to ACCESS-53) to People and access (ACCESS-54 to ACCESS-70), and how a person is erased after that. Who may is [the access question](access-question.md)'s,
 what a change does is [changes to access](access-changes.md)'s, and what the doors do around them is [access at the door](access-door.md)'s and [Salesforce's page](access-salesforce.md)'s. The last section lists what this page changes in those.
 
-**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it three parts are built: erasing (5 of "The pull requests"), working out the move, `move(facts, answers, now)` (1), and the switch on Salesforce (3), whose Apex has never been compiled or run: its first dry run is still to come. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed; nor has "The calls the page makes". No center is moved.**
+**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it four parts are built: erasing (5 of "The pull requests"), working out the move, `move(facts, answers, now)` (1), the switch on Cloudflare and in the preview (2), and the switch on Salesforce (3), whose Apex has never been compiled or run: its first dry run is still to come. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed; nor has "The calls the page makes". Only a test can open a move, and no center is moved.**
 
 Three limits hold throughout:
 
@@ -38,9 +38,11 @@ It takes two proofs: something only the account runner can do, then their own ye
 | **Cloudflare** | They add a setting to the Worker, `KVELL_MOVE`, holding a day and one full email address: `2027-03-02 pat@example.com`. Anything else (two addresses, a domain, `everyone`, a day still to come anywhere in the world) opens nothing, and the Worker's log says so | Whoever Access signs in with that email |
 | **One computer** | Not offered: see "Windows" | Nobody |
 
-- An opened move lasts 14 days, on Cloudflare from the day in the setting. Then the page is gone and the draft with it, until it is opened again. On Salesforce the same person can run `open` again before that: the draft stays, Kvell looks again, and it lasts 14 days from then. A draft that has run out stays in the record, where nobody is shown it, until a move is opened again.
+- An opened move lasts 14 days, on Cloudflare from the day in the setting: with March 2 in it, `until` is March 16. Then the page is gone and the draft with it, until it is opened again.
+  On Salesforce the same person can run `open` again before that: the draft stays, Kvell looks again, and it lasts 14 days from then. A draft that has run out stays in the record, where nobody is shown it, until a move is opened again.
+  On Cloudflare no zone is settled yet, so a day has come once it has anywhere in the world, and the last day is over once it is over everywhere.
 - **After the switch the page stays,** for the same person and 14 days more, with nothing on it but what is left to tidy and the check. Who that is comes from the kept move, not from the setting, so on Cloudflare the setting can be used up, and deleted, without closing it.
-- **One at a time.** On Salesforce `open` is refused while someone else has a move open, and names them. `KvellMove.takeOver();` throws their draft away and starts afresh; it is refused while a hold counts or once the center is moved over. On Cloudflare, changing the email in the setting does the same, and the page tells the new person that a draft was thrown away.
+- **One at a time.** On Salesforce `open` is refused while someone else has a move open, and names them. `KvellMove.takeOver();` throws their draft away and starts afresh; it is refused while a hold counts or once the center is moved over. On Cloudflare, changing the email in the setting does the same, and the page tells the new person that a draft was thrown away, if any answer had been kept in it. The same person on a new day keeps their draft, with the new day's 14 days, but a super admin has to open Kvell again before the yes: having come while the last one was open doesn't show the sign-in works now. A setting that is deleted closes the page; the draft waits, until its last day, for the setting to be put back.
 - **The Cloudflare setting works once.** When the move it opened is saved, runs out or is replaced, Kvell remembers a digest of the setting, and the same one never opens anything again. So one left behind does nothing.
 - The page is reached from Setup, Your Center: "Move to People and access". Nobody else sees that line. Someone with the old permission doesn't either, since they don't run the account.
 - Someone who may see the page but opens no location, before the move or after it, gets this page by itself, as People and access does. So an account runner who isn't an admin of the center can still finish and check.
@@ -258,7 +260,11 @@ What was compared is kept with the move, as ids: `Opens`, and what the account r
 ### Cloudflare
 
 One call, one save in SQLite. The place answers one call at a time, so nothing comes between looking and saving. In one transaction: `access` goes into the state, its first entries into the access record, one line into each location's history, the draft becomes the kept comparison, and older versions are shut out ("Going back to an older version"). If any of it fails, none of it is kept and the center is as it was.
+Two calls that come at the same moment can both be answered before the first is written. When that write fails, both are told that nothing was saved.
 Owners, boxes and people chosen stay stored as they were. Nothing reads them any more. There is no half finished move on Cloudflare.
+The mark is a digest of all that `move` was given and what it answered, but for when it was asked. The digest is waited for, so the yes checks it, and then the door works the same out again inside the switch and stops if it differs by a letter.
+The door compares everything else it keeps before and after, and takes the switch back if any of it changed. The access records are read back from SQLite inside the same save, and must be what was written. Whoever has the old permission, never signed in and was brought over is remembered with their name and email in that save too, as if they had signed in.
+The kept comparison is ids only: who was to open what, the super admins, how many entries the access record had, and the answers without `Name` and `Titles`, `Zone` only when it was used. Those two are the only answers that are typed. While the move is a draft, erasing anyone's details drops both from it in the same save, since either may hold their name, and the account runner types them again.
 
 ### Salesforce
 
@@ -330,6 +336,7 @@ A quiet hour is still best, and the skill says so.
 **Undo.** Changes to schedules, rooms and teachers from before the move can still be undone by whoever made them and still opens the location. The move's own line can't: "Moving to People and access can't be undone. Nothing was undone." An Undo of an old who-can-open change is refused already (access-door.md).
 
 **A location opened from a Kvell file and never changed** can be removed whole today (FILE-10). On Salesforce the change of owner counts as a change, so that ends. The page lists any such location, to remove first if it was only for a look.
+On Cloudflare and in the preview nothing of the location changes, and the move's own line in its history doesn't count as one. So it can still be removed whole, by whoever opened the file and still opens the location, and a file still being opened goes on.
 
 ## The calls the page makes
 
@@ -339,6 +346,9 @@ Two calls, named and answered as `accessPage` and `changeAccess` are ([access-do
 |---|---|---|
 | `movePage()` | `KvellMove.page` | Reads, and saves nothing. A refusal is thrown |
 | `changeMove(change)` | `KvellMove.change`, the change as text of JSON | One change. A refusal is answered |
+
+On Cloudflare and in the preview both are answered beside the door, by `core/door/moveDesk.ts`, since what they need isn't the door's: the setting, the draft, the days, and a digest that is waited for. The door has the three things that need its records, alike in `memoryDoor.js` and in Rust: `moveLook` (the facts, and what `move` makes of them), `moveOver` (the switch) and `moveCheck`.
+`core/door/host.ts` answers `KvellMove.page` and `KvellMove.change` from the desk where it is given one. Kvell on one computer gives it none, so both refuse everyone there.
 
 Each asks first whether whoever calls may see the page ("Who may start it, and from where"). Both may be waited for, as `file.look` is, since Cloudflare's digest is. Neither is a history entry, and the connector offers neither.
 `open` and `takeOver` are not among them, and no screen can reach either. Until the last pull request, outside a test, both calls refuse everyone, and no load says anything of a move.
@@ -479,7 +489,7 @@ What guards against a mistake comes before the yes: every difference by name, an
 
 An older version doesn't know the access records. On Cloudflare it would read the state, leave `access` out and write the state back without it: everyone ever removed could come in again, and nobody would be told. So it is stopped, not only advised against:
 
-- **Cloudflare.** At the switch, `kept.ts` keeps the state under a new name (`state over`), and leaves under the old one (`state`) a text that isn't JSON: "Moved over to People and access. This needs a newer Kvell." An older version fails to read it, answers everyone "Kvell couldn't read what it keeps", and writes nothing. Putting the newer one back is the whole repair. A test runs `kept.ts` and `place.ts` as they are on `main` today against a moved center.
+- **Cloudflare.** At the switch, `kept.ts` keeps the state under a new name (`state over`), and leaves under the old one (`state`) a text that isn't JSON: "Moved over to People and access. This needs a newer Kvell." An older version fails to read it, answers everyone "Kvell couldn't read what it keeps", and writes nothing. Putting the newer one back is the whole repair. A test runs `kept.ts` and `place.ts`, with the keeper built then, as they were on `main` when this was built, against a moved center: it takes them from git by their commit, so `main` moving on changes nothing. A center kept by an older version opens in this one as it was, and stays not moved over.
 - **Salesforce.** An older version would leave the shares as they last were, so removed people stay out. But first and last days would stop, and nobody could change who opens a location. An older checkout runs its own older `deploy-copy.mjs`, so a check there can't stop it. The stop is in the org:
   - **A kept test,** `KvellStaysMovedTest`, looks at the real org. When the center is moved over, it fails unless the `KvellCenter` trigger, `KvellLocations` and `KvellAccess` there ask `KvellAccessStore` (it reads their text: to check). An older checkout doesn't hold this test and doesn't delete it, so Salesforce runs it with the rest and refuses the deploy.
   - **`deploy-copy.mjs`** asks the org too, from this version on, so whoever has it hears why before anything is sent. It asks only when what it is about to send doesn't ask `KvellAccessStore`, and sends nothing when the org can't be asked.
@@ -569,7 +579,7 @@ What goes and what stays is as now. Three things change.
 
 In a department they open, everything is as now.
 
-**Names typed in a move not made yet.** The draft holds a center's name and titles, as typed, and a draft that ran out keeps them. So an erasure locks the move's record before anything else, and takes the names out of those two answers in its own save. The draft's number goes up, so a page open elsewhere can't send them back. During a hold it is not refused: it changes no answer about who opens what, and the switch then writes what the erasure left. If the switch has the record just then, or moved the center over while the erasure waited, it is refused: "Access is being moved just now. Please try again in a few minutes. Nothing was erased." Built on Salesforce; the Cloudflare part's draft needs the same before a move can be opened there.
+**Names typed in a move not made yet.** The draft holds a center's name and titles, as typed, and a draft that ran out keeps them. So an erasure locks the move's record before anything else, and takes the names out of those two answers in its own save. The draft's number goes up, so a page open elsewhere can't send them back. During a hold it is not refused: it changes no answer about who opens what, and the switch then writes what the erasure left. If the switch has the record just then, or moved the center over while the erasure waited, it is refused: "Access is being moved just now. Please try again in a few minutes. Nothing was erased." That is Salesforce. On Cloudflare and in the preview an erasure while the move is a draft drops the typed name and titles whole, in the same save, and they are asked again.
 
 **Titles, and names kept in the access record.** A name can be in a position's `Title` or a part's `Name`, and in the entries that copied them: `addedPosition`, `removedPart`, `moved`. In the same save, the erasure replaces the names it looks for (HIST-30) in those fields alone, with "Former teacher". It takes the access lock first, as every save that needs it does.
 This is the one time an entry is changed: a new way in to `KvellAccessStore` and `kept.ts` that can write only those two fields, and only from an erasure. Everything else in an entry is an id, a date or one of Kvell's own words.
@@ -665,7 +675,7 @@ Bringing the matching together also changed what erasing finds with the keeper i
 
 **3 is built, and none of it has run.** Its Apex tests play copies 1 to 8, 10 and 11, copy 10 as made-up facts and not real accounts, and do each job in turn within one test, since a test may have Salesforce run only one. So a job started from a job, the hourly job by itself, the lock two people wait for, and a save of a queue, a schedule or a permission set beside Kvell's records are still to be seen. To check besides: that a super admin may schedule the hourly job, that whoever runs the account can ask `UserRecordAccess` about others, and that a test reads the text of Apex.
 
-1 came next. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
+1 came next, and then 2 and 3 side by side, all built. 4 is next. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.
 
 ## What this changes in the other pages

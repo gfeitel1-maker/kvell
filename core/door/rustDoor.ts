@@ -218,7 +218,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'know', 'email', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'moveLook', 'moveCheck', 'know', 'email', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -428,6 +428,10 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             if ((answer as { ok?: unknown } | null)?.ok && asked?.do === 'eraseName') forget(asked.user);
             return answer;
         },
+        /** A center's move to People and access (docs/engineering/access-move.md), as memoryDoor answers it. */
+        moveLook: (answers, { by, old = [], came = [] } = {}) => call('moveLook', { answers, by, old, came }),
+        moveOver: (answers, { by, old = [], came = [], text } = {}) => call('moveOver', { answers, by, old, came, text }),
+        moveCheck: (kept, { by } = {}) => call('moveCheck', { kept, by }),
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
             part: async (location, list, after, { by } = {}) => call('file.part', { location, list, after, by }),

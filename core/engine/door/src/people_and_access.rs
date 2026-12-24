@@ -76,7 +76,7 @@ fn not_saved_as(kind: &str, why: &str, said: &str) -> Value {
 
 /// How someone stands in the records, as stored.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Standing {
+pub(crate) enum Standing {
     /// A user who counts.
     User,
     Removed,
@@ -91,7 +91,7 @@ impl<H: Host> Door<H> {
 
     /// Today, on the clock of the center's zone for access; missing when that can't be read, so every
     /// answer is a no.
-    fn access_day(&self) -> Value {
+    pub(crate) fn access_day(&self) -> Value {
         match self.access.as_ref().map(|a| a.get("zone")) {
             Some(Value::String(zone)) if !zone.is_empty() => self
                 .host
@@ -103,7 +103,7 @@ impl<H: Host> Door<H> {
 
     /// The records as the question is given them: whoever is turned off as removed, but for the sign-ins
     /// of `named`, the user to be removed or have their name taken out, who are handed over as stored.
-    fn handed(&self, access: &Value, named: Option<&Value>) -> Value {
+    pub(crate) fn handed(&self, access: &Value, named: Option<&Value>) -> Value {
         let users = access.get("users");
         let Some(users) = users.as_array().filter(|_| !self.left.is_empty()) else {
             return access.clone();
@@ -201,7 +201,7 @@ impl<H: Host> Door<H> {
     // ---------- A location added or removed ----------
 
     /// The next id the door would make that is no `Id` or `Person` in `access`, and its number.
-    fn next_access_id(&self, access: &Value) -> (f64, Value) {
+    pub(crate) fn next_access_id(&self, access: &Value) -> (f64, Value) {
         let mut n = self.n;
         loop {
             n += 1.0;
@@ -654,7 +654,7 @@ impl<H: Host> Door<H> {
     /// Who opens each of these parts today, each once, and which way: in charge of it, by a position above
     /// it, or let in by hand, the first that is so. The question's to say each time, asked of the records
     /// whole, then without the let-ins, and then with every part apart.
-    fn openers(&self, access: &Value, parts: &[&Value]) -> Value {
+    pub(crate) fn openers(&self, access: &Value, parts: &[&Value]) -> Value {
         let day = self.access_day();
         let handed = self.handed(access, None);
         let held = handed.with("letIns", list(vec![]));
@@ -773,21 +773,25 @@ fn lists_are_lists(access: &Value) -> Step<()> {
 
 // ---------- The records, read ----------
 
-fn is_id(id: &Value) -> bool {
+pub(crate) fn is_id(id: &Value) -> bool {
     id.as_str().is_some_and(|id| !id.is_empty())
 }
 
 /// What a list holds; nothing when it is missing or isn't one.
-fn items<'a>(of: &'a Value, name: &str) -> &'a [Value] {
+pub(crate) fn items<'a>(of: &'a Value, name: &str) -> &'a [Value] {
     of.get_ref(name).as_array().unwrap_or_default()
 }
 
 /// The records in a list.
-fn entries<'a>(of: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
+pub(crate) fn entries<'a>(of: &'a Value, name: &str) -> impl Iterator<Item = &'a Value> {
     items(of, name).iter().filter(|e| e.as_object().is_some())
 }
 
-fn with_id<'a>(of: &'a Value, name: &str, id: &'a Value) -> impl Iterator<Item = &'a Value> {
+pub(crate) fn with_id<'a>(
+    of: &'a Value,
+    name: &str,
+    id: &'a Value,
+) -> impl Iterator<Item = &'a Value> {
     entries(of, name).filter(move |e| is_id(id) && e.get_ref("Id").same(id))
 }
 
@@ -830,7 +834,7 @@ fn one_user() -> Value {
 }
 
 /// Whether someone is a user who counts.
-fn counts(access: &Value, id: &Value) -> bool {
+pub(crate) fn counts(access: &Value, id: &Value) -> bool {
     let part = "part".into();
     would_open(
         access.get("users"),
@@ -844,7 +848,7 @@ fn counts(access: &Value, id: &Value) -> bool {
 }
 
 /// Whether `above` is on the chain of `part`, which isn't broken.
-fn is_under(access: &Value, part: &Value, above: &Value) -> bool {
+pub(crate) fn is_under(access: &Value, part: &Value, above: &Value) -> bool {
     would_open(
         one_user(),
         &"user".into(),
@@ -870,7 +874,7 @@ fn has_not_ended(to: &Value, day: &Value) -> bool {
     )
 }
 
-fn standing(access: &Value, id: &Value) -> Standing {
+pub(crate) fn standing(access: &Value, id: &Value) -> Standing {
     let mut held = with_id(access, "users", id);
     match (held.next(), held.next()) {
         (None, _) => Standing::Absent,
@@ -944,7 +948,7 @@ fn has_broken_text(v: &Value) -> bool {
 }
 
 /// The same value: a record's fields in any order, a list's items in theirs. A missing field isn't null.
-fn equal(a: &Value, b: &Value) -> bool {
+pub(crate) fn equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Array(a), Value::Array(b)) => {
             a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| equal(a, b))

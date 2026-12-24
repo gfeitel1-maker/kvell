@@ -1,6 +1,7 @@
 //! Working out a center's move to People and access (docs/engineering/access-move.md, "What the move is
 //! given, and what it answers"): what must still be answered, the access records the center would have, and
-//! who opens each location today and after, with why for every difference. Nothing calls it yet.
+//! who opens each location today and after, with why for every difference. The door calls it
+//! (core/engine/door/src/moving.rs), and saves what it makes.
 //!
 //! Who opens a location after the move is asked of `may` on the very records that would be saved, and why
 //! someone no longer does is worked out from the facts and the answers alone. So a mistake in making the
