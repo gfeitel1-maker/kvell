@@ -525,8 +525,10 @@ test('an erasure while the move is a draft takes what was typed into it away too
     assert.equal(done.ok, true, JSON.stringify(done));
     assert.ok(!everything(k.store).includes('Ana Example'));
     const now = await page(k);
-    assert.deepEqual([now.answers, now.draft], [{ One: true }, 2]);
+    assert.deepEqual([now.answers, now.draft, now.cloudflare.typedGone], [{ One: true }, 2, true], 'and the page is told');
     assert.equal((await change(k, { do: 'yes', mark })).why, 'shown');
+    assert.deepEqual(await change(k, { do: 'answer', draft: 2, answers: { One: true, Name: 'Example center' } }), { ok: true });
+    assert.equal((await page(k)).cloudflare.typedGone, false, 'until the next answer');
 });
 
 test('a draft so long that it is kept in pieces is kept whole or not at all, whichever write fails', async () => {
@@ -721,7 +723,7 @@ test('only whoever the setting names sees the page or is told of it, and a new n
     k.restart({ KVELL_MOVE: `2027-03-01 ${at('pat')}` });
     k.restart({ KVELL_MOVE: `2027-03-02 ${at('sam')}` });
     const sams = await page(k, 'sam');
-    assert.deepEqual([sams.answers, sams.draft, sams.cloudflare], [{}, 0, { thrownAway: true, oldSetting: true }]);
+    assert.deepEqual([sams.answers, sams.draft, sams.cloudflare], [{}, 0, { thrownAway: true, typedGone: false, oldSetting: true }]);
     assert.deepEqual(await page(k), { refused: NO_MOVE });
 });
 

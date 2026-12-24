@@ -39,7 +39,8 @@ const KINDS: Partial<Record<keyof typeof WORDS, 'changed' | 'problem'>> = { show
 
 /** A change on the page as it came in: each field is checked where it is read. */
 type Asked = Partial<Record<'do' | 'answers' | 'draft' | 'email' | 'mark', unknown>>;
-interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean }
+/** `typedGone`: an erasure took out what was typed, and nothing has been answered since. */
+interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean; typedGone?: boolean }
 /** The page, or its refusal. */
 type MovePage = Awaited<ReturnType<MoveCalls['page']>>;
 /** What is kept of a move: `draft` until the switch, `done` after it; neither once it ran out. */
@@ -179,7 +180,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             ask: answer.Ask, opens: answer.Opens, notOver: answer.NotOver, nobody: answer.Nobody,
             center: { parts, users, positions: positions.map(({ Id, Part, Title }) => ({ Id, Part, Title })) },
             lookedAt: look.at, mark: await digestOf(look.text),
-            cloudflare: { thrownAway: draft.thrownAway, oldSetting: place.old.isRead }
+            cloudflare: { thrownAway: draft.thrownAway, typedGone: draft.typedGone === true, oldSetting: place.old.isRead }
         };
     }
 
@@ -209,7 +210,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (refused) return refused;
             const draft = move.draft!; // there, as just asked
             if (does.draft !== draft.number) return no('shown');
-            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1 } });
+            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: false } });
             return { ok: true };
         }
         if (does.do === 'look') return notFor('draft') ?? { ok: true };
@@ -290,7 +291,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (!move?.draft) return null;
             const { Name, Titles, ...answers } = move.draft.answers as Record<string, unknown>; // `answer` kept only what is a record
             if (Name === undefined && Titles === undefined) return null;
-            return { ...move, draft: { ...move.draft, answers, number: move.draft.number + 1 } };
+            return { ...move, draft: { ...move.draft, answers, number: move.draft.number + 1, typedGone: true } };
         },
         readAgain: () => void (held = undefined)
     };
