@@ -20,6 +20,16 @@ private class KvellMoveAfterTest {
         Test.stopTest();
     }
 
+    /**
+     * Test.stopTest, without the hourly job this test scheduled: Salesforce would run it there and then, looking at everyone the org itself
+     * has, in more pieces than a test may have it run.
+     */
+    private static void endTest() {
+        Id job = hourly();
+        if (job != null) System.abortJob(job);
+        Test.stopTest();
+    }
+
     /** This step alone, whatever it asks for next: "" for nothing. */
     private static String done(String what) {
         KvellMove.askedInTest.clear();
@@ -29,6 +39,7 @@ private class KvellMoveAfterTest {
 
     /** Everything that is left, in order, as the steps ask for it. */
     private static void goOn() {
+        KvellMove.askedInTest.clear(); // what a step done by itself asked for
         KvellTestMove.ok(KvellTestMove.sent(KvellTestMove.doing('goOn')), 'go on');
         Assert.areEqual(new List<String>{ 'schedule' }, KvellMove.askedInTest, 'from the first piece');
         KvellTestMove.work();
@@ -75,7 +86,7 @@ private class KvellMoveAfterTest {
         Assert.areEqual('done', page.get('stage'), 'the move is done');
         Assert.areEqual(new List<String>(), KvellTestMove.left(page), 'with nothing left');
         Assert.isNotNull(((Map<String, Object>) page.get('salesforce')).get('sharesAt'), 'and it says when the shares were right');
-        Test.stopTest();
+        endTest();
     }
 
     /** What is left, with the old permission said once however many hold it. */
@@ -106,7 +117,7 @@ private class KvellMoveAfterTest {
         done('match');
         Assert.areEqual(shares, JSON.serialize([SELECT Id FROM Kvell_Center__Share ORDER BY Id]), 'the same shares, none made again');
         assertAllDone('twice over');
-        Test.stopTest();
+        endTest();
     }
 
     // Stopped after the hourly job, whoever made the move goes on: once, and not again while it runs.
@@ -123,7 +134,7 @@ private class KvellMoveAfterTest {
         assertAllDone('gone on');
         KvellTestMove.ok(KvellTestMove.sent(KvellTestMove.doing('goOn')), 'with nothing left');
         Assert.isTrue(KvellMove.askedInTest.isEmpty(), 'nothing is started');
-        Test.stopTest();
+        endTest();
     }
 
     // So does any super admin, by the button People and access has for what is left in Salesforce, which names it.
@@ -141,7 +152,7 @@ private class KvellMoveAfterTest {
         Test.startTest(); // its own count of queries
         KvellTestMove.work();
         assertAllDone('by a super admin');
-        Test.stopTest();
+        endTest();
     }
 
     // A department with a share that can't be saved is put back whole, keeps its owner, and is named until it can be.
@@ -149,18 +160,18 @@ private class KvellMoveAfterTest {
     static void aDepartmentWhoseSharesCanNotBeSavedStaysAsItWas() {
         KvellTestMove.meet();
         done('schedule');
-        String before = JSON.serialize([SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Name != 'Cedar Example' ORDER BY Id]);
-        KvellAccessShares.refusedInTest = KvellTestMove.people.get('Dana').Id; // who is at Maple and Birch
+        String before = JSON.serialize([SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Name != 'Birch Example' ORDER BY Id]);
+        KvellAccessShares.refusedInTest = KvellTestMove.people.get('Blake').Id; // who has no share yet: Maple is every admin's, and Cedar is Blake's own
         done('tidy');
         KvellAccessShares.refusedInTest = null;
-        Assert.areEqual(before, JSON.serialize([SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Name != 'Cedar Example' ORDER BY Id]), 'the two are as they were');
-        Assert.isTrue(KvellTestAccess.seen(KvellTestMove.people.get('Dana')).contains('Birch'), 'and she sees them still');
-        Assert.areEqual(new List<String>{ 'location Birch', 'location Maple' }, locationsLeft(), 'both are named');
+        Assert.areEqual(before, JSON.serialize([SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Name != 'Birch Example' ORDER BY Id]), 'the two are as they were');
+        Assert.isTrue(KvellTestAccess.seen(KvellTestMove.people.get('Blake')).contains('Cedar'), 'and an owner with no share still sees their own');
+        Assert.areEqual(new List<String>{ 'location Cedar', 'location Maple' }, locationsLeft(), 'both are named, and Birch is done');
         KvellMove.runningInTest = false;
         Test.startTest(); // its own count of queries
         goOn();
         assertAllDone('once it can be saved');
-        Test.stopTest();
+        endTest();
     }
 
     // While a department is as it was, whoever would lose sight of it without the old permission keeps that, and is named. Someone it shows nothing they open loses it.
@@ -184,7 +195,7 @@ private class KvellMoveAfterTest {
         goOn();
         assertAllDone('gone on');
         Assert.areEqual(new Set<String>{ 'Maple', 'Birch', 'Cedar' }, KvellTestAccess.seen(oakley), 'by their own shares now');
-        Test.stopTest();
+        endTest();
     }
 
     private static List<String> locationsLeft() {
@@ -217,7 +228,7 @@ private class KvellMoveAfterTest {
         }
         done('match');
         Assert.areEqual('done', KvellTestMove.page().get('stage'), 'the next matching finishes it');
-        Test.stopTest();
+        endTest();
     }
 
     // The hourly job that is there and hasn't found the shares right for over 3 hours, as when whoever it ran as is gone, is scheduled afresh.
@@ -261,7 +272,7 @@ private class KvellMoveAfterTest {
         Boolean namesRiley = false;
         for (Object person : (List<Object>) page.get('people')) if (((Map<String, Object>) person).get('Name') == 'Riley Example') namesRiley = true;
         Assert.isTrue(namesRiley, 'everyone it speaks of has a name');
-        Test.stopTest();
+        endTest();
     }
 
     // Looking at dashboards and reports is only said, by whoever made the move, and kept with when.

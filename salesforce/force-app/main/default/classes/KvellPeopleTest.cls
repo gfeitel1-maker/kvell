@@ -320,7 +320,7 @@ private class KvellPeopleTest {
         Assert.areEqual(new List<Object>{ (String) idOf('Dana') }, shows.get('to'), 'whom a move opens it to');
 
         Map<String, Object> salesforce = salesforceOf(page);
-        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt' }, salesforce.keySet(), 'what only Salesforce says');
+        Assert.areEqual(new Set<String>{ 'entries', 'from', 'seesAll', 'seenPast', 'left', 'sharesAt', 'moveLeft' }, salesforce.keySet(), 'what only Salesforce says');
         Assert.areEqual(0, salesforce.get('entries'), 'no entry yet');
         Assert.isNull(salesforce.get('from'), 'so nowhere they start');
         Map<String, Object> seesAll = (Map<String, Object>) salesforce.get('seesAll');
