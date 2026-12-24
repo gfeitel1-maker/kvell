@@ -179,6 +179,7 @@ export class Place {
     declare keys: Record<string, string> | null;
     declare people: Record<string, { email: string; name: string }>;
     declare users: Record<string, string>;
+    declare emails: Record<string, string>;
     declare overseers: string[];
 
     constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm }: { clock?: () => number; wasm?: WebAssembly.Module } = {}) {
@@ -234,9 +235,10 @@ export class Place {
         const kept = this.kept.read();
         this.people = (this.kept.recall('people') as typeof this.people | null) ?? {}; // id -> { email, name }, as `remember('people', …)` kept it
         this.users = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.name]));
+        this.emails = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.email]));
         this.overseers = Object.entries(this.people).filter(([, p]) => this.overseer(p.email)).map(([id]) => id);
         const saved = kept.state ? { ...kept.state, history: kept.history } : { history: kept.history };
-        this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, overseers: this.overseers, saved });
+        this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, emails: this.emails, overseers: this.overseers, saved });
     }
 
     /**
@@ -249,6 +251,7 @@ export class Place {
         this.people[person.id] = { email: person.email, name: person.name };
         this.kept.remember('people', this.people);
         this.users[person.id] = person.name;
+        this.emails[person.id] = person.email;
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
     }
 

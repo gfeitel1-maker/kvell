@@ -365,7 +365,8 @@ impl<H: Host> Door<H> {
             let none_to_open =
                 locations.is_empty() && (!door.centers().is_empty() || door.is_no_user());
             let can_erase = door.may_erase(&by);
-            Ok(record(vec![
+            let people_and_access = door.access.is_some().then(|| door.people_and_access(&by));
+            let mut answer = vec![
                 ("now", text(&at)),
                 ("me", by),
                 ("location", mine),
@@ -382,7 +383,12 @@ impl<H: Host> Door<H> {
                 ("canErase", Value::Bool(can_erase)),
                 ("noneToOpen", Value::Bool(none_to_open)),
                 ("records", Value::Object(std::rc::Rc::new(out))),
-            ]))
+            ];
+            // Only in a center moved over: what they may see of People and access.
+            if let Some(some) = people_and_access {
+                answer.push(("peopleAndAccess", some.into()));
+            }
+            Ok(record(answer))
         })
     }
 }

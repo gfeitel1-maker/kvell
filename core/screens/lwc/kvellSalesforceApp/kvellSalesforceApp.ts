@@ -5,6 +5,10 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import whoCanOpen from '@salesforce/apex/KvellAccess.whoCanOpen';
+import peoplePage from '@salesforce/apex/KvellPeople.page';
+import peopleOlder from '@salesforce/apex/KvellPeople.older';
+import peopleChange from '@salesforce/apex/KvellPeople.change';
+import peopleFinish from '@salesforce/apex/KvellPeople.finish';
 import readLink from '@salesforce/apex/KvellFormLink.readLink';
 import replaceLink from '@salesforce/apex/KvellFormLink.replaceLink';
 import readPart from '@salesforce/apex/KvellFile.readPart';
@@ -17,6 +21,7 @@ import { showLocation } from 'c/kvellAutosave';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { atAGlance } from 'c/kvellRoundUp';
 import { fileWork } from 'c/kvellFile';
+import { peopleDesk } from 'c/kvellPeopleDesk';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/kvellDateTime';
@@ -25,6 +30,7 @@ import type { Records, Id, DateText, DateRange } from 'kvell/types';
 import type { SalesforceLists } from 'c/kvellRecords';
 import type { Answer, Change } from 'c/kvellSave';
 import type { Work, Adapter } from 'c/kvellFile';
+import type { People, PeopleWork } from 'c/kvellPeopleDesk';
 import type { Entry } from 'c/kvellChangeWords';
 import type { CenterWords } from 'c/kvellWords';
 
@@ -37,8 +43,8 @@ const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages
 const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
-/** the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52) */
-export type Held = Records & { me?: Id, canErase?: boolean };
+/** the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52), and what of People and access is theirs, where the door says (`peopleAndAccess`) */
+export type Held = Records & { me?: Id, canErase?: boolean, peopleAndAccess?: string };
 
 /** the location shown (its id undefined until a load says) */
 export type Here = { id: Id | undefined, name?: string };
@@ -64,7 +70,7 @@ export type Access = { error?: string };
 export type FormLink = { state?: string, error?: string };
 
 /** loadCenter's answer */
-export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, records?: SalesforceLists };
+export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, records?: SalesforceLists };
 
 /** applyChange's answer (`more`: a location removed over several calls, FILE-10) */
 export type DoorAnswer = Answer & { ids?: Record<string, Id>, more?: boolean };
@@ -133,6 +139,8 @@ export default class KvellSalesforceApp extends LightningElement {
     nowhere = false; // Kvell opened with nothing the admin can open: no screens, nothing to create
     rulesUp = false; // ACT-1: the rules can answer, so the screens may draw (none before: they ask them as they draw)
     access: Access | null = null; // who can open this location, once Setup asks (SETUP-100)
+    people: People | null = null; // People and access: its page and how the last asking went, once that screen asks (kvellPeopleDesk)
+    peopleAlone = false; // no location opens, yet People and access is theirs: that screen alone
     overview: Line[] | null = null; // All locations' lines, while it is on screen (SHOW-140)
     reading: Reading | null = null; // the reading of them, for as long as they are on screen: { ended (when) }
     fileWork: Work | null = null; // the Kvell file being saved or opened, and how it went (kvellFile.fileWork)
@@ -145,8 +153,10 @@ export default class KvellSalesforceApp extends LightningElement {
     unsure = false; // whether a location was added can't be told: the locations are read again before another is
     unsaid: string[] = []; // what was refused on the way to another location, said there
     adding: Promise<unknown> = Promise.resolve(); // the last location asked for, answered
+    changingAccess: Promise<unknown> = Promise.resolve(); // the last change People and access asked for, answered
     gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
     saver = this.newSaver(this.here);
+    desk = this.newDesk(this.here);
 
     newSaver(here: Here) {
         return saveSequence({
@@ -164,6 +174,17 @@ export default class KvellSalesforceApp extends LightningElement {
             // The first load sets today, before any screen (and so any change) can be there (the cast).
             today: () => (this.today as DateText)
         });
+    }
+
+    /** People and access over Kvell's Apex, for as long as `here` is shown. */
+    newDesk(here: Here) {
+        return peopleDesk(
+            { page: () => peoplePage(), older: (before) => peopleOlder({ before }), change: (change) => peopleChange({ change: JSON.stringify(change) }), finish: (user) => peopleFinish({ user }) },
+            (people) => {
+                if (here === this.here) this.people = people;
+            },
+            { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
+        );
     }
 
     connectedCallback() {
@@ -214,7 +235,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** Nothing could be loaded as Kvell opened: offered as Try again, since no screen can ask until something is held. */
     get canTryAgain() {
-        return Boolean(this.error) && !this.data && !this.loading;
+        return Boolean(this.error) && !this.data && !this.loading && !this.peopleAlone;
     }
 
     tryAgain() {
@@ -269,14 +290,17 @@ export default class KvellSalesforceApp extends LightningElement {
         this.unsaid = [];
         let last;
         let added;
+        let changed;
         do {
             await drawn();
             last = this.queue;
             added = this.adding;
+            changed = this.changingAccess;
             await last;
             await added;
+            await changed;
             await drawn();
-        } while (last !== this.queue || added !== this.adding);
+        } while (last !== this.queue || added !== this.adding || changed !== this.changingAccess);
         const refused = [...new Set(this.unsaid)].join(' ');
         this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '), name);
     }
@@ -316,7 +340,10 @@ export default class KvellSalesforceApp extends LightningElement {
         this.history = null;
         this.shut = '';
         this.nowhere = false;
+        this.peopleAlone = false;
         this.access = null;
+        this.people = null;
+        this.desk = this.newDesk(this.here);
         this.formLink = null;
         this.overview = null;
         this.reading = null;
@@ -449,12 +476,13 @@ export default class KvellSalesforceApp extends LightningElement {
             const arrived = answer?.location ?? undefined;
             const last = this.nameOf(here.id) ?? here.name;
             if (!arrived && (answer?.noneToOpen || (here.id && this.data))) {
-                this.letOut(last, { from, to });
+                this.letOut(last, { from, to }, isTheirs(answer?.peopleAndAccess));
                 return;
             }
             const back = Boolean(this.shut); // let back in (ACCESS-47)
             this.shut = '';
             this.nowhere = false;
+            this.peopleAlone = false;
             this.locations = answer?.locations ?? [];
             // toCenterData passes odd values through as they came, for the rules' checks to name (docs/data.md),
             // so its own type is wider than Records in places (a time not read is kept); the screens take it as Records (the cast).
@@ -485,7 +513,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
             // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
-            this.data = { ...data, me: USER_ID, canErase: answer?.canErase === true, range: { from, to } };
+            this.data = { ...data, me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), range: { from, to } };
             this.seen = answer?.now ?? null;
             this.since = this.seen;
             this.failed = null;
@@ -503,9 +531,9 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /**
      * ACCESS-47: there is a location, but none the admin can open. What is on screen stays as it was
-     * and saves nothing more; with nothing on screen, that is all there is. Never the first setup.
+     * and saves nothing more; with nothing on screen, that is all there is, but for People and access where it is `theirs`. Never the first setup.
      */
-    letOut(last: string | undefined, range: DateRange) {
+    letOut(last: string | undefined, range: DateRange, theirs = false) {
         this.locations = [];
         if (this.data) {
             // Records held always have their center (toCenterData) (the cast).
@@ -515,6 +543,11 @@ export default class KvellSalesforceApp extends LightningElement {
             return;
         }
         this.nowhere = true;
+        this.peopleAlone = theirs;
+        if (theirs) {
+            this.error = this.notice?.text;
+            return;
+        }
         this.error = [NONE_TO_OPEN, this.notice?.text].filter(Boolean).join(' ');
     }
 
@@ -707,6 +740,22 @@ export default class KvellSalesforceApp extends LightningElement {
             access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
+    }
+
+    // ---------- People and access (docs/engineering/access-door.md) ----------
+
+    /** Its page read, or a change asked for; after one that went through the records are read again too, as what opens may have changed. On the way to another location a change is waited for, as any save is. */
+    async handlePeopleWork(event: CustomEvent<PeopleWork> & { currentTarget: { dataset?: { visit?: string } } }) {
+        if (this.isStale(event)) return;
+        const { here } = this;
+        const asked = this.desk(event.detail);
+        if (event.detail.do === 'change') this.changingAccess = asked;
+        const answer = await asked;
+        // On the way to another location its screen has gone, so what wasn't saved is said there (SHOW-137).
+        if (answer?.message && !answer.ok && this.leaving && here === this.here) this.refused(answer.message);
+        if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
+        if (this.data) this.load(this.centeredOn());
+        else this.openOnToday();
     }
 
     // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------
@@ -1018,6 +1067,11 @@ function messageOf(error: unknown): string {
     if (entries.some((e) => e?.errorCode === 'ENTITY_IS_DELETED' || e?.statusCode === 'ENTITY_IS_DELETED')) return REMOVED_SINCE;
     const found = entries.map((e) => (typeof e === 'string' ? e : e?.message)).find(Boolean);
     return found ?? 'Something went wrong. Please try again.';
+}
+
+/** Whether People and access is there for whoever is signed in, as the door's load says. */
+function isTheirs(may: string | undefined): boolean {
+    return may === 'all' || may === 'ask';
 }
 
 /** What is said when Kvell can't tell whether a change went through (a call that failed on its own time limit). */

@@ -223,7 +223,14 @@
             </template>
 
             <template lwc:if={isWhoOpens}>
-                <c-kvell-who-opens access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
+                <!-- Where Kvell keeps who opens what, People and access says it, and this section only points there. -->
+                <template lwc:if={isMovedOver}>
+                    <p class="kv-label">{whoOpensNow}</p>
+                    <div lwc:if={opensPeople} class="kv-actions">
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="open-people" onclick={openPeople}>Open People and access</button>
+                    </div>
+                </template>
+                <c-kvell-who-opens lwc:else access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
             </template>
 
             <template lwc:if={isWords}>

@@ -1,0 +1,60 @@
+@import 'c/kvellStyles';
+
+/* Where things sit; how they look is the shared pieces' (D302). */
+.card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A part sits in from the one it is under: an empty column before it, a step wider each level. */
+.under {
+    display: grid;
+}
+
+.under > * {
+    grid-column: 2;
+}
+
+.level-0 {
+    grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.level-1 {
+    grid-template-columns: var(--kv-space-5) minmax(0, 1fr);
+}
+
+.level-2 {
+    grid-template-columns: calc(2 * var(--kv-space-5)) minmax(0, 1fr);
+}
+
+.level-3 {
+    grid-template-columns: calc(3 * var(--kv-space-5)) minmax(0, 1fr);
+}
+
+/* A decision's facts: what each is, then what it says. */
+.facts,
+.fact > dd {
+    margin: 0;
+}
+
+.fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    align-items: baseline;
+    width: 100%;
+}
+
+.steps,
+.card > p {
+    margin: 0;
+}
+
+@media (max-width: 599.98px) {
+    .fact {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .row {
+        flex-wrap: wrap;
+    }
+}

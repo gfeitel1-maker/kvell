@@ -68,8 +68,8 @@ public with sharing class KvellPeople {
     // ---------- the page ----------
 
     /**
-     * What whoever is signed in may see of who has access: { ok, me, day, parts, users, positions, letIns, requests, record, people,
-     * pointOut, salesforce } for a super admin, and { ok, me, day, parts, positions, requests, people }, of the parts they may ask for, for
+     * What whoever is signed in may see of who has access: { ok, me, day, zone, parts, users, positions, letIns, requests, record, people,
+     * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, people }, of the parts they may ask for, for
      * someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
      * there are and where these start (`entries`, `from`; ask older() for those before), who sees past Kvell there (`seesAll`,
      * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`).
@@ -94,7 +94,7 @@ public with sharing class KvellPeople {
         Map<String, Object> entries = KvellAccessStore.entriesBefore(null);
         Map<String, String> departments = KvellAccessNow.departmentNames();
         return new Map<String, Object>{
-            'ok' => true, 'me' => asked.me, 'day' => asked.day,
+            'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'),
             'parts' => named(listIn(center, 'parts'), departments),
             'users' => listIn(center, 'users'),
             'positions' => listIn(center, 'positions'),
@@ -137,7 +137,7 @@ public with sharing class KvellPeople {
             if (asked.me.equals(KvellMay.idOf(request.get('AskedBy'))) && isAbout(request, shows, theirs)) requests.add(request);
         }
         return new Map<String, Object>{
-            'ok' => true, 'me' => asked.me, 'day' => asked.day, 'parts' => parts, 'positions' => positions, 'requests' => requests, 'people' => people(center, asked.known)
+            'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'), 'parts' => parts, 'positions' => positions, 'requests' => requests, 'people' => people(center, asked.known)
         };
     }
 
@@ -197,6 +197,7 @@ public with sharing class KvellPeople {
     /**
      * Everyone who holds Kvell Admin or is in `users`, once each, { id, name, standing }: `removed`, `unclear` (an entry that doesn't count
      * for another reason), `off` (turned off in Salesforce), `new` (not in `users`) or `user`. An id that is no account's has no name.
+     * Two or more of one name each have `email` too, and nobody else has: their username instead where two of those share the email.
      */
     private static List<Object> people(Map<String, Object> center, Set<String> known) {
         List<Map<String, Object>> users = KvellMay.records(center.get('users'));
@@ -204,9 +205,19 @@ public with sharing class KvellPeople {
         Map<String, Map<String, Object>> once = KvellMay.heldOnce(users);
         Map<String, String> names = new Map<String, String>();
         List<String> ids = new List<String>();
+        Map<String, List<User>> byName = new Map<String, List<User>>();
         for (User person : KvellAccessNow.everyone(center)) {
             ids.add((String) person.Id);
             names.put((String) person.Id, person.Name);
+            if (!byName.containsKey(person.Name)) byName.put(person.Name, new List<User>());
+            byName.get(person.Name).add(person);
+        }
+        Map<String, String> emails = new Map<String, String>();
+        for (List<User> sameName : byName.values()) {
+            if (sameName.size() < 2) continue;
+            Set<String> different = new Set<String>();
+            for (User person : sameName) different.add(person.Email);
+            for (User person : sameName) emails.put((String) person.Id, different.size() == sameName.size() ? person.Email : person.Username);
         }
         Set<String> listed = new Set<String>();
         for (Map<String, Object> user : users) {
@@ -222,7 +233,9 @@ public with sharing class KvellPeople {
                 : listed.contains(id) && !counting.containsKey(id) ? 'unclear'
                 : !known.contains(id) ? 'off'
                 : listed.contains(id) ? 'user' : 'new';
-            found.add(new Map<String, Object>{ 'id' => id, 'name' => names.get(id), 'standing' => standing });
+            Map<String, Object> one = new Map<String, Object>{ 'id' => id, 'name' => names.get(id), 'standing' => standing };
+            if (emails.containsKey(id)) one.put('email', emails.get(id));
+            found.add(one);
         }
         return found;
     }

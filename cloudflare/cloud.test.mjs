@@ -302,7 +302,7 @@ test('CLOUD-2 CLOUD-3 in a center moved over, being signed in, remembered by nam
     k.place().kept.remember('state', { ...k.place().door.state(), access });
     k.restart();
     const page = (as) => k.call(as, 'KvellPeople.page', {});
-    const change = async (as, what) => (await k.call(as, 'KvellPeople.change', { change: what })).body.value;
+    const change = async (as, what) => (await k.call(as, 'KvellPeople.change', { change: JSON.stringify(what) })).body.value;
     const load = async (as) => (await k.call(as, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value;
     const NO_ACCESS = "You don't have access to Kvell. Please ask whoever manages it at your center.";
     for (const again of [false, true]) {
@@ -317,7 +317,17 @@ test('CLOUD-2 CLOUD-3 in a center moved over, being signed in, remembered by nam
         assert.deepEqual(people.map((p) => [p.id, p.standing]).sort(), [[dana, 'user'], [sam, 'new'], [riley, 'new']].sort());
         assert.deepEqual(users, access.users);
         assert.equal((await load(DANA)).location, c1);
+        assert.deepEqual([(await load(DANA)).peopleAndAccess, (await load(SAM)).peopleAndAccess], ['all', 'none']);
+        assert.ok(people.every((p) => !('email' in p)));
         if (!again) k.restart(); // remembered from what is kept
+    }
+    // A name here is only a first name: two people of one name are told apart by their emails, from the moment the second signs in.
+    const OTHER_SAM = 'sam.other@example.org';
+    await seen(k, OTHER_SAM);
+    for (const again of [false, true]) {
+        const sams = (await page(DANA)).body.value.people.filter((p) => p.name === 'Sam');
+        assert.deepEqual(sams.map((p) => p.email).sort(), [OTHER_SAM, SAM].sort());
+        if (!again) k.restart();
     }
     // A change that can't be kept is said so, as any change is, and nothing of it stays.
     const letIn = { do: 'ask', want: 'letIn', part: c1, user: riley, from: '2026-12-07' };

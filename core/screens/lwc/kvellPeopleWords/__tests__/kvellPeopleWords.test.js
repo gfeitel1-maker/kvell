@@ -1,0 +1,270 @@
+import { PART } from 'c/kvellPart';
+import { peopleView, listed } from 'c/kvellPeopleWords';
+
+const NOW = { now: Date.parse('2026-12-22T20:00:00Z') };
+const names = { alex: 'Alex Example', casey: 'Casey Example', dana: 'Dana Example', jordan: 'Jordan Example', lee: 'Lee Example', morgan: 'Morgan Example', riley: 'Riley Example', sam: 'Sam Example' };
+const person = (id, more = {}) => ({ id, name: names[id] ?? null, standing: 'user', ...more });
+const hold = (User, more = {}) => ({ User, From: '2026-09-01', To: null, ...more });
+const shows = (more) => ({ opens: [], to: [], who: 'user', person: null, removedAt: null, users: 8, ...more });
+
+// What only this part does (these tests run with Salesforce's c/kvellPart).
+const IN_SALESFORCE = (first) => PART.people.removing(first)[0];
+
+/** A super admin's page, as the door gives it; `more` over it. */
+const page = (more = {}) => ({
+    ok: true, me: 'dana', day: '2026-12-22', zone: 'America/New_York',
+    parts: [{ Id: 'maple', Under: null, Name: 'Maple' }, { Id: 'kids', Under: 'maple', Name: 'Children' }, { Id: 'early', Under: 'kids', Name: 'Early childhood' }, { Id: 'after', Under: 'kids', Name: 'After school' }],
+    users: ['alex', 'jordan', 'lee', 'sam'].map((Id) => ({ Id, Person: Id })).concat(['dana', 'morgan'].map((Id) => ({ Id, Person: Id, Super: true }))),
+    positions: [
+        { Id: 'p-maple', Part: 'maple', Title: 'Executive Director', Holders: [hold('alex')] },
+        { Id: 'p-kids', Part: 'kids', Title: 'Sr. Director', Holders: [hold('sam')] },
+        { Id: 'p-early', Part: 'early', Title: 'Department admin', Holders: [hold('jordan'), hold('lee')] },
+        { Id: 'p-after', Part: 'after', Title: 'Department admin', Holders: [] }
+    ],
+    letIns: [{ Id: 'l1', User: 'jordan', Part: 'after', From: '2026-09-01', To: '2027-06-30' }],
+    requests: [], record: [], pointOut: [],
+    people: ['alex', 'dana', 'jordan', 'lee', 'morgan', 'sam'].map((id) => person(id)).concat(person('riley', { standing: 'new' })),
+    ...more
+});
+const view = (more) => peopleView(page(more), NOW);
+const facts = (d) => Object.fromEntries(d.facts.map((f) => [f.name, f.isEmpty ? `${f.text}[Empty]` : f.text]));
+
+test('names in a sentence', () => {
+    expect([listed([]), listed(['A']), listed(['A', 'B']), listed(['A', 'B', 'C'])]).toEqual(['', 'A', 'A and B', 'A, B and C']);
+});
+
+describe('who opens what', () => {
+    test('each part under the one above it, who is in charge, and who opens an empty one all the same', () => {
+        const tree = view().tree();
+        expect(tree.map((p) => [p.level, p.name, p.above])).toEqual([[0, 'Maple', ''], [1, 'Children', 'Under Maple'], [2, 'Early childhood', 'Under Children'], [2, 'After school', 'Under Children']]);
+        expect(tree[2].positions).toEqual([{ id: 'p-early', title: 'Department admin', names: 'Jordan Example, Lee Example', isEmpty: false }]);
+        expect(tree[3]).toMatchObject({ positions: [{ names: 'nobody', isEmpty: true }], note: 'Still opened by positions above, and by one person let in by hand.' });
+        expect(tree[2].note).toBe('');
+    });
+
+    test('a holder not begun, ended or turned off leaves the position empty, and is said as they are; no position at all says so', () => {
+        const positions = [{ Id: 'p-after', Part: 'after', Title: null, Holders: [hold('lee', { From: '2027-01-04' }), hold('sam', { To: '2026-12-21' }), hold('jordan')] }];
+        const people = page().people.map((p) => (p.id === 'jordan' ? { ...p, standing: 'off' } : p));
+        const tree = view({ positions, people, letIns: [] }).tree();
+        expect(tree[3]).toMatchObject({ positions: [{ title: 'In charge', names: 'Lee Example, from Jan 4, 2027; Jordan Example, sign-in turned off', isEmpty: true }], note: 'Nobody opens it now.' });
+        expect(tree[0].note).toBe('It has no position to be in charge of it. Nobody opens it now.');
+    });
+
+    test('parts that only lead back to themselves are still listed, once', () => {
+        const parts = [{ Id: 'a', Under: 'b', Name: 'A' }, { Id: 'b', Under: 'a', Name: 'B' }, { Id: 'c', Under: 'gone', Name: null }];
+        expect(view({ parts, positions: [] }).tree().map((p) => p.name)).toEqual(['A department with no name', 'A', 'B']);
+    });
+
+    test('everyone let in to Kvell, by name, with what they have; none removed or only signing in; nobody removes themselves', () => {
+        const v = view();
+        expect(v.everyone().map((p) => [p.name, p.text, p.canRemove])).toEqual([
+            ['Alex Example', 'Executive Director', true], ['Dana Example (you)', 'Super admin', false], ['Jordan Example', 'Early childhood, and let in to After school', true],
+            ['Lee Example', 'Early childhood', true], ['Morgan Example', 'Super admin', true], ['Sam Example', 'Children', true]
+        ]);
+        expect(v.letInRows()).toEqual([{ id: 'l1', name: 'Jordan Example', text: 'After school, until Jun 30, 2027' }]);
+        expect(v.superAdmins()).toEqual([{ id: 'dana', name: 'Dana Example (you)', text: 'Runs access. Holds no position.' }, { id: 'morgan', name: 'Morgan Example', text: 'Runs access. Holds no position.' }]);
+        expect(v.kind).toBe('Signed in: Dana Example, super admin');
+    });
+
+    test('what only begins later is said to, with its day, and nobody is in charge before then', () => {
+        const positions = page().positions.map((p) => (p.Id === 'p-after' ? { ...p, Holders: [hold('lee', { From: '2027-01-07' }), hold('morgan', { From: '2027-01-07', To: '2027-06-30' })] } : p));
+        const letIns = [...page().letIns, { Id: 'l2', User: 'jordan', Part: 'kids', From: '2026-12-25', To: null }];
+        const requests = [{ Id: 'r', Want: 'letIn', Part: 'after', User: 'riley', From: '2026-12-22', AskedBy: 'lee', AskedAt: '2026-12-22T19:10:00Z', may: 'yes', shows: shows({ who: 'new' }) }];
+        const v = view({ positions, letIns, requests });
+        const has = Object.fromEntries(v.everyone().map((p) => [p.id, p.text]));
+        expect(has.lee).toBe('Early childhood, and After school from Jan 7, 2027');
+        expect(has.jordan).toBe('Early childhood, and let in to After school, and let in to Children from Dec 25');
+        expect(v.superAdmins()[1].text).toBe('Runs access. Also holds a position: Department admin, After school, from Jan 7, 2027 until Jun 30, 2027.');
+        expect(facts(v.decision('r'))['Asked by']).toBe('Lee Example, in charge of Early childhood, Dec 22');
+        const own = peopleView({ ...page({ positions }), me: 'lee', users: undefined }, NOW);
+        expect(own.kind).toBe('Signed in: Lee Example, in charge of Early childhood');
+    });
+
+    test('another sign-in of the same person is said to be, and yours can\'t be removed; one Kvell can\'t read says so', () => {
+        const users = [{ Id: 'dana', Person: 'D', Super: true }, { Id: 'morgan', Person: 'D' }, { Id: 'lee' }];
+        const people = [person('dana'), person('morgan'), person('lee', { standing: 'unclear' })];
+        const rows = view({ users, people, positions: [], letIns: [] }).everyone();
+        expect(rows[0]).toMatchObject({ text: 'Super admin; also signs in as Morgan Example' });
+        expect(rows[1].canRemove).toBe(false);
+        expect(rows[1].text).toContain("Kvell can't read what they have");
+        expect(rows[2]).toMatchObject({ name: 'Morgan Example (another sign-in of yours)', canRemove: false });
+    });
+
+    test('two people of one name are told apart by their email, or said to be two; one with no name is never shown by id', () => {
+        const people = [person('dana'), { id: 'x1', name: 'Alex', standing: 'user', email: 'a@example.invalid' }, { id: 'x2', name: 'Alex', standing: 'user' }, { id: 'x3', name: null, standing: 'user' }];
+        const v = view({ people });
+        expect([v.nameOf('x1'), v.nameOf('x2'), v.nameOf('x3'), v.nameOf('nobody')]).toEqual(['Alex (a@example.invalid)', 'Alex (one of 2 with this name)', 'Someone with no name here', 'Someone with no name here']);
+        expect(v.removal('x1').first).toBe('Alex (a@example.invalid)');
+    });
+
+    test('what is said of Salesforce comes only with its page: who sees past Kvell, and a check gone late', () => {
+        expect(view().late).toBe('');
+        const with_ = (sharesAt) => view({ salesforce: { from: 0, left: {}, sharesAt } }).late;
+        expect(with_('2026-12-22T18:00:00Z')).toBe('');
+        expect(with_('2026-12-22T16:00:00Z')).toContain('over 3 hours');
+        expect(with_(null)).toContain('over 3 hours');
+        const v = view({ salesforce: { from: 0, sharesAt: null, left: { gus: { sets: true, on: true }, hal: { group: true } }, seesAll: { count: 3, people: [{ name: 'Pat Example' }, { name: 'Kim Example' }] }, seenPast: { people: 1, most: [{ name: 'Lee Example', count: 3, first: ['Camp', 'Early childhood'] }] } } });
+        expect(v.outside.join(' ')).toContain('Pat Example, Kim Example, and 1 more');
+        expect(v.outside.join(' ')).toContain('Lee Example (Camp, Early childhood, and 1 more)');
+        expect(v.leftBehind()).toMatchObject([{ canTry: true, lines: [expect.stringContaining('permission'), expect.stringContaining('account is still on')] }, { canTry: false, lines: [expect.stringContaining('through a group')] }]);
+        expect(v.staysOf('jordan')).toEqual([]);
+        expect(view().staysOf('jordan')).toHaveLength(1);
+    });
+});
+
+describe('a request', () => {
+    const riley = { Id: 'r1', Want: 'hold', Position: 'p-after', User: 'riley', SameAs: null, From: '2027-01-04', To: null, AskedBy: 'sam', AskedAt: '2026-12-22T19:10:00Z', may: 'yes', shows: shows({ opens: ['after'], who: 'new' }) };
+
+    test('waits with who it is for, what it asks and who asked; one about you is another\'s to decide', () => {
+        const requests = [riley, { Id: 'r2', Want: 'letIn', Part: 'early', User: 'dana', AskedBy: 'alex', AskedAt: '2026-12-21T21:40:00Z', From: '2026-12-22', may: 'no', shows: shows() },
+            { Id: 'r3', Want: 'super', User: 'lee', AskedBy: 'dana', AskedAt: '2026-12-21T21:40:00Z', may: 'no', shows: shows() }, { Id: 'r4', Want: 'letIn', Part: 'zzz', User: 'lee', AskedBy: 'sam', AskedAt: 'x', may: 'no', shows: shows() }];
+        expect(view({ requests }).waiting()).toEqual([
+            { id: 'r1', title: 'Riley Example: in charge of After school', line: 'Asked by Sam Example, Dec 22', isMine: false, canWithdraw: false, tag: '' },
+            { id: 'r2', title: 'You: let in to Early childhood', line: 'Asked by Alex Example, Dec 21', isMine: true, canWithdraw: false, tag: 'Another super admin decides' },
+            { id: 'r3', title: 'Lee Example: made a super admin', line: 'You asked, Dec 21', isMine: true, canWithdraw: true, tag: 'Another super admin decides' },
+            { id: 'r4', title: 'Lee Example: let in to a department that is gone', line: 'Asked by Sam Example, ', isMine: false, canWithdraw: false, tag: "Can't be approved now" }
+        ]);
+    });
+
+    test('is another super admin\'s to decide only when there is one who could', () => {
+        const mine = { Id: 'r', Want: 'letIn', Part: 'early', User: 'dana', AskedBy: 'alex', AskedAt: '2026-12-21T21:40:00Z', From: '2026-12-22', may: 'no', shows: shows() };
+        const tag = (r, more) => view({ requests: [{ ...mine, ...r }], ...more }).waiting()[0];
+        expect(tag({})).toMatchObject({ isMine: true, tag: 'Another super admin decides' });
+        // The other's sign-in is turned off; the other asked for it; it is for the other; a move that would open it to them.
+        const off = { people: page().people.map((p) => (p.id === 'morgan' ? { ...p, standing: 'off' } : p)) };
+        for (const [r, more] of [[{}, off], [{ AskedBy: 'morgan' }], [{ AskedBy: 'dana', User: 'morgan' }], [{ Want: 'place', AskedBy: 'dana', User: undefined, shows: shows({ who: null, to: ['morgan'] }) }]]) {
+            expect(tag(r, more)).toMatchObject({ isMine: false, tag: "Can't be approved now" });
+        }
+        expect(view({ requests: [{ ...mine, AskedBy: 'morgan' }] }).decision('r').why).toContain("You can't approve a request of your own");
+        expect(view({ requests: [mine], ...off }).decision('r').why).toContain("This can't be approved as things are now");
+    });
+
+    test('is decided on what a yes would open, and the yes says back what was shown just as it came', () => {
+        const d = view({ requests: [riley] }).decision('r1');
+        expect(facts(d)).toEqual({ 'Asked by': 'Sam Example, in charge of Children, Dec 22', For: 'Riley Example', 'Who that is': "Sam Example says this is someone new, not another sign-in of someone already here. Kvell can't tell, so please check. It has 8 sign-ins, with those of people removed before.", Starts: 'Jan 4, 2027', Ends: 'No end date', 'Riley could then': 'Open After school and plan in it', 'In charge now': '[Empty]' });
+        expect(d).toMatchObject({ canApprove: true, notes: [], why: '' });
+        expect(d.yes).toEqual({ do: 'decide', request: 'r1', yes: true, sameAs: null, shows: riley.shows });
+        expect(d.yes.shows).toBe(riley.shows);
+    });
+
+    test('says who someone is said to be, and that they were removed before; decided alone, that too', () => {
+        const same = { ...riley, SameAs: 'lee', may: 'alone', shows: shows({ opens: ['after', 'early'], who: 'sameAs', person: 'lee', removedAt: '2026-12-08T20:15:00Z' }) };
+        const d = view({ requests: [same] }).decision('r1');
+        expect(facts(d)).toMatchObject({ 'Who that is': "Sam Example says this is the same person as Lee Example. Kvell can't tell, so please check.", 'Removed before': 'Dec 8. A yes lets them back in.', 'Riley could then': 'Open After school and Early childhood and plan in them' });
+        expect(d.notes[0]).toContain('you decide alone');
+        expect(d.yes.sameAs).toBe('lee');
+        expect(facts(view({ requests: [{ ...riley, shows: shows({ who: 'removed' }) }] }).decision('r1'))['Removed before']).toBe('Yes. A yes lets them back in.');
+    });
+
+    test('for someone already here says back no person; one that lapsed can only be refused; one gone is none', () => {
+        const d = view({ requests: [{ ...riley, User: 'lee', may: 'no', shows: shows() }] }).decision('r1');
+        expect(d.yes).not.toHaveProperty('sameAs');
+        expect(d).toMatchObject({ canApprove: false, why: expect.stringContaining('You can refuse it') });
+        expect(facts(d)['Lee could then']).toBe('Open nothing, as things are now');
+        expect(view().decision('r1')).toBeNull();
+    });
+
+    test('to move a department names everyone it would open to; to be a super admin opens no department', () => {
+        const move = { Id: 'm', Want: 'place', Part: 'after', Under: 'early', AskedBy: 'morgan', AskedAt: '2026-12-22T19:10:00Z', may: 'yes', shows: shows({ who: null, opens: ['after'], to: ['jordan', 'lee'] }) };
+        const v = view({ requests: [move] });
+        expect(v.waiting()[0].title).toBe('After school: moved under Early childhood');
+        expect(facts(v.decision('m'))).toEqual({ 'Asked by': 'Morgan Example, super admin, Dec 22', Department: 'After school', 'Now under': 'Children', 'Would go under': 'Early childhood', 'It would open': 'After school', To: 'Jordan Example; Lee Example' });
+        const out = view({ requests: [{ ...move, Under: null, shows: shows({ who: null }) }] }).decision('m');
+        expect(facts(out)).toMatchObject({ 'Would go under': 'Nothing', To: 'Nobody new' });
+        const top = view({ requests: [{ ...riley, Want: 'super', User: 'lee' }] }).decision('r1');
+        expect(facts(top)['Lee could then']).toContain('It opens no department.');
+    });
+});
+
+test('removing someone lists all that goes with them, and who stays', () => {
+    const requests = [{ Id: 'r', Want: 'letIn', Part: 'early', User: 'jordan', AskedBy: 'sam' }, { Id: 's', Want: 'letIn', Part: 'after', User: 'lee', AskedBy: 'jordan' }];
+    expect(view({ requests }).removal('jordan')).toEqual({
+        id: 'jordan', name: 'Jordan Example', first: 'Jordan',
+        now: ['Refuses Jordan from their next click.', 'Takes Jordan out of charge of Early childhood. Lee Example stays.', 'Ends the let-in to After school.', 'Closes the waiting request: Jordan Example, let in to Early childhood.', 'Closes the request they asked for: Lee Example, let in to After school.', IN_SALESFORCE('Jordan')],
+        stays: ['The history.', 'Their job, if they have one here. Their department ends it.']
+    });
+    expect(view().removal('sam').now[1]).toBe('Takes Sam out of charge of Children. Nobody else is in charge there, so it will be empty.');
+    expect(view().removal('morgan').now).toEqual(['Refuses Morgan from their next click.', 'Stops them being a super admin.', IN_SALESFORCE('Morgan')]);
+    expect(view({ users: [{ Id: 'jordan', Person: 'J' }, { Id: 'lee', Person: 'J' }] }).removal('jordan').now[0]).toBe('Refuses Jordan from their next click, by each of their 2 sign-ins: Jordan Example, Lee Example.');
+    expect(view().removal('nobody')).toBeNull();
+});
+
+describe('the access record', () => {
+    const At = '2026-12-22T19:10:00Z';
+    const want = { Want: 'hold', Position: 'p-after', User: 'riley', From: '2027-01-04', To: null, AskedBy: 'sam', AskedAt: At };
+    const said = (e, more = {}) => {
+        const [r] = view({ record: [e], ...more }).record(10).rows;
+        return [r.head, r.line, ...r.details];
+    };
+
+    test('every kind of entry in words, with what went with it', () => {
+        expect(said({ At, By: 'sam', What: 'asked', ...want })).toEqual(['Riley Example in charge of After school', 'Sam Example asked · Dec 22, 2:10 PM', 'Jan 4, 2027, no end date']);
+        expect(said({ At, By: 'dana', What: 'approved', ...want, NewPerson: true })).toEqual(['Riley Example in charge of After school', 'Dana Example approved, Sam Example asked · Dec 22, 2:10 PM', 'Jan 4, 2027, no end date', 'Someone new to Kvell']);
+        expect(said({ At, By: 'dana', What: 'approved', Want: 'super', User: 'morgan', AskedBy: 'dana', Alone: true, Back: true, SameAs: 'lee' })).toEqual(['Morgan Example made a super admin', 'Dana Example asked and approved · Dec 22, 2:10 PM', 'Let back in after being removed', 'The same person as Lee Example']);
+        expect(said({ At, By: 'dana', What: 'refused', ...want, User: 'gone' })[0]).toBe("Sam Example's request: someone with no name here in charge of After school");
+        expect(said({ At, By: 'sam', What: 'withdrew', ...want }).slice(0, 2)).toEqual(['Own request: Riley Example in charge of After school', 'Sam Example withdrew it · Dec 22, 2:10 PM']);
+        expect(said({ At, By: 'dana', What: 'ended', LetIn: 'l1', User: 'lee', Part: 'after' })[0]).toBe('Lee Example no longer let in to After school');
+        expect(said({ At, By: 'dana', What: 'ended', Position: 'p-early', User: 'lee' })[0]).toBe('Lee Example no longer in charge of Early childhood');
+        expect(said({ At, By: 'dana', What: 'removed', User: 'lee', Holders: [{ Position: 'p-early', User: 'lee' }], LetIns: [{ Part: 'after', User: 'lee' }], Requests: [{ ...want }] })).toEqual(['Lee Example', 'Dana Example removed them · Dec 22, 2:10 PM', 'Lee Example was in charge of Early childhood', 'Was let in to After school', 'Closed the request: Riley Example, in charge of After school']);
+        expect(said({ At, By: 'dana', What: 'steppedDown' })[0]).toBe('Dana Example no longer a super admin');
+        expect(said({ At, By: 'dana', What: 'addedPosition', Part: 'after', Title: 'Lead', Position: 'p9' })[0]).toBe('A new position at After school: Lead');
+        expect(said({ At, By: 'dana', What: 'addedPart', Part: 'after' })[0]).toBe('After school, a new department');
+        expect(said({ At, By: 'dana', What: 'removedPart', Part: 'gone', Name: 'Swim', Positions: [{ Position: 'p8', Title: 'Lead' }] })).toEqual(['Swim, a department removed', 'Dana Example removed it · Dec 22, 2:10 PM', 'Its position went: Lead']);
+    });
+
+    test('an entry it has no words for, or can\'t read, is still there; a part gone since keeps its name', () => {
+        expect(said({ At, By: 'dana', What: 'somethingNew' })[0]).toBe('A change this version of Kvell has no words for');
+        expect(view({ record: [null] }).record(10).rows[0].head).toBe("An entry Kvell can't read");
+        const record = [{ At, By: 'sam', What: 'asked', ...want, Want: 'letIn', Part: 'swim' }, { At, By: 'dana', What: 'removedPart', Part: 'swim', Name: 'Swim', Positions: [{ Position: 'p8', Title: 'Lead' }] }, { At, By: 'dana', What: 'asked', ...want, Position: 'p8' }];
+        expect(view({ record }).record(10).rows.map((r) => r.head)).toEqual(['Riley Example in charge of Swim', 'Swim, a department removed', 'Riley Example let in to Swim']);
+    });
+
+    test('newest first, some at a time, and more while there are any, here or older', () => {
+        const record = [1, 2, 3].map((n) => ({ At: `2026-12-0${n}T15:00:00Z`, By: 'dana', What: 'steppedDown' }));
+        const v = view({ record });
+        expect(v.record(2)).toMatchObject({ isMore: true, rows: [{ key: '2' }, { key: '1' }] });
+        expect(v.record(3).isMore).toBe(false);
+        expect(view({ record, salesforce: { from: 7, sharesAt: null } }).record(3)).toMatchObject({ isMore: true, rows: [{ key: '9' }, { key: '8' }, { key: '7' }] });
+    });
+
+    test('a super admin made by one alone is pointed out, and one in an older entry counted', () => {
+        const record = [{ At, By: 'dana', What: 'approved', Want: 'super', User: 'morgan', AskedBy: 'dana', Alone: true }];
+        expect(view({ record, pointOut: [0] }).madeAlone()).toMatchObject({ older: 0, rows: [{ head: 'Morgan Example made a super admin' }] });
+        expect(view({ record, pointOut: [3, 7], salesforce: { from: 7, sharesAt: null } }).madeAlone()).toMatchObject({ older: 1, rows: [{ key: '7' }] });
+    });
+
+    test('a time zone the browser doesn\'t know, or none, still says a day', () => {
+        const record = [{ At, By: 'dana', What: 'steppedDown' }];
+        expect(view({ record, zone: 'Mars/Base' }).record(1).rows[0].line).toMatch(/Dec 2[23]/);
+        expect(view({ record, zone: undefined }).record(1).rows[0].line).toMatch(/Dec 2[23]/);
+    });
+});
+
+describe('asking', () => {
+    test('someone in charge asks for each part on their page, and says nothing of others', () => {
+        const mine = { ok: true, me: 'sam', day: '2026-12-22', zone: 'America/New_York', parts: page().parts.slice(1), positions: page().positions.slice(1), requests: [], people: page().people };
+        const v = peopleView(mine, NOW);
+        expect(v.places().map((p) => p.name)).toEqual(['Children', 'Early childhood', 'After school']);
+        expect(v.places()[1].positions).toEqual([{ id: 'p-early', label: 'In charge of Early childhood' }]);
+        expect([v.isAll, v.kind]).toEqual([false, 'Signed in: Sam Example, in charge of Children']);
+        expect(v.tree()[2].note).toBe('');
+    });
+
+    test('a super admin asks only where nobody is in charge, for a part they are in charge of, or anywhere when alone', () => {
+        expect(view().places()).toEqual([]);
+        const open = { positions: page().positions.map((p) => (p.Part === 'early' ? p : { ...p, Holders: [] })) };
+        expect(view(open).places().map((p) => p.name)).toEqual(['Maple', 'Children', 'After school']);
+        const only = { users: page().users.filter((u) => u.Id !== 'morgan') };
+        expect(view(only).places()).toHaveLength(4);
+        // One whose sign-in is turned off decides nothing, so the other is the only one.
+        expect(view({ people: page().people.map((p) => (p.id === 'morgan' ? { ...p, standing: 'off' } : p)) }).places()).toHaveLength(4);
+        expect(view({ positions: page().positions.concat({ Id: 'p2', Part: 'early', Title: 'Lead', Holders: [hold('dana')] }) }).places().map((p) => p.positions.map((x) => x.label))).toEqual([['In charge of Early childhood, as Department admin', 'In charge of Early childhood, as Lead']]);
+    });
+
+    test('anyone who can sign in, or was removed, can be asked for; someone new may be anyone here', () => {
+        const people = [person('dana'), person('lee', { standing: 'off' }), person('sam', { standing: 'removed' }), person('riley', { standing: 'new' }), person('alex', { standing: 'unclear' }), { id: 'x', name: null, standing: 'new' }];
+        const v = view({ people });
+        expect(v.choices().map((c) => [c.name, c.standing])).toEqual([['Dana Example (you)', 'user'], ['Riley Example', 'new'], ['Sam Example', 'removed']]);
+        expect(v.alreadyHere().map((c) => c.name)).toEqual(['Dana Example (you)', 'Lee Example', 'Sam Example, removed']);
+    });
+});

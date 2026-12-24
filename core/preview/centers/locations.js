@@ -12,7 +12,7 @@ import { emptyExampleCenter } from './empty.js';
 export const LOCATIONS_KEY = 'locations';
 
 /** A center's data with every id its own, so nothing in two locations shares one. */
-function withOwnIds(data, prefix) {
+export function withOwnIds(data, prefix) {
     const ids = new Set();
     const collect = (v) => {
         if (Array.isArray(v)) v.forEach(collect);

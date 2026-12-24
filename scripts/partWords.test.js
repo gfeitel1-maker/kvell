@@ -191,11 +191,15 @@ test('SHOW-800 the guard catches a part named in a script or a template', () => 
 test('SHOW-800 every part gives c/kvellPart the same words, and every build hands the screens its own', () => {
     const parts = Object.fromEntries(Object.entries(PARTS).map(([name, file]) => [name, require(path.join(root, file)).PART]));
     for (const [name, part] of Object.entries(parts)) {
-        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'hostCopies', 'otherAccess']]);
+        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'hostCopies', 'otherAccess', 'people']]);
         // D276: Copy is everywhere; a way no part has built is in none.
         expect([name, part.channels.includes('copy'), part.channels.every((c) => ['email', 'copy'].includes(c))]).toEqual([name, true, true]);
         expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op'), typeof part.hostCopies]).toEqual([name, 'string', 'string', 'string', 'string']);
         expect(part.formNotOnline('co-op')).toContain("your co-op's own step");
+        // People and access: every line is there to say, and nothing is said of what a part doesn't look up.
+        expect([name, Object.isFrozen(part.people), Object.keys(part.people).sort()]).toEqual([name, true, ['late', 'left', 'notListed', 'outside', 'removing', 'stays']]);
+        expect([name, part.people.outside(null).length, part.people.stays('Jordan').length, part.people.left({})]).toEqual([name, 1, 1, []]);
+        expect([name, part.people.outside(null)[0]]).toEqual([name, expect.stringContaining("Kvell can't stop them.")]);
     }
     // What each part says of Email (Setup's ways to send).
     expect(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, [part.channels, part.emailIn, part.emailHow]]))).toEqual({
@@ -206,7 +210,7 @@ test('SHOW-800 every part gives c/kvellPart the same words, and every build hand
         preview: [['email', 'copy'], true, '']
     });
     // Only Salesforce's words name Salesforce.
-    for (const name of ['windows', 'cloudflare', 'preview']) expect(`${name}: ${Object.values(parts[name]).map((w) => (typeof w === 'function' ? w('center') : w)).join(' ')}`).not.toMatch(/salesforce|deploy-to-org/i);
+    for (const name of ['windows', 'cloudflare', 'preview']) expect(`${name}: ${[...Object.values(parts[name]), ...Object.values(parts[name].people)].map((w) => (typeof w === 'function' ? w('center') : w)).join(' ')}`).not.toMatch(/salesforce|deploy-to-org/i);
     // The screens take Salesforce's component under Jest and in Salesforce.
     expect(require('c/kvellPart').PART).toBe(parts.salesforce);
     // Each build outside Salesforce names its part's file (core/build/screens.mjs refuses a build without one).

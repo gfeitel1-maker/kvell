@@ -247,6 +247,29 @@ private class KvellPeopleTest {
 
     // ---------- the page ----------
 
+    // Two people of one name are told apart by their emails, or by their usernames where they share the email too, and nobody else's is given.
+    @IsTest
+    static void twoPeopleOfOneNameAreToldApart() {
+        // Two Alexes with an email each, and two Quinns who share one.
+        List<User> made = new List<User>();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            for (List<String> one : new List<List<String>>{
+                new List<String>{ 'Alex', 'alex.one' }, new List<String>{ 'Alex', 'alex.two' }, new List<String>{ 'Quinn', 'quinn' }, new List<String>{ 'Quinn', 'quinn' }
+            }) {
+                User person = KvellTestAccess.person(one[0], new List<String>{ 'Kvell_Admin' }, null, 'kvell.' + one[1] + '@example.invalid');
+                made.add([SELECT Id, Email, Username FROM User WHERE Id = :person.Id]);
+            }
+        }
+        moveOver();
+
+        Object given = page('Casey').get('people');
+        for (User person : made) {
+            String expected = person.Email.startsWith('kvell.alex') ? person.Email : person.Username;
+            Assert.areEqual(expected, byField(given, 'id', person.Id).get('email'), 'what tells them apart');
+        }
+        for (String first : new List<String>{ 'Casey', 'Dana', 'Sam' }) Assert.isFalse(byField(given, 'id', idOf(first)).containsKey('email'), first + ' is the only one of that name');
+    }
+
     // A super admin sees all of it: names, how each person stands, what a yes to each request would be and show, and what Salesforce shows past Kvell.
     @IsTest
     static void aSuperAdminSeesEverything() {
@@ -273,7 +296,7 @@ private class KvellPeopleTest {
         Integer queries = Limits.getQueries();
         Test.stopTest();
         Assert.areEqual(
-            new Set<String>{ 'ok', 'me', 'day', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'salesforce' }, page.keySet(), 'its fields'
+            new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'salesforce' }, page.keySet(), 'its fields'
         );
         Assert.areEqual((String) idOf('Casey'), page.get('me'), 'who asks');
         Assert.areEqual(KvellTestAccess.day(0), page.get('day'), 'the center\'s day');
@@ -331,7 +354,7 @@ private class KvellPeopleTest {
         moveOver(center);
         Test.startTest(); // its own count of queries
         Map<String, Object> page = page('Dana');
-        Assert.areEqual(new Set<String>{ 'ok', 'me', 'day', 'parts', 'positions', 'requests', 'people' }, page.keySet(), 'its fields');
+        Assert.areEqual(new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'positions', 'requests', 'people' }, page.keySet(), 'its fields');
         Assert.areEqual(3, ((List<Object>) page.get('parts')).size(), 'the division and the two under it');
         Assert.isFalse(byField(page.get('parts'), 'Id', DIVISION).containsKey('Under'), 'nobody says there is something above');
         Assert.areEqual(DIVISION, byField(page.get('parts'), 'Id', places.get('Maple')).get('Under'), 'what is theirs is said');

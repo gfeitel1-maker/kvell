@@ -17,5 +17,15 @@ export const PART = Object.freeze({
     hostCopies: 'copies of this page kept on this computer',
     // Never shown here: the preview makes its own form links (FORM-30).
     /** @param {string} center */
-    formNotOnline: (center) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`
+    formNotOnline: (center) => `The form's page isn't online yet, so there is no link to give out. Putting it online is your ${center}'s own step, done by whoever looks after your Kvell.`,
+    // The preview says nothing of what it is (D228).
+    people: Object.freeze({
+        outside: () => ["Whoever runs the account Kvell is kept in can see your records. Kvell can't stop them."],
+        removing: () => [],
+        /** @param {string} first */
+        stays: (first) => [`${first}'s own sign-in is still there. Whoever runs the account Kvell is kept in closes it.`],
+        left: () => [],
+        notListed: "Someone who isn't listed has to sign in to Kvell once first.",
+        late: ''
+    })
 });

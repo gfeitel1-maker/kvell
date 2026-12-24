@@ -118,6 +118,8 @@ pub struct Door<H: Host> {
     id_last: f64,
     me: Value,
     users: Object,
+    /// The email each signs in with, where the part knows one, by id.
+    emails: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
     /// The center's access records (docs/engineering/access-door.md); none in a center not moved over,
@@ -137,7 +139,7 @@ pub struct Door<H: Host> {
 
 impl<H: Host> Door<H> {
     /// A door over `records`, as `memoryDoor(records, options)` makes one. `options` may give `start`,
-    /// `me`, `users`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
+    /// `me`, `users`, `emails`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
     pub fn new(records: &Value, options: &Value, host: H) -> Result<Door<H>, String> {
         let saved = options.get("saved");
         let me = match options.get("me") {
@@ -163,7 +165,7 @@ impl<H: Host> Door<H> {
             chosen: Ordered::from_keys(&or_none(saved.get("chosen")))?,
             removed,
         };
-        let users = match options.get("users") {
+        let by_id = |name: &str| match options.get(name) {
             Value::Object(o) => (*o).clone(),
             _ => Object::new(),
         };
@@ -186,7 +188,8 @@ impl<H: Host> Door<H> {
             // Whatever it holds, null too: one that can't be read opens nothing.
             access: saved.as_object().and_then(|s| s.get("access").cloned()),
             me,
-            users,
+            users: by_id("users"),
+            emails: by_id("emails"),
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
@@ -416,6 +419,11 @@ impl<H: Host> Door<H> {
     /// An admin known from now on (or by a new name), as a door's `users` are added to.
     pub fn know(&mut self, id: &str, name: Value) {
         self.users.set(id, name);
+    }
+
+    /// The email someone signs in with, known from now on, as a door's `emails` are added to.
+    pub fn email(&mut self, id: &str, email: Value) {
+        self.emails.set(id, email);
     }
 
     /// What the last call set for the calls after it (the center's words, who asked, the location), taken

@@ -23,7 +23,8 @@ public with sharing class KvellController {
      * when there is none yet, or, `noneToOpen` being true, none the admin can open, ACCESS-47) and
      * `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
-     * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin.
+     * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin. A center moved over has one field
+     * more, `peopleAndAccess`: what they may see of that screen (KvellAccessStore.peopleAndAccess).
      */
     @AuraEnabled(cacheable=false)
     public static Map<String, Object> loadCenter(Date fromDate, Date toDate, String locationId, Date firstDay) {
@@ -36,11 +37,13 @@ public with sharing class KvellController {
         List<Map<String, Object>> locations = new List<Map<String, Object>>();
         Set<Id> limited = KvellLocations.limited(all);
         for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'limited' => limited.contains(c.Id), 'removable' => c.Id == here && all.size() > 1 && KvellDoor.untouchedFromFile(here) });
-        return new Map<String, Object>{
+        Map<String, Object> answer = new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
             'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay),
             'canErase' => KvellAccess.canErase() // ACCESS-52: only an overseer is offered Erase
         };
+        if (KvellAccessStore.movedOver()) answer.put('peopleAndAccess', KvellAccessStore.peopleAndAccess());
+        return answer;
     }
 
     /** The records loadCenter answers with, all of one location, read as the signed-in admin (user mode). */

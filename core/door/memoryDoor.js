@@ -683,9 +683,10 @@ export function runsOn(d, day) {
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
  * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive.
+ * `emails`: { id: the email they sign in with }, where the part knows one, to tell two people of one name apart; added to likewise.
  * A center whose `saved` holds `access`, whatever it is, is moved over, and stays so.
  */
-export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null, emails = {} } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
     // The center's last ID number (DATA-64): kept apart from the location records, with the state.
     let idLast = lastOf(saved?.idLast);
@@ -896,6 +897,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return { ...p, Name: (c ? c.Name : p.Name) ?? null };
     }
 
+    /** What someone may see of People and access: 'all' of it (a super admin), what they may 'ask' for, or 'none'. */
+    function peopleAndAccess(by) {
+        if (asked(by, { do: 'runAccess' }) === 'yes') return 'all';
+        return entriesOf(access?.parts).some((p) => asked(by, { do: 'ask', part: p.Id }) === 'yes') ? 'ask' : 'none';
+    }
+
     /** Everyone the door or the access records know, and how each stands, as kept. */
     function everyone() {
         const kept = entriesOf(access.users);
@@ -907,7 +914,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             return there ? 'user' : 'new';
         };
         const ids = new Set([...Object.keys(users), ...kept.map((u) => u.Id).filter(isId)]);
-        return [...ids].map((id) => ({ id, name: (Object.hasOwn(users, id) ? users[id] : null) ?? null, standing: standing(id) }));
+        const people = [...ids].map((id) => ({ id, name: (Object.hasOwn(users, id) ? users[id] : null) ?? null, standing: standing(id) }));
+        const named = new Map();
+        for (const p of people) named.set(p.name, (named.get(p.name) ?? 0) + 1);
+        // Two of one name are told apart by the email each signs in with; nobody else's is given.
+        const email = (p) => (p.name !== null && named.get(p.name) > 1 && Object.hasOwn(emails, p.id) ? emails[p.id] : null);
+        return people.map((p) => (email(p) ? { ...p, email: email(p) } : p));
     }
 
     /** What a location added or removed does to the access records, kept with one entry in their record. */
@@ -1905,7 +1917,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out };
+                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out, ...(movedOver ? { peopleAndAccess: peopleAndAccess(by) } : {}) };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
@@ -1955,7 +1967,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     };
                     const requests = all.requests.map((r) => (isRecord(r) ? { ...r, may: wouldBe(r), shows: shownOf(access, r, day) } : r));
                     const pointOut = all.record.flatMap((e, i) => (isRecord(e) && e.What === 'approved' && e.Want === 'super' && e.Alone === true ? [i] : []));
-                    return clone({ ok: true, me: by, day, ...all, parts, requests, people: everyone(), pointOut });
+                    return clone({ ok: true, me: by, day, zone: access.zone, ...all, parts, requests, people: everyone(), pointOut });
                 }
                 const mayAsk = (part) => asked(by, { do: 'ask', part }) === 'yes';
                 const theirs = parts.filter((p) => isRecord(p) && mayAsk(p.Id));
@@ -1963,7 +1975,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const has = (id) => theirs.some((p) => p.Id === id);
                 const about = (r) => (r.Want === 'super' ? [] : r.Want === 'place' ? [r.Part, r.Under] : [partOf(access, r)]);
                 return clone({
-                    ok: true, me: by, day,
+                    ok: true, me: by, day, zone: access.zone,
                     parts: theirs.map(({ Under, ...p }) => (has(Under) ? { ...p, Under } : p)),
                     positions: entriesOf(access.positions).filter((p) => has(p.Part)),
                     requests: entriesOf(access.requests).filter((r) => r.AskedBy === by && about(r).every(has)),

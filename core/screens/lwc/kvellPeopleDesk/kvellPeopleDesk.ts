@@ -1,0 +1,105 @@
+import type { Id } from 'kvell/types';
+import type { PeoplePage, RecordEntry } from 'c/kvellPeopleWords';
+
+/** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), or what a removal left tried again */
+export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null };
+
+/**
+ * what the door answered the change sent with `token`, said as it said it: `kind` is 'refused', 'changed' (what was shown isn't so any
+ * more) or 'warn' (it waits for a yes to that) when it isn't `ok`, and `why` the door's word for it; `unread`, saved but the page couldn't be read again
+ */
+export type PeopleAnswer = { token: number, ok: boolean, kind?: string, why?: string, message?: string, alone?: boolean, unread?: boolean };
+
+/** what the screen is given: the page as last read, and how the last asking went */
+export type People = { page: PeoplePage | null, reading: boolean, error: string, readingOlder: boolean, olderError: string, answer: PeopleAnswer | null };
+
+/** the door's calls (KvellPeople), however a part makes them */
+export type PeopleCalls = {
+    page: () => Promise<unknown>,
+    older: (before: number) => Promise<unknown>,
+    change: (change: Record<string, unknown>) => Promise<unknown>,
+    finish: (user: Id | null) => Promise<unknown>
+};
+
+/** the words of a refusal, and whether what failed may have gone through all the same */
+export type PeopleWords = { of: (error: unknown) => string, isUnknown: (error: unknown) => boolean, unknown: string };
+
+// The door's own words for what was shown and isn't so any more, and what is said when that can't be looked at.
+const CHANGED = 'Something changed since you opened this. Please look at it again. Nothing was saved.';
+const UNCHECKED = "Kvell couldn't check that this is still right first. Nothing was saved.";
+
+const NOTHING: People = { page: null, reading: false, error: '', readingOlder: false, olderError: '', answer: null };
+
+/**
+ * The calls of People and access, made one way by every part (docs/engineering/access-door.md): kvellSalesforceApp hands it
+ * KvellPeople's, and the preview its own door's. Each step is handed to `show`, whole, for the screen to draw. It holds to this:
+ * - nothing is said to be done before the door says so, and what the door says is said as it says it;
+ * - after any answer but a warning the page is read again before the answer is given, so what is shown beside it is as it is now;
+ * - a change the door can't tell was decided on something old (a removal) is checked first against the page read again;
+ * - an answer landing after a newer reading began changes nothing.
+ *
+ * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
+ */
+export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, words: PeopleWords): (work: PeopleWork) => Promise<PeopleAnswer | null> {
+    let held = NOTHING;
+    let newest = 0;
+    const tell = (more: Partial<People>) => show((held = { ...held, ...more }));
+
+    /** The page read again; false when it couldn't be, or a newer reading began. */
+    async function read(): Promise<boolean> {
+        const ticket = ++newest;
+        tell({ reading: true, error: '', olderError: '', readingOlder: false });
+        try {
+            const page = await calls.page() as PeoplePage; // KvellPeople.page's answer, which refuses by throwing
+            if (ticket !== newest) return false;
+            tell({ page, reading: false });
+            return true;
+        } catch (e) {
+            // What was shown may not be so any more, and a decision is made on what is shown: it goes.
+            if (ticket === newest) tell({ page: null, reading: false, error: words.of(e) });
+            return false;
+        }
+    }
+
+    /** The entries before those held, put before them; `from` is where they start in the whole record. */
+    async function older(): Promise<void> {
+        const from = held.page?.salesforce?.from;
+        if (!from || held.readingOlder) return;
+        const ticket = newest;
+        tell({ readingOlder: true, olderError: '' });
+        try {
+            const found = await calls.older(from) as { from: number | null, record: RecordEntry[] }; // KvellPeople.older's answer
+            const { page } = held;
+            if (ticket !== newest || !page?.salesforce) return;
+            tell({ readingOlder: false, page: { ...page, record: [...found.record, ...(page.record ?? [])], salesforce: { ...page.salesforce, from: found.from ?? 0 } } });
+        } catch (e) {
+            if (ticket === newest) tell({ readingOlder: false, olderError: words.of(e) });
+        }
+    }
+
+    return async (work) => {
+        if (work.do === 'read') await read();
+        else if (work.do === 'older') await older();
+        else {
+            let answer: PeopleAnswer;
+            if (work.do === 'change' && work.stillSo) {
+                const isRead = await read();
+                if (!isRead || !work.stillSo(held.page as PeoplePage)) { // a page read is there (the cast)
+                    answer = { token: work.token, ok: false, kind: isRead ? 'changed' : 'refused', message: isRead ? CHANGED : UNCHECKED };
+                    tell({ answer });
+                    return answer;
+                }
+            }
+            try {
+                const said = await (work.do === 'finish' ? calls.finish(work.user ?? null) : calls.change(work.change)) as Omit<PeopleAnswer, 'token'>;
+                answer = { ...said, token: work.token, ok: said?.ok === true };
+            } catch (e) {
+                answer = { token: work.token, ok: false, kind: 'refused', message: words.isUnknown(e) ? words.unknown : words.of(e) };
+            }
+            if (answer.kind !== 'warn' && !(await read()) && answer.ok) answer.unread = true;
+            tell({ answer });
+            return answer;
+        }
+        return null;
+    };
+}

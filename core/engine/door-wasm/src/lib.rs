@@ -371,6 +371,10 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             door.know(&args.get("id").to_text(), args.get("name"));
             Ok(Value::Undefined)
         }
+        "email" => {
+            door.email(&args.get("id").to_text(), args.get("email"));
+            Ok(Value::Undefined)
+        }
         "oversee" => {
             door.oversee(args.get("id"));
             Ok(Value::Undefined)

@@ -69,6 +69,7 @@ private class KvellAccessDoorCasesTest {
     /** An account for each of the base's users, `asker` the one who makes the call, made before any Kvell record (MIXED_DML). */
     private static void makePeople(Map<String, Object> base, String asker) {
         Map<String, Object> names = mapOf(base.get('users'));
+        Map<String, Object> emails = mapOf(base.get('emails')); // only where the table says them
         List<Object> left = listOf(base.get('left'));
         List<Object> overseers = listOf(base.get('overseers'));
         Set<String> frozen = new Set<String>(); // by table id
@@ -81,7 +82,7 @@ private class KvellAccessDoorCasesTest {
             for (String who : names.keySet()) {
                 String name = (String) names.get(who);
                 people.put(who, new User(
-                    Alias = who.left(8), Email = 'kvell.' + who + '@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
+                    Alias = who.left(8), Email = emails.containsKey(who) ? (String) emails.get(who) : 'kvell.' + who + '@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
                     LastName = name.substringAfter(' '), LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = standard,
                     TimeZoneSidKey = 'America/New_York', Username = 'kvell.access.cases.' + who + '.' + Crypto.getRandomInteger() + '@example.invalid'
                 ));
@@ -446,10 +447,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(194, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(196, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 187 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 189 others have a method each');
     }
 
     @IsTest
@@ -1385,5 +1386,15 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case193() {
         play(193);
+    }
+
+    @IsTest
+    static void case194() {
+        play(194);
+    }
+
+    @IsTest
+    static void case195() {
+        play(195);
     }
 }

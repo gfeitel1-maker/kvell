@@ -188,6 +188,8 @@ Nothing takes sets on a schedule: someone coming back is given Kvell Admin first
 - A change someone else's gets ahead of, so that its entry's place is taken, is told the same as one that finds the lock held.
 - What anyone with Kvell Admin can send is read before the lock is taken, so a long text can't hold it: a change is parsed and looked over for half a character first, and what that found is said once it is known who asks. One of over 100,000 characters is `unreadable`, on Salesforce only; the longest real one, a yes that says back 800 people a move opens a part to, is about 20,000.
 - `KvellMayChange` is the change of access-changes.md in Apex, as `KvellMay` is the question: no query, no save, held to its 497 cases. Its `now.id` is made as above.
+- `email` in `people` is that account's email in Salesforce; where two of one name share the email as well, both have their username instead, which no two accounts share.
+- `KvellController.loadCenter` has `peopleAndAccess` as access-door.md says (`KvellAccessStore.peopleAndAccess`), and only in a center moved over.
 - The connector offers neither call.
 
 **What must ask, once moved over.** Everything goes through `KvellAccessStore.may(action)` for whoever is signed in, or `opens()` for every part at once and `counts()` for whether they are a user who counts on a day that can be read.
@@ -261,9 +263,9 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 194 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 196 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 187**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 189**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 

@@ -96,8 +96,13 @@ public without sharing class KvellTestAccess {
 
     /** An active person with these permission sets and this role (null for none). Call it inside System.runAs, apart from other records. */
     public static User person(String first, List<String> sets, Id role) {
+        return person(first, sets, role, 'kvell.' + first.toLowerCase() + '@example.invalid');
+    }
+
+    /** The same, with this email. */
+    public static User person(String first, List<String> sets, Id role, String email) {
         User u = new User(
-            Alias = first.left(8).toLowerCase(), Email = 'kvell.' + first.toLowerCase() + '@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = first,
+            Alias = first.left(8).toLowerCase(), Email = email, EmailEncodingKey = 'UTF-8', FirstName = first,
             LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id,
             TimeZoneSidKey = 'America/New_York', UserRoleId = role, Username = 'kvell.shares.' + Crypto.getRandomInteger() + '@example.invalid'
         );

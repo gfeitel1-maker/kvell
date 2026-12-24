@@ -13,6 +13,8 @@
                         </template>
                     </select>
                 </label>
+                <!-- Only where Kvell keeps who opens what (docs/engineering/access-door.md): it isn't about this location, so it needn't wait. -->
+                <button lwc:if={opensPeople} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="open-people" onclick={openPeople}>People and access</button>
                 <span class="top-grow"></span>
                 <!-- MSG-60 (D185): nothing typed or imported while setting up drafts a message. -->
                 <span class="kv-label top-quiet" data-quiet>{quietNote}</span>

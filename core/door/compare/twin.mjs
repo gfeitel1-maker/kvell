@@ -913,7 +913,8 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
     const r = randomFrom(Math.imul(seed, 1000003) + n);
     const { records, options } = start(r);
     if (moved) {
-        options.users = { ...PEOPLE };
+        options.users = { ...PEOPLE, ...(r.chance(0.5) ? { u7: 'Riley' } : {}) }; // two of one name, told apart by their emails
+        options.emails = { u2: 'jordan@example.invalid', u6: 'riley@example.invalid', ...(r.chance(0.5) ? { u7: 'other@example.invalid' } : {}) };
         options.saved = { ...options.saved, access: accessFor(r, records) };
     }
     const door = memoryDoor(clone(records), clone(options));

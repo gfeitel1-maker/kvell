@@ -19,7 +19,7 @@ const IN_PEOPLE = "That's in People and access now.";
 
 // ---------- the shared table ----------
 
-const openOf = (base) => memoryDoor(clone(base.records), { me: null, users: clone(base.users), overseers: clone(base.overseers ?? []), left: clone(base.left ?? []), saved: clone(base.state) });
+const openOf = (base) => memoryDoor(clone(base.records), { me: null, users: clone(base.users), emails: clone(base.emails ?? {}), overseers: clone(base.overseers ?? []), left: clone(base.left ?? []), saved: clone(base.state) });
 function play(door, { by, do: name, with: given }) {
     const as = { by };
     if (name === 'load') return door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as);
@@ -266,10 +266,25 @@ describe('changes to access at the door', () => {
         const door = moved(under);
         door.changeAccess(letIn('u5'), { by: 'u3' });
         const seen = page(door, 'u3');
-        expect(Object.keys(seen).sort()).toEqual(['day', 'me', 'ok', 'parts', 'people', 'positions', 'requests']);
+        expect(Object.keys(seen).sort()).toEqual(['day', 'me', 'ok', 'parts', 'people', 'positions', 'requests', 'zone']);
+        // Whose clock its times are on, for the screen to say them by.
+        expect([seen.zone, page(door, 'u1').zone]).toEqual([under.zone, under.zone]);
         expect(seen.parts).toEqual([{ Id: 'c1', Name: 'Maple' }, { Id: 'kids', Name: 'Kids', Under: 'c1' }]);
         expect(seen.requests).toEqual(door.state().access.requests);
         expect(door.accessPage({ by: 'u5' })).toEqual({ ok: false, kind: 'refused', message: "You can't change who has access. Please ask whoever is in charge." });
+    });
+
+    test('a load says what someone may see of People and access, only in a center moved over, and changes nothing else', () => {
+        const may = (door, by) => door.load(null, null, null, null, { by }).peopleAndAccess;
+        expect(['u1', 'u3', 'u4', 'u5'].map((by) => may(moved(), by))).toEqual(['all', 'ask', 'none', 'none']);
+        expect('peopleAndAccess' in notMoved().load(null, null, null, null, { by: 'u5' })).toBe(false);
+    });
+
+    test('people of one name have the email each signs in with, where one is known, and nobody else has', () => {
+        const users = { ...USERS, u4: 'Sam Example', u6: 'Sam Example' };
+        const emails = { u1: 'dana@example.invalid', u3: 'sam@example.invalid', u4: 'sammy@example.invalid' };
+        const given = page(moved(ACCESS, { users, emails }), 'u1').people.map((p) => [p.id, p.email]);
+        expect(given).toEqual([['u1', undefined], ['u2', undefined], ['u3', 'sam@example.invalid'], ['u4', 'sammy@example.invalid'], ['u5', undefined], ['u6', undefined]]);
     });
 
     test('what is answered is a copy: altering it alters nothing kept', () => {
@@ -291,9 +306,27 @@ describe('the host, over a center moved over', () => {
         await expect(call(door, 'u5', 'KvellPeople.page')).rejects.toMatchObject({ body: { message: expect.stringContaining("can't change who has access") } });
         expect(await call(door, 'u5', 'KvellPeople.change', { change: letIn('u4') })).toMatchObject({ ok: false, kind: 'refused', why: 'notAllowed' });
         const host = kvellHost(door, { me: 'u1' });
+        // As the screens send it, in text.
+        expect(await call(door, 'u5', 'KvellPeople.change', { change: JSON.stringify(letIn('u4')) })).toMatchObject({ ok: false, kind: 'refused', why: 'notAllowed' });
         expect(['KvellPeople.page', 'KvellPeople.change'].map(host.changes)).toEqual([false, true]);
         door.changeAccess = () => { throw new Error('odd'); };
         expect(await call(door, 'u1', 'KvellPeople.change', {})).toMatchObject({ ok: false, kind: 'problem', message: expect.stringMatching(/^Something went wrong, and nothing was saved\. .*For support: /) });
+    });
+
+    test('the entries before a place, and finishing, are a super admin\'s alone, and there is never anything to finish', async () => {
+        const record = Array.from({ length: 502 }, (_, i) => ({ At: '2026-12-01T12:00:00.000Z', By: 'u1', What: 'addedPosition', Title: `T${i}` }));
+        const door = moved({ ...ACCESS, record });
+        const newest = await call(door, 'u1', 'KvellPeople.older', { before: null });
+        expect([newest.ok, newest.from, newest.record.length, newest.record.at(-1).Title]).toEqual([true, 2, 500, 'T501']);
+        expect(await call(door, 'u1', 'KvellPeople.older', { before: 2 })).toEqual({ ok: true, from: 0, record: record.slice(0, 2) });
+        expect(await call(door, 'u1', 'KvellPeople.older', { before: 0 })).toEqual({ ok: true, from: null, record: [] });
+        const before = JSON.stringify(door.state());
+        expect(await call(door, 'u1', 'KvellPeople.finish', { user: 'u2' })).toEqual({ ok: true });
+        expect(JSON.stringify(door.state())).toBe(before);
+        for (const name of ['KvellPeople.older', 'KvellPeople.finish']) {
+            await expect(call(door, 'u3', name)).rejects.toMatchObject({ body: { message: expect.stringContaining("can't change who has access") } });
+            await expect(call(notMoved(), 'u1', name)).rejects.toMatchObject({ body: { message: "People and access isn't set up here." } });
+        }
     });
 
     test('who can open a location is said to be elsewhere, whichever is asked for, and the history gives nothing to someone who opens none', async () => {

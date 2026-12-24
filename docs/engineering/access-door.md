@@ -38,6 +38,7 @@ stored; and it puts back only their `Removed` before saving, left out again when
 - **A location removed** (ACCESS-48): after today's checks, refused when any entry in `parts` has its part as `Under`, "Another department is under this one. Move it first. Nothing was saved." Otherwise its part goes, with every position and let-in whose `Part` it is and every
   waiting request whose `Part` or `Under` it is, or whose `Position` is one of those; one entry: `At`, `By`, `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`, as they were) before the rest.
 - **Both** are refused as `unreadable`, before anything else here is looked at, when one of the lists in `access` is given and isn't a list.
+- **A load says what they may see of People and access**, for its place in the menu: `peopleAndAccess`, `"all"` for a super admin (the question's `runAccess`), `"ask"` for anyone else who may ask for some part, `"none"` for the rest, and when no day can be read. In a center not moved over the field isn't there at all.
 - **Erasing a person's details** needs the question's `erase`, and still a location they open: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`. Erasing changes nothing in `access`.
 
 All or nothing, as ever: a refused change leaves `access` as it was too, and so does a call that throws or can't be kept.
@@ -48,11 +49,13 @@ Both take `by`, as every call does. Neither is a history entry, so neither can b
 for no access, "You don't have access to Kvell. Please ask whoever manages it at your center." What refuses `accessPage`, or a center not moved over, is `{ ok: false, kind: "refused", message }`.
 `accessPage` saves nothing and takes no id. `changeAccess` moves the clock on as a change does and takes one id first, whatever it then answers.
 
-**`accessPage()`** answers `{ ok: true, me, day, ... }`:
+**`accessPage()`** answers `{ ok: true, me, day, zone, ... }`, `zone` being the time zone `access` holds, whose clock `day` and every time shown are on:
 
 - **For a super admin** (the question's `runAccess`), everything: `parts` (each with its `Name`, null when it has none), `users`, `positions`, `letIns`, `requests` and `record`, as stored (one that is missing or isn't a list is shown empty), and `people`: everyone in the door's `users` or in `access`'s, each
   `{ id, name, standing }`, each id once, the door's `users` first; `name` is null when the door has none. `standing` is the first of these that is so, as stored: `removed` (someone removed), `unclear` (an entry that doesn't count for another reason),
   `off` (turned off), `new` (not in `access`'s users), `user`. Nothing from any schedule.
+  **Two or more people in `people` whose names are exactly the same** each have `email` too, the one they sign in with, where the door was given it (its `emails`, `{ id: email }`), so nobody is given access in another's place: on Cloudflare a name can be only a first name. Nobody else's email is ever given, nor one the
+  door doesn't know. It is the same list, by the same rule, for anyone who may ask.
   Each request also has `may` and `shows`. `may` is what their deciding yes, saying back the request's own `sameAs`, would be now: `"yes"`, `"alone"`, or `"no"` when it would be refused for any reason. And `pointOut`: the places in `record`, from 0, of every super admin made by a decision marked alone.
 - **For anyone else who may ask for some part** (the question's `ask`): only `parts`, those they may ask for, without `Under` when it isn't one of these, null included, so nobody is told whether something is above; the `positions` on those; `requests`, those they asked for and whose every part they may still ask for, as stored; and `people`.
   Nothing else: no `may` or `shows` either, since who a move would open a part to is about parts they may not ask for.
@@ -89,11 +92,26 @@ let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `
 | `shown` | Something changed since you opened this. Please look at it again. |
 | `oneSuperAdmin` | This leaves one super admin, who will decide alone. |
 
+## The screen
+
+`c-kvell-people` draws the page. `c/kvellPeopleWords` puts it in words, from the page alone; `c/kvellPeopleDesk` makes the calls for every part (`kvellSalesforceApp`, which Windows and Cloudflare show too, and the preview) and holds to this: nothing is said to be done before the door says so, a
+refusal or a warning is said in the door's words, and after any answer but a warning the page is read again first. So for `gone` the screen leaves out the door's "Please reload the page", and names the request.
+The door can't tell what a removal's card listed, so the page is read again just before a removal is sent, and one that would do anything else is shown again instead. A yes or no pressed just before another location is chosen is waited for, and one refused is said there (SHOW-137). What only one part can say (who sees past Kvell there, what a removal leaves) is `c/kvellPart`'s `people`.
+
+- The list of screens has it only where the load's `peopleAndAccess` is `"all"` or `"ask"`. A load without the field, from a center not moved over, changes nothing on any screen, and none of the calls is made.
+- A department whose first setup isn't finished shows only that (SETUP-180), so the first setup has a way to People and access where it is offered.
+- Someone who opens no location but has `"all"` or `"ask"` gets this screen by itself, with a button to look again.
+- In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
+- `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
+- Not on the screen yet, though the door does them: ending one let-in or holder, stepping down, adding a position, and asking for a department to be moved.
+- Not as the agreed picture has it: someone in charge of a department isn't shown who opens it from above, only who is in charge of it, as the page they are given holds nothing of what is above.
+- To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.
+
 ## Keeping it
 
 `state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, never written over, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
 puts the rows back in it. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that, so once a center is moved over, no version from before this page may be put back on its data. A
-change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change`; the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. Rust and `memoryDoor.js` keep and answer the same, held to
+change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change` (a change in text, as the screens send it, or as it is); the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. It answers Salesforce's own two as well, for a super admin alone: `KvellPeople.older` gives the entries before a place, though the page already gives them all, and `KvellPeople.finish` says `{ ok: true }`, as a removal here leaves nothing to finish. Rust and `memoryDoor.js` keep and answer the same, held to
 `KvellAccessDoorCases.json`, which Salesforce's door answers too ([access-salesforce.md](access-salesforce.md) says which cases), and to the random twin run.

@@ -1,0 +1,404 @@
+import { PART } from 'c/kvellPart';
+import { clock, monthDay } from 'c/kvellDateTime';
+import type { DateText, Id } from 'kvell/types';
+
+// ---------- what the door gives (docs/engineering/access-door.md) ----------
+
+export type Person = { id: Id, name: string | null, standing: 'user' | 'off' | 'new' | 'removed' | 'unclear', email?: string };
+export type Holder = { User: Id, From: DateText, To?: DateText | null };
+export type Part = { Id: Id, Name?: string | null, Under?: Id | null };
+export type Position = { Id: Id, Part: Id, Title?: string | null, Holders?: Holder[] };
+export type LetIn = { Id: Id, User: Id, Part: Id, From: DateText, To?: DateText | null };
+/** what a request asks for, in a waiting request and in the access record alike */
+export type Asked = { Want?: string, Part?: Id, Position?: Id, Under?: Id | null, User?: Id, SameAs?: Id | null, From?: DateText, To?: DateText | null, AskedBy?: Id, AskedAt?: string };
+/** what a request shows whoever decides, sent back with a yes just as it came */
+export type Shows = { opens: Id[], to: Id[], who: 'user' | 'removed' | 'new' | 'sameAs' | null, person: Id | null, removedAt: string | null, users: number | null };
+export type Request = Asked & { Id: Id, may?: 'yes' | 'alone' | 'no', shows?: Shows };
+type Went = { Holders?: { Position: Id, User?: Id }[], LetIns?: LetIn[], Requests?: Asked[] };
+export type RecordEntry = Asked & Went & { At?: string, By?: Id, What?: string, Alone?: boolean, NewPerson?: boolean, Back?: boolean, LetIn?: Id, Title?: string | null, Name?: string | null, Positions?: { Position: Id, Title?: string | null }[] };
+type User = { Id: Id, Person?: Id, Super?: boolean, Removed?: boolean };
+type Left = { sets?: boolean, shares?: boolean, group?: boolean, reads?: string[], on?: boolean };
+/** what only the page in Salesforce says; what is said of it is c/kvellPart's to say */
+export type More = { from: number | null, seesAll?: { count: number, people: { name: string | null }[] }, seenPast?: { people: number, most: { name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null };
+/** the page (`zone`, the time zone its day and times are on): `users`, `letIns`, `record` and `pointOut` only for a super admin */
+export type PeoplePage = { ok: true, me: Id, day: DateText | null, zone?: string | null, parts: Part[], positions: Position[], requests: Request[], people: Person[], users?: User[], letIns?: LetIn[], record?: (RecordEntry | null)[], pointOut?: number[], salesforce?: More };
+
+// ---------- what the screen shows ----------
+
+export type Line = { id: string, name: string, text: string };
+export type PartRow = { id: Id, level: number, name: string, above: string, positions: { id: Id, title: string, names: string, isEmpty: boolean }[], note: string };
+export type Waiting = { id: Id, title: string, line: string, isMine: boolean, canWithdraw: boolean, tag: string };
+export type UserRow = Line & { canRemove: boolean };
+export type Fact = { key: string, name: string, text: string, isEmpty?: boolean };
+export type Decision = { id: Id, title: string, facts: Fact[], notes: string[], canApprove: boolean, why: string, first: string, yes: Record<string, unknown> };
+export type Removal = { id: Id, name: string, first: string, now: string[], stays: string[] };
+export type Choice = { id: Id, name: string, standing: Person['standing'] };
+export type Place = { id: Id, name: string, positions: { id: Id, label: string }[] };
+export type EntryRow = { key: string, head: string, line: string, details: string[], isAlone: boolean };
+
+const NAMELESS = 'Someone with no name here';
+const LATE_AFTER = 3 * 3600000; // as the page says of Salesforce's own check, which runs each hour
+
+/** "Camp", "Camp and Fitness", "Camp, Fitness and Seniors". */
+export function listed(names: string[]): string {
+    return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+const records = <T>(list: (T | null)[] | undefined): T[] => (Array.isArray(list) ? list.filter((e): e is T => Boolean(e) && typeof e === 'object') : []);
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * People and access in words (docs/engineering/access-door.md has what the door gives): every list and sentence of the screen, worked
+ * out from the page the door gave and nothing else, so nothing is shown that the door didn't say. A person comes first, in a name two people
+ * never share: with their email when the door gives one, as it does only where a name is shared. A part, a position or a person gone
+ * since is said to be, never left out of a sentence or shown by its id.
+ *
+ * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
+ */
+export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {}) {
+    const day = page.day ?? '';
+    const people = new Map(records(page.people).map((p) => [p.id, p]));
+    const parts = new Map(records(page.parts).map((p) => [p.Id, p]));
+    const positions = new Map(records(page.positions).map((p) => [p.Id, p]));
+    const users = records(page.users);
+    const letIns = records(page.letIns);
+    const requests = records(page.requests);
+    const entries = records(page.record);
+    const isAll = Array.isArray(page.users); // a super admin's page
+    const nameCounts = new Map<string, number>();
+    for (const p of people.values()) if (p.name) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1);
+
+    // What is gone since, by the name the access record kept.
+    const goneParts = new Map(entries.filter((e) => e.What === 'removedPart').map((e) => [e.Part, e.Name]));
+    const pastPositions = new Map<Id, { Part?: Id, Title?: string | null }>();
+    for (const e of entries) {
+        if (e.What === 'addedPosition' && e.Position) pastPositions.set(e.Position, { Part: e.Part, Title: e.Title });
+        for (const p of records(e.Positions)) pastPositions.set(p.Position, { Part: e.Part, Title: p.Title });
+    }
+
+    // ---------- names ----------
+
+    function nameOf(id: Id | null | undefined): string {
+        const p = id ? people.get(id) : undefined;
+        if (!p?.name) return NAMELESS;
+        if (p.email) return `${p.name} (${p.email})`;
+        return (nameCounts.get(p.name) ?? 0) > 1 ? `${p.name} (one of ${nameCounts.get(p.name)} with this name)` : p.name;
+    }
+    /** What they are called in a sentence about them: their first name, when it is theirs alone here. */
+    function firstOf(id: Id): string {
+        const name = people.get(id)?.name;
+        if (!name) return 'they';
+        const first = name.split(' ')[0];
+        return [...people.values()].some((p) => p.id !== id && p.name?.split(' ')[0] === first) ? nameOf(id) : first;
+    }
+    const personOf = (id: Id | null | undefined) => users.find((u) => u.Id === id)?.Person;
+    /** Whether this is whoever is signed in, by any sign-in of theirs. */
+    const isMe = (id: Id | null | undefined): boolean => Boolean(id) && (id === page.me || (personOf(id) !== undefined && personOf(id) === personOf(page.me)));
+    const withYou = (id: Id): string => (id === page.me ? `${nameOf(id)} (you)` : isMe(id) ? `${nameOf(id)} (another sign-in of yours)` : nameOf(id));
+    const partName = (id: Id | null | undefined): string => (id && (parts.get(id)?.Name || goneParts.get(id))) || 'a department that is gone';
+    /** "Camp", or "Camp, as Department admin" where it has several. */
+    function positionName(id: Id | undefined): string {
+        const p = (id && (positions.get(id) ?? pastPositions.get(id))) || null;
+        if (!p) return 'a position that is gone';
+        const several = [...positions.values()].filter((x) => x.Part === p.Part).length > 1;
+        return several && p.Title ? `${partName(p.Part)}, as ${p.Title}` : partName(p.Part);
+    }
+
+    // ---------- dates ----------
+
+    const on = (date: DateText | null | undefined): string => (date ? `${monthDay(date)}${date.slice(0, 4) === day.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`}` : '');
+    /** An instant on the center's clock: its day, and its time when `withTime`. */
+    function at(instant: string | null | undefined, withTime = false): string {
+        const when = new Date(instant ?? '');
+        if (Number.isNaN(when.getTime())) return '';
+        const ask = (zone: string | undefined) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(when);
+        let found: Intl.DateTimeFormatPart[];
+        try {
+            found = ask(page.zone || undefined);
+        } catch {
+            found = ask(undefined); // a zone the browser doesn't know: its own
+        }
+        const of = (type: string) => found.find((p) => p.type === type)?.value ?? '';
+        const date = on(`${of('year')}-${of('month')}-${of('day')}`);
+        return withTime ? `${date}, ${clock(`${of('hour')}:${of('minute')}`)}` : date;
+    }
+    const isOver = (h: { To?: DateText | null }) => Boolean(h.To && h.To < day);
+    const isOn = (h: { From: DateText, To?: DateText | null }) => h.From <= day && !isOver(h);
+    /** "from Jan 4, 2027 until Jun 30, 2027": what of it isn't simply so now. */
+    const times = (h: { From: DateText, To?: DateText | null }): string => [h.From > day ? `from ${on(h.From)}` : '', h.To ? `until ${on(h.To)}` : ''].filter(Boolean).join(' ');
+    const span = (h: { From: DateText, To?: DateText | null }): string => times(h) && `, ${times(h)}`;
+
+    // ---------- who is in charge ----------
+
+    const counts = (id: Id): boolean => people.get(id)?.standing === 'user';
+    const holdersOf = (p: Position): Holder[] => records(p.Holders).filter((h) => !isOver(h));
+    const isHeld = (p: Position): boolean => holdersOf(p).some((h) => isOn(h) && counts(h.User));
+    /** The parts above this one, nearest first; it stops where the way up isn't clear. */
+    function above(id: Id): Id[] {
+        const found: Id[] = [];
+        for (let next = parts.get(id)?.Under; next && parts.has(next) && next !== id && !found.includes(next); next = parts.get(next)?.Under) found.push(next);
+        return found;
+    }
+    const holderText = (h: Holder): string => `${withYou(h.User)}${span(h)}${people.get(h.User)?.standing === 'off' ? ', sign-in turned off' : ''}`;
+    /** Who is in charge there, one after another; set apart by more than a comma where one has dates of their own. */
+    const holdersText = (p: Position): string => {
+        const all = holdersOf(p).map(holderText);
+        return all.join(all.some((t) => t.includes(',')) ? '; ' : ', ');
+    };
+    const of = (part: Id) => [...positions.values()].filter((p) => p.Part === part);
+
+    /** Who else opens a part nobody is in charge of here. A super admin alone is told. */
+    function stillOpenedBy(id: Id): string {
+        const up = above(id);
+        const held = up.flatMap(of).filter(isHeld).length;
+        const by = new Set(letIns.filter((l) => (l.Part === id || up.includes(l.Part)) && isOn(l) && counts(l.User)).map((l) => l.User)).size;
+        const ways = [held === 1 ? 'by a position above' : held ? 'by positions above' : '', by === 1 ? 'by one person let in by hand' : by ? `by ${by} people let in by hand` : ''].filter(Boolean);
+        return ways.length ? `Still opened ${ways.join(', and ')}.` : 'Nobody opens it now.';
+    }
+
+    /** Every part, each under the one above it, in the door's order. */
+    function tree(): PartRow[] {
+        const rows: PartRow[] = [];
+        const add = (p: Part, level: number) => {
+            if (rows.some((r) => r.id === p.Id)) return;
+            const here = of(p.Id).map((x) => ({ id: x.Id, title: x.Title || 'In charge', names: holdersText(x) || 'nobody', isEmpty: !isHeld(x) }));
+            const isOpen = here.some((x) => !x.isEmpty);
+            rows.push({ id: p.Id, level, name: p.Name || 'A department with no name', above: level && p.Under ? `Under ${partName(p.Under)}` : '', positions: here,
+                note: [here.length ? '' : 'It has no position to be in charge of it.', isAll && !isOpen ? stillOpenedBy(p.Id) : ''].filter(Boolean).join(' ') });
+            for (const child of parts.values()) if (child.Under === p.Id) add(child, level + 1);
+        };
+        for (const p of parts.values()) if (!p.Under || !parts.has(p.Under)) add(p, 0);
+        for (const p of parts.values()) add(p, 0); // any left, whose way up only comes back to itself
+        return rows;
+    }
+
+    const letInRows = (): Line[] => letIns.filter((l) => !isOver(l)).map((l) => ({ id: l.Id, name: withYou(l.User), text: `${partName(l.Part)}${span(l)}${people.get(l.User)?.standing === 'off' ? ', sign-in turned off' : ''}` }));
+
+    // ---------- the people ----------
+
+    const placesOf = (ids: Set<Id>) => [...positions.values()].filter((p) => holdersOf(p).some((h) => ids.has(h.User)));
+    /** Each time one sign-in holds a position, now or from a day to come. */
+    const holdingsOf = (id: Id | undefined) => [...positions.values()].flatMap((p) => holdersOf(p).filter((h) => h.User === id).map((h) => ({ p, h })));
+    /** "Camp and Fitness": what they are in charge of today, never what only begins later. */
+    const inChargeNow = (id: Id | undefined): string => listed(holdingsOf(id).filter(({ h }) => isOn(h)).map(({ p }) => positionName(p.Id)));
+    /** The one part everything else is under, when there is one: whoever holds it is said by their title. */
+    const top = (() => {
+        const tops = [...parts.values()].filter((p) => !p.Under);
+        return tops.length === 1 && [...parts.values()].some((p) => p.Under === tops[0].Id) ? tops[0].Id : null;
+    })();
+    const isSuper = (id: Id) => users.some((u) => u.Id === id && u.Super === true && u.Removed !== true);
+    /** Every sign-in of the person this id is one of, itself first. */
+    function signInsOf(id: Id): Id[] {
+        const person = personOf(id);
+        return [id, ...users.filter((u) => u.Id !== id && person !== undefined && u.Person === person && u.Removed !== true).map((u) => u.Id)];
+    }
+    /** "Early childhood, and let in to After school": what one sign-in has, each thing that hasn't begun apart from the rest, with its dates. */
+    function hasText(id: Id): string {
+        const named = (p: Position) => (p.Part === top && p.Title ? p.Title : positionName(p.Id));
+        const held = holdingsOf(id);
+        const inTo = letIns.filter((l) => l.User === id && !isOver(l));
+        const now = [listed(held.filter(({ h }) => isOn(h)).map(({ p }) => named(p))), listed(inTo.filter(isOn).map((l) => partName(l.Part)))];
+        return capital([
+            isSuper(id) ? 'super admin' : '', now[0], ...held.filter(({ h }) => !isOn(h)).map(({ p, h }) => `${named(p)} ${times(h)}`),
+            now[1] && `let in to ${now[1]}`, ...inTo.filter((l) => !isOn(l)).map((l) => `let in to ${partName(l.Part)} ${times(l)}`)
+        ].filter(Boolean).join(', and '));
+    }
+    function superAdmins(): Line[] {
+        return users.filter((u) => isSuper(u.Id)).map((u) => {
+            const held = holdingsOf(u.Id).map(({ p, h }) => `${p.Title || 'In charge'}, ${partName(p.Part)}${isOn(h) ? '' : span(h)}`);
+            const off = people.get(u.Id)?.standing === 'off' ? ' Their sign-in is turned off.' : '';
+            return { id: u.Id, name: withYou(u.Id), text: `Runs access. ${held.length ? `Also holds a position: ${held.join('; ')}.` : 'Holds no position.'}${off}` };
+        });
+    }
+    /** Everyone let in to Kvell, by name. Someone who only signs in isn't here: Kvell opens nothing to them. */
+    function everyone(): UserRow[] {
+        return [...people.values()].filter((p) => ['user', 'off', 'unclear'].includes(p.standing)).map((p) => {
+            const others = signInsOf(p.id).slice(1).map(nameOf);
+            const has = p.standing === 'unclear' ? "Kvell can't read what they have, so nothing opens to them. Whoever looks after your Kvell can put it right." : hasText(p.id) || 'Opens nothing';
+            return { id: p.id, name: withYou(p.id), canRemove: p.standing !== 'unclear' && !isMe(p.id),
+                text: [has, p.standing === 'off' ? 'their sign-in is turned off' : '', others.length ? `also signs in as ${listed(others)}` : ''].filter(Boolean).join('; ') };
+        }).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    /** Those removed of whom something is still left outside Kvell's own records. */
+    function leftBehind(): (Line & { lines: string[], canTry: boolean })[] {
+        return Object.entries(page.salesforce?.left ?? {}).map(([id, what]) => ({ id, name: nameOf(id), text: '', lines: PART.people.left(what), canTry: Boolean(what.sets || what.shares) }));
+    }
+
+    // ---------- requests ----------
+
+    /** "in charge of Camp", "let in to Camp", "made a super admin". */
+    function wanted(r: Asked): string {
+        if (r.Want === 'super') return 'made a super admin';
+        if (r.Want === 'letIn') return `let in to ${partName(r.Part)}`;
+        if (r.Want === 'hold') return `in charge of ${positionName(r.Position)}`;
+        return r.Under ? `moved under ${partName(r.Under)}` : 'moved out from under anything';
+    }
+    const subject = (r: Asked): string => (r.Want === 'place' ? partName(r.Part) : nameOf(r.User));
+    const isAboutMe = (r: Request): boolean => r.Want !== 'place' && (isMe(r.User) || isMe(r.SameAs));
+    /** May `no` for whoever is signed in be because it is theirs: they asked, or it is for them. */
+    const isMine = (r: Request): boolean => isAboutMe(r) || isMe(r.AskedBy);
+    const isSame = (a: Id, b: Id | null | undefined): boolean => a === b || (personOf(a) !== undefined && personOf(a) === personOf(b));
+    /** The super admins besides whoever is signed in, each a user who counts. */
+    const otherSupers = users.filter((u) => isSuper(u.Id) && counts(u.Id) && !isMe(u.Id)).map((u) => u.Id);
+    /** Whether one of them could decide it: one who didn't ask for it, and to whom it gives nothing. */
+    const isAnothers = (r: Request): boolean => isMine(r) && otherSupers.some((id) => ![r.AskedBy, ...(r.Want === 'place' ? r.shows?.to ?? [] : [r.User, r.SameAs])].some((x) => isSame(id, x)));
+
+    function waiting(): Waiting[] {
+        return requests.map((r) => ({
+            id: r.Id,
+            title: `${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`,
+            line: `${r.AskedBy === page.me ? `You asked${isAll ? ',' : ' on'}` : `Asked by ${nameOf(r.AskedBy)},`} ${at(r.AskedAt)}`,
+            isMine: r.may === 'no' && isAnothers(r),
+            canWithdraw: r.AskedBy === page.me && r.may !== 'alone',
+            tag: !isAll ? 'Waiting' : r.may !== 'no' ? '' : isAnothers(r) ? 'Another super admin decides' : "Can't be approved now"
+        }));
+    }
+
+    /** One request, everything a yes would do and to whom, and the yes itself: it says back what is shown, as it came. */
+    function decision(id: Id): Decision | null {
+        const r = requests.find((x) => x.Id === id);
+        if (!r) return null;
+        const shows: Shows = r.shows ?? { opens: [], to: [], who: null, person: null, removedAt: null, users: null };
+        const facts: Fact[] = [];
+        const fact = (name: string, text: string, isEmpty = false) => facts.push({ key: name, name, text, isEmpty });
+        const asker = inChargeNow(r.AskedBy);
+        const says = r.AskedBy === page.me ? 'You say' : `${nameOf(r.AskedBy)} says`;
+        fact('Asked by', [nameOf(r.AskedBy), asker ? `in charge of ${asker}` : isSuper(r.AskedBy as Id) ? 'super admin' : '', at(r.AskedAt)].filter(Boolean).join(', '));
+        const opens = shows.opens.map(partName);
+        const first = r.User ? firstOf(r.User) : '';
+        if (r.Want === 'place') {
+            const now = parts.get(r.Part as Id)?.Under;
+            fact('Department', partName(r.Part));
+            fact('Now under', now ? partName(now) : 'Nothing');
+            fact('Would go under', r.Under ? partName(r.Under) : 'Nothing');
+            fact('It would open', listed(opens));
+            fact('To', shows.to.length ? shows.to.map(withYou).join('; ') : 'Nobody new');
+        } else {
+            fact('For', nameOf(r.User));
+            if (shows.who === 'new') fact('Who that is', `${says} this is someone new, not another sign-in of someone already here. Kvell can't tell, so please check. It has ${shows.users === 1 ? 'one sign-in' : `${shows.users} sign-ins`}, with those of people removed before.`);
+            if (shows.who === 'sameAs') fact('Who that is', `${says} this is the same person as ${nameOf(shows.person)}. Kvell can't tell, so please check.`);
+            if (shows.removedAt) fact('Removed before', `${at(shows.removedAt)}. A yes lets them back in.`);
+            else if (shows.who === 'removed') fact('Removed before', 'Yes. A yes lets them back in.');
+            if (r.Want === 'super') fact(`${capital(first)} could then`, 'Decide who has access, remove people and see the access record. It opens no department.');
+            else {
+                fact('Starts', on(r.From));
+                fact('Ends', r.To ? on(r.To) : 'No end date');
+                fact(`${capital(first)} could then`, opens.length ? `Open ${listed(opens)} and plan in ${opens.length > 1 ? 'them' : 'it'}` : 'Open nothing, as things are now');
+                const part = r.Want === 'hold' ? positions.get(r.Position as Id)?.Part : r.Part;
+                const here = part ? (r.Want === 'hold' ? of(part).filter((p) => p.Id === r.Position) : of(part)) : [];
+                const names = here.map(holdersText).filter(Boolean).join('; ');
+                fact('In charge now', names, !here.some(isHeld));
+            }
+        }
+        const said = shows.who === 'new' || shows.who === 'sameAs' ? { sameAs: r.SameAs ?? null } : {};
+        return {
+            id, title: `${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`, facts, first,
+            notes: r.may === 'alone' ? ['You are the only super admin, so you decide alone. The access record marks it "one super admin".'] : [],
+            canApprove: r.may === 'yes' || r.may === 'alone',
+            why: r.may !== 'no' ? '' : isMine(r) && otherSupers.length ? "You can't approve a request of your own, and no other super admin could approve this one as things are now. You can refuse it." : "This can't be approved as things are now: who may ask, or what it is about, has changed. You can refuse it.",
+            yes: { do: 'decide', request: id, yes: true, ...said, shows: r.shows }
+        };
+    }
+
+    // ---------- removing ----------
+
+    function removal(id: Id): Removal | null {
+        const p = people.get(id);
+        if (!p) return null;
+        const first = firstOf(id);
+        const ids = signInsOf(id);
+        const theirs = new Set(ids);
+        const who = p.name ? first : 'them';
+        const now = [`Refuses ${who} from their next click${ids.length > 1 ? `, by each of their ${ids.length} sign-ins: ${ids.map(nameOf).join(', ')}` : ''}.`];
+        if (ids.some(isSuper)) now.push('Stops them being a super admin.');
+        for (const x of placesOf(theirs)) {
+            const others = holdersOf(x).filter((h) => !theirs.has(h.User)).map((h) => nameOf(h.User));
+            now.push(`Takes ${who} out of charge of ${positionName(x.Id)}. ${others.length ? `${listed(others)} ${others.length > 1 ? 'stay' : 'stays'}.` : 'Nobody else is in charge there, so it will be empty.'}`);
+        }
+        for (const l of letIns) if (theirs.has(l.User) && !isOver(l)) now.push(`Ends the let-in to ${partName(l.Part)}.`);
+        for (const r of requests) {
+            if (theirs.has(r.User as Id) || theirs.has(r.SameAs as Id)) now.push(`Closes the waiting request: ${nameOf(r.User)}, ${wanted(r)}.`);
+            else if (theirs.has(r.AskedBy as Id)) now.push(`Closes the request they asked for: ${subject(r)}, ${wanted(r)}.`);
+        }
+        return { id, name: nameOf(id), first: who, now: [...new Set(now), ...PART.people.removing(who)], stays: ['The history.', 'Their job, if they have one here. Their department ends it.'] };
+    }
+
+    /** What of someone removed is still there outside Kvell, where the page doesn't look it up. */
+    const staysOf = (id: Id): string[] => (page.salesforce ? [] : PART.people.stays(firstOf(id)));
+
+    // ---------- the access record ----------
+
+    function wentWords(e: RecordEntry): string[] {
+        return [
+            ...records(e.Holders).map((h) => `${h.User ? `${nameOf(h.User)} was` : 'Was'} in charge of ${positionName(h.Position)}`),
+            ...records(e.LetIns).map((l) => `${l.User && l.User !== e.User ? `${nameOf(l.User)} was` : 'Was'} let in to ${partName(l.Part)}`),
+            ...records(e.Requests).map((r) => `Closed the request: ${subject(r)}, ${wanted(r)}`)
+        ];
+    }
+    /** An entry in words: what it is about, then who did what, and when. */
+    function entryRow(e: RecordEntry | null, key: string): EntryRow {
+        if (!e || typeof e !== 'object') return { key, head: "An entry Kvell can't read", line: '', details: [], isAlone: false };
+        const by = nameOf(e.By);
+        const when = at(e.At, true);
+        const about = `${subject(e)} ${wanted(e)}`;
+        const row = (head: string, did: string, details: string[] = []): EntryRow => ({ key, head, line: [did, when].filter(Boolean).join(' · '), details: [...details, ...wentWords(e)], isAlone: e.Alone === true });
+        const dates = e.From ? [`${on(e.From)}${e.To ? ` until ${on(e.To)}` : ', no end date'}`] : [];
+        const askedBy = e.AskedBy && e.AskedBy !== e.By ? `${nameOf(e.AskedBy)}'s request` : 'Own request';
+        switch (e.What) {
+            case 'asked': return row(about, `${by} asked`, dates);
+            case 'approved': return row(about, e.AskedBy === e.By ? `${by} asked and approved` : `${by} approved, ${nameOf(e.AskedBy)} asked`, [...dates, ...(e.NewPerson ? ['Someone new to Kvell'] : []), ...(e.Back ? ['Let back in after being removed'] : []), ...(e.SameAs ? [`The same person as ${nameOf(e.SameAs)}`] : [])]);
+            case 'refused': return row(`${askedBy}: ${about.replace(NAMELESS, 'someone with no name here')}`, `${by} refused`, dates);
+            case 'withdrew': return row(`${askedBy}: ${about.replace(NAMELESS, 'someone with no name here')}`, `${by} withdrew it`, dates);
+            case 'ended': return row(e.LetIn ? `${nameOf(e.User)} no longer let in to ${partName(e.Part)}` : `${nameOf(e.User)} no longer in charge of ${positionName(e.Position)}`, `${by} ended it`);
+            case 'removed': return row(nameOf(e.User), `${by} removed them`);
+            case 'steppedDown': return row(`${by} no longer a super admin`, `${by} stepped down`);
+            case 'addedPosition': return row(`A new position at ${partName(e.Part)}: ${e.Title || 'in charge'}`, `${by} added it`);
+            case 'addedPart': return row(`${partName(e.Part)}, a new department`, `${by} added it, and it opens to them`);
+            case 'removedPart': return row(`${e.Name || partName(e.Part)}, a department removed`, `${by} removed it`, records(e.Positions).map((p) => `Its position went: ${p.Title || 'in charge'}`));
+            default: return row('A change this version of Kvell has no words for', by);
+        }
+    }
+    /** The record's newest `count`, newest first; `more` when there are others to show, held or not. */
+    function record(count: number): { rows: EntryRow[], isMore: boolean, isAllHeld: boolean } {
+        const all = page.record ?? [];
+        const from = page.salesforce?.from ?? 0;
+        const rows = all.map((e, i) => ({ e, key: String(from + i) })).reverse().slice(0, count).map(({ e, key }) => entryRow(e, key));
+        return { rows, isMore: all.length > count || from > 0, isAllHeld: all.length <= count };
+    }
+    /** Every super admin made by one who decided alone: those in the entries held in words, and how many are in older ones. */
+    function madeAlone(): { rows: EntryRow[], older: number } {
+        const from = page.salesforce?.from ?? 0;
+        const all = page.pointOut ?? [];
+        const here = all.filter((i) => i >= from && page.record?.[i - from]);
+        return { rows: here.map((i) => entryRow(page.record?.[i - from] ?? null, String(i))).reverse(), older: all.length - here.length };
+    }
+
+    // ---------- asking ----------
+
+    /** The parts whoever is signed in may ask for: on their own page all of them; a super admin those they are in charge of, those nobody is in charge of, or any when they are the only one. */
+    function places(): Place[] {
+        const supers = new Set(users.filter((u) => isSuper(u.Id) && counts(u.Id)).map((u) => u.Person ?? u.Id));
+        const mayAsk = (id: Id) => {
+            const over = [id, ...above(id)].flatMap(of).filter(isHeld);
+            return !isAll || !over.length || supers.size === 1 || over.some((p) => holdersOf(p).some((h) => h.User === page.me && isOn(h)));
+        };
+        return tree().filter((p) => mayAsk(p.id)).map((p) => ({ id: p.id, name: p.name, positions: of(p.id).map((x) => ({ id: x.Id, label: `In charge of ${positionName(x.Id)}` })) }));
+    }
+    const choice = (p: Person): Choice => ({ id: p.id, name: withYou(p.id), standing: p.standing });
+    const byName = (a: Choice, b: Choice) => a.name.localeCompare(b.name);
+    /** Who can be asked for: everyone who can sign in, and anyone removed. */
+    const choices = (): Choice[] => [...people.values()].filter((p) => ['user', 'new', 'removed'].includes(p.standing) && p.name).map(choice).sort(byName);
+    /** Who someone new may already be: everyone here, those removed or turned off or with no name too. */
+    const alreadyHere = (): Choice[] => [...people.values()].filter((p) => ['user', 'off', 'removed'].includes(p.standing)).map((p) => ({ ...choice(p), name: `${withYou(p.id)}${p.standing === 'removed' ? ', removed' : ''}` })).sort(byName);
+
+    const standingWords = isAll ? 'super admin' : inChargeNow(page.me) && `in charge of ${inChargeNow(page.me)}`;
+
+    return {
+        isAll,
+        kind: `Signed in: ${[nameOf(page.me), standingWords].filter(Boolean).join(', ')}`,
+        outside: PART.people.outside(page.salesforce ?? null),
+        /** Said when the check of who Salesforce shows a department is late; '' where there is none. */
+        late: page.salesforce && !(now - Date.parse(page.salesforce.sharesAt ?? '') < LATE_AFTER) ? PART.people.late : '',
+        nameOf, tree, letInRows, superAdmins, everyone, leftBehind, waiting, decision, removal, staysOf, record, madeAlone, places, choices, alreadyHere
+    };
+}
+export type PeopleView = ReturnType<typeof peopleView>;

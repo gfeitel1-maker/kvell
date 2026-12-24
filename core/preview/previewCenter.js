@@ -4,8 +4,9 @@
  * sequence (kvellSave) with the door as its adapter, so a change in the preview saves, is refused,
  * drafts messages, is kept in the history and is undone as in Salesforce. Nothing leaves the page.
  *
- * previewCenter(data, { me, users, today, at }) -> { door, saver, data(), read(), history(),
- * location(), locations(), open(id) }
+ * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
+ * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
+ * itself (centers/access.js), is what `people` (People and access's calls) answers from.
  */
 import { toCenterData } from 'c/kvellRecords';
 import { saveSequence } from 'c/kvellSave';
@@ -23,13 +24,14 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now() }) {
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(overseers ? { overseers } : {}) });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access }, emails } : {}) });
     let here = null; // the location shown
     let locations = [];
     let data = null;
     let seen = null;
+    let alone = false; // nothing opens to whoever is signed in but People and access
 
     /** The records read again from the door, as Kvell in Salesforce reads them (HIST-3). */
     function read() {
@@ -37,7 +39,8 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         here = answer.location;
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
-        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true };
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}) };
+        alone = answer.noneToOpen === true && ['all', 'ask'].includes(answer.peopleAndAccess);
         seen = answer.now;
         return data;
     }
@@ -65,9 +68,18 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         return read();
     }
 
+    /** People and access's page, refused by throwing as Kvell in Salesforce refuses it. */
+    async function page() {
+        const answer = door.accessPage();
+        if (!answer.ok) throw new Error(answer.message);
+        return answer;
+    }
+    // The page here always holds the whole record, so there is nothing older to ask for.
+    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }) };
+
     let saver = newSaver();
     read();
-    return { door, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+    return { door, people, peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
 }
 
 /** Several locations' records in one Salesforce: each record of `locations` ([{ id, data }]) says which it belongs to. */
