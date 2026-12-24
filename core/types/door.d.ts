@@ -110,6 +110,9 @@ export interface Delivery {
 }
 export type Deliver = (message: MessageRow, teacher?: Row) => Delivery | null | undefined;
 
+/** Who opens a part, each once, and which way: in charge of it, by a position above it, or let in by hand. */
+export interface PartOpeners { part: string; people: { id: string; how: 'inCharge' | 'above' | 'letIn' }[] }
+
 /** The door, as memoryDoor and the keeper in Rust both answer it. */
 export interface Door {
     readonly records: Lists;
@@ -122,8 +125,8 @@ export interface Door {
     apply(change: unknown, as?: As): unknown;
     send(ids: string[], label: unknown, options?: As & { deliver?: Deliver }): { ok: boolean; message?: string; [field: string]: unknown };
     whoCanOpen(location: unknown, as?: As): unknown;
-    /** Who has access, and a change to it (docs/engineering/access-door.md). */
-    accessPage(as?: As): { ok: boolean; message?: string; [field: string]: unknown };
+    /** Who has access, and a change to it (docs/engineering/access-door.md); `openers` for anyone but a super admin. */
+    accessPage(as?: As): { ok: boolean; message?: string; openers?: PartOpeners[]; [field: string]: unknown };
     changeAccess(change: unknown, as?: As): unknown;
     file: {
         look(location: string | null, since: string | null, as?: As): Promise<{ now: string; [field: string]: unknown }>;

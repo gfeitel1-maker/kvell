@@ -261,18 +261,20 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 | Who Salesforce shows too much (`Seen_Past__c`) | up to 60,000 characters | the same, 500 people at most | 131,072 |
 | Queries in a change to access | about 20 | about 20 | 100 |
 | Queries in the page for a super admin | about 50, up to 20 of them the entries, 25 at a time | the same | 100 |
+| Who opens each part, in the page for whoever is in charge at the top | | about 3,400 people over 65 parts, 145,000 characters; under 1 MB (estimate) | 6 MB a call |
 | Jobs | 1 scheduled, 7 pieces an hour; once a day, one more for each 100 people who can read Kvell Center | the same | 100 scheduled, 5 batches at once |
 
 - **The entries can't all go to the page after some years:** 7,500 are over 2 million characters, and building the answer would pass 6 MB. See "Settled here", 2.
 - **The page of a center that size** is `KvellPeopleTest`'s to prove, with 300 requests waiting, 500 entries of 150,000 characters and 500 people in `Seen_Past__c`: it fails past 5 MB, or past any of Salesforce's limits. It can't make 500 real accounts, so what is left of that many removed people isn't in it. If it doesn't fit, fewer characters of entries is the thing to change, since `older` gives the rest.
+- **Who opens each part** of a center that size is `KvellPeopleTest`'s to prove too, of the records alone: it fails past 2 MB more, or five seconds of processor time.
 - A free Developer Edition org has 5 MB of data storage (to check), about 2,500 records of every kind, so it can't hold a center this size, with or without access.
 - Reading 336,000 characters on every ordinary call is the likeliest thing here to be too slow. `KvellAccessStoreTest` fails when that read takes over 3 MB, or over two seconds of processor time (four times what is wanted, since time varies from run to run), and says how much; the exact figures of a run that passes are only in its debug log. If the read goes past half a second or 3 MB, ended let-ins are the ones to move out, not the design to change.
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 196 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 198 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 189**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 191**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -301,7 +303,7 @@ Each needs the Salesforce dry run, a security review, and every existing test un
 2. **The change** (built). `KvellMayChange`. Only 5 makes a change by it; 4 uses how it takes out and puts in. *Proved by:* the 497 change cases.
 3. **Shares** (built; its first dry run is still to come). `KvellMay`'s two methods, matching, the trigger's part, the hourly job and daily look. *Proved by:* an open location edited in a center not moved over, its box and shares unchanged; one made, restored or deleted outside Kvell refused once moved over, and a stray with no part cleared; a share left by access that ran out gone when it is ended; a row of the wrong kind replaced; the look over someone with a copied set; the two methods equal to `may` over every table center; and step 0's tests on the real code: queue ownership, a position's first and last day, shares worked out again from nothing, a failed run put right by the next.
 4. **Every call asks.** The table above, for reads, saves, files, email and erasing. Built; its first dry run is still to come. *Proved by:* door cases 0 to 126 and 189 to 192, less those not played and the eleven that are 5's; a frozen forwarder refused; someone frozen, or without Kvell Admin, refused while signed in; a send stopped by access taken away while it waited; the Jest list of classes.
-5. **People and access.** `KvellPeople`, the two saves of a removal, who sees past it, what is left. Built; its first dry run is still to come. *Proved by:* door cases 127 to 188, less those not played, and eleven before them (20 to 24, 26, 55, 56, 62, 63 and 65), and 193; step 0's removal test on the real code; a sets job made to fail, then `finish`, which leaves another removed person's sets alone; a share row left behind, named until it goes.
+5. **People and access.** `KvellPeople`, the two saves of a removal, who sees past it, what is left. Built; its first dry run is still to come. *Proved by:* door cases 127 to 188, less those not played, and eleven before them (20 to 24, 26, 55, 56, 62, 63 and 65), and 193 to 197; step 0's removal test on the real code; a sets job made to fail, then `finish`, which leaves another removed person's sets alone; a share row left behind, named until it goes.
 
 1 and 2 can be built side by side; 3 needs 1; 4 needs 1 and 3; 5 needs them all. Not proven by any of them, and left for the move: that Salesforce runs the job every hour on its own, and real people signing in.
 

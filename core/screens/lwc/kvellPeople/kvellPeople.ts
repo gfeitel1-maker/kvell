@@ -18,7 +18,7 @@ type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'o
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
  * admin: the requests waiting and what a yes to each would open and to whom, who is in charge, who is let in by hand, the super admins,
  * everyone who signs in and removing them, what is outside Kvell's walls, and the access record. For someone in charge of a department:
- * who is in charge of it, asking for someone, and what they asked for. The door decides which of the two its page is, and everything here
+ * who can open it, asking for someone, and what they asked for; with several, who is in charge of each too. The door decides which of the two its page is, and everything here
  * is worded from that page alone (c/kvellPeopleWords).
  *
  * Deciding and removing are each a card by itself, so what is about to happen is read alone. Nothing is said to be done before the door
@@ -237,10 +237,6 @@ export default class KvellPeople extends LightningElement {
         return this.view?.isAll === true;
     }
 
-    get isAsker() {
-        return !this.isAll;
-    }
-
     get today(): DateText | null {
         return this._people?.page?.day ?? null;
     }
@@ -307,6 +303,15 @@ export default class KvellPeople extends LightningElement {
 
     get tree() {
         return (this.view?.tree() ?? []).map((p) => ({ ...p, className: `under level-${Math.min(p.level, 3)}`, isEmpty: p.positions.length > 0 && p.positions.every((x) => x.isEmpty) }));
+    }
+
+    /** Someone with one department is told who is in charge of it by who can open it, below. */
+    get showTree() {
+        return this.isAll || this.tree.length > 1;
+    }
+
+    get openers() {
+        return this.view?.openers() ?? [];
     }
 
     get letIns() {

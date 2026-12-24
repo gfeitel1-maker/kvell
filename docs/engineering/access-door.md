@@ -57,7 +57,10 @@ for no access, "You don't have access to Kvell. Please ask whoever manages it at
   **Two or more people in `people` whose names are exactly the same** each have `email` too, the one they sign in with, where the door was given it (its `emails`, `{ id: email }`), so nobody is given access in another's place: on Cloudflare a name can be only a first name. Nobody else's email is ever given, nor one the
   door doesn't know. It is the same list, by the same rule, for anyone who may ask.
   Each request also has `may` and `shows`. `may` is what their deciding yes, saying back the request's own `sameAs`, would be now: `"yes"`, `"alone"`, or `"no"` when it would be refused for any reason. And `pointOut`: the places in `record`, from 0, of every super admin made by a decision marked alone.
-- **For anyone else who may ask for some part** (the question's `ask`): only `parts`, those they may ask for, without `Under` when it isn't one of these, null included, so nobody is told whether something is above; the `positions` on those; `requests`, those they asked for and whose every part they may still ask for, as stored; and `people`.
+- **For anyone else who may ask for some part** (the question's `ask`): only `parts`, those they may ask for, without `Under` when it isn't one of these, null included, so nobody is told what is above; the `positions` on those; `requests`, those they asked for and whose every part they may still ask for, as stored; and `people`.
+  And `openers`, who opens each of those parts today: for each, in `parts`' order, `{ part, people: [{ id, how }] }`, each user once, `how` being the first of these that is so: `inCharge` (they hold a position on that very part), `above` (they hold one on a part above it) or `letIn` (let in by hand, there or above).
+  Those in charge come first, then `above`, then `letIn`, each in `users`' order. It is the question's `open` that says, each time: of the records as handed over, then without the let-ins, then with every part apart from the others too. So whoever is turned off, removed or doesn't count, and any time that is over or hasn't begun, is left out.
+  That someone opens a part by a position above it, or by hand, is all it says: never which part or position, its name, title or id, how many there are, or that a let-in was to a part above.
   Nothing else: no `may` or `shows` either, since who a move would open a part to is about parts they may not ask for.
 - **For anyone else:** refused, "You can't change who has access. Please ask whoever is in charge."
 
@@ -104,7 +107,7 @@ The door can't tell what a removal's card listed, so the page is read again just
 - In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
 - `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
 - Not on the screen yet, though the door does them: ending one let-in or holder, stepping down, adding a position, and asking for a department to be moved.
-- Not as the agreed picture has it: someone in charge of a department isn't shown who opens it from above, only who is in charge of it, as the page they are given holds nothing of what is above.
+- Someone in charge of a department has a card for each they may ask for, "Who can open Camp", from the page's `openers`: "In charge of Camp", "Through a position above" or "Let in by hand". With several they have "Who is in charge here" too, which says which are empty.
 - To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.
 
 ## Keeping it

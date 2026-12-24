@@ -14,6 +14,8 @@ export type Asked = { Want?: string, Part?: Id, Position?: Id, Under?: Id | null
 /** what a request shows whoever decides, sent back with a yes just as it came */
 export type Shows = { opens: Id[], to: Id[], who: 'user' | 'removed' | 'new' | 'sameAs' | null, person: Id | null, removedAt: string | null, users: number | null };
 export type Request = Asked & { Id: Id, may?: 'yes' | 'alone' | 'no', shows?: Shows };
+/** who opens a part, each once, and which way */
+export type Openers = { part: Id, people: { id: Id, how: 'inCharge' | 'above' | 'letIn' }[] };
 type Went = { Holders?: { Position: Id, User?: Id }[], LetIns?: LetIn[], Requests?: Asked[] };
 export type RecordEntry = Asked & Went & { At?: string, By?: Id, What?: string, Alone?: boolean, NewPerson?: boolean, Back?: boolean, LetIn?: Id, Title?: string | null, Name?: string | null, Positions?: { Position: Id, Title?: string | null }[] };
 type User = { Id: Id, Person?: Id, Super?: boolean, Removed?: boolean };
@@ -21,12 +23,13 @@ type Left = { sets?: boolean, shares?: boolean, group?: boolean, reads?: string[
 /** what only the page in Salesforce says; what is said of it is c/kvellPart's to say */
 export type More = { from: number | null, seesAll?: { count: number, people: { name: string | null }[] }, seenPast?: { people: number, most: { name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null };
 /** the page (`zone`, the time zone its day and times are on): `users`, `letIns`, `record` and `pointOut` only for a super admin */
-export type PeoplePage = { ok: true, me: Id, day: DateText | null, zone?: string | null, parts: Part[], positions: Position[], requests: Request[], people: Person[], users?: User[], letIns?: LetIn[], record?: (RecordEntry | null)[], pointOut?: number[], salesforce?: More };
+export type PeoplePage = { ok: true, me: Id, day: DateText | null, zone?: string | null, parts: Part[], positions: Position[], requests: Request[], people: Person[], openers?: Openers[], users?: User[], letIns?: LetIn[], record?: (RecordEntry | null)[], pointOut?: number[], salesforce?: More };
 
 // ---------- what the screen shows ----------
 
 export type Line = { id: string, name: string, text: string };
 export type PartRow = { id: Id, level: number, name: string, above: string, positions: { id: Id, title: string, names: string, isEmpty: boolean }[], note: string };
+export type OpenersCard = { id: Id, title: string, titleId: string, people: Line[] };
 export type Waiting = { id: Id, title: string, line: string, isMine: boolean, canWithdraw: boolean, tag: string };
 export type UserRow = Line & { canRemove: boolean };
 export type Fact = { key: string, name: string, text: string, isEmpty?: boolean };
@@ -169,6 +172,15 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         for (const p of parts.values()) if (!p.Under || !parts.has(p.Under)) add(p, 0);
         for (const p of parts.values()) add(p, 0); // any left, whose way up only comes back to itself
         return rows;
+    }
+
+    /** Who can open each part whoever is signed in may ask for, in the door's order; a super admin's page has none. */
+    function openers(): OpenersCard[] {
+        return records(page.openers).map(({ part, people: all }) => {
+            const name = parts.get(part)?.Name || 'a department with no name';
+            const ways = { inCharge: `In charge of ${name}`, above: 'Through a position above', letIn: 'Let in by hand' };
+            return { id: part, title: `Who can open ${name}`, titleId: `openers-${part}`, people: records(all).map((p) => ({ id: p.id, name: withYou(p.id), text: ways[p.how] })) };
+        });
     }
 
     const letInRows = (): Line[] => letIns.filter((l) => !isOver(l)).map((l) => ({ id: l.Id, name: withYou(l.User), text: `${partName(l.Part)}${span(l)}${people.get(l.User)?.standing === 'off' ? ', sign-in turned off' : ''}` }));
@@ -398,7 +410,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         outside: PART.people.outside(page.salesforce ?? null),
         /** Said when the check of who Salesforce shows a department is late; '' where there is none. */
         late: page.salesforce && !(now - Date.parse(page.salesforce.sharesAt ?? '') < LATE_AFTER) ? PART.people.late : '',
-        nameOf, tree, letInRows, superAdmins, everyone, leftBehind, waiting, decision, removal, staysOf, record, madeAlone, places, choices, alreadyHere
+        nameOf, tree, openers, letInRows, superAdmins, everyone, leftBehind, waiting, decision, removal, staysOf, record, madeAlone, places, choices, alreadyHere
     };
 }
 export type PeopleView = ReturnType<typeof peopleView>;

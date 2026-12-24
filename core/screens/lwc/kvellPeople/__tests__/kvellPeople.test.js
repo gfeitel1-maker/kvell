@@ -326,14 +326,29 @@ describe('what only Salesforce\'s page says', () => {
 });
 
 describe('for someone in charge of a department', () => {
-    test('who is in charge of it, asking, and what they asked for; nothing of any other', async () => {
+    test('who can open it and which way, asking, and what they asked for; nothing of any other', async () => {
         const { el } = await render('casey');
-        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge here', 'Ask for someone to get in']);
+        expect(cards(el)).toEqual(['Waiting for a yes', 'Who can open Camp', 'Ask for someone to get in']);
+        const rows = [...card(el, 'Who can open Camp').querySelectorAll('li')].map((li) => [li.querySelector('b').textContent, li.querySelector('span span').textContent]);
+        expect(rows).toEqual([['Casey Example (you)', 'In charge of Camp'], ['Alex Example', 'Through a position above'], ['Sam Example', 'Through a position above'], ['Morgan Example', 'Let in by hand']]);
         const all = el.shadowRoot.textContent;
         for (const other of ['After school', 'Fitness', 'Maple Community Center', 'Early childhood']) expect(all).not.toContain(other);
         expect($(el, '[data-action=look]')).toBeNull();
         expect(text(el, '[data-request=ask-jordan]')).toContain('You asked on Dec 7');
         expect($(el, '[data-ask=place]').places).toEqual([{ id: 'camp', name: 'Camp', positions: [{ id: 'camp-lead', label: 'In charge of Camp' }] }]);
+    });
+
+    test('in charge of several: who is in charge of each, then who can open each', async () => {
+        const { el } = await render('sam');
+        const own = ['Children and youth', 'Early childhood', 'After school', 'Camp'];
+        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge here', ...own.map((name) => `Who can open ${name}`), 'Ask for someone to get in']);
+        expect(card(el, 'Who can open Children and youth').querySelector('li').textContent).toBe('Sam Example (you)In charge of Children and youth');
+        for (const other of ['Maple Community Center', 'Fitness', 'Executive Director']) expect(el.shadowRoot.textContent).not.toContain(other);
+    });
+
+    test('a super admin has no such card', async () => {
+        const { el } = await render('morgan');
+        expect(el.shadowRoot.querySelector('[data-openers]')).toBeNull();
     });
 
     test('asked, it waits and the form is empty again; refused, the door says why and what was filled in stays', async () => {

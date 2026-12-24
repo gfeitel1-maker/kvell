@@ -250,6 +250,18 @@ describe('asking', () => {
         expect(v.tree()[2].note).toBe('');
     });
 
+    test('someone in charge is told who can open each part on their page, and only by which way; a super admin\'s page has none', () => {
+        const people = [person('lee'), person('sam'), person('alex'), person('jordan'), { id: 'x', name: null, standing: 'user' }];
+        const openers = [{ part: 'early', people: [{ id: 'lee', how: 'inCharge' }, { id: 'sam', how: 'above' }, { id: 'x', how: 'above' }, { id: 'jordan', how: 'letIn' }] }, { part: 'z', people: [] }];
+        const mine = { ok: true, me: 'lee', day: '2026-12-22', zone: 'America/New_York', parts: [{ Id: 'early', Name: 'Early childhood' }, { Id: 'z', Name: null }], positions: [], requests: [], openers, people };
+        const cards = peopleView(mine, NOW).openers();
+        expect(cards.map((c) => [c.id, c.title])).toEqual([['early', 'Who can open Early childhood'], ['z', 'Who can open a department with no name']]);
+        expect(cards[0].people.map((p) => [p.name, p.text])).toEqual([
+            ['Lee Example (you)', 'In charge of Early childhood'], ['Sam Example', 'Through a position above'], ['Someone with no name here', 'Through a position above'], ['Jordan Example', 'Let in by hand']
+        ]);
+        expect(view().openers()).toEqual([]);
+    });
+
     test('a super admin asks only where nobody is in charge, for a part they are in charge of, or anywhere when alone', () => {
         expect(view().places()).toEqual([]);
         const open = { positions: page().positions.map((p) => (p.Part === 'early' ? p : { ...p, Holders: [] })) };

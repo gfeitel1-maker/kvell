@@ -50,6 +50,31 @@ test.each(table.cases)('$name', (c) => {
     if (c.unchanged) expect(clone({ records: door.records, history: door.history, access: door.state().access ?? null })).toEqual(before);
 });
 
+test('whoever isn\'t a super admin is told of no part, position or let-in but their own, by id, name or title, nor how many there are', () => {
+    const texts = (x) => (Array.isArray(x) ? x.flatMap(texts) : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [k, ...texts(v)]) : typeof x === 'string' ? [x] : []);
+    const pages = table.cases.filter((c) => c.call.do === 'accessPage' && c.answer.openers);
+    expect(pages.length).toBeGreaterThanOrEqual(5);
+    for (const c of pages) {
+        const { access } = table.bases[c.base].state;
+        const { centers } = table.bases[c.base].records;
+        const page = clone(play(openOf(table.bases[c.base]), c.call));
+        const own = new Set(page.parts.map((p) => p.Id));
+        const others = [
+            ...[...access.parts, ...centers].filter((p) => !own.has(p.Id)).flatMap((p) => [p.Id, p.Name]),
+            ...access.positions.filter((p) => !own.has(p.Part) && !page.positions.some((q) => q.Id === p.Id)).flatMap((p) => [p.Id, p.Title]),
+            ...access.letIns.map((l) => l.Id)
+        ].filter(Boolean);
+        const said = new Set(texts(page));
+        expect([c.name, others.filter((x) => said.has(x))]).toEqual([c.name, []]);
+        expect(page.openers.map((o) => o.part)).toEqual(page.parts.map((p) => p.Id));
+        for (const o of page.openers) {
+            expect(Object.keys(o)).toEqual(['part', 'people']);
+            for (const p of o.people) expect([Object.keys(p), ['inCharge', 'above', 'letIn'].includes(p.how), page.people.some((x) => x.id === p.id)]).toEqual([['id', 'how'], true, true]);
+        }
+        for (const p of page.parts) expect(!('Under' in p) || own.has(p.Under)).toBe(true);
+    }
+});
+
 // ---------- by hand ----------
 
 const AT = Date.UTC(2026, 11, 23, 19);
@@ -266,12 +291,29 @@ describe('changes to access at the door', () => {
         const door = moved(under);
         door.changeAccess(letIn('u5'), { by: 'u3' });
         const seen = page(door, 'u3');
-        expect(Object.keys(seen).sort()).toEqual(['day', 'me', 'ok', 'parts', 'people', 'positions', 'requests', 'zone']);
+        expect(Object.keys(seen).sort()).toEqual(['day', 'me', 'ok', 'openers', 'parts', 'people', 'positions', 'requests', 'zone']);
         // Whose clock its times are on, for the screen to say them by.
         expect([seen.zone, page(door, 'u1').zone]).toEqual([under.zone, under.zone]);
         expect(seen.parts).toEqual([{ Id: 'c1', Name: 'Maple' }, { Id: 'kids', Name: 'Kids', Under: 'c1' }]);
         expect(seen.requests).toEqual(door.state().access.requests);
         expect(door.accessPage({ by: 'u5' })).toEqual({ ok: false, kind: 'refused', message: "You can't change who has access. Please ask whoever is in charge." });
+    });
+
+    test('who opens a part is just whom a load opens it to, at the moment it is asked, and is no field of a super admin\'s', () => {
+        const access = clone(ACCESS);
+        access.positions[0].Holders.push({ User: 'u2', From: '2026-12-01', To: null });
+        access.letIns.push({ Id: 'l2', User: 'u4', Part: 'c1', From: '2026-12-01', To: '2026-12-23' }, { Id: 'l3', User: 'u5', Part: 'c1', From: '2026-12-24', To: null }, { Id: 'l4', User: 'u3', Part: 'c1', From: '2026-12-01', To: null });
+        const door = moved(access);
+        const told = () => page(door, 'u3').openers;
+        const loaded = () => Object.keys(USERS).filter((by) => door.load(null, null, null, null, { by }).locations.some((l) => l.id === 'c1'));
+        expect(told()).toEqual([{ part: 'c1', people: [{ id: 'u2', how: 'inCharge' }, { id: 'u3', how: 'inCharge' }, { id: 'u4', how: 'letIn' }] }]);
+        expect(loaded()).toEqual(['u2', 'u3', 'u4']);
+        door.wait(24 * 3600000);
+        expect(told()).toEqual([{ part: 'c1', people: [{ id: 'u2', how: 'inCharge' }, { id: 'u3', how: 'inCharge' }, { id: 'u5', how: 'letIn' }] }]);
+        expect(loaded()).toEqual(['u2', 'u3', 'u5']);
+        expect(door.changeAccess({ do: 'remove', user: 'u5' }, { by: 'u1' }).ok).toBe(true);
+        expect(told()[0].people.map((p) => p.id)).toEqual(['u2', 'u3']);
+        expect('openers' in page(door, 'u1')).toBe(false);
     });
 
     test('a load says what someone may see of People and access, only in a center moved over, and changes nothing else', () => {

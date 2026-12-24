@@ -105,7 +105,7 @@
                     <p lwc:else class="kv-empty">Nothing is waiting.</p>
                 </section>
 
-                <section class="kv-card kv-surface card" aria-labelledby="tree-title">
+                <section lwc:if={showTree} class="kv-card kv-surface card" aria-labelledby="tree-title">
                     <div class="kv-list-head">
                         <h2 id="tree-title" class="kv-title kv-focus" tabindex="-1" data-title>{treeTitle}</h2>
                     </div>
@@ -126,8 +126,21 @@
                             </li>
                         </template>
                     </ul>
-                    <p lwc:if={isAsker} class="kv-panel-card kv-label">This is who is in charge here. Others may be able to open it too, and a super admin can tell you who.</p>
                 </section>
+
+                <!-- For someone in charge: everyone each of their departments opens to, and only the way, never what is above. -->
+                <template for:each={openers} for:item="o">
+                    <section key={o.id} class="kv-card kv-surface card" aria-labelledby={o.titleId} data-openers={o.id}>
+                        <div class="kv-list-head">
+                            <h2 id={o.titleId} class="kv-title kv-focus" tabindex="-1" data-title>{o.title}</h2>
+                        </div>
+                        <ul class="kv-plain-list">
+                            <template for:each={o.people} for:item="p">
+                                <li key={p.id} class="kv-row kv-row_still row"><span class="kv-row-what"><b>{p.name}</b><span>{p.text}</span></span></li>
+                            </template>
+                        </ul>
+                    </section>
+                </template>
 
                 <section lwc:if={canAsk} class="kv-card kv-surface kv-panel-card card" aria-labelledby="ask-title">
                     <h2 id="ask-title" class="kv-title">Ask for someone to get in</h2>

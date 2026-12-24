@@ -891,6 +891,23 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
     }
 
+    /**
+     * Who opens each of these parts today, each once, and which way: in charge of it, by a position above it, or let in by hand, the first
+     * that is so. The question's to say each time, asked of the records whole, then without the let-ins, and then with every part apart.
+     */
+    function openersOf(parts) {
+        const day = today();
+        const handed = handedOver();
+        const held = { ...handed, letIns: [] };
+        const apart = { ...held, parts: entriesOf(handed.parts).map((p) => ({ ...p, Under: null })) };
+        const opens = (center, id, part) => may(center, id, { do: 'open', part }, day) === 'yes';
+        return parts.map((part) => {
+            const all = entriesOf(handed.users).map((u) => u.Id).filter((id) => opens(handed, id, part))
+                .map((id) => ({ id, how: opens(apart, id, part) ? 'inCharge' : opens(held, id, part) ? 'above' : 'letIn' }));
+            return { part, people: ['inCharge', 'above', 'letIn'].flatMap((how) => all.filter((p) => p.how === how)) };
+        });
+    }
+
     /** A part with its name: a department's is its location's. */
     function namedPart(p) {
         const c = records.centers.find((x) => x.Id === p.Id);
@@ -1979,6 +1996,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     parts: theirs.map(({ Under, ...p }) => (has(Under) ? { ...p, Under } : p)),
                     positions: entriesOf(access.positions).filter((p) => has(p.Part)),
                     requests: entriesOf(access.requests).filter((r) => r.AskedBy === by && about(r).every(has)),
+                    openers: openersOf(theirs.map((p) => p.Id)),
                     people: everyone()
                 });
             });

@@ -387,6 +387,7 @@ impl<H: Host> Door<H> {
                 ("parts", list(shown.collect())),
                 ("positions", list(positions.cloned().collect())),
                 ("requests", list(requests.cloned().collect())),
+                ("openers", self.openers(&access, &parts)),
                 ("people", self.people(&access)),
             ]);
         }
@@ -537,6 +538,43 @@ impl<H: Host> Door<H> {
             ("removedAt", removed_at),
             ("users", users.into()),
         ])
+    }
+
+    /// Who opens each of these parts today, each once, and which way: in charge of it, by a position above
+    /// it, or let in by hand, the first that is so. The question's to say each time, asked of the records
+    /// whole, then without the let-ins, and then with every part apart.
+    fn openers(&self, access: &Value, parts: &[&Value]) -> Value {
+        let day = self.access_day();
+        let handed = self.handed(access, None);
+        let held = handed.with("letIns", list(vec![]));
+        let alone = entries(&handed, "parts").map(|part| part.with("Under", Value::Null));
+        let apart = held.with("parts", list(alone.collect()));
+        let openers = parts.iter().map(|part| {
+            let part = part.get("Id");
+            let open = record(vec![("do", "open".into()), ("part", part.clone())]);
+            let opens = |center: &Value, id: &Value| may(center, id, &open, &day) == Answer::Yes;
+            let all: Vec<(Value, &str)> = entries(&handed, "users")
+                .map(|user| user.get("Id"))
+                .filter(|id| opens(&handed, id))
+                .map(|id| {
+                    let how = if opens(&apart, &id) {
+                        "inCharge"
+                    } else if opens(&held, &id) {
+                        "above"
+                    } else {
+                        "letIn"
+                    };
+                    (id, how)
+                })
+                .collect();
+            let people = ["inCharge", "above", "letIn"].iter().flat_map(|way| {
+                all.iter()
+                    .filter(move |(_, how)| how == way)
+                    .map(|(id, how)| record(vec![("id", id.clone()), ("how", (*how).into())]))
+            });
+            record(vec![("part", part), ("people", list(people.collect()))])
+        });
+        list(openers.collect())
     }
 
     /// A part with its name: its location's, or its own.
