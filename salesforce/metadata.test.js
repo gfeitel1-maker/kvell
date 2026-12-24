@@ -1426,4 +1426,17 @@ describe('Salesforce files', () => {
             expect([file, code.match(/(?<![\w.])\d{10,}(?![\dLl.])/g)]).toEqual([file, null]);
         }
     });
+
+    // Salesforce allows a test 100 queries, and KvellAccessStoreTest spends four on each center it saves and reads back.
+    test('every center of the shared access tables is saved by one turn of KvellAccessStoreTest, 22 at most in each', () => {
+        const calls = [...fs.readFileSync(path.join(root, 'classes/KvellAccessStoreTest.cls'), 'utf8').matchAll(/ playTurn\('(\w+)', '(\w+)', (\d+), (\d+)\)/g)];
+        expect(new Set(calls.map((c) => c[1])).size).toBe(3);
+        for (const table of new Set(calls.map((c) => c[1]))) {
+            const turns = calls.filter((c) => c[1] === table);
+            const centers = Object.keys(JSON.parse(fs.readFileSync(path.join(repo, `core/door/cases/staticresources/${table}.json`), 'utf8'))[turns[0][2]]).length;
+            expect([table, turns.map((c) => Number(c[3]))]).toEqual([table, turns.map(() => turns.length)]);
+            expect([table, turns.map((c) => Number(c[2])).sort((a, b) => a - b)]).toEqual([table, turns.map((_, i) => i)]);
+            expect([table, Math.ceil(centers / turns.length) <= 22]).toEqual([table, true]);
+        }
+    });
 });
