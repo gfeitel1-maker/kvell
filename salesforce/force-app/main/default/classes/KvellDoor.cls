@@ -245,7 +245,7 @@ public with sharing class KvellDoor {
         KvellAccessParts.removed(id, (String) current.get('Name'), ready);
         if (!ready) return false;
         // Last, so nothing after it can refuse: a location deleted and put back by a rollback is one Salesforce may then refuse
-        // to save, even for someone it shows it to (docs/engineering/access-salesforce.md, "Refused after a rollback").
+        // to save, even for someone it shows it to (docs/engineering/access-salesforce.md, "A location deleted and put back").
         removing = id;
         try {
             KvellLocations.remove(id);
