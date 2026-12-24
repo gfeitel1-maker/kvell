@@ -497,6 +497,22 @@ describe('the yes to one super admin is to whoever it was given for', () => {
         expect(d.last()).toMatchObject({ answers: d.kept.answers, unkept: 0 });
     });
 
+    test('it stays when an answer from before it is given once more after it, which changes nobody', async () => {
+        let isDown = false;
+        const d = door({ change: async () => {
+            if (isDown) throw lost();
+            return null;
+        } });
+        d.kept.answers = { Supers: supers(['ana', true], ['bea', false]) };
+        await d.work({ do: 'open' });
+        isDown = true;
+        for (const edit of [sup('ana', false), sup('bea', true), one, sup('ana', false)]) await d.work({ do: 'answer', edit });
+        expect(d.last().answers.One).toBe(true);
+        isDown = false;
+        await d.work({ do: 'read' });
+        expect(d.kept.answers).toEqual({ Supers: supers(['ana', false], ['bea', true]), One: true });
+    });
+
     test('another tab answering something else leaves it said', async () => {
         const d = door();
         d.kept.answers = { Supers: supers(['ana', true]) };
