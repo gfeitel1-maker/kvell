@@ -3,8 +3,7 @@
  * Kvell_Access_Entry__c; docs/engineering/access-salesforce.md, "What is kept"): that only the store changes it, that what
  * is saved is read back exactly, and that a center whose record is lost stays moved over and takes no change.
  *
- * `past` is the only way a center is moved over anywhere in Kvell yet: it sets a flag private to the store, which only
- * test code can reach and which counts only while a test runs. Every name is invented.
+ * A center is moved over by KvellTestAccess, the only way there is anywhere in Kvell yet. Every name is invented.
  */
 @IsTest
 private class KvellAccessStoreTest {
@@ -14,30 +13,17 @@ private class KvellAccessStoreTest {
 
     // ---------- making and reading ----------
 
-    /** An ordinary save of one record, as other code, the API or someone's own import would make it. */
     private static void plainly(String operation, SObject row) {
-        if (operation == 'insert') insert row;
-        else if (operation == 'update') update row;
-        else if (operation == 'delete') delete row;
-        else undelete row;
+        KvellTestAccess.plainly(operation, row);
     }
 
-    /** The same, past the triggers. */
     private static void past(String operation, SObject row) {
-        KvellAccessStore.openInTest = true;
-        try {
-            plainly(operation, row);
-        } finally {
-            KvellAccessStore.openInTest = false;
-        }
-        KvellAccessStore.moved = null; // as a new transaction would find it
+        KvellTestAccess.past(operation, row);
     }
 
     /** Moves this test's center over, its access holding nothing yet. */
     private static Kvell_Access__c moveOver() {
-        Kvell_Access__c row = new Kvell_Access__c(Key__c = 'center', Body_1__c = '{}');
-        past('insert', row);
-        return row;
+        return KvellTestAccess.moveOver(new Map<String, Object>());
     }
 
     private static Map<String, Object> record(String text) {
@@ -593,12 +579,18 @@ private class KvellAccessStoreTest {
         Integer asked = Limits.getCpuTime();
         String said = KvellMay.may(held, madeId('005', 4, 18), new Map<String, Object>{ 'do' => 'open', 'part' => madeId('a01', 0, 18) }, '2026-12-23');
         System.debug(LoggingLevel.INFO, 'One question of it: CPU ' + (Limits.getCpuTime() - asked));
+        Set<String> parts = new Set<String>();
+        for (Integer i = 0; i < 68; i++) parts.add(madeId('a01', i, 18));
+        asked = Limits.getCpuTime();
+        Map<String, Set<String>> open = KvellMay.whoOpens(held, parts, '2026-12-23');
+        System.debug(LoggingLevel.INFO, 'Who opens each of its departments: CPU ' + (Limits.getCpuTime() - asked) + ', heap ' + Limits.getHeapSize());
         Test.stopTest();
         // Past half a second or 3 MB, the design moves ended let-ins out of the records ("Limits"). Time varies from run to
         // run, and a center's own deploy runs this too, so only four times that fails here.
         Assert.isTrue(cpu <= 2000, 'over two seconds. ' + took);
         Assert.isTrue(heap <= 3000000, 'over 3 MB. ' + took);
         Assert.areEqual('yes', said, 'the question is answered from it');
+        Assert.isTrue(open.size() == 68 && open.get(madeId('a01', 0, 18)).contains(madeId('005', 4, 18)), 'and so is who opens what');
         Assert.areEqual(800, ((List<Object>) held.get('users')).size(), 'every user');
         Assert.areEqual(1450, ((List<Object>) held.get('letIns')).size(), 'every let-in');
         logUsed('The large center read');

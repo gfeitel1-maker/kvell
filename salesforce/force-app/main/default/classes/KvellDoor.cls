@@ -237,6 +237,24 @@ public with sharing class KvellDoor {
         return KvellLocations.remove(id, untouchedFromFile(id));
     }
 
+    /**
+     * In a center moved over, the one location this class is adding, or removing, at this moment: how the trigger
+     * (KvellAccessDepartments) tells its save from anyone else's. Private, so only code here can set them, and none does
+     * yet: adding and removing a department are still to come (docs/engineering/access-salesforce.md, pull request 4).
+     */
+    @TestVisible
+    private static Boolean adding = false;
+    @TestVisible
+    private static Id removing;
+
+    public static Boolean isAdding() {
+        return adding;
+    }
+
+    public static Boolean isRemoving(Id location) {
+        return removing != null && removing == location;
+    }
+
     /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
     private static void notWhoOpens(String o, Schema.DescribeFieldResult f, String nothing) {
         if (o == 'Kvell_Center__c' && (f.getName() == 'OwnerId' || f.getName() == 'Only_People_Chosen__c')) {

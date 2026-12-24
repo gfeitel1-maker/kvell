@@ -4,7 +4,8 @@
  * record as "one super admin"). Rust (core/engine/access) and JavaScript (core/door/mayAccess.ts) answer it
  * too, all three held to core/door/cases/staticresources/KvellAccessCases.json.
  *
- * Only KvellMayChange asks it yet: who opens a location is still decided by KvellAccess (ACCESS-42 to ACCESS-47).
+ * Asked for a center moved over alone, and none is yet: until then who opens a location is decided by KvellAccess
+ * (ACCESS-42 to ACCESS-47). opens and whoOpens answer `open` for many parts or people at once, always as may would.
  * It reads only the records it is given, never Salesforce's, and changes none. Ids and names are compared
  * with equals, or as the keys of a Set or Map, since == on text ignores capitals in Apex.
  */
@@ -29,6 +30,8 @@ public with sharing class KvellMay {
     private final String asker;
     private final Map<String, Object> me;
     private final Boolean superAdmin;
+    /** By part, the users who count and that day hold a position that counts, or are let in, at that very part; null until openersOf needs it. */
+    private Map<String, Set<String>> standing;
 
     /** The answer, 'no', 'yes' or 'alone'. It never throws: anything it can't read is a no. */
     public static String may(Map<String, Object> center, String user, Map<String, Object> action, String day) {
@@ -38,6 +41,34 @@ public with sharing class KvellMay {
             // Each value is checked before it is used, so nothing is known to come here. If something does, it is a no.
             return NO;
         }
+    }
+
+    /** The parts this person may `open` that day, each once: those may answers yes for, with the lists read once. It never throws: what it can't read opens nothing. */
+    public static Set<String> opens(Map<String, Object> center, String user, String day) {
+        try {
+            KvellMay asked = new KvellMay(center, user, day);
+            Set<String> found = new Set<String>();
+            if (asked.me == null) return found;
+            for (String part : asked.parts.keySet()) {
+                if (asked.openersOf(part).contains(user)) found.add(part);
+            }
+            return found;
+        } catch (Exception e) {
+            return new Set<String>(); // as in may: nothing is known to come here
+        }
+    }
+
+    /** Who may `open` each of these parts that day: every one asked about is a key, with nobody for one nobody opens. The same people may answers yes for, and it never throws either. */
+    public static Map<String, Set<String>> whoOpens(Map<String, Object> center, Set<String> parts, String day) {
+        Map<String, Set<String>> found = new Map<String, Set<String>>();
+        if (parts == null) return found;
+        try {
+            KvellMay asked = new KvellMay(center, null, day);
+            for (String part : parts) found.put(part, asked.openersOf(part));
+        } catch (Exception e) {
+            for (String part : parts) found.put(part, new Set<String>()); // nobody, for all of them alike
+        }
+        return found;
     }
 
     private KvellMay(Map<String, Object> center, String user, String day) {
@@ -58,8 +89,8 @@ public with sharing class KvellMay {
         String asked = idOf(action.get('do'));
         if (asked == null) return NO;
         String part = idOf(action.get('part'));
-        if (asked.equals('open')) return yesWhen(opens(part));
-        if (asked.equals('name')) return yesWhen(opens(part) || (superAdmin && parts.containsKey(part)));
+        if (asked.equals('open')) return yesWhen(opensPart(part));
+        if (asked.equals('name')) return yesWhen(opensPart(part) || (superAdmin && parts.containsKey(part)));
         if (asked.equals('ask')) return yesWhen(asks(asker, part));
         if (asked.equals('decide') || asked.equals('decideSuper')) {
             String askedBy = idOf(action.get('askedBy'));
@@ -80,7 +111,7 @@ public with sharing class KvellMay {
     // ---------- the actions ----------
 
     /** In charge of the part, or let in, that day, to a part on its chain. */
-    private Boolean opens(String part) {
+    private Boolean opensPart(String part) {
         Set<String> chain = chainOf(parts, part);
         if (chain == null) return false;
         if (inCharge(chain).contains(asker)) return true;
@@ -88,6 +119,34 @@ public with sharing class KvellMay {
             if (asker.equals(idOf(letIn.get('User'))) && chain.contains(idOf(letIn.get('Part'))) && runs(letIn)) return true;
         }
         return false;
+    }
+
+    /** Everyone opensPart is true for: whoever stands on any part of its chain. */
+    private Set<String> openersOf(String part) {
+        Set<String> found = new Set<String>();
+        Set<String> chain = today == null ? null : chainOf(parts, part);
+        if (chain == null) return found;
+        if (standing == null) stand();
+        for (String above : chain) {
+            if (standing.containsKey(above)) found.addAll(standing.get(above));
+        }
+        return found;
+    }
+
+    /** Reads every position and let-in once, into `standing`. */
+    private void stand() {
+        standing = new Map<String, Set<String>>();
+        for (Map<String, Object> position : positions) {
+            for (Map<String, Object> holder : records(position.get('Holders'))) stand(idOf(position.get('Part')), holder);
+        }
+        for (Map<String, Object> letIn : letIns) stand(idOf(letIn.get('Part')), letIn);
+    }
+
+    private void stand(String part, Map<String, Object> entry) {
+        String who = idOf(entry.get('User'));
+        if (part == null || !users.containsKey(who) || !runs(entry)) return;
+        if (!standing.containsKey(part)) standing.put(part, new Set<String>());
+        standing.get(part).add(who);
     }
 
     /** In charge of the part; or a super admin, when nobody is in charge of it or nobody else is a super admin. */

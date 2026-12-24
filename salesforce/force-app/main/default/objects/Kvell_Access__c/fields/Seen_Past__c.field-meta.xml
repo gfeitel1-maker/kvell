@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Seen_Past__c</fullName>
-    <description>Who Salesforce shows a department that Kvell refuses them, as last looked for (JSON). Nothing writes it yet.</description>
+    <description>Who Salesforce shows a department that Kvell refuses them, as last looked for (JSON). Written by the job that matches shares, through KvellAccessStore.</description>
     <inlineHelpText>Who can see a department in Salesforce but not in Kvell, as Kvell last found.</inlineHelpText>
     <label>Seen Past</label>
     <length>131072</length>

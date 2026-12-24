@@ -5,8 +5,7 @@
  * class alone reads and saves them, in system mode and without sharing, for whoever is signed in. It decides nothing
  * about who may: KvellMay answers that, and whoever calls this must ask it.
  *
- * No center is moved over yet, nothing calls this but its tests, and nothing here can move one: only a test can make the
- * record that says so (`openInTest`).
+ * No center is moved over yet, and nothing here can move one: only a test can make the record that says so (`openInTest`).
  */
 public without sharing class KvellAccessStore {
     /** Someone else is changing access, and Salesforce stopped waiting for them. Nothing was saved. */
@@ -29,7 +28,7 @@ public without sharing class KvellAccessStore {
     private static Id locked;
     /** The place the next entry takes, as it was found under that lock. */
     private static Decimal nextPlace;
-    /** True only while save() writes, so the triggers let that through. */
+    /** True only while save() or keepFound() writes, so the triggers let that through. */
     @TestVisible
     private static Boolean saving = false;
     /**
@@ -119,8 +118,32 @@ public without sharing class KvellAccessStore {
     }
 
     /**
+     * Keeps, beside the records and never touching them, when every department's shares were last right, and who Salesforce
+     * was last found to show too much (KvellAccessJob); one that is null stays as it was. It says nothing about who may, so
+     * it takes no lock and adds no entry. With no record there is nowhere to keep it, and nothing is saved.
+     */
+    public static void keepFound(Datetime sharesAt, String seenPast) {
+        for (Kvell_Access__c row : [SELECT Id FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]) {
+            if (sharesAt != null) row.Shares_At__c = sharesAt;
+            if (seenPast != null) row.Seen_Past__c = seenPast;
+            saving = true;
+            try {
+                update as system row;
+            } finally {
+                saving = false;
+            }
+        }
+    }
+
+    /** What keepFound last kept of who Salesforce shows too much; null when there is none. */
+    public static String seenPast() {
+        for (Kvell_Access__c row : [SELECT Seen_Past__c FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]) return row.Seen_Past__c;
+        return null;
+    }
+
+    /**
      * For the two objects' triggers alone: refuses these rows, whoever saves them, a system administrator too. Only save()
-     * gets through, and only with what it does (`isOurs`): a change to the record, or a new entry. So making, deleting or
+     * and keepFound() get through, and only with what they do (`isOurs`): a change to the record, or a new entry. So making, deleting or
      * restoring the record, and changing, deleting or restoring an entry, are refused always.
      */
     public static void guard(List<SObject> rows, Boolean isOurs) {
