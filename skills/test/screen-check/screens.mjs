@@ -203,6 +203,14 @@ export const SCREENS = [
     { name: 'people-remove', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=remove][data-id=jordan]').click(); await settle(); blurAll();` },
     { name: 'people-end', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=end][data-user=lee]').click(); await settle(); blurAll();` },
     { name: 'people-step-down', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=step-down]').click(); await settle(); blurAll();` },
+    { name: 'people-name-out', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=erase-name][data-id=chris]').click(); await settle(); blurAll();` },
+    // Someone found by their whole name, in a department the super admin doesn't open: the warning, and nothing of where they work.
+    { name: 'people-erase', center: 'access', sizes: ['1440', '375'], wide: `${people}
+        const form = () => sr('c-kvell-people-erase'); const field = form().querySelector('[data-field=name]'); field.value = 'Frankie Hazelwick';
+        field.dispatchEvent(new Event('input', { bubbles: true })); await settle(); form().querySelector('[data-action=find]').click(); await settle(); blurAll();
+        if (!form().querySelector('c-kvell-erase-person')) throw new Error('nobody is found to erase'); clickText('c-kvell-erase-person', /^Erase this person$/); await settle(); blurAll();
+        // Only its card is left, so the pictures are of it and not of the rest of a long page.
+        for (const card of sr('c-kvell-people').querySelectorAll('section')) if (!card.querySelector('[data-erase]')) card.style.display = 'none';` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
         const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
     { name: 'setup', wide: `nav('Setup'); await settle(); ${setupTabsInView}` },
