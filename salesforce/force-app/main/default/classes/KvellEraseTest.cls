@@ -464,9 +464,9 @@ private class KvellEraseTest {
         User overseer = person('Dana', true);
         Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
         Kvell_Teacher__c t = ana(center);
-        // The most there can be: her name in the location's own contact, so it is saved, its share for every admin gone, and in a room's name, so the answer says the center's word.
+        // The most there can be: her name in the location's own contact, so it is saved, its share for every admin gone, and within a room's longer name, so the answer says the center's word.
         update new Kvell_Center__c(Id = center, Center_Contact__c = 'Ana Example', Words__c = JSON.serialize(new Map<String, String>{ 'room' => 'studio' }));
-        insert new Kvell_Room__c(Center__c = center, Name = 'Ana Example', Active__c = true, Child_Count__c = 8);
+        insert new Kvell_Room__c(Center__c = center, Name = 'Ana Example Hall', Active__c = true, Child_Count__c = 8);
         delete [SELECT Id FROM Kvell_Center__Share WHERE ParentId = :center AND RowCause = 'Every_Kvell_Admin__c'];
         Map<String, Object> answer;
         Integer after;
@@ -475,7 +475,7 @@ private class KvellEraseTest {
             after = Limits.getQueries() - KvellErase.queriesRead;
         }
         Assert.areEqual(true, answer.get('ok'), String.valueOf(answer));
-        Assert.isTrue(((String) answer.get('said')).contains('the studio Ana Example'), String.valueOf(answer));
+        Assert.isTrue(((String) answer.get('said')).contains('the studio Ana Example Hall'), String.valueOf(answer));
         Assert.isTrue(KvellErase.queriesRead > 0 && after <= KvellErase.QUERIES_AFTER, after + ' queries after it');
     }
 
