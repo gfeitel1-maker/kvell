@@ -616,7 +616,7 @@ public without sharing class KvellAccessStore {
         return places;
     }
 
-    /** The same, each entry by its place: read a few at a time from the newest, however many there are, and no further than the last `seen`. */
+    /** The same, each entry by its place: read from the newest, in batches of 200, however many there are, and no further than the last `seen`. */
     public static Map<Integer, Map<String, Object>> waitingToBeSeen() {
         Map<Integer, Map<String, Object>> waiting = new Map<Integer, Map<String, Object>>();
         for (Kvell_Access_Entry__c entry : [
