@@ -6,6 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { memoryDoor } = require('../core/door/memoryDoor');
 
 const repo = path.join(__dirname, '..');
 const table = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/cases/staticresources/KvellDoorCases.json'), 'utf8'));
@@ -94,39 +95,66 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
     const played = [...code.matchAll(/@IsTest\s+static\s+void\s+case(\d{3})\s*\(\s*\)\s*\{\s*play\s*\(\s*(\d+)\s*\)\s*;\s*\}/gi)].map((m) => [Number(m[1]), Number(m[2])]);
     const reasons = [...constant('NOT_PLAYED').matchAll(/'((?:\\.|[^'\\])*)' => new List<Integer>\{([^}]*)\}/g)].map((m) => [m[1].replace(/\\'/g, "'"), numbers(m[2])]);
     const notPlayed = reasons.flatMap(([, list]) => list);
-    const waiting = numbers(constant('WAITING'));
-    const [waitingFrom, waitingTo] = [Number(constant('WAITING_FROM')), Number(constant('WAITING_TO'))];
+    const page = fs.readFileSync(path.join(repo, 'docs/engineering/access-salesforce.md'), 'utf8');
+    const section = page.slice(page.indexOf('## The shared door cases'), page.indexOf('## The pull requests'));
 
-    test('played, not played and waiting make up the whole table, each case once, caseNNN playing case NNN', () => {
+    test('played and not played make up the whole table, each case once, caseNNN playing case NNN', () => {
         expect(played.filter(([name, plays]) => name !== plays)).toEqual([]);
         expect((code.match(/\bplay\s*\(\s*\d+\s*\)/gi) ?? []).length).toBe(played.length);
-        const people = Array.from({ length: waitingTo - waitingFrom + 1 }, (_, i) => waitingFrom + i).filter((i) => !notPlayed.includes(i));
-        expect(sorted([...played.map(([, plays]) => plays), ...notPlayed, ...waiting, ...people])).toEqual(access.cases.map((c, i) => i));
+        expect(sorted([...played.map(([, plays]) => plays), ...notPlayed])).toEqual(access.cases.map((c, i) => i));
         const asserted = [...code.matchAll(/Assert\.areEqual\((\d+), \(\(List<Object>\) table\(\)\.get\('cases'\)\)\.size\(\)/g)].map((m) => Number(m[1]));
         expect(asserted).toEqual([access.cases.length]);
+        expect(code).toContain(`Assert.areEqual(${notPlayed.length}, listed.size(), 'the ${played.length} others have a method each')`);
     });
 
     test('the page lists the same cases not played, by the same reasons, and says how many are played', () => {
-        const page = fs.readFileSync(path.join(repo, 'docs/engineering/access-salesforce.md'), 'utf8');
-        const section = page.slice(page.indexOf('## The shared door cases'), page.indexOf('## The pull requests'));
         const rows = [...section.matchAll(/^\| (\d[\d, ]*) \| (.+) \|$/gm)].map((m) => [m[2], numbers(m[1])]);
         expect(rows).toEqual(reasons);
         expect(section).toContain(`**Not played: ${notPlayed.length}**`);
-        expect(section).toContain(`**Played: ${access.cases.length - notPlayed.length},**`);
-        expect(section).toContain(`**${played.length} are now**`);
+        expect(section).toContain(`**Played: ${played.length}**`);
+        expect(section).toContain(`plays the ${access.cases.length} cases`);
     });
 
-    test('someone turned off asks only by the call itself, where the test freezes them, and those waiting are the ones that call People and access', () => {
+    test('someone turned off asks only by the call itself, where the test freezes them', () => {
         const all = access.cases.map((c, i) => ({ i, base: access.bases[c.base], call: c.call, earlier: c.earlier ?? [] }));
         expect(all.filter(({ base, earlier }) => earlier.some((x) => base.left.includes(x.by))).map(({ i }) => i)).toEqual([]);
         const asking = all.filter(({ base, call }) => base.left.includes(call.by)).map(({ i }) => i);
         expect(asking.length).toBeGreaterThan(0);
         expect(asking.filter((i) => notPlayed.includes(i))).toEqual([]);
-        expect(code).toMatch(/if \(left\.contains\(asker\)\) \{[^}]*login\.IsFrozen = true;\s+update login;/);
-        const calls = ({ do: what }) => what === 'accessPage' || what === 'changeAccess';
-        // An earlier change to access the test can make itself; one refused because the center isn't moved over, only KvellPeople can.
-        const waits = ({ base, call, earlier }) => calls(call) || (!('access' in base.state) && earlier.some(calls));
-        expect(all.filter((c) => c.i < waitingFrom && !notPlayed.includes(c.i) && waits(c)).map(({ i }) => i)).toEqual(waiting);
+        expect(code).toMatch(/for \(Object one : left\) if \(\(String\) one == asker \|\| [^;]+\) frozen\.add\(\(String\) one\);/);
+        expect(code).toMatch(/for \(UserLogin login : logins\) login\.IsFrozen = true;\s+update logins;/);
+    });
+
+    test('an earlier call goes through, but in the cases listed, where every one is refused', () => {
+        const refused = new Set(numbers(constant('REFUSED_BEFORE')));
+        const clone = (x) => JSON.parse(JSON.stringify(x));
+        const wrong = [];
+        access.cases.forEach((c, i) => {
+            if (notPlayed.includes(i) || !c.earlier) return;
+            const base = clone(access.bases[c.base]);
+            const door = memoryDoor(base.records, { me: null, users: base.users, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
+            for (const { by, do: what, with: given } of c.earlier) {
+                const done = what === 'accessPage' ? door.accessPage({ by }) : what === 'changeAccess' ? door.changeAccess(clone(given), { by }) : door.apply(clone(given), { by });
+                if (done.ok === refused.has(i)) wrong.push([i, what, done]);
+            }
+        });
+        expect(wrong).toEqual([]);
+        expect([...refused].filter((i) => !access.cases[i].earlier)).toEqual([]);
+    });
+
+    test('where Salesforce answers otherwise the table says why, and the page names the case', () => {
+        const otherwise = access.cases.flatMap((c, i) => (c.keepers ? [[i, c.keepers]] : []));
+        expect(otherwise.map(([, keepers]) => Object.keys(keepers))).toEqual(otherwise.map(() => ['salesforce']));
+        expect(otherwise.filter(([, { salesforce }]) => !salesforce.why || !salesforce.answer)).toEqual([]);
+        const [, named] = /^\*\*Answered otherwise: \d+\*\*, cases ([\d, and]+)/m.exec(section);
+        expect(numbers(named)).toEqual(otherwise.map(([i]) => i));
+        expect(section).toContain(`**Answered otherwise: ${otherwise.length}**`);
+        // The words Salesforce says for someone it doesn't know are KvellPeople's own.
+        const people = fs.readFileSync(path.join(repo, 'salesforce/force-app/main/default/classes/KvellPeople.cls'), 'utf8');
+        const [, words] = /'unknownPerson' => '((?:\\.|[^'\\])*)'/.exec(people);
+        const said = access.cases.filter((c) => c.answer.why === 'unknownPerson').map((c) => c.keepers?.salesforce.answer);
+        expect(said.length).toBeGreaterThan(0);
+        for (const answer of said) expect(answer).toEqual({ ok: false, kind: 'refused', why: 'unknownPerson', message: `${words.replace(/\\'/g, "'")} Nothing was saved.` });
     });
 
     test('what Salesforce requires and the table leaves out is filled in by the test', () => {

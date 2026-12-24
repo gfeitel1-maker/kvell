@@ -8,10 +8,6 @@
  */
 public with sharing class KvellAccessParts {
     @TestVisible
-    private static final String BUSY = 'Someone is changing access right now. Please try again in a moment. Nothing was saved.';
-    @TestVisible
-    private static final String UNREADABLE = 'That didn\'t go through. Please reload the page and try again. Nothing was saved.';
-    @TestVisible
     private static final String PART_UNDER = 'Another department is under this one. Move it first. Nothing was saved.';
 
     /**
@@ -24,7 +20,7 @@ public with sharing class KvellAccessParts {
         try {
             KvellAccessStore.lock();
         } catch (KvellAccessStore.BusyException e) {
-            throw new KvellDoor.RefusalException(BUSY);
+            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY);
         } catch (KvellAccessStore.UnreadableException e) {
             return;
         }
@@ -39,11 +35,11 @@ public with sharing class KvellAccessParts {
         Map<String, Object> center = locked();
         String part = (String) location;
         String today = KvellAccessNow.day(center);
-        if (today == null) throw new KvellDoor.RefusalException(UNREADABLE);
+        if (today == null) throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE);
         for (Map<String, Object> held : KvellMay.records(center.get('parts'))) {
-            if (part.equals(KvellMay.idOf(held.get('Id')))) throw new KvellDoor.RefusalException(UNREADABLE);
+            if (part.equals(KvellMay.idOf(held.get('Id')))) throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE);
         }
-        String letIn = newId(center);
+        String letIn = KvellAccessNow.newId(center);
         KvellMayChange.addTo(center, 'parts', new Map<String, Object>{ 'Id' => part, 'Under' => null });
         KvellMayChange.addTo(center, 'letIns', new Map<String, Object>{ 'Id' => letIn, 'User' => UserInfo.getUserId(), 'Part' => part, 'From' => today, 'To' => null });
         Map<String, Object> entry = entryOf('addedPart', part);
@@ -52,7 +48,7 @@ public with sharing class KvellAccessParts {
         try {
             KvellAccessShares.match(new Set<Id>{ location }, new Set<Id>());
         } catch (KvellAccessStore.BusyException e) {
-            throw new KvellDoor.RefusalException(BUSY);
+            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY);
         }
     }
 
@@ -106,12 +102,12 @@ public with sharing class KvellAccessParts {
         try {
             center = KvellAccessStore.lock();
         } catch (KvellAccessStore.BusyException e) {
-            throw new KvellDoor.RefusalException(BUSY);
+            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY);
         } catch (KvellAccessStore.UnreadableException e) {
-            throw new KvellDoor.RefusalException(UNREADABLE);
+            throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE);
         }
         for (String name : KvellMayChange.LISTS_WITH_IDS) {
-            if (!KvellMayChange.isListOrNothing(center.get(name))) throw new KvellDoor.RefusalException(UNREADABLE);
+            if (!KvellMayChange.isListOrNothing(center.get(name))) throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE);
         }
         return center;
     }
@@ -121,13 +117,16 @@ public with sharing class KvellAccessParts {
         try {
             KvellAccessStore.save(center);
         } catch (KvellAccessStore.UnreadableException e) {
-            throw new KvellDoor.RefusalException(UNREADABLE); // too long to be kept whole
+            throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE); // too long to be kept whole
+        } catch (DmlException e) {
+            if (KvellAccessStore.isTaken(e)) throw new KvellDoor.RefusalException(KvellAccessStore.BUSY);
+            throw e;
         }
     }
 
     private static Map<String, Object> entryOf(String what, String part) {
         return new Map<String, Object>{
-            'At' => KvellAccessNow.moment().formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''), 'By' => UserInfo.getUserId(), 'What' => what, 'Part' => part
+            'At' => KvellAccessNow.at(), 'By' => UserInfo.getUserId(), 'What' => what, 'Part' => part
         };
     }
 
@@ -135,21 +134,5 @@ public with sharing class KvellAccessParts {
     private static Map<String, Object> ofPosition(Map<String, Object> position, Map<String, Object> fields) {
         if (position.containsKey('Id')) fields.put('Position', position.get('Id'));
         return fields;
-    }
-
-    /** 32 random hex characters that no access record has as its id or its person. */
-    private static String newId(Map<String, Object> center) {
-        Set<String> taken = new Set<String>();
-        for (String name : KvellMayChange.LISTS_WITH_IDS) {
-            for (Map<String, Object> one : KvellMay.records(center.get(name))) {
-                taken.add(KvellMay.idOf(one.get('Id')));
-                taken.add(KvellMay.idOf(one.get('Person')));
-            }
-        }
-        String id;
-        do {
-            id = EncodingUtil.convertToHex(Crypto.generateAesKey(128));
-        } while (taken.contains(id));
-        return id;
     }
 }

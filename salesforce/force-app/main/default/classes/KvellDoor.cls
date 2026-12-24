@@ -1942,6 +1942,7 @@ public with sharing class KvellDoor {
                 throw new RefusalException('Adding a ' + word('location', 'location') + ' can\'t be undone. An empty one can be removed in Setup.');
             }
             if (r.get('op') == 'whoOpens') {
+                if (KvellAccessStore.movedOver()) throw new RefusalException(KvellAccess.IN_PEOPLE + ' Nothing was undone.');
                 throw new RefusalException('That can\'t be undone here. You can change it in Setup.');
             }
             if (!together.isEmpty() && !undoneWith(r, together)) {

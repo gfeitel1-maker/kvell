@@ -5,10 +5,10 @@
  * to core/door/cases/staticresources/KvellAccessChangeCases.json. Who may do each is KvellMay's to say, always;
  * this says what a change does.
  *
- * Nothing calls change yet; KvellAccessParts uses what it takes out, puts in and keeps with. It reads and saves nothing in Salesforce, and never throws: what it can't read is
+ * KvellPeople calls it, and KvellAccessParts uses what it takes out, puts in and keeps with. It reads and saves nothing in Salesforce, and never throws: what it can't read is
  * 'unreadable'. Only one of Salesforce's own limits (time, memory, depth), which Apex can't catch, could stop it, and
- * then nothing is saved. It works on a copy of the records, so what it is given stays as it was, and changing what it
- * answers never changes that either. A field that is missing isn't one that is null (containsKey, not get).
+ * then nothing is saved. change works on a copy of the records, so what it is given stays as it was, and changing what it
+ * answers never changes that either; changeGiven works on what it is given. A field that is missing isn't one that is null (containsKey, not get).
  * Ids and names are compared with equals, or as the keys of a Set or Map, since == on text ignores capitals in Apex.
  */
 public with sharing class KvellMayChange {
@@ -31,11 +31,15 @@ public with sharing class KvellMayChange {
     private static final List<String> SAME_REQUEST = new List<String>{ 'Want', 'Part', 'Position', 'Under', 'User' };
     private static final Set<String> NAMING_SOMEONE = new Set<String>{ 'AskedBy', 'User', 'SameAs' };
     private static final Integer LONGEST_TITLE = 80;
+    /** The most requests that may wait: one person's, and everyone's. So nobody can ask until the page that decides on them is too large to open. */
+    private static final Integer MOST_BY_ONE = 100;
+    private static final Integer MOST_IN_ALL = 300;
 
-    /** The copy the change is made on. Every check, and every question, comes before anything in it is changed. */
+    /** What the change is made on: a copy, but for changeGiven. Every check, and every question, comes before anything in it is changed. */
     private final Map<String, Object> center;
     private final String asker;
-    private final Map<String, Object> change;
+    /** The change; decisions asks of one after another. */
+    private Map<String, Object> change;
     private final Map<String, Object> now;
     private final Integer today;
     private final String newId;
@@ -48,11 +52,21 @@ public with sharing class KvellMayChange {
     /** The users who count, by id, and the asker's own entry: null when they don't count. */
     private final Map<String, Map<String, Object>> users;
     private final Map<String, Object> me;
+    /** The id of every entry in `users`, whether it counts or not. */
+    private final Set<String> listed = new Set<String>();
+
+    // Read once, when first asked for, since decisions asks of hundreds of requests. All of it is asked before anything is changed.
+    private KvellMay question;
+    private Map<String, Map<String, Object>> known;
+    /** The parts whoever asks has a holder entry or a let-in at whose time hasn't ended, by any sign-in of theirs. */
+    private Set<String> standsAt;
 
     /** What a change made says: its entry in the access record, whether one super admin decided it alone, and what to warn of. */
     private Map<String, Object> entry;
     private Boolean alone = false;
     private String warn;
+    /** The person a yes would be for, once whyNotYes has found nothing against it. */
+    private String forPerson;
 
     /**
      * The records after the change, { ok: true, center, alone, warn }, or why it wasn't made, { ok: false, why }.
@@ -60,13 +74,55 @@ public with sharing class KvellMayChange {
      */
     public static Map<String, Object> change(Map<String, Object> center, String asker, Map<String, Object> change, Map<String, Object> now) {
         try {
+            return changeGiven((Map<String, Object>) copyOf(center), asker, change, now);
+        } catch (Exception e) {
+            return refused(UNREADABLE); // as in changeGiven: nothing is known to come here
+        }
+    }
+
+    /**
+     * The same, made on the very records it is given, which are the answer's `center` when it is made: for a caller that read them for this
+     * alone, since a copy of a large center's takes a good part of what Salesforce lets one call hold. Whatever it answers, use nothing given again but that.
+     */
+    public static Map<String, Object> changeGiven(Map<String, Object> center, String asker, Map<String, Object> change, Map<String, Object> now) {
+        try {
             if (!canBeRead(center, change, now)) return refused(UNREADABLE);
             KvellMayChange one = new KvellMayChange(center, asker, change, now);
             String why = one.make();
             return why == null ? one.made() : refused(why);
         } catch (Exception e) {
-            // Each value is checked before it is used, so nothing is known to come here. If something does, nothing has changed. One of Salesforce's limits is never caught here.
+            // Each value is checked before it is used, so nothing is known to come here. If something does, nothing is saved. One of Salesforce's limits is never caught here.
             return refused(UNREADABLE);
+        }
+    }
+
+    /**
+     * What this person's deciding yes to each entry in `requests`, saying back its own `SameAs`, would be now, in the list's order: 'yes',
+     * 'alone', or 'no' when change would refuse it for any reason. The records are read once and nothing in them is changed.
+     */
+    public static List<String> decisions(Map<String, Object> center, String asker, Map<String, Object> now) {
+        List<String> found = new List<String>();
+        if (center == null || !(center.get('requests') instanceof List<Object>)) return found;
+        List<Object> waiting = (List<Object>) center.get('requests');
+        KvellMayChange one;
+        try {
+            if (canBeRead(center, act('decide'), now)) one = new KvellMayChange(center, asker, act('decide'), now);
+            if (one != null && (one.me == null || !one.saysYes(act('runAccess')))) one = null;
+        } catch (Exception e) {
+            one = null; // as in change: nothing is known to come here
+        }
+        for (Object request : waiting) found.add(one == null || !(request instanceof Map<String, Object>) ? 'no' : one.decisionOn((Map<String, Object>) request));
+        return found;
+    }
+
+    private String decisionOn(Map<String, Object> asked) {
+        try {
+            Map<String, Object> request = requests.get(KvellMay.idOf(asked.get('Id')));
+            if (request == null) return 'no';
+            change = new Map<String, Object>{ 'do' => 'decide', 'request' => request.get('Id'), 'yes' => true, 'sameAs' => request.get('SameAs') };
+            return whyNotYes(request) != null ? 'no' : alone ? 'alone' : 'yes';
+        } catch (Exception e) {
+            return 'no';
         }
     }
 
@@ -95,7 +151,7 @@ public with sharing class KvellMayChange {
     }
 
     private KvellMayChange(Map<String, Object> center, String asker, Map<String, Object> change, Map<String, Object> now) {
-        this.center = (Map<String, Object>) copyOf(center);
+        this.center = center;
         this.asker = asker;
         this.change = change;
         this.now = now;
@@ -106,6 +162,9 @@ public with sharing class KvellMayChange {
         this.requests = heldOnceIn('requests');
         this.everyone = heldOnceIn('users');
         this.users = KvellMay.counting(entries('users'));
+        for (Map<String, Object> held : entries('users')) {
+            if (KvellMay.idOf(held.get('Id')) != null) this.listed.add(KvellMay.idOf(held.get('Id')));
+        }
         this.me = this.users.get(asker);
     }
 
@@ -143,6 +202,7 @@ public with sharing class KvellMayChange {
         if (!isForSomeoneKnown(request)) return 'unknownPerson';
         if (!hasRightDates(request)) return 'badDates';
         if (isAlreadySo(request) || isWaiting(request)) return 'already';
+        if (tooManyWait()) return 'tooMany';
         startEntry('asked');
         entry.putAll(request);
         // A map of its own, so the request and its entry in the access record are never one and the same.
@@ -162,24 +222,14 @@ public with sharing class KvellMayChange {
             closeRequest(request, 'refused');
             return null;
         }
+        String why = whyNotYes(request);
+        if (why != null) return why;
+
         String want = KvellMay.idOf(request.get('Want'));
-        if (want == null || !WANTS.containsKey(want)) return UNREADABLE;
-        if (namesNoPosition(request)) return GONE;
-        if (!isForSomeoneKnown(request)) return 'unknownPerson';
-        // From here `user` is an id for every want but place, which is for nobody.
-        String user = want.equals('place') ? null : KvellMay.idOf(request.get('User'));
+        String user = userOf(request);
         // Someone not in `users` yet, whom a yes adds, or someone removed, whom it brings back.
         Boolean isNew = user != null && !isInUsers(user);
         Boolean isBack = user != null && removedPerson(user) != null;
-        String forPerson = personFor(request, user, isNew);
-        String answer = decision(request, forPerson);
-        if (answer.equals('no')) return NOT_ALLOWED;
-        if (goesUnderItself(request)) return 'loop';
-        if (!hasRightDates(request)) return 'badDates';
-        if (isAlreadySo(request)) return 'already';
-        if (isNew && !saysBack(request)) return 'whichPerson';
-
-        alone = answer.equals('alone');
         closeRequest(request, 'approved');
         if (alone) entry.put('Alone', true);
         if (isNew && request.get('SameAs') == null) entry.put('NewPerson', true);
@@ -198,6 +248,30 @@ public with sharing class KvellMayChange {
         }
         give(request, want, user);
         return null;
+    }
+
+    /** The ask's checks made again for a yes, as things are now: the word for the first that fails; null when none does, with `alone` and `forPerson` found. */
+    private String whyNotYes(Map<String, Object> request) {
+        String want = KvellMay.idOf(request.get('Want'));
+        if (want == null || !WANTS.containsKey(want)) return UNREADABLE;
+        if (namesNoPosition(request)) return GONE;
+        if (!isForSomeoneKnown(request)) return 'unknownPerson';
+        String user = userOf(request);
+        Boolean isNew = user != null && !isInUsers(user);
+        forPerson = personFor(request, user, isNew);
+        String answer = decision(request, forPerson);
+        if (answer.equals('no')) return NOT_ALLOWED;
+        if (goesUnderItself(request)) return 'loop';
+        if (!hasRightDates(request)) return 'badDates';
+        if (isAlreadySo(request)) return 'already';
+        if (isNew && !saysBack(request)) return 'whichPerson';
+        alone = answer.equals('alone');
+        return null;
+    }
+
+    /** Whom a request is for: an id for every want but place, which is for nobody, once isForSomeoneKnown has said yes. */
+    private static String userOf(Map<String, Object> request) {
+        return wants(request, 'place') ? null : KvellMay.idOf(request.get('User'));
     }
 
     private String withdraw() {
@@ -291,7 +365,8 @@ public with sharing class KvellMayChange {
 
     /** The question's answer for whoever asks, on the records as they were given: 'no', 'yes' or 'alone'. */
     private String may(Map<String, Object> action) {
-        return KvellMay.may(center, asker, action, (String) now.get('day'));
+        if (question == null) question = new KvellMay(center, asker, (String) now.get('day'));
+        return question.answerTo(action);
     }
 
     private Boolean saysYes(Map<String, Object> action) {
@@ -332,30 +407,34 @@ public with sharing class KvellMayChange {
     /** The person a decision is for: whoever it gives something to. */
     private String personFor(Map<String, Object> request, String user, Boolean isNew) {
         if (user == null) {
-            String mine = personOf(asker);
-            return moveOpensTo(request, mine) ? mine : personOf(KvellMay.idOf(request.get('AskedBy')));
+            return moveOpensToAsker(request) ? personOf(asker) : personOf(KvellMay.idOf(request.get('AskedBy')));
         }
         if (!isNew) return personHere(user);
         return request.get('SameAs') == null ? newId : personHere(KvellMay.idOf(request.get('SameAs')));
     }
 
-    /** Whether moving a part under another would open it to this person, by any sign-in of theirs, now or later. */
-    private Boolean moveOpensTo(Map<String, Object> request, String person) {
+    /** Whether moving a part under another would open it to whoever asks, by any sign-in of theirs, now or later. */
+    private Boolean moveOpensToAsker(Map<String, Object> request) {
         Set<String> gained = KvellMay.chainOf(parts, KvellMay.idOf(request.get('Under')));
         if (gained == null) return false;
         Set<String> own = KvellMay.chainOf(parts, KvellMay.idOf(request.get('Part')));
         if (own != null) gained.removeAll(own);
-        Set<String> signIns = signInsOf(person);
+        if (standsAt == null) standsAt = partsStoodAt(signInsOf(personOf(asker)));
+        for (String part : gained) if (standsAt.contains(part)) return true;
+        return false;
+    }
+
+    private Set<String> partsStoodAt(Set<String> signIns) {
+        Set<String> found = new Set<String>();
         for (Map<String, Object> position : entries('positions')) {
-            if (!gained.contains(KvellMay.idOf(position.get('Part')))) continue;
             for (Map<String, Object> holder : KvellMay.records(position.get('Holders'))) {
-                if (signIns.contains(KvellMay.idOf(holder.get('User'))) && hasNotEnded(holder)) return true;
+                if (signIns.contains(KvellMay.idOf(holder.get('User'))) && hasNotEnded(holder)) found.add(KvellMay.idOf(position.get('Part')));
             }
         }
         for (Map<String, Object> letIn : entries('letIns')) {
-            if (gained.contains(KvellMay.idOf(letIn.get('Part'))) && signIns.contains(KvellMay.idOf(letIn.get('User'))) && hasNotEnded(letIn)) return true;
+            if (signIns.contains(KvellMay.idOf(letIn.get('User'))) && hasNotEnded(letIn)) found.add(KvellMay.idOf(letIn.get('Part')));
         }
-        return false;
+        return found;
     }
 
     // ---------- a request's other checks, read the same way when it is made and when it is decided ----------
@@ -383,7 +462,8 @@ public with sharing class KvellMayChange {
     private Boolean isForSomeoneKnown(Map<String, Object> request) {
         if (wants(request, 'place')) return true;
         String user = KvellMay.idOf(request.get('User'));
-        if (!KvellMay.heldOnce(KvellMay.records(now.get('known'))).containsKey(user)) return false;
+        if (known == null) known = KvellMay.heldOnce(KvellMay.records(now.get('known')));
+        if (!known.containsKey(user)) return false;
         Boolean isUser = isInUsers(user);
         if (isUser && personHere(user) == null) return false;
         Object sameAs = request.get('SameAs');
@@ -427,6 +507,17 @@ public with sharing class KvellMayChange {
             if (same) return true;
         }
         return false;
+    }
+
+    /** As many wait as may, of whoever asks or of everyone. */
+    private Boolean tooManyWait() {
+        Integer all = 0;
+        Integer mine = 0;
+        for (Map<String, Object> waiting : entries('requests')) {
+            all++;
+            if (asker.equals(KvellMay.idOf(waiting.get('AskedBy')))) mine++;
+        }
+        return all >= MOST_IN_ALL || mine >= MOST_BY_ONE;
     }
 
     /** The decision says who someone new is, as the request does. Leaving it out isn't saying null. */
@@ -479,10 +570,7 @@ public with sharing class KvellMayChange {
 
     /** Whether any entry in `users` has this id, whether they count or not. */
     private Boolean isInUsers(String user) {
-        for (Map<String, Object> held : entries('users')) {
-            if (user.equals(KvellMay.idOf(held.get('Id')))) return true;
-        }
-        return false;
+        return listed.contains(user);
     }
 
     /** Every entry in `users` with this person, whether it counts or not. */

@@ -9,23 +9,32 @@ public without sharing class KvellTestAccess {
 
     /** An ordinary save of one record, as other code, the API or someone's own import would make it. */
     public static void plainly(String operation, SObject row) {
-        if (operation == 'insert') insert row;
-        else if (operation == 'update') update row;
-        else if (operation == 'delete') delete row;
-        else undelete row;
+        plainly(operation, new List<SObject>{ row });
+    }
+
+    private static void plainly(String operation, List<SObject> rows) {
+        if (operation == 'insert') insert rows;
+        else if (operation == 'update') update rows;
+        else if (operation == 'delete') delete rows;
+        else undelete rows;
     }
 
     /** The same, past the triggers of the two access objects. */
     public static void past(String operation, SObject row) {
-        pastTheTriggers(operation, row);
+        past(operation, new List<SObject>{ row });
+    }
+
+    /** The same, for many rows of one object in one save. */
+    public static void past(String operation, List<SObject> rows) {
+        pastTheTriggers(operation, rows);
         KvellAccessStore.moved = null; // as a new transaction would find it
         KvellAccessStore.forget();
     }
 
-    private static void pastTheTriggers(String operation, SObject row) {
+    private static void pastTheTriggers(String operation, List<SObject> rows) {
         KvellAccessStore.openInTest = true;
         try {
-            plainly(operation, row);
+            plainly(operation, rows);
         } finally {
             KvellAccessStore.openInTest = false;
         }
@@ -45,7 +54,7 @@ public without sharing class KvellTestAccess {
 
     /** The same, saved by someone else in the middle of a call: what that call has read already it still remembers. */
     public static void keepMeanwhile(Map<String, Object> center) {
-        pastTheTriggers('update', new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Body_1__c = JSON.serialize(center)));
+        pastTheTriggers('update', new List<SObject>{ new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Body_1__c = JSON.serialize(center)) });
     }
 
     public static void keepText(String text) {

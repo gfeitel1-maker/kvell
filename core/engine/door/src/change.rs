@@ -10,6 +10,7 @@ use kvell_rules::value::{Object, list, number, record, text};
 
 use crate::cascade::TakenOff;
 use crate::kept::list_of;
+use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::place::{OWN, names_one};
 use crate::{Door, Host, Step, Stop, changed, refused};
 
@@ -269,6 +270,9 @@ impl<H: Host> Door<H> {
     /// ACCESS-43: who can open a location is changed only by its own step.
     pub(crate) fn not_who_opens(&self, o: &str, field: &str, nothing: &str) -> Step<()> {
         if o == "Kvell_Center__c" && (field == "OwnerId" || field == "Only_People_Chosen__c") {
+            if self.access.is_some() {
+                return refused(format!("{IN_PEOPLE_AND_ACCESS} {nothing}"));
+            }
             return refused(format!(
                 "Who can open this {} is changed in Setup. {nothing}",
                 self.word("location", "location")

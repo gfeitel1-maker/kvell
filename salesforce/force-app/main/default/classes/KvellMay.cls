@@ -5,7 +5,7 @@
  * too, all three held to core/door/cases/staticresources/KvellAccessCases.json.
  *
  * Asked for a center moved over alone, and none is yet: until then who opens a location is decided by KvellAccess
- * (ACCESS-42 to ACCESS-47). opens and whoOpens answer `open` for many parts or people at once, always as may would.
+ * (ACCESS-42 to ACCESS-47). opens and whoOpens answer `open`, and asksFor `ask`, for many parts or people at once, always as may would.
  * It reads only the records it is given, never Salesforce's, and changes none. Ids and names are compared
  * with equals, or as the keys of a Set or Map, since == on text ignores capitals in Apex.
  */
@@ -36,10 +36,19 @@ public with sharing class KvellMay {
     /** The answer, 'no', 'yes' or 'alone'. It never throws: anything it can't read is a no. */
     public static String may(Map<String, Object> center, String user, Map<String, Object> action, String day) {
         try {
-            return new KvellMay(center, user, day).answer(action);
+            return new KvellMay(center, user, day).answerTo(action);
         } catch (Exception e) {
             // Each value is checked before it is used, so nothing is known to come here. If something does, it is a no.
             return NO;
+        }
+    }
+
+    /** The same answer, for a caller with many to ask of records nobody changes meanwhile (KvellMayChange): the lists were read once, as this was made. */
+    public String answerTo(Map<String, Object> action) {
+        try {
+            return answer(action);
+        } catch (Exception e) {
+            return NO; // as in may: nothing is known to come here
         }
     }
 
@@ -71,7 +80,23 @@ public with sharing class KvellMay {
         return found;
     }
 
-    private KvellMay(Map<String, Object> center, String user, String day) {
+    /** The parts this person may `ask` for that day, each once, as opens gives those they may open. */
+    public static Set<String> asksFor(Map<String, Object> center, String user, String day) {
+        Set<String> found = new Set<String>();
+        try {
+            KvellMay asked = new KvellMay(center, user, day);
+            if (asked.today == null || asked.me == null) return found;
+            for (String part : asked.parts.keySet()) {
+                if (asked.asks(user, part)) found.add(part);
+            }
+            return found;
+        } catch (Exception e) {
+            return new Set<String>(); // as in may: nothing is known to come here
+        }
+    }
+
+    /** For answerTo; anyone with one question asks may. */
+    public KvellMay(Map<String, Object> center, String user, String day) {
         Map<String, Object> given = center == null ? new Map<String, Object>() : center;
         today = dayNumber(day);
         everyEntry = records(given.get('users'));

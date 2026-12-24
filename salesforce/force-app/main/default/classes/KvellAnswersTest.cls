@@ -84,7 +84,7 @@ private class KvellAnswersTest {
             answer = KvellAnswers.problem('Reading center', new NullPointerException(), 'Something went wrong, and nothing was changed.');
         }
         String code = (String) answer.get('code');
-        Assert.isTrue(Pattern.matches(CODE, code), code);
+        Assert.isTrue(Pattern.matches(KvellAnswersTest.CODE, code), code);
         Assert.areEqual(new Set<String>{ 'ok', 'kind', 'code', 'message' }, answer.keySet());
         Assert.areEqual(false, answer.get('ok'));
         Assert.areEqual('problem', answer.get('kind'));

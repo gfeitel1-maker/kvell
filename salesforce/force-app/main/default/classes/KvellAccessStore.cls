@@ -3,8 +3,8 @@
  * kept"): the access records, one JSON text in the one Kvell_Access__c record, and the access record, a
  * Kvell_Access_Entry__c for each change, only ever added to. No permission set gives anyone a right to either, so this
  * class alone reads and saves them, in system mode and without sharing, for whoever is signed in. It decides nothing
- * about who may: KvellMay answers that. may, opens and counts ask it about whoever is signed in; whoever reads or saves
- * here for anything else must ask it themselves.
+ * about who may, nor who may read the access record: KvellMay answers that. may, opens and counts ask it about whoever is
+ * signed in; whoever reads or saves here for anything else must ask it themselves.
  *
  * No center is moved over yet, and nothing here can move one: only a test can make the record that says so (`openInTest`).
  */
@@ -14,6 +14,10 @@ public without sharing class KvellAccessStore {
 
     /** The access records aren't there, can't be read, or can't be kept as given: the change is refused as 'unreadable'. Nothing was saved. */
     public class UnreadableException extends Exception {}
+
+    /** What a change is told when each of them comes, wherever it was asked for (BUSY for a DmlException that isTaken too). */
+    public static final String BUSY = 'Someone is changing access right now. Please try again in a moment. Nothing was saved.';
+    public static final String UNREADABLE = 'That didn\'t go through. Please reload the page and try again. Nothing was saved.';
 
     private static final String KEY = 'center';
     /** The fields the text is cut across, in order, and the most characters one of them, or an entry, holds. */
@@ -45,6 +49,15 @@ public without sharing class KvellAccessStore {
     private static Boolean openInTest = false;
     @TestVisible
     private static Boolean busyInTest = false;
+    /** Has lock() find the first entry's place, as if someone took the next one since; it counts only while a test runs. */
+    @TestVisible
+    private static Boolean takenInTest = false;
+    /** The most entries one call reads, how many at a time, and how much text it stops after: 500 of the usual 300 characters, though one may be 131,072. */
+    @TestVisible
+    private static Integer mostEntries = 500;
+    private static final Integer ENTRIES_AT_A_TIME = 25;
+    @TestVisible
+    private static Integer mostText = 150000;
 
     /**
      * Whether the center is moved over: its record is there, or any entry is (a record lost some way the triggers didn't
@@ -147,6 +160,7 @@ public without sharing class KvellAccessStore {
         // changes access in between takes this place, and the save is refused.
         List<Kvell_Access_Entry__c> last = [SELECT Seq__c FROM Kvell_Access_Entry__c WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 1];
         nextPlace = last.isEmpty() ? 0 : last[0].Seq__c + 1;
+        if (Test.isRunningTest() && takenInTest) nextPlace = 0;
         locked = rows[0].Id;
         return center;
     }
@@ -184,6 +198,74 @@ public without sharing class KvellAccessStore {
         }
     }
 
+    /** Whether save() was refused because someone else's entry has the place its own was to take: a change to tell BUSY of. */
+    public static Boolean isTaken(DmlException e) {
+        return e.getNumDml() > 0 && e.getDmlType(0) == StatusCode.DUPLICATE_VALUE;
+    }
+
+    // ---------- the access record, read ----------
+
+    /**
+     * The entries just before this place in the access record, or its last ones for null: { from, record }, `record` in the record's
+     * order and `from` the place of its first, null when there is none. At most 500, fewer when they are long, so ask again from `from`
+     * for those before. Each is as it was made; one that isn't JSON is null, in its place.
+     */
+    public static Map<String, Object> entriesBefore(Integer place) {
+        List<Object> newestFirst = new List<Object>();
+        Integer oldest = place == null ? 999999999 : place;
+        Integer length = 0;
+        Boolean more = true;
+        while (more) {
+            List<Kvell_Access_Entry__c> some = [SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE Seq__c < :oldest WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT :ENTRIES_AT_A_TIME];
+            more = some.size() == ENTRIES_AT_A_TIME;
+            for (Kvell_Access_Entry__c entry : some) {
+                length += KvellText.lengthOf(entry.Body__c);
+                if (newestFirst.size() == mostEntries || (length > mostText && !newestFirst.isEmpty())) {
+                    more = false;
+                    break;
+                }
+                newestFirst.add(entryIn(entry));
+                oldest = entry.Seq__c.intValue();
+            }
+        }
+        List<Object> found = new List<Object>();
+        for (Integer i = newestFirst.size() - 1; i >= 0; i--) found.add(newestFirst[i]);
+        return new Map<String, Object>{ 'from' => found.isEmpty() ? null : oldest, 'record' => found };
+    }
+
+    /** How many entries there are in all. */
+    public static Integer entries() {
+        return [SELECT COUNT() FROM Kvell_Access_Entry__c WITH SYSTEM_MODE];
+    }
+
+    /** The places of every entry that made someone a super admin by a decision marked alone, however old. */
+    public static List<Integer> madeAlone() {
+        List<Integer> places = new List<Integer>();
+        for (Kvell_Access_Entry__c entry : [SELECT Seq__c FROM Kvell_Access_Entry__c WHERE Alone__c = true WITH SYSTEM_MODE ORDER BY Seq__c]) places.add(entry.Seq__c.intValue());
+        return places;
+    }
+
+    /** Every entry that removed someone by one of these sign-ins, in the record's order. */
+    public static List<Map<String, Object>> removalsOf(Set<String> signIns) {
+        List<Map<String, Object>> found = new List<Map<String, Object>>();
+        if (signIns.isEmpty()) return found;
+        for (Kvell_Access_Entry__c entry : [SELECT Body__c FROM Kvell_Access_Entry__c WHERE What__c = 'removed' AND User__c IN :signIns WITH SYSTEM_MODE ORDER BY Seq__c]) {
+            Object held = entryIn(entry);
+            if (held instanceof Map<String, Object>) found.add((Map<String, Object>) held);
+        }
+        return found;
+    }
+
+    private static Object entryIn(Kvell_Access_Entry__c entry) {
+        try {
+            return JSON.deserializeUntyped(entry.Body__c);
+        } catch (Exception e) {
+            return null; // changed by someone past Kvell: nothing in it can be known
+        }
+    }
+
+    // ---------- what was found of Salesforce ----------
+
     /**
      * Keeps, beside the records and never touching them, when every department's shares were last right, and who Salesforce
      * was last found to show too much (KvellAccessJob); one that is null stays as it was. It says nothing about who may, so
@@ -205,6 +287,12 @@ public without sharing class KvellAccessStore {
     /** What keepFound last kept of who Salesforce shows too much; null when there is none. */
     public static String seenPast() {
         for (Kvell_Access__c row : [SELECT Seen_Past__c FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]) return row.Seen_Past__c;
+        return null;
+    }
+
+    /** When keepFound was last told that every department's shares were right; null when never. */
+    public static Datetime sharesAt() {
+        for (Kvell_Access__c row : [SELECT Shares_At__c FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]) return row.Shares_At__c;
         return null;
     }
 
@@ -241,6 +329,7 @@ public without sharing class KvellAccessStore {
     }
 
     /** The one entry a change made, ready to add but for its place. */
+    @TestVisible
     private static Kvell_Access_Entry__c entryFrom(Object made) {
         List<Object> entries = made instanceof List<Object> ? (List<Object>) made : new List<Object>();
         if (entries.size() != 1 || !(entries[0] instanceof Map<String, Object>)) throw new UnreadableException();
