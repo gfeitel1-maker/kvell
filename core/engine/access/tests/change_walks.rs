@@ -448,6 +448,22 @@ fn names_nobody_removed(step: &Step, after: &Value) {
     assert_eq!(records(after, "users").len(), entries.len());
 }
 
+/// Whoever's name is out is out by every sign-in of theirs, and here by none.
+fn names_are_out_whole(center: &Value) {
+    let users = records(center, "users");
+    let is = |user: &Value, field: &str| matches!(user.get(field), Value::Bool(true));
+    for out in users.iter().filter(|user| is(user, "Erased")) {
+        let person = text_of(out, "Person");
+        for theirs in users.iter().filter(|u| text_of(u, "Person") == person) {
+            assert!(
+                is(theirs, "Erased") && is(theirs, "Removed"),
+                "{} is known again only in part",
+                encode(theirs)
+            );
+        }
+    }
+}
+
 /// The record grew by this change's entry, and by nothing else.
 fn record_grew_by_one(step: &Step, after: &Value) {
     let was = step.center.get("record");
@@ -469,6 +485,7 @@ fn record_grew_by_one(step: &Step, after: &Value) {
         "end" => "ended",
         "remove" => "removed",
         "stepDown" => "steppedDown",
+        "eraseName" => "erasedName",
         _ => "addedPosition",
     };
     assert_eq!(text_of(entry, "What"), what);
@@ -667,8 +684,9 @@ fn made_up_change(dice: &mut Dice, center: &Value) -> Value {
         78..=80 => "withdraw",
         81..=86 => "end",
         87..=90 => "remove",
-        91..=92 => "stepDown",
-        93..=98 => "addPosition",
+        91 => "stepDown",
+        92..=94 => "eraseName",
+        95..=98 => "addPosition",
         _ => "Ask",
     };
     // Little is decided or withdrawn while nothing waits.
@@ -729,6 +747,14 @@ fn made_up_change(dice: &mut Dice, center: &Value) -> Value {
             }
         }
         "remove" => fields.push(("user", dice.text(&SIGN_INS))),
+        "eraseName" => {
+            let removed: Vec<String> = records(center, "users")
+                .iter()
+                .filter(|user| matches!(user.get("Removed"), Value::Bool(true)))
+                .map(|user| text_of(user, "Id"))
+                .collect();
+            fields.push(("user", there(dice, &removed, &SIGN_INS)));
+        }
         "addPosition" => {
             fields.push(("part", one_of(dice, 5, &PARTS)));
             fields.push(("title", one_of(dice, 5, &["Lead", "Head of art", " \t"])));
@@ -869,6 +895,7 @@ fn whatever_is_changed_what_is_always_true_stays_true() {
                 before.super_admins.is_empty() || !after.super_admins.is_empty(),
                 "Nobody is a super admin any more"
             );
+            names_are_out_whole(&after_center);
             if did == "remove" {
                 names_nobody_removed(&step, &after_center);
             }
@@ -901,6 +928,7 @@ fn whatever_is_changed_what_is_always_true_stays_true() {
         ("end", 100),
         ("remove", 100),
         ("stepDown", 100),
+        ("eraseName", 100),
         ("addPosition", 200),
         ("warn", 100),
         ("unreadable", 100),

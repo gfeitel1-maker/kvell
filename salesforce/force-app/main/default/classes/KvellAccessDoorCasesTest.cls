@@ -447,10 +447,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(198, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(212, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 191 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 205 others have a method each');
     }
 
     @IsTest
@@ -1406,5 +1406,75 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case197() {
         play(197);
+    }
+
+    @IsTest
+    static void case198() {
+        play(198);
+    }
+
+    @IsTest
+    static void case199() {
+        play(199);
+    }
+
+    @IsTest
+    static void case200() {
+        play(200);
+    }
+
+    @IsTest
+    static void case201() {
+        play(201);
+    }
+
+    @IsTest
+    static void case202() {
+        play(202);
+    }
+
+    @IsTest
+    static void case203() {
+        play(203);
+    }
+
+    @IsTest
+    static void case204() {
+        play(204);
+    }
+
+    @IsTest
+    static void case205() {
+        play(205);
+    }
+
+    @IsTest
+    static void case206() {
+        play(206);
+    }
+
+    @IsTest
+    static void case207() {
+        play(207);
+    }
+
+    @IsTest
+    static void case208() {
+        play(208);
+    }
+
+    @IsTest
+    static void case209() {
+        play(209);
+    }
+
+    @IsTest
+    static void case210() {
+        play(210);
+    }
+
+    @IsTest
+    static void case211() {
+        play(211);
     }
 }

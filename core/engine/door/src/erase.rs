@@ -293,6 +293,14 @@ fn holds(longer: &str, name: &str) -> bool {
     !names_equal(name, longer) && !whole_name_at(&chars, &name_words(name)).is_empty()
 }
 
+/// Whether `text` holds this name whole, when it has two words or more: a position's title may not hold the
+/// name of anyone on People and access.
+pub(crate) fn holds_full_name(text: &str, name: &str) -> bool {
+    let words = name_words(name);
+    let chars: Vec<char> = text.chars().collect();
+    words.len() > 1 && !whole_name_at(&chars, &words).is_empty()
+}
+
 /// HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's,
 /// program's or age group's.
 fn name_usable(name: &str, others: &[String]) -> bool {

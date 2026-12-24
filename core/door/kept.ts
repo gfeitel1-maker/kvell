@@ -5,7 +5,7 @@
  * change only what is new or different is written, in one transaction, so what is kept is always a
  * whole save, never half of one (DESK-2, CLOUD-2).
  *
- * keptIn(sql) -> { read(), write(door), recall(key), remember(key, value), note(problem) }, where `sql` is
+ * keptIn(sql) -> { read(), write(door, beside), recall(key), remember(key, value), note(problem) }, where `sql` is
  * { all(query, ...values) -> rows, run(query, ...values), transaction(fn) }: `transaction` runs `fn`
  * all or nothing, and throws when it can't. Plain TypeScript with only type imports (erased).
  *
@@ -149,8 +149,8 @@ export function keptIn(sql: Sql) {
         return plain.length + pieced.length;
     }
 
-    /** What the door holds now that isn't kept yet, written all at once or not at all. */
-    function write(door: Door): void {
+    /** What the door holds now that isn't kept yet, and each of `beside` under its key, written all at once or not at all. */
+    function write(door: Door, beside: Record<string, unknown> = {}): void {
         let rewrittenNow = false;
         let markedNow = false;
         const now = new Map();
@@ -188,6 +188,7 @@ export function keptIn(sql: Sql) {
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
             keepState(state);
+            for (const [key, value] of Object.entries(beside)) remember(key, value);
             // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
             // and the clean-up is cleaned at the next open.
             if (sql.compact && !compactPending && (added.some((e) => e.group === 'erase') || rewrittenNow)) {

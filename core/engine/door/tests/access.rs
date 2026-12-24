@@ -265,6 +265,44 @@ fn a_change_to_access_goes_back_with_the_door_and_is_told_to_a_reader_of_the_sta
 }
 
 #[test]
+fn a_name_taken_out_is_forgotten_and_goes_back_with_the_door() {
+    let mut door = open(
+        &center().with(
+            "emails",
+            parse(r#"{ "u2": "riley@example.invalid" }"#).unwrap(),
+        ),
+        TestHost,
+    );
+    let dana = text("u1");
+    let name_of_riley = |door: &mut Door<TestHost>| {
+        let page = door.access_page(Some(&dana)).unwrap();
+        let people = page.get("people");
+        let riley = people
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p.get("id").is("u2"));
+        riley.unwrap().get("name")
+    };
+    let change = |act: &str| parse(&format!(r#"{{ "do": "{act}", "user": "u2" }}"#)).unwrap();
+    let removed = door.change_access(&change("remove"), Some(&dana)).unwrap();
+    assert!(removed.get("ok").truthy(), "{}", encode(&removed));
+    assert!(name_of_riley(&mut door).is("Riley Example"));
+
+    let before = stringify(&door.state()).unwrap();
+    let mark = door.mark();
+    let out = door
+        .change_access(&change("eraseName"), Some(&dana))
+        .unwrap();
+    assert!(out.get("ok").truthy(), "{}", encode(&out));
+    assert!(matches!(name_of_riley(&mut door), Value::Null));
+    // The call failed after all, in being kept: the name is known as it was.
+    door.back(mark);
+    assert_eq!(stringify(&door.state()).unwrap(), before);
+    assert!(name_of_riley(&mut door).is("Riley Example"));
+}
+
+#[test]
 fn a_center_not_moved_over_keeps_no_access_and_refuses_both_calls_without_moving() {
     let table = read("../../door/cases/staticresources/KvellDoorCases.json");
     let options = record(vec![("me", text("u1")), ("users", table.get("users"))]);

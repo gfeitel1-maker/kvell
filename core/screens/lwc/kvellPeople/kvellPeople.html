@@ -42,7 +42,7 @@
                 </section>
             </template>
 
-            <!-- Removing someone, ending one thing of theirs, or stepping down: what it does and leaves, before it is done. -->
+            <!-- Removing someone, ending one thing of theirs, stepping down, or taking out the name of someone removed: what it does and leaves, before it is done. -->
             <template lwc:elseif={take}>
                 <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
                 <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="take-title">
@@ -226,6 +226,17 @@
                                             <template for:each={p.lines} for:item="line"><span key={line}>{line}</span></template>
                                         </div>
                                         <button lwc:if={p.canTry} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="finish" data-id={p.id} aria-label={p.tryLabel} aria-disabled={busy} onclick={finish}>Try again</button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                        <template lwc:if={removedPeople.length}>
+                            <div class="kv-group-head"><h3 class="kv-title">Removed</h3></div>
+                            <ul class="kv-plain-list">
+                                <template for:each={removedPeople} for:item="p">
+                                    <li key={p.id} class="kv-row kv-row_still row" data-removed={p.id}>
+                                        <span class="kv-row-what"><b>{p.name}</b><span>{p.text}</span></span>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="erase-name" data-id={p.id} aria-label={p.outLabel} aria-disabled={busy} onclick={openNameOut}>{p.outText}</button>
                                     </li>
                                 </template>
                             </ul>

@@ -21,6 +21,8 @@ export const PART = Object.freeze({
         outside: () => ["Whoever runs your Cloudflare account can see your records. Kvell can't stop them."],
         removing: () => [],
         stays: (first: string) => [`${first}'s Cloudflare sign-in is still there. Whoever runs your Cloudflare account closes it.`],
+        nameOut: ['Forgets the name and email Kvell remembered from their sign-in. If they sign in again, it remembers them again.'],
+        nameStays: ["Cloudflare's own copies of your records, for up to 30 days.", "Their email in Cloudflare's settings, if it is there. Whoever runs your Cloudflare account can take it out."],
         left: () => [],
         notListed: "Someone who isn't listed has to sign in to Kvell once first.",
         late: ''

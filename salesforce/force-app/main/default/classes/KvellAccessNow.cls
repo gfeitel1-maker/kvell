@@ -85,10 +85,10 @@ public without sharing class KvellAccessNow {
         return handedOver(center, off, null);
     }
 
-    /** The same, but every sign-in of the person this id is one of stays as it is stored: whoever is being removed. */
-    public static Map<String, Object> handedOver(Map<String, Object> center, Set<String> off, String removing) {
+    /** The same, but every sign-in of the person this id is one of stays as it is stored: whoever is being removed, or having their name taken out. */
+    public static Map<String, Object> handedOver(Map<String, Object> center, Set<String> off, String about) {
         if (center == null || !(center.get('users') instanceof List<Object>)) return center;
-        Map<String, Object> named = removing == null ? null : KvellMay.heldOnce(KvellMay.records(center.get('users'))).get(removing);
+        Map<String, Object> named = about == null ? null : KvellMay.heldOnce(KvellMay.records(center.get('users'))).get(about);
         String person = named == null ? null : KvellMay.idOf(named.get('Person'));
         List<Object> users = new List<Object>();
         for (Object entry : (List<Object>) center.get('users')) {

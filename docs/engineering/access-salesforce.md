@@ -48,7 +48,7 @@ Two new objects. No permission set of Kvell's gives any right to either; Apex re
 - The record and its entry are saved both or neither, and each save needs a lock of its own just before it, so what was read before another save is never written over it.
 - Salesforce lets a lock go at a rollback past it and at a callout, and `KvellAccessStore` isn't told. Whoever does either must lock and decide again. If they don't and someone else's change was saved in between, that change's entry has the place read with the lock, so the save is refused whole.
 - `Body__c` decides; the three copies only find. `removedAt` in what a request shows is read by `What__c = 'removed'` and `User__c` in the person's sign-ins, highest `Seq__c`.
-- An entry holds ids, not people's names, so erasing a person's details changes none. An entry too long for its field refuses the change.
+- An entry holds ids, not people's names, so erasing a person's details, or taking out a sign-in's name, changes none. An entry too long for its field refuses the change.
 
 **What protects both**
 
@@ -176,6 +176,9 @@ It matters that both happen: with the sets kept, a removed person would still se
 
 Nothing takes sets on a schedule: someone coming back is given Kvell Admin first, while still removed, and a scheduled job would take it again.
 
+**Taking their name out** (`eraseName`) is one save: the mark on every sign-in of theirs, and its entry. The account, with its name, is the center's own, so Kvell changes nothing in it and stops showing it: `people`, `seesAll` and `seenPast` give no name nor email for someone erased who can't sign in, and list them after the others, since the lists go by name. Then the same job takes Kvell's own two sets from their sign-ins, if they have been given any since. Someone given Kvell Admin again can sign in, so `people` names them, to be asked for.
+`KvellErase.namesSomeone` says whether a position's title holds a name, by the matching an erasure uses.
+
 ## The calls
 
 | access-door.md | Apex |
@@ -188,13 +191,13 @@ Nothing takes sets on a schedule: someone coming back is given Kvell Admin first
 - `KvellPeople` is `with sharing`, answers only through the question, and is added to `Kvell_Admin`'s class access. A center not moved over is told "People and access isn't set up here."
 - For a super admin, `page` has one field more, `salesforce`. Other keepers don't send it, and the screen shows that part only when it is there:
   - `entries`, how many the access record holds, and `from`, the place of the first in `record` (null when there are none). `record` is the newest 500, fewer when their text passes 150,000 characters (500 of the usual length), so the answer stays inside Salesforce's memory;
-  - `seesAll`: `{ count, people: [{ id, name }] }`, 500 people at most, by name;
-  - `seenPast`: `{ at, day, people, most: [{ id, name, count, first: [names] }] }`, null until the daily look has run;
+  - `seesAll`: `{ count, people: [{ id, name }] }`, 500 people at most, by name, those whose name was taken out last and with none;
+  - `seenPast`: `{ at, day, people, most: [{ id, name, count, first: [names] }] }`, null until the daily look has run, with no name for someone whose name was taken out;
   - `left`, by removed sign-in, one with nothing left out: `{ sets, shares, group, reads: [names], on }`, in the order of the list under "Removing someone". `shares` is also true while they still own a department;
   - `sharesAt`, null until a full run has found every share right.
 - A change someone else's gets ahead of, so that its entry's place is taken, is told the same as one that finds the lock held.
 - What anyone with Kvell Admin can send is read before the lock is taken, so a long text can't hold it: a change is parsed and looked over for half a character first, and what that found is said once it is known who asks. One of over 100,000 characters is `unreadable`, on Salesforce only; the longest real one, a yes that says back 800 people a move opens a part to, is about 20,000.
-- `KvellMayChange` is the change of access-changes.md in Apex, as `KvellMay` is the question: no query, no save, held to its 501 cases. Its `now.id` is made as above.
+- `KvellMayChange` is the change of access-changes.md in Apex, as `KvellMay` is the question: no query, no save, held to its 531 cases. Its `now.id` is made as above.
 - `email` in `people` is that account's email in Salesforce; where two of one name share the email as well, both have their username instead, which no two accounts share.
 - `KvellController.loadCenter` has `peopleAndAccess` as access-door.md says (`KvellAccessStore.peopleAndAccess`), and only in a center moved over.
 - The connector offers neither call.
@@ -272,9 +275,9 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 198 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 212 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 191**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 205**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -300,10 +303,10 @@ A test clock gives the case's time. A case with an unreadable access writes that
 Each needs the Salesforce dry run, a security review, and every existing test unchanged for a center not moved over, but for those "Moved over" names. None can move a center.
 
 1. **What is kept** (built; its first dry run is still to come). The two objects, their triggers, `KvellAccessStore` (moved over, read, lock, save), the queue, the metadata checks. *Proved by:* a plain edit refused, as a system administrator too; an entry never changed; a second record refused; every table center read back exactly as saved, one of 336,000 characters with its time and memory, one with an emoji and one with spaces where the cut would fall; every change refused with the record gone; a Kvell Admin finding neither object (with this change's permission sets, only once it is really deployed); the entries' order kept, and no two in one place.
-2. **The change** (built). `KvellMayChange`. Only 5 makes a change by it; 4 uses how it takes out and puts in. *Proved by:* the 501 change cases.
+2. **The change** (built). `KvellMayChange`. Only 5 makes a change by it; 4 uses how it takes out and puts in. *Proved by:* the 531 change cases.
 3. **Shares** (built; its first dry run is still to come). `KvellMay`'s two methods, matching, the trigger's part, the hourly job and daily look. *Proved by:* an open location edited in a center not moved over, its box and shares unchanged; one made, restored or deleted outside Kvell refused once moved over, and a stray with no part cleared; a share left by access that ran out gone when it is ended; a row of the wrong kind replaced; the look over someone with a copied set; the two methods equal to `may` over every table center; and step 0's tests on the real code: queue ownership, a position's first and last day, shares worked out again from nothing, a failed run put right by the next.
 4. **Every call asks.** The table above, for reads, saves, files, email and erasing. Built; its first dry run is still to come. *Proved by:* door cases 0 to 126 and 189 to 192, less those not played and the eleven that are 5's; a frozen forwarder refused; someone frozen, or without Kvell Admin, refused while signed in; a send stopped by access taken away while it waited; the Jest list of classes.
-5. **People and access.** `KvellPeople`, the two saves of a removal, who sees past it, what is left. Built; its first dry run is still to come. *Proved by:* door cases 127 to 188, less those not played, and eleven before them (20 to 24, 26, 55, 56, 62, 63 and 65), and 193 to 197; step 0's removal test on the real code; a sets job made to fail, then `finish`, which leaves another removed person's sets alone; a share row left behind, named until it goes.
+5. **People and access.** `KvellPeople`, the two saves of a removal, who sees past it, what is left. Built; its first dry run is still to come. *Proved by:* door cases 127 to 188, less those not played, and eleven before them (20 to 24, 26, 55, 56, 62, 63 and 65), and 193 to 211; step 0's removal test on the real code; a sets job made to fail, then `finish`, which leaves another removed person's sets alone; a share row left behind, named until it goes.
 
 1 and 2 can be built side by side; 3 needs 1; 4 needs 1 and 3; 5 needs them all. Not proven by any of them, and left for the move: that Salesforce runs the job every hour on its own, and real people signing in.
 

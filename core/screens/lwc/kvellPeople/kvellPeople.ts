@@ -434,6 +434,19 @@ export default class KvellPeople extends LightningElement {
         return (this.view?.leftBehind() ?? []).map((p) => ({ ...p, tryLabel: `Try again for ${p.name}` }));
     }
 
+    /** Those removed whose name can be taken out. */
+    get removedPeople() {
+        return (this.view?.removedPeople() ?? []).map((p) => {
+            const outText = p.isAgain ? 'Take it out again' : 'Take their name out';
+            return { ...p, outText, outLabel: `${outText}: ${p.name}` };
+        });
+    }
+
+    openNameOut(event: Event & { currentTarget: HTMLElement }) {
+        const user = event.currentTarget.dataset['id'] as Id;
+        this.openTaking({ do: 'eraseName', user }, `[data-action="erase-name"][data-id="${user}"]`);
+    }
+
     openRemoval(event: Event & { currentTarget: HTMLElement }) {
         const user = event.currentTarget.dataset['id'] as Id; // each button carries it, as those below do (the casts)
         this.openTaking({ do: 'remove', user }, `[data-action="remove"][data-id="${user}"]`);

@@ -39,14 +39,16 @@ public without sharing class KvellAccessInSalesforce {
         return found;
     }
 
-    /** Who sees every location in Salesforce's own pages: { count, people: [{ id, name }] }, by name, 500 of them at most. */
-    public static Map<String, Object> seesAll() {
+    /** Who sees every location in Salesforce's own pages: { count, people: [{ id, name }] }, by name, 500 of them at most. Those in `nameless`, whose names were taken out, come last, with none. */
+    public static Map<String, Object> seesAll(Set<String> nameless) {
         List<User> all = KvellAccessNow.named(holding(setsSeeingAll()));
         List<Object> people = new List<Object>();
+        List<Object> last = new List<Object>();
         for (User u : all) {
-            if (people.size() == mostNamed) break;
-            people.add(new Map<String, Object>{ 'id' => u.Id, 'name' => u.Name });
+            if (nameless.contains((String) u.Id)) last.add(new Map<String, Object>{ 'id' => u.Id, 'name' => null });
+            else if (people.size() < mostNamed) people.add(new Map<String, Object>{ 'id' => u.Id, 'name' => u.Name });
         }
+        for (Object one : last) if (people.size() < mostNamed) people.add(one);
         return new Map<String, Object>{ 'count' => all.size(), 'people' => people };
     }
 

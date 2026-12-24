@@ -14,10 +14,10 @@ export type Answer = 'no' | 'yes' | 'alone';
 /** The fields read, of every kind of record, of an action, and (from 'requests' on) of a change (changeAccess.ts). None is trusted to be what its name says. */
 type Field =
     | 'parts' | 'users' | 'positions' | 'letIns'
-    | 'Id' | 'Under' | 'Person' | 'Super' | 'Removed' | 'Part' | 'Holders' | 'User' | 'From' | 'To'
+    | 'Id' | 'Under' | 'Person' | 'Super' | 'Removed' | 'Erased' | 'Part' | 'Holders' | 'User' | 'From' | 'To'
     | 'do' | 'part' | 'askedBy' | 'forPerson' | 'user'
     | 'requests' | 'Want' | 'Position' | 'SameAs' | 'AskedBy' | 'AskedAt' | 'record'
-    | 'day' | 'at' | 'id' | 'known'
+    | 'day' | 'at' | 'id' | 'known' | 'titleNames'
     | 'want' | 'position' | 'under' | 'sameAs' | 'from' | 'to' | 'request' | 'yes' | 'letIn' | 'title';
 export type Plain = Partial<Record<Field, unknown>>;
 

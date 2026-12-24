@@ -634,6 +634,17 @@ public with sharing class KvellErase {
         return found;
     }
 
+    /** Whether a position's title holds any of these names whole, of those with two words or more (memoryDoor's namesSomeone). One over 80 characters is refused before this is asked of it, so it isn't looked through. */
+    public static Boolean namesSomeone(String title, Set<String> names) {
+        if (title == null || title.length() > 80) return false;
+        for (String name : names) {
+            if (name == null) continue;
+            List<List<Integer>> words = wordsOf(name);
+            if (words.size() > 1 && !wholeNameAt(title, words).isEmpty()) return true;
+        }
+        return false;
+    }
+
     /** HIST-30: two names are the same name: the one is the other whole, by the same matching (memoryDoor's namesEqual). */
     private static Boolean namesEqual(List<List<Integer>> a, String b) {
         String whole = numberText(b);

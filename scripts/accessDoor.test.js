@@ -101,7 +101,7 @@ const RECORDS = {
     messages: [{ Id: 'm1', Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' }, { Id: 'm3', Teacher__c: 't3', Status__c: 'Draft', Channel__c: 'Copy' }]
 };
 function moved(access = ACCESS, { records = RECORDS, ...options } = {}) {
-    return memoryDoor(clone(records), { me: null, users: USERS, overseers: ['u5'], start: AT, saved: { time: AT, n: 0, access: clone(access) }, ...options });
+    return memoryDoor(clone(records), { me: null, users: { ...USERS }, overseers: ['u5'], start: AT, saved: { time: AT, n: 0, access: clone(access) }, ...options });
 }
 const notMoved = () => moved(null, { saved: { time: AT, n: 0 } });
 const oneLocation = { centers: [RECORDS.centers[0]], teachers: [RECORDS.teachers[0]], messages: [RECORDS.messages[0]] };

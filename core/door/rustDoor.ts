@@ -16,8 +16,9 @@
  *   as memoryDoor does.
  *
  * Admins added to `users` or `overseers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
- * and names or emails changed in `users` and `emails`, are passed on to the keeper before the next call. Removals are not:
- * place.ts never forgets an admin, so nothing removes anyone from either list.
+ * and names or emails changed in `users` and `emails`, are passed on to the keeper before the next call. Removals are not,
+ * but one: a change that takes someone's name out (docs/engineering/access-door.md) takes it out of `users` and
+ * `emails` too, as memoryDoor's does, and one added again since is passed on again.
  *
  * When something the keeper asks of this file throws (the clock, a zone's words, the order of names,
  * the place's way to send while writing its answer), or a call unwinds, the call fails with what was
@@ -261,7 +262,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     }
 
     // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since (or renamed)
-    // is told too. Removals aren't followed: nothing removes an admin (place.ts never forgets one).
+    // is told too. Removals aren't followed: only a name taken out goes, and the keeper takes it out itself (`forget`).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
     const overseers = Array.isArray(options.overseers) ? options.overseers : null;
     const emails = options.emails && typeof options.emails === 'object' ? options.emails : null;
@@ -285,6 +286,16 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         }
         if (overseers) {
             for (; toldOverseers < overseers.length; toldOverseers += 1) ask('oversee', { id: overseers[toldOverseers] });
+        }
+    }
+    /** The keeper has just forgotten the name and email of every sign-in of whoever `user` is: so do `users` and `emails`, and what it was told. */
+    function forget(user: unknown) {
+        const held = (readState().access as { users?: unknown } | undefined)?.users;
+        const entries = (Array.isArray(held) ? held : []) as ({ Id?: unknown; Person?: unknown } | null)[];
+        const person = entries.find((e) => e?.Id === user)?.Person;
+        for (const e of entries) {
+            if (e?.Person !== person || typeof e?.Id !== 'string') continue;
+            for (const names of [users, emails, told, toldEmails]) if (names) delete names[e.Id];
         }
     }
     function call<T = unknown>(name: string, args?: unknown): T {
@@ -410,7 +421,12 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
         /** Who has access, and a change to it, in a center moved over (docs/engineering/access-door.md), as memoryDoor answers them. */
         accessPage: ({ by } = {}) => call<ReturnType<Door['accessPage']>>('accessPage', { by }),
-        changeAccess: (change, { by } = {}) => call('changeAccess', { change, by }),
+        changeAccess: (change, { by } = {}) => {
+            const answer = call('changeAccess', { change, by });
+            const asked = change as { do?: unknown; user?: unknown } | null; // what the screen sent: an ok says the keeper could read it
+            if ((answer as { ok?: unknown } | null)?.ok && asked?.do === 'eraseName') forget(asked.user);
+            return answer;
+        },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
             part: async (location, list, after, { by } = {}) => call('file.part', { location, list, after, by }),

@@ -135,6 +135,41 @@ describe('for a super admin', () => {
         expect(focused(el)?.textContent).toBe('Waiting for a yes'); // nothing is said, so the first card's title
     });
 
+    test('the name of someone removed is taken out: what it does first, then said without it, and it is nowhere on the page', async () => {
+        const { el, center, asked } = await render('morgan');
+        const button = '[data-action=erase-name][data-id=chris]';
+        expect(card(el, 'Everyone who signs in').textContent).toContain('Chris Example');
+        expect($(el, button).getAttribute('aria-label')).toBe('Take their name out: Chris Example');
+        await press(el, button);
+        expect(cards(el)).toEqual(["Take Chris Example's name out?"]);
+        expect(focused(el)?.textContent).toBe("Take Chris Example's name out?");
+        await press(el, '[data-action=keep]');
+        expect(focused(el)).toBe($(el, button));
+        expect(asked.some((w) => w.do === 'change')).toBe(false);
+        await press(el, button);
+        await press(el, '[data-action=take-yes]');
+        expect(asked.find((w) => w.do === 'change').change).toEqual({ do: 'eraseName', user: 'chris' });
+        expect(text(el, '[data-said]')).toBe('Taken out. Kvell now says "an erased person" in place of their name.');
+        expect(focused(el)).toBe($(el, '[data-said]'));
+        expect(el.shadowRoot.textContent).not.toContain('Chris');
+        expect($(el, button)).toBeNull();
+        const newest = card(el, 'Access record').querySelector('li');
+        expect(newest.textContent).toContain('An erased person');
+        expect(newest.textContent).toContain('Morgan Example took their name out');
+        expect(center.door.accessPage().people.find((p) => p.id === 'chris')).toMatchObject({ name: null, standing: 'removed', erased: true });
+    });
+
+    test('a name taken out by someone else meanwhile isn\'t sent again, and is said to be gone', async () => {
+        const { el, center } = await render('morgan');
+        await press(el, '[data-action=erase-name][data-id=chris]');
+        center.door.changeAccess({ do: 'eraseName', user: 'chris' });
+        const { record } = center.door.accessPage();
+        await press(el, '[data-action=take-yes]');
+        expect(center.door.accessPage().record).toEqual(record);
+        expect(text(el, '[data-problem]')).toContain("isn't there any more. Nothing was saved.");
+        expect(el.shadowRoot.textContent).not.toContain('Chris');
+    });
+
     test('leaving one super admin waits for a yes to the door\'s own warning', async () => {
         const { el, center } = await render('morgan');
         await press(el, '[data-action=remove][data-id=dana]');

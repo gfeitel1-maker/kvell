@@ -12,11 +12,11 @@ and it is never one of `records`' lists, which `load` and a Kvell file read whol
 
 `access` holds `parts`, `users`, `positions`, `letIns`, `requests`, `record`, and `zone`, the time zone whose day is "today" for access. A `zone` that isn't text, is empty or is unknown gives no day, so every answer is a no: never this
 computer's own zone, nor UTC. The day is worked out from the door's clock, which every call first moves up to the real one, as `load` does (`tick(0)`): some calls don't today, and would answer for a day that is over.
-A department's part has its location's `Id`, and its name is the location's; any other part has a `Name`. Users' names are the door's `users`, as now. A user who isn't in `left` can sign in; one in `left` is turned off,
+A department's part has its location's `Id`, and its name is the location's; any other part has a `Name`. Users' names are the door's `users`, as now; taking someone's name out takes them out of it, and out of `emails`. A user who isn't in `left` can sign in; one in `left` is turned off,
 and asking anything, by any call, is someone who isn't a user who counts, before anything else is looked at. `left` is what the door was opened with. Cloudflare gives none, so there nobody is ever turned off: only removing them in Kvell keeps someone out.
 `known` is everyone in the door's `users` who isn't turned off.
 
-Whenever the question or a change is asked, the door hands over the records as `access-changes.md` says under "What a door must do": those turned off as removed, but for a `remove` the person being removed as
+Whenever the question or a change is asked, the door hands over the records as `access-changes.md` says under "What a door must do": those turned off as removed, but for a `remove` or an `eraseName` the person it is about as
 stored; and it puts back only their `Removed` before saving, left out again when it was missing. It makes `now.id` as it makes a record's, `new-` and the next number, passing over any that is an `Id` or a `Person` in `access`.
 
 ## What today's calls do, once moved over
@@ -54,6 +54,7 @@ for no access, "You don't have access to Kvell. Please ask whoever manages it at
 - **For a super admin** (the question's `runAccess`), everything: `parts` (each with its `Name`, null when it has none), `users`, `positions`, `letIns`, `requests` and `record`, as stored (one that is missing or isn't a list is shown empty), and `people`: everyone in the door's `users` or in `access`'s, each
   `{ id, name, standing }`, each id once, the door's `users` first; `name` is null when the door has none. `standing` is the first of these that is so, as stored: `removed` (someone removed), `unclear` (an entry that doesn't count for another reason),
   `off` (turned off), `new` (not in `access`'s users), `user`. Nothing from any schedule.
+  **Someone removed whose name was taken out** (their entry's `Erased` is true) has `erased: true` and `removedAt` too, the `At` of the last `removed` entry whose `User` is any sign-in of theirs, or null. Their `name` is null, unless the door knows it again and they aren't turned off: they signed in since, and can be asked for.
   **Two or more people in `people` whose names are exactly the same** each have `email` too, the one they sign in with, where the door was given it (its `emails`, `{ id: email }`), so nobody is given access in another's place: on Cloudflare a name can be only a first name. Nobody else's email is ever given, nor one the
   door doesn't know. It is the same list, by the same rule, for anyone who may ask.
   Each request also has `may` and `shows`. `may` is what their deciding yes, saying back the request's own `sameAs`, would be now: `"yes"`, `"alone"`, or `"no"` when it would be refused for any reason. And `pointOut`: the places in `record`, from 0, of every super admin made by a decision marked alone.
@@ -68,9 +69,10 @@ for no access, "You don't have access to Kvell. Please ask whoever manages it at
 
 1. The change is worked out; one with half a character or U+FFFD in any text of it, a field's name too, is `unreadable`. A refusal is answered `{ ok: false, kind: "refused", why, message }`, `why` being that page's word, in that page's order: records or a day that can't be read are `unreadable`
    whoever asks, a user or not, but for someone turned off, who is `notAUser` first. `accessPage` says the words for no access there.
+   An `addPosition` whose title holds the full name of anyone in `people`, as `accessPage` would give it just then, is `namesSomeone`: names of two words or more, found whole as an erasure finds them (HIST-30), so never a first name alone.
 2. A decision that says yes and doesn't carry `shows` equal to what the request showed just before it (every field the same, lists in the same order, whatever order the fields come in): `{ ok: false, kind: "changed", why: "shown", message }`.
 3. A change that warns and doesn't carry `sure: true`: `{ ok: false, kind: "warn", why: "oneSuperAdmin", message }`.
-4. Saved: `{ ok: true, alone, id }`, `id` being the new request's, let-in's or position's, and null when there is none.
+4. Saved: `{ ok: true, alone, id }`, `id` being the new request's, let-in's or position's, and null when there is none. An `eraseName` saved takes every sign-in of that person out of `users` and `emails`; if the call can't be kept, they are there again.
 
 **What a request shows** is worked out from the records alone, as stored and not as handed over, so someone turned off is still shown, and what was shown can be compared with what is so now:
 `{ "opens": [part ids], "to": [user ids], "who": "user"|"removed"|"new"|"sameAs"|null, "person": <user id>|null, "removedAt": <text>|null, "users": <number>|null }`.
@@ -87,10 +89,12 @@ let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `
 | `unknownPerson` | That person can't be given access. They need to sign in to Kvell once first. |
 | `badDates` | Please check the dates. |
 | `already` | They already have that, or someone has already asked for it. |
+| `already`, for an `eraseName` | Their name was taken out already. |
 | `tooMany` | Too many requests are waiting already. Some have to be decided or withdrawn first. |
 | `loop` | A department can't go under itself. |
 | `whichPerson` | Please say whether this is someone new or another sign-in of someone here. |
 | `lastSuperAdmin` | Kvell needs at least one super admin. Make someone else a super admin first. |
+| `namesSomeone` | A title is what the position is called, not who holds it. |
 | `unreadable` | That didn't go through. Please reload the page and try again. |
 | `shown` | Something changed since you opened this. Please look at it again. |
 | `oneSuperAdmin` | This leaves one super admin, who will decide alone. |
@@ -108,7 +112,9 @@ The door can't tell what a removal's card listed, so the page is read again just
 - `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
 - A super admin ends one let-in, or one person's being in charge, by "End" beside it, and steps down by "Step down" beside their own name; each is a card of its own first, with what it does, what they then no longer open, and what stays. Ending takes every time that person holds that position. The only super admin has no "Step down", and is told why.
   Where ending one's own access or stepping down closes what is on screen, what is shown next says it was done, never that someone took it away.
-- Not on the screen yet, though the door does them: adding a position, and asking for a department to be moved.
+- **Taking a name out:** "Everyone who signs in" lists those removed whose name Kvell knows, each with "Take their name out", which opens a card of its own first, as removing does, with what still names them ("nameStays" in `c/kvellPart` says it of each part). From then on they are "an erased person" on every line, old ones too, whatever name the door gives.
+  Several are told apart by the day they were removed, "an erased person (removed Jan 4, 2027)", and by a number where that is the same. Only the list to ask from says the name of one who can sign in again: "Sam Example, removed Jan 4, 2027, name taken out". The card of a request that would let them back in says a yes puts their name back; until one is given, "Take it out again" is beside them.
+- Not on the screen yet, though the door does them: adding a position, and asking for a department to be moved. When a position can be added there, the title's field says: "Don't put anyone's name in a title." On Cloudflare every name is one word, so the door refuses none there.
 - Someone in charge of a department has a card for each they may ask for, "Who can open Camp", from the page's `openers`: "In charge of Camp", "Through a position above" or "Let in by hand". With several they have "Who is in charge here" too, which says which are empty.
 - To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.
 
@@ -118,5 +124,5 @@ The door can't tell what a removal's card listed, so the page is read again just
 puts the rows back in it. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that, so once a center is moved over, no version from before this page may be put back on its data. A
-change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change` (a change in text, as the screens send it, or as it is); the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. It answers Salesforce's own two as well, for a super admin alone: `KvellPeople.older` gives the entries before a place, though the page already gives them all, and `KvellPeople.finish` says `{ ok: true }`, as a removal here leaves nothing to finish. Rust and `memoryDoor.js` keep and answer the same, held to
+change to access is written with everything else before it is answered (CLOUD-2). On Cloudflare that is one save with the names and emails the place remembers, so a name taken out goes from them with the change or not at all, and is remembered again only by a new sign-in, let in or not. `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change` (a change in text, as the screens send it, or as it is); the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. It answers Salesforce's own two as well, for a super admin alone: `KvellPeople.older` gives the entries before a place, though the page already gives them all, and `KvellPeople.finish` says `{ ok: true }`, as a removal here leaves nothing to finish. Rust and `memoryDoor.js` keep and answer the same, held to
 `KvellAccessDoorCases.json`, which Salesforce's door answers too ([access-salesforce.md](access-salesforce.md) says which cases), and to the random twin run.

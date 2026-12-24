@@ -1,6 +1,6 @@
 //! What a change to access does (docs/engineering/access-changes.md, which decides every answer;
-//! protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, withdrawing, ending, removing, stepping
-//! down and adding a position.
+//! protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, withdrawing, ending, removing, taking
+//! a name out, stepping down and adding a position.
 //!
 //! Who may make one is always the question's to say (`may`); here is only what else must be true and what
 //! the records are afterwards. As there, everything arrives as values, checked and never trusted.
@@ -61,6 +61,7 @@ enum Why {
     TooMany,
     WhichPerson,
     LastSuperAdmin,
+    NamesSomeone,
 }
 
 impl Why {
@@ -77,6 +78,7 @@ impl Why {
             Why::TooMany => "tooMany",
             Why::WhichPerson => "whichPerson",
             Why::LastSuperAdmin => "lastSuperAdmin",
+            Why::NamesSomeone => "namesSomeone",
         }
     }
 }
@@ -118,6 +120,7 @@ fn made<'a>(center: &'a Value, by: &Value, change: &'a Value, now: &'a Value) ->
         Some("withdraw") => Change::withdraw,
         Some("end") => Change::end,
         Some("remove") => Change::remove,
+        Some("eraseName") => Change::erase_name,
         Some("stepDown") => Change::step_down,
         Some("addPosition") => Change::add_position,
         _ => return Err(Why::Unreadable),
@@ -351,6 +354,7 @@ impl<'a> Change<'a> {
                         .with("Super", false.into())
                 })
             };
+            center = with_name_back(&center, whom.person);
         }
         let field = |name| request.get(name);
         let last_day = request.get_ref("To").or_else(Value::Null);
@@ -480,6 +484,43 @@ impl<'a> Change<'a> {
         })
     }
 
+    /// Only someone removed by every sign-in they have, whose name isn't out already. One known again since, by
+    /// a new sign-in that wasn't let in, can be taken out again.
+    fn erase_name(&self) -> Outcome {
+        check(self.may("erase", vec![]) == Answer::Yes, Why::NotAllowed)?;
+        let user = self.change.get_ref("user");
+        let person = id_of(user)
+            .and_then(|id| self.removed_person(id))
+            .ok_or(Why::Gone)?;
+        let is_true = |value: &Value| matches!(value, Value::Bool(true));
+        let theirs = || {
+            entries(self.center.records, "users").filter(|user| user.get_ref("Person").is(person))
+        };
+        check(
+            theirs().all(|user| is_true(user.get_ref("Removed"))),
+            Why::Gone,
+        )?;
+        let is_known = |user: &Value| {
+            id_of(user.get_ref("Id")).is_some_and(|id| {
+                entries(self.now, "known").any(|known| known.get_ref("Id").is(id))
+            })
+        };
+        let is_out = theirs().all(|user| is_true(user.get_ref("Erased")) && !is_known(user));
+        check(!is_out, Why::Already)?;
+        let center = with_each(self.center.records, "users", |entry| {
+            Some(if entry.get_ref("Person").is(person) {
+                entry.with("Erased", true.into())
+            } else {
+                entry.clone()
+            })
+        });
+        Ok(Done::new(
+            center,
+            "erasedName",
+            vec![("User", user.clone())],
+        ))
+    }
+
     fn step_down(&self) -> Outcome {
         check(self.me.is_super, Why::NotAllowed)?;
         check(
@@ -520,6 +561,9 @@ impl<'a> Change<'a> {
                 && title.encode_utf16().count() <= LONGEST_TITLE
         });
         check(is_title, Why::Unreadable)?;
+        // Whether it names someone is the door's to say, who has the names and how they are looked for.
+        let names_someone = matches!(self.now.get_ref("titleNames"), Value::Bool(true));
+        check(!names_someone, Why::NamesSomeone)?;
         let mut position = vec![
             ("Id", self.id.into()),
             ("Part", part.clone()),
@@ -831,6 +875,19 @@ fn with_changed(of: &Value, name: &str, id: &Value, change: impl Fn(&Value) -> V
 /// `of` without the records in one of its lists that `goes` names.
 fn without(of: &Value, name: &str, goes: impl Fn(&Value) -> bool) -> Value {
     with_each(of, name, |entry| (!goes(entry)).then(|| entry.clone()))
+}
+
+/// Someone whose name was taken out is known by it again, by every sign-in of theirs: they are let in once
+/// more.
+fn with_name_back(center: &Value, person: &str) -> Value {
+    with_each(center, "users", |user| {
+        let is_theirs = user.get_ref("Person").is(person);
+        let kept = user
+            .as_object()?
+            .entries()
+            .filter(|(name, _)| !(is_theirs && *name == "Erased"));
+        Some(record(kept.map(|(name, v)| (name, v.clone())).collect()))
+    })
 }
 
 /// `of` with one more in one of its lists, last. A list that isn't there, or isn't one, starts empty.

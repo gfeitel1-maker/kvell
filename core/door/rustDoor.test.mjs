@@ -237,6 +237,34 @@ test('an email added or changed while the door is open is known from the next ca
     assert.deepEqual(answers[1], answers[0]);
 });
 
+test('someone whose name is taken out is forgotten, and known again by a new sign-in of the same name, as memoryDoor does', () => {
+    const access = {
+        zone: 'UTC', parts: [], positions: [], letIns: [], requests: [], record: [],
+        users: [{ Id: 'u1', Person: 'p1', Super: true }, { Id: 'u2', Person: 'p2', Super: false, Removed: true }, { Id: 'u3', Person: 'p2', Super: false, Removed: true }]
+    };
+    const answers = [memoryDoor, rustDoor].map((make) => {
+        const users = { u1: 'Dana Example', u2: 'Sam Example', u3: 'Sam Example', u4: 'Kai Example' };
+        const emails = { u1: 'dana@example.invalid', u2: 'sam@example.invalid', u3: 'other@example.invalid' };
+        const door = make({}, { wasm, me: 'u1', users, emails, overseers: [], saved: { touched: [], chosen: [], removed: [], access } });
+        const seen = () => clone(door.accessPage().people);
+        const refused = clone(door.changeAccess({ do: 'eraseName', user: 'u4' }));
+        const whole = [seen(), clone(users), clone(emails)];
+        const done = clone(door.changeAccess({ do: 'eraseName', user: 'u2' }));
+        const out = [seen(), clone(users), clone(emails)];
+        Object.assign(users, { u2: 'Sam Example', u5: 'Sam Example' });
+        Object.assign(emails, { u2: 'sam@example.invalid', u5: 'third@example.invalid' });
+        return { refused, whole, done, out, again: seen() };
+    });
+    const [is] = answers;
+    assert.equal(is.refused.why, 'gone');
+    assert.deepEqual(is.whole[0].map((p) => p.name), ['Dana Example', 'Sam Example', 'Sam Example', 'Kai Example']);
+    assert.equal(is.done.ok, true);
+    assert.deepEqual(is.out[0].map((p) => [p.id, p.name]), [['u1', 'Dana Example'], ['u4', 'Kai Example'], ['u2', null], ['u3', null]]);
+    assert.deepEqual(is.out.slice(1), [{ u1: 'Dana Example', u4: 'Kai Example' }, { u1: 'dana@example.invalid' }]);
+    assert.deepEqual(is.again.filter((p) => p.name === 'Sam Example').map((p) => [p.id, p.erased, p.email]), [['u2', true, 'sam@example.invalid'], ['u5', undefined, 'third@example.invalid']]);
+    assert.deepEqual(answers[1], answers[0]);
+});
+
 test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
     const [mem, rust] = both;

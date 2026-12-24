@@ -768,7 +768,7 @@ function makeCall(c) {
 // ---------- a center moved over (docs/engineering/access-door.md) ----------
 
 // The admins, and three the sign-in lets through since: the last is never in the access records at the start.
-const PEOPLE = { ...USERS, u5: 'Kai', u6: 'Riley', u7: 'Robin' };
+const PEOPLE = { ...USERS, u5: 'Kai Example', u6: 'Riley', u7: 'Robin' };
 const dayFrom = (now, days) => new Date(Date.parse(now) + days * DAY).toISOString().slice(0, 10);
 /** A time for a holder or a let-in, mostly one that is on. */
 const span = (r, now) => ({ From: dayFrom(now, r.pick([-9, -2, -1, 0, 1, 4])), ...(r.chance(0.8) ? { To: r.pick([null, dayFrom(now, r.pick([-1, 0, 0, 0, 1, 2, 5]))]) } : {}) });
@@ -860,8 +860,9 @@ function accessCall(c) {
         [1, () => ((q) => change(q?.AskedBy ?? c.by(), { do: 'withdraw', request: q?.Id }))(entries('requests').at(0))],
         [2, () => change(from(supers.map(([by]) => by)), r.chance(0.5) ? { do: 'end', letIn: idOf('letIns') } : { do: 'end', position: idOf('positions'), user: someone() })],
         [2, () => change(from(supers.map(([by]) => by)), { do: 'remove', user: someone() })],
+        [3, () => change(from(supers.map(([by]) => by)), { do: 'eraseName', user: r.pick([someone(), ...entries('users').filter((u) => u.Removed === true).map((u) => u.Id)]) })],
         [1, () => change(from(supers.map(([by]) => by)), { do: 'stepDown' })],
-        [2, () => change(from(supers.map(([by]) => by)), { do: 'addPosition', part: idOf('parts'), title: r.pick(['Lead', 'Lead', ' ', 'T'.repeat(81), 'Odd \uFFFD', 'Odd \uD800']) })],
+        [2, () => change(from(supers.map(([by]) => by)), { do: 'addPosition', part: idOf('parts'), title: r.pick(['Lead', 'Lead', 'For KAI  example\'s room', 'Kai Examples', ' ', 'T'.repeat(81), 'Odd \uFFFD', 'Odd \uD800']) })],
         [1, () => ({ call: 'changeAccess', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly' }, { do: 'stepDown', '\uDC00': 1 }])] })],
         [3, () => addedAndRemoved(c)]
     ];

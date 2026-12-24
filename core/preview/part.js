@@ -24,6 +24,8 @@ export const PART = Object.freeze({
         removing: () => [],
         /** @param {string} first */
         stays: (first) => [`${first}'s own sign-in is still there. Whoever runs the account Kvell is kept in closes it.`],
+        nameOut: ['Forgets the name and email Kvell remembered from their sign-in.'],
+        nameStays: [],
         left: () => [],
         notListed: "Someone who isn't listed has to sign in to Kvell once first.",
         late: ''
