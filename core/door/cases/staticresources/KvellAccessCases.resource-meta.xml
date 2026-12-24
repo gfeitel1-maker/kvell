@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Private</cacheControl>
+    <contentType>application/json</contentType>
+    <description>Kvell's access cases: one table of who may do what in a center with several departments (docs/engineering/access-question.md), that Rust, Apex and JavaScript must answer alike.</description>
+</StaticResource>
