@@ -27,6 +27,7 @@ mod history;
 mod kept;
 mod letters;
 mod numbers;
+mod people_and_access;
 mod place;
 mod send;
 mod stand_in_undo;
@@ -99,6 +100,7 @@ pub struct DoorMark {
     users: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
+    access: Option<Value>,
 }
 
 #[derive(Clone)]
@@ -118,6 +120,9 @@ pub struct Door<H: Host> {
     users: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
+    /// The center's access records (docs/engineering/access-door.md); none in a center not moved over,
+    /// which works as it always has.
+    access: Option<Value>,
     // For the call under way only.
     words: Value,
     actor: Value,
@@ -178,6 +183,8 @@ impl<H: Host> Door<H> {
             id_last: crate::numbers::last_of(&saved.get("idLast")),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
             left: list_of(options.get("left"), Vec::new())?,
+            // Whatever it holds, null too: one that can't be read opens nothing.
+            access: saved.as_object().and_then(|s| s.get("access").cloned()),
             me,
             users,
             words: Value::Undefined,
@@ -248,6 +255,10 @@ impl<H: Host> Door<H> {
     /// The history entries a place shows, found without reading the rest (see `History::find`):
     /// { location, from, to, areas, most } as host.ts asks.
     pub fn history_find(&self, args: &Value) -> Value {
+        // In a center moved over, no location is nobody's history, not that of the entries with none.
+        if self.access.is_some() && args.get("location").is_nullish() {
+            return history::History::default().find(&Value::Null, 0.0, None, None, 0);
+        }
         let to = args.get("to");
         let areas = args.get("areas");
         let most = args.get("most").to_number();
@@ -280,7 +291,8 @@ impl<H: Host> Door<H> {
     }
 
     /// `state()` for a reader holding it as last read (`since`), as only what changed since ({ patch }:
-    /// time, n, and the steps of `Ordered::edits` for touched, chosen and removed), or all of it ({ full }).
+    /// time, n, the steps of `Ordered::edits` for touched, chosen and removed, and `access` whole when the
+    /// center is moved over), or all of it ({ full }).
     pub fn state_since(&mut self, since: bool) -> Value {
         let edits = [
             self.kept.touched.edits(),
@@ -288,17 +300,17 @@ impl<H: Host> Door<H> {
             self.kept.removed.edits(),
         ];
         match edits {
-            [Some(t), Some(c), Some(r)] if since => record(vec![(
-                "patch",
-                record(vec![
+            [Some(t), Some(c), Some(r)] if since => {
+                let patch = record(vec![
                     ("time", number(self.time)),
                     ("n", number(self.n)),
                     ("idLast", number(self.id_last)),
                     ("touched", t),
                     ("chosen", c),
                     ("removed", r),
-                ]),
-            )]),
+                ]);
+                record(vec![("patch", self.with_access(patch))])
+            }
             _ => record(vec![("full", self.state())]),
         }
     }
@@ -324,6 +336,7 @@ impl<H: Host> Door<H> {
             users: self.users.clone(),
             overseers: self.overseers.clone(),
             left: self.left.clone(),
+            access: self.access.clone(),
         }
     }
 
@@ -341,6 +354,7 @@ impl<H: Host> Door<H> {
         self.users = mark.users;
         self.overseers = mark.overseers;
         self.left = mark.left;
+        self.access = mark.access;
     }
 
     /// `mark` let go: the call it was made for is done.
@@ -371,14 +385,22 @@ impl<H: Host> Door<H> {
 
     /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.
     pub fn state(&self) -> Value {
-        record(vec![
+        self.with_access(record(vec![
             ("time", number(self.time)),
             ("n", number(self.n)),
             ("touched", self.kept.touched.pairs()),
             ("chosen", self.kept.chosen.keys()),
             ("removed", self.kept.removed.pairs()),
             ("idLast", number(self.id_last)),
-        ])
+        ]))
+    }
+
+    /// `kept` with the access records last, when the center is moved over.
+    fn with_access(&self, kept: Value) -> Value {
+        match &self.access {
+            Some(access) => kept.with("access", access.clone()),
+            None => kept,
+        }
     }
 
     /// The door's time now, as Salesforce gives it ("2026-12-07T14:00:00.000Z").
@@ -418,6 +440,14 @@ impl<H: Host> Door<H> {
             Some(now) => (self.time + step).max((now / 1000.0).floor() * 1000.0),
             None => self.time + step,
         };
+    }
+
+    /// In a center moved over, who may open what is asked for the real day, so a call that doesn't move the
+    /// clock on moves it up to the real one.
+    fn tick_for_access(&mut self) {
+        if self.access.is_some() {
+            self.tick(0.0);
+        }
     }
 
     /// Who a call is from (CLOUD-3): a call that doesn't say, to a door with no `me`, is its caller's

@@ -76,6 +76,11 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 - Undo: only by the admin who made the change, once, never over a newer change, never of an Undo, of a
   sent message, of opening a file or of adding a location (HIST-8, FILE-5).
 
+## Who may, in a center moved over
+
+A center whose door's state holds `access` asks another question for who may do what, and has two more calls:
+[access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center is moved over yet.
+
 ## The shared table
 
 `core/door/cases/staticresources/KvellDoorCases.json`: base records, two admins, 156 cases and 38 field

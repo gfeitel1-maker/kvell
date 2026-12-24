@@ -1143,9 +1143,13 @@ impl<H: Host> Door<H> {
     /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
         self.arrive(&change.get("location"), NOTHING_ERASED)?;
-        if !self.is_overseer(&self.actor) {
+        if !self.may_erase(&self.actor) {
+            let who = match self.access {
+                Some(_) => "super admin",
+                None => "Kvell overseer",
+            };
             return refused(format!(
-                "Only a Kvell overseer can erase a person's details. {NOTHING_ERASED}"
+                "Only a {who} can erase a person's details. {NOTHING_ERASED}"
             ));
         }
         let id = change.get("erase");

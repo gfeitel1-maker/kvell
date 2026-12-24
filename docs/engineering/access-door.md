@@ -7,51 +7,68 @@ change does; this one says what a door reads, saves, answers and refuses around 
 ## Moved over or not
 
 A door's saved state may hold `access`: the center's access records. **A door whose state has no `access` works exactly as today**, in every answer and everything it keeps. A door whose state has it, whatever it
-holds, is moved over: one that can't be read opens nothing. No call puts it there, and none takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it.
+holds, null too, is moved over: one that can't be read opens nothing. No call puts it there, and none takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it,
+and it is never one of `records`' lists, which `load` and a Kvell file read whole.
 
-`access` holds `parts`, `users`, `positions`, `letIns`, `requests`, `record`, and `zone`, the time zone whose day is "today" for access. A `zone` that is missing or unknown gives no day, so every answer is a no.
-A department's part has its location's `Id`, and its name is the location's; any other part has a `Name`. Users' names are the door's `users`, as now. A user who isn't in `left` can sign in; one in `left` is turned off.
+`access` holds `parts`, `users`, `positions`, `letIns`, `requests`, `record`, and `zone`, the time zone whose day is "today" for access. A `zone` that isn't text, is empty or is unknown gives no day, so every answer is a no: never this
+computer's own zone, nor UTC. The day is worked out from the door's clock, which every call first moves up to the real one, as `load` does (`tick(0)`): some calls don't today, and would answer for a day that is over.
+A department's part has its location's `Id`, and its name is the location's; any other part has a `Name`. Users' names are the door's `users`, as now. A user who isn't in `left` can sign in; one in `left` is turned off,
+and asking anything, by any call, is someone who isn't a user who counts, before anything else is looked at. `left` is what the door was opened with. Cloudflare gives none, so there nobody is ever turned off: only removing them in Kvell keeps someone out.
 `known` is everyone in the door's `users` who isn't turned off.
 
 Whenever the question or a change is asked, the door hands over the records as `access-changes.md` says under "What a door must do": those turned off as removed, but for a `remove` the person being removed as
-stored; and it puts back only their `Removed` before saving. It makes `now.id` as it makes any new id, one that nothing in `access` holds.
+stored; and it puts back only their `Removed` before saving, left out again when it was missing. It makes `now.id` as it makes a record's, `new-` and the next number, passing over any that is an `Id` or a `Person` in `access`.
 
 ## What today's calls do, once moved over
 
-- **Who opens a location** is the question's `open` for its part, and nothing else: not `Only_People_Chosen__c`, the owner, the people chosen or the overseers. Every call that asks today who opens a location asks this, reads and
-  writes alike, at the moment it answers; a location with no part opens to nobody. Someone who opens none is told what they are told today (ACCESS-47).
-- **`whoOpens`** in a change, and `whoCanOpen`, are refused for everyone: "That's in People and access now." with "Nothing was saved." after it for a change.
-- **A location added,** by hand or from a file, by whom today's rules let: also adds its part (`Under` null) and a let-in for whoever added it, from today with no end, and one entry to the record: `What` `addedPart`, `Part`, `LetIn`.
-  Whoever adds one must be a user who counts.
-- **A location removed** (ACCESS-48): refused when another part is under its part, "Another department is under this one. Move it first. Nothing was saved." Otherwise its part goes, with its positions, let-ins and every waiting request that names the part,
-  or one of its positions; one entry: `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`) before the rest.
-- **Erasing a person's details** needs the question's `erase`, in place of being an overseer, and still a location they open. `canErase` says the same.
+- **Who opens a location** is the question's `open` for its part, and nothing else: not `Only_People_Chosen__c`, the owner, the people chosen or `overseers`. Every call that asks today who opens a location asks this, reads and
+  writes alike, at the moment it answers; a location with no part opens to nobody. `load`'s `limited` stays as stored. A record whose location can't be found opens to nobody, unless there is only one location, whose it is.
+- **Someone who opens none** is told what they are told today (ACCESS-47), and `load` gives them every list empty: with one location, today it gives them all of it. The history gives them nothing either, an entry with no location included.
+  Someone who isn't a user who counts is told the same where there is no location at all (`noneToOpen` is true), in place of being asked to set one up.
+- **Calls that ask nobody today** ask too:
+  - `send`, before anything else it checks: when it is given no ids, or any id that isn't a message at a location they open, there or not, "Nothing was sent: some of those messages are no longer available. Please reload the page."
+  - `file.look` with a `since`, which then takes `by`: no entries for a location they don't open. Without a `since` it only gives the time, and asks nobody, as today.
+  - `file.soFar`: null when they don't open the file's location.
+  - The teacher form has no user, and stays as it is (ACCESS-67).
+- **`whoOpens`** in a change, when its step's turn comes, and `whoCanOpen`, before it looks for the location, are refused for everyone: "That's in People and access now." with "Nothing was saved." after it for a change.
+  For everyone means someone turned off too. `whoCanOpen` throws it, and `host.ts` says those words, not its own for a location that isn't there.
+- **A location added,** by hand or from a file, by whom today's rules let: also adds its part (`{ "Id", "Under": null }`) and a let-in for whoever added it, from today with no end (`{ "Id", "User", "Part", "From", "To": null }`, its id made right after the location's, as `now.id` is), and one entry to the
+  record: `At`, `By`, `What` `addedPart`, `Part`, `LetIn`. Whoever adds one must be a user who counts, on a day that can be read, even where there is no location yet: otherwise the words for no access. Refused as `unreadable` when `parts` already holds the location's id.
+- **A location removed** (ACCESS-48): after today's checks, refused when any entry in `parts` has its part as `Under`, "Another department is under this one. Move it first. Nothing was saved." Otherwise its part goes, with every position and let-in whose `Part` it is and every
+  waiting request whose `Part` or `Under` it is, or whose `Position` is one of those; one entry: `At`, `By`, `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`, as they were) before the rest.
+- **Both** are refused as `unreadable`, before anything else here is looked at, when one of the lists in `access` is given and isn't a list.
+- **Erasing a person's details** needs the question's `erase`, and still a location they open: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`. Erasing changes nothing in `access`.
 
-All or nothing, as ever: a refused change leaves `access` as it was too.
+All or nothing, as ever: a refused change leaves `access` as it was too, and so does a call that throws or can't be kept.
 
 ## Two new calls
 
-Neither is a history entry, so neither can be undone. In a center not moved over both are refused: "People and access isn't set up here." Someone who isn't a user who counts gets today's words for no access.
+Both take `by`, as every call does. Neither is a history entry, so neither can be undone. In a center not moved over both are refused, "People and access isn't set up here." and no more, and nothing moves, not even the clock. Someone who isn't a user who counts gets today's words
+for no access, "You don't have access to Kvell. Please ask whoever manages it at your center." What refuses `accessPage`, or a center not moved over, is `{ ok: false, kind: "refused", message }`.
+`accessPage` saves nothing and takes no id. `changeAccess` moves the clock on as a change does and takes one id first, whatever it then answers.
 
 **`accessPage()`** answers `{ ok: true, me, day, ... }`:
 
-- **For a super admin**, everything: `parts` (each with its name), `users`, `positions`, `letIns`, `requests` and `record`, as stored, and `people`: everyone in the door's `users` or in `access`'s, each
-  `{ id, name, standing }`, `standing` being `user`, `new` (not in `access`'s users), `removed`, `off` (turned off) or `unclear` (an entry that doesn't count for another reason). Nothing from any schedule.
-  Each request also has `may` (`"no"`, `"yes"` or `"alone"`, what deciding yes would be for them) and `shows`. And `pointOut`: the places in `record` of every super admin made by a decision marked alone.
-- **For anyone else who may ask for some part:** the same shape holding only the parts they may ask for and the positions on those, the requests they asked for, and `people`. No users, let-ins or record.
+- **For a super admin** (the question's `runAccess`), everything: `parts` (each with its `Name`, null when it has none), `users`, `positions`, `letIns`, `requests` and `record`, as stored (one that is missing or isn't a list is shown empty), and `people`: everyone in the door's `users` or in `access`'s, each
+  `{ id, name, standing }`, each id once, the door's `users` first; `name` is null when the door has none. `standing` is the first of these that is so, as stored: `removed` (someone removed), `unclear` (an entry that doesn't count for another reason),
+  `off` (turned off), `new` (not in `access`'s users), `user`. Nothing from any schedule.
+  Each request also has `may` and `shows`. `may` is what their deciding yes, saying back the request's own `sameAs`, would be now: `"yes"`, `"alone"`, or `"no"` when it would be refused for any reason. And `pointOut`: the places in `record`, from 0, of every super admin made by a decision marked alone.
+- **For anyone else who may ask for some part** (the question's `ask`): only `parts`, those they may ask for, without `Under` when it isn't one of these, null included, so nobody is told whether something is above; the `positions` on those; `requests`, those they asked for and whose every part they may still ask for, as stored; and `people`.
+  Nothing else: no `may` or `shows` either, since who a move would open a part to is about parts they may not ask for.
 - **For anyone else:** refused, "You can't change who has access. Please ask whoever is in charge."
 
 **`changeAccess(change)`** makes one of the changes of `access-changes.md`. The change may also carry `sure` and `shows`. In order:
 
-1. The change is worked out. A refusal is answered `{ ok: false, kind: "refused", why, message }`, `why` being that page's word.
-2. A decision that says yes and doesn't carry `shows` equal to what the request shows now: `{ ok: false, kind: "changed", why: "shown", message }`.
+1. The change is worked out; one with half a character or U+FFFD in any text of it, a field's name too, is `unreadable`. A refusal is answered `{ ok: false, kind: "refused", why, message }`, `why` being that page's word, in that page's order: records or a day that can't be read are `unreadable`
+   whoever asks, a user or not, but for someone turned off, who is `notAUser` first. `accessPage` says the words for no access there.
+2. A decision that says yes and doesn't carry `shows` equal to what the request showed just before it (every field the same, lists in the same order, whatever order the fields come in): `{ ok: false, kind: "changed", why: "shown", message }`.
 3. A change that warns and doesn't carry `sure: true`: `{ ok: false, kind: "warn", why: "oneSuperAdmin", message }`.
 4. Saved: `{ ok: true, alone, id }`, `id` being the new request's, let-in's or position's, and null when there is none.
 
-**What a request shows** is worked out from the records alone, so what was shown can be compared with what is so now:
+**What a request shows** is worked out from the records alone, as stored and not as handed over, so someone turned off is still shown, and what was shown can be compared with what is so now:
 `{ "opens": [part ids], "to": [user ids], "who": "user"|"removed"|"new"|"sameAs"|null, "person": <user id>|null, "removedAt": <text>|null, "users": <number>|null }`.
-`opens` is every part an approval would open, in the records' order: the part and all under it; none for `super`. `to` is who it would open them to, in the records' order: the request's `User`; or, for `place`, every user who counts with a holder entry or let-in, whose time hasn't ended, on `Under`'s
-chain and not on the part's own. `who` is null for `place`; `person` is the `SameAs`, or null. `removedAt` is the `At` of the last `removed` entry in the record whose `User` is any sign-in of that person, for someone removed or a new sign-in of someone removed. `users` is how many entries `users` holds, for someone new, else null.
+`opens` is every part an approval would open, in `parts`' order: those whose chain, not broken, has the request's part on it (for `hold`, the position's `Part`); none for `super`. `to` is who it would open them to: the request's `User`; or, for `place`, in `users`' order, every user who counts with a holder entry or
+let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `who` is `user` for a user who counts, `removed` for someone removed, `sameAs` or `new` for someone not in `users`, with a `SameAs` or without; null for `place` and for anyone else. `person` is the request's `SameAs`, or null. `removedAt` is the `At` of the last `removed` entry in the record whose `User` is any sign-in of that person, for someone removed or a new sign-in of someone removed. `users` is how many entries `users` holds, for someone new, else null.
 
 ## The words
 
@@ -72,6 +89,9 @@ chain and not on the part's own. `who` is null for `place`; `person` is the `Sam
 
 ## Keeping it
 
-`state()` holds `access` only when moved over. The access record is kept one row an entry, as history is, and only ever added to, never written over, since on Cloudflare one stored value can hold only so much. A
-change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change`, one of which changes records. Rust and `memoryDoor.js` keep and answer the same, held to
+`state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, never written over, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
+puts the rows back in it. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
+for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
+older version of Kvell has no such check and would do exactly that, so once a center is moved over, no version from before this page may be put back on its data. A
+change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change`; the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. Rust and `memoryDoor.js` keep and answer the same, held to
 `KvellAccessDoorCases.json`, which Salesforce's door will answer too, and to the random twin run.

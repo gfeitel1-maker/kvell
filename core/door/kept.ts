@@ -16,6 +16,10 @@
  * (their rows and pieces), and once that is saved `sql.compact()`, when the place has one, takes the old bytes out of
  * the file itself (Windows: the file is vacuumed and its journal emptied; Cloudflare has none, and says so).
  *
+ * A center moved over (its state holds `access`, docs/engineering/access-door.md) keeps the access record a row an
+ * entry (the `access` table, made only there), only ever added to, and an empty list in its place in the state; and a
+ * state without `access` is never written over one with it, which would open the center as before.
+ *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
@@ -33,6 +37,7 @@ const SHAPE = [
     'CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS pieces (owner TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (owner, n))'
 ];
+const ACCESS_SHAPE = 'CREATE TABLE IF NOT EXISTS access (seq INTEGER PRIMARY KEY, data TEXT NOT NULL)';
 const UPSERT = 'INSERT INTO records (list, id, data) VALUES (?, ?, ?) ON CONFLICT (list, id) DO UPDATE SET data = excluded.data';
 const DROP = 'DELETE FROM records WHERE list = ? AND id = ?';
 const ADD_CHANGE = 'INSERT INTO changes (seq, id, data) VALUES (?, ?, ?)';
@@ -50,6 +55,14 @@ function cut(text: string): string[] {
     }
     return out;
 }
+
+/** The access record in a state, when it is a list (kept a row an entry); null when it is anything else, kept as it is. */
+function accessRecordOf(state: DoorState | null): unknown[] | null {
+    const record = (state?.access as { record?: unknown } | null | undefined)?.record;
+    return Array.isArray(record) ? record : null;
+}
+/** `state` with `record` as its access record. */
+const withRecord = (state: DoorState, record: unknown[]): DoorState => ({ ...state, access: { ...(state.access as object), record } });
 
 /** What is kept, as the door takes it. */
 export interface Kept {
@@ -72,6 +85,8 @@ export function keptIn(sql: Sql) {
     const whole = (owner: string, text: string): string => (text === IN_PIECES ? sql.all('SELECT data FROM pieces WHERE owner = ? ORDER BY n', owner).map((r) => r.data).join('') : text);
     let written = new Map<string, string>(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
+    let accessKept: boolean | null = null; // whether the state kept holds `access`; null until it is known
+    let accessWritten = 0; // how many entries of the access record are kept
     let lastSeq = 0; // the seq of the last entry kept (entries of a removed location leave gaps)
 
     /** What was remembered under `key`: anything JSON holds, as whatever remembered it wrote it. */
@@ -80,6 +95,29 @@ export function keptIn(sql: Sql) {
         return row ? JSON.parse(whole(`kept ${key}`, row.value as string)) : null;
     };
     const remember = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+
+    /** The state kept, with its access record put back. */
+    function readState(): DoorState | null {
+        const state = recall('state') as DoorState | null; // what write() put there
+        accessKept = state?.access !== undefined;
+        const held = accessRecordOf(state);
+        accessWritten = 0;
+        if (!state || !held) return state;
+        sql.run(ACCESS_SHAPE);
+        const rows = sql.all('SELECT seq, data FROM access ORDER BY seq');
+        accessWritten = rows.length;
+        return withRecord(state, [...held, ...rows.map((r) => JSON.parse(whole(`access ${r.seq}`, r.data as string)) as unknown)]);
+    }
+
+    /** `state` kept: its access record's new entries a row each, the rest whole. */
+    function keepState(state: DoorState): void {
+        const record = accessRecordOf(state);
+        if (record) {
+            sql.run(ACCESS_SHAPE);
+            for (let i = accessWritten; i < record.length; i++) sql.run('INSERT INTO access (seq, data) VALUES (?, ?)', i + 1, stored(`access ${i + 1}`, JSON.stringify(record[i])));
+        }
+        remember('state', record ? withRecord(state, []) : state);
+    }
 
     /** Everything kept, as the door takes it: { records, history, state }. */
     function read(): Kept {
@@ -96,7 +134,7 @@ export function keptIn(sql: Sql) {
         // DESK-8: a clean-up the file couldn't finish last time is tried again now.
         compactPending = recall('compactPending') === true;
         if (compactPending) compact();
-        return { records, history, state: recall('state') as DoorState | null }; // what write() put there: `remember('state', door.state())`
+        return { records, history, state: readState() };
     }
 
     /** ACCESS-48: the kept entries at `location` dropped, with their pieces; how many. */
@@ -118,6 +156,9 @@ export function keptIn(sql: Sql) {
         const now = new Map();
         let added: HistoryEntry[] = [];
         let dropped = 0;
+        const state = door.state();
+        accessKept ??= (recall('state') as DoorState | null)?.access !== undefined;
+        if (accessKept && state.access === undefined) throw new Error('What was given to keep has lost who has access.');
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
@@ -146,7 +187,7 @@ export function keptIn(sql: Sql) {
                 const row = sql.all('SELECT seq FROM changes WHERE id = ?', entry.id)[0];
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
-            remember('state', door.state());
+            keepState(state);
             // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
             // and the clean-up is cleaned at the next open.
             if (sql.compact && !compactPending && (added.some((e) => e.group === 'erase') || rewrittenNow)) {
@@ -158,6 +199,8 @@ export function keptIn(sql: Sql) {
         const erased = added.some((e) => e.group === 'erase') || rewrittenNow;
         door.keptRewritten?.();
         written = now;
+        accessKept = state.access !== undefined;
+        accessWritten = accessRecordOf(state)?.length ?? accessWritten;
         changesWritten += added.length - dropped;
         lastSeq += added.length;
         // DESK-8: what the erasure replaced is taken out of the file itself. The change is saved either way: a

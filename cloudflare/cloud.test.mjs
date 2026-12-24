@@ -290,6 +290,55 @@ test('CLOUD-3 each call is answered as the admin who made it, whoever called jus
     assert.deepEqual(history.body.value.entries.map((e) => [e.label, e.by]), [['Sent a message', 'Sam'], ['Drafted a message', 'Sam']]);
 });
 
+test('CLOUD-2 CLOUD-3 in a center moved over, being signed in, remembered by name or an all-locations admin makes nobody a user, and a change to access is kept before it is said', async () => {
+    const k = kvell({ clock: () => NOW });
+    const RILEY = 'riley.example@example.org';
+    await addCenter(k, DANA);
+    await seen(k, SAM); // an all-locations admin, known by name
+    const c1 = k.place().door.records.centers[0].Id;
+    const [dana, sam, riley] = (await Promise.all([DANA, SAM, RILEY].map((email) => personOf(email)))).map((p) => p.id);
+    // Moved over by hand, as no call can: Dana is its only user, a super admin let in to its one location.
+    const access = { parts: [{ Id: c1, Under: null }], users: [{ Id: dana, Person: 'p1', Super: true, Removed: false }], positions: [], letIns: [{ Id: 'l1', User: dana, Part: c1, From: '2026-12-01', To: null }], requests: [], record: [], zone: 'America/New_York' };
+    k.place().kept.remember('state', { ...k.place().door.state(), access });
+    k.restart();
+    const page = (as) => k.call(as, 'KvellPeople.page', {});
+    const change = async (as, what) => (await k.call(as, 'KvellPeople.change', { change: what })).body.value;
+    const load = async (as) => (await k.call(as, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value;
+    const NO_ACCESS = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+    for (const again of [false, true]) {
+        for (const as of [SAM, RILEY]) {
+            const got = await load(as);
+            assert.deepEqual([got.locations, got.noneToOpen, got.canErase, Object.values(got.records).flat()], [[], true, false, []]);
+            assert.equal((await page(as)).body.error.message, NO_ACCESS);
+            assert.deepEqual(await change(as, { do: 'stepDown' }), { ok: false, kind: 'refused', why: 'notAUser', message: `${NO_ACCESS} Nothing was saved.` });
+            assert.equal((await addTeacher(k, as, 'Ana Example')).body.value.message, `${NO_ACCESS} Nothing was saved.`);
+        }
+        const { people, users } = (await page(DANA)).body.value;
+        assert.deepEqual(people.map((p) => [p.id, p.standing]).sort(), [[dana, 'user'], [sam, 'new'], [riley, 'new']].sort());
+        assert.deepEqual(users, access.users);
+        assert.equal((await load(DANA)).location, c1);
+        if (!again) k.restart(); // remembered from what is kept
+    }
+    // A change that can't be kept is said so, as any change is, and nothing of it stays.
+    const letIn = { do: 'ask', want: 'letIn', part: c1, user: riley, from: '2026-12-07' };
+    k.store.failing();
+    assert.deepEqual(await change(DANA, letIn), { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
+    k.store.failing(false);
+    assert.deepEqual((await page(DANA)).body.value.requests, []);
+    // Kept, and there when the place starts again: Riley is let in by a decision, and by nothing else.
+    const { id } = await change(DANA, letIn);
+    k.restart();
+    const [request] = (await page(DANA)).body.value.requests;
+    assert.deepEqual([request.Id, request.may, request.shows.who], [id, 'alone', 'new']);
+    assert.equal((await load(RILEY)).location, null);
+    assert.equal((await change(DANA, { do: 'decide', request: id, yes: true, sameAs: null, shows: request.shows })).ok, true);
+    k.restart();
+    assert.equal((await load(RILEY)).location, c1);
+    assert.equal((await load(SAM)).location, null);
+    assert.deepEqual((await page(DANA)).body.value.record.map((e) => e.What), ['asked', 'approved']);
+    assert.equal(k.store.db.prepare('SELECT COUNT(*) AS n FROM access').get().n, 2);
+});
+
 test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper in Rust as it was, and goes on', async () => {
     const store = storage();
     // As the place kept a center before CLOUD-7: memoryDoor, through host.ts, written by kept.ts.

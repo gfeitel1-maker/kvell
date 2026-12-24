@@ -58,7 +58,8 @@ pub fn names_many(key: &str) -> bool {
     NAMES_MANY.contains(&key)
 }
 
-const NONE: &str = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+pub(crate) const NONE: &str =
+    "You don't have access to Kvell. Please ask whoever manages it at your center.";
 
 impl<H: Host> Door<H> {
     pub(crate) fn centers(&self) -> &[Value] {
@@ -67,6 +68,9 @@ impl<H: Host> Door<H> {
 
     /// ACCESS-43: whether `person` opens a location.
     pub(crate) fn opens(&self, person: &Value, c: &Value) -> bool {
+        if self.access.is_some() {
+            return self.opens_part(person, &c.get("Id"));
+        }
         !c.get("Only_People_Chosen__c").truthy()
             || self.overseers.iter().any(|o| o.same_zero(person))
             || c.get("OwnerId").same(person)
@@ -154,7 +158,9 @@ impl<H: Host> Door<H> {
                 Ok(())
             }
             None if named.truthy() => refused(format!("{} {nothing}", self.gone())),
-            None if all.is_empty() && any => refused(format!("{NONE} {nothing}")),
+            None if all.is_empty() && (any || self.is_no_user()) => {
+                refused(format!("{NONE} {nothing}"))
+            }
             None if !any => refused(format!(
                 "Please set up your center first, in Setup. {nothing}"
             )),
@@ -166,6 +172,9 @@ impl<H: Host> Door<H> {
 
     /// ACCESS-47, HIST-22: a location is begun from one that can be opened, or when there is none at all.
     pub(crate) fn may_begin(&self, named: &Value) -> Step<()> {
+        if !self.may_add_location() {
+            return refused(format!("{NONE} Nothing was saved."));
+        }
         let all = self.open();
         let fine = if named.truthy() {
             all.iter().any(|c| c.get("Id").same(named))
@@ -324,11 +333,15 @@ impl<H: Host> Door<H> {
                     .map(|d| text(&d))
                     .ok_or_else(|| "Invalid time value".to_string())
             };
+            // In a center moved over, someone who opens none is given nothing, with one location too.
+            let nothing = door.access.is_some() && mine.is_null();
             let mut out = Object::new();
             for name in door.kept.records.names() {
                 let mut rows = Vec::new();
                 for r in door.kept.records.get(&name) {
-                    if door.centers().len() > 1 && !door.location_of(&name, r).same(&mine) {
+                    if nothing
+                        || door.centers().len() > 1 && !door.location_of(&name, r).same(&mine)
+                    {
                         continue;
                     }
                     if from.truthy() && to.truthy() && DATED.contains(&name.as_str()) {
@@ -349,8 +362,9 @@ impl<H: Host> Door<H> {
                 }
                 out.set(&name, list(rows));
             }
-            let none_to_open = locations.is_empty() && !door.centers().is_empty();
-            let can_erase = door.is_overseer(&by);
+            let none_to_open =
+                locations.is_empty() && (!door.centers().is_empty() || door.is_no_user());
+            let can_erase = door.may_erase(&by);
             Ok(record(vec![
                 ("now", text(&at)),
                 ("me", by),

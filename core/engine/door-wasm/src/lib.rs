@@ -398,8 +398,11 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             &args.get("list").to_text(),
             Some(&by),
         ),
-        "file.look" => door.file_look(&args.get("location"), &args.get("since")),
+        "file.look" => door.file_look(&args.get("location"), &args.get("since"), Some(&by)),
         "file.soFar" => door.file_so_far(&args.get("group"), Some(&by)),
+        // People and access (docs/engineering/access-door.md), in a center moved over.
+        "accessPage" => door.access_page(Some(&by)),
+        "changeAccess" => door.change_access(&args.get("change"), Some(&by)),
         // FORM on Cloudflare (CLOUD-550): the teacher form's one call, from no admin.
         "form" => door.form(&args.get("request")),
         other => Err(format!(

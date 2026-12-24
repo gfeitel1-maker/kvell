@@ -239,7 +239,10 @@ export class Place {
         this.door = rustDoor(kept.records, { wasm: this.wasm, start: Math.floor(this.clock() / 1000) * 1000, clock: this.clock, me: null, users: this.users, overseers: this.overseers, saved });
     }
 
-    /** CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name. */
+    /**
+     * CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name.
+     * In a center moved over (docs/engineering/access-door.md) that makes nobody a user: only its access records do.
+     */
     know(person: Person): void {
         const known = this.people[person.id];
         if (known && known.name === person.name && known.email === person.email) return;
@@ -287,7 +290,7 @@ export class Place {
                 } catch {
                     // Read again on the next call.
                 }
-                if (name === 'KvellController.applyChange') return { ok: false, kind: 'refused', message: NOT_SAVED };
+                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message: NOT_SAVED };
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
         }

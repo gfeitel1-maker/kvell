@@ -5,7 +5,7 @@ ACCESS-70, planned). It is answered in three places, since the wall must be wher
 Rust (`core/engine/access`), Apex (`KvellMay`) and JavaScript beside `core/door/memoryDoor.js`. One
 table of cases, `core/door/cases/staticresources/KvellAccessCases.json`, holds all three to the same answers.
 
-**Nothing asks it yet.** Until a center is moved over, who opens a location is decided as ACCESS-42 to
+**Only the doors ask it, in a center moved over, and none is yet.** Until a center is moved over, who opens a location is decided as ACCESS-42 to
 ACCESS-47 say.
 
 ## The question

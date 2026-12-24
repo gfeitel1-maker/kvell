@@ -9,7 +9,7 @@
 //! What a change to access does, once the question says who may make it, is `change`
 //! (docs/engineering/access-changes.md).
 //!
-//! Nothing asks either yet, and nothing is kept between questions.
+//! The doors ask either only in a center moved over (none is yet), and nothing is kept between questions.
 
 mod change;
 
