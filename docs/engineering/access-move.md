@@ -402,7 +402,7 @@ The agreed picture has no People and access there, and today's door would put it
 - nobody new who could sign in. Those in `leftOut`, and the account Kvell's mail runs as, don't count: otherwise a visitor from last year would keep the page there for good;
 - nothing only that page can say: the move isn't finished, the hourly job is late, or someone was named from the account and "Seen" isn't pressed.
 
-Counting who is new costs Salesforce four queries, asked only when there is one user. The door still answers `accessPage` and `changeAccess` as ever. When any of these stops being so, the next load says `"all"`. How that first second person gets in is under "For the owner".
+Counting who is new costs Salesforce four queries, asked only when there is one user. The door still answers `accessPage` and `changeAccess` as ever. When any of these stops being so, the next load says `"all"`. A second person gets in by the one line in Setup ("For the owner").
 
 ## Erasing under the new right
 
@@ -497,7 +497,7 @@ Made-up copies, one for each kind of center. Every name is invented.
 7. Lose every super admin, and come back in. Try it while one can still sign in, and be refused. On Cloudflare, have one open Kvell on the 13th day. Then lose the records, and put them back.
 
 **Where.** Copies 1 to 6 and 9 run in the shared table and the tests, in Rust and in `memoryDoor.js`, and 9 once more in Cloudflare's local tool on this Mac. Random made-up centers are moved too, and compared against a slow, obvious version, as the question was.
-On Salesforce the tests cover each piece, and a dry run saves nothing. **A dry run can't show** a job started in one save and finished in another, the hourly job running by itself, frozen accounts and roles of people really signed in, or the time a real change of owner takes. Nor can it show an older version being refused. That needs one real move of a made-up center in a real org ("For the owner", 3), sent from the last pull request's branch before it is merged, since a move can't be opened before that one.
+On Salesforce the tests cover each piece, and a dry run saves nothing. **A dry run can't show** a job started in one save and finished in another, the hourly job running by itself, frozen accounts and roles of people really signed in, or the time a real change of owner takes. Nor can it show an older version being refused. That needs one real move of a made-up center in a real org ("For the owner"), sent from the last pull request's branch before it is merged, since a move can't be opened before that one.
 
 ## The pull requests
 
@@ -535,18 +535,12 @@ Nor does any screen add a position, though the door can. Every location moved ha
 
 ## For the owner
 
-**1. In a center with one admin, how does a second one get in?** The agreed picture shows nothing of People and access there, and Setup as it is today. But then nobody could ever be added.
+**Settled (D315):**
 
-- **A. One quiet line in Setup, Your Center: "Let someone else use Kvell".** It opens People and access. One line more than the picture has. *My pick.*
-- **B. Nothing until someone new signs in, or is given Kvell in Salesforce; then the screen appears.** Setup stays exactly as pictured. The admin has to know to have the other person try first.
-- **C. Always show People and access.** Nothing to explain, but a tree and requests in a center that needs neither.
+- **In a center with one admin,** Setup, Your Center has one quiet line, "Let someone else use Kvell". It opens People and access.
+- **Where a location is open to every admin today,** all of those admins become in charge of it. The account runner can change any of them before saying yes.
 
-**2. Where a location is open to every admin today, what do those admins become?** They open the same location either way.
-
-- **A. In charge of it, all of them.** Each can ask for someone else to get in, and a super admin decides. It fits a small team who run the place together. The account runner can change any of them before saying yes. *My pick.*
-- **B. Let in by hand, all but the owner.** Only the owner can ask. Tighter, but if the owner leaves, nobody at that location can ask until a super admin steps in.
-
-**3. Where may one made-up center be moved for real on Salesforce?** A dry run can't show the parts that run by themselves, such as the hourly job. Nothing from this work goes live in Salesforce without your word. All of these use made-up people only.
+**Still open. Where may one made-up center be moved for real on Salesforce?** A dry run can't show the parts that run by themselves, such as the hourly job. Nothing from this work goes live in Salesforce without your word. All of these use made-up people only.
 
 - **A. In a separate free Salesforce org, made for this.** You would sign up for it and accept Salesforce's terms. Nothing has to be put back, today's work isn't held up, and it stays moved, so the job can be watched for longer. *My pick.*
 - **B. On Kvell's own org.** Nothing to sign up for. But that org gets every change merged to `main`, and I expect those deploys to fail while the new version is on it (not tried). So they stop until it is cleaned out. Kvell has no way to do that: a builder would delete the new version and its access records from the org, and give the made-up locations their owners back, by hand. Nobody has tried it, so I can't say how long it takes. A deploy from `main` has to pass before it counts as finished.
