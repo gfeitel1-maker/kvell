@@ -78,8 +78,8 @@ fn kept<H: Host>(door: &Door<H>) -> Value {
     ]))
 }
 
-/// What a case about someone with several jobs says is kept: who is joined, every ID number, and each line of
-/// the history.
+/// What a case about someone with several jobs says is kept: who is joined, every ID number, each line of
+/// the history, and the last ID number given.
 fn jobs_kept<H: Host>(door: &Door<H>) -> Value {
     let (records, history) = (door.records(), door.history());
     let teachers = records.get("teachers");
@@ -95,6 +95,7 @@ fn jobs_kept<H: Host>(door: &Door<H>) -> Value {
         ("joined", door.state().get("joined")),
         ("numbers", numbers),
         ("history", list(lines.collect())),
+        ("idLast", door.state().get("idLast")),
     ])
 }
 

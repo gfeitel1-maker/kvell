@@ -732,7 +732,7 @@ test('the keeper in Rust, as built, answers every case of access at the door, an
             if (c.access) assert.deepEqual(kept().access, c.access, c.name);
             if (c.keeps) {
                 const { records, history, joined } = kept();
-                assert.deepEqual({ joined, numbers: Object.fromEntries(records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: history.map(({ location, label, byId }) => ({ location, label, byId })) }, c.keeps, c.name);
+                assert.deepEqual({ joined, numbers: Object.fromEntries(records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: history.map(({ location, label, byId }) => ({ location, label, byId })), idLast: door.state().idLast }, c.keeps, c.name);
             }
             if (c.unchanged) assert.deepEqual(kept(), before, c.name);
             assert.equal('access' in door.state(), 'access' in base.state, c.name);

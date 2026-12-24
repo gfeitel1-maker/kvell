@@ -25,8 +25,10 @@ function holly({ base = 'Holly', left, joined, records = {} } = {}) {
     if (joined !== undefined) b.state.joined = joined;
     return memoryDoor({ ...b.records, ...records }, { me: null, users: b.users, overseers: b.overseers, left: left ?? b.left, saved: b.state });
 }
-const join = (door, one, other, keep = one, as = HANA) => door.changePerson({ do: 'join', one, other, keep, seen: door.now() }, as);
-const apart = (door, job, as = HANA) => door.changePerson({ do: 'apart', job, seen: door.now() }, as);
+/** Every job of whoever has these, as someone who opens all of them reads it. */
+const jobsIn = (door, ...ids) => ids.flatMap((id) => door.jobsOf(id, HANA).jobs.map((j) => j.id)).concat(ids).filter((id, i, all) => all.indexOf(id) === i);
+const join = (door, one, other, keep = one, as = HANA) => door.changePerson({ do: 'join', one, other, keep, jobs: jobsIn(door, one, other), seen: door.now() }, as);
+const apart = (door, job, as = HANA) => door.changePerson({ do: 'apart', job, jobs: jobsIn(door, job), seen: door.now() }, as);
 const numbers = (door) => Object.fromEntries(door.records.teachers.map((t) => [t.Id, t.Employee_Number__c]));
 const update = (door, id, location, fields, more = {}) => door.apply({ label: 'Changed a teacher', seen: door.now(), location, steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, name: 'x', fields }], ...more }, HANA);
 /** Every text and key anywhere in something. */
@@ -175,7 +177,7 @@ describe('DATA-74 no load, file or history holds who is joined', () => {
         apart(door, 't1');
         join(door, 't1', 't2');
         const lee = { by: 'lee' };
-        const seen = [door.load(null, null, null, null, lee), door.jobsOf('t1', lee), door.accessPage(lee), await door.file.part('kids', 'changes', null, lee), await door.file.look('kids', '2026-01-01T00:00:00.000Z', lee), door.changePerson({ do: 'apart', job: 't1', seen: door.now() }, lee), update(door, 't1', 'kids', { Employee_Number__c: '9' })];
+        const seen = [door.load(null, null, null, null, lee), door.jobsOf('t1', lee), door.accessPage(lee), await door.file.part('kids', 'changes', null, lee), await door.file.look('kids', '2026-01-01T00:00:00.000Z', lee), door.changePerson({ do: 'apart', job: 't1', jobs: ['t1', 't2'], seen: door.now() }, lee), update(door, 't1', 'kids', { Employee_Number__c: '9' })];
         const said = new Set(texts(seen));
         for (const word of ['t2', 'camp', 'Summer Camp', 'Person', 'Job', 'joined']) expect([word, said.has(word)]).toEqual([word, false]);
     });
@@ -201,6 +203,16 @@ describe('DATA-73 what waits while someone is joined', () => {
         expect(removable()).toBe(false);
         expect(remove()).toMatchObject({ ok: false, message: "This location still has teachers, rooms or time-off requests, so it can't be removed." });
         expect(door.records.centers.some((x) => x.Id === c)).toBe(true);
+    });
+
+    test('DATA-74 and stays while who is joined can\'t be read, when a row names someone in it', () => {
+        const { door, c, k } = opened();
+        join(door, k, 't1');
+        const torn = memoryDoor(clone(door.records), { me: null, users: table.bases.Holly.users, overseers: [], saved: { ...clone(door.state()), history: clone(door.history), joined: [...clone(door.state().joined), { Person: 'q' }, { Person: 'q', Job: 'nobody' }] } });
+        expect(torn.jobsOf(k, HANA).jobs).toEqual([]);
+        expect(torn.load(null, null, c, null, HANA).locations.find((l) => l.id === c).removable).toBe(false);
+        expect(torn.apply({ label: 'Removed', seen: torn.now(), location: c, steps: [{ op: 'removeLocation', id: c, name: 'Birch' }] }, HANA)).toMatchObject({ ok: false });
+        expect(torn.findToErase('Lee Sample', null, { by: 'dana' }).found).toBe('one');
     });
 
     test('FILE-10 one with nobody joined in it goes as ever, whoever is joined elsewhere', () => {

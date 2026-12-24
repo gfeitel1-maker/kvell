@@ -477,7 +477,7 @@ impl<H: Host> Door<H> {
             })
             .cloned()
             .collect();
-        let named = self.each_once(named);
+        let named = self.as_by(by, |door| door.each_once(named));
         let given = number.as_str().map(|n| number_text(&text(n)));
         let given = given.filter(|n| !n.is_empty()).map(|n| n.to_lowercase());
         let is_theirs = |t: &&Value| {

@@ -755,7 +755,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const first = holderOf(number, except);
         if (!first) return;
         // Of one person's jobs, the one this admin can open, so nothing says there is another.
-        const other = jobsWith(first.Id).map((r) => find('Kvell_Teacher__c', r.Job)).find((t) => opensHolderOf('teachers', t)) ?? first;
+        const other = jobsWith(first.Id).map((r) => find('Kvell_Teacher__c', r.Job)).find((t) => t && opensHolderOf('teachers', t)) ?? first;
         const c = records.centers.find((x) => x.Id === other.Center__c);
         const who = (movedOver ? opensHolderOf('teachers', other) : !c || opens(actor, c)) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
         throw refused(`${who} already has ID number ${numberText(other[NUMBER])}.`);
@@ -1527,7 +1527,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
         const fromFile = new Set(doneAt(location).flatMap((e) => e.records).map((r) => r.id));
         // DATA-73: joining someone there counts as a change, which its history may not show.
-        if (allJobs().some((r) => locationOf('teachers', find('Kvell_Teacher__c', r.Job)) === location)) return false;
+        if (records.teachers.some((t) => t.Center__c === location && jobsWith(t.Id).length)) return false;
         // Here nothing but a request comes in any other way than this door.
         return records.requests.every((r) => r.Center__c !== location || fromFile.has(r.Id));
     }
@@ -2033,19 +2033,22 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         return [...places.values()].every((p) => p.size > 1) ? joined : null;
     }
-    const allJobs = () => jobRows() ?? [];
+    /** The rows that name a job, where the rest can't be read too: what a job is kept from doesn't end because another row is torn. */
+    const allJobs = () => (movedOver && Array.isArray(joined) ? joined.filter((r) => isRecord(r) && isId(r.Job)) : []);
     /** Every row of whoever has this job; none when it is their only one. */
     function jobsWith(id) {
         const rows = allJobs();
-        const person = rows.find((r) => r.Job === id)?.Person;
-        return person === undefined ? [] : rows.filter((r) => r.Person === person);
+        const own = rows.find((r) => r.Job === id);
+        if (!own) return [];
+        return isId(own.Person) ? rows.filter((r) => r.Person === own.Person) : [own];
     }
-    /** These teachers, each person once: by whichever of their jobs comes first. */
+    /** These teachers, each person once: by a job whoever asks can open, so nothing says there is another, or else the first. */
     function eachOnce(teachers) {
         const people = new Set();
-        return teachers.filter((t) => {
+        const opened = teachers.filter((t) => opensHolderOf('teachers', t));
+        return [...opened, ...teachers.filter((t) => !opened.includes(t))].filter((t) => {
             const person = jobsWith(t.Id)[0]?.Person;
-            if (person === undefined) return true;
+            if (!isId(person)) return true;
             const isFirst = !people.has(person);
             people.add(person);
             return isFirst;
@@ -2056,9 +2059,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const opened = new Set(open().map((c) => c.Id));
         return jobs.every((id) => opened.has(locationOf('teachers', find('Kvell_Teacher__c', id))));
     }
-    /** Refused unless whoever asks opens every one of these jobs' departments, and none of it changed since they read it. */
-    function mayChangeJobs(jobs, seen) {
+    /**
+     * Refused unless whoever asks opens every one of these jobs' departments, these are the jobs they saw (`told`: one taken apart since
+     * leaves no other sign on a job whose number stayed), and none of it changed since they read it.
+     */
+    function mayChangeJobs(jobs, told, seen) {
         const read = new Date(seen).toISOString();
+        if (!Array.isArray(told) || told.length !== jobs.length || !jobs.every((id) => told.includes(id))) throw refused('');
         if (!opensAll(jobs) || jobs.some((id) => modified(find('Kvell_Teacher__c', id)) > seen) || allJobs().some((r) => jobs.includes(r.Job) && r.At > read)) throw refused('');
     }
     /** `number` for each of these jobs that has another, with a line in the history of its own department that says only that. */
@@ -2074,14 +2081,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const isFree = (number, among) => !records.teachers.some((t) => !among.includes(t.Id) && sameNumber(t[NUMBER], number));
 
     /** Two teachers, and everyone either is joined with already, are one person from now on. */
-    function join({ one, other, keep }, seen) {
+    function join({ one, other, keep, jobs: told }, seen) {
         const rows = jobRows();
         const cards = [one, other].map((id) => find('Kvell_Teacher__c', id));
         if (!rows || cards.some((t) => !t || t[ERASED]) || (keep !== one && keep !== other)) throw refused('');
         const jobs = [one, other].flatMap((id) => (jobsWith(id).length ? jobsWith(id).map((r) => r.Job) : [id]));
         const places = new Set(jobs.map((id) => locationOf('teachers', find('Kvell_Teacher__c', id))));
         if (places.size !== jobs.length) throw refused(''); // two in one department, or joined already
-        mayChangeJobs(jobs, seen);
+        mayChangeJobs(jobs, told, seen);
         const number = numberText(find('Kvell_Teacher__c', keep)[NUMBER]);
         if (cards.some((t) => !numberText(t[NUMBER])) || !isFree(number, jobs)) throw refused('');
         const Person = (jobsWith(one)[0] ?? jobsWith(other)[0])?.Person ?? takeId();
@@ -2093,11 +2100,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     }
 
     /** One job is someone else's than the others from now on. Whichever side's number was changed gets one it had, or the next. */
-    function takeApart({ job }, seen) {
+    function takeApart({ job, jobs: told }, seen) {
         const theirs = jobsWith(job);
-        if (!theirs.length) throw refused('');
+        if (!jobRows() || !theirs.length) throw refused('');
         const jobs = theirs.map((r) => r.Job);
-        mayChangeJobs(jobs, seen);
+        mayChangeJobs(jobs, told, seen);
         const others = theirs.filter((r) => r.Job !== job);
         const own = theirs.find((r) => r.Job === job);
         const changing = sameNumber(own.Number, find('Kvell_Teacher__c', job)[NUMBER]) ? others : [own];
@@ -2283,8 +2290,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /**
          * Two teachers said to be one person, or one of a person's jobs taken apart from the others (docs/engineering/access-one-person.md):
-         * { do: 'join', one, other, keep, seen }, `keep` being the one whose ID number stays, or { do: 'apart', job, seen }. A call of its
-         * own, so no change through `apply` (a file's, an import's, an Undo) can do either.
+         * { do: 'join', one, other, keep, jobs, seen }, `keep` being the one whose ID number stays, or { do: 'apart', job, jobs, seen },
+         * `jobs` being every job it is about as whoever asks saw them. A call of its own, so no change through `apply` (a file's, an
+         * import's, an Undo) can do either.
          */
         changePerson(change, { by = me } = {}) {
             asking(by);
@@ -2306,7 +2314,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         /** The jobs of whoever has this one, when they have several and whoever asks opens every one of them; otherwise none, whatever the reason. */
         jobsOf(job, { by = me } = {}) {
             return asToday(by, () => {
-                const theirs = jobsWith(job);
+                const theirs = jobRows() ? jobsWith(job) : [];
                 const mayKnow = opensAll(theirs.map((r) => r.Job));
                 const jobs = mayKnow ? theirs.map((r) => ({ id: r.Job, location: locationOf('teachers', find('Kvell_Teacher__c', r.Job)), by: (Object.hasOwn(users, r.By) ? users[r.By] : null) ?? null, at: r.At, number: r.Number })) : [];
                 return { ok: true, now: now(), jobs };

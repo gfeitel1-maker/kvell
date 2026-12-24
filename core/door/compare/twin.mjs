@@ -877,12 +877,17 @@ function personCall(c) {
         const person = rows.find((x) => x.Job === id)?.Person;
         return rows.filter((x) => x.Person === person).map((x) => teachers.find((t) => t.Id === x.Job)?.Center__c);
     };
+    /** Every job of whoever has these, as someone saw them: now and then one is missing or another is there, or it isn't said. */
+    const jobsOf = (...ids) => {
+        const theirs = [...new Set(ids.flatMap((id) => [id, ...rows.filter((x) => x.Person === rows.find((y) => y.Job === id)?.Person).map((x) => x.Job)]))];
+        return r.chance(0.92) ? theirs : r.pick([null, theirs.slice(1), [...theirs, 'none'], [...theirs.slice(1), 'none'], theirs.map(() => theirs[0])]);
+    };
     const what = rows.length || r.chance(0.2) ? r.next() : 1; // nobody joined yet: mostly join two
-    if (what < 0.03) return { call: 'changePerson', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly', seen }, { do: 'join', seen }, { do: 'apart', seen }])] };
+    if (what < 0.03) return { call: 'changePerson', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly', seen }, { do: 'join', jobs: [], seen }, { do: 'apart', jobs: [], seen }])] };
     if (what < 0.25) return { call: 'jobsOf', by: mostly(placesOf(job)), args: [r.chance(0.97) ? job : r.pick([null, '', 5])] };
-    if (what < 0.5) return { call: 'changePerson', by: mostly(placesOf(job)), args: [{ do: 'apart', job, seen }] };
+    if (what < 0.5) return { call: 'changePerson', by: mostly(placesOf(job)), args: [{ do: 'apart', job, jobs: jobsOf(job), seen }] };
     const places = [some, other].flatMap((t) => [t.Center__c, ...(rows.some((x) => x.Job === t.Id) ? placesOf(t.Id) : [])]);
-    return { call: 'changePerson', by: mostly(places), args: [{ do: 'join', one: some.Id, other: other.Id, keep: r.chance(0.95) ? r.pick([some.Id, other.Id]) : r.pick([null, 't1']), seen }] };
+    return { call: 'changePerson', by: mostly(places), args: [{ do: 'join', one: some.Id, other: other.Id, keep: r.chance(0.95) ? r.pick([some.Id, other.Id]) : r.pick([null, 't1']), jobs: jobsOf(some.Id, other.Id), seen }] };
 }
 /** The number of someone joined, or of anyone, set to another's or to something new. */
 function numberCall(c) {

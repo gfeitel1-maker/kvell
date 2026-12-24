@@ -40,8 +40,8 @@ function play(door, { by, do: name, with: given }) {
 
 /** Everything a case may leave unchanged. */
 const allKept = (door) => clone({ records: door.records, history: door.history, access: door.state().access ?? null, joined: door.state().joined ?? null });
-/** What a case about someone with several jobs says is kept: who is joined, every ID number, and each line of the history. */
-const jobsKept = (door) => clone({ joined: door.state().joined ?? null, numbers: Object.fromEntries(door.records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: door.history.map(({ location, label, byId }) => ({ location, label, byId })) });
+/** What a case about someone with several jobs says is kept: who is joined, every ID number, each line of the history, and the last ID number given. */
+const jobsKept = (door) => clone({ joined: door.state().joined ?? null, numbers: Object.fromEntries(door.records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: door.history.map(({ location, label, byId }) => ({ location, label, byId })), idLast: door.state().idLast });
 
 test('the table names every case once, about a base it holds', () => {
     expect(table.cases.length).toBeGreaterThan(0);

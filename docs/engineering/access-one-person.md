@@ -19,7 +19,8 @@ A door's saved state may hold `joined`, beside `access` and after it: a list wit
 
 - **It isn't there until the first two are joined,** and a door without it works exactly as before, in every answer and everything it keeps. Once there it stays, as an empty list when nobody is joined any more.
 - **It is never one of `records`' lists,** which `load` and a Kvell file read whole, nor a field of a teacher, which everyone who opens that department sees. A Kvell file, `load`, the history and the access record hold none of it.
-- **All of it can be read, or none:** every row a record with those five as text, each job a teacher there, no job twice, and everyone with two jobs or more, each in another department. Otherwise nobody is joined, for every purpose below, what is kept stays as it is, and nobody is joined or taken apart until it is put right.
+- **All of it can be read, or none:** every row a record with those five as text, each job a teacher there, no job twice, and everyone with two jobs or more, each in another department. Otherwise nobody is told who is joined, what is kept stays as it is, and nobody is joined or taken apart until it is put right.
+  Meanwhile whoever a row still names as a job is held as below: their ID number stays, they aren't erased, and their location isn't removed. A torn row never lets go of anyone, since what that let through would stay after the row is put right.
 - In a center not moved over nobody is joined, whatever is kept.
 
 ## The two calls
@@ -28,10 +29,11 @@ Neither is a change through `apply`, so nothing that goes that way (a screen's s
 
 **`changePerson(change, { by })`** answers `{ ok: true }` or a refusal, and saves all of it or nothing.
 
-- `{ do: 'join', one, other, keep, seen }`: these two teachers are one person from now on, with everyone either is joined with already. `keep` is the one of the two whose ID number stays.
-- `{ do: 'apart', job, seen }`: this job is someone else's than the others from now on. With three jobs the other two stay joined.
+- `{ do: 'join', one, other, keep, jobs, seen }`: these two teachers are one person from now on, with everyone either is joined with already. `keep` is the one of the two whose ID number stays.
+- `{ do: 'apart', job, jobs, seen }`: this job is someone else's than the others from now on. With three jobs the other two stay joined.
 
-`seen` is when what whoever asks decided on was read, as in any change.
+`seen` is when what whoever asks decided on was read, as in any change. `jobs` is every job it is about as they saw them then, in any order: the two teachers, or the one, and what `jobsOf` gave of each.
+Both are needed: a job taken apart whose number stayed isn't changed and has no row left, so only `jobs` shows that it was.
 
 **`jobsOf(job, { by })`** answers `{ ok: true, now, jobs }`, a job being `{ id, location, by, at, number }`: `by` the name of who joined it, or null, and `number` the one it had before. `jobs` is empty for someone with one job.
 
@@ -40,7 +42,7 @@ Neither is a change through `apply`, so nothing that goes that way (a screen's s
 **Someone who opens the department of every job it is about, that day:** both teachers', and those of everyone either is joined with already. It is the access question's `open`, so being a super admin alone isn't enough.
 
 **A refusal says the same whatever the reason:** "These two can't be joined here. Nothing was saved.", or "This can't be taken apart here. Nothing was saved." The reasons are a center not moved over; a department not opened, of either teacher or of a third job; two in one department, now or
-after joining; someone not there, or erased; a number to keep that is neither's; something about any of the jobs changed since `seen`, another join too; `joined` that can't be read; and a change that can't be read. To tell them apart would tell someone what is in a department they don't open.
+after joining; someone not there, or erased; a number to keep that is neither's; jobs that aren't the ones in `jobs`, or something about any of them changed since `seen`, another join too; `joined` that can't be read; and a change that can't be read. To tell them apart would tell someone what is in a department they don't open.
 
 **`jobsOf` gives no jobs, whatever the reason,** to anyone who doesn't open every one of the departments: what it answers of someone with one job.
 
@@ -57,7 +59,9 @@ Kvell never says that two teachers may be one person, whether their names or num
 ## What is refused meanwhile
 
 - **Erasing their details.** It comes last, once everything else an erasure asks is so, and doesn't say why: "This person's details can't be erased yet. Nothing was erased.", or, from elsewhere, the one sentence for anyone who can't be erased yet (ACCESS-70).
-- **`findToErase`** counts someone's jobs as one person and gives the first with that name, since two with one name and one number could only be one person.
+- **`findToErase`** counts someone's jobs of one name as one person, since two with one name and one number could only be one person. It gives the one in a department whoever asks opens, when there is one, so the id it gives never shows them that there is another job; otherwise the first.
+  **Accepted:** jobs whose names are spelled differently are found by each spelling, with the one number they share. A super admin who knows or guesses the spellings and the number can work out that they are one person.
+  To say the number is wrong would be untrue, and would tell the same to anyone who knows it is right.
 - **Removing a location opened from a Kvell file with everything in it** (FILE-10), while anyone there is joined. It is refused as one with teachers in it, and `load` says it isn't `removable`.
 
 ## Keeping it

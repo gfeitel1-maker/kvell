@@ -55,14 +55,24 @@ impl<H: Host> Door<H> {
         places.values().all(|p| p.len() > 1).then_some(rows)
     }
 
+    /// The rows that name a job, where the rest can't be read too: what a job is kept from doesn't end
+    /// because another row is torn.
+    fn all_jobs(&self) -> impl Iterator<Item = &Value> {
+        let joined = self.joined.as_ref().filter(|_| self.access.is_some());
+        let rows = joined.and_then(Value::as_array).unwrap_or_default().iter();
+        rows.filter(|r| r.as_object().is_some() && is_id(r.get_ref("Job")))
+    }
+
     /// Every row of whoever has this job; nothing when it is their only one.
     pub(crate) fn jobs_with(&self, job: &Value) -> Vec<Value> {
-        let rows = self.job_rows().unwrap_or_default();
-        let Some(theirs) = rows.iter().find(|r| r.get_ref("Job").same(job)) else {
+        let Some(own) = self.all_jobs().find(|r| r.get_ref("Job").same(job)) else {
             return Vec::new();
         };
-        let person = theirs.get_ref("Person");
-        let of_person = rows.iter().filter(|r| r.get_ref("Person").same(person));
+        let person = own.get_ref("Person");
+        if !is_id(person) {
+            return vec![own.clone()];
+        }
+        let of_person = self.all_jobs().filter(|r| r.get_ref("Person").same(person));
         of_person.cloned().collect()
     }
 
@@ -75,17 +85,21 @@ impl<H: Host> Door<H> {
     }
 
     pub(crate) fn has_joined_at(&self, location: &Value) -> bool {
-        let mut rows = self.job_rows().unwrap_or_default().iter();
+        let mut rows = self.all_jobs();
         rows.any(|r| self.place_of_job(r.get_ref("Job")).same(location))
     }
 
-    /// These teachers, each person once: by whichever of their jobs comes first.
+    /// These teachers, each person once: by a job whoever asks can open, so nothing says there is another, or
+    /// else the first.
     pub(crate) fn each_once(&self, teachers: Vec<Value>) -> Vec<Value> {
         let mut people: Vec<Value> = Vec::new();
         let mut once = Vec::new();
-        for t in teachers {
-            if let Some(r) = self.jobs_with(t.get_ref("Id")).first() {
-                let person = r.get("Person");
+        let opens = |t: &Value| self.opens_record("teachers", t);
+        let (opened, others): (Vec<Value>, Vec<Value>) = teachers.into_iter().partition(opens);
+        for t in opened.into_iter().chain(others) {
+            let theirs = self.jobs_with(t.get_ref("Id"));
+            let person = theirs.first().map(|r| r.get("Person"));
+            if let Some(person) = person.filter(is_id) {
                 if people.iter().any(|p| p.same(&person)) {
                     continue;
                 }
@@ -124,15 +138,21 @@ impl<H: Host> Door<H> {
         })
     }
 
-    /// Refused unless whoever asks opens every one of these jobs' departments, and none of it changed since
-    /// they read it.
-    fn may_change_jobs(&self, jobs: &[Value], seen: f64) -> Step<()> {
+    /// Refused unless whoever asks opens every one of these jobs' departments, these are the jobs they saw
+    /// (`told`: one taken apart since leaves no other sign on a job whose number stayed), and none of it
+    /// changed since they read it.
+    fn may_change_jobs(&self, jobs: &[Value], told: &Value, seen: f64) -> Step<()> {
+        let told = told.as_array().unwrap_or_default();
+        let is_told = |job: &Value| told.iter().any(|t| t.same(job));
+        if told.len() != jobs.len() || !jobs.iter().all(is_told) {
+            return no();
+        }
         let read = crate::time::iso(seen).unwrap_or_default();
         let is_newer = |job: &Value| {
             let teacher = self.find("teachers", job).unwrap_or_default();
             self.modified(&teacher).gt(&Value::Number(seen))
         };
-        let mut rows = self.job_rows().unwrap_or_default().iter();
+        let mut rows = self.all_jobs();
         let is_joined_since = rows.any(|r| {
             jobs.iter().any(|job| job.same(r.get_ref("Job")))
                 && r.get_ref("At")
@@ -214,7 +234,7 @@ impl<H: Host> Door<H> {
         if (1..places.len()).any(|i| places[..i].iter().any(|p| p.same(&places[i]))) {
             return no();
         }
-        self.may_change_jobs(&jobs, seen)?;
+        self.may_change_jobs(&jobs, change.get_ref("jobs"), seen)?;
         let number_of = |door: &Self, job: &Value| {
             let teacher = door.find("teachers", job).unwrap_or_default();
             number_text(teacher.get_ref(NUMBER))
@@ -255,6 +275,9 @@ impl<H: Host> Door<H> {
     /// One job is someone else's than the others from now on. Whichever side's number was changed gets one it
     /// had, or the next.
     fn take_apart(&mut self, change: &Value, seen: f64) -> Step<()> {
+        if self.job_rows().is_none() {
+            return no();
+        }
         let job = change.get("job");
         let theirs = self.jobs_with(&job);
         let jobs: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
@@ -263,7 +286,7 @@ impl<H: Host> Door<H> {
         let [row] = own[..] else {
             return no();
         };
-        self.may_change_jobs(&jobs, seen)?;
+        self.may_change_jobs(&jobs, change.get_ref("jobs"), seen)?;
         let teacher = self.find("teachers", &job).unwrap_or_default();
         let held = number_text(teacher.get_ref(NUMBER));
         let is_own = same(&number_text(row.get_ref("Number")), &held);
@@ -278,7 +301,7 @@ impl<H: Host> Door<H> {
         };
         self.keep_last();
         let person = row.get_ref("Person");
-        let rows = self.job_rows().unwrap_or_default().iter().filter(|r| {
+        let rows = self.all_jobs().filter(|r| {
             !r.get_ref("Job").same(&job) && (others.len() > 1 || !r.get_ref("Person").same(person))
         });
         self.joined = Some(list(rows.cloned().collect()));
@@ -286,9 +309,9 @@ impl<H: Host> Door<H> {
     }
 
     /// Two teachers said to be one person, or one of a person's jobs taken apart from the others:
-    /// { do: "join", one, other, keep, seen }, `keep` being the one whose ID number stays, or
-    /// { do: "apart", job, seen }. A call of its own, so no change through `apply` (a file's, an import's, an
-    /// Undo) can do either.
+    /// { do: "join", one, other, keep, jobs, seen }, `keep` being the one whose ID number stays, or
+    /// { do: "apart", job, jobs, seen }, `jobs` being every job it is about as whoever asks saw them. A call of
+    /// its own, so no change through `apply` (a file's, an import's, an Undo) can do either.
     pub fn change_person(&mut self, change: &Value, by: Option<&Value>) -> Result<Value, String> {
         let by = self.asking(by)?;
         let does = change.get("do");
@@ -323,7 +346,8 @@ impl<H: Host> Door<H> {
         let by = self.asking(by)?;
         self.tick_for_access();
         self.as_by(by, |door| {
-            let theirs = door.jobs_with(job);
+            let is_read = door.job_rows().is_some();
+            let theirs = if is_read { door.jobs_with(job) } else { vec![] };
             let ids: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
             let told = if door.opens_all(&ids) { theirs } else { vec![] };
             let jobs = told.iter().map(|r| {

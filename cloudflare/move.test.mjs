@@ -1107,7 +1107,7 @@ test('DATA-74 once two teachers are one person, no older version reads what is k
         const door = k.door();
         const by = await idOf('dana');
         const [one, other] = ['a', 'b'].map((id) => door.records.teachers.find((t) => t.Center__c === id).Id);
-        assert.deepEqual(door.changePerson({ do: 'join', one, other, keep: one, seen: door.now() }, { by }), { ok: true });
+        assert.deepEqual(door.changePerson({ do: 'join', one, other, keep: one, jobs: [one, other], seen: door.now() }, { by }), { ok: true });
         k.place.kept.write(door);
         for (const name of ['state', 'state over']) assert.equal(kept(name), 'Moved over to People and access. This needs a newer Kvell.');
         const before = everything(k.store);
