@@ -479,6 +479,38 @@ private class KvellAccessStoreTest {
         }
     }
 
+    // Names go out of the copy too when it holds them and the records don't, or when it is all there is left, whose place then stays.
+    @IsTest
+    static void aPersonErasedIsTakenOutOfTheCopyByItself() {
+        moveOver();
+        change(record('{"zone":"America/New_York","positions":[{"Id":"q1","Title":"Lead"}]}'), record('{"What":"steppedDown"}'));
+        String older = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Ana Example House"}],"positions":[{"Id":"q1","Title":"Lead, Ana Example"}]}';
+        copyInstead(older);
+        KvellAccessStore.lock();
+        KvellAccessStore.takeNamesOut(new Without());
+        KvellTestAccess.assertCopied(true, 'an older copy written over');
+
+        copyInstead(older);
+        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access__c]));
+        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access_Entry__c]));
+        Assert.isFalse(KvellAccessStore.movedOver(), 'nothing else says it was moved over');
+        KvellMove.holdForErasing();
+        KvellMove.takeNamesOut(new Without());
+        Kvell_Move__c kept = [SELECT Copy_1__c, Copy_Place__c FROM Kvell_Move__c];
+        Assert.areEqual(
+            written(record('{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Former teacher House"}],"positions":[{"Id":"q1","Title":"Lead, Former teacher"}]}')),
+            written(record(kept.Copy_1__c)), 'the names'
+        );
+        Assert.areEqual(0, kept.Copy_Place__c.intValue(), 'its place');
+    }
+
+    /** This copy in place of the one there, as a data tool would put it. */
+    private static void copyInstead(String text) {
+        KvellMove.pastInTest = true;
+        update new Kvell_Move__c(Id = [SELECT Id FROM Kvell_Move__c].Id, Copy_1__c = text);
+        KvellMove.pastInTest = false;
+    }
+
     // A person erased is taken out of a title and a part's name, and of the entries that copied them; nothing else changes, in either.
     @IsTest
     static void aPersonErasedIsTakenOutOfTitlesAndNames() {
@@ -504,6 +536,7 @@ private class KvellAccessStoreTest {
         String wanted = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Former teacher House"},{"Id":"Ana Example"},7],"positions":[{"Id":"Ana Example","Title":"Lead, Former teacher"},{"Title":null}],"letIns":"Ana Example"}';
         Assert.areEqual(written(record(wanted)), written(JSON.deserializeUntyped(pieces()[0])), 'the records');
         Assert.areEqual(written(record(wanted).get('parts')), written(after.get('parts')), 'and as answered');
+        KvellTestAccess.assertCopied(true, 'names taken out');
         List<String> bodies = new List<String>();
         for (Kvell_Access_Entry__c one : [SELECT Body__c FROM Kvell_Access_Entry__c ORDER BY Seq__c]) bodies.add(written(record(one.Body__c)));
         Assert.areEqual(new List<String>{
@@ -515,6 +548,63 @@ private class KvellAccessStoreTest {
         }, bodies, 'the entries');
         Kvell_Access_Entry__c entry = [SELECT Id FROM Kvell_Access_Entry__c WHERE Seq__c = 0];
         assertRefused('update', new Kvell_Access_Entry__c(Id = entry.Id, Body__c = '{}'), 'once it is done');
+    }
+
+    // Each save keeps the records once more, whole however long, in the move's record: the one there is, or one made for it. A save put back takes its copy with it.
+    @IsTest
+    static void theCopyIsTheRecordsAfterEverySave() {
+        moveOver();
+        KvellAccessStore.most = 40;
+        KvellTestAccess.assertCopied(false, 'before any save');
+        for (Integer longest : new List<Integer>{ 130, 10, 90, 0 }) {
+            change(new Map<String, Object>{ 'zone' => 'a'.repeat(longest) }, new Map<String, Object>{ 'What' => 'seen' });
+            KvellTestAccess.assertCopied(true, longest + ' letters');
+        }
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Move__c], 'one record, written over');
+        Savepoint before = Database.setSavepoint();
+        change(new Map<String, Object>{ 'zone' => 'b' }, new Map<String, Object>{ 'What' => 'seen' });
+        Database.rollback(before);
+        KvellTestAccess.assertCopied(true, 'a save put back');
+        KvellAccessStore.takenInTest = true;
+        try {
+            change(new Map<String, Object>{ 'zone' => 'c' }, new Map<String, Object>{ 'What' => 'seen' });
+            Assert.fail('the place was taken');
+        } catch (DmlException e) {
+            KvellTestAccess.assertCopied(true, 'a save refused');
+        }
+    }
+
+    // Nobody changes the copy by hand, whoever they are, and what is found of the shares leaves it as it is.
+    @IsTest
+    static void nobodyChangesTheCopyByHand() {
+        moveOver();
+        change(new Map<String, Object>(), entry('u1'));
+        Kvell_Move__c row = [SELECT Id FROM Kvell_Move__c];
+        for (Kvell_Move__c byHand : new List<Kvell_Move__c>{ new Kvell_Move__c(Id = row.Id, Copy_1__c = '{}'), new Kvell_Move__c(Id = row.Id, Copy_Place__c = 7) }) {
+            try {
+                plainly('update', byHand);
+                Assert.fail('changed by hand');
+            } catch (DmlException e) {
+                Assert.isTrue(e.getMessage().contains(KvellMove.NOT_BY_HAND), e.getMessage());
+            }
+        }
+        KvellAccessStore.keepFound(Datetime.now(), '{}');
+        KvellTestAccess.assertCopied(true, 'after the job kept what it found');
+    }
+
+    // The store puts nothing back for anyone but the way back in, whatever they locked.
+    @IsTest
+    static void theStorePutsNothingBackByItself() {
+        moveOver();
+        change(new Map<String, Object>(), entry('u1'));
+        String before = kept();
+        KvellAccessStore.lockToPutBack();
+        try {
+            KvellAccessStore.putBack(new Map<String, Object>(), new List<Object>{ entry('u1') });
+            Assert.fail('put back');
+        } catch (KvellAccessStore.UnreadableException e) {
+            Assert.areEqual(before, kept(), 'nothing changed');
+        }
     }
 
     // Two entries can't share a place, even past the triggers, and the next is always after the highest.

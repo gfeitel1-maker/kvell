@@ -6,7 +6,8 @@
  * case NNN, counted from 0 as the page counts them. Every name is invented.
  *
  * As the table's other runners do: the case's base is made, its `earlier` calls are made, then its `call`, whose whole answer is
- * compared; then what access holds when the case says (`access`), or that nothing at all changed (`unchanged`). Here:
+ * compared; then what access holds when the case says (`access`), or that nothing at all changed (`unchanged`), and always that the copy of
+ * the access records is the records. Here:
  * - a table id becomes the Salesforce Id of the person or record made for it. One nothing was made for stays as it is: a part that
  *   is no location, a position, a let-in, a person with no account. An id Kvell makes (`new-1`) is whatever it made there, the
  *   same everywhere the table says it again, and a history entry's (`e1`) is only looked for;
@@ -462,14 +463,18 @@ private class KvellAccessDoorCasesTest {
         sameAnswer((Map<String, Object>) c.get('answer'), answer, (String) call.get('do'), name);
         if (c.get('access') != null) same(c.get('access'), accessKept(), name + ': access');
         if (before != null) Assert.areEqual(before, everything(), name + ': something was changed');
+        // Whatever was saved, the copy is saved too: the same records, at the newest entry.
+        if (state.get('access') instanceof Map<String, Object>) {
+            KvellTestAccess.assertCopied([SELECT COUNT() FROM Kvell_Access_Entry__c] > listOf(mapOf(state.get('access')).get('record')).size(), name);
+        }
     }
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(248, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(262, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 241 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 255 others have a method each');
     }
 
     @IsTest
@@ -1675,5 +1680,75 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case247() {
         play(247);
+    }
+
+    @IsTest
+    static void case248() {
+        play(248);
+    }
+
+    @IsTest
+    static void case249() {
+        play(249);
+    }
+
+    @IsTest
+    static void case250() {
+        play(250);
+    }
+
+    @IsTest
+    static void case251() {
+        play(251);
+    }
+
+    @IsTest
+    static void case252() {
+        play(252);
+    }
+
+    @IsTest
+    static void case253() {
+        play(253);
+    }
+
+    @IsTest
+    static void case254() {
+        play(254);
+    }
+
+    @IsTest
+    static void case255() {
+        play(255);
+    }
+
+    @IsTest
+    static void case256() {
+        play(256);
+    }
+
+    @IsTest
+    static void case257() {
+        play(257);
+    }
+
+    @IsTest
+    static void case258() {
+        play(258);
+    }
+
+    @IsTest
+    static void case259() {
+        play(259);
+    }
+
+    @IsTest
+    static void case260() {
+        play(260);
+    }
+
+    @IsTest
+    static void case261() {
+        play(261);
     }
 }

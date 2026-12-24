@@ -16,6 +16,9 @@ private class KvellMayChangeTest {
 
     // ---------- the table ----------
 
+    /** The list after the cases: the way back in, which is no change anyone can ask for. */
+    private static final String AFTER_CASES = '    "named": [\n';
+
     /** Plays every tenth case from this one on: its whole answer, and what it was given left as it was. */
     private static void playTurn(Integer turn) {
         StaticResource file = [SELECT Body FROM StaticResource WHERE Name = 'KvellAccessChangeCases' LIMIT 1];
@@ -39,13 +42,13 @@ private class KvellMayChangeTest {
             Assert.isTrue(finish > start, 'the list of cases never ends');
             String line = text.substring(start, finish).trim();
             start = finish + 1;
-            if (line.equals(']')) break;
+            if (line.equals('],')) break;
             if (Math.mod(count, TURNS) == turn) mine.add(line);
             count++;
         }
-        Assert.areEqual('}', text.substring(start).trim(), 'something comes after the cases');
+        Assert.isTrue(text.substring(start).startsWith(AFTER_CASES), 'something other than who is named comes after the cases');
         // Each case says once what it proves, so no line holds two.
-        Assert.areEqual(count, text.countMatches('"proves":'), 'the table doesn\'t hold one case a line');
+        Assert.areEqual(count, text.substring(0, start).countMatches('"proves":'), 'the table doesn\'t hold one case a line');
         Assert.isFalse(mine.isEmpty(), 'the table has no cases for this turn');
         text = null;
 
@@ -178,6 +181,31 @@ private class KvellMayChangeTest {
     @IsTest
     static void theTableTurn9() {
         playTurn(9);
+    }
+
+    // The way back in, whose list comes after the cases: each on records of its own, since nameSuper works on what it is given.
+    @IsTest
+    static void whoIsNamed() {
+        StaticResource file = [SELECT Body FROM StaticResource WHERE Name = 'KvellAccessChangeCases' LIMIT 1];
+        String text = file.Body.toString();
+        file = null;
+        String head = text.substring(0, text.indexOf('\n    "cases": [\n')).trim();
+        List<Object> named = (List<Object>) record('{' + text.substring(text.indexOf(AFTER_CASES))).get('named');
+        text = null;
+        Map<String, Object> centers = (Map<String, Object>) record(head.removeEnd(',') + '}').get('centers');
+        head = null;
+        Assert.isFalse(named.isEmpty(), 'nobody is named in the table');
+        List<String> wrong = new List<String>();
+        for (Object one : named) {
+            Map<String, Object> c = (Map<String, Object>) one;
+            String name = String.valueOf(c.get('name'));
+            Assert.isTrue(centers.containsKey((String) c.get('center')), name + ': the table has no center called ' + c.get('center'));
+            Map<String, Object> center = record(JSON.serialize(centers.get((String) c.get('center'))));
+            Map<String, Object> said = KvellMayChange.nameSuper(center, textOrNull(c.get('user')), recordOrNull(c.get('now')));
+            if (!same(c.get('answer'), said)) wrong.add(name + ': ' + JSON.serialize(said) + ', not ' + JSON.serialize(c.get('answer')));
+        }
+        Assert.areEqual('', String.join(wrong, '\n').left(20000), wrong.size() + ' of ' + named.size() + ' differ');
+        logUsed('Who is named, ' + named.size() + ' cases');
     }
 
     // The comparison itself: were it to say yes to everything, every turn above would pass.

@@ -5,7 +5,7 @@
 
 mod support;
 
-use kvell_access::change;
+use kvell_access::{change, name_super};
 use kvell_rules::Value;
 use kvell_rules::json::{encode, parse};
 use kvell_rules::value::{list, record, text};
@@ -82,4 +82,36 @@ fn every_case_of_the_change_table_gets_its_whole_answer() {
         cases.len(),
         wrong.join("\n")
     );
+}
+
+#[test]
+fn every_case_of_the_way_back_in_gets_its_whole_answer() {
+    let text = std::fs::read_to_string(TABLE).unwrap_or_else(|e| panic!("{TABLE}: {e}"));
+    let table = parse(&text).unwrap_or_else(|e| panic!("{TABLE}: {e}"));
+    let centers = table.get("centers");
+    let cases = table.get("named");
+    let cases = cases
+        .as_array()
+        .expect("The table has no list of who is named.");
+    assert!(!cases.is_empty(), "The table names nobody.");
+
+    let mut wrong = Vec::new();
+    for case in cases {
+        let name = case.get("name").to_text();
+        let center = case
+            .get("center")
+            .as_str()
+            .and_then(|center| centers.as_object()?.get(center).cloned())
+            .unwrap_or_else(|| panic!("\"{name}\" names a center the table doesn't have."));
+        let answer = name_super(&center, &case.get("user"), &case.get("now"));
+        let expected = case.get("answer");
+        if !equal(&answer, &expected) {
+            wrong.push(format!(
+                "{name}:\n  expected {}\n  got      {}",
+                encode(&expected),
+                encode(&answer)
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

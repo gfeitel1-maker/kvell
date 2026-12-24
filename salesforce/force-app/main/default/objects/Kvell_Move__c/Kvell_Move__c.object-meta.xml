@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>The move of this center to People and access (docs/engineering/access-move.md): a single record, key &quot;center&quot;, made when whoever runs the Salesforce account opens the move. It says how far the move is, holds the draft of their answers and what was last found, and afterwards what they said yes to. No permission set gives any right to it: only KvellMove reads and saves it, and a trigger refuses everything else.</description>
+    <description>The move of this center to People and access (docs/engineering/access-move.md): a single record, key &quot;center&quot;, made when whoever runs the Salesforce account opens the move. It says how far the move is, holds the draft of their answers and what was last found, and afterwards what they said yes to. It also holds a copy of the access records, saved with each save of them by KvellAccessStore. No permission set gives any right to it: but for that copy only KvellMove reads and saves it, and a trigger refuses everything else.</description>
     <enableActivities>false</enableActivities>
     <enableBulkApi>true</enableBulkApi>
     <enableFeeds>false</enableFeeds>

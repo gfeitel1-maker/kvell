@@ -30,6 +30,7 @@ public with sharing class KvellPeople {
         'whichPerson' => 'Please say whether this is someone new or another sign-in of someone here.',
         'lastSuperAdmin' => 'Kvell needs at least one super admin. Make someone else a super admin first.',
         'namesSomeone' => 'A title is what the position is called, not who holds it.',
+        'aboutYou' => 'Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first.',
         'unreadable' => 'That didn\'t go through. Please reload the page and try again.',
         'shown' => 'Something changed since you opened this. Please look at it again.',
         'oneSuperAdmin' => 'This leaves one super admin, who will decide alone.'
@@ -73,7 +74,7 @@ public with sharing class KvellPeople {
 
     /**
      * What whoever is signed in may see of who has access: { ok, me, day, zone, parts, users, positions, letIns, requests, record, people,
-     * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
+     * pointOut, toSee, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
      * for, for someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
      * there are and where these start (`entries`, `from`; ask older() for those before), who sees past Kvell there (`seesAll`,
      * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`),
@@ -123,6 +124,7 @@ public with sharing class KvellPeople {
             'record' => entries.get('record'),
             'people' => people(center, asked.known),
             'pointOut' => KvellAccessStore.madeAlone(),
+            'toSee' => KvellAccessStore.toSee(),
             'salesforce' => new Map<String, Object>{
                 'entries' => KvellAccessStore.entries(),
                 'from' => entries.get('from'),
@@ -414,6 +416,27 @@ public with sharing class KvellPeople {
     }
 
     /**
+     * Whether any of these entries named this super admin or was done by them, by any sign-in of theirs, while there is another whom none of them is
+     * about: they may not put away the word of it themselves. When every super admin is one they are about, any of them may, or nobody ever could.
+     * One whose account is turned off or frozen for now is still another.
+     */
+    private static Boolean isAbout(Map<String, Object> center, String me, List<Map<String, Object>> entries) {
+        Set<String> named = new Set<String>();
+        for (Map<String, Object> entry : entries) {
+            named.add(KvellMay.idOf(entry.get('User')));
+            named.add(KvellMay.idOf(entry.get('By')));
+        }
+        named.remove(null);
+        List<Map<String, Object>> users = KvellMay.records(center.get('users'));
+        Set<String> about = new Set<String>(); // by person
+        for (Map<String, Object> user : users) if (named.contains(KvellMay.idOf(user.get('Id')))) about.add(KvellMay.idOf(user.get('Person')));
+        Map<String, Map<String, Object>> counting = KvellMay.counting(users);
+        if (!KvellMay.isSuper(counting.get(me)) || !about.contains(KvellMay.idOf(counting.get(me).get('Person')))) return false;
+        for (Map<String, Object> user : counting.values()) if (KvellMay.isSuper(user) && !about.contains(KvellMay.idOf(user.get('Person')))) return true;
+        return false;
+    }
+
+    /**
      * The change made and saved, or why not: whatever it answers but ok, the caller puts everything back. The lock comes before anything
      * is read; whatever takes longer with a longer change comes before the lock (changeIn), since anyone with Kvell Admin gets this far.
      */
@@ -434,6 +457,11 @@ public with sharing class KvellPeople {
         Map<String, Object> now = momentAt(center, day, known);
         Object shown = shownNow(center, change, day); // before the change is made on these very records
         Object users = center.get('users');
+        if ('seen'.equals(what)) {
+            Map<Integer, Map<String, Object>> waiting = KvellAccessStore.waitingToBeSeen();
+            for (Integer place : waiting.keySet()) if (now.get('toSee') == null || place > (Integer) now.get('toSee')) now.put('toSee', place);
+            now.put('aboutYou', isAbout(center, me, waiting.values())); // of the records as stored
+        }
         if ('addPosition'.equals(what)) now.put('titleNames', KvellErase.namesSomeone(KvellMay.idOf(change.get('title')), namesOf(people(center, known))));
         center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) || 'eraseName'.equals(what) ? KvellMay.idOf(change.get('user')) : null);
         Set<String> departments = departmentsIn(center);

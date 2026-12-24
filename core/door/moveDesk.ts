@@ -39,7 +39,8 @@ const KINDS: Partial<Record<keyof typeof WORDS, 'changed' | 'problem'>> = { show
 
 /** A change on the page as it came in: each field is checked where it is read. */
 type Asked = Partial<Record<'do' | 'answers' | 'draft' | 'email' | 'mark', unknown>>;
-interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean }
+/** `typedGone`: an erasure took out what was typed, and nothing has been answered since. */
+interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean; typedGone?: boolean }
 /** The page, or its refusal. */
 type MovePage = Awaited<ReturnType<MoveCalls['page']>>;
 /** What is kept of a move: `draft` until the switch, `done` after it; neither once it ran out. */
@@ -89,10 +90,13 @@ export interface MoveDesk {
     readAgain(): void;
 }
 
-const plain = (email: string): string => email.trim().toLowerCase();
-const daysAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 24 * HOUR).toISOString().slice(0, 10);
+export const plain = (email: string): string => email.trim().toLowerCase();
+export const daysAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 24 * HOUR).toISOString().slice(0, 10);
+/** The day it is where it is latest, and where it is earliest: a day has come once it has anywhere, and is over once it is everywhere. */
+export const latestDay = (at: number): string => new Date(at + 14 * HOUR).toISOString().slice(0, 10);
+export const earliestDay = (at: number): string => new Date(at - 12 * HOUR).toISOString().slice(0, 10);
 
-async function digestOf(text: string): Promise<string> {
+export async function digestOf(text: string): Promise<string> {
     const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
     return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -123,9 +127,8 @@ export function moveDesk(place: MovePlace): MoveDesk {
         said.add(words);
     }
     const isMoved = (): boolean => place.door().state().access !== undefined;
-    /** The day it is where it is latest, and where it is earliest: a day has come once it has anywhere, and is over once it is everywhere. */
-    const latest = (): string => new Date(place.clock() + 14 * HOUR).toISOString().slice(0, 10);
-    const earliest = (): string => new Date(place.clock() - 12 * HOUR).toISOString().slice(0, 10);
+    const latest = (): string => latestDay(place.clock());
+    const earliest = (): string => earliestDay(place.clock());
 
     /** The move open now: a draft whose setting is there and still counts, or one made, until its last day. What ran out or was replaced is spent. */
     function current(): KeptMove | null {
@@ -179,7 +182,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             ask: answer.Ask, opens: answer.Opens, notOver: answer.NotOver, nobody: answer.Nobody,
             center: { parts, users, positions: positions.map(({ Id, Part, Title }) => ({ Id, Part, Title })) },
             lookedAt: look.at, mark: await digestOf(look.text),
-            cloudflare: { thrownAway: draft.thrownAway, oldSetting: place.old.isRead }
+            cloudflare: { thrownAway: draft.thrownAway, typedGone: draft.typedGone === true, oldSetting: place.old.isRead }
         };
     }
 
@@ -209,7 +212,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (refused) return refused;
             const draft = move.draft!; // there, as just asked
             if (does.draft !== draft.number) return no('shown');
-            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1 } });
+            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: false } });
             return { ok: true };
         }
         if (does.do === 'look') return notFor('draft') ?? { ok: true };
@@ -290,7 +293,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (!move?.draft) return null;
             const { Name, Titles, ...answers } = move.draft.answers as Record<string, unknown>; // `answer` kept only what is a record
             if (Name === undefined && Titles === undefined) return null;
-            return { ...move, draft: { ...move.draft, answers, number: move.draft.number + 1 } };
+            return { ...move, draft: { ...move.draft, answers, number: move.draft.number + 1, typedGone: true } };
         },
         readAgain: () => void (held = undefined)
     };

@@ -428,6 +428,9 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             if ((answer as { ok?: unknown } | null)?.ok && asked?.do === 'eraseName') forget(asked.user);
             return answer;
         },
+        /** The way back in (docs/engineering/access-move.md), as memoryDoor answers it, for cloudflare/wayBack.ts alone. */
+        nameSuperAdmin: (user) => call<ReturnType<Door['nameSuperAdmin']>>('nameSuperAdmin', { user }),
+        triedToName: () => call<ReturnType<Door['triedToName']>>('triedToName'),
         /** A center's move to People and access (docs/engineering/access-move.md), as memoryDoor answers it. */
         moveLook: (answers, { by, old = [], came = [] } = {}) => call('moveLook', { answers, by, old, came }),
         moveOver: (answers, { by, old = [], came = [], text } = {}) => call('moveOver', { answers, by, old, came, text }),

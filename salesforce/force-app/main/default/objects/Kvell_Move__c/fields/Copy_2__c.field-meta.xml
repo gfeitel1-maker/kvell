@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Copy_2__c</fullName>
+    <description>The second of four pieces of one text: a copy of the access records (Kvell_Access__c), saved with every save of them by KvellAccessStore. Only KvellWayBack.putBack ever reads it. Blank when the text ends before it.</description>
+    <inlineHelpText>Part of the copy of who has access. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Copy 2</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

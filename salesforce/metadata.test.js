@@ -42,7 +42,7 @@ const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Calendar_Event__c', 'Kvell_C
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 // DATA-63: the center's one series of ID numbers is kept by Kvell's door (Apex without sharing) alone; the admin may only read it.
 const READ_ONLY = ['Kvell_Id_Series__c'];
-// Who may do what in a center moved over (docs/engineering/access-salesforce.md), and its move (access-move.md): no permission set may cover any; KvellAccessStore alone reads and saves the first two, KvellMove the third.
+// Who may do what in a center moved over (docs/engineering/access-salesforce.md), and its move (access-move.md): no permission set may cover any; KvellAccessStore alone reads and saves the first two, KvellMove the third but for the copy of the records in it, which is KvellAccessStore's.
 const NOBODYS = ['Kvell_Access__c', 'Kvell_Access_Entry__c', 'Kvell_Move__c'];
 
 describe('Salesforce files', () => {
@@ -977,36 +977,62 @@ describe('Salesforce files', () => {
         const store = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8'));
         expect(store).toMatch(/public without sharing class KvellAccessStore/);
         const queries = [...store.matchAll(/\[\s*SELECT [\s\S]+?\]/g)].map(([q]) => q);
-        expect(queries).toHaveLength(16);
+        expect(queries).toHaveLength(23);
         for (const q of queries) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
-        // No Apex test can see a lock held, one test being one transaction: lock() alone locks the record, then finds the next entry's place, and save() looks for none.
+        // No Apex test can see a lock held, one test being one transaction: one method alone locks the record, then finds the next entry's place, and save() looks for none.
         const queriesIn = (name) => queries.filter((q) => store.split(/(?=\b(?:public|private) static )/).find((m) => m.slice(0, m.indexOf(')')).includes(` ${name}(`)).includes(q));
-        expect(queries.filter((q) => /FOR UPDATE/i.test(q))).toHaveLength(1);
-        expect(queriesIn('lock')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE\]$/), expect.stringMatching(/^\[SELECT Seq__c FROM Kvell_Access_Entry__c .*ORDER BY Seq__c DESC LIMIT 1\]$/)]);
+        expect(queries.filter((q) => /FOR UPDATE/i.test(q))).toHaveLength(2); // the record's, and the copy's below
+        expect(queriesIn('lock')).toEqual([]);
+        for (const name of ['lock', 'lockToPutBack']) expect([name, store.slice(store.indexOf(` ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'List<Kvell_Access__c> rows = lockedRows();']);
+        expect(queriesIn('lockedRows')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE\]$/), expect.stringMatching(/^\[SELECT Seq__c FROM Kvell_Access_Entry__c .*ORDER BY Seq__c DESC LIMIT 1\]$/)]);
         expect(queriesIn('read')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE\]$/)]);
         expect(queriesIn('save')).toEqual([]);
         // What is found of the shares is kept without the lock, so its row is read with nothing of the records in it, and none of them can be written back.
         expect(queriesIn('keepFound')).toEqual(['[SELECT Id FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]']);
         expect(store.slice(store.indexOf('void keepFound('), store.indexOf('static String seenPast(')).match(/\w+__c(?= =)/g)).toEqual(['Key__c', 'Shares_At__c', 'Seen_Past__c']);
-        // Its whole writing: the record it has locked, a new entry, and what is found of the shares.
+        // Its whole writing: the record it has locked, a new entry, the copy, what is put back, and what is found of the shares.
         const code = store.replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
-        expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual(['update as system row;', 'insert as system entry;', 'insert as system row;', 'insert as system entries;', 'update as system row;', 'update as system changed;', 'update as system row;']);
+        expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual([
+            'update as system row;', 'insert as system entry;', // save
+            'insert as system copy;', 'update as system copy;', // copy
+            'insert as system row;', 'update as system row;', 'insert as system entries;', // putBack
+            'insert as system row;', 'insert as system entries;', // moveOver
+            'update as system row;', 'update as system changed;', // takeNamesOut
+            'update as system row;' // keepFound
+        ]);
         // The record is made in one method, under its own flag, only where there is none, and read back; and KvellMove alone calls it, once.
         const begins = store.slice(store.indexOf('void moveOver(')).split('\n    }')[0];
         expect(begins).toMatch(/if \(movedOver\(\) \|\| center == null \|\| firstEntries\.isEmpty\(\)\) throw new UnreadableException\(\);/);
-        expect(begins).toMatch(/beginning = true;\s+saving = true;\s+try \{\s+insert as system row;\s+insert as system entries;\s+\} finally \{\s+saving = false;\s+beginning = false;/);
+        expect(begins).toMatch(/beginning = true;\s+saving = true;\s+try \{\s+insert as system row;\s+insert as system entries;\s+copy\(row, entries\.size\(\) - 1\);\s+\} finally \{\s+saving = false;\s+beginning = false;/);
         expect(begins.trim()).toMatch(/if \(!same\) throw new UnreadableException\(\);$/);
-        expect(store.match(/beginning = true;/g)).toHaveLength(1);
+        expect(store.match(/beginning = (true|record == null);/g)).toEqual(['beginning = record == null;', 'beginning = true;']); // putBack's, only where there is none, and moveOver's
         const begun = shipped.filter(([, src]) => /\bKvellAccessStore\s*\.\s*moveOver\b/i.test(bare(src)));
         expect(begun.map(([f, src]) => [f, bare(src).match(/KvellAccessStore\s*\.\s*moveOver\(/gi).length])).toEqual([['KvellMove.cls', 1]]);
+        // The copy goes with every save of the records, and besides only by itself as a person is erased: the very pieces saved, at the newest entry's place, under a flag of its own, once the record is held.
+        const body = (name) => store.slice(store.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        expect(Object.fromEntries(['save', 'moveOver', 'takeNamesOut', 'takeNamesOutOfCopy', 'putBack', 'keepFound'].map((name) => [name, body(name).match(/\bcopy\([^;]*;/g)]))).toEqual({
+            save: ['copy(row, entry.Seq__c);'], moveOver: ['copy(row, entries.size() - 1);'], takeNamesOut: ['copy(row, nextPlace - 1);'], takeNamesOutOfCopy: ['copy(row, kept[0].Copy_Place__c);'], putBack: ['copy(row, entries[entries.size() - 1].Seq__c);'], keepFound: null
+        });
+        expect(store.match(/\bcopy\(/g)).toHaveLength(6);
+        expect(saying(/\bKvellAccessStore\s*\.\s*takeNamesOutOfCopy\b/i)).toEqual(['KvellMove.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*takeOutWhatWasErased\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(store.match(/putBodies\(row, kept\);/g)).toHaveLength(4);
+        expect(queriesIn('lockedCopy')).toEqual(['[SELECT Id FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE]']);
+        expect(body('copy')).toContain('for (Kvell_Move__c held : lockedCopy()) copy.Id = held.Id;');
+        expect(body('copy')).toContain('copy.put(COPIES[i], row.get(BODIES[i]));');
+        expect(store.match(/copying = true;/g)).toHaveLength(1);
+        expect(body('copy')).toMatch(/copying = true;\s+try \{[\s\S]+\} finally \{\s+copying = false;\s+\}$/);
+        // Of the move's record it names nothing but its key and the copy.
+        expect([...new Set(store.match(/\bKvell_Move__c\.\w+/g))].sort()).toEqual([1, 2, 3, 4].map((n) => `Kvell_Move__c.Copy_${n}__c`));
+        expect(queries.filter((q) => /Kvell_Move__c/.test(q)).flatMap((q) => q.match(/\b\w+__c\b/g)).filter((f) => !/^(Copy_([1-4]|Place)__c|Key__c|Kvell_Move__c)$/.test(f))).toEqual([]);
         // An entry is written over only as a person is erased, by names given to it, and then only its text.
         const takes = store.slice(store.indexOf(' takeNamesOut(')).split('\n    }')[0];
         expect(takes).toContain('update as system changed;');
         expect(takes.match(/Kvell_Access_Entry__c\([^)]*\)/g)).toEqual(['Kvell_Access_Entry__c(Id = entry.Id, Body__c = body)']);
         expect(store.match(/takingOut = true;/g)).toHaveLength(1);
         expect(takes).toMatch(/takingOut = true;\s+try \{\s+update as system changed;\s+\} finally \{\s+takingOut = false;\s+\}/);
-        expect(code.match(/Database\.\w+/g)).toEqual(['Database.setSavepoint', 'Database.rollback']);
-        expect(code.match(/new Kvell_\w+\([^)]+/g).map((m) => m.replace(/\s+/g, ' '))).toEqual(['new Kvell_Access__c(Id = record', 'new Kvell_Access__c(Key__c = KEY', 'new Kvell_Access__c(Id = record', 'new Kvell_Access_Entry__c(Id = entry.Id, Body__c = body', expect.stringMatching(/^new Kvell_Access_Entry__c\( Body__c = body/)]);
+        expect(code.match(/Database\.\w+/g)).toEqual(['Database.setSavepoint', 'Database.rollback', 'Database.setSavepoint', 'Database.rollback']); // save's and putBack's
+        expect(code.match(/new Kvell_\w+\([^)]+/g).map((m) => m.replace(/\s+/g, ' '))).toEqual(['new Kvell_Access__c(Id = record', 'new Kvell_Move__c(Copy_Place__c = newest', 'new Kvell_Access__c(Id = record', 'new Kvell_Access__c(Key__c = KEY', 'new Kvell_Access_Entry__c(Id = entry.Id, Body__c = body', expect.stringMatching(/^new Kvell_Access_Entry__c\( Body__c = body/)]);
         // The way past the triggers is private, counts only in a test, and is set by nothing here.
         expect(code).toMatch(/@TestVisible\s+private static Boolean openInTest = false;/);
         expect(code.split('\n').filter((l) => l.includes('openInTest')).map((l) => l.trim())).toEqual(['private static Boolean openInTest = false;', 'if (Test.isRunningTest() && openInTest) return;']);
@@ -1026,14 +1052,14 @@ describe('Salesforce files', () => {
     // Shipped Apex, but these files, that says this outside its comments.
     const saying = (pattern, ...but) => shippedApex().filter(([f, src]) => !but.includes(f) && pattern.test(bare(src))).map(([f]) => f).sort();
 
-    test('only the triggers, what matches the shares and the calls that must ask use KvellAccessStore, and only a location added or removed, or People and access, saves a change to access', () => {
+    test('only the triggers, what matches the shares and the calls that must ask use KvellAccessStore, and only a location added or removed, People and access, or the way back in, saves a change to access', () => {
         expect(saying(/\bKvellAccessStore\b/i, 'KvellAccessStore.cls')).toEqual([
             'KvellAccess.cls', 'KvellAccessDepartments.cls', 'KvellAccessEntry.trigger', 'KvellAccessJob.cls', 'KvellAccessNow.cls', 'KvellAccessParts.cls', 'KvellAccessRecords.trigger', 'KvellAccessSets.cls', 'KvellAccessShares.cls',
-            'KvellAnswers.cls', 'KvellCenter.trigger', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellLocations.cls', 'KvellMove.cls', 'KvellMoveSince.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellRequestEmail.cls'
+            'KvellAnswers.cls', 'KvellCenter.trigger', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellLocations.cls', 'KvellMove.cls', 'KvellMoveSince.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellRequestEmail.cls', 'KvellWayBack.cls'
         ]);
         expect(saying(/\bKvellAccessStore\s*\.\s*takeNamesOut\b/i)).toEqual(['KvellErase.cls']);
-        expect(saying(/\bKvellAccessStore\s*\.\s*save\b/i)).toEqual(['KvellAccessParts.cls', 'KvellPeople.cls']);
-        expect(saying(/\bKvellAccessStore\s*\.\s*lock\b/i)).toEqual(['KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellAccessShares.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*save\b/i)).toEqual(['KvellAccessParts.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*lock\b/i)).toEqual(['KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellAccessShares.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
         // It is the door's alone, and the door lets go of what it read as every change ends, one rolled back too.
         expect(saying(/\bKvellAccessParts\b/i, 'KvellAccessParts.cls')).toEqual(['KvellDoor.cls']);
         expect(saying(/\bKvellAccessStore\s*\.\s*letGo\b/i)).toEqual(['KvellDoor.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls']); // the tidying's after a department put back, whose lock went with it
@@ -1129,7 +1155,7 @@ describe('Salesforce files', () => {
         expect(apex('KvellAccessHourly').replace(/'[^']*'/g, "''")).not.toMatch(/KvellAccess(?!Hourly)|KvellMay/);
         expect(saying(/\bSystem\s*\.\s*schedule|\bKvellAccessHourly\b/i, 'KvellAccessHourly.cls')).toEqual(['KvellMoveStep.cls']);
         expect(saying(/\bDatabase\s*\.\s*executeBatch\b/i)).toEqual(['KvellAccessJob.cls', 'KvellMove.cls']);
-        expect(saying(/\bKvellAccessShares\b/i, 'KvellAccessShares.cls')).toEqual(['KvellAccessInSalesforce.cls', 'KvellAccessJob.cls', 'KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellMoveFacts.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellAccessShares\b/i, 'KvellAccessShares.cls')).toEqual(['KvellAccessInSalesforce.cls', 'KvellAccessJob.cls', 'KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellMoveFacts.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
         for (const name of ['KvellAccessShares', 'KvellAccessJob', 'KvellAccessNow', 'KvellAccessDepartments', 'KvellAccessHourly']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
     });
 
@@ -1197,19 +1223,22 @@ describe('Salesforce files', () => {
         const trigger = bare(fs.readFileSync(path.join(root, 'triggers/KvellMoveRecord.trigger'), 'utf8')).replace(/\s+/g, ' ').trim();
         expect(trigger).toBe('trigger KvellMoveRecord on Kvell_Move__c (before insert, before update, before delete, after undelete) { KvellMove.guard(Trigger.isDelete ? Trigger.old : Trigger.new, Trigger.isInsert || Trigger.isUpdate); }');
         expect(text(parse(path.join(root, 'triggers/KvellMoveRecord.trigger-meta.xml')), 'status')).toBe('Active');
-        expect(shippedApex().filter(([, src]) => /Kvell_Move__/i.test(bare(src))).map(([f]) => f).sort()).toEqual(['KvellMove.cls', 'KvellMoveRecord.trigger']);
+        expect(shippedApex().filter(([, src]) => /Kvell_Move__/i.test(bare(src))).map(([f]) => f).sort()).toEqual(['KvellAccessStore.cls', 'KvellMove.cls', 'KvellMoveRecord.trigger']);
+        expect(move).not.toMatch(/\bCopy_\w+__c\b/); // the copy is the store's
         // One record, whose key is always center, its long texts as long as the store cuts them.
         const kept = objects.find((o) => o.api === 'Kvell_Move__c');
         const facts = (name, tags) => tags.map((t) => text(kept.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
         expect(facts('Key__c', ['type', 'length', 'required', 'unique', 'caseSensitive'])).toEqual(['Text', '20', 'true', 'true', 'false']);
         expect(kept.rules.map((r) => [r.file, text(r.doc, 'active'), text(r.doc, 'errorConditionFormula')])).toEqual([['Only_Center.validationRule-meta.xml', 'true', 'Key__c <> "center"']]);
-        for (const name of ['Answers__c', 'Body_1__c', 'Body_2__c', 'Body_3__c', 'Body_4__c']) expect([name, ...facts(name, ['type', 'length'])]).toEqual([name, 'LongTextArea', '131072']);
+        for (const name of ['Answers__c', 'Body_1__c', 'Body_2__c', 'Body_3__c', 'Body_4__c', 'Copy_1__c', 'Copy_2__c', 'Copy_3__c', 'Copy_4__c']) expect([name, ...facts(name, ['type', 'length'])]).toEqual([name, 'LongTextArea', '131072']);
         // Two calls and no more, neither of them open or takeOver.
         expect([...move.matchAll(/@AuraEnabled\s+public static Map<String, Object> (\w+)\(/g)].map((m) => m[1])).toEqual(['page', 'change']);
         expect(move.match(/@AuraEnabled/g)).toHaveLength(2);
         expect(move).not.toMatch(/@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
         expect(saying(/\bKvellMove\s*\.\s*(open|takeOver|page|change)\b/i, 'KvellMove.cls')).toEqual([]); // which says takeOver() in its own words
-        expect(saying(/\bKvellMove\b/i, 'KvellMove.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellMoveLook.cls', 'KvellMoveRecord.trigger', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellMove\b/i, 'KvellMove.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellMoveLook.cls', 'KvellMoveRecord.trigger', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        expect(move).toContain('if ((saving || KvellAccessStore.isCopying()) && isOurs) return;');
+        expect(facts('Copy_Place__c', ['type', 'precision', 'scale'])).toEqual(['Number', '9', '0']);
         // The flag is private, counts only in a test, and is asked before anything else; test classes alone set it.
         expect(move).toMatch(/@TestVisible\s+private static Boolean movesInTest = false;/);
         expect(move.split('\n').filter((l) => l.includes('movesInTest')).map((l) => l.trim())).toEqual(['private static Boolean movesInTest = false;', 'return Test.isRunningTest() && movesInTest;']);
@@ -1259,6 +1288,44 @@ describe('Salesforce files', () => {
         // The kept test names none of Kvell's classes, so it goes on compiling beside an older version.
         const stays = apex('KvellStaysMovedTest').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
         expect(stays.match(/\bKvell\w+/g).filter((w) => !/^Kvell_Access(_Entry)?__c$/.test(w))).toEqual(['KvellStaysMovedTest']);
+    });
+
+    test('the way back in is for the Developer Console alone: nothing shipped calls it, no permission set names it, and each of its two asks the move\'s flag, then who runs the account, before anything is read', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const back = apex('KvellWayBack');
+        const method = (name) => back.slice(back.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        expect(back).toMatch(/^\s*public without sharing class KvellWayBack \{/);
+        expect(back).not.toMatch(/@\w*Aura|@RestResource|@InvocableMethod|@Http|\b(global|webservice|implements|virtual|abstract)\b/i);
+        expect([...back.matchAll(/^ {4}public static \w+ (\w+)\(/gm)].map((m) => m[1])).toEqual(['nameSuperAdmin', 'putBack', 'isPuttingBack']);
+        // The store asks it one thing, whether it is what puts back; no screen, permission set or other class names it at all.
+        expect(saying(/\bKvellWayBack\b/i, 'KvellWayBack.cls')).toEqual(['KvellAccessStore.cls']);
+        expect(apex('KvellAccessStore').match(/\bKvellWayBack\b[^;)]+/g)).toEqual(['KvellWayBack.isPuttingBack(']);
+        const others = [root, path.join(repo, 'core/screens')].flatMap(walk).filter((f) => !/\.(cls|trigger)$|KvellWayBack(Test)?\.cls-meta\.xml$/.test(f) && /\.(js|html|xml|ts)$/.test(f));
+        expect(others.length).toBeGreaterThan(100);
+        expect(others.filter((f) => /KvellWayBack(?!\.putBack ever reads it)/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual([]);
+        for (const name of ['nameSuperAdmin', 'putBack']) expect([name, method(name).split('\n')[1].trim()]).toEqual([name, 'mustBeTheRunner();']);
+        expect(method('mustBeTheRunner').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['if (!KvellMove.mayMove()) throw new RefusedException(NOT_YET);', 'if (!KvellMove.runsTheAccount(UserInfo.getUserId())) throw new RefusedException(NOT_THE_RUNNER);']);
+        // Who can sign in is asked under the lock, before whoever is named is looked at.
+        const names = method('nameSuperAdmin');
+        const order = ['KvellAccessStore.lock()', 'canBeRead(center)', 'KvellAccessNow.known()', 'whoCanSignIn(center, known)', 'if (!still.isEmpty())', 'accountOf(username, known)', 'name(center, person)', 'KvellAccessStore.save(center)'].map((said) => names.indexOf(said));
+        expect(order.includes(-1)).toBe(false);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        // What is put back is put back by one call, inside its own flag, which counts only while the move's does.
+        expect(saying(/\bKvellAccessStore\s*\.\s*(putBack|lockToPutBack|hasCopy)\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(back).toMatch(/puttingBack = true;\s+try \{\s+KvellAccessStore\.putBack\([^;]*;[\s\S]*?\} finally \{\s+puttingBack = false;/);
+        expect(back.match(/\bputtingBack = true;/g)).toHaveLength(1);
+        expect(back).toContain('return puttingBack && KvellMove.mayMove();');
+        // An erasure adds no entry, so every copy put back is held to the entries' titles and names; whose name was taken out, by person, only one that is behind.
+        expect(method('putBack')).toMatch(/if \(isBehind\) \{[^{}]*openNothing\(center\);\s+\}\s+KvellAccessStore\.takeOutWhatWasErased\(center, isBehind\);/);
+        expect(back.match(/takeOutWhatWasErased/g)).toHaveLength(1);
+        const takesOut = apex('KvellAccessStore').split('static void takeOutWhatWasErased(')[1].split('\n    }')[0];
+        expect(takesOut).toContain("if ('erasedName'.equals(what)) erased.add(KvellMay.idOf(fields.get('Person')));");
+        expect(takesOut).toMatch(/if \(!isBehind\) return;\s+for \([^;]*'users'\)\)\) if \(erased\.contains\(KvellMay\.idOf\(user\.get\('Person'\)\)\)\) user\.put\('Erased', true\);\s*$/);
+        expect(apex('KvellAccessStore')).toContain('if (!KvellWayBack.isPuttingBack() || !isHeld || center == null || made.isEmpty()) throw new UnreadableException();');
+        expect(saying(/\bKvellMayChange\s*\.\s*nameSuper\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(saying(/\bKvellMove\s*\.\s*(mayMove|runsTheAccount)\b/i, 'KvellMove.cls')).toEqual(['KvellWayBack.cls']);
+        for (const [q] of back.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        expect(back).not.toMatch(/\b(insert|update|upsert|delete|undelete|merge) as\b|\bDatabase\./i);
     });
 
     // ---------- who reads past what the person signed in may see (the page's "Reads past the person") ----------

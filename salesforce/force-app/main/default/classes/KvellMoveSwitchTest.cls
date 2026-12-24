@@ -42,6 +42,7 @@ private class KvellMoveSwitchTest {
         Assert.areEqual(hands, hands(), 'no owner, box or share has changed');
         Assert.isFalse(row.Answers__c.contains('Example Center'), 'the words typed are kept only where an erasure looks');
 
+        KvellTestAccess.assertCopied(true, 'the switch');
         Map<String, Object> center = KvellAccessStore.read();
         Assert.areEqual(KvellTestAccess.ZONE, center.get('zone'), 'the center\'s zone');
         Set<String> supers = new Set<String>();
@@ -84,6 +85,7 @@ private class KvellMoveSwitchTest {
         KvellMove.failInTest = false;
         KvellTestMove.assertNotMoved('a switch that failed');
         Assert.isFalse(KvellAccessStore.movedOver(), 'nor is it remembered as moved');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Move__c WHERE Copy_Place__c != null], 'nor is there a copy');
         Assert.isTrue(KvellMove.askedInTest.isEmpty(), 'nothing is tidied');
         Map<String, Object> salesforce = (Map<String, Object>) KvellTestMove.page().get('salesforce');
         Map<String, Object> stopped = (Map<String, Object>) salesforce.get('stopped');

@@ -116,6 +116,8 @@ public with sharing class KvellAccessParts {
         center.put('record', new List<Object>{ entry });
         try {
             KvellAccessStore.save(center);
+        } catch (KvellAccessStore.BusyException e) {
+            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY); // the copy's record, held for longer than Salesforce waits
         } catch (KvellAccessStore.UnreadableException e) {
             throw new KvellDoor.RefusalException(KvellAccessStore.UNREADABLE); // too long to be kept whole
         } catch (DmlException e) {
