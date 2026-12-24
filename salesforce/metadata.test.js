@@ -1052,7 +1052,9 @@ describe('Salesforce files', () => {
         const door = bare(fs.readFileSync(path.join(classes, 'KvellDoor.cls'), 'utf8'));
         expect(door).toMatch(/@TestVisible\s+private static Boolean adding = false;\s+@TestVisible\s+private static Id removing;/);
         expect(door.match(/\b(adding|removing)\s*=(?!=)/g)).toEqual(['removing =', 'removing =', 'adding =', 'adding =', 'adding =']);
-        expect(door).toMatch(/removing = id;\s+try \{\s+gone = KvellLocations\.remove\(id, untouchedFromFile\(id\)\);\s+\} finally \{\s+removing = null;\s+\}/);
+        // The delete is the last thing done: nothing after it can refuse, so no location is ever deleted and then put back.
+        expect(door).toMatch(/KvellAccessParts\.removed\([^;]*\);\s+if \(!ready\) return false;\s+removing = id;\s+try \{\s+KvellLocations\.remove\(id\);\s+\} finally \{\s+removing = null;\s+\}\s+return true;\s+\}/);
+        expect(door).toMatch(/Boolean gone = removeLocation\([^;]*\);\s+return new Map<String, Object>\{ 'ids' => new Map<String, Object>\(\), 'more' => !gone \};/);
         expect(door).toMatch(/adding = o == 'Kvell_Center__c';\s+try \{\s+insert as user record;\s+\} finally \{\s+adding = false;\s+\}/);
         expect(saying(/\bKvellDoor\s*\.\s*(adding|removing)\b/i)).toEqual([]);
         expect(saying(/\bKvellDoor\s*\.\s*is(Adding|Removing)\b/i)).toEqual(['KvellAccessDepartments.cls']);
