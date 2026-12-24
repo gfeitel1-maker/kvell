@@ -79,6 +79,7 @@ The answer is only as good as the records it was given. Every door that asks thi
 - **Remove every sign-in** of the person removed or stepping down, in the same save; and with a removal everything ACCESS-60 says, so
   nothing opens again if they are ever let back in. Say first when it would leave one super admin deciding alone.
 - **Hand over someone whose sign-in is turned off as removed,** so a super admin who can't get in never counts as one.
+  The one exception is whoever is being removed ([changes to access](access-changes.md), "What a door must do").
 - **Hand over one spelling of an id** (on Salesforce the 18-character one), as text; dates as text too; and never an id
   holding half a character or the replacement character (U+FFFD).
 - **Refuse a second user, part or position with an id already held.** An entry that doesn't count can't be removed or named here: the access
