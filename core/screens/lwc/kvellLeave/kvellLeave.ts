@@ -71,7 +71,7 @@ import {
     recordSearchShown,
     recordFormView
 } from './leaveAbsences';
-import { activeOn } from 'c/kvellRules';
+import { hasLeft } from 'c/kvellRules';
 import { startDay } from 'c/kvellRoundUp';
 import { EMAIL_IN } from 'c/kvellMessages';
 
@@ -1752,7 +1752,7 @@ export default class KvellLeave extends LightningElement {
         if (name === 'request') {
             const id = this.draft?.teacherId ?? '';
             // A teacher no longer active still shows as chosen rather than vanishing.
-            const inactive = this.teachers.some((t) => t.id === id && !activeOn(t, this.draft?.startDate || this._today));
+            const inactive = this.teachers.some((t) => t.id === id && hasLeft(t, this.draft?.startDate || this._today));
             const text = id ? `${this.teacherName(id)}${inactive ? ' (inactive)' : ''}` : '';
             // R5: those active on the request's first day (D153).
             // With no day yet, only Active counts (R5: the rules check inactiveFrom only against a date).

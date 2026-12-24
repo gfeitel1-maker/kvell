@@ -1,4 +1,4 @@
-import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, activeOn, cycleWeeks } from 'c/kvellRules';
+import { openWeekdays, REPEATS, repeatOf, datesOf, blocksMeet, repeatLanding, everyFewWeeks, hasLeft, cycleWeeks } from 'c/kvellRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { monthDay, shortDate, timeWords, addDays, checkTimes, checkKeptTimes, toMinutes, isDate } from 'c/kvellDateTime';
@@ -438,7 +438,7 @@ export function planNotReturning(data: Records | null | undefined, today: DateTe
     const teachers = data?.teachers ?? [];
     const words = data?.words;
     const byId = (id: Id) => teachers.find((t) => t.id === id);
-    const ids = [...new Set(teacherIds ?? [])].filter((id) => activeOn(byId(id), today));
+    const ids = [...new Set(teacherIds ?? [])].filter((id) => !hasLeft(byId(id), today));
     if (!ids.length) return { ok: false, why: `Tick each ${word('teacher', words)} who isn't returning first.`, unchanged: [] };
     const on = isDate(from) && from > today ? from : today;
     const inactiveNow = on === today;
@@ -446,7 +446,7 @@ export function planNotReturning(data: Records | null | undefined, today: DateTe
     const changed = [];
     const unchanged = [];
     for (const id of ids) {
-        // Only a teacher there passes activeOn above (a missing one is not active; the cast).
+        // Only a teacher there passes hasLeft above (a missing one has left; the cast).
         const t = byId(id) as Teacher;
         const ends = currentBlocks(data, id, on).map((b) => retireOf(b, on));
         // R44: their meetings from that day on end with their usual week, the days before kept (TEACH-9).

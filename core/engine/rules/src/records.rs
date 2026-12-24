@@ -8,32 +8,63 @@ use crate::sort::{sort_as_text, sort_values};
 use crate::value::{KeySet, Value, compare_text, list, record, text, trim};
 use crate::{Answer, Thrown};
 
-/// R5 (D153): what whether a teacher is active is read from, once: whether they are on the list at all (a
-/// record that is something, and not marked `active: false`; a missing "active" means active), and the day
-/// they stop being active when `inactiveFrom` is a date. The date asked decides the rest (`still_active`).
-pub(crate) fn activity(teacher: &Value) -> (bool, Option<Value>) {
-    let on_list = teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false));
-    let from = teacher.get("inactiveFrom");
-    (on_list, is_date(&from).then_some(from))
+/// R5 (D153, DATA-68): what whether a teacher is active is read from, once: whether they are on the list at
+/// all (a record that is something, and not marked `active: false`; a missing "active" means active), their
+/// first day when `firstDay` is a date, and the day they stop being active when `inactiveFrom` is one. The
+/// date asked decides the rest.
+pub(crate) struct Activity {
+    on_list: bool,
+    first_day: Option<Value>,
+    inactive_from: Option<Value>,
 }
 
-/// R5 (D153): a teacher read by `activity` is active on a date unless inactive from a day on or before it.
-pub(crate) fn still_active(on_list: bool, inactive_from: &Option<Value>, date: &Value) -> bool {
-    on_list
-        && !inactive_from
+impl Activity {
+    pub(crate) fn read(teacher: &Value) -> Activity {
+        let day = |field: &str| Some(teacher.get(field)).filter(is_date);
+        Activity {
+            on_list: teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false)),
+            first_day: day("firstDay"),
+            inactive_from: day("inactiveFrom"),
+        }
+    }
+
+    /// Marked inactive, or inactive from a day on or before the date.
+    pub(crate) fn has_left(&self, date: &Value) -> bool {
+        !self.on_list
+            || self
+                .inactive_from
+                .as_ref()
+                .is_some_and(|from| date.is_string() && from.le(date))
+    }
+
+    /// The date is before their first day.
+    pub(crate) fn starts_after(&self, date: &Value) -> bool {
+        self.first_day
             .as_ref()
-            .is_some_and(|from| date.is_string() && from.le(date))
+            .is_some_and(|first| date.is_string() && date.lt(first))
+    }
+
+    pub(crate) fn active_on(&self, date: &Value) -> bool {
+        !self.has_left(date) && !self.starts_after(date)
+    }
 }
 
-/// R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
-/// before it. A missing "active" means active.
+/// R5 (D153): a teacher is active on a date from their first day on, unless marked inactive, or inactive
+/// from a day on or before it. No first day means always; a missing "active" means active.
 pub fn active_on(teacher: &Value, date: &Value) -> bool {
-    let (on_list, inactive_from) = activity(teacher);
-    still_active(on_list, &inactive_from, date)
+    Activity::read(teacher).active_on(date)
+}
+
+/// R5 (DATA-68): whether a teacher has left by a date: marked inactive, or inactive from a day on or before
+/// it. Someone whose first day is still to come isn't active yet, and hasn't left. A plain list of names
+/// asks this; a plan, or a choice for a date, asks `active_on`. The screens ask it through the doorway
+/// (kvellRules' hasLeft), as `active_on` with the first day set aside, which is the same.
+fn has_left(teacher: &Value, date: &Value) -> bool {
+    Activity::read(teacher).has_left(date)
 }
 
 /// R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`; the same
-/// records when nobody's day has come.
+/// records when nobody's day has come. For lists of names, so someone who hasn't started stays as they are.
 pub fn teachers_as_of(data: &Value, today: &Value) -> Answer<Value> {
     let teachers = data.get("teachers");
     let leaving = |t: &Value| {
@@ -51,7 +82,7 @@ pub fn teachers_as_of(data: &Value, today: &Value) -> Answer<Value> {
     let out = list_of
         .iter()
         .map(|t| {
-            if !matches!(t.get("active"), Value::Bool(false)) && !active_on(t, today) {
+            if !matches!(t.get("active"), Value::Bool(false)) && has_left(t, today) {
                 t.with("active", Value::Bool(false))
             } else {
                 t.clone()

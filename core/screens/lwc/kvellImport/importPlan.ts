@@ -16,7 +16,7 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate, splitDates, isDate } from 'c/kvellDateTime';
 import { emailError, lengthOf } from 'c/kvellFieldErrors';
-import { openWeekdays, blocksMeet, repeatLanding, activeOn, everyFewWeeks, cycleWeeks } from 'c/kvellRules';
+import { openWeekdays, blocksMeet, repeatLanding, hasLeft, everyFewWeeks, cycleWeeks } from 'c/kvellRules';
 import type { Records, Id, DateText, TimeText, AgeGroup, Room, Teacher, UsualBlock } from 'kvell/types';
 import type { Cell, Row, Sheet, Spreadsheet, WriteCell, WriteSheet } from 'c/kvellSheets';
 import type { CenterWords } from 'c/kvellWords';
@@ -927,7 +927,7 @@ function planTeachers(ctx: Ctx, sources: Source[]): Map<string, Ref> {
     const known = planRecords(ctx, sources, 'teachers', {
         one: 'teacher',
         // A teacher's role is a required field (docs/data.md), so one Kvell holds has it.
-        facts: (t) => [Word(t.role as string, ctx.words), t.email, !activeOn(t, ctx.today) ? 'inactive' : ''].filter(Boolean).join(', '),
+        facts: (t) => [Word(t.role as string, ctx.words), t.email, hasLeft(t, ctx.today) ? 'inactive' : ''].filter(Boolean).join(', '),
         // A roster names a teacher once per room or set of days: their details come from their first row (IMPORT-33).
         repeatSaid: (r) => {
             if (r.section.kind !== 'roster') return true;

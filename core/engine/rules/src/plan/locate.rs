@@ -167,7 +167,9 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
         applying_blocks(ctx, &teacher_id)
     };
     // R44: a meeting alone is no usual schedule to flag (a teacher who left may still be listed in one).
-    if !active && blocks.iter().any(|&b| !ctx.all_blocks[b].meeting) {
+    // R5: nor is the usual schedule of someone who hasn't started: it waits for their first day.
+    let not_started = ctx.teachers[t].not_started(&ctx.date);
+    if !active && !not_started && blocks.iter().any(|&b| !ctx.all_blocks[b].meeting) {
         ctx.problem(vec![
             ("rule", s("R12")),
             ("kind", s("inactiveTeacher")),
@@ -237,7 +239,14 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
         if !active {
             ctx.problem(vec![
                 ("rule", s("R12")),
-                ("kind", s("inactiveTeacher")),
+                (
+                    "kind",
+                    s(if not_started {
+                        "notStarted"
+                    } else {
+                        "inactiveTeacher"
+                    }),
+                ),
                 ("teacherId", teacher_id.clone()),
                 ("coverId", cid),
             ]);

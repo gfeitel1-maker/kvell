@@ -9,7 +9,7 @@ import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Fields, Errors } from 'c/kvellUsualSchedule';
 import type { Settled } from 'c/kvellSaveTracker';
 import { LightningElement, api } from 'lwc';
-import { openWeekdays, repeatOf, datesOf, everyFewWeeks, activeOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
+import { openWeekdays, repeatOf, datesOf, everyFewWeeks, hasLeft, startsOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { whereWords } from 'c/kvellWhere';
 import { startDay } from 'c/kvellRoundUp';
@@ -1680,7 +1680,7 @@ function adopting(draft: Readonly<Record<string, unknown>>, made: Teacher, today
 
 /** A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59). */
 function draftOf(t: Teacher, on: DateText | undefined): TeacherValues {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', employeeNumber: t.employeeNumber ?? '', preferredChannel: t.preferredChannel ?? '', active: activeOn(t, on) };
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', employeeNumber: t.employeeNumber ?? '', preferredChannel: t.preferredChannel ?? '', active: !hasLeft(t, on) };
 }
 
 function weekdayNumber<T>(value: T): T | number {
@@ -1810,7 +1810,11 @@ function activeHint(state: State): string {
         }
         return 'Past days are kept.';
     }
-    if (t && activeOn(t, today) && isDate(t.inactiveFrom)) return `Inactive from ${longDate(t.inactiveFrom, today)}. Past days are kept.`;
+    // TEACH-672: a first day still to come is said first.
+    const first = startsOn(t, today);
+    const starts = first ? `Starts ${longDate(first, today)}. ` : '';
+    if (t && !hasLeft(t, today) && isDate(t.inactiveFrom)) return `${starts}Inactive from ${longDate(t.inactiveFrom, today)}. Past days are kept.`;
+    if (starts) return `${starts}Past days are kept.`;
     return 'Past days are kept.';
 }
 

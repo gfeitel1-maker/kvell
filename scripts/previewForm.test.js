@@ -13,8 +13,8 @@ const ME = 'preview-you';
 const BASE = 'https://kvell-try.example.workers.dev/';
 const asked = (over = {}) => ({ email: 'cara@example.invalid', kind: 'vacation', firstDay: '2026-12-15', lastDay: '', wholeDay: true, startTime: null, endTime: null, note: 'Family visit', extra: '', elapsedMs: 5000, ...over });
 
-function open(over = {}) {
-    const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-cara' ? { ...t, email: 'Cara@example.invalid' } : t)) });
+function open(over = {}, cara = {}) {
+    const data = smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-cara' ? { ...t, email: 'Cara@example.invalid', ...cara } : t)) });
     data.center = { ...data.center, name: 'Birch Example', formOff: false, ...over };
     const center = previewCenter(data, { me: ME, users: { [ME]: 'You' }, overseers: [ME, FORM_BY], today: MONDAY, at: AT });
     const form = previewForm(center.door, { today: MONDAY, base: () => BASE, now: () => new Date(2026, 11, 7, 10, 0) });
@@ -40,6 +40,15 @@ describe('the teacher form in the preview', () => {
         expect(form.opens(key)).toBe(null); // the old link stops at once
         expect(newKey()).not.toBe(newKey());
         for (const hash of ['', '#form=', '#form=short', '#other=x', `#form=${key}&x=1`]) expect(keyIn(hash)).toBe(null);
+    });
+
+    test('FORM-30 FORM-6 DATA-68 someone who hasn\'t started yet is matched, as one who hasn\'t left; someone gone is not', () => {
+        for (const [cara, matched] of [[{ firstDay: '2027-01-04' }, 't-cara'], [{ inactiveFrom: MONDAY }, undefined]]) {
+            const { center, form, here } = open({}, cara);
+            const key = keyIn(new URL(form.link(here, 'new').link).hash);
+            expect(form.send(key, asked()).outcome).toBe('sent');
+            expect(requests(center)[0].Teacher__c).toBe(matched);
+        }
     });
 
     test('FORM-30 FORM-3 FORM-6 a request sent from the link lands in Time off as New, from the teacher form, matched by email', async () => {

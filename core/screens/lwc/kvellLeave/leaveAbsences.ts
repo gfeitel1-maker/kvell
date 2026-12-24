@@ -1,4 +1,4 @@
-import { planDay, dayStatus, activeOn } from 'c/kvellRules';
+import { planDay, dayStatus, hasLeft } from 'c/kvellRules';
 import { daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { plain } from 'c/kvellSearch';
@@ -118,7 +118,7 @@ export function dayEffect(data: Records, date: DateText, words: CenterWords): st
 export function absenceRows(absences: readonly Absence[], teachers: readonly Teacher[], { query = '', personId = null, editingId, words, data = null }: { query?: string, personId?: Id | null, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }) {
     const typed = plain(query.trim());
     // R5: "(inactive)" as of the absence's own day (D153).
-    const inactiveOn = (id: Id, date: DateText) => teachers.some((t) => t.id === id && !activeOn(t, date));
+    const inactiveOn = (id: Id, date: DateText) => teachers.some((t) => t.id === id && hasLeft(t, date));
     // TEACH-670 (HIST-29): an erased person's absences are read, never opened to change.
     const erased = new Set(teachers.filter((t) => t.erased).map((t) => t.id));
     return absences
@@ -212,7 +212,7 @@ export function recordSearchShown(recordSearch: string | null, id: Id, editingId
     if (recordSearch !== null) return recordSearch;
     // An absence held with no teacher shows as such, rather than as an empty box.
     if (!id) return editingId ? teacherName(teachers, id) : '';
-    const inactive = teachers.some((t) => t.id === id && !activeOn(t, date));
+    const inactive = teachers.some((t) => t.id === id && hasLeft(t, date));
     return `${teacherName(teachers, id)}${inactive ? ' (inactive)' : ''}`;
 }
 

@@ -88,3 +88,23 @@ describe('R5 a shared address and closed days (D153)', () => {
         expect(p.done).toBe('Time off: Wed, Dec 30 to Fri, Jan 1; 2 closed days skipped, 3 days from Sat, Jan 2 skipped: Ben Sample is inactive from then.');
     });
 });
+
+describe('DATA-68 someone whose first day is still to come', () => {
+    const later = () => ({ ...data(), teachers: data().teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: null, firstDay: FIRST } : t)) });
+
+    test('DATA-68 LEAVE-1 they can be recorded absent from their first day on, and are never marked "(inactive)"', () => {
+        const d = later();
+        expect(activeTeachers(d.teachers, BEFORE).map((t) => t.id)).not.toContain('t-ben');
+        expect(activeTeachers(d.teachers, FIRST).map((t) => t.id)).toContain('t-ben');
+        expect(absenceRows([{ id: 'a1', teacherId: 't-ben', date: BEFORE }], d.teachers, { words: d.words })[0].teacher).toBe('Ben Sample');
+        expect(recordSearchShown(null, 't-ben', null, d.teachers, BEFORE)).toBe('Ben Sample');
+    });
+
+    test('DATA-68 LEAVE-10 Accept before their first day is refused with the day they start; from it on it is taken', () => {
+        const draft = { teacherId: 't-ben', reason: 'Sick', endDate: '', wholeDay: true, start: '', end: '' };
+        expect(acceptPlan(later(), { id: 'rq' }, { ...draft, startDate: BEFORE }).errors).toEqual([
+            { field: 'startDate', text: 'Ben Sample starts Mon, Jan 4. Enter that day or a later one as the first day.' }
+        ]);
+        expect(acceptPlan(later(), { id: 'rq' }, { ...draft, startDate: FIRST }).errors).toEqual([]);
+    });
+});

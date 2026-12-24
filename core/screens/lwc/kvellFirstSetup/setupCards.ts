@@ -1,6 +1,6 @@
 import type { Records, Center, Room, Teacher, AgeGroup, UsualBlock, DateText, Id } from 'kvell/types';
 import { Word, count, aWord } from 'c/kvellWords';
-import { activeOn, planDay } from 'c/kvellRules';
+import { hasLeft, planDay } from 'c/kvellRules';
 import { clock, weekdayOf, addDays } from 'c/kvellDateTime';
 
 /** a card of the first setup */
@@ -72,11 +72,11 @@ export function weekOf(d: Records, teacherId: Id, today: DateText | undefined): 
     return (d.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && (!b.effectiveUntil || !today || b.effectiveUntil >= today));
 }
 
-/** The active rooms and teachers, as of today (R5). */
+/** The active rooms, and the teachers not gone as of today (R5: one who starts later is set up too). */
 function activeOf(d: Records, today: DateText | undefined) {
     return {
         rooms: (d.rooms ?? []).filter((r) => r.active !== false),
-        teachers: (d.teachers ?? []).filter((t) => activeOn(t, today))
+        teachers: (d.teachers ?? []).filter((t) => !hasLeft(t, today))
     };
 }
 

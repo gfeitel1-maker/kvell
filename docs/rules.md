@@ -24,7 +24,7 @@ the one recorded from the rules in JavaScript before they were removed. Its `REA
 | R2a | A special day closes the whole day, opens late or closes early, for the center or chosen rooms; usual schedules shrink to fit | built |
 | R3 | An absence removes the teacher from everything for its time | built |
 | R4 | A cover moves its teacher out of their usual place, breaks included | built |
-| R5 | An inactive teacher's blocks and covers count for nothing; one inactive from a day (D153) is inactive on that day and after, every screen judging the date it plans or acts on, and a plain list of names judging today | built |
+| R5 | An inactive teacher's blocks and covers count for nothing; one inactive from a day (D153) is inactive on that day and after, every screen judging the date it plans or acts on, and a plain list of names judging today. One with a first day (DATA-68) isn't active before it: a plan and a choice for a date leave them out until then, their usual schedule before it is no problem to say, and a cover before it counts for nothing and is said. They haven't left, though (the doorway's `hasLeft`): a plain list of names, and the word "inactive", ask whether someone has left | built |
 | R6 | A room needs its set child count ÷ children per teacher, rounded up; nap figure in the room's nap window. Its daily child count is retired (R26) | built |
 | R7 | Present = teachers placed in the room by usual blocks or covers, minus absent and moved | built |
 | R8 | Under = fewer present than required, as stretches with the shortfall | built |
@@ -255,6 +255,7 @@ fields it uses.
 | noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
 | notADate | R1, R23, R31, R36 | usual block, special day or program day | A usual block's effective date or chosen date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
 | notATime | R11, R22, R24, R31, R39 | record | A time that isn't a time, or an absence's one time that can't begin or end it (a start of 24:00, an end of 00:00) |
+| notStarted | R5, R12 | teacher, cover | A cover before its teacher's first day fills nothing |
 | notOnFiveMinutes | R11, R22, R24, R31 | record | A time that isn't on a 5-minute mark |
 | nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |
 | oneTimeAbsence | R39 | teacher, absence, times | An absence with only one of its two times, counted as the whole shift its time falls in (or to the day's end or from its start, with no shift that way); the admin confirms or fixes its times |

@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
 import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } from 'c/kvellDateTime';
 import { failedWords } from 'c/kvellSaveTracker';
-import { activeOn } from 'c/kvellRules';
+import { hasLeft } from 'c/kvellRules';
 import { youngestFirst, groupNames, ratioOf } from 'c/kvellRoomFacts';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
@@ -621,8 +621,8 @@ export default class KvellFirstSetup extends LightningElement {
     // ---------- teachers (SETUP-176) ----------
 
     get activeTeachers() {
-        // Counted as the cards count them: active on the day setup looks at (cardsOf).
-        return (this.source?.teachers ?? []).filter((t) => activeOn(t, this.today));
+        // Counted as the cards count them: not gone by the day setup looks at (cardsOf).
+        return (this.source?.teachers ?? []).filter((t) => !hasLeft(t, this.today));
     }
 
     get teacherRows() {

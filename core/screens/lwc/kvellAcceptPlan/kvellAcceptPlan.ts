@@ -1,4 +1,4 @@
-import { isOpenOn, activeOn, choosable, planDay } from 'c/kvellRules';
+import { isOpenOn, activeOn, choosable, startsOn, planDay } from 'c/kvellRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, aWord } from 'c/kvellWords';
@@ -292,7 +292,11 @@ export function acceptPlan(data: Records | null | undefined, request: LeaveReque
     // the days from that day on are skipped below and said.
     // checkDraft has refused an Accept with no first day, and there are no errors here.
     if (!cancel && !errors.length && teacher && !choosable(teacher, record.startDate as DateText)) {
-        errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
+        // DATA-68: someone who hasn't started by then is said so; their days from their first one can be recorded.
+        const starts = startsOn(teacher, record.startDate);
+        errors.push(starts
+            ? { field: 'startDate', text: `${nameOf(data, record.teacherId)} starts ${shortDate(starts)}. Enter that day or a later one as the first day.` }
+            : { field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
     }
     let removed: Absence[] = [];
     let inactiveDays = 0; // R5 (D153): days on or after the day the teacher is inactive from, never recorded

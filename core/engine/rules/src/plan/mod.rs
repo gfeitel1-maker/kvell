@@ -53,28 +53,30 @@ pub struct Teacher {
     pub role: Value,
     /// R13a: their role is "lead".
     pub lead: bool,
-    /// R5: a record that is something and not marked `active: false`.
-    on_list: bool,
-    /// R5 (D153): the day they stop being active, when `inactiveFrom` is a date.
-    inactive_from: Option<Value>,
+    /// R5 (D153): on the list or not, their first day and the day they stop.
+    activity: crate::records::Activity,
 }
 
 impl Teacher {
     pub fn read(rec: &Value) -> Teacher {
-        let (on_list, inactive_from) = crate::records::activity(rec);
         Teacher {
             id: rec.get("id"),
             name: rec.get("name"),
             role: rec.get("role"),
             lead: is_lead(rec),
-            on_list,
-            inactive_from,
+            activity: crate::records::Activity::read(rec),
         }
     }
 
-    /// R5 (D153): active on a date unless marked inactive, or inactive from a day on or before it.
+    /// R5 (D153): active on a date from their first day on, unless marked inactive, or inactive from a day
+    /// on or before it.
     pub fn active_on(&self, date: &Value) -> bool {
-        crate::records::still_active(self.on_list, &self.inactive_from, date)
+        self.activity.active_on(date)
+    }
+
+    /// R5: they haven't left by a date, and their first day is after it.
+    pub fn not_started(&self, date: &Value) -> bool {
+        self.activity.starts_after(date) && !self.activity.has_left(date)
     }
 }
 

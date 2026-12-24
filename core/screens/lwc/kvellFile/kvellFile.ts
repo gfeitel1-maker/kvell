@@ -49,7 +49,7 @@ export type Entry = { ref: string, record: FileRecord };
 export type Step = { def: ListDef, rows: Entry[], linked?: Link };
 export type Progress = (done: number, total: number) => void;
 /** a record as Salesforce's rules read it (SALESFORCE_RULES) */
-export type RuleRecord = Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown, usualStart?: unknown, usualEnd?: unknown };
+export type RuleRecord = Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown, usualStart?: unknown, usualEnd?: unknown, firstDay?: unknown, inactiveFrom?: unknown };
 /** what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds */
 export type FieldKind = 'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'weeks' | 'weekMarks' | 'none';
 /** a field the open writes: its kind; the most characters (a list's, joined as it is saved); the most digits of a whole number; the values a choice takes, in the rules' names */
@@ -148,7 +148,7 @@ export const FIELD_LIMITS: Record<'center' | ListName, Record<string, FieldLimit
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
         rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
         teachers: {
-            name: NAME, role: choice(['lead', 'assistant', 'float', 'substitute', 'admin']), active: YES_NO, inactiveFrom: DATE, qualifiedLead: YES_NO,
+            name: NAME, role: choice(['lead', 'assistant', 'float', 'substitute', 'admin']), active: YES_NO, firstDay: DATE, inactiveFrom: DATE, qualifiedLead: YES_NO,
             email: { kind: 'email', max: 80 }, mobile: text(40), employeeNumber: text(40), preferredChannel: choice(CHANNELS),
             // FILE-22, DATA-67: whether the person's details were erased; an erased one is "Former teacher" with nothing else of them.
             erased: YES_NO
@@ -289,7 +289,10 @@ export const SALESFORCE_RULES: Partial<Record<'center' | ListName, { needs?: str
             Nap_On_Five_Minutes: (r) => offFive(r.napStart) || offFive(r.napEnd)
         }
     },
-    teachers: { needs: ['role'] },
+    teachers: {
+        needs: ['role'],
+        rules: { First_Day_Before_Inactive: (r) => !emptyAsSaved(r.firstDay) && !emptyAsSaved(r.inactiveFrom) && String(r.inactiveFrom) <= String(r.firstDay) }
+    },
     requests: { needs: ['source', 'status'] },
     usualBlocks: {
         needs: ['teacherId', 'kind', 'start', 'end'],

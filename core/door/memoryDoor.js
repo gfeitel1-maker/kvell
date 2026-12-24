@@ -34,8 +34,8 @@
  * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
  *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
  *   docs/engineering/door-contract.md);
- * - Salesforce's validation rules for times on 5-minute marks, an end after its start and a ratio of at
- *   least 1, in their own words (SALESFORCE_REFUSES, DATA-62, D234).
+ * - Salesforce's validation rules for times on 5-minute marks, an end after its start, a ratio of at
+ *   least 1 and a teacher's first day before the day they are inactive from, in their own words (SALESFORCE_REFUSES, DATA-62, D234).
  * Not modelled: field types and Salesforce's other validation rules and required fields, any other sharing
  * and field access, and the loader's date limits other than absences, covers, marked-fine rooms and day
  * changes in range. Support codes are the host's (core/door/host.ts, HIST-10).
@@ -196,7 +196,7 @@ const SE = ['Start_Time__c', 'End_Time__c'];
  * DATA-62 (D234): Salesforce's validation rules every keeper holds, object by object, each rule in the order of
  * its name (as Salesforce's objects name them; scripts/memoryDoor.test.js holds this to their files): `five`,
  * times that must be on 5-minute marks; `after`, a start and an end the end must be after (both given); `atLeastOne`,
- * numbers under 1 refused (given); each with the rule's own words. The Rust keeper holds the same (validation.rs).
+ * numbers under 1 refused (given); `later`, two dates the second of which must be after the first (both given); each with the rule's own words. The Rust keeper holds the same (validation.rs).
  */
 export const SALESFORCE_REFUSES = {
     Kvell_Absence__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }],
@@ -224,6 +224,8 @@ export const SALESFORCE_REFUSES = {
         { rule: 'Close_After_Open', after: ['Open_Time__c', 'Close_Time__c'], message: 'Closing must be after opening.' },
         { rule: 'On_Five_Minutes', five: ['Open_Time__c', 'Close_Time__c'], message: FIVE }
     ],
+    // DATA-68: somebody inactive from their first day or before it would never have been there at all.
+    Kvell_Teacher__c: [{ rule: 'First_Day_Before_Inactive', later: ['First_Day__c', 'Inactive_From__c'], message: 'The first day must be before the day they are inactive from.' }],
     Kvell_Usual_Block__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }]
 };
 /** A number Salesforce would hold: a JSON number, or text of one (a blank, a yes or no, or other text is none). */
@@ -236,6 +238,7 @@ export function salesforceRefuses(o, r) {
         if (pairs.some(([start, end]) => at(start) !== null && at(end) !== null && at(end) <= at(start))) return rule.message;
         if ((rule.five ?? []).some((field) => at(field) !== null && at(field) % 5 !== 0)) return rule.message;
         if ((rule.atLeastOne ?? []).some((field) => numberIn(r[field]) !== null && numberIn(r[field]) < 1)) return rule.message;
+        if (rule.later && rule.later.every((field) => isDate(r[field])) && r[rule.later[1]] <= r[rule.later[0]]) return rule.message;
     }
     return null;
 }

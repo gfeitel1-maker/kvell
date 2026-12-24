@@ -579,4 +579,20 @@ private class KvellControllerTest {
         for (SObject t : result.get('teachers')) if (t.Id == ana.Id) read = (Date) t.get('Inactive_From__c');
         Assert.areEqual(MONDAY.addDays(90), read, 'a teacher not returning for a new school year is read with the day they stop (D153)');
     }
+
+    // DATA-68
+    @IsTest
+    static void loadsATeachersFirstDay() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example' LIMIT 1];
+        ana.First_Day__c = MONDAY.addDays(30);
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            update ana;
+            result = loaded(MONDAY, MONDAY.addDays(6));
+        }
+        Date read;
+        for (SObject t : result.get('teachers')) if (t.Id == ana.Id) read = (Date) t.get('First_Day__c');
+        Assert.areEqual(MONDAY.addDays(30), read, 'a teacher who starts later is read with their first day');
+    }
 }

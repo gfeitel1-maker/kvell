@@ -142,6 +142,22 @@ private class KvellTimeOffFormTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c], 'nothing becomes an absence until an admin accepts it');
     }
 
+    // FORM-6 DATA-68
+    @IsTest
+    static void someoneWhoHasNotStartedYetIsMatchedAsATeacherWhoHasNotLeft() {
+        User u = guest();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example'];
+        ana.First_Day__c = today().addDays(30);
+        // After a user is made, Kvell's records go in as another transaction would (MIXED_DML).
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update ana;
+        }
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid').outcome);
+        List<Kvell_Request__c> requests = saved();
+        Assert.areEqual(1, requests.size());
+        Assert.areEqual(ana.Id, requests[0].Teacher__c, 'linked: only someone who has left goes unmatched');
+    }
+
     // FORM-5 FORM-6
     @IsTest
     static void anUnknownInactiveOrSharedAddressStillSavesUnmatchedAndHearsTheSameThanks() {

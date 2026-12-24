@@ -152,6 +152,8 @@ export interface Teacher {
     qualifiedLead?: boolean;
     /** Missing means active. */
     active?: boolean;
+    /** DATA-68: the first day they count as active; missing or blank means always. Held only when there is one. */
+    firstDay?: DateText | null;
     inactiveFrom?: DateText | null;
     email?: string;
     mobile?: string;

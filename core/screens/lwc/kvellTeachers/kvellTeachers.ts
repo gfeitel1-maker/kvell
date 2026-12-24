@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { openWeekdays, repeatOf, everyFewWeeks, activeOn, teachersAsOf } from 'c/kvellRules';
+import { openWeekdays, repeatOf, everyFewWeeks, hasLeft, startsOn, teachersAsOf } from 'c/kvellRules';
 import { NO_NAME } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, longDate, isDate } from 'c/kvellDateTime';
@@ -259,14 +259,17 @@ export function buildView(state: State) {
             const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
             const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
             // TEACH-59: a stop planned for a later day is said.
-            const stops = activeOn(t, today) && isDate(t.inactiveFrom) ? `, inactive from ${monthDay(t.inactiveFrom)}` : '';
+            const stops = !hasLeft(t, today) && isDate(t.inactiveFrom) ? `, inactive from ${monthDay(t.inactiveFrom)}` : '';
+            // TEACH-672: so is a first day still to come; they are in their usual group, never among the inactive.
+            const first = startsOn(t, today);
+            const starts = first ? `, starts ${monthDay(first)}` : '';
             const chosen = t.id === chosenId;
             return {
                 id: t.id,
                 name: nameOf(t),
-                facts: `${where} · ${roleLabel(t.role, words)}${qualified}${stops}`,
+                facts: `${where} · ${roleLabel(t.role, words)}${qualified}${starts}${stops}`,
                 // R5: as of the day the screen works from (a new school year's first day, TEACH-58).
-                active: activeOn(t, today),
+                active: !hasLeft(t, today),
                 placed,
                 substitute: t.role === 'substitute',
                 // TEACH-61 (D163): an admin is called in when needed, with no usual week, as a substitute is.
