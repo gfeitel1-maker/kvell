@@ -34,8 +34,9 @@ async function type(el, input, value) {
 }
 
 /** The page over these calls; `more` changes what the page's call answers, `change` what a change is answered with (nothing: as played). */
-async function open(center = 'move', { more = () => ({}), change = () => null, alone = false, played } = {}) {
+async function open(center = 'move', { more = () => ({}), change = () => null, alone = false, played, own = () => {} } = {}) {
     const calls = played ? playMove(played, NOW) : moveCenter(center, '2026-12-07', NOW).move.calls;
+    own(calls);
     const sent = [];
     const over = {
         page: jest.fn(async () => {
@@ -460,6 +461,28 @@ describe('the yes', () => {
             page.stop();
             resetPage();
         }
+    });
+
+    test('a yes nobody heard back about that did move the center says only that, once the page is read', async () => {
+        let isDown = false;
+        const down = () => Object.assign(new Error('No connection.'), { lost: true });
+        let calls;
+        page = await open('move-ready', { more: () => {
+            if (isDown) throw down();
+            return {};
+        }, change: async (c) => {
+            if (c.do !== 'yes') return null;
+            isDown = true;
+            await calls.change(c); // taken, and its answer lost
+            throw down();
+        }, own: (played) => (calls = played) });
+        const { el } = page;
+        await press(el, 'yes');
+        expect(q(el, '[data-problem]').textContent).toMatch(/Press "Try again"/);
+        isDown = false;
+        await press(el, 'read');
+        expect(title(el)).toBe('This center is moved over.');
+        expect(q(el, '[data-problem]')).toBeNull();
     });
 
     test('once the page is read after a yes nobody heard back about, it says so, and yes can be pressed again', async () => {

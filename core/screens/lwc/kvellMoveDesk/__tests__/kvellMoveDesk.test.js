@@ -378,6 +378,16 @@ describe('names an erasure cleared', () => {
         await d.work(typedSince(name('Maple')));
         expect(gone(d)).toBe(false);
     });
+
+    test('are not said again when one typed since is refused for what another tab kept, and sent again', async () => {
+        const { d, erase } = await erased();
+        erase();
+        await d.work({ do: 'read' });
+        Object.assign(d.kept, { answers: { Zone: 'UTC' }, draft: d.kept.draft + 1 });
+        await d.work(typedSince(name('Maple')));
+        expect(d.kept.answers).toEqual({ Zone: 'UTC', Name: 'Maple' });
+        expect(gone(d)).toBe(false);
+    });
 });
 
 describe('asked about again by itself', () => {
@@ -460,6 +470,16 @@ test('an answer given while Kvell is asked to look again is kept once it has', a
     await looking;
     expect(d.sent().map((c) => c.do)).toEqual(['look', 'answer']);
     expect(d.last().unkept).toBe(0);
+});
+
+test('a look nobody heard back about is no unheard yes', async () => {
+    const d = door({ change: async () => {
+        throw lost();
+    } });
+    await d.work({ do: 'open' });
+    d.calls.page.mockRejectedValueOnce(lost());
+    await d.work({ do: 'look' });
+    expect(d.last()).toMatchObject({ unheard: false, answer: { do: 'look', unknown: true }, error: lost().message });
 });
 
 describe('the yes to one super admin is to whoever it was given for', () => {
