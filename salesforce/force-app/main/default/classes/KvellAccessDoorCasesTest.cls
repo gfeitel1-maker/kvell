@@ -111,19 +111,19 @@ private class KvellAccessDoorCasesTest {
 
     /** The base's records, a center not moved over yet, each list in one save, and the people chosen for a location. */
     private static void makeRecords(Map<String, Object> base) {
-        Map<String, Object> lists = mapOf(base.get('records'));
-        for (String listName : lists.keySet()) Assert.isTrue(OBJECT_OF.containsKey(listName), 'the table holds ' + listName + ' now: say here how they are made');
+        Map<String, Object> given = mapOf(base.get('records'));
+        for (String listName : given.keySet()) Assert.isTrue(OBJECT_OF.containsKey(listName), 'the table holds ' + listName + ' now: say here how they are made');
         for (String listName : LISTS) {
             List<SObject> records = new List<SObject>();
             List<String> tableIds = new List<String>();
-            for (Object raw : listOf(lists.get(listName))) {
+            for (Object raw : listOf(given.get(listName))) {
                 Map<String, Object> fields = (Map<String, Object>) translated(raw);
                 String tableId = (String) ((Map<String, Object>) raw).get('Id');
                 fields.remove('Id');
                 if (listName == 'usualBlocks' && !ids.containsKey((String) ((Map<String, Object>) raw).get('Teacher__c'))) continue; // of a teacher who isn't there
                 if ((listName == 'rooms' || listName == 'teachers') && !fields.containsKey('Center__c')) {
-                    Assert.areEqual(1, listOf(lists.get('centers')).size(), 'a record says no location, and there are several');
-                    fields.put('Center__c', ids.get((String) mapOf(listOf(lists.get('centers'))[0]).get('Id')));
+                    Assert.areEqual(1, listOf(given.get('centers')).size(), 'a record says no location, and there are several');
+                    fields.put('Center__c', ids.get((String) mapOf(listOf(given.get('centers'))[0]).get('Id')));
                 }
                 tableIds.add(tableId);
                 records.add((SObject) JSON.deserialize(JSON.serialize(whole(OBJECT_OF.get(listName), fields)), Type.forName(OBJECT_OF.get(listName))));
