@@ -472,26 +472,30 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * For KvellWayBack alone, on a copy that is behind: what erasures did that it may not know of. A position's title and a part's name are as
-     * the entries that copied them say, which an erasure rewrites and nothing else changes, and whoever ever had their name taken out has it out
-     * again, until they are let back in. What no entry holds stays as the copy has it.
+     * For KvellWayBack alone, on every copy put back: what erasures did that it may not know of. A position's title and a part's name are as
+     * the entries that copied them say, which an erasure rewrites and nothing else changes. An erasure adds no entry, so a copy at the newest
+     * one's place may be from before it too. Taking someone's own name out does add one, so only in a copy that is behind has whoever ever had it
+     * taken out, by any sign-in of theirs, it out again, until they are let back in. What no entry holds stays as the copy has it.
      */
-    public static void takeOutWhatWasErased(Map<String, Object> center) {
+    public static void takeOutWhatWasErased(Map<String, Object> center, Boolean isBehind) {
         Map<String, Map<String, Object>> parts = KvellMay.heldOnce(KvellMay.records(center.get('parts')));
         Map<String, Map<String, Object>> positions = KvellMay.heldOnce(KvellMay.records(center.get('positions')));
-        Set<String> erased = new Set<String>();
+        Set<String> erased = new Set<String>(); // people
         for (Kvell_Access_Entry__c entry : [SELECT Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('erasedName', 'addedPosition', 'moved') WITH SYSTEM_MODE]) {
             Object held = entryIn(entry);
             if (!(held instanceof Map<String, Object>)) continue;
             Map<String, Object> fields = (Map<String, Object>) held;
             String what = KvellMay.idOf(fields.get('What'));
-            if ('erasedName'.equals(what)) erased.addAll(KvellAccessNow.signInsOf(center, KvellMay.idOf(fields.get('User'))));
+            // By the person the entry says: the copy may be from before the sign-in it names, and hold only another of theirs.
+            if ('erasedName'.equals(what)) erased.add(KvellMay.idOf(fields.get('Person')));
             if ('addedPosition'.equals(what)) sayAs(positions.get(KvellMay.idOf(fields.get('Position'))), 'Title', fields);
             if (!'moved'.equals(what)) continue;
             for (Map<String, Object> part : KvellMay.records(fields.get('Parts'))) sayAs(parts.get(KvellMay.idOf(part.get('Id'))), 'Name', part);
             for (Map<String, Object> position : KvellMay.records(fields.get('Positions'))) sayAs(positions.get(KvellMay.idOf(position.get('Id'))), 'Title', position);
         }
-        for (Map<String, Object> user : KvellMay.records(center.get('users'))) if (erased.contains(KvellMay.idOf(user.get('Id')))) user.put('Erased', true);
+        erased.remove(null);
+        if (!isBehind) return;
+        for (Map<String, Object> user : KvellMay.records(center.get('users'))) if (erased.contains(KvellMay.idOf(user.get('Person')))) user.put('Erased', true);
     }
 
     /** This text of a record as an entry has it, when both have one. */

@@ -416,15 +416,23 @@ public with sharing class KvellPeople {
     }
 
     /**
-     * Whether any of these entries named this person or was done by them, by any sign-in of theirs, while there is another super admin: they
-     * may not put away the word of it themselves. One whose account is turned off or frozen for now is still another.
+     * Whether any of these entries named this super admin or was done by them, by any sign-in of theirs, while there is another whom none of them is
+     * about: they may not put away the word of it themselves. When every super admin is one they are about, any of them may, or nobody ever could.
+     * One whose account is turned off or frozen for now is still another.
      */
-    private static Boolean isAbout(Map<String, Object> center, String me, List<Map<String, Object>> entries, String day) {
-        if (!KvellMay.may(center, me, new Map<String, Object>{ 'do' => 'stepDown' }, day).equals('yes')) return false;
-        Set<String> theirs = KvellAccessNow.signInsOf(center, me);
+    private static Boolean isAbout(Map<String, Object> center, String me, List<Map<String, Object>> entries) {
+        Set<String> named = new Set<String>();
         for (Map<String, Object> entry : entries) {
-            if (theirs.contains(KvellMay.idOf(entry.get('User'))) || theirs.contains(KvellMay.idOf(entry.get('By')))) return true;
+            named.add(KvellMay.idOf(entry.get('User')));
+            named.add(KvellMay.idOf(entry.get('By')));
         }
+        named.remove(null);
+        List<Map<String, Object>> users = KvellMay.records(center.get('users'));
+        Set<String> about = new Set<String>(); // by person
+        for (Map<String, Object> user : users) if (named.contains(KvellMay.idOf(user.get('Id')))) about.add(KvellMay.idOf(user.get('Person')));
+        Map<String, Map<String, Object>> counting = KvellMay.counting(users);
+        if (!KvellMay.isSuper(counting.get(me)) || !about.contains(KvellMay.idOf(counting.get(me).get('Person')))) return false;
+        for (Map<String, Object> user : counting.values()) if (KvellMay.isSuper(user) && !about.contains(KvellMay.idOf(user.get('Person')))) return true;
         return false;
     }
 
@@ -452,7 +460,7 @@ public with sharing class KvellPeople {
         if ('seen'.equals(what)) {
             Map<Integer, Map<String, Object>> waiting = KvellAccessStore.waitingToBeSeen();
             for (Integer place : waiting.keySet()) if (now.get('toSee') == null || place > (Integer) now.get('toSee')) now.put('toSee', place);
-            now.put('aboutYou', isAbout(center, me, waiting.values(), day)); // of the records as stored
+            now.put('aboutYou', isAbout(center, me, waiting.values())); // of the records as stored
         }
         if ('addPosition'.equals(what)) now.put('titleNames', KvellErase.namesSomeone(KvellMay.idOf(change.get('title')), namesOf(people(center, known))));
         center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) || 'eraseName'.equals(what) ? KvellMay.idOf(change.get('user')) : null);

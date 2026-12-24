@@ -880,7 +880,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const known = Object.entries(users).filter(([Id]) => !left.includes(Id)).map(([Id, Name]) => ({ Id, Name }));
         const handed = handedOver(['remove', 'eraseName'].includes(change?.do) ? change.user : undefined);
         const titleNames = change?.do === 'addPosition' && namesSomeone(change.title, everyone().map((p) => p.name));
-        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames, toSee: toSee(access?.record).at(-1) ?? null, aboutYou: change?.do === 'seen' && isToSeeAbout(access, actor, today()) });
+        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames, toSee: toSee(access?.record).at(-1) ?? null, aboutYou: change?.do === 'seen' && isToSeeAbout(access, actor) });
         return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
     }
 

@@ -296,8 +296,12 @@ private class KvellWayBackTest {
     }
 
     private static void insertCopy(String text) {
+        insertCopy(text, -1);
+    }
+
+    private static void insertCopy(String text, Integer place) {
         KvellMove.pastInTest = true;
-        insert new Kvell_Move__c(Key__c = 'center', Copy_1__c = text, Copy_Place__c = -1);
+        insert new Kvell_Move__c(Key__c = 'center', Copy_1__c = text, Copy_Place__c = place);
         KvellMove.pastInTest = false;
     }
 
@@ -383,25 +387,56 @@ private class KvellWayBackTest {
     @IsTest
     static void aCopyThatIsBehindBringsNoErasedNameBack() {
         meet();
-        Map<String, Object> older = usual();
-        ((Map<String, Object>) ((List<Object>) older.get('parts'))[0]).put('Name', 'Ana Example House');
-        KvellMay.records(older.get('positions'))[0].put('Title', 'Ana Example');
-        String lead = (String) KvellMay.records(older.get('positions'))[0].get('Id');
-        KvellMay.records(older.get('users'))[4].remove('Erased');
+        Map<String, Object> older = beforeAnErasure();
         insertCopy(JSON.serialize(older));
+        // His name was taken out by another sign-in of his, Jordan's here, which the copy doesn't have yet.
         KvellTestAccess.past('insert', new List<SObject>{
-            entry(0, new Map<String, Object>{
-                'What' => 'moved', 'Parts' => new List<Object>{ new Map<String, Object>{ 'Id' => DIVISION, 'Name' => 'Former teacher House' } },
-                'Positions' => new List<Object>{ new Map<String, Object>{ 'Id' => lead, 'Title' => 'Former teacher' } }
-            }),
-            entry(1, new Map<String, Object>{ 'What' => 'erasedName', 'User' => idOf('Blake') })
+            movedSinceErased(older), entry(1, new Map<String, Object>{ 'What' => 'erasedName', 'User' => idOf('Jordan'), 'Person' => KvellMay.records(older.get('users'))[4].get('Person') })
         });
         done(true, 'Dana', 'put back');
+        assertNoErasedText();
+        Assert.areEqual(true, userOf('Blake').get('Erased'), 'Blake\'s own');
+        Assert.isFalse(userOf('Sam').containsKey('Erased'), 'and nobody else\'s');
+    }
+
+    // An erasure adds no entry, so a copy at the newest one's place may be from before it: no title or part's name comes back, and all else is as the copy has it.
+    @IsTest
+    static void aCopyThatIsNotBehindBringsNoErasedTextBack() {
+        meet();
+        Map<String, Object> older = beforeAnErasure();
+        KvellMay.records(older.get('users'))[4].put('Removed', false); // let in again since his name was taken out
+        insertCopy(JSON.serialize(older), 1);
+        KvellTestAccess.past('insert', new List<SObject>{
+            movedSinceErased(older), entry(1, new Map<String, Object>{ 'What' => 'erasedName', 'User' => idOf('Blake'), 'Person' => KvellMay.records(older.get('users'))[4].get('Person') })
+        });
+        done(true, 'Dana', 'put back');
+        assertNoErasedText();
+        Assert.isFalse(newest().containsKey('Behind'), 'it wasn\'t behind');
+        Assert.isFalse(userOf('Blake').containsKey('Erased'), 'and he keeps the name he came back with');
+        Assert.areEqual(false, userOf('Blake').get('Removed'), 'and his place');
+    }
+
+    /** The usual records as they were before a person was erased, whose name was in a title and a part's name, and before Blake's was taken out. */
+    private static Map<String, Object> beforeAnErasure() {
+        Map<String, Object> older = usual();
+        KvellMay.records(older.get('parts'))[0].put('Name', 'Ana Example House');
+        KvellMay.records(older.get('positions'))[0].put('Title', 'Ana Example');
+        KvellMay.records(older.get('users'))[4].remove('Erased');
+        return older;
+    }
+
+    /** The first entry, that said both, as that erasure left it. */
+    private static Kvell_Access_Entry__c movedSinceErased(Map<String, Object> older) {
+        return entry(0, new Map<String, Object>{
+            'What' => 'moved', 'Parts' => new List<Object>{ new Map<String, Object>{ 'Id' => DIVISION, 'Name' => 'Former teacher House' } },
+            'Positions' => new List<Object>{ new Map<String, Object>{ 'Id' => KvellMay.records(older.get('positions'))[0].get('Id'), 'Title' => 'Former teacher' } }
+        });
+    }
+
+    private static void assertNoErasedText() {
         Map<String, Object> center = KvellAccessStore.read();
         Assert.areEqual('Former teacher House', KvellMay.heldOnce(KvellMay.records(center.get('parts'))).get(DIVISION).get('Name'), 'the part');
         Assert.areEqual('Former teacher', KvellMay.records(center.get('positions'))[0].get('Title'), 'the position');
-        Assert.areEqual(true, userOf('Blake').get('Erased'), 'Blake\'s own');
-        Assert.isFalse(userOf('Sam').containsKey('Erased'), 'and nobody else\'s');
     }
 
     private static Kvell_Access_Entry__c entry(Integer place, Map<String, Object> body) {

@@ -36,7 +36,7 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 | `approved` | The same; `"Alone": true` when the question answered `"alone"`; `"NewPerson": true` when it added someone to `users` as a new person; `"Back": true` when it brought back someone removed; and what went |
 | `ended` | `Position`, `User` and `Times`, the `From` and `To` of each holder entry taken out; or, for a let-in, `LetIn` (its `Id`) and its `User`, `Part`, `From` and `To`, as they were |
 | `removed` | `User`, the one named. Their other sign-ins are the entries in `users` with the same `Person`. And what went |
-| `erasedName` | `User`, the one named. No name, as in every entry |
+| `erasedName` | `User`, the one named, and `Person`, whose it is, so an older copy of the records that doesn't have that sign-in yet still knows whose name it was. No name, as in every entry |
 | `steppedDown` | What went |
 | `addedPosition` | `Position` (its new `Id`), `Part`, `Title` |
 | `seen` | None |
@@ -123,7 +123,7 @@ taken out again. `Erased` becomes true on every entry with that `Person`. Everyt
 (U+0020, U+0009, U+000A, U+000D), and at most 80 long, counted in UTF-16 units as JavaScript and Apex do (`"unreadable"`), and `now.titleNames` not true (`"namesSomeone"`). Adds an empty position, the title kept as given: `{ "Id": now.id, "Part", "Title", "Holders": [] }`.
 
 **`{ "do": "seen", "to" }`** says that a super admin has seen what was done from the account. `runAccess` must be yes (`"notAllowed"`), and `to` is the number `now.toSee` (`"gone"`, as when nothing waits), so saying it of an older one never says it of what came since. It gives and takes nothing.
-Last, `now.aboutYou` isn't true (`"aboutYou"`): nobody puts away the word of what named them, or of what they did, while another super admin may not have seen it.
+Last, `now.aboutYou` isn't true (`"aboutYou"`): nobody puts away the word of what named them, or of what they did, while another super admin, whom none of it is about, may not have seen it.
 
 `alone` is true only for an approved request the question answered `"alone"`. `warn` is `"oneSuperAdmin"` when a `remove` or `stepDown` takes away someone who was a super admin, or might have been as the question counts the only
 one, and the super admins who count are then one person. It is null otherwise.
@@ -143,7 +143,7 @@ It answers `{ "ok": true, "center" }`, or `{ "ok": false, "why" }` in this order
 | `putBack` | `By`, `Account`, and `"Behind": true` when the copy was behind and everyone in it was put back as removed | Salesforce |
 | `triedToName` | `Account` | Cloudflare, for a setting that ended without being used |
 
-**What waits to be seen** is each of these, but the move's own `named`, after the last `seen` in the record. **It is about** a super admin when one of them has as its `User` or `By` any sign-in of theirs, and there is another super admin, by person, in the records as they are stored: one whose sign-in is turned off is still another, since it can be turned on again. Once the others are removed, the one left can say it.
+**What waits to be seen** is each of these, but the move's own `named`, after the last `seen` in the record. **It is about** a super admin when one of them has as its `User` or `By` any sign-in of theirs. `now.aboutYou` is true when it is about whoever asks and there is another super admin, by person, whom none of it is about, in the records as they are stored: one whose sign-in is turned off is still another, since it can be turned on again. Once those are removed, or when every super admin is one it is about, any of them can say it; otherwise nobody ever could.
 
 ## What a door must do
 

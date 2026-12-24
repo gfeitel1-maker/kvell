@@ -506,7 +506,7 @@ impl<H: Host> Door<H> {
             now = now.with("titleNames", names_someone.into());
         }
         if does.is("seen") {
-            let about_them = is_to_see_about(&access, &by, now.get_ref("day"));
+            let about_them = is_to_see_about(&access, &by);
             now = now
                 .with("toSee", to_see(&access).pop().unwrap_or(Value::Null))
                 .with("aboutYou", about_them.into());
@@ -995,19 +995,29 @@ fn waiting_to_be_seen(record: &[Value]) -> impl Iterator<Item = (usize, &Value)>
     })
 }
 
-/// Whether any of what waits to be seen named this person or was done by them, by any sign-in of theirs,
-/// while there is another super admin: they may not put away the word of it themselves. Asked of the
-/// records as they are stored, so one whose sign-in is turned off for now is still another.
-fn is_to_see_about(access: &Value, by: &Value, day: &Value) -> bool {
-    let steps_down = record(vec![("do", "stepDown".into())]);
-    if may(access, by, &steps_down, day) != Answer::Yes {
-        return false;
-    }
-    let theirs = sign_ins_with(access, by);
-    let is_theirs = |id: &Value| id.as_str().is_some_and(|id| theirs.iter().any(|t| t == id));
-    let record = items(access, "record");
-    waiting_to_be_seen(record)
-        .any(|(_, e)| is_theirs(e.get_ref("User")) || is_theirs(e.get_ref("By")))
+/// Whether any of what waits to be seen named this super admin or was done by them, by any sign-in of
+/// theirs, while there is another whom none of it is about: they may not put away the word of it themselves.
+/// When every super admin is one it is about, any of them may, or nobody ever could. Asked of the records as
+/// they are stored, so one whose sign-in is turned off for now is still another.
+fn is_to_see_about(access: &Value, by: &Value) -> bool {
+    let named: Vec<&Value> = waiting_to_be_seen(items(access, "record"))
+        .flat_map(|(_, e)| [e.get_ref("User"), e.get_ref("By")])
+        .collect();
+    let about: Vec<&Value> = entries(access, "users")
+        .filter(|user| {
+            let id = user.get_ref("Id");
+            is_id(id) && named.iter().any(|named| named.same(id))
+        })
+        .map(|user| user.get_ref("Person"))
+        .collect();
+    let is_about = |user: &Value| about.iter().any(|p| p.same(user.get_ref("Person")));
+    let runs_access = record(vec![("do", "runAccess".into())]);
+    let mut supers = entries(access, "users").filter(|user| {
+        may(access, user.get_ref("Id"), &runs_access, &ANY_DAY.into()) == Answer::Yes
+    });
+    let is_about_them = with_id(access, "users", by).any(is_about)
+        && may(access, by, &runs_access, &ANY_DAY.into()) == Answer::Yes;
+    is_about_them && supers.any(|user| !is_about(user))
 }
 
 /// The parts a request is for: the first is the one it would open.

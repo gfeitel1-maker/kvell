@@ -410,6 +410,7 @@ public with sharing class KvellMayChange {
         for (Map<String, Object> signIn : theirs) signIn.put('Erased', true);
         startEntry('erasedName');
         entry.put('User', user);
+        entry.put('Person', person); // so an older copy that doesn't have this sign-in yet still knows whose name it was
         return null;
     }
 
@@ -448,7 +449,7 @@ public with sharing class KvellMayChange {
 
     /**
      * Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before.
-     * `now.aboutYou` is the door's too: some of it is about whoever asks, and there is another super admin to see it.
+     * `now.aboutYou` is the door's too: some of it is about whoever asks, and there is another super admin, whom none of it is about, to see it.
      */
     private String seen() {
         if (!saysYes(act('runAccess'))) return NOT_ALLOWED;

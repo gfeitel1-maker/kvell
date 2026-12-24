@@ -340,7 +340,10 @@ function remove(a: Asking): Outcome {
     return { center: left, entry: { What: 'removed', User: change.user, ...went }, warn: warning(center, left, person) };
 }
 
-/** Takes someone's name out: only someone removed by every sign-in they have, whose name isn't out already. One known again since, by a new sign-in that wasn't let in, can be taken out again. */
+/**
+ * Takes someone's name out: only someone removed by every sign-in they have, whose name isn't out already. One known again since, by a new sign-in
+ * that wasn't let in, can be taken out again. The entry says whose it was too, so an older copy that doesn't have this sign-in yet still knows them.
+ */
 function eraseName(a: Asking): Outcome {
     const { center, change, now } = a;
     if (a.ask({ do: 'erase' }) !== 'yes') return 'notAllowed';
@@ -349,7 +352,7 @@ function eraseName(a: Asking): Outcome {
     if (person === undefined || !theirs.every((u) => u.Removed === true)) return 'gone';
     const isKnown = (u: Plain): boolean => isId(u.Id) && records(now.known).some((k) => k.Id === u.Id);
     if (theirs.every((u) => u.Erased === true && !isKnown(u))) return 'already';
-    return { center: set(center, 'users', (u) => u.Person === person, () => ({ Erased: true })), entry: { What: 'erasedName', User: change.user } };
+    return { center: set(center, 'users', (u) => u.Person === person, () => ({ Erased: true })), entry: { What: 'erasedName', User: change.user, Person: person } };
 }
 
 function stepDown(a: Asking): Outcome {
@@ -388,14 +391,18 @@ export function toSee(record: unknown): number[] {
 }
 
 /**
- * Whether any of what waits to be seen named this person or was done by them, by any sign-in of theirs, while there is another super admin:
- * they may not put away the word of it themselves. Asked of the records as they are stored, so one whose sign-in is turned off for now is still another.
+ * Whether any of what waits to be seen named this super admin or was done by them, by any sign-in of theirs, while there is another whom none of
+ * it is about: they may not put away the word of it themselves. When every super admin is one it is about, any of them may, or nobody ever could.
+ * Asked of the records as they are stored, so one whose sign-in is turned off for now is still another.
  */
-export function isToSeeAbout(center: unknown, by: unknown, day: unknown): boolean {
-    if (!isRecord(center) || may(center, by, { do: 'stepDown' }, day) !== 'yes') return false;
-    const theirs = signInsOf(center, userWhoCounts(records(center.users), by)?.Person);
+export function isToSeeAbout(center: unknown, by: unknown): boolean {
+    if (!isRecord(center)) return false;
+    const users = records(center.users);
     const entries = Array.isArray(center.record) ? center.record : [];
-    return toSee(entries).some((i) => theirs.has(entries[i].User) || theirs.has(entries[i].By));
+    const named = new Set<unknown>(toSee(entries).flatMap((i) => [entries[i].User, entries[i].By]));
+    const about = new Set(users.filter((u) => isId(u.Id) && named.has(u.Id)).map((u) => u.Person));
+    const supers = users.filter((u) => isSuper(userWhoCounts(users, u.Id)));
+    return supers.some((u) => u.Id === by && about.has(u.Person)) && supers.some((u) => !about.has(u.Person));
 }
 
 /**

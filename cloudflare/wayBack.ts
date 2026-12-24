@@ -1,13 +1,13 @@
 /**
  * The way back in on Cloudflare (docs/engineering/access-move.md, "The way back in"), for when no super admin can sign in:
  * whoever runs the account sets KVELL_NEW_SUPER_ADMIN to the day, the new one's email, the word `lost` and the email of every
- * super admin there is, every one they sign in with, and that one person is a super admin when they next sign in, 14 days after Kvell first saw it.
+ * super admin there is, and that one person is a super admin when they next sign in, 14 days after Kvell first saw it.
  *
  * It waits because Kvell can't see who can still sign in. Any super admin who opens Kvell meanwhile ends it for good, whether or
  * not the setting is still there. However it ends but by being used, the access record says so, for every super admin to see.
  * Nothing answers it to anyone, and no call reaches it: it is told of everyone who opens Kvell (`arrive`), and that is all.
  *
- * What is kept, under the place's one key for it: a digest of the setting that waits and when Kvell first saw it, and the digests
+ * What is kept, under the place's one key for it: a digest of the setting that waits, the id of whoever it names and when Kvell first saw it, and the digests
  * of those used, ended or run out, which never do anything again. A center where none was ever seen keeps nothing.
  */
 import type { Door, Known } from 'kvell/door';
@@ -35,12 +35,12 @@ export const SAYS = {
     used: 'Kvell: whoever KVELL_NEW_SUPER_ADMIN named is a super admin now. It can be deleted.'
 };
 export const notAll = (signIns: number): string =>
-    `Kvell: KVELL_NEW_SUPER_ADMIN must list as lost every email that any super admin signs in with: ${signIns} emails in all. It doesn't, so it names nobody and never will.`;
+    `Kvell: KVELL_NEW_SUPER_ADMIN must list as lost every email that Kvell has marked as a super admin: ${signIns} emails in all. It doesn't, so it names nobody and never will.`;
 /** Said to a super admin whose opening Kvell couldn't be kept: they are never let past as if they hadn't. */
 export const NOT_KEPT = "Kvell couldn't write something down that it has to keep. Please try again in a minute.";
 
 interface Kept {
-    waiting: { setting: string; at: number } | null;
+    waiting: { setting: string; named: string; at: number } | null;
     /** Digests of the settings that do nothing any more. */
     spent: string[];
 }
@@ -87,8 +87,17 @@ export function wayBack(place: WayBackPlace): WayBack {
         said.add(words);
     }
 
-    /** What this call makes of it, `supers` being every sign-in of a super admin, and `isSuperHere` when whoever is asking has one of them: worked out first, and kept in one save. */
-    function take(was: Kept, person: Known, supers: unknown[], isSuperHere: boolean): void {
+    /** Whether the setting could begin to wait now. */
+    function isUsable(kept: Kept): boolean {
+        const time = place.clock();
+        return asked !== null && !kept.spent.includes(digest) && asked.day <= latestDay(time) && daysAfter(asked.day, DAYS_TO_BE_SEEN) >= earliestDay(time);
+    }
+
+    /**
+     * What this call makes of it, `supers` being every sign-in marked as a super admin, and `opened` whether whoever is asking is a super admin
+     * here to the setting that waits, and to one that could begin now: worked out first, and kept in one save.
+     */
+    function take(was: Kept, person: Known, supers: unknown[], opened: { waiting: boolean; next: boolean }): void {
         const now: Kept = { waiting: was.waiting, spent: [...was.spent] };
         const says: string[] = [];
         let tried = 0;
@@ -100,14 +109,13 @@ export function wayBack(place: WayBackPlace): WayBack {
         };
         const isListed = supers.every((id) => lost.has(id));
         const time = place.clock();
-        const isUsable = asked !== null && !now.spent.includes(digest) && asked.day <= latestDay(time) && daysAfter(asked.day, DAYS_TO_BE_SEEN) >= earliestDay(time);
         const waits = now.waiting;
         const age = waits ? time - waits.at : 0;
         let isNamed = false;
-        if (waits && isSuperHere) end(waits.setting, SAYS.opened);
+        if (waits && opened.waiting) end(waits.setting, SAYS.opened);
         else if (waits && age >= RUNS_OUT) end(waits.setting, SAYS.ranOut);
         else if (waits && waits.setting !== digest) {
-            if (isUsable) end(waits.setting, SAYS.replaced); // any other text is as if there was none: the one that waits goes on waiting
+            if (isUsable(now)) end(waits.setting, SAYS.replaced); // any other text is as if there was none: the one that waits goes on waiting
         } else if (waits && !isListed) end(waits.setting, notAll(supers.length));
         else if (waits && person.id === named && age >= WAITS) {
             isNamed = place.door().nameSuperAdmin(named).ok;
@@ -122,11 +130,11 @@ export function wayBack(place: WayBackPlace): WayBack {
             if (!asked) logOnce(SAYS.notOne);
             else if (now.spent.includes(digest)) {
                 if (!says.length) logOnce(SAYS.over);
-            } else if (!isUsable) logOnce(asked.day > latestDay(time) ? SAYS.notYet : SAYS.tooLate);
-            else if (isSuperHere) end(digest, SAYS.opened);
+            } else if (!isUsable(now)) logOnce(asked.day > latestDay(time) ? SAYS.notYet : SAYS.tooLate);
+            else if (opened.next) end(digest, SAYS.opened);
             else if (!isListed) end(digest, notAll(supers.length));
             else {
-                now.waiting = { setting: digest, at: time };
+                now.waiting = { setting: digest, named, at: time };
                 says.push(SAYS.waits);
             }
         }
@@ -157,15 +165,18 @@ export function wayBack(place: WayBackPlace): WayBack {
             }
             const users = records(isRecord(access) ? access.users : null);
             const counting = users.filter((u) => userWhoCounts(users, u.Id));
-            const people = new Set(counting.filter(isSuper).map((u) => u.Person));
-            // By any sign-in of theirs; but the one the account names is there to be named, whoever they are.
-            const supers = counting.filter((u) => isSuper(u) || (u.Id !== named && people.has(u.Person))).map((u) => u.Id);
-            const isSuperHere = supers.includes(person.id);
+            const supers = counting.filter(isSuper);
+            const people = new Set(supers.map((u) => u.Person));
+            const mine = counting.find((u) => u.Id === person.id);
+            // By any sign-in of theirs; but the one a setting names is there to be named, whoever they are. Only to that setting: another text hides nobody from the one that waits.
+            const isSuperTo = (whomItNames: string): boolean => isSuper(mine) || (mine !== undefined && person.id !== whomItNames && people.has(mine.Person));
+            const { waiting } = held;
+            const opened = { waiting: waiting !== null && isSuperTo(waiting.named), next: waiting?.setting !== digest && isUsable(held) && isSuperTo(named) };
             try {
-                take(held, person, supers, isSuperHere);
+                take(held, person, supers.map((u) => u.Id), opened);
             } catch {
                 // Tried again at the next call. Until then nobody is named, and no super admin gets by unseen.
-                if (isSuperHere) throw Object.assign(new Error(NOT_KEPT), { body: { message: NOT_KEPT } });
+                if (opened.waiting || opened.next) throw Object.assign(new Error(NOT_KEPT), { body: { message: NOT_KEPT } });
             }
         }
     };

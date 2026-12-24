@@ -608,7 +608,7 @@ impl<'a> Change<'a> {
         Ok(Done::new(
             center,
             "erasedName",
-            vec![("User", user.clone())],
+            vec![("User", user.clone()), ("Person", person.into())],
         ))
     }
 

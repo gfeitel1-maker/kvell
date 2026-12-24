@@ -86,17 +86,23 @@ describe('the way back in, the shared cases', () => {
         expect([[], [byMove, named], [named, seen], [named, seen, put, byMove, tried], [null, 5, tried], undefined].map(toSee)).toEqual([[], [1], [], [2, 4], [2], []]);
     });
 
-    test('some of it is about whoever it named or who did it, by any sign-in of theirs, while there is another super admin', () => {
+    test('some of it is about whoever it named or who did it, by any sign-in of theirs, while there is a super admin none of it is about', () => {
         const users = [{ Id: 'a', Person: 'p1', Super: true }, { Id: 'a2', Person: 'p1' }, { Id: 'b', Person: 'p2', Super: true }, { Id: 'c', Person: 'p3' }];
-        const about = (record, by, some = users) => isToSeeAbout({ users: some, record }, by, DAY);
+        const about = (record, by, some = users) => isToSeeAbout({ users: some, record }, by);
         const named = { What: 'named', WayBack: true, User: 'a', By: 'c' };
         const tried = { What: 'triedToName' };
+        const putBack = { What: 'putBack', By: 'b' };
         expect(['a', 'b', 'c'].map((by) => about([named, tried], by))).toEqual([true, false, false]); // c, who did it, is no super admin
         expect(about([{ ...named, User: 'a2' }], 'a')).toBe(true);
-        expect(about([{ What: 'putBack', By: 'b' }], 'b')).toBe(true);
+        expect(about([putBack], 'b')).toBe(true);
         expect([about([tried], 'a'), about([named, { What: 'seen' }, tried], 'a'), about([{ What: 'named', User: 'a' }], 'a')]).toEqual([false, false, false]);
+        // With nobody left whom none of it is about, whoever is there may: one it names, or who did it, by any sign-in, is no such other.
+        const all = [[named, putBack], [{ ...named, User: 'a2', By: 'b' }]];
+        for (const record of all) expect(['a', 'b'].map((by) => about(record, by))).toEqual([false, false]);
+        const third = [...users, { Id: 'd', Person: 'p4', Super: true }];
+        for (const record of all) expect(['a', 'b', 'd'].map((by) => about(record, by, third))).toEqual([true, true, false]);
         for (const gone of [{ Removed: true }, { Super: false }]) expect(about([named], 'a', users.map((u) => (u.Id === 'b' ? { ...u, ...gone } : u)))).toBe(false);
-        for (const odd of [null, 5, {}, { users: 'odd', record: 'odd' }]) expect(isToSeeAbout(odd, 'a', DAY)).toBe(false);
+        for (const odd of [null, 5, {}, { users: 'odd', record: 'odd' }]) expect(isToSeeAbout(odd, 'a')).toBe(false);
     });
 });
 

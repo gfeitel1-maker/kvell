@@ -1313,6 +1313,12 @@ describe('Salesforce files', () => {
         expect(back).toMatch(/puttingBack = true;\s+try \{\s+KvellAccessStore\.putBack\([^;]*;[\s\S]*?\} finally \{\s+puttingBack = false;/);
         expect(back.match(/\bputtingBack = true;/g)).toHaveLength(1);
         expect(back).toContain('return puttingBack && KvellMove.mayMove();');
+        // An erasure adds no entry, so every copy put back is held to the entries' titles and names; whose name was taken out, by person, only one that is behind.
+        expect(method('putBack')).toMatch(/if \(isBehind\) \{[^{}]*openNothing\(center\);\s+\}\s+KvellAccessStore\.takeOutWhatWasErased\(center, isBehind\);/);
+        expect(back.match(/takeOutWhatWasErased/g)).toHaveLength(1);
+        const takesOut = apex('KvellAccessStore').split('static void takeOutWhatWasErased(')[1].split('\n    }')[0];
+        expect(takesOut).toContain("if ('erasedName'.equals(what)) erased.add(KvellMay.idOf(fields.get('Person')));");
+        expect(takesOut).toMatch(/if \(!isBehind\) return;\s+for \([^;]*'users'\)\)\) if \(erased\.contains\(KvellMay\.idOf\(user\.get\('Person'\)\)\)\) user\.put\('Erased', true\);\s*$/);
         expect(apex('KvellAccessStore')).toContain('if (!KvellWayBack.isPuttingBack() || !isHeld || center == null || made.isEmpty()) throw new UnreadableException();');
         expect(saying(/\bKvellMayChange\s*\.\s*nameSuper\b/i)).toEqual(['KvellWayBack.cls']);
         expect(saying(/\bKvellMove\s*\.\s*(mayMove|runsTheAccount)\b/i, 'KvellMove.cls')).toEqual(['KvellWayBack.cls']);

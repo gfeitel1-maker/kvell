@@ -183,6 +183,52 @@ test('a super admin whose other sign-in the account names isn\'t taken for one w
     assert.deepEqual(k.entries(), [{ ...NAMES_RILEY, User: other }]);
 });
 
+test('a text that can\'t be used, naming a super admin\'s other sign-in, doesn\'t hide that they opened Kvell', async () => {
+    const two = await access();
+    two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: false, Removed: false });
+    for (const other of ['2020-01-01 dana.two@example.com lost x@example.com', '2027-03-20 dana.two@example.com lost x@example.com']) {
+        const k = await kvell({ records: clone(two) });
+        await k.call('sam');
+        k.set(other);
+        await k.call('dana.two');
+        assert.deepEqual([k.said.includes(SAYS.opened), k.entries(), k.kept().waiting], [true, [TRIED], null], other);
+        k.set(SETTING);
+        k.after(14);
+        await k.call('riley');
+        assert.equal(k.supers().length, 2);
+
+        // Nor does a write that fails let them by unseen.
+        const failing = await kvell({ records: clone(two) });
+        await failing.call('sam');
+        failing.set(other);
+        await failing.call('sam'); // so nothing else is left to be kept
+        failing.place.know(await personOf(at('dana.two')));
+        failing.failNext = true;
+        assert.deepEqual(await failing.call('dana.two'), { refused: NOT_KEPT });
+    }
+});
+
+test('whoever the setting that waits names is left out while another text stands in for it, and counts for one that takes its place', async () => {
+    const two = await access();
+    two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: false, Removed: false });
+    const names = SETTING.replace('riley', 'dana.two');
+    for (const other of [null, 'odd', '2020-01-01 riley@example.com lost x@example.com']) {
+        const k = await kvell({ setting: names, records: clone(two) });
+        await k.call('sam');
+        k.set(other);
+        await k.call('dana.two');
+        k.set(names);
+        k.after(14);
+        await k.call('dana.two');
+        assert.equal(k.supers().includes(await idOf('dana.two')), true, String(other));
+    }
+    const replaced = await kvell({ setting: names, records: clone(two) });
+    await replaced.call('sam');
+    replaced.set(SETTING); // names Riley, so Dana's other sign-in is one of a super admin again
+    await replaced.call('dana.two');
+    assert.deepEqual([replaced.said.slice(1), replaced.entries(), replaced.kept().waiting], [[SAYS.replaced, SAYS.opened], [TRIED, TRIED], null]);
+});
+
 test('a super admin who opens Kvell first of all, or after the setting was taken away, ends it too', async () => {
     const first = await kvell();
     await first.call('dana');
@@ -221,18 +267,32 @@ test('it is refused unless every super admin is listed as lost, when Kvell first
     }
 });
 
-test('a super admin\'s other sign-in must be listed too, marked as one or not, and the log counts sign-ins and not people', async () => {
-    for (const isMarked of [true, false]) {
+test('only the sign-ins marked as a super admin must be listed, and the log counts those emails and not people; any other of theirs still ends the wait', async () => {
+    const withTwo = async (isMarked) => {
         const two = await access();
-        two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: isMarked, Removed: false }, { Id: await idOf('dana.old'), Person: 'p-dana', Super: false, Removed: true });
-        const short = await kvell({ records: clone(two) });
-        await short.call('sam');
-        assert.deepEqual([short.said, short.entries()], [[notAll(3)], [TRIED]]);
-        assert.match(short.said[0], /every email .*: 3 emails in all/);
-        const whole = await kvell({ setting: `${SETTING} dana.two@example.com`, records: two });
-        await whole.call('sam');
-        assert.deepEqual(whole.said, [SAYS.waits]);
-    }
+        two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: isMarked, Removed: false }, { Id: await idOf('dana.old'), Person: 'p-dana', Super: true, Removed: true });
+        return two;
+    };
+    const short = await kvell({ records: withTwo(true) });
+    await short.call('sam');
+    assert.deepEqual([short.said, short.entries()], [[notAll(3)], [TRIED]]);
+    assert.match(short.said[0], /every email that Kvell has marked as a super admin: 3 emails in all/);
+    const whole = await kvell({ setting: `${SETTING} dana.two@example.com`, records: withTwo(true) });
+    await whole.call('sam');
+    assert.deepEqual(whole.said, [SAYS.waits]);
+
+    // One nobody remembers any more doesn't keep a center locked out.
+    const forgotten = await kvell({ records: withTwo(false) });
+    await forgotten.call('sam');
+    assert.deepEqual(forgotten.said, [SAYS.waits]);
+    forgotten.after(14);
+    await forgotten.call('riley');
+    assert.equal(forgotten.supers().includes(await idOf('riley')), true);
+
+    const opened = await kvell({ records: withTwo(false) });
+    await opened.call('sam');
+    await opened.call('dana.two');
+    assert.deepEqual([opened.said, opened.entries()], [[SAYS.waits, SAYS.opened], [TRIED]]);
 });
 
 test('and again as it takes effect', async () => {
