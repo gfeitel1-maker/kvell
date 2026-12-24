@@ -282,16 +282,27 @@ private class KvellAccessSavesTest {
 
     // ---------- the lock, and records that aren't right ----------
 
-    // While someone else changes access, a location is neither added nor removed; any other save doesn't wait for them.
+    // While someone else changes access, a location is neither added nor removed.
     @IsTest
-    static void onlyAddingAndRemovingALocationWaitForAccess() {
+    static void addingAndRemovingALocationWaitForAccess() {
         moveOver();
         String before = everything();
         Test.startTest(); // its own count of queries
         KvellAccessStore.busyInTest = true;
         refused(BUSY, send('Dana', 'Maple', adding('Elm Example')), 'adding one');
         refused(BUSY, send('Dana', 'Maple', removing('Maple')), 'removing one');
+        KvellAccessStore.busyInTest = false;
+        Test.stopTest();
         Assert.areEqual(before, everything(), 'nothing is saved');
+    }
+
+    // Any other save doesn't wait for them. It is the test's first call, as every call from a screen is its transaction's: after
+    // one refused in the same transaction, Salesforce refused this save by the share the test had only just made.
+    @IsTest
+    static void aLocationsSettingsAreSavedWhileAccessIsChanged() {
+        moveOver();
+        Test.startTest(); // its own count of queries
+        KvellAccessStore.busyInTest = true;
         worked(send('Dana', 'Maple', changing('Maple', new Map<String, Object>{ 'Name' => 'Maple Changed' })));
         KvellAccessStore.busyInTest = false;
         Test.stopTest();
@@ -448,9 +459,10 @@ private class KvellAccessSavesTest {
         String before = everything();
         Test.startTest(); // its own count of queries
         Map<String, Object> toEveryone = new Map<String, Object>{ 'op' => 'whoOpens', 'o' => 'Kvell_Center__c', 'id' => places.get('Birch'), 'name' => 'Birch Example', 'everyone' => true };
+        // First, as in a call of its own: see aLocationsSettingsAreSavedWhileAccessIsChanged.
+        refused(IN_PEOPLE, send('Blake', places.get('Birch'), null, new List<Object>{ changing('Birch', new Map<String, Object>{ 'Name' => 'Birch Changed' }), toEveryone }), 'after a step that was made');
         refused(IN_PEOPLE, send('Blake', 'Birch', toEveryone), 'someone who opens it');
         refused(NOT_THERE + 'Nothing was saved.', send('Casey', 'Birch', toEveryone), 'someone who doesn\'t');
-        refused(IN_PEOPLE, send('Blake', places.get('Birch'), null, new List<Object>{ changing('Birch', new Map<String, Object>{ 'Name' => 'Birch Changed' }), toEveryone }), 'after a step that was made');
         refused(IN_PEOPLE, send('Blake', 'Birch', changing('Birch', new Map<String, Object>{ 'OwnerId' => (String) people.get('Sam').Id })), 'its owner');
         refused(IN_PEOPLE, send('Blake', 'Birch', changing('Birch', new Map<String, Object>{ 'Only_People_Chosen__c' => false })), 'its box');
         try {
