@@ -23,7 +23,8 @@ public without sharing class KvellAccessStore {
     private static final String KEY = 'center';
     /** The fields the text is cut across, in order, and the most characters one of them, or an entry, holds. */
     private static final List<SObjectField> BODIES = new List<SObjectField>{ Kvell_Access__c.Body_1__c, Kvell_Access__c.Body_2__c, Kvell_Access__c.Body_3__c, Kvell_Access__c.Body_4__c };
-    private static final Integer MOST = 131072;
+    @TestVisible
+    private static Integer most = 131072;
     @TestVisible
     private static final String NOT_BY_HAND = 'Only Kvell itself changes who has access. Nothing was saved.';
 
@@ -221,10 +222,12 @@ public without sharing class KvellAccessStore {
 
     /**
      * For KvellMove alone, in the one save that moves a center over, under its own lock: makes the access records with these first
-     * entries, in order, and reads all of it back. UnreadableException when the center is moved over already, or anything doesn't
-     * fit or isn't there exactly as it was made: the caller then puts everything back. What it is given stays as it was.
+     * entries, in order, and reads all of it back. UnreadableException outside that save, whoever calls, when the center is moved over
+     * already, or when anything doesn't fit or isn't there exactly as it was made: the caller then puts everything back. What it is given
+     * stays as it was.
      */
     public static void moveOver(Map<String, Object> center, List<Object> firstEntries) {
+        if (!KvellMove.isSwitching()) throw new UnreadableException();
         locked = null;
         moved = null; // whatever was found before the caller's lock
         forget();
@@ -322,7 +325,7 @@ public without sharing class KvellAccessStore {
             if (!'addedPosition'.equals(what) && takenFrom(fields.get('Positions'), 'Title', names)) took = true;
             if (!took) continue;
             String body = JSON.serialize(fields);
-            if (body.length() > MOST) throw new UnreadableException();
+            if (body.length() > most) throw new UnreadableException();
             changed.add(new Kvell_Access_Entry__c(Id = entry.Id, Body__c = body));
         }
         if (changed.isEmpty()) return center;
@@ -497,7 +500,7 @@ public without sharing class KvellAccessStore {
         if (entries.size() != 1 || !(entries[0] instanceof Map<String, Object>)) throw new UnreadableException();
         Map<String, Object> entry = (Map<String, Object>) entries[0];
         String body = JSON.serialize(entry);
-        if (body.length() > MOST) throw new UnreadableException();
+        if (body.length() > most) throw new UnreadableException();
         Object alone = entry.get('Alone');
         return new Kvell_Access_Entry__c(
             Body__c = body, What__c = copyOf(entry.get('What'), 40), User__c = copyOf(entry.get('User'), 18),
@@ -519,7 +522,7 @@ public without sharing class KvellAccessStore {
         List<String> pieces = new List<String>();
         Integer start = 0;
         while (start < text.length()) {
-            Integer finish = Math.min(start + MOST, text.length());
+            Integer finish = Math.min(start + most, text.length());
             if (finish < text.length()) {
                 while (finish > start && !(isPlain(text.charAt(finish - 1)) && isPlain(text.charAt(finish)))) finish--;
             }

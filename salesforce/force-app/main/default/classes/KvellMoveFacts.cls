@@ -21,6 +21,12 @@ public without sharing class KvellMoveFacts {
     private static final Map<String, String> AFTER = new Map<String, String>{ 'inCharge' => 'c', 'above' => 'a', 'letIn' => 'l' };
     private static final Map<String, String> WHY = new Map<String, String>{ 'leftOut' => 'x', 'notSuper' => 'n', 'noName' => 'u', 'gain' => 'g' };
     private static final Integer FROM_FILES = 20;
+    /** What an answer may hold (docs/engineering/access-move.md, "What the move is given"), in the order it is kept. */
+    private static final List<String> ANSWER_NAMES = new List<String>{ 'Keep', 'Places', 'Supers', 'One', 'Same', 'Gains', 'Zone', 'Name', 'Titles' };
+    /** The most characters the answers may have as they are kept: as many as their field holds. And what a title typed for one location may take of it. */
+    @TestVisible
+    private static Integer mostAnswers = 131072;
+    private static final Integer A_TITLE = 200;
     /** The most a page's own working out may use when tried in a job: about two thirds of the 6,000,000 bytes and the 10,000 ms Salesforce gives a call. */
     @TestVisible
     private static Integer mostHeap = 4000000;
@@ -340,6 +346,54 @@ public without sharing class KvellMoveFacts {
         return factsIn('[[],[],[],[],[]]');
     }
 
+    // ---------- the answers, as they are kept ----------
+
+    /**
+     * The answers as one text: what an answer may hold and no more, always in one order. `Places` can be thousands, one for each person and
+     * location only Salesforce opens, so it is kept as { person: { as: [locations] } }, a third as long. They must be ones KvellMayMove can read.
+     */
+    public static String answersText(Map<String, Object> answers) {
+        Map<String, Object> clean = new Map<String, Object>();
+        for (String name : ANSWER_NAMES) {
+            Object said = answers.get(name);
+            if (said != null) clean.put(name, name == 'Places' ? byPerson(said) : said);
+        }
+        return JSON.serialize(clean);
+    }
+
+    private static Map<String, Map<String, List<Object>>> byPerson(Object places) {
+        Map<String, Map<String, List<Object>>> found = new Map<String, Map<String, List<Object>>>();
+        for (Map<String, Object> said : KvellMay.records(places)) {
+            String user = (String) said.get('User');
+            String how = (String) said.get('As');
+            if (!found.containsKey(user)) found.put(user, new Map<String, List<Object>>());
+            if (!found.get(user).containsKey(how)) found.get(user).put(how, new List<Object>());
+            found.get(user).get(how).add(said.get('Location'));
+        }
+        return found;
+    }
+
+    /** That text as the `answers` KvellMayMove and the page are given, new ones each time. */
+    public static Map<String, Object> answersIn(String text) {
+        Map<String, Object> answers = (Map<String, Object>) JSON.deserializeUntyped(text);
+        if (!answers.containsKey('Places')) return answers;
+        Map<String, Object> places = (Map<String, Object>) answers.get('Places');
+        List<Object> found = new List<Object>();
+        for (String user : places.keySet()) {
+            Map<String, Object> theirs = (Map<String, Object>) places.get(user);
+            for (String how : theirs.keySet()) {
+                for (Object location : (List<Object>) theirs.get(how)) found.add(new Map<String, Object>{ 'User' => user, 'Location' => location, 'As' => how });
+            }
+        }
+        answers.put('Places', found);
+        return answers;
+    }
+
+    /** Whether answers of so many characters fit where they are kept. */
+    public static Boolean canKeep(Integer length) {
+        return length <= mostAnswers;
+    }
+
     // ---------- the move, worked out ----------
 
     /** KvellMayMove's answer for these facts and answers, now, by whoever is making the move. `Center` has the `zone` it would have, or null. */
@@ -403,8 +457,9 @@ public without sharing class KvellMoveFacts {
 
     /**
      * Whether a page can work out this center's move in what Salesforce gives a call, tried here, in a job that has twice the memory and
-     * six times the time: every person kept, whatever is still to be answered. Apex can't catch running out of either, so a center
-     * too large even for that ends the job, and KvellMove, which wrote down that it was trying, knows by that.
+     * six times the time: every person kept, whatever is still to be answered; and whether all its answers can be kept. Apex can't catch
+     * running out of either, so a center too large even for that ends the job, and KvellMove, which wrote down that it was trying, knows
+     * by that.
      */
     public static Boolean isSmallEnough(String text, String runner) {
         Integer began = Limits.getCpuTime();
@@ -412,10 +467,13 @@ public without sharing class KvellMoveFacts {
         Map<String, Object> answers = everyoneKept(facts);
         Map<String, Object> move = worked(facts, answers, runner);
         List<Object> opens = (List<Object>) move.get('Opens');
-        if (opens != null) mark(text, JSON.serialize(answers), comparison(facts, opens));
+        String kept = answersText(answers);
+        if (opens != null) mark(text, kept, comparison(facts, opens));
+        // The most the answers can come to: these, what is asked even so (its answer is no longer than the question), and a title typed for each location.
+        Integer longest = kept.length() + JSON.serialize(move.get('Ask')).length() + ((List<Object>) facts.get('Locations')).size() * A_TITLE;
         // What is held at its fullest: the facts, the whole answer, and that answer as the text a screen is sent.
         String sent = JSON.serialize(move);
-        return Limits.getHeapSize() <= mostHeap && sent.length() <= mostHeap && Limits.getCpuTime() - began <= mostCpu;
+        return canKeep(longest) && Limits.getHeapSize() <= mostHeap && sent.length() <= mostHeap && Limits.getCpuTime() - began <= mostCpu;
     }
 
     /** Answers that keep everyone who can be kept, everywhere: the most a move of these facts can come to. */

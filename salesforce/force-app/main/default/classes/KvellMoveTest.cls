@@ -199,7 +199,7 @@ private class KvellMoveTest {
     @IsTest
     static void aLookThatStoppedCanBeStartedAgain() {
         KvellTestMove.meet();
-        KvellAccessDepartments.queueName = 'Not_There';
+        KvellAccessDepartments.queueName = 'Kvell_Example_Queue'; // one there isn't
         KvellTestMove.ok(KvellTestMove.sent(KvellTestMove.doing('look')), 'look again');
         Assert.areEqual(new List<String>{ 'queue' }, KvellMove.askedInTest, 'the queue comes before the look');
         Assert.areEqual('making', ((Map<String, Object>) KvellTestMove.page().get('salesforce')).get('queue'), 'it is being made');
@@ -211,6 +211,44 @@ private class KvellMoveTest {
         KvellTestMove.refused('notReady', 'Getting Salesforce ready. Please try again in a few minutes.' + NOTHING_MOVED, KvellTestMove.yes(), 'a yes');
         KvellTestMove.ok(KvellTestMove.sent(KvellTestMove.doing('look')), 'try again');
         Assert.areEqual(new List<String>{ 'queue' }, KvellMove.askedInTest, 'the queue again');
+
+        KvellMove.runningInTest = true;
+        Assert.areEqual('queue', KvellTestMove.workOne(), 'the step that makes it');
+        Assert.areEqual(new List<String>{ 'look' }, KvellMove.askedInTest, 'and then the look');
+        Group made = [SELECT Id, Type FROM Group WHERE DeveloperName = 'Kvell_Example_Queue'];
+        Assert.areEqual('Queue', made.Type, 'a queue');
+        Assert.areEqual(1, [SELECT COUNT() FROM QueueSobject WHERE QueueId = :made.Id AND SobjectType = 'Kvell_Center__c'], 'which may own a location');
+        Assert.areEqual(0, [SELECT COUNT() FROM GroupMember WHERE GroupId = :made.Id], 'with nobody in it');
+        Assert.areEqual('ready', ((Map<String, Object>) KvellTestMove.page().get('salesforce')).get('queue'), 'and the page says so');
+    }
+
+    // The step that tries a move never ran, or found the record held: that says nothing of the center's size, and it can be looked at again.
+    @IsTest
+    static void aTryThatNeverRanIsNotTooLarge() {
+        KvellTestMove.meet();
+        KvellTestMove.answer(usual());
+        KvellTestMove.sent(KvellTestMove.doing('look'));
+        KvellTestMove.workOne();
+        Test.startTest(); // its own count of queries
+        Assert.areEqual(new List<String>{ 'try' }, KvellMove.askedInTest, 'the look is over, and it is to be tried');
+        KvellMove.askedInTest.clear(); // Salesforce took no more jobs just then
+        KvellMove.runningInTest = false;
+        KvellMove.endedInTest = false;
+        Map<String, Object> page = KvellTestMove.page();
+        Assert.areEqual('draft', page.get('stage'), 'nothing is looking any more');
+        Assert.isNull(((Map<String, Object>) page.get('salesforce')).get('stopped'), 'and nothing is said of its size');
+        Assert.isNull(page.get('lookedAt'), 'no look has finished');
+        KvellTestMove.refused(
+            'notReady', 'Getting Salesforce ready. Please try again in a few minutes.' + NOTHING_MOVED, KvellTestMove.sent(new Map<String, Object>{ 'do' => 'yes', 'mark' => 'any' }), 'a yes'
+        );
+        KvellMove.runningInTest = true;
+        KvellMove.busyInTest = true;
+        KvellTestMove.work('try', KvellTestMove.row().Asked__c);
+        KvellMove.busyInTest = false;
+        Assert.areEqual(new List<String>{ 'try' }, KvellMove.askedInTest, 'held by someone else, it asks to be tried again');
+        KvellTestMove.work();
+        Assert.isNotNull(KvellTestMove.page().get('mark'), 'and then it can be said yes to');
+        Test.stopTest();
     }
 
     // A center too large for a page to work out is found so by a job, before any yes, and said; so is one whose job Salesforce ended.
@@ -224,7 +262,8 @@ private class KvellMoveTest {
         KvellMoveFacts.mostHeap = 1;
         Assert.areEqual('look', KvellTestMove.workOne(), 'the look');
         Assert.areEqual('looking', KvellTestMove.page().get('stage'), 'it is being tried');
-        KvellMove.runningInTest = false; // Salesforce ended that job
+        KvellMove.runningInTest = false;
+        KvellMove.endedInTest = true; // Salesforce ended that job
         Assert.areEqual('tooLarge', KvellTestMove.stopped(), 'known by what was written before it');
         KvellMove.runningInTest = true;
         KvellTestMove.work();
@@ -249,7 +288,7 @@ private class KvellMoveTest {
         String unreadable = 'That didn\'t go through. Please reload the page and try again.';
         for (String text : new List<String>{
             null, '', 'Maple', '[]', '{}', '{"do":"dance"}', '{"do":"answer"}', '{"do":"answer","draft":0,"answers":[]}', '{"do":"answer","draft":"0","answers":{}}', '{"do":"answer","draft":0,"answers":{"Keep":7}}',
-            '{"do":"answer","draft":0,"answers":{"Name":"Half \uFFFD"}}', '{"do":"look","note":"' + 'x'.repeat(140000) + '"}'
+            '{"do":"answer","draft":0,"answers":{"Name":"Half \uFFFD"}}', '{"do":"look","note":"' + 'x'.repeat(530000) + '"}'
         }) KvellTestMove.refused('unreadable', unreadable + NOTHING_SAVED, KvellTestMove.sentText('Riley', text), 'sent ' + (text == null ? null : text.left(80)));
         KvellTestMove.refused('unreadable', unreadable + NOTHING_MOVED, KvellTestMove.sent(KvellTestMove.doing('yes')), 'a yes to nothing');
         for (String first : new List<String>{ 'Morgan', 'Oakley' }) {
@@ -265,6 +304,149 @@ private class KvellMoveTest {
         KvellMove.busyInTest = true;
         KvellTestMove.refused('holding', 'It\'s being moved now.' + NOTHING_SAVED, KvellTestMove.sent(KvellTestMove.doing('look')), 'while a job has the record');
         KvellMove.busyInTest = false;
+    }
+
+    // Thousands of answers about one person at one location each are kept, shorter than they were sent, and come back as they were given.
+    @IsTest
+    static void thousandsOfPlacesAreKept() {
+        KvellTestMove.meet();
+        List<Object> places = new List<Object>();
+        Set<String> said = new Set<String>();
+        for (Integer person = 0; person < 40; person++) {
+            for (Integer location = 0; location < 50; location++) {
+                String how = Math.mod(location, 2) == 0 ? 'letIn' : 'leaveOut';
+                String user = '005000000000' + String.valueOf(100000 + person);
+                String place = 'a00000000000' + String.valueOf(100000 + location);
+                places.add(new Map<String, Object>{ 'User' => user, 'Location' => place, 'As' => how });
+                said.add(user + ' ' + place + ' ' + how);
+            }
+        }
+        Map<String, Object> answers = usual();
+        answers.put('Places', places);
+        Assert.isTrue(JSON.serialize(answers).length() > 131072, 'longer than the field');
+        KvellTestMove.answer(answers);
+        Test.startTest(); // its own count of time
+        Set<String> kept = new Set<String>();
+        for (Object raw : (List<Object>) ((Map<String, Object>) KvellTestMove.page().get('answers')).get('Places')) {
+            Map<String, Object> one = (Map<String, Object>) raw;
+            kept.add(one.get('User') + ' ' + one.get('Location') + ' ' + one.get('As'));
+        }
+        Assert.areEqual(said, kept, 'each of them');
+        Test.stopTest();
+    }
+
+    // More than can be kept is found by the look, before anyone begins to answer.
+    @IsTest
+    static void answersThatCouldNotBeKeptAreFoundBeforeTheYes() {
+        KvellTestMove.meet();
+        KvellMoveFacts.mostAnswers = 500;
+        Test.startTest(); // its own count of queries
+        KvellTestMove.sent(KvellTestMove.doing('look'));
+        KvellTestMove.work();
+        Assert.areEqual('tooLarge', KvellTestMove.stopped(), 'said on the page');
+        KvellTestMove.refused(
+            'tooLarge', 'This center has too many people and locations for Kvell to move, so nothing was moved.', KvellTestMove.sent(new Map<String, Object>{ 'do' => 'yes', 'mark' => 'any' }), 'a yes'
+        );
+        Test.stopTest();
+    }
+
+    // Records too long for where they are kept stop the yes in the call; and the job, should they be so only then.
+    @IsTest
+    static void recordsThatDoNotFitStopTheYes() {
+        KvellTestMove.meet();
+        KvellTestMove.answer(usual());
+        String mark = (String) KvellTestMove.page().get('mark');
+        Test.startTest(); // its own count of queries
+        KvellAccessStore.most = 100;
+        Map<String, Object> yes = new Map<String, Object>{ 'do' => 'yes', 'mark' => mark };
+        KvellTestMove.refused('notKept', 'Kvell couldn\'t keep who has access, so nothing was moved.', KvellTestMove.sent(yes), 'a yes');
+        Assert.areEqual('draft', KvellTestMove.row().Stage__c, 'nothing is held');
+        KvellAccessStore.most = 131072;
+        KvellTestMove.ok(KvellTestMove.sent(yes), 'once they fit');
+        KvellAccessStore.most = 100;
+        KvellTestMove.lastPiece();
+        KvellAccessStore.most = 131072;
+        KvellTestMove.assertNotMoved('records that don\'t fit');
+        Assert.areEqual('notKept', KvellTestMove.stopped(), 'and the page says so');
+        Test.stopTest();
+    }
+
+    // ---------- a person erased ----------
+
+    /** Ana Example, a teacher at Maple with no account, ready to be erased; and answers that name her in words someone typed. */
+    private static Map<String, Object> namingAna() {
+        insert new Kvell_Teacher__c(Center__c = KvellTestMove.places.get('Maple'), Name = 'Ana Example', Role__c = 'Lead', Active__c = false);
+        Map<String, Object> answers = usual();
+        answers.put('Name', 'Ana Example School');
+        answers.put('Titles', new List<Object>{ new Map<String, Object>{ 'Location' => (String) KvellTestMove.places.get('Maple'), 'Title' => 'Rooms of Ana Example' } });
+        return answers;
+    }
+
+    private static void eraseAna() {
+        KvellTestMove.fresh();
+        Map<String, Object> answer;
+        System.runAs(KvellTestMove.people.get('Oakley')) {
+            answer = KvellController.applyChange(JSON.serialize(new Map<String, Object>{
+                'erase' => [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example'].Id, 'name' => 'Ana Example', 'location' => KvellTestMove.places.get('Maple'),
+                'seen' => JSON.serialize(Datetime.now().addMinutes(1)).replace('"', '')
+            }));
+        }
+        Assert.areEqual(true, answer.get('ok'), 'erased: ' + answer);
+    }
+
+    // A teacher erased is taken out of the draft's typed words, one that ran out too, and a tab that still has the old words can't send them back.
+    @IsTest
+    static void someoneErasedIsTakenOutOfTheDraft() {
+        KvellTestMove.meet();
+        Map<String, Object> answers = namingAna();
+        KvellTestMove.answer(answers);
+        KvellAccessNow.atInTest = Datetime.now().addDays(20);
+        Test.startTest(); // its own count of queries
+        eraseAna();
+        KvellAccessNow.atInTest = null;
+        Kvell_Move__c row = KvellTestMove.row();
+        Assert.isFalse(row.Answers__c.contains('Ana Example'), row.Answers__c);
+        Assert.isTrue(row.Answers__c.contains('Former teacher School') && row.Answers__c.contains('Rooms of Former teacher'), row.Answers__c);
+        KvellTestMove.refused(
+            'shown', 'Something changed since you read this. Please look at it again.' + NOTHING_SAVED,
+            KvellTestMove.sent(new Map<String, Object>{ 'do' => 'answer', 'answers' => answers, 'draft' => 1 }), 'the tab behind'
+        );
+        Test.stopTest();
+    }
+
+    // Erased while the yes is being carried out, they are in none of what the switch then writes.
+    @IsTest
+    static void someoneErasedDuringTheHoldIsInNoAccessRecord() {
+        KvellTestMove.meet();
+        KvellTestMove.answer(namingAna());
+        KvellTestMove.ok(KvellTestMove.yes(), 'the yes');
+        Test.startTest(); // its own count of queries
+        eraseAna();
+        KvellTestMove.switchNow();
+        List<Object> all = new List<Object>{ KvellAccessStore.read() };
+        for (Kvell_Access_Entry__c entry : [SELECT Body__c FROM Kvell_Access_Entry__c]) all.add(entry.Body__c);
+        String text = JSON.serialize(all);
+        Assert.isFalse(text.contains('Ana Example'), 'neither the records nor their first entries');
+        Assert.isTrue(text.contains('Rooms of Former teacher'), 'which have the title as the erasure left it');
+        Test.stopTest();
+    }
+
+    // While the switch has the record, or when the center was moved over as it waited, an erasure is refused, in words, with nothing erased.
+    @IsTest
+    static void anErasureWaitsForTheSwitch() {
+        KvellTestMove.meet();
+        KvellAccessStore.movedOver(); // read before the switch
+        KvellTestAccess.moveOverMeanwhile();
+        for (Boolean busy : new List<Boolean>{ true, false }) {
+            KvellAccessStore.moved = false;
+            KvellMove.busyInTest = busy;
+            try {
+                KvellMove.holdForErasing();
+                Assert.fail('it went on by the old rules');
+            } catch (KvellDoor.RefusalException e) {
+                Assert.areEqual('Access is being moved just now. Please try again in a few minutes. Nothing was erased.', e.getMessage(), 'busy: ' + busy);
+            }
+        }
     }
 
     // Two tabs: the second is told, and what the first kept stays. Only what an answer may hold is kept.
@@ -514,21 +696,61 @@ private class KvellMoveTest {
 
     // ---------- what it costs a center with no move ----------
 
-    // One small query on a load and on each of the three, and none on anything else.
-    @IsTest
-    static void aCenterWithNoMovePaysOneQuery() {
+    /** Takes the move away, as in a center that never had one. */
+    private static void withNoMove() {
         KvellTestMove.meet();
-        KvellAccessStore.movedOver(); // which every load and save asks already, once
-        KvellTestMove.tamper(new Kvell_Move__c(Stage__c = 'draft'));
         Kvell_Move__c row = KvellTestMove.row();
         KvellMove.pastInTest = true;
         delete row;
         KvellMove.pastInTest = false;
+        KvellMove.lookups = 0;
+    }
+
+    // By way of the door: a load looks for a move once, and so does choosing who opens a location; a change to a room never does.
+    @IsTest
+    static void aLoadAndAChoiceLookForAMoveOnce() {
+        withNoMove();
+        System.runAs(KvellTestMove.people.get('Oakley')) {
+            KvellController.loadCenter(KvellTestLocations.MONDAY, KvellTestLocations.MONDAY.addDays(4), KvellTestMove.places.get('Maple'), null);
+        }
+        Assert.areEqual(1, KvellMove.lookups, 'a load');
+        Test.startTest(); // its own count of queries
+        Map<String, Object> room = new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'ref' => 'r', 'name' => 'Toddlers 1', 'fields' => new Map<String, Object>{ 'Name' => 'Toddlers 1', 'Active__c' => true, 'Child_Count__c' => 8 } };
+        Assert.areEqual(true, inSetup('Blake', 'Cedar', room).get('ok'), 'a room is added');
+        Assert.areEqual(1, KvellMove.lookups, 'and looks for none');
+        Assert.areEqual(true, inSetup('Oakley', 'Birch', choosing('Sam')).get('ok'), 'someone is chosen');
+        Assert.areEqual(2, KvellMove.lookups, 'once');
+        Test.stopTest();
+    }
+
+    // The same for a location added, one removed, and a person erased.
+    @IsTest
+    static void addingRemovingAndErasingLookForAMoveOnce() {
+        withNoMove();
+        namingAna();
+        Assert.areEqual(true, inSetup('Oakley', 'Cedar', adding()).get('ok'), 'a location is added');
+        Assert.areEqual(1, KvellMove.lookups, 'once');
+        inSetup('Oakley', 'Cedar', removing()); // in one call or more: this is the first
+        Assert.areEqual(2, KvellMove.lookups, 'once for a location removed');
+        Test.startTest(); // its own count of queries
+        eraseAna();
+        Assert.areEqual(3, KvellMove.lookups, 'and once for a person erased');
+        Test.stopTest();
+    }
+
+    // Each look for one is one small query, and nothing more when there is none.
+    @IsTest
+    static void aCenterWithNoMovePaysOneQuery() {
+        withNoMove();
+        KvellAccessStore.movedOver(); // which every load and save asks already, once
         Integer before = Limits.getQueries();
         Assert.isFalse(KvellMove.isShown(), 'a load');
         Assert.areEqual(1, Limits.getQueries() - before, 'one');
         before = Limits.getQueries();
         KvellMove.refuseWhileMoving();
+        Assert.areEqual(1, Limits.getQueries() - before, 'one');
+        before = Limits.getQueries();
+        KvellMove.holdForErasing();
         Assert.areEqual(1, Limits.getQueries() - before, 'one');
         Map<String, Object> page;
         System.runAs(KvellTestMove.people.get('Oakley')) {

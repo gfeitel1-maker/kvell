@@ -163,6 +163,30 @@ private class KvellMoveAfterTest {
         Test.stopTest();
     }
 
+    // While a department is as it was, whoever would lose sight of it without the old permission keeps that, and is named. Someone it shows nothing they open loses it.
+    @IsTest
+    static void theOldPermissionStaysWhileItAloneShowsADepartment() {
+        KvellTestMove.meet();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = KvellTestMove.idOf('Riley'), PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Overseer'].Id);
+        }
+        done('schedule');
+        KvellAccessStore.busyInTest = true; // someone else is changing access all the while
+        done('tidy');
+        KvellAccessStore.busyInTest = false;
+        done('oldPermission');
+        User oakley = KvellTestMove.people.get('Oakley');
+        Assert.areEqual(new Set<Id>{ oakley.Id, KvellTestMove.people.get('Casey').Id }, withTheOldPermission(), 'the two super admins, who have no share yet, and not Riley, who opens nothing');
+        Assert.areEqual(new Set<String>{ 'Maple', 'Birch', 'Cedar' }, KvellTestAccess.seen(oakley), 'so nothing disappears');
+        Assert.isTrue(KvellTestMove.left(KvellTestMove.page()).contains('oldPermission Oakley'), 'and it is named');
+        KvellMove.runningInTest = false;
+        Test.startTest(); // its own count of queries
+        goOn();
+        assertAllDone('gone on');
+        Assert.areEqual(new Set<String>{ 'Maple', 'Birch', 'Cedar' }, KvellTestAccess.seen(oakley), 'by their own shares now');
+        Test.stopTest();
+    }
+
     private static List<String> locationsLeft() {
         List<String> found = new List<String>();
         for (String one : KvellTestMove.left(KvellTestMove.page())) if (one.startsWith('location')) found.add(one);

@@ -64,6 +64,11 @@ public without sharing class KvellTestMove {
     public static void move(Map<String, Object> answers) {
         answer(answers);
         ok(yes(), 'the yes');
+        switchNow();
+    }
+
+    /** The last piece of the job of a yes, by itself: the look found just what it found before. */
+    public static void lastPiece() {
         KvellMove.askedInTest.clear();
         Kvell_Move__c held = row();
         fresh();
@@ -71,6 +76,11 @@ public without sharing class KvellTestMove {
             KvellMove.found(held.Asked__c, held.Body_1__c, KvellAccessNow.moment(), true);
         }
         fresh();
+    }
+
+    /** The same, which must move the center over. */
+    public static void switchNow() {
+        lastPiece();
         Assert.areEqual('moved', row().Stage__c, 'moved over: ' + row().Stopped__c);
     }
 

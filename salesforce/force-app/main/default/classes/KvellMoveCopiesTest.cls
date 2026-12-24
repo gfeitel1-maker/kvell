@@ -36,18 +36,20 @@ private class KvellMoveCopiesTest {
         for (String one : wanted) Assert.isTrue(found.contains(one), one + ', of ' + found);
     }
 
-    // Copy 1: one location and one admin, who runs the account too. They are the one super admin, by a tick; and their line of history can't be undone.
+    // Copy 1: one location and one admin, who runs the account too, and the account Kvell's mail runs as, which is asked about. They are the one super admin, by a tick; and their line of history can't be undone.
     @IsTest
     static void oneLocationAndOneAdmin() {
         System.runAs(new User(Id = UserInfo.getUserId())) {
             KvellTestMove.runner('Riley', ADMIN);
+            KvellTestAccess.person('Mailbox', ADMIN, null);
         }
         KvellTestLocations.add('Maple Example', KvellTestAccess.ZONE);
         KvellTestMove.meet();
+        KvellMoveFacts.mailInTest = KvellTestMove.people.get('Mailbox').Id;
         KvellTestMove.openAndLook();
-        Assert.areEqual(new Set<String>{ 'keep Riley' }, KvellTestMove.asked(KvellTestMove.page()), 'the name is filled in, and nothing else is asked yet');
+        Assert.areEqual(new Set<String>{ 'keep Riley', 'keep Mailbox' }, KvellTestMove.asked(KvellTestMove.page()), 'the name is filled in, and nothing else is asked yet');
         Test.startTest(); // its own count of queries
-        Map<String, Object> answers = new Map<String, Object>{ 'Keep' => KvellTestMove.each(new List<String>{ 'Riley' }) };
+        Map<String, Object> answers = new Map<String, Object>{ 'Keep' => KvellTestMove.each(new List<String>{ 'Riley', '-Mailbox' }) };
         KvellTestMove.answer(answers);
         Assert.areEqual(new Set<String>{ 'nameSuper' }, KvellTestMove.asked(KvellTestMove.page()), 'then a super admin');
         answers.put('Supers', KvellTestMove.each(new List<String>{ 'Riley' }));
@@ -56,6 +58,7 @@ private class KvellMoveCopiesTest {
         answers.put('One', true);
         KvellTestMove.move(answers);
         Assert.areEqual(new Set<String>{ 'Maple Riley inCharge = inCharge' }, KvellTestMove.checked(KvellTestMove.page()), 'they open what they opened');
+        Assert.areEqual(new List<Object>{ KvellTestMove.idOf('Mailbox') }, KvellAccessStore.read().get('leftOut'), 'and the mail account counts as nobody new');
 
         Id line = [SELECT Id FROM Kvell_Change__c WHERE Group__c = :KvellMove.GROUP_ID].Id;
         Map<String, Object> undone;
@@ -119,6 +122,29 @@ private class KvellMoveCopiesTest {
         KvellTestMove.move(new Map<String, Object>{ 'Supers' => KvellTestMove.each(new List<String>{ 'Dana', 'Sam' }), 'Name' => 'Example Center' });
         Assert.areEqual(new Set<String>{ 'Maple Dana inCharge = inCharge', 'Maple Sam inCharge = inCharge' }, KvellTestMove.checked(KvellTestMove.page()), 'the move goes through');
         Assert.isNull(userOf('Pat'), 'without them');
+        Test.stopTest();
+    }
+
+    // Copy 6: two people of one name, with an email each, are asked about, and kept as two.
+    @IsTest
+    static void twoPeopleOfOneName() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            for (String first : new List<String>{ 'Bo', 'Casey' }) KvellTestAccess.person(first, BOTH, null);
+            KvellTestMove.runner('Riley', ADMIN);
+        }
+        KvellTestLocations.add('Maple Example', KvellTestAccess.ZONE);
+        KvellTestMove.meet();
+        account('update', new User(Id = KvellTestMove.people.get('Casey').Id, FirstName = 'BO')); // still Casey to this test
+        KvellTestMove.openAndLook();
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answers = new Map<String, Object>{ 'Keep' => KvellTestMove.each(new List<String>{ '-Riley' }), 'Supers' => KvellTestMove.each(new List<String>{ 'Bo', 'Casey' }) };
+        KvellTestMove.answer(answers);
+        Set<String> asked = KvellTestMove.asked(KvellTestMove.page());
+        Assert.isTrue(asked.size() == 1 && (asked.contains('same Bo Casey') || asked.contains('same Casey Bo')), 'are they one person: ' + asked);
+        answers.put('Same', new List<Object>{ new Map<String, Object>{ 'Users' => new List<Object>{ KvellTestMove.idOf('Bo'), KvellTestMove.idOf('Casey') }, 'Yes' => false } });
+        KvellTestMove.move(answers);
+        Assert.areNotEqual(userOf('Bo').get('Person'), userOf('Casey').get('Person'), 'kept as two people');
+        Assert.isTrue(userOf('Bo').get('Super') == true && userOf('Casey').get('Super') == true, 'and two super admins');
         Test.stopTest();
     }
 
@@ -202,6 +228,32 @@ private class KvellMoveCopiesTest {
         KvellTestMove.move(new Map<String, Object>{ 'Keep' => KvellTestMove.each(new List<String>{ '-Mailbox', '-Riley' }), 'Supers' => KvellTestMove.each(new List<String>{ 'Dana', 'Sam' }) });
         Assert.isNull(userOf('Mailbox'), 'the mail account is brought over nowhere');
         Assert.isTrue(userOf('Dana').get('Super') == true && userOf('Sam').get('Super') == true, 'two real admins run access');
+        Test.stopTest();
+    }
+
+    // Copy 8 too: both kept, and neither confirmed as a super admin. They keep what they open for another reason, and a real admin can still be named.
+    @IsTest
+    static void theMailAccountAndTheBuilderKeptAndUnticked() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            for (String first : new List<String>{ 'Dana', 'Sam' }) KvellTestAccess.person(first, ADMIN, null);
+            KvellTestAccess.person('Mailbox', BOTH, null);
+            KvellTestMove.runner('Riley', BOTH);
+        }
+        KvellTestLocations.add('Maple Example', KvellTestAccess.ZONE);
+        KvellTestMove.meet();
+        KvellMoveFacts.mailInTest = KvellTestMove.people.get('Mailbox').Id;
+        KvellTestMove.openAndLook();
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answers = new Map<String, Object>{ 'Keep' => KvellTestMove.each(new List<String>{ 'Mailbox', 'Riley' }) };
+        KvellTestMove.answer(answers);
+        Assert.areEqual(new Set<String>{ 'super Mailbox', 'super Riley' }, KvellTestMove.asked(KvellTestMove.page()), 'neither is one unasked');
+        answers.put('Supers', KvellTestMove.each(new List<String>{ '-Mailbox', '-Riley', 'Dana', 'Sam' }));
+        KvellTestMove.move(answers);
+        Assert.areEqual(new Set<String>{
+            'Maple Dana inCharge = inCharge', 'Maple Sam inCharge = inCharge', 'Maple Mailbox inCharge = inCharge', 'Maple Riley inCharge = inCharge'
+        }, KvellTestMove.checked(KvellTestMove.page()), 'all four open what every admin does');
+        for (String first : new List<String>{ 'Mailbox', 'Riley' }) Assert.areEqual(false, userOf(first).get('Super'), first + ' is no super admin');
+        Assert.isTrue(userOf('Dana').get('Super') == true && userOf('Sam').get('Super') == true, 'the two named are');
         Test.stopTest();
     }
 

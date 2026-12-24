@@ -4,7 +4,7 @@
  * - `queue`: makes the empty queue where the package didn't bring it; then the look;
  * - `try`: whether a page can work out this move in one call (KvellMove.tryIt), after a look;
  * - `schedule`: the hourly job, once the center is moved over; then the tidying (KvellMoveTidy);
- * - `oldPermission`: takes the old permission from whoever holds it by itself, after the tidying;
+ * - `oldPermission`: takes the old permission from whoever holds it by itself and is shown every department they open without it, after the tidying;
  * - `match`: every department's shares matched once more; when they are right the move is done (KvellMove.sharesAreRight).
  * Any of them can be done twice. One that fails saves nothing, and the page or a super admin goes on from there.
  */
@@ -27,7 +27,7 @@ public without sharing class KvellMoveStep implements Queueable {
     public void execute(QueueableContext context) {
         if (what.equals('queue')) {
             if (KvellMove.awaited(asked) == null) return;
-            if (KvellAccessDepartments.queueId() == null) makeQueue();
+            if (KvellAccessDepartments.queueId() == null) makeQueue(KvellAccessDepartments.nameOfQueue());
             KvellMove.startIfItCan('look', asked);
             return;
         }
@@ -48,9 +48,9 @@ public without sharing class KvellMoveStep implements Queueable {
     }
 
     /** As queues/Kvell_Departments.queue-meta.xml has it: for locations alone, with nobody in it. */
-    private static void makeQueue() {
-        List<Group> there = [SELECT Id FROM Group WHERE Type = 'Queue' AND DeveloperName = 'Kvell_Departments' WITH SYSTEM_MODE LIMIT 1];
-        Group queue = there.isEmpty() ? new Group(Name = 'Kvell Departments', DeveloperName = 'Kvell_Departments', Type = 'Queue', DoesSendEmailToMembers = false) : there[0];
+    private static void makeQueue(String name) {
+        List<Group> there = [SELECT Id FROM Group WHERE Type = 'Queue' AND DeveloperName = :name WITH SYSTEM_MODE LIMIT 1];
+        Group queue = there.isEmpty() ? new Group(Name = 'Kvell Departments', DeveloperName = name, Type = 'Queue', DoesSendEmailToMembers = false) : there[0];
         if (there.isEmpty()) insert as system queue;
         insert as system new QueueSobject(QueueId = queue.Id, SobjectType = 'Kvell_Center__c');
     }

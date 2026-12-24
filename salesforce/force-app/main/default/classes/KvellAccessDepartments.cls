@@ -145,6 +145,11 @@ public without sharing class KvellAccessDepartments {
         for (Kvell_Center__c c : locations) c.addError(why);
     }
 
+    /** What that queue is called, for the step that makes it (KvellMoveStep). */
+    public static String nameOfQueue() {
+        return queueName;
+    }
+
     /** The queue, when it is there and may own a location; null otherwise. */
     public static Id queueId() {
         for (QueueSobject q : [SELECT QueueId FROM QueueSobject WHERE SobjectType = 'Kvell_Center__c' AND Queue.DeveloperName = :queueName WITH SYSTEM_MODE LIMIT 1]) return q.QueueId;

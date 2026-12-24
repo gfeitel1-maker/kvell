@@ -28,8 +28,8 @@ public without sharing class KvellMove {
     /** How long the page is there, once opened and again once moved, and how long a yes holds those three back. */
     private static final Integer DAYS = 14;
     private static final Integer HOLD_MINUTES = 30;
-    /** The most characters a change may have, and the answers in it: as many as their field holds. */
-    private static final Integer LONGEST = 131072;
+    /** The most characters a change may have. Its answers are kept shorter than they are sent (KvellMoveFacts.answersText). */
+    private static final Integer LONGEST_CHANGE = 525000;
 
     @TestVisible
     private static final String NOT_YET = 'A center can\'t be moved over yet. Nothing was changed.';
@@ -57,8 +57,7 @@ public without sharing class KvellMove {
     };
     private static final Set<String> BEFORE_IT = new Set<String>{ 'answer', 'look', 'add', 'yes' };
     private static final Set<String> AFTER_IT = new Set<String>{ 'goOn', 'sayLooked' };
-    /** What an answer may hold (docs/engineering/access-move.md, "What the move is given"), and what is left out once the center is moved: the words that were typed. */
-    private static final List<String> ANSWER_NAMES = new List<String>{ 'Keep', 'Places', 'Supers', 'One', 'Same', 'Gains', 'Zone', 'Name', 'Titles' };
+    /** The answers that are words someone typed: left out once the center is moved. */
     private static final Set<String> TYPED = new Set<String>{ 'Name', 'Titles' };
     private static final List<SObjectField> BODIES = new List<SObjectField>{ Kvell_Move__c.Body_1__c, Kvell_Move__c.Body_2__c, Kvell_Move__c.Body_3__c, Kvell_Move__c.Body_4__c };
 
@@ -74,6 +73,9 @@ public without sharing class KvellMove {
     /** Whether a job is said to be running, in place of asking Salesforce; it counts only while a test runs. */
     @TestVisible
     private static Boolean runningInTest;
+    /** Whether Salesforce is said to have ended the job that tried a move, in place of asking it; it counts only while a test runs. */
+    @TestVisible
+    private static Boolean endedInTest;
     @TestVisible
     private static Boolean busyInTest = false;
     /** Has the switch fail once all of it is saved, so a test can see that none of it is kept. */
@@ -81,6 +83,14 @@ public without sharing class KvellMove {
     private static Boolean failInTest = false;
     /** True only while this class saves the record, so its trigger lets that through. */
     private static Boolean saving = false;
+    /** True only while switchOver() has the access records made, so that KvellAccessStore makes them for nobody else. */
+    @TestVisible
+    private static Boolean switching = false;
+    /** The move as an erasure holds it, for its draft; null where there is none, or the center is moved over. */
+    private static Kvell_Move__c erasing;
+    /** How often another class had this one look for a move, a query each, so a test can count them. */
+    @TestVisible
+    private static Integer lookups = 0;
 
     // ---------- opening it, from the Developer Console alone ----------
 
@@ -131,6 +141,7 @@ public without sharing class KvellMove {
         } else if (row.Stage__c == 'holding') {
             opened.Stopped__c = stoppedBy('ranOut', null, holdEnds(row));
         }
+        if (isMine && !takesOver && row.Fits__c == 'trying') opened.Fits__c = null; // a new look says it afresh
         look(opened);
         System.debug(LoggingLevel.INFO, 'The move is open until ' + opened.Ends_At__c.format('MMMM d') + '. Open Kvell, then Setup, Your Center, Move to People and access.');
     }
@@ -143,6 +154,7 @@ public without sharing class KvellMove {
 
     /** For a load: whether it says there is a move for whoever is signed in. One small query where there is none, and no more for anyone else. */
     public static Boolean isShown() {
+        lookups++;
         for (Kvell_Move__c row : [SELECT Opened_By__c, Ends_At__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE]) return isTheirs(row);
         return false;
     }
@@ -186,17 +198,63 @@ public without sharing class KvellMove {
      * ends, so a yes waits for it. One small query in a center with no move, and none in one known to be moved over.
      */
     public static void refuseWhileMoving() {
-        if (KvellAccessStore.movedOver()) return;
+        Kvell_Move__c row = waitedFor(BEING_MOVED);
+        if (row != null && isHeld(row)) throw new KvellDoor.RefusalException(BEING_MOVED);
+    }
+
+    /** The move once nothing else is changing it, held until this save ends; null when there is none. Refused in these words when that takes too long, or the center was moved over meanwhile. */
+    private static Kvell_Move__c waitedFor(String refusal) {
+        if (KvellAccessStore.movedOver()) return null;
+        lookups++;
         List<Kvell_Move__c> rows;
         try {
             if (Test.isRunningTest() && busyInTest) throw new QueryException('Record Currently Unavailable: the record is being modified by another user.');
-            rows = [SELECT Stage__c, Since__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE];
+            rows = [SELECT Id, Stage__c, Since__c, Answers__c, Draft_Number__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE];
         } catch (QueryException e) {
-            if (KvellAccessStore.isBusy(e)) throw new KvellDoor.RefusalException(BEING_MOVED);
+            if (KvellAccessStore.isBusy(e)) throw new KvellDoor.RefusalException(refusal);
             throw e;
         }
-        if (rows.isEmpty()) return;
-        if (isHeld(rows[0]) || KvellAccessStore.movedOverByNow()) throw new KvellDoor.RefusalException(BEING_MOVED);
+        if (rows.isEmpty()) return null;
+        if (KvellAccessStore.movedOverByNow()) throw new KvellDoor.RefusalException(refusal);
+        return rows[0];
+    }
+
+    // ---------- a person erased ----------
+
+    /**
+     * For KvellDoor alone, before an erasure reads or locks anything else: holds the move until the erasure is saved, since the names and titles
+     * typed in its draft may hold the person's name. An erasure isn't refused during a hold: it changes words in the draft and no answer
+     * about anyone. One small query in a center with no move, and none in one moved over, whose typed words are in the access records alone.
+     */
+    public static void holdForErasing() {
+        erasing = null;
+        erasing = waitedFor(BEING_MOVED.replace('Nothing was saved.', KvellErase.NOTHING));
+    }
+
+    /** For KvellErase alone: these names out of the words typed in the draft, one that ran out too. The draft's number goes up, so a page open elsewhere can't send them back. */
+    public static void takeNamesOut(KvellAccessStore.TakesOut names) {
+        Kvell_Move__c row = erasing;
+        erasing = null;
+        if (row == null || row.Answers__c == null) return;
+        Map<String, Object> answers = KvellMoveFacts.answersIn(row.Answers__c);
+        Boolean took = tookFrom(answers, 'Name', names);
+        for (Map<String, Object> title : KvellMay.records(answers.get('Titles'))) if (tookFrom(title, 'Title', names)) took = true;
+        if (!took) return;
+        String text = KvellMoveFacts.answersText(answers);
+        if (!KvellMoveFacts.canKeep(text.length())) {
+            for (String name : TYPED) answers.remove(name); // asked again, where they must be
+            text = KvellMoveFacts.answersText(answers);
+        }
+        save(new Kvell_Move__c(Id = row.Id, Answers__c = text, Draft_Number__c = row.Draft_Number__c + 1));
+    }
+
+    private static Boolean tookFrom(Map<String, Object> one, String field, KvellAccessStore.TakesOut names) {
+        if (!(one.get(field) instanceof String)) return false;
+        String was = (String) one.get(field);
+        String now = names.takeOut(was);
+        if (now.equals(was)) return false;
+        one.put(field, now);
+        return true;
     }
 
     private static Datetime holdEnds(Kvell_Move__c row) {
@@ -275,9 +333,9 @@ public without sharing class KvellMove {
         return row.Stopped__c == null ? null : JSON.deserializeUntyped(row.Stopped__c);
     }
 
-    /** A move of what was found can't be worked out in one call: it was tried, and either it took too much or Salesforce stopped it. */
+    /** A move of what was found can't be worked out in one call, or its answers kept: it was tried, and either it took too much or Salesforce stopped it (settle). */
     private static Boolean isTooLarge(Kvell_Move__c row) {
-        return row.Stage__c != 'looking' && (row.Fits__c == 'no' || row.Fits__c == 'trying');
+        return row.Stage__c != 'looking' && row.Fits__c == 'no';
     }
 
     // ---------- the check, once moved over ----------
@@ -435,9 +493,9 @@ public without sharing class KvellMove {
         if (what.equals('add')) return refused('refused', 'notHere', nothing);
         if (what.equals('answer')) {
             if (row.Draft_Number__c != (Integer) said.get('draft')) return refused('changed', 'shown', nothing);
-            save(new Kvell_Move__c(Id = row.Id, Answers__c = answersText(said), Draft_Number__c = row.Draft_Number__c + 1, Stage__c = row.Stage__c, Since__c = row.Since__c, Stopped__c = row.Stopped__c));
+            save(new Kvell_Move__c(Id = row.Id, Answers__c = KvellMoveFacts.answersText((Map<String, Object>) said.get('answers')), Draft_Number__c = row.Draft_Number__c + 1, Stage__c = row.Stage__c, Since__c = row.Since__c, Stopped__c = row.Stopped__c, Fits__c = row.Fits__c));
         } else if (what.equals('look')) {
-            if (row.Stage__c != 'looking') look(new Kvell_Move__c(Id = row.Id, Stopped__c = row.Stopped__c));
+            if (row.Stage__c != 'looking') look(new Kvell_Move__c(Id = row.Id, Stopped__c = row.Stopped__c, Fits__c = row.Fits__c));
         } else if (what.equals('yes')) {
             String why = whyNot(row, (String) said.get('mark'));
             if (why != null) return refused('shown'.equals(why) ? 'changed' : 'refused', why, nothing);
@@ -467,7 +525,7 @@ public without sharing class KvellMove {
 
     /** The change as a record; null for anything else, one too long, or one with half a character in it, which can't be kept as it is. */
     private static Map<String, Object> read(String text) {
-        if (text == null || text.length() > LONGEST + 1000) return null;
+        if (text == null || text.length() > LONGEST_CHANGE) return null;
         try {
             Object held = JSON.deserializeUntyped(text);
             return held instanceof Map<String, Object> && !KvellPeople.holdsHalfText(held) ? (Map<String, Object>) held : null;
@@ -480,31 +538,25 @@ public without sharing class KvellMove {
     private static Boolean isShaped(String what, Map<String, Object> said) {
         if (what.equals('answer')) {
             if (!(said.get('draft') instanceof Integer) || !(said.get('answers') instanceof Map<String, Object>)) return false;
-            if (answersText(said).length() > LONGEST) return false;
-            return KvellMoveFacts.worked(KvellMoveFacts.none(), (Map<String, Object>) said.get('answers'), UserInfo.getUserId()).get('Stop') != 'unreadable';
+            Map<String, Object> answers = (Map<String, Object>) said.get('answers');
+            if (KvellMoveFacts.worked(KvellMoveFacts.none(), answers, UserInfo.getUserId()).get('Stop') == 'unreadable') return false;
+            return KvellMoveFacts.canKeep(KvellMoveFacts.answersText(answers).length());
         }
         if (what.equals('yes')) return said.get('mark') instanceof String;
         return BEFORE_IT.contains(what) || AFTER_IT.contains(what);
     }
 
-    /** The answers as they are kept: what an answer may hold and no more, always in one order. */
-    private static String answersText(Map<String, Object> said) {
-        Map<String, Object> answers = (Map<String, Object>) said.get('answers');
-        Map<String, Object> clean = new Map<String, Object>();
-        for (String name : ANSWER_NAMES) if (answers.get(name) != null) clean.put(name, answers.get(name));
-        return JSON.serialize(clean);
-    }
-
     private static Map<String, Object> answersOf(Kvell_Move__c row) {
-        return (Map<String, Object>) JSON.deserializeUntyped(row.Answers__c);
+        return KvellMoveFacts.answersIn(row.Answers__c);
     }
 
     /** Why a yes to this mark can't be taken; null when it can. The job asks all of it again, of what it finds. */
     private static String whyNot(Kvell_Move__c row, String mark) {
         String text = textOf(row);
         String queue = queueNow(row);
-        if (row.Stage__c == 'looking' || text == null || (!'ready'.equals(queue) && !'hasPeople'.equals(queue))) return 'notReady';
-        if (row.Fits__c != 'yes') return 'tooLarge';
+        if (row.Stage__c == 'looking' || (!'ready'.equals(queue) && !'hasPeople'.equals(queue))) return 'notReady';
+        if (isTooLarge(row)) return 'tooLarge';
+        if (text == null || row.Fits__c != 'yes') return 'notReady'; // no look has finished
         if ('hasPeople'.equals(queue)) return 'queueHasPeople';
         Map<String, Object> facts = KvellMoveFacts.factsIn(text);
         Map<String, Object> move = KvellMoveFacts.worked(facts, answersOf(row), row.Opened_By__c);
@@ -592,12 +644,17 @@ public without sharing class KvellMove {
         if (after.Fits__c == 'trying') startIfItCan('try', row.Asked__c);
     }
 
-    /** For the step after a look (KvellMoveStep): whether a page can work out this move in one call. Should Salesforce stop it, the record goes on saying `trying`. */
+    /** For the step after a look (KvellMoveStep): whether a page can work out this move in one call. Should Salesforce stop it, the record goes on saying `trying`, and the job that it failed. */
     public static void tryIt(String asked) {
         Kvell_Move__c row = kept();
         if (awaitedOf(row, asked) == null || row.Fits__c != 'trying') return;
         Boolean small = KvellMoveFacts.isSmallEnough(textOf(row), row.Opened_By__c);
-        row = locked();
+        try {
+            row = locked();
+        } catch (KvellAccessStore.BusyException e) {
+            startIfItCan('try', asked); // not a word about the center's size
+            return;
+        }
         if (awaitedOf(row, asked) == null) return;
         save(new Kvell_Move__c(Id = row.Id, Stage__c = 'draft', Since__c = KvellAccessNow.moment(), Fits__c = small ? 'yes' : 'no'));
     }
@@ -636,9 +693,14 @@ public without sharing class KvellMove {
         Datetime now = KvellAccessNow.moment();
         Savepoint asItWas = Database.setSavepoint(); // past the lock, which a rollback to here keeps
         try {
-            KvellAccessStore.moveOver(center, (List<Object>) move.get('Entries'));
+            switching = true;
+            try {
+                KvellAccessStore.moveOver(center, (List<Object>) move.get('Entries'));
+            } finally {
+                switching = false;
+            }
             insert as system lines;
-            Kvell_Move__c after = new Kvell_Move__c(Id = row.Id, Stage__c = 'moved', Since__c = now, Ends_At__c = now.addDays(DAYS), Stopped__c = null, Answers__c = JSON.serialize(answers));
+            Kvell_Move__c after = new Kvell_Move__c(Id = row.Id, Stage__c = 'moved', Since__c = now, Ends_At__c = now.addDays(DAYS), Stopped__c = null, Answers__c = KvellMoveFacts.answersText(answers));
             putText(after, JSON.serialize(compared));
             save(after);
             if (Test.isRunningTest() && failInTest) throw new UnexplainedException('failed');
@@ -650,6 +712,11 @@ public without sharing class KvellMove {
             if (!(e instanceof KvellAccessStore.UnreadableException)) KvellAnswers.supportCode('Moving the center over', e);
             return 'notKept';
         }
+    }
+
+    /** For KvellAccessStore.moveOver alone: whether it is the switch that asks, while a move can be opened at all. */
+    public static Boolean isSwitching() {
+        return switching && mayMove();
     }
 
     private static String stoppedBy(String reason, String message, Datetime at) {
@@ -721,6 +788,15 @@ public without sharing class KvellMove {
         ].isEmpty();
     }
 
+    /** Whether the step that tried a move since then failed: it catches what it can, so Salesforce ended it, for taking too much. */
+    private static Boolean wasEnded(Datetime since) {
+        if (Test.isRunningTest() && endedInTest != null) return endedInTest;
+        return ![
+            SELECT Id FROM AsyncApexJob
+            WHERE JobType = 'Queueable' AND ApexClass.Name = 'KvellMoveStep' AND Status = 'Failed' AND CreatedDate >= :since WITH SYSTEM_MODE LIMIT 1
+        ].isEmpty();
+    }
+
     /** Starts one job of the move: `look`, `tidy`, or a step of KvellMoveStep. It fails when Salesforce takes no more jobs just now. */
     private static void start(String what, String asked) {
         if (Test.isRunningTest() && askedInTest != null) askedInTest.add(what);
@@ -742,7 +818,8 @@ public without sharing class KvellMove {
 
     /**
      * The record as it is by now, in memory alone: a hold that ran out is a draft again, and says so; and so is a look with no job left
-     * to end it.
+     * to end it. One left trying the move is too large only when Salesforce ended the job that tried. When that job never ran, or was called
+     * off, nobody knows, and it is as if no look had finished: "Look again".
      */
     private static void settle(Kvell_Move__c row) {
         if (row.Stage__c == 'holding' && !isHeld(row)) {
@@ -751,6 +828,7 @@ public without sharing class KvellMove {
             row.Stage__c = 'draft';
         } else if (row.Stage__c == 'looking' && !isRunning(BEFORE_JOBS)) {
             row.Stage__c = 'draft';
+            if (row.Fits__c == 'trying') row.Fits__c = wasEnded(row.Since__c) ? 'no' : null;
         }
     }
 

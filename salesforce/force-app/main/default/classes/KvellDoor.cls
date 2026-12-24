@@ -319,6 +319,7 @@ public with sharing class KvellDoor {
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
+        KvellMove.holdForErasing(); // a move being made may have the person's name in its draft: that lock comes before even the next
         KvellAccessParts.hold(KvellErase.NOTHING); // moved over, names are taken out of access too: that lock comes before any other
         Boolean elsewhere = KvellAccessStore.movedOver() && change.get('elsewhere') == true;
         if (!elsewhere) arrive((String) change.get('location'), KvellErase.NOTHING);

@@ -125,6 +125,26 @@ public without sharing class KvellAccessShares {
         return found;
     }
 
+    /**
+     * Those of these people who open a department today that no share of their own shows them, nor owning it: whatever else shows
+     * them it can't be taken away yet. All of them when nobody can say who opens what.
+     */
+    public static Set<Id> notShown(Set<Id> people) {
+        Map<String, Object> center = KvellAccessStore.read();
+        String day = KvellAccessNow.day(center);
+        if (day == null) return people;
+        Map<Id, Set<String>> missing = wanted(center, day, new Set<Id>(), people);
+        center = null; // large: let go before the rows are read
+        for (Kvell_Center__Share row : [SELECT ParentId, UserOrGroupId, RowCause, AccessLevel FROM Kvell_Center__Share WHERE UserOrGroupId IN :people WITH SYSTEM_MODE]) {
+            String cause = row.RowCause;
+            Set<String> theirs = missing.get(row.ParentId);
+            if (theirs != null && (cause == 'Owner' || (cause == REASON && row.AccessLevel == 'Edit'))) theirs.remove((String) row.UserOrGroupId);
+        }
+        Set<Id> found = new Set<Id>();
+        for (Set<String> some : missing.values()) for (String person : some) found.add((Id) person);
+        return found;
+    }
+
     /** Those of these people whom a row Kvell can delete still names, at any department. */
     public static Set<Id> stillNamed(Set<Id> people) {
         Set<Id> found = new Set<Id>();

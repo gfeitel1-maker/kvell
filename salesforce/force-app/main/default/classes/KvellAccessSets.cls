@@ -8,7 +8,7 @@
  *   letting them back in at that moment can't be crossed;
  * - whatever it doesn't get done, someone else changing access among it, is named on People and access, with a way to try again.
  * It is started for named sign-ins only and never on a schedule: whoever is coming back is given Kvell Admin first, while still removed.
- * Once a center is moved over it also takes the old permission from everyone (docs/engineering/access-move.md, "The switch"), as a step of the move.
+ * Once a center is moved over it also takes the old permission from its holders (docs/engineering/access-move.md, "The switch"), as a step of the move.
  */
 public without sharing class KvellAccessSets implements Queueable {
     private final Set<Id> signIns;
@@ -30,12 +30,19 @@ public without sharing class KvellAccessSets implements Queueable {
 
     /**
      * For the move's own step alone (KvellMoveStep), a save with none of Kvell's records in it: takes the old permission from everyone who holds
-     * it by itself, since Salesforce goes on showing its holder every location. One that comes through a group is left, and is named.
+     * it by itself, since Salesforce goes on showing its holder every location. Two are left, and named: one that comes through a group, and one
+     * whose holder opens a department no share of their own shows them yet, as when the tidying had to leave it as it was. Without the old
+     * permission Salesforce would hide that department from them, and so would Kvell; going on with the move takes it once the share is there.
      */
     public static void takeOldPermission() {
         if (!KvellAccessStore.movedOver()) return;
         String old = KvellAccess.OVERSEER_SET;
-        List<PermissionSetAssignment> given = [SELECT Id FROM PermissionSetAssignment WHERE PermissionSet.Name = :old AND PermissionSetGroupId = null WITH SYSTEM_MODE];
+        List<PermissionSetAssignment> held = [SELECT Id, AssigneeId FROM PermissionSetAssignment WHERE PermissionSet.Name = :old AND PermissionSetGroupId = null WITH SYSTEM_MODE];
+        Set<Id> holders = new Set<Id>();
+        for (PermissionSetAssignment a : held) holders.add(a.AssigneeId);
+        Set<Id> waiting = KvellAccessShares.notShown(holders);
+        List<PermissionSetAssignment> given = new List<PermissionSetAssignment>();
+        for (PermissionSetAssignment a : held) if (!waiting.contains(a.AssigneeId)) given.add(a);
         for (Database.DeleteResult result : Database.delete(given, false, AccessLevel.SYSTEM_MODE)) {
             if (!result.isSuccess()) System.debug(LoggingLevel.WARN, 'The old permission was not taken: ' + result.getErrors());
         }
