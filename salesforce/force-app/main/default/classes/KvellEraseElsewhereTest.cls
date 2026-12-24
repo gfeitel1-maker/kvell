@@ -125,7 +125,7 @@ private class KvellEraseElsewhereTest {
             Assert.areEqual('otherNumber', other.get('found'), idNumber);
             Assert.isFalse(other.containsKey('id') || other.containsKey('name'), 'no more is said');
         }
-        for (String name : new List<String>{ 'Ana', 'Example', '%', '_na Example', 'Ana Example Jr', ' ', null }) Assert.areEqual('none', find('Dana', name, null).get('found'), name);
+        for (String name : new List<String>{ 'Ana', 'Example', '%', '_na Example', 'Ana Example Jr', ' ', null }) Assert.areEqual('none', find('Dana', name, null).get('found'), 'name: ' + name);
         Test.stopTest();
     }
 
