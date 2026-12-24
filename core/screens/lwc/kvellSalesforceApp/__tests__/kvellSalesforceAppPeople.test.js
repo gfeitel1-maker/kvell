@@ -2,12 +2,14 @@
 // KvellPeople's. Salesforce is the in-memory door over the made-up center whose access Kvell keeps; every name is invented.
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
+import applyChange from '@salesforce/apex/KvellController.applyChange';
 import changesSince from '@salesforce/apex/KvellController.changesSince';
 import whoCanOpen from '@salesforce/apex/KvellAccess.whoCanOpen';
 import peoplePage from '@salesforce/apex/KvellPeople.page';
 import peopleOlder from '@salesforce/apex/KvellPeople.older';
 import peopleChange from '@salesforce/apex/KvellPeople.change';
 import peopleFinish from '@salesforce/apex/KvellPeople.finish';
+import peopleFindToErase from '@salesforce/apex/KvellPeople.findToErase';
 import { recordsOfLocations } from 'kvell-test/previewCenter';
 import { accessCenter } from 'kvell-test/centers/access';
 import { memoryDoor } from 'kvell-door/memoryDoor';
@@ -22,6 +24,7 @@ jest.mock('@salesforce/apex/KvellPeople.page', () => ({ default: jest.fn() }), {
 jest.mock('@salesforce/apex/KvellPeople.older', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellPeople.change', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellPeople.finish', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellPeople.findToErase', () => ({ default: jest.fn() }), { virtual: true });
 
 const DAY = '2026-12-07';
 const NOW = Date.parse('2026-12-07T17:00:00Z');
@@ -83,7 +86,7 @@ describe('a center whose access hasn\'t moved over', () => {
         expect(setup.querySelector('c-kvell-who-opens')).not.toBeNull();
         expect(setup.querySelector('[data-action=open-people]')).toBeNull();
         expect(whoCanOpen).toHaveBeenCalled();
-        for (const call of [peoplePage, peopleOlder, peopleChange, peopleFinish]) expect(call).not.toHaveBeenCalled();
+        for (const call of [peoplePage, peopleOlder, peopleChange, peopleFinish, peopleFindToErase]) expect(call).not.toHaveBeenCalled();
     });
 });
 
@@ -227,6 +230,27 @@ describe('a center whose access Kvell keeps', () => {
         screen.querySelector('[data-action=finish-all]').click();
         await settle();
         expect(peopleFinish).toHaveBeenCalledWith({ user: null });
+    });
+
+    test('someone is found to erase by KvellPeople.findToErase, erased by the one door with no location, and the records are read again', async () => {
+        const { el } = await open('morgan');
+        const now = '2026-12-07T17:00:00.000Z';
+        peopleFindToErase.mockResolvedValue({ ok: true, now, found: 'one', id: 'gone-1', name: 'Pat Example' });
+        applyChange.mockResolvedValue({ ok: true, entryId: 'e1', ids: {}, said: "Erased a person's details." });
+        await go(el, 'people');
+        const screen = people(app(el));
+        const work = (detail) => screen.dispatchEvent(new CustomEvent('peoplework', { detail }));
+        work({ do: 'find', name: 'Pat Example', number: '41' });
+        await settle();
+        expect(peopleFindToErase).toHaveBeenCalledWith({ name: 'Pat Example', idNumber: '41' });
+        expect(screen.people.found.id).toBe('gone-1');
+        const change = { erase: 'gone-1', name: 'Pat Example', seen: now, elsewhere: true };
+        const loads = loadCenter.mock.calls.length;
+        work({ do: 'erase', token: 1, change });
+        await settle();
+        expect(applyChange.mock.calls.map(([sent]) => JSON.parse(sent.change))).toEqual([change]);
+        expect(loadCenter.mock.calls.length).toBeGreaterThan(loads);
+        expect(people(app(el)).people.answer).toMatchObject({ token: 1, ok: true, said: "Erased a person's details." });
     });
 
     test('stepping down that takes the screen with it is still said: on the start page, or where nothing opens at all', async () => {

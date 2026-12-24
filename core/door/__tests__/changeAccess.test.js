@@ -148,7 +148,7 @@ describe('changes to access, the rules by hand', () => {
 
     /** The records as a door hands them over (the page's "What a door must do"), these sign-ins being turned off. */
     function handOver(stored, off, asked) {
-        const removing = asked.do === 'remove' ? stored.users.find((u) => u.Id === asked.user)?.Person : undefined;
+        const removing = ['remove', 'eraseName'].includes(asked.do) ? stored.users.find((u) => u.Id === asked.user)?.Person : undefined;
         return { ...stored, users: stored.users.map((u) => (off.includes(u.Id) && u.Person !== removing ? { ...u, Removed: true } : u)) };
     }
 
@@ -230,7 +230,8 @@ describe('changes to access, odd input', () => {
         { do: 'end', letIn: 'l1' },
         { do: 'remove', user: 'u3' },
         { do: 'stepDown' },
-        { do: 'addPosition', part: 'kids', title: 'Assistant' }
+        { do: 'addPosition', part: 'kids', title: 'Assistant' },
+        { do: 'eraseName', user: 'u3' }
     ];
     const waiting = () => ({ ...center(), requests: [{ Id: 'r1', Want: 'letIn', Part: 'kids', User: 'u9', From: DAY, AskedBy: 'u3', AskedAt: AT }] });
 
@@ -317,10 +318,11 @@ describe('changes to access, what is always true', () => {
         const next = numbers(7);
         const pick = (list) => list[next(list.length)];
         const done = {};
-        for (let run = 0; run < 60; run++) {
+        for (let run = 0; run < 120; run++) {
             let c = center();
             for (let step = 0; step < 25; step++) {
                 const request = pick(c.requests?.length ? c.requests : [{}]);
+                const gone = c.users.filter((u) => u.Removed).map((u) => u.Id);
                 const asked = pick([
                     { ...letIn(pick(USERS)), part: pick(PARTS), sameAs: pick([null, null, 'u4']) },
                     { do: 'ask', want: 'hold', position: pick(c.positions).Id, user: pick(USERS), from: DAY },
@@ -332,6 +334,8 @@ describe('changes to access, what is always true', () => {
                     { do: 'end', letIn: pick(c.letIns.length ? c.letIns : [{}]).Id },
                     { do: 'remove', user: pick(USERS) },
                     { do: 'stepDown' },
+                    { do: 'eraseName', user: pick(gone.length ? gone : USERS) },
+                    { do: 'eraseName', user: pick(USERS) },
                     { do: 'addPosition', part: pick(PARTS), title: 'Assistant' }
                 ]);
                 const by = pick(USERS);
@@ -355,9 +359,19 @@ describe('changes to access, what is always true', () => {
                     const named = [...after.positions.flatMap((p) => p.Holders), ...after.letIns, ...(after.requests ?? [])].flatMap((e) => [e.User, e.SameAs, e.AskedBy]);
                     expect(named.filter((id) => ids.includes(id))).toEqual([]);
                 }
+                if (What === 'erasedName') {
+                    // Nothing but the mark changed, and only on that one person, who is nobody here.
+                    const bare = (users) => users.map((u) => Object.fromEntries(Object.entries(u).filter(([field]) => field !== 'Erased')));
+                    const { Person } = after.users.find((u) => u.Id === asked.user);
+                    expect({ ...after, record: c.record, users: bare(after.users) }).toEqual({ ...c, users: bare(c.users) });
+                    expect(after.users.filter((u, i) => u !== c.users[i]).every((u) => u.Person === Person && u.Removed && u.Erased)).toBe(true);
+                }
+                // Whoever's name is out is out by every sign-in of theirs, and not here by any.
+                const out = after.users.filter((u) => u.Erased).map((u) => u.Person);
+                expect(after.users.filter((u) => out.includes(u.Person) && !(u.Erased === true && u.Removed === true))).toEqual([]);
                 c = after;
             }
         }
-        expect(Object.keys(done).sort()).toEqual(['addedPosition', 'approved', 'asked', 'ended', 'refused', 'removed', 'steppedDown', 'withdrew']);
+        expect(Object.keys(done).sort()).toEqual(['addedPosition', 'approved', 'asked', 'ended', 'erasedName', 'refused', 'removed', 'steppedDown', 'withdrew']);
     });
 });

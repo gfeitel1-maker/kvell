@@ -369,6 +369,47 @@ private class KvellAccessStoreTest {
         Assert.areEqual('[]', JSON.serialize(KvellAccessStore.read().get('record')), 'nor read with them');
     }
 
+    /** Takes out one made-up name, as an erasure would. */
+    private class Without implements KvellAccessStore.TakesOut {
+        public String takeOut(String text) {
+            return text.replace('Ana Example', 'Former teacher');
+        }
+    }
+
+    // A person erased is taken out of a title and a part's name, and of the entries that copied them; nothing else changes, in either.
+    @IsTest
+    static void aPersonErasedIsTakenOutOfTitlesAndNames() {
+        moveOver();
+        String held = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Ana Example House"},{"Id":"Ana Example"},7],"positions":[{"Id":"Ana Example","Title":"Lead, Ana Example"},{"Title":null}],"letIns":"Ana Example"}';
+        List<Map<String, Object>> made = new List<Map<String, Object>>{
+            record('{"What":"addedPosition","Title":"Lead, Ana Example","User":"Ana Example"}'),
+            record('{"What":"removedPart","Name":"Ana Example House","Part":"Ana Example","Positions":[{"Position":"q1","Title":"Ana Example"},{"Position":"q2"}]}'),
+            record('{"What":"removedPart","Name":"Elsewhere","Positions":"Ana Example"}'),
+            record('{"What":"steppedDown","Title":"Ana Example"}')
+        };
+        for (Map<String, Object> one : made) change(record(held), one);
+        try {
+            KvellAccessStore.takeNamesOut(new Without());
+            Assert.fail('without a lock');
+        } catch (KvellAccessStore.UnreadableException e) {
+            Assert.isNotNull(e);
+        }
+        KvellAccessStore.lock();
+        Map<String, Object> after = KvellAccessStore.takeNamesOut(new Without());
+        String wanted = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Former teacher House"},{"Id":"Ana Example"},7],"positions":[{"Id":"Ana Example","Title":"Lead, Former teacher"},{"Title":null}],"letIns":"Ana Example"}';
+        Assert.areEqual(written(record(wanted)), written(JSON.deserializeUntyped(pieces()[0])), 'the records');
+        Assert.areEqual(written(record(wanted).get('parts')), written(after.get('parts')), 'and as answered');
+        List<String> bodies = new List<String>();
+        for (Kvell_Access_Entry__c one : [SELECT Body__c FROM Kvell_Access_Entry__c ORDER BY Seq__c]) bodies.add(written(record(one.Body__c)));
+        Assert.areEqual(new List<String>{
+            written(record('{"What":"addedPosition","Title":"Lead, Former teacher","User":"Ana Example"}')),
+            written(record('{"What":"removedPart","Name":"Former teacher House","Part":"Ana Example","Positions":[{"Position":"q1","Title":"Former teacher"},{"Position":"q2"}]}')),
+            written(made[2]), written(made[3])
+        }, bodies, 'the entries');
+        Kvell_Access_Entry__c entry = [SELECT Id FROM Kvell_Access_Entry__c WHERE Seq__c = 0];
+        assertRefused('update', new Kvell_Access_Entry__c(Id = entry.Id, Body__c = '{}'), 'once it is done');
+    }
+
     // Two entries can't share a place, even past the triggers, and the next is always after the highest.
     @IsTest
     static void twoSavesCanNotShareAPlace() {

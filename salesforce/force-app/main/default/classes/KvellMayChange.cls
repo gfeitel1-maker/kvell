@@ -1,5 +1,5 @@
 /**
- * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, stepping down.
+ * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, taking a name out, stepping down.
  * change(center, asker, change, now) takes a center's access records and answers what they are after one change,
  * or why not. Rust (core/engine/access) and JavaScript (core/door/changeAccess.ts) answer it too, all three held
  * to core/door/cases/staticresources/KvellAccessChangeCases.json. Who may do each is KvellMay's to say, always;
@@ -17,7 +17,7 @@ public with sharing class KvellMayChange {
     private static final String GONE = 'gone';
     private static final String LAST_SUPER_ADMIN = 'lastSuperAdmin';
 
-    private static final Set<String> CHANGES = new Set<String>{ 'ask', 'decide', 'withdraw', 'end', 'remove', 'stepDown', 'addPosition' };
+    private static final Set<String> CHANGES = new Set<String>{ 'ask', 'decide', 'withdraw', 'end', 'remove', 'eraseName', 'stepDown', 'addPosition' };
     public static final List<String> LISTS_WITH_IDS = new List<String>{ 'parts', 'users', 'positions', 'letIns', 'requests' };
     /** The fields each kind of request uses. The ask names each the same, but for its first letter, a small one. */
     private static final Map<String, List<String>> WANTS = new Map<String, List<String>>{
@@ -178,6 +178,7 @@ public with sharing class KvellMayChange {
         if (what.equals('withdraw')) return withdraw();
         if (what.equals('end')) return endAccess();
         if (what.equals('remove')) return removePerson();
+        if (what.equals('eraseName')) return eraseName();
         if (what.equals('stepDown')) return stepDown();
         return addPosition();
     }
@@ -247,6 +248,8 @@ public with sharing class KvellMayChange {
             everyone.get(user).put('Super', false);
             everyone.get(user).put('Removed', false);
         }
+        // Someone whose name was taken out is known by it again, by every sign-in of theirs: they are let in once more.
+        if (isNew || isBack) for (Map<String, Object> theirs : entriesOf(forPerson)) theirs.remove('Erased');
         give(request, want, user);
         return null;
     }
@@ -331,6 +334,32 @@ public with sharing class KvellMayChange {
         return null;
     }
 
+    /** Takes someone's name out: only someone removed by every sign-in they have, whose name isn't out already. One known again since, by a new sign-in that wasn't let in, can be taken out again. */
+    private String eraseName() {
+        if (!saysYes(act('erase'))) return NOT_ALLOWED;
+        String user = KvellMay.idOf(change.get('user'));
+        String person = removedPerson(user);
+        if (person == null) return GONE;
+        Set<String> knownNow = new Set<String>();
+        for (Map<String, Object> one : KvellMay.records(now.get('known'))) knownNow.add(KvellMay.idOf(one.get('Id')));
+        knownNow.remove(null);
+        List<Map<String, Object>> theirs = entriesOf(person);
+        Boolean isOut = true;
+        for (Map<String, Object> signIn : theirs) {
+            if (!isTrue(signIn.get('Removed'))) return GONE;
+            if (!isTrue(signIn.get('Erased')) || knownNow.contains(KvellMay.idOf(signIn.get('Id')))) isOut = false;
+        }
+        if (isOut) return 'already';
+        for (Map<String, Object> signIn : theirs) signIn.put('Erased', true);
+        startEntry('erasedName');
+        entry.put('User', user);
+        return null;
+    }
+
+    private static Boolean isTrue(Object value) {
+        return value instanceof Boolean && (Boolean) value;
+    }
+
     private String stepDown() {
         if (!saysYes(act('stepDown'))) return KvellMay.isSuper(me) ? LAST_SUPER_ADMIN : NOT_ALLOWED;
         String person = personOf(asker);
@@ -350,6 +379,8 @@ public with sharing class KvellMayChange {
         String title = KvellMay.idOf(change.get('title'));
         // Only these four are nothing: String.isBlank takes other characters for nothing too. length() counts UTF-16 units.
         if (title == null || title.length() > LONGEST_TITLE || Pattern.matches('[ \\t\\n\\r]*', title)) return UNREADABLE;
+        // Whether it names someone is the door's to say, who has the names and how they are looked for (KvellErase.namesSomeone).
+        if (isTrue(now.get('titleNames'))) return 'namesSomeone';
         addTo(center, 'positions', new Map<String, Object>{ 'Id' => newId, 'Part' => part, 'Title' => title, 'Holders' => new List<Object>() });
         startEntry('addedPosition');
         entry.put('Position', newId);

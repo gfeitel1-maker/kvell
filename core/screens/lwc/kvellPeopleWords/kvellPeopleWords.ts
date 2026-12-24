@@ -4,7 +4,8 @@ import type { DateText, Id } from 'kvell/types';
 
 // ---------- what the door gives (docs/engineering/access-door.md) ----------
 
-export type Person = { id: Id, name: string | null, standing: 'user' | 'off' | 'new' | 'removed' | 'unclear', email?: string };
+/** `erased`: removed, and their name taken out; `removedAt`, when they last were removed, tells them apart. They have a `name` only once they can sign in again */
+export type Person = { id: Id, name: string | null, standing: 'user' | 'off' | 'new' | 'removed' | 'unclear', email?: string, erased?: true, removedAt?: string | null };
 export type Holder = { User: Id, From: DateText, To?: DateText | null };
 export type Part = { Id: Id, Name?: string | null, Under?: Id | null };
 export type Position = { Id: Id, Part: Id, Title?: string | null, Holders?: Holder[] };
@@ -21,7 +22,7 @@ export type RecordEntry = Asked & Went & { At?: string, By?: Id, What?: string, 
 type User = { Id: Id, Person?: Id, Super?: boolean, Removed?: boolean };
 type Left = { sets?: boolean, shares?: boolean, group?: boolean, reads?: string[], on?: boolean };
 /** what only the page in Salesforce says; what is said of it is c/kvellPart's to say */
-export type More = { from: number | null, seesAll?: { count: number, people: { name: string | null }[] }, seenPast?: { people: number, most: { name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null };
+export type More = { from: number | null, seesAll?: { count: number, people: { id?: Id, name: string | null }[] }, seenPast?: { people: number, most: { id?: Id, name: string | null, count: number, first: string[] }[] } | null, left?: Record<Id, Left>, sharesAt?: string | null };
 /** the page (`zone`, the time zone its day and times are on): `users`, `letIns`, `record` and `pointOut` only for a super admin */
 export type PeoplePage = { ok: true, me: Id, day: DateText | null, zone?: string | null, parts: Part[], positions: Position[], requests: Request[], people: Person[], openers?: Openers[], users?: User[], letIns?: LetIn[], record?: (RecordEntry | null)[], pointOut?: number[], salesforce?: More };
 
@@ -32,11 +33,13 @@ export type PartRow = { id: Id, level: number, name: string, above: string, posi
 export type OpenersCard = { id: Id, title: string, titleId: string, people: Line[] };
 export type Waiting = { id: Id, title: string, line: string, isMine: boolean, canWithdraw: boolean, tag: string };
 export type UserRow = Line & { canRemove: boolean };
+/** someone removed whose name can be taken out, by every sign-in of theirs; `isAgain`, once more, since Kvell knows it again */
+export type RemovedRow = Line & { ids: Id[], isAgain: boolean };
 export type Fact = { key: string, name: string, text: string, isEmpty?: boolean };
 export type Decision = { id: Id, title: string, facts: Fact[], notes: string[], canApprove: boolean, why: string, first: string, yes: Record<string, unknown> };
 export type Removal = { id: Id, name: string, first: string, now: string[], stays: string[] };
-/** access to take away, as the door is asked for it: a person altogether, one position or one let-in of theirs, or one's own super admin */
-export type Taking = { do: 'remove', user: Id } | { do: 'end', position: Id, user: Id } | { do: 'end', letIn: Id } | { do: 'stepDown' };
+/** what to take away, as the door is asked for it: a person altogether, one position or one let-in of theirs, one's own super admin, or the name of someone removed */
+export type Taking = { do: 'remove', user: Id } | { do: 'eraseName', user: Id } | { do: 'end', position: Id, user: Id } | { do: 'end', letIn: Id } | { do: 'stepDown' };
 /** what is shown before a yes to it: the question, what it does and leaves, its button, what is said once it is done, and, where it is the access of whoever is signed in, the parts it closes to them */
 export type Take = { title: string, now: string[], stays: string[], yes: string, done: string, own?: Id[] };
 export type Choice = { id: Id, name: string, standing: Person['standing'] };
@@ -44,6 +47,7 @@ export type Place = { id: Id, name: string, positions: { id: Id, label: string }
 export type EntryRow = { key: string, head: string, line: string, details: string[], isAlone: boolean };
 
 const NAMELESS = 'Someone with no name here';
+const ERASED = 'an erased person';
 const LATE_AFTER = 3 * 3600000; // as the page says of Salesforce's own check, which runs each hour
 
 /** "Camp", "Camp and Fitness", "Camp, Fitness and Seniors". */
@@ -52,12 +56,15 @@ export function listed(names: string[]): string {
 }
 const records = <T>(list: (T | null)[] | undefined): T[] => (Array.isArray(list) ? list.filter((e): e is T => Boolean(e) && typeof e === 'object') : []);
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** Text that may begin with an erased person, as a sentence or a line begins. */
+const begun = (text: string): string => (text.startsWith(ERASED) ? capital(text) : text);
 
 /**
  * People and access in words (docs/engineering/access-door.md has what the door gives): every list and sentence of the screen, worked
  * out from the page the door gave and nothing else, so nothing is shown that the door didn't say. A person comes first, in a name two people
  * never share: with their email when the door gives one, as it does only where a name is shared. A part, a position or a person gone
- * since is said to be, never left out of a sentence or shown by its id.
+ * since is said to be, never left out of a sentence or shown by its id. Someone whose name was taken out is "an erased person" on every line, whatever
+ * name the door gives, but in the list to ask from (`choices`).
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -72,7 +79,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     const entries = records(page.record);
     const isAll = Array.isArray(page.users); // a super admin's page
     const nameCounts = new Map<string, number>();
-    for (const p of people.values()) if (p.name) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1);
+    for (const p of people.values()) if (p.name && !p.erased) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1);
 
     // What is gone since, by the name the access record kept.
     const goneParts = new Map(entries.filter((e) => e.What === 'removedPart').map((e) => [e.Part, e.Name]));
@@ -86,18 +93,27 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
 
     function nameOf(id: Id | null | undefined): string {
         const p = id ? people.get(id) : undefined;
-        if (!p?.name) return NAMELESS;
+        if (p?.erased) return erasedNames.get(personKey(p.id)) ?? ERASED;
+        if (!p?.name) {
+            // Let back in by another sign-in: the name of that one, since theirs of old is forgotten.
+            const other = p && users.find((u) => u.Id !== p.id && u.Person !== undefined && u.Person === personOf(p.id) && people.get(u.Id)?.name);
+            return other ? nameOf(other.Id) : NAMELESS;
+        }
         if (p.email) return `${p.name} (${p.email})`;
         return (nameCounts.get(p.name) ?? 0) > 1 ? `${p.name} (one of ${nameCounts.get(p.name)} with this name)` : p.name;
     }
     /** What they are called in a sentence about them: their first name, when it is theirs alone here. */
     function firstOf(id: Id): string {
-        const name = people.get(id)?.name;
+        const name = nameHere(id);
         if (!name) return 'they';
         const first = name.split(' ')[0];
-        return [...people.values()].some((p) => p.id !== id && p.name?.split(' ')[0] === first) ? nameOf(id) : first;
+        return [...people.values()].some((p) => p.id !== id && !p.erased && p.name?.split(' ')[0] === first) ? nameOf(id) : first;
     }
+    /** The name to say of them, if any: none of someone whose name was taken out. */
+    const nameHere = (id: Id): string | null => (people.get(id)?.erased ? null : people.get(id)?.name ?? null);
     const personOf = (id: Id | null | undefined) => users.find((u) => u.Id === id)?.Person;
+    /** What tells two people apart: only a super admin's page says which sign-ins are one person's. */
+    const personKey = (id: Id): Id => personOf(id) ?? id;
     /** Whether this is whoever is signed in, by any sign-in of theirs. */
     const isMe = (id: Id | null | undefined): boolean => Boolean(id) && (id === page.me || (personOf(id) !== undefined && personOf(id) === personOf(page.me)));
     const withYou = (id: Id): string => (id === page.me ? `${nameOf(id)} (you)` : isMe(id) ? `${nameOf(id)} (another sign-in of yours)` : nameOf(id));
@@ -128,6 +144,16 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         const date = on(`${of('year')}-${of('month')}-${of('day')}`);
         return withTime ? `${date}, ${clock(`${of('hour')}:${of('minute')}`)}` : date;
     }
+    /** Each erased person in words: apart from the others by the day they were removed, and by a number where that is the same. */
+    const erasedNames = (() => {
+        const days = new Map<Id, string>();
+        for (const id of [...users.map((u) => u.Id), ...people.keys()]) if (people.get(id)?.erased) days.set(personKey(id), at(people.get(id)?.removedAt));
+        return new Map([...days].map(([key, day]) => {
+            const same = [...days.keys()].filter((k) => days.get(k) === day);
+            const which = [day && `removed ${day}`, same.length > 1 ? `${same.indexOf(key) + 1} of ${same.length}${day ? ' that day' : ''}` : ''].filter(Boolean).join(', ');
+            return [key, days.size > 1 && which ? `${ERASED} (${which})` : ERASED];
+        }));
+    })();
     const isOver = (h: { To?: DateText | null }) => Boolean(h.To && h.To < day);
     const isOn = (h: { From: DateText, To?: DateText | null }) => h.From <= day && !isOver(h);
     /** "from Jan 4, 2027 until Jun 30, 2027": what of it isn't simply so now. */
@@ -240,7 +266,25 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     }
     /** Those removed of whom something is still left outside Kvell's own records. */
     function leftBehind(): (Line & { lines: string[], canTry: boolean })[] {
-        return Object.entries(page.salesforce?.left ?? {}).map(([id, what]) => ({ id, name: nameOf(id), text: '', lines: PART.people.left(what), canTry: Boolean(what.sets || what.shares) }));
+        return Object.entries(page.salesforce?.left ?? {}).map(([id, what]) => ({ id, name: begun(nameOf(id)), text: '', lines: PART.people.left(what), canTry: Boolean(what.sets || what.shares) }));
+    }
+
+    /** Everyone removed by every sign-in they have, whose name Kvell knows: it can be taken out, or taken out again. */
+    function removedPeople(): RemovedRow[] {
+        const signIns = new Map<Id, User[]>();
+        for (const u of users) if (u.Person) signIns.set(u.Person, [...signIns.get(u.Person) ?? [], u]);
+        return [...signIns.values()].filter((all) => all.every((u) => u.Removed === true)).flatMap((all) => {
+            const ids = all.map((u) => u.Id);
+            const named = ids.filter((id) => people.get(id)?.name);
+            if (!named.length) return [];
+            const isAgain = ids.some((id) => people.get(id)?.erased);
+            const removed = at(entries.filter((e) => e.What === 'removed' && ids.includes(e.User as Id)).pop()?.At);
+            return [{
+                id: named[0], ids, name: begun(nameOf(named[0])), isAgain,
+                text: isAgain ? 'Kvell knows their name again, as they can sign in. It can be taken out again.'
+                    : [removed ? `Removed ${removed}` : 'Removed', named.length > 1 ? `also signed in as ${listed(named.slice(1).map(nameOf))}` : ''].filter(Boolean).join('; ')
+            }];
+        }).sort((a, b) => a.name.localeCompare(b.name));
     }
 
     // ---------- requests ----------
@@ -265,7 +309,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     function waiting(): Waiting[] {
         return requests.map((r) => ({
             id: r.Id,
-            title: `${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`,
+            title: begun(`${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`),
             line: `${r.AskedBy === page.me ? `You asked${isAll ? ',' : ' on'}` : `Asked by ${nameOf(r.AskedBy)},`} ${at(r.AskedAt)}`,
             isMine: r.may === 'no' && isAnothers(r),
             canWithdraw: r.AskedBy === page.me && r.may !== 'alone',
@@ -281,8 +325,8 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         const facts: Fact[] = [];
         const fact = (name: string, text: string, isEmpty = false) => facts.push({ key: name, name, text, isEmpty });
         const asker = inChargeNow(r.AskedBy);
-        const says = r.AskedBy === page.me ? 'You say' : `${nameOf(r.AskedBy)} says`;
-        fact('Asked by', [nameOf(r.AskedBy), asker ? `in charge of ${asker}` : isSuper(r.AskedBy as Id) ? 'super admin' : '', at(r.AskedAt)].filter(Boolean).join(', '));
+        const says = r.AskedBy === page.me ? 'You say' : begun(`${nameOf(r.AskedBy)} says`);
+        fact('Asked by', [begun(nameOf(r.AskedBy)), asker ? `in charge of ${asker}` : isSuper(r.AskedBy as Id) ? 'super admin' : '', at(r.AskedAt)].filter(Boolean).join(', '));
         const opens = shows.opens.map(partName);
         const first = r.User ? firstOf(r.User) : '';
         if (r.Want === 'place') {
@@ -293,11 +337,12 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             fact('It would open', listed(opens));
             fact('To', shows.to.length ? shows.to.map(withYou).join('; ') : 'Nobody new');
         } else {
-            fact('For', nameOf(r.User));
+            fact('For', begun(nameOf(r.User)));
             if (shows.who === 'new') fact('Who that is', `${says} this is someone new, not another sign-in of someone already here. Kvell can't tell, so please check. It has ${shows.users === 1 ? 'one sign-in' : `${shows.users} sign-ins`}, with those of people removed before.`);
             if (shows.who === 'sameAs') fact('Who that is', `${says} this is the same person as ${nameOf(shows.person)}. Kvell can't tell, so please check.`);
             if (shows.removedAt) fact('Removed before', `${at(shows.removedAt)}. A yes lets them back in.`);
             else if (shows.who === 'removed') fact('Removed before', 'Yes. A yes lets them back in.');
+            if ([r.User, r.SameAs].some((x) => x && people.get(x)?.erased)) fact('Name taken out', 'Yes. A yes puts it back, on the old lines of the access record too.');
             if (r.Want === 'super') fact(`${capital(first)} could then`, 'Decide who has access, remove people and see the access record. It opens no department.');
             else {
                 fact('Starts', on(r.From));
@@ -311,7 +356,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         }
         const said = shows.who === 'new' || shows.who === 'sameAs' ? { sameAs: r.SameAs ?? null } : {};
         return {
-            id, title: `${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`, facts, first,
+            id, title: begun(`${isAboutMe(r) ? 'You' : subject(r)}: ${wanted(r)}`), facts, first,
             notes: r.may === 'alone' ? ['You are the only super admin, so you decide alone. The access record marks it "one super admin".'] : [],
             canApprove: r.may === 'yes' || r.may === 'alone',
             why: r.may !== 'no' ? '' : isMine(r) && otherSupers.length ? "You can't approve a request of your own, and no other super admin could approve this one as things are now. You can refuse it." : "This can't be approved as things are now: who may ask, or what it is about, has changed. You can refuse it.",
@@ -442,16 +487,39 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         };
     }
 
+    /** The name of someone removed, taken out: what then says "an erased person", and what still names them. */
+    function takingNameOut(id: Id): Take | null {
+        const row = removedPeople().find((p) => p.ids.includes(id));
+        if (!row) return null;
+        const known = row.ids.filter((x) => nameHere(x));
+        return {
+            title: row.isAgain ? 'Take their name out again?' : `Take ${row.name}'s name out?`,
+            now: [
+                `Says "${ERASED}" in place of their name everywhere on People and access, in the old lines of the access record too${known.length > 1 ? `, for each of their ${known.length} sign-ins: ${known.map(nameOf).join(', ')}` : ''}.`,
+                ...PART.people.nameOut,
+                "You can't undo it. Their name comes back only if they are let in again."
+            ],
+            stays: [
+                "The history of each department: it still says who made each past change.", "The messages they sent: each still says who sent it.",
+                `Their job's record, if they have one here. You can erase it under "Erase a person's details" on this page.`,
+                ...PART.people.nameStays, 'Kvell files already saved.'
+            ],
+            yes: row.isAgain ? 'Take it out again' : 'Take their name out',
+            done: `Taken out. Kvell now says "${ERASED}" in place of their name.`
+        };
+    }
+
     /** What is about to be taken away, whole, before a yes to it; null when it is there no more. */
     function taking(t: Taking): Take | null {
         if (t.do === 'end') return ending(t);
         if (t.do === 'stepDown') return steppingDown();
+        if (t.do === 'eraseName') return takingNameOut(t.user);
         const it = people.get(t.user)?.standing === 'removed' ? null : removal(t.user);
         return it && { title: `Remove ${it.name}?`, now: it.now, stays: it.stays, yes: `Remove ${it.first}`, done: `${it.name} is removed.` };
     }
 
     /** What of someone removed is still there outside Kvell, where the page doesn't look it up. */
-    const staysOf = (id: Id): string[] => (page.salesforce ? [] : PART.people.stays(people.get(id)?.name ? firstOf(id) : NAMELESS));
+    const staysOf = (id: Id): string[] => (page.salesforce ? [] : PART.people.stays(nameHere(id) ? firstOf(id) : NAMELESS));
 
     // ---------- the access record ----------
 
@@ -468,9 +536,9 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         const by = nameOf(e.By);
         const when = at(e.At, true);
         const about = `${subject(e)} ${wanted(e)}`;
-        const row = (head: string, did: string, details: string[] = []): EntryRow => ({ key, head, line: [did, when].filter(Boolean).join(' · '), details: [...details, ...wentWords(e)], isAlone: e.Alone === true });
+        const row = (head: string, did: string, details: string[] = []): EntryRow => ({ key, head: begun(head), line: [begun(did), when].filter(Boolean).join(' · '), details: [...details, ...wentWords(e)].map(begun), isAlone: e.Alone === true });
         const dates = e.From ? [`${on(e.From)}${e.To ? ` until ${on(e.To)}` : ', no end date'}`] : [];
-        const askedBy = e.AskedBy && e.AskedBy !== e.By ? `${nameOf(e.AskedBy)}'s request` : 'Own request';
+        const askedBy = e.AskedBy && e.AskedBy !== e.By ? (people.get(e.AskedBy)?.erased ? `The request of ${nameOf(e.AskedBy)}` : `${nameOf(e.AskedBy)}'s request`) : 'Own request';
         switch (e.What) {
             case 'asked': return row(about, `${by} asked`, dates);
             case 'approved': return row(about, e.AskedBy === e.By ? `${by} asked and approved` : `${by} approved, ${nameOf(e.AskedBy)} asked`, [...dates, ...(e.NewPerson ? ['Someone new to Kvell'] : []), ...(e.Back ? ['Let back in after being removed'] : []), ...(e.SameAs ? [`The same person as ${nameOf(e.SameAs)}`] : [])]);
@@ -478,6 +546,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             case 'withdrew': return row(`${askedBy}: ${about.replace(NAMELESS, 'someone with no name here')}`, `${by} withdrew it`, dates);
             case 'ended': return row(e.LetIn ? `${nameOf(e.User)} no longer let in to ${partName(e.Part)}` : `${nameOf(e.User)} no longer in charge of ${positionName(e.Position)}`, `${by} ended it`);
             case 'removed': return row(nameOf(e.User), `${by} removed them`);
+            case 'erasedName': return row(nameOf(e.User), `${by} took their name out`);
             case 'steppedDown': return row(`${by} no longer a super admin`, `${by} stepped down`);
             case 'addedPosition': return row(`A new position at ${partName(e.Part)}: ${e.Title || 'in charge'}`, `${by} added it`);
             case 'addedPart': return row(`${partName(e.Part)}, a new department`, `${by} added it, and it opens to them`);
@@ -513,20 +582,31 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     }
     const choice = (p: Person): Choice => ({ id: p.id, name: withYou(p.id), standing: p.standing });
     const byName = (a: Choice, b: Choice) => a.name.localeCompare(b.name);
+    /** Someone whose name was taken out, by the name they can be asked for by now that they can sign in again: the one place it is said. */
+    const erasedChoice = (p: Person): Choice => ({ ...choice(p), name: [`${p.name}${p.email ? ` (${p.email})` : ''}`, p.removedAt ? `removed ${at(p.removedAt)}` : 'removed', 'name taken out'].join(', ') });
     /** Who can be asked for: everyone who can sign in, and anyone removed. */
-    const choices = (): Choice[] => [...people.values()].filter((p) => ['user', 'new', 'removed'].includes(p.standing) && p.name).map(choice).sort(byName);
-    /** Who someone new may already be: everyone here, those removed or turned off or with no name too. */
-    const alreadyHere = (): Choice[] => [...people.values()].filter((p) => ['user', 'off', 'removed'].includes(p.standing)).map((p) => ({ ...choice(p), name: `${withYou(p.id)}${p.standing === 'removed' ? ', removed' : ''}` })).sort(byName);
+    const choices = (): Choice[] => [...people.values()].filter((p) => ['user', 'new', 'removed'].includes(p.standing) && p.name).map((p) => (p.erased ? erasedChoice(p) : choice(p))).sort(byName);
+    /** Who someone new may already be: everyone here, those removed or turned off or with no name too; an erased person once. */
+    const alreadyHere = (): Choice[] => [...people.values()].filter((p) => ['user', 'off', 'removed'].includes(p.standing))
+        .filter((p, i, all) => !p.erased || all.findIndex((x) => x.erased && personKey(x.id) === personKey(p.id)) === i)
+        .map((p) => ({ ...choice(p), name: `${begun(withYou(p.id))}${p.standing === 'removed' ? ', removed' : ''}` })).sort(byName);
+
+    /** What the page says of Salesforce, with an erased person said to be one. */
+    const said = page.salesforce ?? null;
+    const asErased = <T extends { id?: Id, name: string | null }>(p: T): T => (p.id && people.get(p.id)?.erased ? { ...p, name: nameOf(p.id) } : p);
+    const more: More | null = said && {
+        ...said, ...(said.seesAll ? { seesAll: { ...said.seesAll, people: said.seesAll.people.map(asErased) } } : {}), ...(said.seenPast ? { seenPast: { ...said.seenPast, most: said.seenPast.most.map(asErased) } } : {})
+    };
 
     const standingWords = isAll ? 'super admin' : inChargeNow(page.me) && `in charge of ${inChargeNow(page.me)}`;
 
     return {
         isAll,
         kind: `Signed in: ${[nameOf(page.me), standingWords].filter(Boolean).join(', ')}`,
-        outside: PART.people.outside(page.salesforce ?? null),
+        outside: PART.people.outside(more),
         /** Said when the check of who Salesforce shows a department is late; '' where there is none. */
         late: page.salesforce && !(now - Date.parse(page.salesforce.sharesAt ?? '') < LATE_AFTER) ? PART.people.late : '',
-        nameOf, tree, openers, letInRows, superAdmins, everyone, leftBehind, waiting, decision, removal, taking, canStepDown, staysOf, record, madeAlone, places, choices, alreadyHere
+        nameOf, tree, openers, letInRows, superAdmins, everyone, leftBehind, removedPeople, waiting, decision, removal, taking, canStepDown, staysOf, record, madeAlone, places, choices, alreadyHere
     };
 }
 export type PeopleView = ReturnType<typeof peopleView>;

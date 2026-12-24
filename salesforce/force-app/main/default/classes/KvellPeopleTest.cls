@@ -643,6 +643,113 @@ private class KvellPeopleTest {
         Assert.areEqual(RIGHT, KvellTestAccess.shares(), 'the shares are as they should be');
     }
 
+    // ---------- taking a name out ----------
+
+    /** Blake removed by both sign-ins, the other one later, with nothing of Kvell's left to him; his name taken out too, or not yet. */
+    private static void moveOverWithoutBlake(Boolean isErased) {
+        meet();
+        Map<String, Object> center = without(new Set<String>{ 'Blake', 'Bo' });
+        for (Integer i = 1; i < 3 && isErased; i++) ((Map<String, Object>) ((List<Object>) center.get('users'))[i]).put('Erased', true);
+        moveOver(center);
+        takeSets(new Set<Id>{ idOf('Blake'), idOf('Bo') });
+        Integer place = 0;
+        for (String first : new List<String>{ 'Blake', 'Bo' }) {
+            KvellTestAccess.past('insert', new Kvell_Access_Entry__c(Seq__c = place, What__c = 'removed', User__c = idOf(first), Body__c = JSON.serialize(new Map<String, Object>{
+                'At' => '2026-12-0' + (place + 1) + 'T15:00:00.000Z', 'By' => idOf('Casey'), 'What' => 'removed', 'User' => idOf(first)
+            })));
+            place++;
+        }
+    }
+
+    private static Map<String, Object> takingOut(String first) {
+        return new Map<String, Object>{ 'do' => 'eraseName', 'user' => idOf(first) };
+    }
+
+    // A super admin takes out the name of someone removed: every sign-in of theirs is marked, one entry says so by their id, and any set given again since goes.
+    @IsTest
+    static void aNameIsTakenOutOfEverySignIn() {
+        moveOverWithoutBlake(false);
+        account(new PermissionSetAssignment(AssigneeId = idOf('Bo'), PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'].Id), 'insert');
+        Test.startTest(); // its own count of queries
+        refused('refused', 'gone', sent('Casey', takingOut('Sam')), 'someone who is still here');
+        refused('refused', 'notAllowed', sent('Dana', takingOut('Blake')), 'by someone in charge of a department');
+        Map<String, Object> answer = sent('Casey', takingOut('Blake'));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{ 'ok' => true, 'alone' => false, 'id' => null }, answer, 'taken out');
+        Object users = ((Map<String, Object>) JSON.deserializeUntyped([SELECT Body_1__c FROM Kvell_Access__c].Body_1__c)).get('users');
+        for (String first : new List<String>{ 'Dana', 'Blake', 'Bo', 'Sam', 'Casey', 'Robin' }) {
+            Boolean isTheirs = first == 'Blake' || first == 'Bo';
+            Assert.areEqual(isTheirs ? true : null, byField(users, 'Id', idOf(first)).get('Erased'), first);
+            Assert.areEqual(isTheirs, byField(users, 'Id', idOf(first)).get('Removed'), first + ' is as they were');
+        }
+        List<Object> entries = entries();
+        Assert.areEqual('["removed","removed","erasedName"]', whats(entries), 'one entry more');
+        Assert.areEqual((String) idOf('Blake'), ((Map<String, Object>) entries[2]).get('User'), 'of whom');
+        Assert.isFalse(JSON.serialize(entries[2]).contains('Example'), 'by no name');
+        Assert.isTrue(sets('Bo').isEmpty(), 'Kvell\'s permission set is taken again');
+    }
+
+    // Their name is on none of the page, for a super admin or anyone who may ask; only the day they were last removed tells them apart.
+    @IsTest
+    static void aNameTakenOutIsNowhereOnThePage() {
+        moveOverWithoutBlake(true);
+        account(new PermissionSetAssignment(AssigneeId = idOf('Bo'), PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Overseer'].Id), 'insert');
+        KvellTestAccess.past('update', new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Seen_Past__c = JSON.serialize(new Map<String, Object>{
+            'At' => Datetime.newInstanceGmt(2026, 12, 23, 6, 0, 0), 'Day' => '2026-12-23', 'People' => 1,
+            'Most' => new List<Object>{ new Map<String, Object>{ 'User' => idOf('Blake'), 'Count' => 1, 'First' => new List<Id>{ places.get('Birch') } } }
+        })));
+        Test.startTest(); // its own count of queries
+        Map<String, Object> page = page('Casey');
+        Map<String, Object> asking = page('Dana');
+        Test.stopTest();
+        for (Map<String, Object> seen : new List<Map<String, Object>>{ page, asking }) {
+            String text = JSON.serialize(seen);
+            Assert.isFalse(text.contains('Blake Example') || text.contains('Bo Example') || text.contains('kvell.blake@') || text.contains('kvell.bo@'), 'neither name, nor an email');
+            for (String first : new List<String>{ 'Blake', 'Bo' }) {
+                Assert.areEqual(
+                    new Map<String, Object>{ 'id' => (String) idOf(first), 'name' => null, 'standing' => 'removed', 'erased' => true, 'removedAt' => '2026-12-02T15:00:00.000Z' },
+                    byField(seen.get('people'), 'id', idOf(first)), 'the later of the two days, for each'
+                );
+            }
+        }
+        Map<String, Object> seesAll = (Map<String, Object>) salesforceOf(page).get('seesAll');
+        Map<String, Object> most = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) salesforceOf(page).get('seenPast')).get('most'))[0];
+        Assert.isTrue(byField(seesAll.get('people'), 'id', idOf('Bo')).get('name') == null, 'still counted among those Salesforce shows everything');
+        Assert.isTrue(most.get('id') == (String) idOf('Blake') && most.get('name') == null, 'and too much');
+    }
+
+    // Given Kvell Admin again, they can be asked for, by name, and it says the name was taken out. It can be taken out again; once it is out, and they can't sign in, no more.
+    @IsTest
+    static void someoneGivenKvellAdminAgainIsNamedToAskFor() {
+        moveOverWithoutBlake(true);
+        refusedAsOut(sent('Casey', takingOut('Blake')));
+        account(new PermissionSetAssignment(AssigneeId = idOf('Bo'), PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'].Id), 'insert');
+        Test.startTest(); // its own count of queries
+        Object given = page('Casey').get('people');
+        Map<String, Object> bo = byField(given, 'id', idOf('Bo'));
+        Assert.areEqual('Bo Example', bo.get('name'), 'the sign-in that can sign in');
+        Assert.isTrue(bo.get('erased') == true && bo.get('standing') == 'removed', 'still removed, their name taken out: ' + bo);
+        Assert.isTrue(byField(given, 'id', idOf('Blake')).get('name') == null, 'and the one that can\'t');
+        Assert.areEqual(true, sent('Casey', takingOut('Blake')).get('ok'), 'taken out again');
+        Test.stopTest();
+    }
+
+    private static void refusedAsOut(Map<String, Object> answer) {
+        Assert.areEqual(new Map<String, Object>{ 'ok' => false, 'kind' => 'refused', 'why' => 'already', 'message' => 'Their name was taken out already. Nothing was saved.' }, answer, 'out already');
+    }
+
+    // A position's title may not hold the full name of anyone on the page.
+    @IsTest
+    static void aTitleNamesNobody() {
+        moveOver();
+        Test.startTest(); // its own count of queries
+        Map<String, Object> adding = new Map<String, Object>{ 'do' => 'addPosition', 'part' => DIVISION, 'title' => 'For sam  EXAMPLE\'s rooms' };
+        refused('refused', 'namesSomeone', sent('Casey', adding), 'a full name');
+        adding.put('title', 'Sam');
+        Assert.areEqual(true, sent('Casey', adding).get('ok'), 'one word is no full name');
+        Test.stopTest();
+    }
+
     // A share Salesforce won't delete never undoes the removal: it is named until a later run takes it.
     @IsTest
     static void aShareLeftBehindIsNamedUntilItGoes() {

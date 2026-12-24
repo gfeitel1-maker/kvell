@@ -8,7 +8,7 @@
  *   everything back, and the job that takes Salesforce's permission sets is asked for last;
  * - in a center not moved over, which every center is yet, each call is refused and does nothing.
  *
- * page, older and finish throw a refusal, as every read does; change answers one, as every change does.
+ * page, older, findToErase and finish throw a refusal, as every read does; change answers one, as every change does.
  */
 public with sharing class KvellPeople {
     @TestVisible
@@ -28,10 +28,13 @@ public with sharing class KvellPeople {
         'loop' => 'A department can\'t go under itself.',
         'whichPerson' => 'Please say whether this is someone new or another sign-in of someone here.',
         'lastSuperAdmin' => 'Kvell needs at least one super admin. Make someone else a super admin first.',
+        'namesSomeone' => 'A title is what the position is called, not who holds it.',
         'unreadable' => 'That didn\'t go through. Please reload the page and try again.',
         'shown' => 'Something changed since you opened this. Please look at it again.',
         'oneSuperAdmin' => 'This leaves one super admin, who will decide alone.'
     };
+    /** `already`, of a name to take out. */
+    private static final String NAME_IS_OUT = 'Their name was taken out already.';
     /** The most characters a change may have: a yes says back everyone a move would open a part to, some 21 characters each. */
     @TestVisible
     private static final Integer LONGEST_CHANGE = 100000;
@@ -89,10 +92,26 @@ public with sharing class KvellPeople {
         return found;
     }
 
+    /**
+     * A super admin alone: whether anyone at all has this whole name, and the id and name of the one who has it, or of the one with
+     * this ID number too, for an erasure in a department they may not open (KvellEraseElsewhere.find).
+     */
+    @AuraEnabled
+    public static Map<String, Object> findToErase(String name, String idNumber) {
+        new Asked();
+        try {
+            return KvellEraseElsewhere.find(name, idNumber);
+        } catch (KvellDoor.RefusalException e) {
+            throw KvellAnswers.refusal(e.getMessage());
+        }
+    }
+
     private static Map<String, Object> everything(Asked asked) {
         Map<String, Object> center = asked.center;
         Map<String, Object> entries = KvellAccessStore.entriesBefore(null);
         Map<String, String> departments = KvellAccessNow.departmentNames();
+        Set<String> nameless = erasedIn(center).keySet().clone();
+        nameless.removeAll(asked.known);
         return new Map<String, Object>{
             'ok' => true, 'me' => asked.me, 'day' => asked.day, 'zone' => asked.center.get('zone'),
             'parts' => named(listIn(center, 'parts'), departments),
@@ -106,8 +125,8 @@ public with sharing class KvellPeople {
             'salesforce' => new Map<String, Object>{
                 'entries' => KvellAccessStore.entries(),
                 'from' => entries.get('from'),
-                'seesAll' => KvellAccessInSalesforce.seesAll(),
-                'seenPast' => seenPast(departments),
+                'seesAll' => KvellAccessInSalesforce.seesAll(nameless),
+                'seenPast' => seenPast(departments, nameless),
                 'left' => KvellAccessInSalesforce.left(KvellAccessNow.accounts(KvellAccessNow.removed(center))),
                 'sharesAt' => KvellAccessNow.written(KvellAccessStore.sharesAt())
             }
@@ -242,6 +261,8 @@ public with sharing class KvellPeople {
      * Everyone who holds Kvell Admin or is in `users`, once each, { id, name, standing }: `removed`, `unclear` (an entry that doesn't count
      * for another reason), `off` (turned off in Salesforce), `new` (not in `users`) or `user`. An id that is no account's has no name.
      * Two or more of one name each have `email` too, and nobody else has: their username instead where two of those share the email.
+     * Someone removed whose name was taken out has `erased` true and `removedAt`, when they last were removed, by any of their sign-ins
+     * (null when the record doesn't say); and no name nor email, unless they can sign in again.
      */
     private static List<Object> people(Map<String, Object> center, Set<String> known) {
         List<Map<String, Object>> users = KvellMay.records(center.get('users'));
@@ -250,7 +271,10 @@ public with sharing class KvellPeople {
         Map<String, String> names = new Map<String, String>();
         List<String> ids = new List<String>();
         Map<String, List<User>> byName = new Map<String, List<User>>();
+        Map<String, String> erased = erasedIn(center);
+        Map<String, Object> removedAt = lastRemovals(users, new Set<String>(erased.values()));
         for (User person : KvellAccessNow.everyone(center)) {
+            if (erased.containsKey((String) person.Id) && !known.contains((String) person.Id)) continue; // listed below, with no name, where its place says nothing
             ids.add((String) person.Id);
             names.put((String) person.Id, person.Name);
             if (!byName.containsKey(person.Name)) byName.put(person.Name, new List<User>());
@@ -279,16 +303,57 @@ public with sharing class KvellPeople {
                 : listed.contains(id) ? 'user' : 'new';
             Map<String, Object> one = new Map<String, Object>{ 'id' => id, 'name' => names.get(id), 'standing' => standing };
             if (emails.containsKey(id)) one.put('email', emails.get(id));
+            if (erased.containsKey(id)) {
+                one.put('erased', true);
+                one.put('removedAt', removedAt.get(erased.get(id)));
+            }
             found.add(one);
         }
         return found;
     }
 
+    /** The person of each sign-in that is removed with their name taken out, by the sign-in's id. */
+    private static Map<String, String> erasedIn(Map<String, Object> center) {
+        Map<String, String> found = new Map<String, String>();
+        Map<String, Map<String, Object>> once = KvellMay.heldOnce(KvellMay.records(center.get('users')));
+        for (String id : once.keySet()) {
+            Map<String, Object> user = once.get(id);
+            String person = KvellMay.idOf(user.get('Person'));
+            if (id != null && person != null && isTrue(user.get('Removed')) && isTrue(user.get('Erased'))) found.put(id, person);
+        }
+        return found;
+    }
+
+    /** When each of these people was last removed, by whichever of their sign-ins, by person; one the access record says nothing of isn't there. */
+    private static Map<String, Object> lastRemovals(List<Map<String, Object>> users, Set<String> people) {
+        Map<String, Object> found = new Map<String, Object>();
+        if (people.isEmpty()) return found;
+        Map<String, Set<String>> peopleOf = new Map<String, Set<String>>(); // by sign-in: one id may be in two people's entries
+        for (Map<String, Object> user : users) {
+            String id = KvellMay.idOf(user.get('Id'));
+            String person = KvellMay.idOf(user.get('Person'));
+            if (id == null || person == null || !people.contains(person)) continue;
+            if (!peopleOf.containsKey(id)) peopleOf.put(id, new Set<String>());
+            peopleOf.get(id).add(person);
+        }
+        for (Map<String, Object> entry : KvellAccessStore.removalsOf(peopleOf.keySet())) {
+            Set<String> whose = peopleOf.get(KvellMay.idOf(entry.get('User')));
+            if (whose == null) continue; // text a query finds that isn't that very id
+            for (String person : whose) found.put(person, entry.get('At'));
+        }
+        return found;
+    }
+
+    private static Boolean isTrue(Object value) {
+        return value instanceof Boolean && (Boolean) value;
+    }
+
     /**
      * Who Salesforce shows a department that Kvell refuses them, as the daily look last found (KvellAccessJob), with names:
      * { at, day, people, most: [{ id, name, count, first: [names] }] }; null when nothing has been found yet, or it can't be read.
+     * Those in `nameless`, whose names were taken out, have none.
      */
-    private static Map<String, Object> seenPast(Map<String, String> departments) {
+    private static Map<String, Object> seenPast(Map<String, String> departments, Set<String> nameless) {
         String text = KvellAccessStore.seenPast();
         if (String.isBlank(text)) return null;
         try {
@@ -301,7 +366,8 @@ public with sharing class KvellPeople {
             for (Map<String, Object> one : most) {
                 List<Object> first = new List<Object>();
                 for (Object id : (List<Object>) one.get('First')) if (departments.containsKey((String) id)) first.add(departments.get((String) id));
-                found.add(new Map<String, Object>{ 'id' => one.get('User'), 'name' => people.get((Id) ((String) one.get('User')))?.Name, 'count' => one.get('Count'), 'first' => first });
+                String user = (String) one.get('User');
+                found.add(new Map<String, Object>{ 'id' => user, 'name' => nameless.contains(user) ? null : people.get((Id) user)?.Name, 'count' => one.get('Count'), 'first' => first });
             }
             return new Map<String, Object>{ 'at' => last.get('At'), 'day' => last.get('Day'), 'people' => last.get('People'), 'most' => found };
         } catch (Exception e) {
@@ -359,12 +425,17 @@ public with sharing class KvellPeople {
         Map<String, Object> now = momentAt(center, day, known);
         Object shown = shownNow(center, change, day); // before the change is made on these very records
         Object users = center.get('users');
-        center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) ? KvellMay.idOf(change.get('user')) : null);
+        if ('addPosition'.equals(what)) now.put('titleNames', KvellErase.namesSomeone(KvellMay.idOf(change.get('title')), namesOf(people(center, known))));
+        center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) || 'eraseName'.equals(what) ? KvellMay.idOf(change.get('user')) : null);
         Set<String> departments = departmentsIn(center);
         Map<String, Set<String>> before = KvellMay.whoOpens(center, departments, day);
 
         Map<String, Object> done = KvellMayChange.changeGiven(center, me, change, now);
-        if (done.get('ok') != true) return notSaved('refused', (String) done.get('why'));
+        if (done.get('ok') != true) {
+            Map<String, Object> no = notSaved('refused', (String) done.get('why'));
+            if ('eraseName'.equals(what) && 'already'.equals(done.get('why'))) no.put('message', NAME_IS_OUT + ' Nothing was saved.');
+            return no;
+        }
         if ('decide'.equals(what) && change.get('yes') == true && !isSame(change.get('shows'), shown)) return notSaved('changed', 'shown');
         Object sure = change.get('sure');
         if (done.get('warn') != null && !(sure instanceof Boolean && (Boolean) sure)) return notSaved('warn', (String) done.get('warn'));
@@ -379,7 +450,8 @@ public with sharing class KvellPeople {
         Map<String, Object> entry = (Map<String, Object>) ((List<Object>) center.get('record'))[0];
         Boolean isRemoval = 'remove'.equals(what);
         String person = KvellMay.idOf(entry.get('User'));
-        Set<String> signIns = isRemoval ? KvellAccessNow.signInsOf(center, person) : new Set<String>();
+        Boolean isOfAll = isRemoval || 'eraseName'.equals(what); // about every sign-in of theirs
+        Set<String> signIns = isOfAll ? KvellAccessNow.signInsOf(center, person) : new Set<String>();
         if (person != null) signIns.add(person);
         Set<Id> accounts = KvellAccessNow.accounts(signIns);
         String id = isMade(center, (String) now.get('id')) ? (String) now.get('id') : null;
@@ -393,8 +465,16 @@ public with sharing class KvellPeople {
 
         if (isRemoval) KvellAccessDepartments.takeFrom(accounts); // before the shares, so no owner's row is left either
         KvellAccessShares.match(KvellAccessNow.departments(differing), accounts);
-        if (isRemoval) KvellAccessSets.take(accounts);
+        if (isOfAll) KvellAccessSets.take(accounts); // of a name taken out, any given again since: they would show the name
         return new Map<String, Object>{ 'ok' => true, 'alone' => done.get('alone'), 'id' => id };
+    }
+
+    /** The names of these, as people() gives them. */
+    private static Set<String> namesOf(List<Object> people) {
+        Set<String> found = new Set<String>();
+        for (Object one : people) found.add((String) ((Map<String, Object>) one).get('name'));
+        found.remove(null);
+        return found;
     }
 
     private static Map<String, Object> notSaved(String kind, String why) {

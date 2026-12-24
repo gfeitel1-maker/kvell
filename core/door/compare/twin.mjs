@@ -15,7 +15,7 @@
  *
  * Each run is made twice: over a center as every center is now, then over one moved over (`--moved`: only
  * those), whose saved state holds made-up access records, now and then broken, and whose calls are also
- * accessPage and changeAccess (docs/engineering/access-door.md).
+ * accessPage, changeAccess and findToErase (docs/engineering/access-door.md).
  *
  * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
  * a field the keeper in Rust refuses (piece D) where memoryDoor saves it ends that run, counted, as
@@ -103,6 +103,7 @@ const CALLS = {
     fileSoFar: (door, [group], by) => door.file.soFar(group, { by }),
     accessPage: (door, args, by) => door.accessPage({ by }),
     changeAccess: (door, [change], by) => door.changeAccess(change, { by }),
+    findToErase: (door, [name, number], by) => door.findToErase(name, number, { by }),
     wait: (door, [ms]) => door.wait(ms)
 };
 
@@ -526,7 +527,7 @@ function erasing(c) {
             const q = d.door.records.requests.filter((x) => !x.Teacher__c).at(-1);
             return q && r.chance(0.5) ? send(d, [{ op: 'delete', o: 'Kvell_Request__c', id: q.Id }]) : { call: 'wait', args: [60000] };
         },
-        (d) => ({ call: 'apply', by, args: [{ erase: mine(d)?.Id ?? 't9', name: r.chance(0.9) ? nameOf(d) : r.pick(NAMES), seen: r.chance(0.9) ? d.door.now() : d.seen(), location: here }] }),
+        (d) => ({ call: 'apply', by, args: [{ erase: mine(d)?.Id ?? 't9', name: r.chance(0.9) ? nameOf(d) : r.pick(NAMES), seen: r.chance(0.9) ? d.door.now() : d.seen(), ...(r.chance(0.3) ? { elsewhere: r.chance(0.95) || 'yes' } : { location: here }) }] }),
         (d) => send(d, [{ op: 'update', o: 'Kvell_Teacher__c', id: mine(d)?.Id ?? 't9', fields: { Name: 'Lee Test' } }]),
         (d) => ({ call: 'apply', by, args: [{ undo: d.entries().at(r.int(0, Math.max(0, d.entries().length - 1))) ?? 'e999', location: here }] }),
         null
@@ -768,7 +769,7 @@ function makeCall(c) {
 // ---------- a center moved over (docs/engineering/access-door.md) ----------
 
 // The admins, and three the sign-in lets through since: the last is never in the access records at the start.
-const PEOPLE = { ...USERS, u5: 'Kai', u6: 'Riley', u7: 'Robin' };
+const PEOPLE = { ...USERS, u5: 'Kai Example', u6: 'Riley', u7: 'Robin' };
 const dayFrom = (now, days) => new Date(Date.parse(now) + days * DAY).toISOString().slice(0, 10);
 /** A time for a holder or a let-in, mostly one that is on. */
 const span = (r, now) => ({ From: dayFrom(now, r.pick([-9, -2, -1, 0, 1, 4])), ...(r.chance(0.8) ? { To: r.pick([null, dayFrom(now, r.pick([-1, 0, 0, 0, 1, 2, 5]))]) } : {}) });
@@ -825,13 +826,14 @@ function addedAndRemoved(c) {
     return change(c, c.here ?? null, [{ op: 'create', o: 'Kvell_Center__c', ref: 'c', fields: { Name: r.pick(NAMES) } }]);
 }
 
-/** One of the two calls, mostly from someone it answers and about something that is there. */
+/** One of the calls about access, or an erasure from People and access, mostly from someone it answers and about something that is there. */
 function accessCall(c) {
     const { r, door } = c;
     const access = door.state().access ?? {};
     const entries = (list) => (Array.isArray(access[list]) ? access[list] : []).filter((x) => x && typeof x === 'object');
     const idOf = (list) => r.pick([...entries(list).map((x) => x.Id), r.chance(0.2) ? 'none' : (entries(list)[0]?.Id ?? 'none')]);
     const people = Object.keys(PEOPLE);
+    const someTeacher = () => (door.records.teachers.length ? r.pick(door.records.teachers) : null);
     const someone = () => (r.chance(0.97) ? r.pick(people) : 'u9');
     const pages = people.map((by) => [by, door.accessPage({ by })]).filter(([, page]) => page.ok);
     c.ask = pages.map(([by]) => by); // who may ask for something
@@ -860,8 +862,11 @@ function accessCall(c) {
         [1, () => ((q) => change(q?.AskedBy ?? c.by(), { do: 'withdraw', request: q?.Id }))(entries('requests').at(0))],
         [2, () => change(from(supers.map(([by]) => by)), r.chance(0.5) ? { do: 'end', letIn: idOf('letIns') } : { do: 'end', position: idOf('positions'), user: someone() })],
         [2, () => change(from(supers.map(([by]) => by)), { do: 'remove', user: someone() })],
+        [3, () => change(from(supers.map(([by]) => by)), { do: 'eraseName', user: r.pick([someone(), ...entries('users').filter((u) => u.Removed === true).map((u) => u.Id)]) })],
         [1, () => change(from(supers.map(([by]) => by)), { do: 'stepDown' })],
-        [2, () => change(from(supers.map(([by]) => by)), { do: 'addPosition', part: idOf('parts'), title: r.pick(['Lead', 'Lead', ' ', 'T'.repeat(81), 'Odd \uFFFD', 'Odd \uD800']) })],
+        [2, () => change(from(supers.map(([by]) => by)), { do: 'addPosition', part: idOf('parts'), title: r.pick(['Lead', 'Lead', 'For KAI  example\'s room', 'Helps Kim Sample', 'ERIN  twin\'s room', 'Kai Examples', ' ', 'T'.repeat(81), 'Odd \uFFFD', 'Odd \uD800']) })],
+        [2, () => ({ call: 'findToErase', by: from(supers.map(([by]) => by)), args: [r.chance(0.7) ? someTeacher()?.Name ?? null : r.pick([...NAMES, ' kim  SAMPLE ', 'Kim', '', 5, null]), r.pick([null, null, someTeacher()?.Employee_Number__c ?? null, '1'])] })],
+        [2, () => ((t) => ({ call: 'apply', by: from(supers.map(([by]) => by)), args: [{ erase: t?.Id ?? 't9', name: r.chance(0.9) ? t?.Name : 'Kim', seen: r.chance(0.9) ? now : c.seen(), elsewhere: true }] }))(someTeacher())],
         [1, () => ({ call: 'changeAccess', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly' }, { do: 'stepDown', '\uDC00': 1 }])] })],
         [3, () => addedAndRemoved(c)]
     ];

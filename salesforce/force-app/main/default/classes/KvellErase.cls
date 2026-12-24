@@ -7,7 +7,8 @@
  * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks who asks first
  * (ACCESS-52: an overseer; in a center moved over to People and access, a super admin who opens the location); the one
  * other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
- * change has just made, and empty them. The person's row is locked (FOR UPDATE) before anything is checked, and what is
+ * change has just made, and empty them. In a department a super admin doesn't open, KvellEraseElsewhere finds the person and
+ * makes the checks, then has `carryOut` do the rest. The person's row is locked (FOR UPDATE) before anything is checked, and what is
  * planned for them is checked again just before the first write; every change that adds or changes something for a
  * teacher locks that teacher's row first and reads whether they are erased after it (KvellDoor.forNobodyErased), so an
  * add racing an erasure either lands first and stops the erasure, or waits and is refused.
@@ -26,7 +27,8 @@
  * and no others (ACCESS-53): a teacher's Name, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c
  * and Erased__c; the text fields of OWNED_TEXT and NAMED_IN; a message's Status__c (Discarded, HIST-26); a history entry's
  * Label__c, Records__c and From_File__c (its date and maker never); a support line's Where__c and Detail__c. The center's
- * last ID number is left alone (DATA-67).
+ * last ID number is left alone (DATA-67). In a center moved over the names go from the access records and their entries too,
+ * which KvellAccessStore alone writes, first of all, under the access lock the door takes before anything else.
  *
  * Sizes on Salesforce (HIST-31). Arithmetic from the governor limits, NOT measured in an org (KvellEraseTest's
  * aLargeHistoryIsReadInBatchesWithinTheLimits logs what one erasure of 153 entries took):
@@ -43,7 +45,8 @@
  *   anything is looked for in other text, message wording, notes, special days, meetings, daily counts, calendar
  *   events, the center and the support log as well (8): 31; plus the history's batches, P1 for the first read and P2
  *   for the second (each one batch for under 15 entries, so about 33 then, about 42 with the door's own, the two that
- *   ask whether the center is moved over among them). The first
+ *   ask whether the center is moved over among them). Moved over, five more: the access lock (2), the names taken out of
+ *   access (2) and those of people removed (1). The first
  *   read may spend half of what is left but QUERIES_KEPT = 28, the second what is left but QUERIES_AFTER = 3; over it
  *   the erasure is refused. At about 4 KB of heap an entry a batch holds about 375 entries and the first read about 24
  *   batches, so about 9,000 entries is what one erasure can read in practice, under the cap of MOST_ENTRIES = 20,000.
@@ -71,14 +74,16 @@ public with sharing class KvellErase {
     public static final String LABEL = 'Erased a person\'s details';
     public static final String GROUP_ID = 'erase';
     public static final String NOTHING = 'Nothing was erased.';
-    @TestVisible
-    private static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
+    public static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
     /** HIST-32: what an address or a mobile taken out of text is written as. */
     @TestVisible
     private static final String REMOVED = '(removed)';
     /** As KvellRequestEmail's SUSPICIOUS_WHERE: the only support lines whose detail holds what came from outside, a sender's address (ACCESS-51). */
     private static final String SUSPICIOUS_WHERE = 'Suspicious mail';
     private static final Integer RECORDS_LENGTH = 131072; // a history entry's Records__c
+    /** Said to a super admin once a person is erased, when someone removed from Kvell has that name: whether the two are one person, only people know. */
+    @TestVisible
+    private static final String SAME_NAME_REMOVED = 'Someone with this name was removed from Kvell. If it is the same person, take their name out there too.';
 
     // ---------- HIST-31: what one erasure holds, at most (the arithmetic is in the class comment) ----------
 
@@ -114,6 +119,8 @@ public with sharing class KvellErase {
     private static final Integer BATCH_TENTHS = 5;
     /** Queries kept, while the history is first read, for everything after it (other reads, the second check, the second read's start, the door's log). */
     private static final Integer QUERIES_KEPT = 28;
+    /** And, in a center moved over, for its access (outOfAccess). */
+    private static final Integer QUERIES_ACCESS = 3;
     /**
      * Queries kept, while the history is read the second time, for what follows it: at most two by the location's trigger, when
      * its contact named the person (KvellAccess.share), and one for the center's words in the answer.
@@ -230,7 +237,7 @@ public with sharing class KvellErase {
      * location's clock, `zone`), not changed since `seen`, and only with their name typed. Answers { entryId, ids, said }.
      */
     public static Map<String, Object> erase(Id location, Map<String, Object> change, Datetime seen, String zone) {
-        if (!KvellAccess.canErase()) throw new KvellDoor.RefusalException('Only a ' + (KvellAccessStore.movedOver() ? 'super admin' : 'Kvell overseer') + ' can erase a person\'s details. ' + NOTHING);
+        mustBeAllowed();
         if (KvellLocations.isRefused(location)) {
             throw new KvellDoor.RefusalException('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page. ' + NOTHING);
         }
@@ -268,18 +275,76 @@ public with sharing class KvellErase {
             throw new KvellDoor.RefusalException('The name typed doesn\'t match. ' + NOTHING);
         }
 
+        return carryOut(location, t, today, false);
+    }
+
+    /** ACCESS-52: refused to anyone but whoever may erase. */
+    public static void mustBeAllowed() {
+        if (!KvellAccess.canErase()) throw new KvellDoor.RefusalException('Only a ' + (KvellAccessStore.movedOver() ? 'super admin' : 'Kvell overseer') + ' can erase a person\'s details. ' + NOTHING);
+    }
+
+    /**
+     * The erasure itself, for `erase` and KvellEraseElsewhere alone, once each has made its checks of `t`, whose row it has
+     * locked, at `location` on `today` there. `elsewhere`, whoever is signed in may not open that location: what they can't
+     * read or write there is read and written by KvellEraseElsewhere, and the answer names no place.
+     */
+    public static Map<String, Object> carryOut(Id location, Kvell_Teacher__c t, Date today, Boolean elsewhere) {
+        mustBeAllowed();
         // Everything outside the history is found and worked out first; nothing is written until all of it is.
         Eraser eraser = new Eraser(location, t);
         eraser.plan();
         // Checked again with the row still locked, just before the first write (HIST-25).
-        nothingPlanned(t, today);
-        // Written from here: the history as it is read the second time, then the records outside it and the person.
+        if (elsewhere) KvellEraseElsewhere.nothingPlanned(t.Id, today);
+        else nothingPlanned(t, today);
+        // Written from here: access, the history as it is read the second time, then the records outside it and the person.
+        Boolean isOffered = KvellAccessStore.movedOver() && isNameOfSomeoneRemoved(outOfAccess(eraser.namesLookedFor()), t.Name);
         eraser.write();
-        Id entryId = KvellDoor.log(location, LABEL, 'Teachers', 'Removed', GROUP_ID, new List<Map<String, Object>>{
-            new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => personId, 'op' => 'erase', 'name' => FORMER, 'before' => null, 'after' => null }
-        }, null);
-        String said = erasedSaid(eraser.left(), eraser.stillIn, eraser.kept);
+        List<Map<String, Object>> touched = new List<Map<String, Object>>{
+            new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => t.Id, 'op' => 'erase', 'name' => FORMER, 'before' => null, 'after' => null }
+        };
+        Id entryId = elsewhere ? KvellEraseElsewhere.log(location, touched) : KvellDoor.log(location, LABEL, 'Teachers', 'Removed', GROUP_ID, touched, null);
+        String said = erasedSaid(eraser.left(), eraser.stillIn, eraser.kept, elsewhere);
+        if (isOffered) said += ' ' + SAME_NAME_REMOVED;
         return new Map<String, Object>{ 'entryId' => entryId, 'ids' => new Map<String, Object>(), 'said' => said };
+    }
+
+    // ---------- the access of a center moved over ----------
+
+    /** The names an erasure looks for (HIST-30), and nothing else of the person's, taken out of a text of the access records. */
+    private class NamesOut implements KvellAccessStore.TakesOut {
+        private Look names = new Look();
+
+        public NamesOut(Look look) {
+            names.names = look.names;
+            names.needles = look.needles;
+            names.anywhere = look.anywhere;
+        }
+
+        public String takeOut(String text) {
+            return taken(text, names);
+        }
+    }
+
+    /** The access records once the names are out of them and of their entries; refused when they would no longer fit. */
+    private static Map<String, Object> outOfAccess(NamesOut names) {
+        try {
+            return KvellAccessStore.takeNamesOut(names);
+        } catch (KvellAccessStore.UnreadableException e) {
+            throw new KvellDoor.RefusalException(TOO_MUCH);
+        }
+    }
+
+    /** Whether someone removed from Kvell, whose own name isn't taken out yet, has exactly this name (memoryDoor's everyone()). */
+    private static Boolean isNameOfSomeoneRemoved(Map<String, Object> center, String name) {
+        Map<String, Map<String, Object>> once = KvellMay.heldOnce(KvellMay.records(center.get('users')));
+        Set<String> removed = new Set<String>();
+        for (String id : once.keySet()) {
+            Map<String, Object> user = once.get(id);
+            if (id != null && KvellMay.idOf(user.get('Person')) != null && user.get('Removed') == true && user.get('Erased') != true) removed.add(id);
+        }
+        if (removed.isEmpty()) return false;
+        for (User one : KvellAccessNow.named(KvellAccessNow.accounts(removed))) if (sameName(one.Name, name)) return true;
+        return false;
     }
 
     /** A room, program or age group here (HIST-34): its kind ('room', 'program', 'ageGroup') and its name now. */
@@ -305,12 +370,15 @@ public with sharing class KvellErase {
      * HIST-30, HIST-34: an erasure's answer (memoryDoor's erasedSaid): "Erased a person's details.", then why their name was
      * left (`left`), the rooms, programs and age groups whose name still holds it (`stillIn`, three named in the center's
      * words, then "and N more") with the screen each is renamed in, and one sentence of what else was knowingly left
-     * (`kept`, in KEPT_ORDER).
+     * (`kept`, in KEPT_ORDER). `elsewhere`, in a department whoever erased may not open, nothing is said of who or what else
+     * is there: no place is named, and all else left is one sentence, whatever it is.
      */
-    private static String erasedSaid(String left, List<Place> stillIn, Set<String> kept) {
+    private static String erasedSaid(String left, List<Place> stillIn, Set<String> kept, Boolean elsewhere) {
         List<String> said = new List<String>{ LABEL + '.' };
-        if (left != '') said.add('Their name was left in messages, notes and history lines: ' + left + '.');
-        if (!stillIn.isEmpty()) {
+        if (left != '' && !elsewhere) said.add('Their name was left in messages, notes and history lines: ' + left + '.');
+        if (!stillIn.isEmpty() && elsewhere) {
+            said.add('Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.');
+        } else if (!stillIn.isEmpty()) {
             Map<String, String> kindWord = new Map<String, String>{
                 'room' => KvellAnswers.word('room', 'room'),
                 'program' => KvellAnswers.word('program', 'special program'),
@@ -335,7 +403,9 @@ public with sharing class KvellErase {
         }
         List<String> phrases = new List<String>();
         for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(KEPT_WORDS.get(key));
-        if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
+        if (elsewhere) {
+            if (left != '' || !phrases.isEmpty()) said.add('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
+        } else if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
         return String.join(said, ' ');
     }
 
@@ -459,8 +529,7 @@ public with sharing class KvellErase {
     }
 
     /** HIST-25: a person's name as it is compared: spaces squeezed, letter case ignored (memoryDoor's sameName). */
-    @TestVisible
-    private static Boolean sameName(String a, String b) {
+    public static Boolean sameName(String a, String b) {
         return lower(squeezed(a, JS_SPACES)).equals(lower(squeezed(b, JS_SPACES)));
     }
 
@@ -634,6 +703,17 @@ public with sharing class KvellErase {
         return found;
     }
 
+    /** Whether a position's title holds any of these names whole, of those with two words or more (memoryDoor's namesSomeone). One over 80 characters is refused before this is asked of it, so it isn't looked through. */
+    public static Boolean namesSomeone(String title, Set<String> names) {
+        if (title == null || title.length() > 80) return false;
+        for (String name : names) {
+            if (name == null) continue;
+            List<List<Integer>> words = wordsOf(name);
+            if (words.size() > 1 && !wholeNameAt(title, words).isEmpty()) return true;
+        }
+        return false;
+    }
+
     /** HIST-30: two names are the same name: the one is the other whole, by the same matching (memoryDoor's namesEqual). */
     private static Boolean namesEqual(List<List<Integer>> a, String b) {
         String whole = numberText(b);
@@ -715,7 +795,7 @@ public with sharing class KvellErase {
      * but k and s (Salesforce's own letter-case rules may fold another character to those two), ignoring case; null when
      * there is none.
      */
-    private static String likePieceOf(String needle) {
+    public static String likePieceOf(String needle) {
         String best = '';
         List<Integer> run = new List<Integer>();
         for (Integer i = 0; i < needle.length(); i++) {
@@ -1141,6 +1221,10 @@ public with sharing class KvellErase {
             return look.left;
         }
 
+        public NamesOut namesLookedFor() {
+            return new NamesOut(look);
+        }
+
         /** Rows a read may take: what Salesforce leaves, less the spare and the second read of the history. */
         private Integer room() {
             return Math.max(0, Limits.getLimitQueryRows() - Limits.getQueryRows() - ROWS_SPARE - entries);
@@ -1263,7 +1347,8 @@ public with sharing class KvellErase {
          * QUERIES_KEPT, so the second read can spend as many.
          */
         private void learn() {
-            startPages(Math.max(1, (Limits.getLimitQueries() - Limits.getQueries() - QUERIES_KEPT) / 2));
+            Integer after = QUERIES_KEPT + (KvellAccessStore.movedOver() ? QUERIES_ACCESS : 0);
+            startPages(Math.max(1, (Limits.getLimitQueries() - Limits.getQueries() - after) / 2));
             while (true) {
                 List<Kvell_Change__c> page = nextPage(MOST_ENTRIES + 1 - entries);
                 if (page.isEmpty()) break;

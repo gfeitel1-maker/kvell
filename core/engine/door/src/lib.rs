@@ -98,6 +98,7 @@ pub struct DoorMark {
     id_last: f64,
     me: Value,
     users: Object,
+    emails: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
     access: Option<Value>,
@@ -337,6 +338,7 @@ impl<H: Host> Door<H> {
             id_last: self.id_last,
             me: self.me.clone(),
             users: self.users.clone(),
+            emails: self.emails.clone(),
             overseers: self.overseers.clone(),
             left: self.left.clone(),
             access: self.access.clone(),
@@ -355,6 +357,7 @@ impl<H: Host> Door<H> {
         self.id_last = mark.id_last;
         self.me = mark.me;
         self.users = mark.users;
+        self.emails = mark.emails;
         self.overseers = mark.overseers;
         self.left = mark.left;
         self.access = mark.access;

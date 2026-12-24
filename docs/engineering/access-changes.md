@@ -1,7 +1,7 @@
 # Changes to access
 
 How access changes once a center has several departments (protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, ending,
-removing, stepping down. Who may do each is [the access question](access-question.md)'s, always; this page says what a change does.
+removing, taking a name out, stepping down. Who may do each is [the access question](access-question.md)'s, always; this page says what a change does.
 
 `change(center, by, change, now)` takes the center's access records, the id of who is asking, one change and the moment, and answers
 
@@ -13,7 +13,7 @@ preview, Salesforce to come) read the records, call it and save what it gives, a
 
 `now` is `{ "day": "2026-12-23", "at": "2026-12-23T19:04:00.000Z", "id": "<a new id>", "known": [{ "Id": "u9", "Name": "Riley Example" }] }`. `day` is the
 center's own day. `at` is kept as given. `id` is an id nothing in the records holds. `known` is everyone the sign-in lets through, users of Kvell or not, and
-nobody whose sign-in is turned off; missing or not a list, it is nobody.
+nobody whose sign-in is turned off; missing or not a list, it is nobody. For an `addPosition` it has `"titleNames": true` too when the title holds someone's name, which the door works out; anything but exactly true says it doesn't.
 
 Words the question defines (an id, a user who counts, a position that counts, a super admin, a chain) mean the same here. **Given** means neither missing nor null.
 **Time hasn't ended** means a `To` that isn't given, or is a real date not before `now.day`, whatever the `From`.
@@ -21,12 +21,14 @@ Words the question defines (an id, a user who counts, a position that counts, a 
 
 ## The records
 
+An entry in `users` has `"Erased": true` when that person's name was taken out: they are removed, by every sign-in, and no name is said of them. It is there only while that is so, and nothing here or in the question reads it but `eraseName` and a yes that lets them back in.
+
 Those the question reads, and two more lists. A list that is missing or null is empty, and is written only when something goes in it; so are a position's `Holders`, which
 are empty too when they are anything else. Fields and entries this page doesn't name are kept as they are, in their places; new entries go last.
 
 - `requests`, waiting ones only: `{ "Id", "Want", "Part", "Position", "Under", "User", "SameAs", "From", "To", "AskedBy", "AskedAt" }`, holding only the
   fields its `Want` uses (the table below), those not given left out. Anything else in the ask is ignored and not kept.
-- `record`, only ever added to: `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
+- `record`, only ever added to, but that erasing a person's details takes their name out of an `addedPosition`'s `Title` and a `removedPart`'s `Name` and titles ([access-door.md](access-door.md), "Erasing a person"): `{ "At": now.at, "By": <the id of who is asking>, "What", ... }`, one entry a change, last, with these fields and no others:
 
 | `What` | Its other fields |
 |---|---|
@@ -34,6 +36,7 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 | `approved` | The same; `"Alone": true` when the question answered `"alone"`; `"NewPerson": true` when it added someone to `users` as a new person; `"Back": true` when it brought back someone removed; and what went |
 | `ended` | `Position`, `User` and `Times`, the `From` and `To` of each holder entry taken out; or, for a let-in, `LetIn` (its `Id`) and its `User`, `Part`, `From` and `To`, as they were |
 | `removed` | `User`, the one named. Their other sign-ins are the entries in `users` with the same `Person`. And what went |
+| `erasedName` | `User`, the one named. No name, as in every entry |
 | `steppedDown` | What went |
 | `addedPosition` | `Position` (its new `Id`), `Part`, `Title` |
 
@@ -92,6 +95,7 @@ Checked in this order:
   - someone not in `users` is added: `{ "Id", "Person", "Super": false, "Removed": false }`, `Person` being `forPerson` above. Any holder entry, let-in or request by them that was already there goes first,
     so being added opens nothing but what was approved;
   - someone removed is back: `Removed` and `Super` become false on that one entry, and the rest of it stays. What was already there goes first, as for someone added. Their other sign-ins stay removed;
+  - someone let back in either way has their name again: `Erased` goes from every entry with their `Person`;
   - `hold` adds `{ "User", "From", "To" }` to the position's `Holders`; `letIn` adds `{ "Id": now.id, "User", "Part", "From", "To" }` to `letIns` (`To` null when none, for both); `super` sets
     `Super` to true on the user's own entry; `place` sets the part's `Under`;
   - the request goes.
@@ -105,11 +109,15 @@ holder entry of that user, past and to come, on the one position with that `Id`,
 else `"lastSuperAdmin"`. In one change, for **every** entry in `users` with that `Person`, whether it counts or not: `Removed` becomes true and `Super` false; every holder entry (on any position, counting or not) and
 let-in whose `User` is its `Id`, when that is an id, goes; so does every request whose `AskedBy`, `User` or `SameAs` is its `Id`. The rest of each entry stays, so history keeps its names.
 
+**`{ "do": "eraseName", "user" }`** takes out the name of someone removed. The question's `erase` must be yes (`"notAllowed"`). `user` is someone removed, and every entry with their `Person` has `Removed` exactly true (`"gone"`): someone
+back by another sign-in keeps their name. It isn't out already: `"already"` when every one of those entries has `Erased` exactly true and none of their `Id`s is in `known`. One known again since, by signing in and not being let in, can be
+taken out again. `Erased` becomes true on every entry with that `Person`. Everything else stays, `Id` and `Person` too, so they still count as one person and are refused as before.
+
 **`{ "do": "stepDown" }`.** `stepDown` must be yes; when it isn't: `"notAllowed"` for someone who isn't a super admin, else `"lastSuperAdmin"`. `Super` becomes false on every entry with their `Person`. Requests with
 `Want` `super` whose `AskedBy`, `User` or `SameAs` is the `Id` of one of those entries go, so an older request can't undo it.
 
 **`{ "do": "addPosition", "part", "title" }`.** `runAccess` must be yes (`"notAllowed"`), `part` in `parts` exactly once (`"gone"`), `title` text with something in it besides spaces, tabs and line breaks
-(U+0020, U+0009, U+000A, U+000D), and at most 80 long, counted in UTF-16 units as JavaScript and Apex do (`"unreadable"`). Adds an empty position, the title kept as given: `{ "Id": now.id, "Part", "Title", "Holders": [] }`.
+(U+0020, U+0009, U+000A, U+000D), and at most 80 long, counted in UTF-16 units as JavaScript and Apex do (`"unreadable"`), and `now.titleNames` not true (`"namesSomeone"`). Adds an empty position, the title kept as given: `{ "Id": now.id, "Part", "Title", "Holders": [] }`.
 
 `alone` is true only for an approved request the question answered `"alone"`. `warn` is `"oneSuperAdmin"` when a `remove` or `stepDown` takes away someone who was a super admin, or might have been as the question counts the only
 one, and the super admins who count are then one person. It is null otherwise.
@@ -129,6 +137,9 @@ Beside what the question asks of it:
 - **Hand over whoever is being removed as they are stored,** for a `remove`: every entry with the `Person` of the user named, turned off or not, and everyone else whose sign-in is turned off as removed, as always. Otherwise someone turned
   off first is `"gone"` here, stays in the records, and has everything back the day their sign-in is turned on. This is the one exception to the question's rule on sign-ins that are turned off, and it lets nobody in:
   `remove` counts only super admins who are someone else. The door itself refuses whoever asks by a sign-in that is turned off, before anything else.
+- **Hand over whoever's name is being taken out as they are stored** too, for an `eraseName`: someone only turned off is still here, and is `"gone"`.
+- **Forget the name and email** of every sign-in of that person once an `eraseName` is saved, in the same save, where the door keeps them, and give them to nobody from then on, until they can sign in again.
+- **Say whether a title names someone** (`titleNames`): whether it holds, whole, the name of anyone on the access page, matched as an erasure matches a name (HIST-30). Only names of two words or more are looked for.
 - **Not save as removed** anyone it handed over as removed only because their sign-in is turned off: put back only their `Removed`, and save every other field as the change left it, so stepping down isn't undone.
 - **Point out on the access page** any super admin made by a decision marked alone (`approved`, `Want` `super`, `Alone`): it may be the same human's second sign-in, whether added just then or let in earlier, and the next super
   admin, or whoever runs the account, is the one who can tell.

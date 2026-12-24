@@ -343,6 +343,8 @@ export function namesEqual(a, b) {
 const holds = (longer, name) => !namesEqual(name, longer) && wholeNameAt(numberText(longer), name).length > 0;
 /** HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's, program's or age group's. */
 const nameUsable = (name, others) => nameWords(name).length > 1 && !others.some((o) => namesEqual(name, o));
+/** Whether `text` holds any of these names whole, of those with two words or more: a position's title may not. */
+const namesSomeone = (text, names) => names.some((name) => nameWords(name).length > 1 && wholeNameAt(text, name).length > 0);
 /** HIST-32: an address character, which joined to an address makes it part of a longer one. */
 const addressy = (ch) => ch !== undefined && /[\p{L}\p{N}._%+@-]/u.test(ch);
 /**
@@ -506,11 +508,15 @@ const NAMED_PLACES = 3;
  * programs and age groups whose name still holds it (`stillIn`, three named in the center's words, then "and N more"),
  * with the screen each is renamed in (rooms and age groups in Rooms, in the center's word; programs in Calendar), and one
  * sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is the center's word for a key.
+ * `elsewhere`, in a department whoever erased may not open, nothing is said of who or what else is there: no place is named, and
+ * all else left is one sentence, whatever it is.
  */
-export function erasedSaid({ left, stillIn, kept }, word) {
+export function erasedSaid({ left, stillIn, kept }, word, elsewhere = false) {
     const said = [`${ERASE_LABEL}.`];
-    if (left) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
-    if (stillIn.length) {
+    if (left && !elsewhere) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
+    if (stillIn.length && elsewhere) {
+        said.push('Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.');
+    } else if (stillIn.length) {
         const kindWord = { room: word('room', 'room'), program: word('program', 'special program'), ageGroup: word('ageGroup', 'age group') };
         const named = stillIn.slice(0, NAMED_PLACES).map((p) => `the ${kindWord[p.kind]} ${p.name}`);
         if (stillIn.length > NAMED_PLACES) named.push(`${stillIn.length - NAMED_PLACES} more`);
@@ -521,9 +527,16 @@ export function erasedSaid({ left, stillIn, kept }, word) {
         said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}. ${stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
     const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => words);
-    if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
+    if (elsewhere) {
+        if (left || phrases.length) said.push('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
+    } else if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
     return said.join(' ');
 }
+/** Why someone found from People and access isn't erased, whatever the reason: each would tell something of a department's schedule. */
+const NOT_YET = `This person can't be erased yet. Their department has to make them inactive and clear what is still planned. ${NOTHING_ERASED}`;
+const CHANGED_ELSEWHERE = `Something about this person changed since you looked. Please find them again. ${NOTHING_ERASED}`;
+/** Said to a super admin once a person is erased, when someone removed from Kvell has that name: whether the two are one person, only people know. */
+const SAME_NAME_REMOVED = 'Someone with this name was removed from Kvell. If it is the same person, take their name out there too.';
 /** HIST-26: a request linked to nobody is the person's when its sender's whole address is one of theirs (`addresses`, as lookFor gives them). */
 const sentByThem = (values, addresses) => Boolean(values) && !values.Teacher__c && addresses.some((a) => a.toLowerCase() === senderAddress(values.From__c));
 /**
@@ -586,11 +599,14 @@ const WHY = {
     loop: "A department can't go under itself.",
     whichPerson: 'Please say whether this is someone new or another sign-in of someone here.',
     lastSuperAdmin: 'Kvell needs at least one super admin. Make someone else a super admin first.',
+    namesSomeone: 'A title is what the position is called, not who holds it.',
     unreadable: "That didn't go through. Please reload the page and try again.",
     shown: 'Something changed since you opened this. Please look at it again.',
     oneSuperAdmin: 'This leaves one super admin, who will decide alone.'
 };
-const notSaved = (kind, why) => ({ ok: false, kind, why, message: `${WHY[why]} Nothing was saved.` });
+/** `already`, of a name to take out. */
+const NAME_IS_OUT = 'Their name was taken out already.';
+const notSaved = (kind, why, words = WHY[why]) => ({ ok: false, kind, why, message: `${words} Nothing was saved.` });
 const listIn = (x) => (Array.isArray(x) ? x : []);
 /** Fields of an access record as they were, each `[its name there, its name here]`; one it never had is left out. */
 const asWas = (r, ...fields) => Object.fromEntries(fields.map((f) => (Array.isArray(f) ? f : [f, f])).filter(([f]) => r[f] !== undefined).map(([f, name]) => [name, r[f]]));
@@ -607,6 +623,13 @@ function same(a, b) {
 function removedIn(users, id) {
     const entry = onlyEntry(users, id);
     return entry?.Removed === true && isId(entry.Person) ? entry : undefined;
+}
+/** The ids of every sign-in of this person. */
+const signInsOf = (users, person) => new Set(users.filter((u) => u.Person === person && isId(u.Id)).map((u) => u.Id));
+/** When this person was last removed, by whichever of their sign-ins; null when the access record doesn't say. */
+function lastRemoved(access, person) {
+    const signIns = signInsOf(entriesOf(access.users), person);
+    return entriesOf(access.record).filter((e) => e.What === 'removed' && signIns.has(e.User)).at(-1)?.At ?? null;
 }
 /** The part a request to hold, let in or move is for. */
 const partOf = (access, r) => (r.Want === 'hold' ? onlyEntry(entriesOf(access.positions), r.Position)?.Part : r.Part);
@@ -632,10 +655,7 @@ function shownOf(access, r, day) {
     else if (gone) shown.who = 'removed';
     else if (isId(r.User) && !users.some((u) => u.Id === r.User)) shown.who = isBlank(r.SameAs) ? 'new' : 'sameAs';
     const person = (gone ?? (shown.who === 'sameAs' ? removedIn(users, r.SameAs) : undefined))?.Person;
-    if (person !== undefined) {
-        const signIns = new Set(users.filter((u) => u.Person === person && isId(u.Id)).map((u) => u.Id));
-        shown.removedAt = entriesOf(access.record).filter((e) => e.What === 'removed' && signIns.has(e.User)).at(-1)?.At ?? null;
-    }
+    if (person !== undefined) shown.removedAt = lastRemoved(access, person);
     if (shown.who === 'new') shown.users = listIn(access.users).length;
     return shown;
 }
@@ -682,7 +702,7 @@ export function runsOn(d, day) {
  * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
- * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive.
+ * (windows/, cloudflare/), and its history. `users` and `overseers` may be added to later, as admins arrive; taking someone's name out takes it out of `users` and `emails`.
  * `emails`: { id: the email they sign in with }, where the part knows one, to tell two people of one name apart; added to likewise.
  * A center whose `saved` holds `access`, whatever it is, is moved over, and stays so.
  */
@@ -847,10 +867,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
     }
 
-    /** The access records with those turned off as removed, but for every sign-in of whoever `removing` names. */
-    function handedOver(removing) {
+    /** The access records with those turned off as removed, but for every sign-in of whoever `named` is, to be removed or have their name taken out. */
+    function handedOver(named) {
         if (!Array.isArray(access?.users) || !left.length) return access;
-        const person = onlyEntry(entriesOf(access.users), removing)?.Person;
+        const person = onlyEntry(entriesOf(access.users), named)?.Person;
         const off = (u) => isRecord(u) && left.includes(u.Id) && !(isId(person) && u.Person === person);
         return { ...access, users: access.users.map((u) => (off(u) ? { ...u, Removed: true } : u)) };
     }
@@ -886,8 +906,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function tryAccess(change, id) {
         if (halfText(change)) return { ok: false, why: 'unreadable' };
         const known = Object.entries(users).filter(([Id]) => !left.includes(Id)).map(([Id, Name]) => ({ Id, Name }));
-        const handed = handedOver(change?.do === 'remove' ? change.user : undefined);
-        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known });
+        const handed = handedOver(['remove', 'eraseName'].includes(change?.do) ? change.user : undefined);
+        const titleNames = change?.do === 'addPosition' && namesSomeone(change.title, everyone().map((p) => p.name));
+        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames });
         return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
     }
 
@@ -922,7 +943,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     /** Everyone the door or the access records know, and how each stands, as kept. */
     function everyone() {
-        const kept = entriesOf(access.users);
+        const kept = entriesOf(access?.users);
         const standing = (id) => {
             if (removedIn(kept, id)) return 'removed';
             const there = kept.some((u) => u.Id === id);
@@ -931,12 +952,26 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             return there ? 'user' : 'new';
         };
         const ids = new Set([...Object.keys(users), ...kept.map((u) => u.Id).filter(isId)]);
-        const people = [...ids].map((id) => ({ id, name: (Object.hasOwn(users, id) ? users[id] : null) ?? null, standing: standing(id) }));
+        // Someone whose name was taken out is named only once they can sign in again; until then nothing tells them from another but the day they were removed.
+        const erased = (id) => {
+            const entry = removedIn(kept, id);
+            return entry?.Erased === true ? { erased: true, removedAt: lastRemoved(access, entry.Person) } : {};
+        };
+        const nameHere = (id) => (Object.hasOwn(users, id) && !(left.includes(id) && erased(id).erased) ? users[id] : null) ?? null;
+        const people = [...ids].map((id) => ({ id, name: nameHere(id), standing: standing(id), ...erased(id) }));
         const named = new Map();
         for (const p of people) named.set(p.name, (named.get(p.name) ?? 0) + 1);
         // Two of one name are told apart by the email each signs in with; nobody else's is given.
         const email = (p) => (p.name !== null && named.get(p.name) > 1 && Object.hasOwn(emails, p.id) ? emails[p.id] : null);
         return people.map((p) => (email(p) ? { ...p, email: email(p) } : p));
+    }
+
+    /** Forgets the name and email of every sign-in of whoever `user` is. A new sign-in of theirs, let in or not, is known again. */
+    function forget(user) {
+        for (const id of signInsOf(entriesOf(access.users), onlyEntry(entriesOf(access.users), user)?.Person)) {
+            delete users[id];
+            delete emails[id];
+        }
     }
 
     /** What a location added or removed does to the access records, kept with one entry in their record. */
@@ -971,6 +1006,21 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         };
         const lists = Object.entries(goes).filter(([list]) => Array.isArray(access[list])).map(([list, going]) => [list, access[list].filter((e) => !isRecord(e) || !going(e))]);
         accessKept(Object.fromEntries(lists), 'removedPart', { Part, Name: Name ?? null, ...Object.fromEntries(Object.entries(went).filter(([, entries]) => entries.length)) });
+    }
+
+    /** The access records without the `names` an erasure looks for (lookFor), in the only places that hold words someone typed: a position's title, a part's name, and the entries that copied them. */
+    function accessWithout(names) {
+        const look = { names, addresses: [], mobiles: [] };
+        const take = (text) => (typeof text === 'string' ? takeOut(text, look) : text);
+        const taken = (list, field) => (Array.isArray(list) ? list.map((r) => (isRecord(r) ? rewrite(r, [field], take) : r)) : list);
+        const entry = (e) => {
+            if (!isRecord(e) || !['addedPosition', 'removedPart'].includes(e.What)) return e;
+            if (e.What === 'addedPosition') return rewrite(e, ['Title'], take);
+            const next = rewrite(e, ['Name'], take);
+            return Array.isArray(e.Positions) ? { ...next, Positions: taken(e.Positions, 'Title') } : next;
+        };
+        const lists = { parts: taken(access.parts, 'Name'), positions: taken(access.positions, 'Title'), record: Array.isArray(access.record) ? access.record.map(entry) : access.record };
+        return { ...access, ...Object.fromEntries(Object.entries(lists).filter(([list]) => list in access)) };
     }
 
     // ---------- locations (D119, D126) ----------
@@ -1683,27 +1733,45 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return found.length < 2 ? found.join('') : `${found.slice(0, -1).join(', ')} and ${found.at(-1)}`;
     }
 
+    const isActive = (t, today) => Boolean(t.Active__c) && !(t.Inactive_From__c && t.Inactive_From__c <= today);
+    const typed = (change, t) => typeof change.name === 'string' && sameName(change.name, t.Name);
+
+    /**
+     * An erasure `elsewhere`: the change is at the person's own location, which whoever asks may not open, and says nothing of. The
+     * name comes before `seen`: answered otherwise, any id would tell whether it is someone there, and when they last changed.
+     */
+    function arriveAt(t, change, seen) {
+        const c = !t || t[ERASED] ? undefined : records.centers.length === 1 ? records.centers[0] : records.centers.find((x) => x.Id === t.Center__c);
+        if (!c || !typed(change, t)) throw refused(NOT_YET);
+        if (modified(t) > seen) throw changed(CHANGED_ELSEWHERE);
+        here = c.Id;
+    }
+
     /**
      * HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Only a Kvell overseer, only of someone
      * already inactive with nothing planned from today on, and only with their name typed. Their record, what they wrote or
      * were written, their name in other text, and every stored label and value of the history are cleaned; the history keeps
      * its entries, dates and makers, and gains one line without a name. Never undone.
+     * Moved over, only a super admin, `elsewhere` too: in a department they may not open. Their name goes from the access records in the same save.
      */
     function erase(change, seen) {
-        arrive(change.location, NOTHING_ERASED);
+        const elsewhere = movedOver && change.elsewhere === true;
+        if (!elsewhere) arrive(change.location, NOTHING_ERASED);
         if (movedOver && asked(actor, { do: 'erase' }) !== 'yes') throw refused(`Only a super admin can erase a person's details. ${NOTHING_ERASED}`);
         if (!movedOver && !overseers.includes(actor)) throw refused(`Only a Kvell overseer can erase a person's details. ${NOTHING_ERASED}`);
         const id = change.erase;
-        stay([{ id }], NOTHING_ERASED);
         const t = find('Kvell_Teacher__c', id);
+        if (elsewhere) arriveAt(t, change, seen);
+        stay([{ id }], NOTHING_ERASED);
         if (!t) throw refused(`That person isn't here any more. ${NOTHING_ERASED}`);
         if (t[ERASED]) throw refused(`This person's details were already erased. ${NOTHING_ERASED}`);
         if (modified(t) > seen) throw changed(changedText(t, t.Name, NOTHING_ERASED));
         const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(new Date(time));
-        if (t.Active__c && !(t.Inactive_From__c && t.Inactive_From__c <= today)) throw refused(`${t.Name} is still active. Make them inactive first. ${NOTHING_ERASED}`);
+        if (elsewhere && (isActive(t, today) || planned(t, today))) throw refused(NOT_YET);
+        if (isActive(t, today)) throw refused(`${t.Name} is still active. Make them inactive first. ${NOTHING_ERASED}`);
         const ahead = planned(t, today);
         if (ahead) throw refused(`${t.Name} still has ${ahead}. Take those off first. ${NOTHING_ERASED}`);
-        if (typeof change.name !== 'string' || !sameName(change.name, t.Name)) throw refused(`The name typed doesn't match. ${NOTHING_ERASED}`);
+        if (!typed(change, t)) throw refused(`The name typed doesn't match. ${NOTHING_ERASED}`);
 
         // Everything is worked out first; nothing is written until all of it is.
         const atHere = (list, r) => records.centers.length < 2 || locationOf(list, r) === here;
@@ -1797,8 +1865,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         });
         keepLast();
         const entryId = log(ERASE_LABEL, 'Teachers', 'Removed', ERASE_GROUP, [entry('Kvell_Teacher__c', id, 'erase', FORMER, null, null)], null);
-        const said = erasedSaid({ left: look.left, stillIn: look.stillIn, kept }, word);
-        return { ok: true, entryId, ids: {}, said };
+        const said = [erasedSaid({ left: look.left, stillIn: look.stillIn, kept }, word, elsewhere)];
+        if (movedOver) {
+            access = accessWithout(look.names);
+            if (everyone().some((p) => p.standing === 'removed' && !p.erased && p.name && sameName(p.name, t.Name))) said.push(SAME_NAME_REMOVED);
+        }
+        return { ok: true, entryId, ids: {}, said: said.join(' ') };
     }
 
     function undo(doneId, location) {
@@ -2001,6 +2073,24 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 });
             });
         },
+        /**
+         * For a super admin alone, who may have to erase someone in a department they don't open: whether anyone at all has this whole
+         * name (as an erasure compares the typed one), and, when just one has, or just one with this ID `number`, their id and name.
+         * Nothing else is ever told, so it is no way to see who works there.
+         */
+        findToErase(name, number, { by = me } = {}) {
+            return asToday(by, () => {
+                const no = (message) => ({ ok: false, kind: 'refused', message });
+                if (!movedOver) return no(NOT_SET_UP);
+                if (!counts(by)) return no(NO_ACCESS);
+                if (asked(by, { do: 'erase' }) !== 'yes') return no("Only a super admin can erase a person's details.");
+                const named = typeof name === 'string' && !sameName(name, '') ? records.teachers.filter((t) => !t[ERASED] && sameName(t.Name, name)) : [];
+                const given = typeof number === 'string' ? numberText(number) : '';
+                const found = given ? named.filter((t) => sameNumber(t[NUMBER], given)) : named;
+                if (found.length === 1) return { ok: true, now: now(), found: 'one', id: found[0].Id, name: String(found[0].Name) };
+                return { ok: true, now: now(), found: !named.length ? 'none' : found.length ? 'several' : 'otherNumber' };
+            });
+        },
         /** One change to access (changeAccess.ts), saved only when what it shows and warns of was seen. */
         changeAccess(change, { by = me } = {}) {
             asking(by);
@@ -2010,10 +2100,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const id = takeId();
                 if (left.includes(by)) return notSaved('refused', 'notAUser');
                 const done = tryAccess(change, id);
-                if (!done.ok) return notSaved('refused', done.why);
+                if (!done.ok) return notSaved('refused', done.why, done.why === 'already' && change.do === 'eraseName' ? NAME_IS_OUT : undefined);
                 if (change.do === 'decide' && change.yes && !same(change.shows, shownOf(access, onlyEntry(entriesOf(access.requests), change.request), today()))) return notSaved('changed', 'shown');
                 if (done.warn && change.sure !== true) return notSaved('warn', done.warn);
                 access = done.center;
+                if (change.do === 'eraseName') forget(change.user);
                 const made = ['requests', 'letIns', 'positions'].some((list) => entriesOf(access[list]).some((e) => e.Id === id));
                 return { ok: true, alone: done.alone, id: made ? id : null };
             });

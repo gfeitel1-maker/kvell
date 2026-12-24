@@ -14,6 +14,7 @@
  * people: what People and access says of the part itself (docs/engineering/access-salesforce.md), each a list of lines or none:
  *   outside(more): who sees past Kvell; `more` is what the page says of Salesforce, null elsewhere;
  *   removing(first): what removing someone also does there; stays(first): what of theirs is still there afterwards;
+ *   nameOut: what taking out the name of someone removed also does there; nameStays: what there still has their name;
  *   left(what, first): what is still left there of someone removed, as the page looked it up; notListed: who isn't in the list to
  *   choose from; late: said when its nightly check is late, '' where there is none.
  */
@@ -44,6 +45,8 @@ export const PART = Object.freeze({
         },
         removing: (first: string) => [`In Salesforce, takes back every share naming ${first}, moves any department they own to a holding place nobody is in, and takes their Kvell permissions.`],
         stays: (first: string) => [`${first}'s Salesforce account is still there. Whoever runs Salesforce can turn it off.`],
+        nameOut: ["Takes their Kvell permissions in Salesforce, if they have been given any again."],
+        nameStays: ['Their Salesforce account, with their name. It is yours, and Kvell only stops showing it.'],
         left: (what: PeopleLeft) => [
             what.sets ? "Still has Kvell's permission in Salesforce." : '',
             what.shares ? 'Salesforce still shows them a department.' : '',

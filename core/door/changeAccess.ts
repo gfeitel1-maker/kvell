@@ -1,5 +1,5 @@
 /**
- * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, stepping down.
+ * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, stepping down, taking a name out.
  * change(center, by, change, now) takes a center's access records and answers what they are after one change,
  * or why not. Who may do each is the access question's, asked of may() in mayAccess.ts; this says what a
  * change does. It alters nothing it is given and never throws: what it can't read is "unreadable".
@@ -12,7 +12,7 @@ import type { Answer, Plain } from './mayAccess.ts';
 
 export type Why =
     | 'unreadable' | 'notAUser' | 'notAllowed' | 'gone' | 'loop' | 'unknownPerson' | 'badDates' | 'already'
-    | 'tooMany' | 'whichPerson' | 'lastSuperAdmin';
+    | 'tooMany' | 'whichPerson' | 'lastSuperAdmin' | 'namesSomeone';
 type Warn = 'oneSuperAdmin' | null;
 export type Changed = { ok: true; center: Plain; alone: boolean; warn: Warn } | { ok: false; why: Why };
 
@@ -79,6 +79,13 @@ function set(center: Plain, list: ListName, matches: (entry: Plain) => boolean, 
     if (!Array.isArray(now)) return center;
     return { ...center, [list]: now.map((e: unknown) => (isRecord(e) && matches(e) ? { ...e, ...fields(e) } : e)) };
 }
+/** Someone whose name was taken out is known by it again, by every sign-in of theirs: they are let in once more. */
+const nameBack = (center: Plain, person: unknown): Plain => {
+    const now = center.users;
+    if (!records(now).some((u) => u.Person === person && u.Erased !== undefined)) return center;
+    const plain = (u: Plain): Plain => Object.fromEntries(Object.entries(u).filter(([field]) => field !== 'Erased'));
+    return { ...center, users: (now as unknown[]).map((u) => (isRecord(u) && u.Person === person ? plain(u) : u)) };
+};
 /** Takes these users' holder entries out of every position that matches. */
 const takeOutHolders = (center: Plain, isTheirs: (user: unknown) => boolean, matches: (position: Plain) => boolean = () => true): Plain => {
     const theirs = (h: Plain): boolean => isTheirs(h.User);
@@ -264,7 +271,7 @@ function decide(a: Asking): Outcome {
     const ready = isNew
         ? add(left, 'users', { Id: request.User, Person: forPerson(), ...plain })
         : set(left, 'users', (u) => isTheirs(u.Id), () => plain);
-    return { center: give(ready, request, id), entry: { ...entry, ...went }, alone };
+    return { center: give(nameBack(ready, forPerson()), request, id), entry: { ...entry, ...went }, alone };
 }
 
 /** Gives what an approved request asked for. */
@@ -330,6 +337,18 @@ function remove(a: Asking): Outcome {
     return { center: left, entry: { What: 'removed', User: change.user, ...went }, warn: warning(center, left, person) };
 }
 
+/** Takes someone's name out: only someone removed by every sign-in they have, whose name isn't out already. One known again since, by a new sign-in that wasn't let in, can be taken out again. */
+function eraseName(a: Asking): Outcome {
+    const { center, change, now } = a;
+    if (a.ask({ do: 'erase' }) !== 'yes') return 'notAllowed';
+    const person = removedPersonOf(center, change.user);
+    const theirs = records(center.users).filter((u) => u.Person === person);
+    if (person === undefined || !theirs.every((u) => u.Removed === true)) return 'gone';
+    const isKnown = (u: Plain): boolean => isId(u.Id) && records(now.known).some((k) => k.Id === u.Id);
+    if (theirs.every((u) => u.Erased === true && !isKnown(u))) return 'already';
+    return { center: set(center, 'users', (u) => u.Person === person, () => ({ Erased: true })), entry: { What: 'erasedName', User: change.user } };
+}
+
 function stepDown(a: Asking): Outcome {
     const { center, me } = a;
     if (a.ask({ do: 'stepDown' }) !== 'yes') return isSuper(me) ? 'lastSuperAdmin' : 'notAllowed';
@@ -342,11 +361,12 @@ function stepDown(a: Asking): Outcome {
 }
 
 function addPosition(a: Asking): Outcome {
-    const { center, change, id } = a;
+    const { center, change, now, id } = a;
     const { part, title } = change;
     if (a.ask({ do: 'runAccess' }) !== 'yes') return 'notAllowed';
     if (!onlyEntry(records(center.parts), part)) return 'gone';
     if (typeof title !== 'string' || title.length > 80 || !/[^ \t\n\r]/.test(title)) return 'unreadable';
+    if (now.titleNames === true) return 'namesSomeone';
     return {
         center: add(center, 'positions', { Id: id, Part: part, Title: title, Holders: [] }),
         entry: { What: 'addedPosition', Position: id, Part: part, Title: title }
@@ -359,6 +379,7 @@ const CHANGES = new Map<unknown, (a: Asking) => Outcome>([
     ['withdraw', withdraw],
     ['end', end],
     ['remove', remove],
+    ['eraseName', eraseName],
     ['stepDown', stepDown],
     ['addPosition', addPosition]
 ]);
