@@ -534,6 +534,7 @@ Each goes into `departments`, with GitHub's checks and a security review. Those 
 
 **5 went first, and is built.** It needed only what was built before it. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through. The copy an erasure saves comes with 4.
 The check that a title holds nobody's full name is one in each language, by the matching an erasure uses (HIST-30), and both adding a position and the move ask it: `holds_full_name` in `core/engine/access/src/names.rs`, `namesSomeone` in `core/door/wholeName.ts`, and `KvellErase.namesSomeone`.
+Bringing the matching together also changed what erasing finds with the keeper in Rust, which Cloudflare runs: it now matches ten letters that have a second small form (the micro sign with the Greek mu, U+00B5, and nine Cyrillic ones, U+1C80 to U+1C88) with their usual small letters and capitals, as `memoryDoor.js` and `KvellErase` already did. A shared case of each door table holds it.
 
 1 came next. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.

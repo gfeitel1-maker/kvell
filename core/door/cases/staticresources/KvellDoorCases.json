@@ -1618,6 +1618,15 @@
             "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t1", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }] },
             "answer": { "ok": true },
             "counts": { "covers": 3 }
+        },
+        {
+            "name": "HIST-30 a name with a micro sign and other second small forms of a letter is found written with their capitals or their usual small letters",
+            "overseers": ["u1"],
+            "set": {"teachers": {"t1": {"Name": "Kim \u00b5\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142"}}, "covers": {"cv1": {"Date__c": "2020-01-01"}}},
+            "earlier": [{"by": "u1", "change": {"label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{"op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": {"Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "KIM \u039c\u0412\u0414\u041e\u0421\u0422\u0422\u042a\u0462\ua64a, Kim \u03bc\u0432\u0434\u043e\u0441\u0442\u0442\u044a\u0463\ua64b, Kim \u03bc\u0432\u0434\u043e\u0441\u0442\u0442\u044a\u0463\ua64bs"}}]}}],
+            "change": {"erase": "t1", "name": "Kim \u00b5\u1c80\u1c81\u1c82\u1c83\u1c84\u1c85\u1c86\u1c87\u1c88", "location": "c1"},
+            "answer": {"ok": true, "said": "Erased a person's details."},
+            "fields": {"overrides": {"$made.o0": {"Note__c": "Former teacher, Former teacher, Kim \u03bc\u0432\u0434\u043e\u0441\u0442\u0442\u044a\u0463\ua64bs"}}}
         }
     ],
     "fieldCases": [
