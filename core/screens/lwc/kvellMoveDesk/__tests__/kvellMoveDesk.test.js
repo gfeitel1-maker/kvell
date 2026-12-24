@@ -340,6 +340,7 @@ test('the yes to one super admin can be taken back by itself, and that is kept',
 describe('names an erasure cleared', () => {
     const name = (text) => ({ q: 'name', name: text });
     const gone = (d) => d.last().page.cloudflare.typedGone;
+    const typedSince = (edit) => ({ do: 'answer', edit, sawGone: true }); // its first letter, with the line on the page
     /** The door, clearing what was typed as an erasure does, and saying so until a name is there again. */
     async function erased() {
         const d = door({ page: { cloudflare: { typedGone: false } } });
@@ -363,7 +364,7 @@ describe('names an erasure cleared', () => {
         expect(gone(d)).toBe(true);
         await d.work({ do: 'answer', edit: keep('dana') });
         expect(gone(d)).toBe(true);
-        await d.work({ do: 'answer', edit: name('Maple House') });
+        await d.work(typedSince(name('Maple House')));
         expect(gone(d)).toBe(false);
     });
 
@@ -372,9 +373,9 @@ describe('names an erasure cleared', () => {
         erase();
         await d.work({ do: 'read' });
         expect(gone(d)).toBe(true);
-        await d.work({ do: 'answer', edit: { q: 'title', location: null, title: 'Director' } });
+        await d.work(typedSince({ q: 'title', location: null, title: 'Director' }));
         expect(gone(d)).toBe(true); // this door only hears of a name
-        await d.work({ do: 'answer', edit: name('Maple') });
+        await d.work(typedSince(name('Maple')));
         expect(gone(d)).toBe(false);
     });
 });

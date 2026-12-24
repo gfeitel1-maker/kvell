@@ -39,8 +39,8 @@ export type MovePage = {
 export type Edit =
     | { q: 'keep', users: Id[], yes: boolean } | { q: 'place', user: Id, location: Id, as: 'inCharge' | 'letIn' | 'leaveOut' } | { q: 'super', user: Id, yes: boolean | null } | { q: 'one', yes: boolean }
     | { q: 'same', users: [Id, Id], yes: boolean | null } | { q: 'gain', user: Id, location: Id, yes: boolean } | { q: 'zone', zone: string } | { q: 'name', name: string } | { q: 'title', location: Id | null, title: string };
-/** `open` as the page is shown and `close` as it goes; the rest is one change each */
-export type MoveWork = { do: 'open' } | { do: 'close' } | { do: 'read' } | { do: 'answer', edit: Edit } | { do: 'keepAnswers' } | { do: 'look' } | { do: 'add', email: string } | { do: 'yes' } | { do: 'goOn' } | { do: 'sayLooked' };
+/** `open` as the page is shown and `close` as it goes; `sawGone`, the typing began with the line that names were cleared already on the page; the rest is one change each */
+export type MoveWork = { do: 'open' } | { do: 'close' } | { do: 'read' } | { do: 'answer', edit: Edit, sawGone?: boolean } | { do: 'keepAnswers' } | { do: 'look' } | { do: 'add', email: string } | { do: 'yes' } | { do: 'goOn' } | { do: 'sayLooked' };
 type Change = Exclude<MoveWork['do'], 'open' | 'close' | 'read' | 'answer' | 'keepAnswers'>;
 /** what became of a change, in the door's own words; `unknown`, it may have gone through all the same */
 export type MoveSaid = { do: Change, ok: boolean, kind?: string, why?: string, message?: string, unknown?: boolean };
@@ -130,7 +130,7 @@ export function answered(answers: Answers, edit: Edit): Answers {
  * - one change at a time: a second yes isn't sent;
  * - while Kvell looks, holds or tidies, the page is asked for again every few seconds, for as long as it is shown, and what it last showed stays;
  * - an answer landing after a newer reading began changes nothing;
- * - names an erasure cleared are said to be until one is typed after that was shown: one typed before, and only sent again since, is no sign that it was seen.
+ * - names an erasure cleared are said to be until one is typed after that was shown: one begun before, and only handed over or sent again since, is no sign that it was seen.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -275,7 +275,7 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
             edits.set(about(work.edit), work.edit);
             const answers = laidOver(held.page?.answers);
             if (One && !answers.One && work.edit.q !== 'one') edits.delete('one'); // taken back, so not to be given again with the rest
-            if (work.edit.q === 'name' || work.edit.q === 'title') isTypedGone = false;
+            if (work.sawGone) isTypedGone = false;
             tell({ answers, unkept: edits.size });
             await keepAnswers();
         } else await change(work);

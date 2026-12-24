@@ -30,7 +30,7 @@ export default class KvellMove extends LightningElement {
 
     said = '';
     problem = '';
-    typing: { key: string, value: string, edit: (value: string) => Edit } | null = null; // being typed, and not given yet
+    typing: { key: string, value: string, edit: (value: string) => Edit, sawGone: boolean } | null = null; // being typed, and not given yet; `sawGone`, begun with the line that names were cleared on the page
     typingTimer: ReturnType<typeof setTimeout> | undefined;
     email = '';
     emailError = '';
@@ -252,7 +252,9 @@ export default class KvellMove extends LightningElement {
         const { text, location } = event.currentTarget.dataset;
         const key = text === 'title' ? `title ${location ?? ''}` : 'name';
         if (this.typing && this.typing.key !== key) this.giveTyped();
-        this.typing = { key, value: event.currentTarget.value, edit: (value) => (text === 'title' ? { q: 'title', location: location || null, title: value } : { q: 'name', name: value }) };
+        // A box left with nothing typed in it since it was last given began nothing.
+        const sawGone = this.typing ? this.typing.sawGone : event.type === 'input' && Boolean(this.before?.typedGone);
+        this.typing = { key, value: event.currentTarget.value, sawGone, edit: (value) => (text === 'title' ? { q: 'title', location: location || null, title: value } : { q: 'name', name: value }) };
         clearTimeout(this.typingTimer);
         this.typingTimer = setTimeout(() => this.giveTyped(), TYPED_AFTER);
     }
@@ -267,7 +269,7 @@ export default class KvellMove extends LightningElement {
         const { typing } = this;
         if (!typing) return;
         this.typing = null;
-        this.work({ do: 'answer', edit: typing.edit(typing.value) });
+        this.work({ do: 'answer', edit: typing.edit(typing.value), sawGone: typing.sawGone });
     }
 
     get answerProblem() {

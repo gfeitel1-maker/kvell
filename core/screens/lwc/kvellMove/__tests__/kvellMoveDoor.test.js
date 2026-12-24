@@ -91,6 +91,7 @@ test("once an erasure cleared what was typed the page says so where it is typed,
     const typed = async (title) => {
         const box = q(el, 'input[data-text=title]');
         box.value = title;
+        box.dispatchEvent(new CustomEvent('input'));
         box.dispatchEvent(new CustomEvent('change'));
         await settle();
     };
@@ -106,4 +107,32 @@ test("once an erasure cleared what was typed the page says so where it is typed,
     await typed('Lead of all');
     expect(q(el, '[data-typed-gone]')).toBeNull();
     expect(q(el, 'input[data-text=title]').value).toBe('Lead of all');
+});
+
+test('letters typed before the page knew that names were cleared, and handed over after, leave the line there until something is typed since', async () => {
+    const { el, center } = await open();
+    const [first, second] = [...el.shadowRoot.querySelectorAll('input[data-text=title]')];
+    const letters = (box, value) => {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+    };
+    letters(first, 'Lead');
+    first.dispatchEvent(new CustomEvent('change'));
+    await settle();
+    expect(await center.people.erase({ erase: 't-ana', name: 'Ana Example', seen: center.door.now(), location: center.location() })).toMatchObject({ ok: true });
+    letters(first, 'Lead of all');
+    letters(second, 'Room le'); // going on to the second gives the first, which is refused, read again and kept
+    await settle();
+    expect(q(el, '[data-typed-gone]')).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 1300)); // the typing stopped, so it is handed over
+    await settle();
+    expect(second.value).toBe('Room le');
+    expect(q(el, '[data-typed-gone]')).not.toBeNull();
+    second.dispatchEvent(new CustomEvent('change')); // the box is left, with nothing typed since
+    await settle();
+    expect(q(el, '[data-typed-gone]')).not.toBeNull();
+    letters(second, 'Room lead');
+    second.dispatchEvent(new CustomEvent('change'));
+    await settle();
+    expect(q(el, '[data-typed-gone]')).toBeNull();
 });
