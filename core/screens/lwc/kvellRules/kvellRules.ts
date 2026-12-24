@@ -187,7 +187,7 @@ function restart() {
         // Started at once: the screens are drawn again once the drawing that met the failure ends.
         if (told && !toTell) {
             toTell = true;
-            Promise.resolve().then(() => {
+            void Promise.resolve().then(() => {
                 toTell = false;
                 tell();
             });

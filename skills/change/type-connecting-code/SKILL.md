@@ -31,7 +31,8 @@ every other `.js` it allows, and fails on a new one.
    `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`. If the checker finds a real mistake, don't fix it
    in the same pull request: list it (file, line, what goes wrong) and fix it in its own, with its
    protocol statement and test ([add-protocol-statement](../add-protocol-statement/SKILL.md)).
-4. **Check it:** `npm run -s types`, `npm run lint` (which reads the `.ts` files with their types erased),
+4. **Check it:** `npm run -s types`, `npm run lint` (ESLint reads the `.ts` files with their types erased, then oxlint
+   runs the rules that need the types: [type-a-screen](../type-a-screen/SKILL.md), rule 2),
    the file's tests (`npx sfdx-lwc-jest -- --maxWorkers=2 <its tests>` for Jest ones, `node --no-warnings
    --test <file>` for the others), and `npm run build:all` with `npm run trial:build`.
 5. **Show it is the same code:** fetch main, then on the pull request's latest commit run

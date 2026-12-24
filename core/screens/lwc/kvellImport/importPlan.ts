@@ -864,7 +864,7 @@ function planRooms(ctx: Ctx, sources: Source[]): Map<string, Ref> {
                 said.push(`${ctx.w('nap')} now ${clock(nap.start)} to ${clock(nap.end)} (${x.napStart ? `was ${clock(x.napStart)} to ${clock(x.napEnd)}` : 'had none'})`);
             }
             const before = [...(x.ageGroupIds ?? [])].sort();
-            const after = groupIds.filter((g) => g.id).map((g) => g.id).sort();
+            const after = groupIds.filter((g) => g.id).map((g) => g.id as Id).sort();
             if (groupNames.length && (groupIds.some((g) => !g.id) || before.join() !== after.join())) {
                 said.push(`${ctx.w('ageGroups')} from ${before.map(groupName).join(', ') || 'none'} to ${groupsSaid || 'none'}`);
             }
@@ -1028,7 +1028,7 @@ function repeatOfRow(ctx: Ctx, r: RowReader): Repeat | null | undefined {
     }
     if (r.text('days')) problem(r.section, r.row, `Days aren't read for a block on chosen dates, so Kvell left out "${r.text('days')}".`);
     // Every one was read as a date: none is bad.
-    return { repeats, dates: [...new Set(dates)].sort() as DateText[] };
+    return { repeats, dates: ([...new Set(dates)] as DateText[]).sort() };
 }
 
 /**
@@ -1307,7 +1307,7 @@ function placeRoster(ctx: Ctx, source: Source, items: RosterItem[], place: Place
                   // The filter just above kept only blocks whose times read as times.
                   .map((b) => ({ weekday: dayOf(b), start: hhmm(b.start) as TimeText, end: hhmm(b.end) as TimeText }))
             : [];
-        const heldDays = [...new Set(inRoom.map((b) => b.weekday).filter((d) => d !== null))].sort();
+        const heldDays = [...new Set(inRoom.map((b) => b.weekday).filter((d) => d !== null))].sort((a, b) => a - b);
         item.daysFrom = item.days ? 'file' : heldDays.length ? 'kvell' : 'open';
         const days = item.days ?? (heldDays.length ? heldDays : open);
         const given = fileTimes(ctx, r, twelve);
@@ -1625,7 +1625,7 @@ function repeatPart(x: { repeats?: string | null, dates?: unknown, weeks?: unkno
         return weeks.length ? { weeks: [...new Set(weeks.map(Number))].sort((a, b) => a - b) as number[] } : {};
     }
     // A block's dates are text: read from the file as dates, or as Kvell holds them (R36).
-    if (x.repeats === 'dates') return { repeats: 'dates', dates: [...new Set(splitDates(x.dates))].sort() as DateText[] };
+    if (x.repeats === 'dates') return { repeats: 'dates', dates: ([...new Set(splitDates(x.dates))] as DateText[]).sort() };
     return { repeats: x.repeats };
 }
 

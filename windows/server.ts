@@ -257,4 +257,4 @@ const ranDirectly = (() => {
     }
     return process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 })();
-if (ranDirectly) main();
+if (ranDirectly) void main();

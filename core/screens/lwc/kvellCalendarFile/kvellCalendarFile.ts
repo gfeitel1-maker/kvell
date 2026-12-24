@@ -452,7 +452,7 @@ export function eventDates(event: { start: DateText, end: DateText, rule?: Rule 
         if (rule.freq === 'DAILY') {
             for (let d = event.start; d <= to && n < MAX_OCCURRENCES; d = plusDays(d, rule.interval)) if (!keep(d)) break;
         } else if (rule.freq === 'WEEKLY') {
-            const days = rule.byDay.length ? [...rule.byDay].sort() : [weekdayNumber(event.start)];
+            const days = rule.byDay.length ? [...rule.byDay].sort((a, b) => a - b) : [weekdayNumber(event.start)];
             let monday = plusDays(event.start, 1 - weekdayNumber(event.start));
             outer: for (; monday <= to && n < MAX_OCCURRENCES; monday = plusDays(monday, 7 * rule.interval)) {
                 for (const w of days) {

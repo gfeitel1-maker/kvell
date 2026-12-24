@@ -394,7 +394,7 @@ export default class KvellWriteMessage extends LightningElement {
         const value = `${now.slice(0, at)}${token}${now.slice(end)}`;
         this.set({ [field]: value });
         this.caret = { field, start: at + token.length, end: at + token.length };
-        Promise.resolve().then(() => {
+        void Promise.resolve().then(() => {
             // The template is this component's shadow root, and the field is the subject's box or the text's (the casts).
             const box = (this.template as ShadowRoot).querySelector(`[data-field="${field}"]`) as HTMLInputElement | HTMLTextAreaElement | null;
             if (!box) return;

@@ -1,0 +1,25 @@
+{
+    // The lint rules that read the types (D316): ESLint reads each .ts file with its types erased, so it can't.
+    // Only rules that catch a mistake a person would meet; layout and taste are left out. skills/change/type-a-screen, rule 2.
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript"],
+    "categories": { "correctness": "off" },
+    "ignorePatterns": ["**/*.js", "**/*.mjs", "**/*.cjs", "**/*.d.ts"],
+    "rules": {
+        // Work started and not waited for: a failure in it would be said to nobody. Where that is meant, `void`.
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/await-thenable": "error",
+        "typescript/return-await": "error",
+        "typescript/no-meaningless-void-operator": "error",
+        "typescript/only-throw-error": "error",
+        // Numbers sorted as text (10 before 9), added to text, or a list walked by its keys.
+        "typescript/require-array-sort-compare": "error",
+        "typescript/restrict-plus-operands": "error",
+        "typescript/no-for-in-array": "error",
+        "typescript/no-array-delete": "error",
+        "typescript/no-implied-eval": "error",
+        // A kind added to a type and forgotten in a switch over it.
+        "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }]
+    }
+}
