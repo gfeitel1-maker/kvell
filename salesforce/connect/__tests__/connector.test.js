@@ -62,6 +62,12 @@ describe('API-1 the connector acts through the Salesforce CLI\'s own login, neve
         await expect(runSf(['-e', 'setTimeout(() => {}, 5000)'], '', 100, process.execPath)).rejects.toBeInstanceOf(NoAnswer);
         await expect(runSf([], '', 1000, 'kvell-no-such-program')).rejects.toMatchObject({ code: 'ENOENT' });
     });
+
+    test('a letter split between two pieces of an answer stays whole', async () => {
+        // José, its é (two bytes) sent one byte at a time, on both streams.
+        const program = 'const b = Buffer.from("José"); const w = (s) => { s.write(b.subarray(0, 4)); setTimeout(() => s.write(b.subarray(4)), 100); }; w(process.stdout); w(process.stderr);';
+        expect(await runSf(['-e', program], '', 5000, process.execPath)).toEqual({ code: 0, stdout: 'José', stderr: 'José' });
+    });
 });
 
 describe('API-3 API-4 reads are the screens\' own, and every answer names the center and the date', () => {

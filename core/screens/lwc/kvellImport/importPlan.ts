@@ -1307,7 +1307,8 @@ function placeRoster(ctx: Ctx, source: Source, items: RosterItem[], place: Place
                   // The filter just above kept only blocks whose times read as times.
                   .map((b) => ({ weekday: dayOf(b), start: hhmm(b.start) as TimeText, end: hhmm(b.end) as TimeText }))
             : [];
-        const heldDays = [...new Set(inRoom.map((b) => b.weekday).filter((d) => d !== null))].sort((a, b) => a - b);
+        // As text: 1 to 7 sort the same either way, and a weekday that isn't a day can arrive as text (dayOf).
+        const heldDays = [...new Set(inRoom.map((b) => b.weekday).filter((d) => d !== null))].sort((a, b) => (String(a) < String(b) ? -1 : 1));
         item.daysFrom = item.days ? 'file' : heldDays.length ? 'kvell' : 'open';
         const days = item.days ?? (heldDays.length ? heldDays : open);
         const given = fileTimes(ctx, r, twelve);

@@ -474,6 +474,9 @@ test('each lint rule that reads the types catches its planted mistake, and no ru
     }
     const named = [...read('.oxlintrc.json').matchAll(/"typescript\/([\w-]+)": (?:"error"|\["error")/g)].map((m) => m[1]);
     expect(named.sort()).toEqual(Object.keys(MISTAKES).sort());
+    // Nothing else in the file can turn one off for some files (`overrides`).
+    const settings = JSON.parse(read('.oxlintrc.json').replace(/^\s*\/\/.*$/gm, ''));
+    expect(Object.keys(settings).sort()).toEqual(['$schema', 'categories', 'ignorePatterns', 'plugins', 'rules']);
 });
 
 test('those rules read every .ts file, pass, run in `npm run lint`, and are never told to look away', () => {
@@ -485,4 +488,20 @@ test('those rules read every .ts file, pass, run in `npm run lint`, and are neve
     expect(status).toBe(0);
     expect(number_of_files).toBe(files.length);
     expect(files.filter((f) => /oxlint-disable|eslint-disable[^\n]*typescript/.test(read(f)))).toEqual([]);
+});
+
+test('the linter reads each .ts file with the settings that find its imports: the nearest tsconfig.json lists it', () => {
+    // It takes the nearest tsconfig.json, never tsconfig.node.json: a file that one doesn't list is read with every c/… import
+    // unknown, and a mistake made with one of them is missed (so windows and salesforce/connect each have their own).
+    const { execFileSync } = require('child_process');
+    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('.d.ts') && fs.existsSync(path.join(root, f)));
+    const listed = {};
+    const unlisted = files.filter((f) => {
+        let dir = path.dirname(path.join(root, f));
+        while (!fs.existsSync(path.join(dir, 'tsconfig.json'))) dir = path.dirname(dir);
+        listed[dir] ??= execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(dir, 'tsconfig.json'), '--listFilesOnly'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').map((l) => path.resolve(l.trim()));
+        return !listed[dir].includes(path.join(root, f));
+    });
+    expect(files).toContain('windows/server.ts');
+    expect(unlisted).toEqual([]);
 });
