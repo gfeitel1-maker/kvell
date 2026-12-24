@@ -491,8 +491,10 @@ private class KvellAccessStoreTest {
         KvellTestAccess.assertCopied(true, 'an older copy written over');
 
         copyInstead(older);
-        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access__c]));
-        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access_Entry__c]));
+        List<SObject> records = [SELECT Id FROM Kvell_Access__c];
+        KvellTestAccess.past('delete', records);
+        List<SObject> entries = [SELECT Id FROM Kvell_Access_Entry__c];
+        KvellTestAccess.past('delete', entries);
         Assert.isFalse(KvellAccessStore.movedOver(), 'nothing else says it was moved over');
         KvellMove.holdForErasing();
         KvellMove.takeNamesOut(new Without());
