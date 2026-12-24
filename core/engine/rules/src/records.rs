@@ -3,10 +3,39 @@
 //! why it is closed (R34), and where a program or a cover is (R27, R29). What an age group's ratio may
 //! be (R6, R12, R28) is early childhood's own (early_childhood.rs).
 
-use crate::dates::{Time, add_days, is_date, weekday_of, whole_between, whole_number};
+use std::collections::BTreeSet;
+
+use crate::dates::{Time, add_days, day_number, is_date, weekday_of, whole_between, whole_number};
 use crate::sort::{sort_as_text, sort_values};
 use crate::value::{KeySet, Value, compare_text, list, record, text, trim};
 use crate::{Answer, Thrown};
+
+/// R63: the dates on which what the records say of a day can change, as day numbers. Between two of `starts`,
+/// but for `days`, a day's plan depends only on its weekday and its week of the cycle, so the weeks repeat.
+/// Each reader of a dated record below says its own (`turns`): a new dated field is added there too, or
+/// the kept form would be wrong after its date (the random centers of tests/taken_random.rs look for that).
+#[derive(Debug, Default)]
+pub(crate) struct Turns {
+    /// Something begins, or has ended the day before.
+    pub starts: BTreeSet<i64>,
+    /// A single day of its own.
+    pub days: BTreeSet<i64>,
+}
+
+impl Turns {
+    fn number(date: &Value) -> Option<i64> {
+        day_number(&date.to_text())
+    }
+    pub(crate) fn starts_on(&mut self, date: &Value) {
+        self.starts.extend(Turns::number(date));
+    }
+    fn ends_on(&mut self, date: &Value) {
+        self.starts.extend(Turns::number(date).map(|n| n + 1));
+    }
+    pub(crate) fn single(&mut self, date: &Value) {
+        self.days.extend(Turns::number(date));
+    }
+}
 
 /// R5 (D153, DATA-68): what whether a teacher is active is read from, once: whether they are on the list at
 /// all (a record that is something, and not marked `active: false`; a missing "active" means active), their
@@ -46,6 +75,13 @@ impl Activity {
 
     pub(crate) fn active_on(&self, date: &Value) -> bool {
         !self.has_left(date) && !self.starts_after(date)
+    }
+
+    /// R63: their first day, and the day they are inactive from.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        for day in [&self.first_day, &self.inactive_from].into_iter().flatten() {
+            turns.starts_on(day);
+        }
     }
 }
 
@@ -132,6 +168,14 @@ fn week_marks(center: &Value, weeks: i32) -> Answer<Vec<(String, i32)>> {
     }
     out.sort();
     Ok(out)
+}
+
+/// R63: each week numbered on the calendar, from its Monday on.
+pub(crate) fn week_mark_turns(center: &Value, turns: &mut Turns) -> Answer<()> {
+    for (monday, _) in week_marks(center, cycle_weeks(center))? {
+        turns.starts_on(&Value::from(monday));
+    }
+    Ok(())
 }
 
 /// The Monday of a date's week.
@@ -476,6 +520,17 @@ impl Block {
         )
     }
 
+    /// R63: its effective dates, and each chosen date.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        turns.starts_on(&self.from);
+        turns.ends_on(&self.until);
+        if self.repeat.chosen() {
+            for date in &self.dates {
+                turns.single(date);
+            }
+        }
+    }
+
     /// R36 (D163): how many weeks a retired every-few-weeks repeat asked for (2, 3 or 4), else none.
     pub fn every_few_weeks(&self) -> Value {
         match self.repeat.value().to_text().as_str() {
@@ -647,6 +702,24 @@ impl Recurrence {
         Ok(date.gt(&self.date)
             && date.le(&self.until)
             && weekday_of(date)? == weekday_of(&self.date)?)
+    }
+
+    /// R63: a day that repeats, from its date to its last, each date skipped a day of its own; else its one date.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        if !is_date(&self.until) || !self.until.gt(&self.date) {
+            turns.single(&self.date);
+            return;
+        }
+        turns.starts_on(&self.date);
+        turns.ends_on(&self.until);
+        match &self.skipped {
+            Value::Array(dates) => dates.iter().for_each(|d| turns.single(d)),
+            // One text holding the dates (`includes`): every date written in it.
+            Value::String(s) => (0..s.len())
+                .filter_map(|i| s.get(i..i + 10))
+                .for_each(|d| turns.single(&d.into())),
+            _ => {}
+        }
     }
 
     /// R23, R31: shown on the day's own date, a repeat-until that isn't a date or is before it; it repeats nothing.

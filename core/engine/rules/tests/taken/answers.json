@@ -1,0 +1,6 @@
+{
+  "about": "What each version of the kept times (R63, TAKEN_VERSION in src/taken.rs) answered for the centers of tests/taken_random.rs, as a fingerprint. Add a line when the version is raised; never change an old one.",
+  "versions": {
+    "1": "87a5038c5d0b713e"
+  }
+}

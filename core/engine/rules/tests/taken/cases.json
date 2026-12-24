@@ -1,0 +1,191 @@
+{
+  "about": "R62 and R63 from their own words (docs/rules.md), asked of the rules natively (tests/taken.rs) and as every part ships them (scripts/taken.test.js). Each case is the base with its own center fields and lists in place; `on` is when they are taken on each date, by the plan and by the kept form from `from`; `kept` is that form. `oneTime`: an absence with one time (R39), the times it counts, and whether they are inside what is taken. Every name is invented.",
+  "base": {
+    "center": {"openTime": "07:00", "closeTime": "18:00", "openWeekdays": [1, 2, 3, 4, 5], "specialDays": []},
+    "ageGroups": [{"id": "g", "name": "Twos", "childrenPerTeacher": 4}],
+    "rooms": [{"id": "r", "name": "Bees", "active": true, "childCount": 4, "ageGroupIds": ["g"]}, {"id": "q", "name": "Ants", "active": true, "childCount": 4, "ageGroupIds": ["g"]}],
+    "teachers": [{"id": "noa", "name": "Noa Example", "role": "lead", "active": true}, {"id": "ari", "name": "Ari Sample", "role": "assistant", "active": true}],
+    "usualBlocks": [{"id": "w1", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "w2", "teacherId": "noa", "kind": "room", "weekday": 2, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "w3", "teacherId": "noa", "kind": "room", "weekday": 3, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "w4", "teacherId": "noa", "kind": "room", "weekday": 4, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "w5", "teacherId": "noa", "kind": "room", "weekday": 5, "start": "09:00", "end": "15:00", "roomId": "r"}, {"id": "other", "teacherId": "ari", "kind": "room", "roomId": "q", "weekday": 1, "start": "07:00", "end": "18:00"}],
+    "absences": [],
+    "covers": [],
+    "dayChanges": [],
+    "meetings": [],
+    "programs": [],
+    "programDays": []
+  },
+  "cases": [
+    {
+      "rule": "R62",
+      "name": "a usual day is taken from its first minute to its last, and a day they are not in is not",
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "15:00"}], "2026-12-12": []}
+    },
+    {
+      "rule": "R62",
+      "name": "a break inside a shift is part of it, and planning time that meets it runs on; the gap between two shifts is not taken",
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "08:00", "end": "12:00", "roomId": "r"}, {"id": "b", "teacherId": "noa", "kind": "break", "weekday": 1, "start": "10:00", "end": "10:30"}, {"id": "c", "teacherId": "noa", "kind": "planning", "weekday": 1, "start": "12:00", "end": "13:00"}, {"id": "d", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "15:00", "end": "17:00", "roomId": "r"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "08:00", "end": "13:00"}, {"start": "15:00", "end": "17:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "a cover counts, joined where it meets their shift; nobody else's does",
+      "with": {"covers": [{"id": "c1", "teacherId": "noa", "roomId": "q", "date": "2026-12-07", "start": "08:00", "end": "09:00"}, {"id": "c2", "teacherId": "ari", "roomId": "q", "date": "2026-12-08", "start": "16:00", "end": "17:00"}, {"id": "c3", "teacherId": "noa", "roomId": "q", "date": "2026-12-09", "start": "16:00", "end": "17:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "08:00", "end": "15:00"}], "2026-12-08": [{"start": "09:00", "end": "15:00"}], "2026-12-09": [{"start": "09:00", "end": "15:00"}, {"start": "16:00", "end": "17:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "a meeting outside their shift counts",
+      "with": {"meetings": [{"id": "m", "teacherId": "noa", "name": "Staff meeting", "repeats": "weekly", "weekday": 2, "start": "08:00", "end": "08:30"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-08": [{"start": "08:00", "end": "08:30"}, {"start": "09:00", "end": "15:00"}], "2026-12-09": [{"start": "09:00", "end": "15:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "in two rooms at once is taken all the same",
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "12:00", "roomId": "r"}, {"id": "b", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "11:00", "end": "13:00", "roomId": "q"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "13:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "the hours a substitute is available are not taken",
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "available", "weekday": 1, "start": "08:00", "end": "16:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": []}
+    },
+    {
+      "rule": "R62",
+      "name": "time out is not read: a day recorded out is taken as planned",
+      "with": {"absences": [{"id": "a1", "teacherId": "noa", "date": "2026-12-07"}, {"id": "a2", "teacherId": "noa", "date": "2026-12-08", "start": "10:00", "end": null}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "15:00"}], "2026-12-08": [{"start": "09:00", "end": "15:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "the times they can't be here are not read",
+      "with": {"notHere": [{"teacherId": "noa", "date": "2026-12-07", "start": "00:00", "end": "24:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "15:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "someone marked inactive is not taken",
+      "with": {"teachers": [{"id": "noa", "name": "Noa Example", "role": "lead", "active": false}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": []}
+    },
+    {
+      "rule": "R62",
+      "name": "someone not on the list is not taken",
+      "teacher": "tal",
+      "from": "2026-12-07",
+      "on": {"2026-12-07": []}
+    },
+    {
+      "rule": "R62",
+      "name": "a closed day takes nobody, except a cover of a special program running then",
+      "center": {"specialDays": [{"id": "s1", "date": "2026-12-07", "closed": true}, {"id": "s2", "date": "2026-12-08", "closed": true}]},
+      "with": {"programs": [{"id": "p", "name": "Swim", "staffNeeded": 1, "start": "10:00", "end": "12:00"}], "programDays": [{"id": "pd", "programId": "p", "date": "2026-12-08"}], "covers": [{"id": "c1", "teacherId": "noa", "programId": "p", "date": "2026-12-08", "start": "10:00", "end": "12:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [], "2026-12-08": [{"start": "10:00", "end": "12:00"}]}
+    },
+    {
+      "rule": "R62",
+      "name": "a special day with shorter hours takes them for those hours",
+      "center": {"specialDays": [{"id": "s1", "date": "2026-12-07", "openTime": "10:00", "closeTime": "13:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "10:00", "end": "13:00"}]}
+    },
+    {
+      "rule": "R63",
+      "name": "a week that never changes is kept as one week from the day asked, with no end",
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "15:00"}], "2099-12-31": [{"start": "09:00", "end": "15:00"}], "9999-12-31": [{"start": "09:00", "end": "15:00"}], "9999-12-25": []},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "a first day and a last day begin and end a stretch, however far off",
+      "with": {"teachers": [{"id": "noa", "name": "Noa Example", "role": "lead", "active": true, "firstDay": "2026-12-09", "inactiveFrom": "2099-12-31"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-08": [], "2026-12-09": [{"start": "09:00", "end": "15:00"}], "2099-12-30": [{"start": "09:00", "end": "15:00"}], "2099-12-31": [], "2100-01-04": []},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": "2026-12-08", "weeks": [[[], [], [], [], [], [], []]]}, {"from": "2026-12-09", "to": "2099-12-30", "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}, {"from": "2099-12-31", "to": null, "weeks": [[[], [], [], [], [], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "usual hours that change on a date: one stretch to the day before, the next from it",
+      "with": {"usualBlocks": [{"id": "w1", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "15:00", "roomId": "r", "effectiveUntil": "2026-12-20"}, {"id": "w2", "teacherId": "noa", "kind": "room", "weekday": 2, "start": "09:00", "end": "15:00", "roomId": "r", "effectiveUntil": "2026-12-20"}, {"id": "w3", "teacherId": "noa", "kind": "room", "weekday": 3, "start": "09:00", "end": "15:00", "roomId": "r", "effectiveUntil": "2026-12-20"}, {"id": "w4", "teacherId": "noa", "kind": "room", "weekday": 4, "start": "09:00", "end": "15:00", "roomId": "r", "effectiveUntil": "2026-12-20"}, {"id": "w5", "teacherId": "noa", "kind": "room", "weekday": 5, "start": "09:00", "end": "15:00", "roomId": "r", "effectiveUntil": "2026-12-20"}, {"id": "nw1", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "10:00", "end": "16:00", "roomId": "r", "effectiveFrom": "2026-12-21"}, {"id": "nw2", "teacherId": "noa", "kind": "room", "weekday": 2, "start": "10:00", "end": "16:00", "roomId": "r", "effectiveFrom": "2026-12-21"}, {"id": "nw3", "teacherId": "noa", "kind": "room", "weekday": 3, "start": "10:00", "end": "16:00", "roomId": "r", "effectiveFrom": "2026-12-21"}, {"id": "nw4", "teacherId": "noa", "kind": "room", "weekday": 4, "start": "10:00", "end": "16:00", "roomId": "r", "effectiveFrom": "2026-12-21"}, {"id": "nw5", "teacherId": "noa", "kind": "room", "weekday": 5, "start": "10:00", "end": "16:00", "roomId": "r", "effectiveFrom": "2026-12-21"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-18": [{"start": "09:00", "end": "15:00"}], "2026-12-21": [{"start": "10:00", "end": "16:00"}], "2031-03-03": [{"start": "10:00", "end": "16:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": "2026-12-20", "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}, {"from": "2026-12-21", "to": null, "weeks": [[[{"start": "10:00", "end": "16:00"}], [{"start": "10:00", "end": "16:00"}], [{"start": "10:00", "end": "16:00"}], [{"start": "10:00", "end": "16:00"}], [{"start": "10:00", "end": "16:00"}], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "weeks that repeat every two are kept as two, the first the week asked from",
+      "center": {"cycleWeeks": 2, "weekMarks": [{"date": "2026-12-07", "week": 2}]},
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "15:00", "roomId": "r", "weeks": [1]}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [], "2026-12-14": [{"start": "09:00", "end": "15:00"}], "2026-12-21": [], "2027-12-06": [], "2027-12-13": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": null, "weeks": [[[], [], [], [], [], [], []], [[{"start": "09:00", "end": "15:00"}], [], [], [], [], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "a week numbered on the calendar begins a stretch where it breaks the count, and none where it agrees",
+      "center": {"cycleWeeks": 2, "weekMarks": "2026-12-07:1,2026-12-21:1,2026-12-28:1"},
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "weekday": 1, "start": "09:00", "end": "15:00", "roomId": "r", "weeks": [1]}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-14": [], "2026-12-21": [{"start": "09:00", "end": "15:00"}], "2026-12-28": [{"start": "09:00", "end": "15:00"}], "2027-01-04": [], "2027-01-11": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": "2026-12-27", "weeks": [[[{"start": "09:00", "end": "15:00"}], [], [], [], [], [], []], [[], [], [], [], [], [], []]]}, {"from": "2026-12-28", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [], [], [], [], [], []], [[], [], [], [], [], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "a schedule every week in a center repeating every eight is kept as one week",
+      "center": {"cycleWeeks": 8},
+      "from": "2026-12-07",
+      "on": {"2030-05-06": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}], "days": []}
+    },
+    {
+      "rule": "R63",
+      "name": "a cover, a changed day and a closed day are single days; one that changes nothing is not kept",
+      "center": {"specialDays": [{"id": "s1", "date": "2026-12-09", "closed": true}, {"id": "s2", "date": "2026-12-12", "closed": true}]},
+      "with": {"covers": [{"id": "c1", "teacherId": "noa", "roomId": "q", "date": "2026-12-07", "start": "15:00", "end": "17:00"}, {"id": "c2", "teacherId": "noa", "roomId": "q", "date": "2026-12-10", "start": "10:00", "end": "11:00"}], "dayChanges": [{"id": "d1", "teacherId": "noa", "date": "2026-12-08", "kind": "hours", "usualStart": "09:00", "usualEnd": "15:00", "start": "09:00", "end": "13:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "17:00"}], "2026-12-08": [{"start": "09:00", "end": "13:00"}], "2026-12-09": [], "2026-12-10": [{"start": "09:00", "end": "15:00"}], "2026-12-14": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}], "days": [{"date": "2026-12-07", "times": [{"start": "09:00", "end": "17:00"}]}, {"date": "2026-12-08", "times": [{"start": "09:00", "end": "13:00"}]}, {"date": "2026-12-09", "times": []}]}
+    },
+    {
+      "rule": "R63",
+      "name": "a special day that repeats is a stretch to its last, and a date it skips a single day",
+      "center": {"specialDays": [{"id": "s1", "date": "2026-12-11", "closeTime": "12:00", "repeatUntil": "2026-12-25", "skippedDates": ["2026-12-18"]}]},
+      "from": "2026-11-30",
+      "on": {"2026-12-11": [{"start": "09:00", "end": "12:00"}], "2026-12-18": [{"start": "09:00", "end": "15:00"}], "2026-12-25": [{"start": "09:00", "end": "12:00"}], "2027-01-01": [{"start": "09:00", "end": "15:00"}], "2026-12-10": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-11-30", "to": "2026-12-10", "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}, {"from": "2026-12-11", "to": "2026-12-25", "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "12:00"}], [], []]]}, {"from": "2026-12-26", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}], "days": [{"date": "2026-12-18", "times": [{"start": "09:00", "end": "15:00"}]}]}
+    },
+    {
+      "rule": "R63",
+      "name": "chosen dates are single days",
+      "with": {"usualBlocks": [{"id": "a", "teacherId": "noa", "kind": "room", "roomId": "r", "repeats": "dates", "dates": "2026-12-07", "start": "09:00", "end": "15:00"}, {"id": "b", "teacherId": "noa", "kind": "onShift", "repeats": "dates", "dates": ["2027-06-01"], "start": "08:00", "end": "10:00"}]},
+      "from": "2026-12-07",
+      "on": {"2026-12-07": [{"start": "09:00", "end": "15:00"}], "2026-12-14": [], "2027-06-01": [{"start": "08:00", "end": "10:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-07", "to": null, "weeks": [[[], [], [], [], [], [], []]]}], "days": [{"date": "2026-12-07", "times": [{"start": "09:00", "end": "15:00"}]}, {"date": "2027-06-01", "times": [{"start": "08:00", "end": "10:00"}]}]}
+    },
+    {
+      "rule": "R63",
+      "name": "a day before the day asked from is not kept",
+      "with": {"covers": [{"id": "c1", "teacherId": "noa", "roomId": "q", "date": "2026-12-07", "start": "15:00", "end": "17:00"}]},
+      "from": "2026-12-14",
+      "on": {"2026-12-14": [{"start": "09:00", "end": "15:00"}]},
+      "kept": {"stretches": [{"from": "2026-12-14", "to": null, "weeks": [[[{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [{"start": "09:00", "end": "15:00"}], [], []]]}], "days": []}
+    }
+  ],
+  "oneTime": [
+    {"name": "out from 10:00, in a shift: the whole shift, inside what is taken", "absence": {"start": "10:00", "end": null}, "counted": ["09:00", "15:00"], "inside": true},
+    {"name": "back at 8:00, before their shift: from the day's start, outside what is taken", "absence": {"start": null, "end": "08:00"}, "counted": ["00:00", "08:00"], "inside": false},
+    {"name": "out from 16:00, after their shift: to the day's end, outside what is taken", "absence": {"start": "16:00", "end": null}, "counted": ["16:00", "24:00"], "inside": false},
+    {"name": "out from 8:00, before their shift: the shift itself, inside what is taken", "absence": {"start": "08:00", "end": null}, "counted": ["09:00", "15:00"], "inside": true},
+    {"name": "out from 10:00 on a day they have no shift: to the day's end, outside what is taken", "teacher": "ari", "date": "2026-12-08", "absence": {"start": "10:00", "end": null}, "counted": ["10:00", "24:00"], "inside": false}
+  ]
+}

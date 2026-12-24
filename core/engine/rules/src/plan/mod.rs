@@ -332,6 +332,8 @@ pub struct Ctx {
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
     pub absences: Vec<Absence>,
+    /// R61: when a person can't be here that day, in minutes, as the records were given it.
+    not_here: Vec<(Value, i32, i32)>,
     covers: Vec<Cover>,
     overrides_by_room: KeyMap<Vec<Value>>,
     problems: Problems,
@@ -359,6 +361,8 @@ pub enum WhereKind {
     Conflict,
     /// R44: in a meeting.
     Meeting,
+    /// R61: at a time they can't be here.
+    NotHere,
 }
 
 impl WhereKind {
@@ -372,6 +376,7 @@ impl WhereKind {
             WhereKind::Room => "room",
             WhereKind::Conflict => "conflict",
             WhereKind::Meeting => "meeting",
+            WhereKind::NotHere => "notHere",
         }
     }
     fn breakish(&self) -> bool {
@@ -394,6 +399,8 @@ pub struct Whereabouts {
     pub meeting_id: Value,
     /// R60: the absence an absent slot comes from.
     pub absence_id: Value,
+    /// R61: where the plan put them at a time they can't be here, when it put them anywhere.
+    pub planned: Option<Box<Whereabouts>>,
 }
 
 impl Whereabouts {
@@ -408,6 +415,7 @@ impl Whereabouts {
             day_change_id: Value::Undefined,
             meeting_id: Value::Undefined,
             absence_id: Value::Undefined,
+            planned: None,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -835,6 +843,10 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
     }
     if problem.get("roomId").truthy() {
         room_ids.add(problem.get("roomId"));
+    }
+    // R61: every room a person planned while they can't be here would be in.
+    for id in items(&problem.get("roomIds").or_else(list(vec![])))? {
+        room_ids.add(id.clone());
     }
     if problem.get("coverId").truthy() {
         from_record(

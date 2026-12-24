@@ -85,7 +85,7 @@ module.exports = [
         languageOptions: { globals: { ...globals.node, ...globals.jest } }
     },
     {
-        files: ['core/preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js', 'scripts/previewForm.test.js', 'scripts/engineering/*.js'],
+        files: ['core/preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js', 'scripts/previewForm.test.js', 'scripts/taken.test.js', 'scripts/engineering/*.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.browser, ...globals.jest } }
     }
 ];

@@ -51,7 +51,7 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      connector, the browser tools and same-code, and `npm run -s build:all` (step 3 again).
    - "Rust engine": `cargo fmt`, `cargo clippy` (every warning an error, for this computer and for
      WebAssembly), `cargo test` (every rules' case) and the WebAssembly build in `core/engine`, then
-     `node --no-warnings --test core/engine/wasm/engine.test.mjs` and
+     `node --no-warnings --test core/engine/wasm/engine.test.mjs core/engine/wasm/taken.test.mjs` and
      `node --no-warnings core/engine/compare/compare.mjs --seeds 1,2,3 --centers 1000`: the rules in Rust
      on random made-up centers from fixed seeds, held to the answers recorded from the rules in JavaScript
      before they were removed (fresh seeds run every night, "Rules compared nightly", not required, looking

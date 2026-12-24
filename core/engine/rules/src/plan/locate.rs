@@ -157,6 +157,10 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
         }
         covers.retain(|&c| ctx.covers[c].program);
         if covers.is_empty() {
+            // R61: a special program running can still be covered (R30), so who can't be here is known.
+            if !ctx.running.is_empty() {
+                not_here(ctx, t, &mut slots);
+            }
             return Ok(slots);
         }
     }
@@ -404,8 +408,53 @@ pub(crate) fn locate_teacher(ctx: &mut Ctx, t: usize) -> Answer<Vec<Whereabouts>
             };
         }
     }
+    not_here(ctx, t, &mut slots);
     merge_slot_problems(ctx, &teacher_id, &slots);
     Ok(slots)
+}
+
+/// R61: a person counts nowhere at a time they can't be here, and one planned then is a problem, said once
+/// for each stretch with the rooms they would be in and the covers that fill nothing. Time an absence takes
+/// stays the absence's (R3); an inactive person is planned nowhere (R5).
+fn not_here(ctx: &mut Ctx, t: usize, slots: &mut [Whereabouts]) {
+    if !ctx.active[t] {
+        return;
+    }
+    let teacher_id = ctx.teachers[t].id.clone();
+    for (_, from, to) in ctx.not_here.iter().filter(|n| n.0.same(&teacher_id)) {
+        for slot in &mut slots[(from / SLOT_MINUTES) as usize..(to / SLOT_MINUTES) as usize] {
+            if matches!(slot.kind, WhereKind::Absent | WhereKind::NotHere) {
+                continue;
+            }
+            let was = std::mem::replace(slot, Whereabouts::of(WhereKind::NotHere));
+            if was.kind != WhereKind::None {
+                slot.planned = Some(Box::new(was));
+            }
+        }
+    }
+    for (from, to) in stretches(slots, |_| Value::Bool(true), |w| w.planned.is_some()) {
+        let (mut rooms, mut covers) = (KeySet::new(), KeySet::new());
+        for was in slots[from..to].iter().filter_map(|w| w.planned.as_ref()) {
+            let places = was.room_ids.iter().flatten().chain([&was.place_id]);
+            for id in places.filter(|id| ctx.rooms_by_id.has(id)) {
+                rooms.add(id.clone());
+            }
+            for id in was.cover_ids.iter().flatten() {
+                covers.add(id.clone());
+            }
+        }
+        let sorted = |ids: KeySet| list(crate::sort::sort_values(&ids.values(), by_key));
+        let (start, end) = times(from, to);
+        ctx.problem(vec![
+            ("rule", s("R61")),
+            ("kind", s("plannedNotHere")),
+            ("teacherId", teacher_id.clone()),
+            ("roomIds", sorted(rooms)),
+            ("coverIds", sorted(covers)),
+            ("start", start),
+            ("end", end),
+        ]);
+    }
 }
 
 fn usual_place(ctx: &mut Ctx, teacher_id: &Value, blocks: &[usize], slot: usize) -> Whereabouts {
@@ -527,13 +576,15 @@ fn merge_slot_problems(ctx: &mut Ctx, teacher_id: &Value, slots: &[Whereabouts])
         (p.get("kind").is("coverOverBreak") || p.get("kind").is("coverOverMeeting"))
             && p.get("teacherId").same(teacher_id)
     };
-    // A break (or meeting) lost to an absence isn't lost to the cover, so that slot isn't a cover over it.
+    // A break (or meeting) lost to an absence, or to a time they can't be here (R61), isn't lost to the
+    // cover, so that slot isn't a cover over it.
     let from_breaks: Vec<Value> = ctx
         .problems
         .list
         .iter()
         .filter(|p| {
-            is_break(p) && slots[p.get("slot").to_number() as usize].kind != WhereKind::Absent
+            let kind = &slots[p.get("slot").to_number() as usize].kind;
+            is_break(p) && !matches!(kind, WhereKind::Absent | WhereKind::NotHere)
         })
         .cloned()
         .collect();

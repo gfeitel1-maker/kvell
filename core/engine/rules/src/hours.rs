@@ -23,8 +23,8 @@ fn worked(w: &Whereabouts) -> bool {
 }
 
 /// R60: `[{ teacherId, worked, break, timeOut: [{ absenceId, minutes }], usual, beyond, asNeeded, breakLost,
-/// breakLostMinutes, breakLostTo }]`, in minutes, one for each person with any of them that day, in the
-/// plan's order of teachers (by id, then by the whole record: `sort_records`), not the order sent.
+/// breakLostMinutes, breakLostTo, plannedNotHere? }]`, in minutes, one for each person with any of them that
+/// day, in the plan's order of teachers (by id, then by the whole record: `sort_records`), not the order sent.
 /// - worked: every minute worked, as the day stands.
 /// - break: the minutes of a break they take. A break a scheduled duty takes, in whole or in part (a cover,
 ///   R10, or a meeting, R44), is worked; the day is marked `breakLost`, with the break minutes taken
@@ -39,6 +39,8 @@ fn worked(w: &Whereabouts) -> bool {
 /// - beyond: the minutes worked outside their usual day's worked minutes.
 /// - asNeeded: for someone with no usual week at all (a substitute, an admin), every minute worked, in place
 ///   of beyond.
+/// - plannedNotHere (R61), only when there is any: the minutes the plan has them working at a time they can't
+///   be here, which are in none of the others (a break then is no break taken, and none lost).
 pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Value> {
     let records = CenterRecords::read(data)?;
     let day = analyse_whereabouts(&records, date, order)?;
@@ -50,6 +52,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
         let (mut work, mut rest, mut usual_work, mut beyond) = (0, 0, 0, 0);
         let mut out_by: KeyMap<i32> = KeyMap::new();
         let mut out_order: Vec<Value> = Vec::new();
+        let mut not_here = 0;
         let (mut lost_minutes, mut lost_to_cover, mut lost_to_meeting) = (0, false, false);
         for (now, was) in slots.iter().zip(usual_slots.iter()) {
             let was_worked = worked(was);
@@ -75,6 +78,8 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
                 }
             } else if now.kind == WhereKind::Break {
                 rest += SLOT_MINUTES;
+            } else if now.planned.as_ref().is_some_and(|planned| worked(planned)) {
+                not_here += SLOT_MINUTES;
             } else if now.kind == WhereKind::Absent && was_worked {
                 let id = now.absence_id.clone();
                 match out_by.get(&id) {
@@ -86,7 +91,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
                 }
             }
         }
-        if work == 0 && rest == 0 && usual_work == 0 && out_order.is_empty() {
+        if work == 0 && rest == 0 && usual_work == 0 && not_here == 0 && out_order.is_empty() {
             continue;
         }
         let usual_week = has_usual_week(&day.ctx, &teacher.id);
@@ -99,7 +104,7 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
                 ])
             })
             .collect();
-        out.push(record(vec![
+        let mut row = vec![
             ("teacherId", teacher.id.clone()),
             ("worked", Value::from(work)),
             ("break", Value::from(rest)),
@@ -119,7 +124,11 @@ pub fn day_hours(data: &Value, date: &Value, order: &dyn TextOrder) -> Answer<Va
                         .collect(),
                 ),
             ),
-        ]));
+        ];
+        if not_here > 0 {
+            row.push(("plannedNotHere", Value::from(not_here)));
+        }
+        out.push(record(row));
     }
     Ok(list(out))
 }

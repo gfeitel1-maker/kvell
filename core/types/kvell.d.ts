@@ -342,6 +342,14 @@ export interface ProgramDay {
     end?: TimeText | null;
 }
 
+/** R61: a time a person can't be here on a date; the whole day is "00:00" to "24:00". */
+export interface NotHere {
+    teacherId: Id;
+    date: DateText;
+    start: TimeText;
+    end: TimeText;
+}
+
 /** A center's records, as the rules take them. A data set is never changed in place: a change makes a new one. */
 export interface Records {
     center?: Center;
@@ -351,6 +359,8 @@ export interface Records {
     teachers?: Teacher[];
     usualBlocks?: UsualBlock[];
     absences?: Absence[];
+    /** When a person can't be here (R61): they count nowhere then. */
+    notHere?: NotHere[];
     covers?: Cover[];
     /** One-day changes to breaks and planning time (R43). */
     dayChanges?: DayChange[];
@@ -780,6 +790,8 @@ export interface DayHours {
     breakLostMinutes: number;
     /** What took them, in this order. */
     breakLostTo: ('cover' | 'meeting')[];
+    /** R61: the minutes planned as worked at a time they can't be here, in none of the others; only when there are any. */
+    plannedNotHere?: number;
 }
 
 export interface UsualRoomBlock extends Stretch {
@@ -794,7 +806,7 @@ export type DayStatus = 'open' | 'closed' | 'programsOnly';
  * R41 (D187): one person's facts for a gap in the pop-up. `fact.kind`: free (on shift in no place),
  * notScheduled, spare (in `roomId`, which keeps its need without them; `spare` how many it has to spare,
  * `nap` when all of that is during its nap), short (in `roomId`, which would be `short` under), break,
- * meeting (R44), absent, here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
+ * meeting (R44), absent, notHere (can't be here then, R61), here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
  */
 export interface CouldGoIn {
     teacherId: Id;
@@ -804,7 +816,7 @@ export interface CouldGoIn {
     can: boolean;
     whole: boolean;
     gives: Stretch[];
-    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'meeting' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
+    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'meeting' | 'absent' | 'notHere' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
 }
 
 /** R41: the list a center can turn on, one group at a time. */
