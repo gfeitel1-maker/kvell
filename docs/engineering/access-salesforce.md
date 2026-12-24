@@ -101,6 +101,13 @@ In the `KvellCenter` trigger, only when moved over (`KvellAccessDepartments`; `K
 - **Before delete:** refused unless Kvell's door is removing that very one, so its part never stays behind: "Locations are removed in Kvell, in Setup. Nothing was saved." One with no part may be deleted in Salesforce when it is empty, as today, so a stray can be cleared; only when `parts` can be read (a list, every entry with an id) and none there has its id. Whoever deletes it, one with teachers, rooms or requests is refused, as today.
 - If the queue isn't there, adding a location is refused: "Kvell isn't set up fully in Salesforce. Please ask whoever manages it. Nothing was saved." Any other save goes through with the owner it had, whatever was sent.
 
+### A location deleted and put back
+
+Seen in Salesforce check-only runs on 2026-12-24, and not found in its documentation. Once a location has been deleted and the delete rolled back, Salesforce refuses the next save of it by someone who reaches it through a share: "insufficient access rights on cross-reference id". Their share is there still, and `UserRecordAccess` says they can edit.
+It comes in the same transaction and in the later tests of a class. It comes in a center not moved over too, and whether or not the trigger sets the owner or the box. Whether it lasts into someone's next request isn't known.
+
+So `KvellDoor.removeLocation` does every check, and saves what changes in access, before the delete, and nothing after the delete can refuse. A test that really deletes a location mustn't share a class with one that later saves that location's settings through a share, so those of `KvellAccessSavesTest` are apart, in `KvellAccessRemovalsTest`. Only a delete that itself fails can still be rolled back.
+
 ## Shares
 
 **Wanted:** for each department, one `Kvell_Center__Share` row for every person the question lets `open` it today who is not off. `Edit`, reason `Chosen__c`, given to the user, never to a group. That reason exists and is proven; a new one would add nothing. A row is wanted only when all three are so: the person, `Chosen__c` and `Edit`. A location with no part wants none. Access records that can't be read, or whose zone gives no day, want none anywhere: every row goes, `Shares_At__c` stays old, and they come back at the first run after that is put right.
@@ -208,7 +215,7 @@ All three read the records, and whether that person is turned off, once a transa
 | `KvellController.changesSince`, `KvellFile.soFar` | a user-mode query | also the question, for that location (`KvellLocations.isRefused`) |
 | `KvellController.sendMessages` | a user-mode query | every message's location is asked before anything else is checked or any is held; none given, or one that is no message, is refused in the same words. Once the messages and teachers are held, their location is asked again (`mayNow`), before any email is made. Someone Salesforce lets change no message is told that instead, as today |
 | `KvellDoor.create` of a location | the person owns it | part, let-in from today, entry, queue, share (`KvellAccessParts.added`), before the next step or the history entry, which are saved as the person |
-| `KvellDoor.removeLocation`, `KvellLocations.remove` | removed, over several calls if large | refused at the first call when a part is under it; its part, and the entry saying what went, are saved in the call that deletes it (`KvellAccessParts.removed`). What is in it is said first, as today |
+| `KvellDoor.removeLocation`, `KvellLocations.readyToGo`, `remove` | removed, over several calls if large | refused at the first call when a part is under it; its part, and the entry saying what went, are saved in the call that deletes it, before the delete (`KvellAccessParts.removed`), which is the last thing done. What is in it is said first, as today |
 | `KvellDoor.undo` | an own change, at a location the person can open | the same, by `arrive`; it adds and removes no location, and changes nobody's access |
 | `KvellDoor.alreadyHas` | names a teacher the person can see | names them only at a location the question opens |
 | `KvellAnswers.heldWords` | the words of a location Salesforce shows, or of the only one it shows | only one the question opens, or the only one it opens |

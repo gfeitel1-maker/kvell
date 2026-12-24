@@ -158,18 +158,17 @@ public with sharing class KvellLocations {
      * trigger refuses one that isn't empty.
      */
     public static void remove(Id location) {
-        remove(location, false);
+        new Everywhere().remove(location);
     }
 
     /**
-     * ACCESS-48: the same for `untouched`, a location opened from a Kvell file and not changed since,
-     * which needn't be empty. Salesforce removes only so many records in one go, so a full one goes
-     * over several calls: false when there is more to remove, true once it is gone.
+     * ACCESS-48: whether this location can be deleted now; refused when people or rooms are in it. One that is `untouched`,
+     * opened from a Kvell file and not changed since, needn't be empty: it is emptied here. Salesforce removes only so many
+     * records in one go, so a full one goes over several calls: false when there is more to remove.
      */
-    public static Boolean remove(Id location, Boolean untouched) {
+    public static Boolean readyToGo(Id location, Boolean untouched) {
         if (untouched && !new Everywhere().empty(location, MOST_AT_ONCE)) return false;
         if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
-        new Everywhere().remove(location);
         return true;
     }
 
