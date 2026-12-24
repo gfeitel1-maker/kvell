@@ -224,7 +224,7 @@ public with sharing class KvellDoor {
     /**
      * ACCESS-48: an empty location, or one this admin opened from a Kvell file and nobody has changed
      * since, removed, on its own, never the only one the admin can open. False: ask again, there is more to remove.
-     * Moved over, its part goes in the call that deletes it, and one with another part under it is refused (KvellAccessParts).
+     * Moved over, its part goes in the call that deletes it, just before, and one with another part under it is refused (KvellAccessParts).
      */
     private static Boolean removeLocation(Map<String, Object> step, Integer steps, Datetime seen) {
         Id id = idOf(step);
@@ -241,15 +241,18 @@ public with sharing class KvellDoor {
             SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Change__c
             WHERE Center__c = :id AND (CreatedDate > :seen OR (CreatedDate = :seen AND CreatedById != :me)) WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
         ]) throw new ChangedSinceException(changedText(since, name(step, 'It'), 'Nothing was saved.'));
-        Boolean gone;
+        Boolean ready = KvellLocations.readyToGo(id, untouchedFromFile(id));
+        KvellAccessParts.removed(id, (String) current.get('Name'), ready);
+        if (!ready) return false;
+        // Last, so nothing after it can refuse: a location deleted and put back by a rollback is one Salesforce may then refuse
+        // to save, even for someone it shows it to (docs/engineering/access-salesforce.md, "Refused after a rollback").
         removing = id;
         try {
-            gone = KvellLocations.remove(id, untouchedFromFile(id));
+            KvellLocations.remove(id);
         } finally {
             removing = null;
         }
-        KvellAccessParts.removed(id, (String) current.get('Name'), gone);
-        return gone;
+        return true;
     }
 
     /**

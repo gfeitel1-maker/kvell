@@ -58,17 +58,17 @@ public with sharing class KvellAccessParts {
 
     /**
      * ACCESS-48: refused while another part is under this location's, at every call a big location takes, the first one too.
-     * Once it is `gone`, in the call that deleted it, its part goes, with every position and let-in there and every request
+     * When it is `going`, in the call that deletes it next, its part goes, with every position and let-in there and every request
      * about them, and the entry says what went and what the location was called.
      */
-    public static void removed(Id location, String name, Boolean gone) {
+    public static void removed(Id location, String name, Boolean going) {
         if (!KvellAccessStore.movedOver()) return;
         Map<String, Object> center = locked();
         String part = (String) location;
         for (Map<String, Object> held : KvellMay.records(center.get('parts'))) {
             if (part.equals(KvellMay.idOf(held.get('Under')))) throw new KvellDoor.RefusalException(PART_UNDER);
         }
-        if (!gone) return;
+        if (!going) return;
 
         Set<String> itself = new Set<String>{ part };
         KvellMayChange.takeOut(center, 'parts', new Set<String>{ 'Id' }, itself, null);
