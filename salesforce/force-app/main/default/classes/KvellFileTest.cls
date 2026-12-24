@@ -143,7 +143,6 @@ private class KvellFileTest {
     @IsTest
     private static void aFileIsBroughtInAndCanGoOn() {
         System.runAs(admin(true)) {
-            System.assertEquals(null, KvellFile.soFar(FILE, null));
             String location = made(begin(null, 'New Example'), 'center');
             List<Map<String, Object>> teachers = new List<Map<String, Object>>();
             for (Integer i = 0; i < 200; i++) teachers.add(one('teachers-' + i, new Map<String, Object>{ 'Name' => 'Teacher ' + i, 'Role__c' => 'Lead', 'Active__c' => true }));
@@ -167,7 +166,22 @@ private class KvellFileTest {
             Map<String, Object> refs = (Map<String, Object>) soFar.get('refs');
             System.assertEquals(204, refs.size());
             System.assertEquals(teacher, refs.get('teachers-7'));
-            // A long one comes in pages.
+        }
+    }
+
+    // FILE-5 FILE-8
+    @IsTest
+    private static void whatALongFileMadeSoFarComesInPages() {
+        System.runAs(admin(true)) {
+            System.assertEquals(null, KvellFile.soFar(FILE, null));
+            String location = made(begin(null, 'New Example'), 'center');
+            for (Integer i = 1; i < 6; i++) {
+                made(fill(location, 'Kvell_Age_Group__c', new List<Map<String, Object>>{ one('ageGroups-' + i, new Map<String, Object>{ 'Name' => 'Group ' + i, 'Children_Per_Teacher__c' => 4 }) }), 'ageGroups-' + i);
+            }
+            // Each page is a call of its own, with Salesforce's limits afresh.
+            Test.startTest();
+            Map<String, Object> refs = (Map<String, Object>) KvellFile.soFar(FILE, null).get('refs');
+            System.assertEquals(5, refs.size());
             KvellFile.ENTRIES_AT_ONCE = 2;
             Map<String, Object> all = new Map<String, Object>();
             Object next;
@@ -182,6 +196,7 @@ private class KvellFileTest {
             System.assertEquals(4, pages, '6 entries, 2 at a time, and none left');
             System.assertEquals(null, KvellFile.soFar('another', null));
             System.assertEquals(null, KvellFile.soFar('file:another', null));
+            Test.stopTest();
         }
     }
 
@@ -288,7 +303,7 @@ private class KvellFileTest {
 
     // FILE-10
     @IsTest
-    private static void oneChangedSinceOrOpenedBySomeoneElseIsKept() {
+    private static void oneOpenedBySomeoneElseIsKept() {
         Id there = KvellTestLocations.here();
         User dana = admin(true);
         String location;
@@ -299,6 +314,18 @@ private class KvellFileTest {
         // Another admin, who can open it but didn't (here, the test's own person).
         System.assertEquals(1, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :location]);
         System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
+    }
+
+    // FILE-10
+    @IsTest
+    private static void oneChangedSinceIsKept() {
+        Id there = KvellTestLocations.here();
+        User dana = admin(true);
+        String location;
+        System.runAs(dana) {
+            location = made(begin(there, 'New Example'), 'center');
+            made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('t', new Map<String, Object>{ 'Name' => 'Ana Example', 'Role__c' => 'Lead' }) }), 't');
+        }
         System.runAs(dana) {
             System.assertEquals(true, offered(location));
             System.assertEquals(false, offered(there));
