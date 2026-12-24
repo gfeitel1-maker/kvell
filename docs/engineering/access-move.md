@@ -3,7 +3,7 @@
 How one center goes from today's access (ACCESS-42 to ACCESS-53) to People and access (ACCESS-54 to ACCESS-70), and how a person is erased after that. Who may is [the access question](access-question.md)'s,
 what a change does is [changes to access](access-changes.md)'s, and what the doors do around them is [access at the door](access-door.md)'s and [Salesforce's page](access-salesforce.md)'s. The last section lists what this page changes in those.
 
-**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Nothing here is built, and no center is moved.**
+**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it only working out the move is built, `move(facts, answers, now)` (the first of "The pull requests"), and nothing calls it. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed. No center is moved.**
 
 Three limits hold throughout:
 
@@ -82,9 +82,9 @@ The reason is worked out from the facts and the answers, never from the new reco
 
 ## From today's facts to the new records
 
-**The tree.** One top part for the center itself, `{ "Id", "Name", "Under": null }`, and one part for each location, `Under` the top. Today's facts hold no divisions, so none is guessed. The top part's name is asked for. It is filled in with the location's own name when there is one location, and is blank otherwise.
+**The tree.** One top part for the center itself, `{ "Id", "Name", "Under": null }`, and one part for each location, `Under` the top. Today's facts hold no divisions, so none is guessed. The top part's name is asked for. It is filled in with the location's own name when there is one location, and is blank otherwise. One given is used as given, and asked for again when it holds nothing but spaces, tabs and line breaks or is over 80 characters, the most a position's title may have.
 
-**The zone.** The locations' time zone when they all have the same real one. Otherwise it must be answered.
+**The zone.** The locations' time zone when they all have the same real one. Otherwise it must be answered. One answered before the locations agreed is not used. The move can't tell a real zone from any other text, so the door hands it null for one that isn't real.
 
 **People.** Each person who opens something today and is kept becomes a user: `{ "Id": <their sign-in>, "Person": <a new id>, "Super": false, "Removed": false }`. `From` is the center's own day of the switch, and `To` is null, everywhere below.
 
@@ -100,7 +100,8 @@ The reason is worked out from the facts and the answers, never from the new reco
 
 - On any line the account runner can change "in charge" to "let in" or back. Both open the same location. The one difference, asking for others, is said beside it.
 - **Positions.** One on the top part and one on each location, always made, even with nobody in it. Being in charge is asked for on a position, and no screen adds one yet, so a location without one could never have anybody put in charge. A title is the center's own word: filled in as "Whole center" and "Department admin", and it can be typed over. It must not hold a person's name ("Erasing", below).
-- **Ids.** A location's part has the location's own id, as the doors need. A user has their sign-in's. Everything else (the top part, each `Person`, position and let-in) has the one new id the door hands in, then `-1`, `-2` and so on, in the order they are made: the top part, persons, positions, let-ins. So nothing is made up by chance inside the move, and the same facts, answers and `now` always give the same records.
+  One that holds a name, is over 80 characters, or has nothing in it but spaces, tabs and line breaks is asked for again, with the words filled in standing in the records until then. The words filled in are never asked about. The name is that of anyone in `People`, brought over or not.
+- **Ids.** A location's part has the location's own id, as the doors need. A user has their sign-in's. Everything else (the top part, each `Person`, position and let-in) has the one new id the door hands in, then `-1`, `-2` and so on, in the order they are made: the top part, persons, positions (the whole center's first), let-ins (by location, then person). So nothing is made up by chance inside the move, and the same facts, answers and `now` always give the same records.
 - **Not carried over:** a request, since there are none today; a last day, since today has no dates; and someone chosen who can't use Kvell any more.
 
 **Where each fact is read**
@@ -182,6 +183,7 @@ Each is a line under "What needs your answer", or is named under "Not brought ov
 | `Changed` | The day they last changed something, or null. Only shown |
 
 **`answers`** are the draft. One that is missing, or doesn't fit the facts any more, is as if not given.
+One that isn't in the shape here, or that answers one thing twice, is `"unreadable"`: a "leave out" that can't be read must never be passed over.
 
 | | Holds | Must be there |
 |---|---|---|
@@ -205,10 +207,24 @@ Each is a line under "What needs your answer", or is named under "Not brought ov
 | `Center` | The access records, `leftOut` with them, without `record`. Someone not yet answered for is not in them |
 | `Entries` | The first entries of the access record, in order |
 | `Opens` | Every person and location open today or after: `{ "User", "Location", "Today", "After", "Why" }`. `Today` is `How`, or empty. `After` is `"inCharge"`, `"above"` or `"letIn"`, as `openers` says it (access-door.md), or null. `Why` is there only for a difference: `"leftOut"`, `"notSuper"`, `"noName"` or `"gain"`; null when it isn't answered yet, or can't be explained |
-| `NotOver` | Everyone in `Unusable` or with no name: `{ "User", "Why", "Locations" }`, `Why` being `"off"` or `"noName"` |
+| `NotOver` | Everyone whose `Uses` is `"no"`, in `Unusable` or not, or who has no name: `{ "User", "Why", "Locations" }`, `Why` being `"off"` or `"noName"`. `Locations` are those that still name them, or that they open today; the old permission is none |
 | `Nobody` | The locations nobody opens today |
 
 With `"unreadable"` there is nothing but `Stop`. The center is moved only when `Stop` is null and `Ask` is empty.
+
+**What is asked, and when.** `Ask` is in the order `keep`, `place`, `super`, `nameSuper`, `one`, `same`, `gain`, `zone`, `name`, `title`, `location`, `comeIn`; within each, in the order of `People`, but `gain` by location first, and `title` the whole center first.
+
+- Someone with a `keep`, `place` or `super` still to answer is in none of the records, so their `After` is null and so is their `Why`. Nothing else is asked about them yet.
+- `nameSuper`, `one` and `comeIn` rest on who is brought over, so they are asked only when no `keep`, `place` or `super` is left. A yes in `Supers` for someone who isn't a holder counts only then, and only when no holder is confirmed.
+- On Cloudflare everyone with a name is asked about, those who open nothing today too.
+- `"inCharge"` doesn't fit where `How` is `"salesforce"` or `"look"`, and `"leaveOut"` doesn't fit anywhere else.
+
+**Why someone lost a location** is worked out from the facts and the answers only, never from the records: no name is `"noName"`; answered "leave out", altogether or there, is `"leftOut"`; a holder not confirmed who opened it for no other reason is `"notSuper"`; anything else is null, and stops the move.
+
+**`leftOut`** holds everyone answered "leave out" altogether who has a name and isn't off, and anyone else who opens something today and is brought over nowhere, once nothing is left to answer about them. Someone left out of one location who still opens another is a user, and isn't in it.
+
+**What can't be read.** These are `"unreadable"` too, since the door never makes them: two people, or two locations, with one id; someone in `Opens` or `Unusable` who isn't in `People`, or a location that isn't in `Locations`; a person and location twice in either; someone in `Opens` whose `Uses` is `"no"`, or in `Unusable` whose isn't; `How` empty or out of order; and an id that is the new id, or starts with it and a hyphen, as those made here do. Whether a list is in order isn't checked. A field that isn't there is null; empty text is null for an email, a zone and a location's id, and so is a name with nothing in it.
+What `move` can't notice is a reason that is untrue but well formed. `"old"` for someone who isn't a holder is one, and stops the move as `"unexplained"`.
 
 ## The comparison, and what stops it
 
@@ -272,7 +288,7 @@ Asking who opens what takes a query a person, and Salesforce allows 100 in a cal
 
 People and access says at its top "The move isn't finished in Salesforce", with what is left, until the stage is `done`. The way back in doesn't wait for it, nor does the hourly job once it is scheduled.
 
-**Limits,** estimated for 60 departments and 300 admins: the look a query for each person who can read a location, so 300 in 3 pieces, and more in an org shared with others; the switch about 30 queries and 66 rows; the tidying 6 pieces of up to 3,000 share rows each; the access records about 85,000 characters of 524,288. The kept comparison writes a location as its number in a list, about 75,000 characters, in four long texts like the access records. Time and memory are to be measured in the rehearsal, the switch's above all, since it works out the whole move.
+**Limits,** estimated for 60 departments and 300 admins: the look a query for each person who can read a location, so 300 in 3 pieces, and more in an org shared with others; the switch about 30 queries and 66 rows; the tidying 6 pieces of up to 3,000 share rows each; the access records about 85,000 characters of 524,288. That is with a few in charge of each location. **Where every location is open to every admin it is far more,** since each of them is put in charge of each: with 60 such locations, 100 admins make about 375,000 characters, 150 about 560,000 and 300 about 1,116,000. From about 140 the records don't fit, and the move stops with "Kvell couldn't keep who has access, so nothing was moved." Nothing is lost by it, but unless many are left out such a center can't be moved until there is another way to say "everyone". The kept comparison writes a location as its number in a list, about 75,000 characters, in four long texts like the access records. Time and memory are to be measured in the rehearsal, the switch's above all, since it works out the whole move.
 
 ### The check
 
@@ -306,7 +322,8 @@ A quiet hour is still best, and the skill says so.
 ## The first entries of the access record
 
 - `moved`: `At`, `By`, `What`, `Parts`, `Users`, `Positions` with holders, `LetIns`, all as saved; and `LeftOut`, each `{ "User", "Parts", "Why" }`: what they opened before and don't after, `Why` as in the comparison. Too long for one entry, it goes on in others of the same kind.
-- `named`, one for each first super admin: `At`, `By`, `What`, `User`, and `Account`: `"salesforce"` or `"cloudflare"`. It is shown as "Dana Example, the first super admin. Pat Example, who runs the Salesforce account, named them."
+  An entry holds at most 400 things, counting each part, user, position, holder, let-in and location lost, which keeps it well within the 131,072 characters Salesforce has for one. A position, or what someone lost, that goes on in the next entry is named there again. A list with nothing in it isn't there. `LeftOut` has one for each person and `Why`.
+- `named`, one for each sign-in that is a first super admin, so two for one person with two: `At`, `By`, `What`, `User`, and `Account`: `"salesforce"` or `"cloudflare"`. It is shown as "Dana Example, the first super admin. Pat Example, who runs the Salesforce account, named them."
 
 `By` is the account runner's sign-in, a user of Kvell or not. On Salesforce the name of one who isn't a user is looked up when the entry is shown. The move's own `named` entries raise no notice, as the move's page has said it all.
 
@@ -514,7 +531,7 @@ Each goes into `departments`, with GitHub's checks and a security review. Those 
 | 7 | **Ready.** The flag taken away, statements in force, the skills (a new `move-over` for Salesforce and one for Cloudflare, and `deploy-to-org`, `private-locations`, `put-kvell-on-cloudflare` and `move-kvell` brought up to date), and the written result of the rehearsal | `protocol.test.js`; the rehearsal followed from the skill alone by someone who didn't write it; every center not moved over the same as before in every shared case | Not until a center is moved |
 
 **5 goes first.** It needs only what is built now, and is being built in a pull request of its own, before the rest. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through.
-The check on titles in the move itself comes with 1, and the copy an erasure saves comes with 4.
+The check on titles in the move itself comes with 1, in a small form of its own, since 5 is on another branch. When the two meet they should be one, 5's: `namesSomeone` in `core/door/memoryDoor.js`, `holds_full_name` in `core/engine/door/src/erase.rs` and `KvellErase.namesSomeone`, in place of the private ones in `moveAccess.ts`, `move_over.rs` and `KvellMayMove`. And the copy an erasure saves comes with 4.
 
 Then 1. After it 2 and 3 can go side by side, then 4. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.
