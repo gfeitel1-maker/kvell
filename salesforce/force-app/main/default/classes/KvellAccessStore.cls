@@ -409,14 +409,15 @@ public without sharing class KvellAccessStore {
         Id record = locked;
         locked = null;
         if (record == null) throw new UnreadableException();
-        Map<String, Object> center = recordsIn([SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :record WITH SYSTEM_MODE]);
+        List<Kvell_Access__c> rows = [SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :record WITH SYSTEM_MODE];
+        Map<String, Object> center = recordsIn(rows);
         if (center == null) throw new UnreadableException();
+        Kvell_Access__c row = rows[0];
         Boolean inParts = takenFrom(center.get('parts'), 'Name', names);
         Boolean inPositions = takenFrom(center.get('positions'), 'Title', names);
         if (inParts || inPositions) {
             Map<String, Object> kept = center.clone();
             kept.remove('record');
-            Kvell_Access__c row = new Kvell_Access__c(Id = record);
             putBodies(row, kept);
             saving = true;
             try {
@@ -424,8 +425,8 @@ public without sharing class KvellAccessStore {
             } finally {
                 saving = false;
             }
-            copy(row, nextPlace - 1);
         }
+        copy(row, nextPlace - 1); // always: an older copy, put there past Kvell, may hold a name the records don't
         List<Kvell_Access_Entry__c> changed = new List<Kvell_Access_Entry__c>();
         for (Kvell_Access_Entry__c entry : [SELECT Id, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('addedPosition', 'removedPart', 'moved') WITH SYSTEM_MODE]) {
             Object held = entryIn(entry);
@@ -451,6 +452,51 @@ public without sharing class KvellAccessStore {
             takingOut = false;
         }
         return center;
+    }
+
+    /**
+     * For KvellMove.takeNamesOut alone, which holds the move's record: the same names out of a copy that is all there is left of the access
+     * records, so putting it back doesn't bring them back. One that can't be read is never put back, and is left.
+     */
+    public static void takeNamesOutOfCopy(TakesOut names) {
+        List<Kvell_Move__c> kept = [SELECT Copy_1__c, Copy_2__c, Copy_3__c, Copy_4__c, Copy_Place__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE];
+        Map<String, Object> center = kept.isEmpty() ? null : recordsFrom(kept[0], COPIES);
+        if (center == null) return;
+        Boolean inParts = takenFrom(center.get('parts'), 'Name', names);
+        Boolean inPositions = takenFrom(center.get('positions'), 'Title', names);
+        if (!inParts && !inPositions) return;
+        center.remove('record');
+        Kvell_Access__c row = new Kvell_Access__c(); // never saved: only its pieces are copied
+        putBodies(row, center);
+        copy(row, kept[0].Copy_Place__c);
+    }
+
+    /**
+     * For KvellWayBack alone, on a copy that is behind: what erasures did that it may not know of. A position's title and a part's name are as
+     * the entries that copied them say, which an erasure rewrites and nothing else changes, and whoever ever had their name taken out has it out
+     * again, until they are let back in. What no entry holds stays as the copy has it.
+     */
+    public static void takeOutWhatWasErased(Map<String, Object> center) {
+        Map<String, Map<String, Object>> parts = KvellMay.heldOnce(KvellMay.records(center.get('parts')));
+        Map<String, Map<String, Object>> positions = KvellMay.heldOnce(KvellMay.records(center.get('positions')));
+        Set<String> erased = new Set<String>();
+        for (Kvell_Access_Entry__c entry : [SELECT Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('erasedName', 'addedPosition', 'moved') WITH SYSTEM_MODE]) {
+            Object held = entryIn(entry);
+            if (!(held instanceof Map<String, Object>)) continue;
+            Map<String, Object> fields = (Map<String, Object>) held;
+            String what = KvellMay.idOf(fields.get('What'));
+            if ('erasedName'.equals(what)) erased.addAll(KvellAccessNow.signInsOf(center, KvellMay.idOf(fields.get('User'))));
+            if ('addedPosition'.equals(what)) sayAs(positions.get(KvellMay.idOf(fields.get('Position'))), 'Title', fields);
+            if (!'moved'.equals(what)) continue;
+            for (Map<String, Object> part : KvellMay.records(fields.get('Parts'))) sayAs(parts.get(KvellMay.idOf(part.get('Id'))), 'Name', part);
+            for (Map<String, Object> position : KvellMay.records(fields.get('Positions'))) sayAs(positions.get(KvellMay.idOf(position.get('Id'))), 'Title', position);
+        }
+        for (Map<String, Object> user : KvellMay.records(center.get('users'))) if (erased.contains(KvellMay.idOf(user.get('Id')))) user.put('Erased', true);
+    }
+
+    /** This text of a record as an entry has it, when both have one. */
+    private static void sayAs(Map<String, Object> one, String field, Map<String, Object> said) {
+        if (one != null && one.get(field) instanceof String && said.get(field) instanceof String) one.put(field, said.get(field));
     }
 
     /** These names taken out of one field of each record in a list, changed in place; whether any was. Anything that is no list, record or text is left as it is. */
@@ -524,7 +570,14 @@ public without sharing class KvellAccessStore {
      * in, or the copy put back, since the last time one did. The move's own `named` entries come before any of those, and aren't among them.
      */
     public static List<Integer> toSee() {
-        List<Integer> places = new List<Integer>();
+        List<Integer> places = new List<Integer>(waitingToBeSeen().keySet());
+        places.sort();
+        return places;
+    }
+
+    /** The same, each entry by its place. */
+    public static Map<Integer, Map<String, Object>> waitingToBeSeen() {
+        Map<Integer, Map<String, Object>> waiting = new Map<Integer, Map<String, Object>>();
         for (Kvell_Access_Entry__c entry : [
             SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 200
         ]) {
@@ -534,10 +587,9 @@ public without sharing class KvellAccessStore {
             String what = KvellMay.idOf(fields.get('What'));
             if ('seen'.equals(what)) break;
             Object isWayBack = fields.get('WayBack');
-            if ('putBack'.equals(what) || 'triedToName'.equals(what) || ('named'.equals(what) && isWayBack instanceof Boolean && (Boolean) isWayBack)) places.add(entry.Seq__c.intValue());
+            if ('putBack'.equals(what) || 'triedToName'.equals(what) || ('named'.equals(what) && isWayBack instanceof Boolean && (Boolean) isWayBack)) waiting.put(entry.Seq__c.intValue(), fields);
         }
-        places.sort();
-        return places;
+        return waiting;
     }
 
     /** Every entry that removed someone by one of these sign-ins, in the record's order. */

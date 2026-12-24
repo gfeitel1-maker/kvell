@@ -30,6 +30,7 @@ public with sharing class KvellPeople {
         'whichPerson' => 'Please say whether this is someone new or another sign-in of someone here.',
         'lastSuperAdmin' => 'Kvell needs at least one super admin. Make someone else a super admin first.',
         'namesSomeone' => 'A title is what the position is called, not who holds it.',
+        'aboutYou' => 'Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first.',
         'unreadable' => 'That didn\'t go through. Please reload the page and try again.',
         'shown' => 'Something changed since you opened this. Please look at it again.',
         'oneSuperAdmin' => 'This leaves one super admin, who will decide alone.'
@@ -415,6 +416,19 @@ public with sharing class KvellPeople {
     }
 
     /**
+     * Whether any of these entries named this person or was done by them, by any sign-in of theirs, while there is another super admin: they
+     * may not put away the word of it themselves. One whose account is turned off or frozen for now is still another.
+     */
+    private static Boolean isAbout(Map<String, Object> center, String me, List<Map<String, Object>> entries, String day) {
+        if (!KvellMay.may(center, me, new Map<String, Object>{ 'do' => 'stepDown' }, day).equals('yes')) return false;
+        Set<String> theirs = KvellAccessNow.signInsOf(center, me);
+        for (Map<String, Object> entry : entries) {
+            if (theirs.contains(KvellMay.idOf(entry.get('User'))) || theirs.contains(KvellMay.idOf(entry.get('By')))) return true;
+        }
+        return false;
+    }
+
+    /**
      * The change made and saved, or why not: whatever it answers but ok, the caller puts everything back. The lock comes before anything
      * is read; whatever takes longer with a longer change comes before the lock (changeIn), since anyone with Kvell Admin gets this far.
      */
@@ -436,8 +450,9 @@ public with sharing class KvellPeople {
         Object shown = shownNow(center, change, day); // before the change is made on these very records
         Object users = center.get('users');
         if ('seen'.equals(what)) {
-            List<Integer> places = KvellAccessStore.toSee();
-            if (!places.isEmpty()) now.put('toSee', places[places.size() - 1]);
+            Map<Integer, Map<String, Object>> waiting = KvellAccessStore.waitingToBeSeen();
+            for (Integer place : waiting.keySet()) if (now.get('toSee') == null || place > (Integer) now.get('toSee')) now.put('toSee', place);
+            now.put('aboutYou', isAbout(center, me, waiting.values(), day)); // of the records as stored
         }
         if ('addPosition'.equals(what)) now.put('titleNames', KvellErase.namesSomeone(KvellMay.idOf(change.get('title')), namesOf(people(center, known))));
         center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) || 'eraseName'.equals(what) ? KvellMay.idOf(change.get('user')) : null);

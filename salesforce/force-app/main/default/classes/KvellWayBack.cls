@@ -75,7 +75,7 @@ public without sharing class KvellWayBack {
     /**
      * Puts the copy of the access records back, only when the records are missing or can't be read. When no super admin in them can sign in
      * then, it makes this person one, as above. A copy that isn't at the newest entry comes back with everyone removed and nothing given
-     * to anyone, so it opens nothing: this person is the super admin, and everyone else is asked for again.
+     * to anyone, and without the names erased since, so it opens nothing: this person is the super admin, and everyone else is asked for again.
      */
     public static void putBack(String username) {
         mustBeTheRunner();
@@ -162,6 +162,7 @@ public without sharing class KvellWayBack {
         for (Map<String, Object> position : KvellMay.records(center.get('positions'))) position.put('Holders', new List<Object>());
         center.put('letIns', new List<Object>());
         center.put('requests', new List<Object>());
+        KvellAccessStore.takeOutWhatWasErased(center);
         Set<String> parts = new Set<String>();
         for (Map<String, Object> part : KvellMay.records(center.get('parts'))) parts.add(KvellMay.idOf(part.get('Id')));
         for (String location : KvellAccessNow.departmentNames().keySet()) {

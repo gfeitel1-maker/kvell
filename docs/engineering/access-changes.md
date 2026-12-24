@@ -13,7 +13,7 @@ preview, Salesforce to come) read the records, call it and save what it gives, a
 
 `now` is `{ "day": "2026-12-23", "at": "2026-12-23T19:04:00.000Z", "id": "<a new id>", "known": [{ "Id": "u9", "Name": "Riley Example" }] }`. `day` is the
 center's own day. `at` is kept as given. `id` is an id nothing in the records holds. `known` is everyone the sign-in lets through, users of Kvell or not, and
-nobody whose sign-in is turned off; missing or not a list, it is nobody. For an `addPosition` it has `"titleNames": true` too when the title holds someone's name, which the door works out; anything but exactly true says it doesn't. For a `seen` it has `"toSee"`, the newest place in the record that waits to be seen ("The way back in"), when there is one.
+nobody whose sign-in is turned off; missing or not a list, it is nobody. For an `addPosition` it has `"titleNames": true` too when the title holds someone's name, which the door works out; anything but exactly true says it doesn't. For a `seen` it has `"toSee"`, the newest place in the record that waits to be seen ("The way back in"), when there is one, and `"aboutYou": true` when some of what waits is about whoever asks (below); anything but exactly true says it isn't.
 
 Words the question defines (an id, a user who counts, a position that counts, a super admin, a chain) mean the same here. **Given** means neither missing nor null.
 **Time hasn't ended** means a `To` that isn't given, or is a real date not before `now.day`, whatever the `From`.
@@ -123,6 +123,7 @@ taken out again. `Erased` becomes true on every entry with that `Person`. Everyt
 (U+0020, U+0009, U+000A, U+000D), and at most 80 long, counted in UTF-16 units as JavaScript and Apex do (`"unreadable"`), and `now.titleNames` not true (`"namesSomeone"`). Adds an empty position, the title kept as given: `{ "Id": now.id, "Part", "Title", "Holders": [] }`.
 
 **`{ "do": "seen", "to" }`** says that a super admin has seen what was done from the account. `runAccess` must be yes (`"notAllowed"`), and `to` is the number `now.toSee` (`"gone"`, as when nothing waits), so saying it of an older one never says it of what came since. It gives and takes nothing.
+Last, `now.aboutYou` isn't true (`"aboutYou"`): nobody puts away the word of what named them, or of what they did, while another super admin may not have seen it.
 
 `alone` is true only for an approved request the question answered `"alone"`. `warn` is `"oneSuperAdmin"` when a `remove` or `stepDown` takes away someone who was a super admin, or might have been as the question counts the only
 one, and the super admins who count are then one person. It is null otherwise.
@@ -142,7 +143,7 @@ It answers `{ "ok": true, "center" }`, or `{ "ok": false, "why" }` in this order
 | `putBack` | `By`, `Account`, and `"Behind": true` when the copy was behind and everyone in it was put back as removed | Salesforce |
 | `triedToName` | `Account` | Cloudflare, for a setting that ended without being used |
 
-**What waits to be seen** is each of these, but the move's own `named`, after the last `seen` in the record.
+**What waits to be seen** is each of these, but the move's own `named`, after the last `seen` in the record. **It is about** a super admin when one of them has as its `User` or `By` any sign-in of theirs, and there is another super admin, by person, in the records as they are stored: one whose sign-in is turned off is still another, since it can be turned on again. Once the others are removed, the one left can say it.
 
 ## What a door must do
 

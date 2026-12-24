@@ -108,10 +108,24 @@ test('whoever is named is a super admin when they sign in after 14 days in which
     // It opens no department, and removes nobody.
     assert.deepEqual((await k.call('riley')).locations, []);
     assert.deepEqual(k.access().users.slice(0, 4), (await access()).users);
-    // Every super admin is shown it until one of them has seen it.
+    // Every super admin is shown it until one of them, and not the one it is about, has seen it.
+    const seen = { change: JSON.stringify({ do: 'seen', to: 0 }) };
+    assert.equal((await k.call('riley', 'KvellPeople.change', seen)).why, 'aboutYou');
     assert.deepEqual((await k.call('dana', 'KvellPeople.page')).toSee, [0]);
-    assert.equal((await k.call('riley', 'KvellPeople.change', { change: JSON.stringify({ do: 'seen', to: 0 }) })).ok, true);
-    assert.deepEqual((await k.call('dana', 'KvellPeople.page')).toSee, []);
+    assert.equal((await k.call('dana', 'KvellPeople.change', seen)).ok, true);
+    assert.deepEqual((await k.call('riley', 'KvellPeople.page')).toSee, []);
+});
+
+test('whoever was named can say they have seen it themselves once they removed the super admins who were lost', async () => {
+    const k = await kvell();
+    await k.call('sam');
+    k.after(14);
+    await k.call('riley');
+    const change = async (what) => (await k.call('riley', 'KvellPeople.change', { change: JSON.stringify(what) }));
+    assert.equal((await change({ do: 'remove', user: await idOf('dana') })).ok, true);
+    assert.equal((await change({ do: 'seen', to: 0 })).why, 'aboutYou'); // Morgan is still one
+    assert.equal((await change({ do: 'remove', user: await idOf('morgan'), sure: true })).ok, true);
+    assert.equal((await change({ do: 'seen', to: 0 })).ok, true);
 });
 
 test('the 14 days run from when Kvell first saw the setting, by its own clock, not from the day in it, and go on over a restart', async () => {
@@ -148,7 +162,7 @@ test('any call of a super admin counts, a refused one too, and any sign-in of th
     const two = await access();
     two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: false, Removed: false });
     for (const [who, call, ends] of [['dana', 'KvellController.loadCenter', true], ['dana', 'KvellPeople.findToErase', true], ['dana.two', 'KvellController.loadCenter', true], ['sam', 'KvellController.loadCenter', false], ['lee', 'KvellController.loadCenter', false], ['visitor', 'KvellController.loadCenter', false]]) {
-        const k = await kvell({ records: clone(two) });
+        const k = await kvell({ setting: `${SETTING} dana.two@example.com`, records: clone(two) });
         await k.call('sam');
         await k.call(who, call, { name: 'x' });
         k.after(14);
@@ -204,6 +218,20 @@ test('it is refused unless every super admin is listed as lost, when Kvell first
         k.after(14);
         await k.call('riley');
         assert.equal(k.supers().length, 2);
+    }
+});
+
+test('a super admin\'s other sign-in must be listed too, marked as one or not, and the log counts sign-ins and not people', async () => {
+    for (const isMarked of [true, false]) {
+        const two = await access();
+        two.users.push({ Id: await idOf('dana.two'), Person: 'p-dana', Super: isMarked, Removed: false }, { Id: await idOf('dana.old'), Person: 'p-dana', Super: false, Removed: true });
+        const short = await kvell({ records: clone(two) });
+        await short.call('sam');
+        assert.deepEqual([short.said, short.entries()], [[notAll(3)], [TRIED]]);
+        assert.match(short.said[0], /every email .*: 3 emails in all/);
+        const whole = await kvell({ setting: `${SETTING} dana.two@example.com`, records: two });
+        await whole.call('sam');
+        assert.deepEqual(whole.said, [SAYS.waits]);
     }
 });
 
@@ -287,6 +315,37 @@ test('a setting put in place of one that waits begins its own 14 days, and the o
     k.set(SETTING);
     await k.call('riley');
     assert.equal(k.supers().length, 2);
+});
+
+test('one that can\'t be used, put in place of one that waits, changes nothing: put back, the first goes on where it was', async () => {
+    const used = SETTING.replace('riley', 'robin');
+    for (const [wrong, said] of [['2027-03-02 riley@example.com', SAYS.notOne], [SETTING.replace('2027-03-02', '2027-03-20'), SAYS.notYet], [SETTING.replace('2027-03-02', '2027-02-01'), SAYS.tooLate], [used, SAYS.over]]) {
+        const k = await kvell({ setting: used });
+        await k.call('sam');
+        k.set(SETTING); // so the one before is spent
+        await k.call('sam');
+        k.after(3);
+        k.set(wrong);
+        for (const name of ['sam', 'riley', 'robin']) await k.call(name);
+        assert.deepEqual([k.said.slice(-1), k.entries().length, k.kept().waiting.at], [[said], 1, START]);
+        k.set(SETTING);
+        k.after(14);
+        await k.call('riley');
+        assert.equal(k.supers().includes(await idOf('riley')), true, wrong);
+
+        // Meanwhile it names nobody, and a super admin or 30 days still end the one that waits.
+        for (const [day, who, ends] of [[15, 'dana', SAYS.opened], [30, 'sam', SAYS.ranOut]]) {
+            const other = await kvell();
+            await other.call('sam');
+            other.set(wrong === used ? 'odd' : wrong);
+            other.after(14);
+            await other.call('riley');
+            assert.equal(other.supers().length, 2);
+            other.after(day);
+            await other.call(who);
+            assert.deepEqual([other.kept().waiting, other.said.includes(ends)], [null, true]);
+        }
+    }
 });
 
 test('a setting is a day, one full email, the word lost and full emails, and anything else does nothing', async () => {

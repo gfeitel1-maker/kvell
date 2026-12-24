@@ -446,12 +446,16 @@ public with sharing class KvellMayChange {
         return null;
     }
 
-    /** Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before. */
+    /**
+     * Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before.
+     * `now.aboutYou` is the door's too: some of it is about whoever asks, and there is another super admin to see it.
+     */
     private String seen() {
         if (!saysYes(act('runAccess'))) return NOT_ALLOWED;
         Object newest = now.get('toSee');
         Object to = change.get('to');
         if (!(newest instanceof Integer) || !(to instanceof Integer) || (Integer) newest != (Integer) to) return GONE;
+        if (isTrue(now.get('aboutYou'))) return 'aboutYou';
         startEntry('seen');
         return null;
     }

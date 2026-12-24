@@ -232,11 +232,18 @@ public without sharing class KvellMove {
         erasing = waitedFor(BEING_MOVED.replace('Nothing was saved.', KvellErase.NOTHING));
     }
 
+    /** The queries takeNamesOut may make, for KvellErase to keep: none in a center with no move. */
+    public static Integer queriesToTakeOut() {
+        return erasing == null ? 0 : 2;
+    }
+
     /** For KvellErase alone: these names out of the words typed in the draft, one that ran out too. The draft's number goes up, so a page open elsewhere can't send them back. */
     public static void takeNamesOut(KvellAccessStore.TakesOut names) {
         Kvell_Move__c row = erasing;
         erasing = null;
-        if (row == null || row.Answers__c == null) return;
+        if (row == null) return;
+        KvellAccessStore.takeNamesOutOfCopy(names); // there is one here only when the access records were lost, with every entry
+        if (row.Answers__c == null) return;
         Map<String, Object> answers = KvellMoveFacts.answersIn(row.Answers__c);
         Boolean took = tookFrom(answers, 'Name', names);
         for (Map<String, Object> title : KvellMay.records(answers.get('Titles'))) if (tookFrom(title, 'Title', names)) took = true;

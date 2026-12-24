@@ -64,6 +64,7 @@ enum Why {
     WhichPerson,
     LastSuperAdmin,
     NamesSomeone,
+    AboutYou,
 }
 
 impl Why {
@@ -81,6 +82,7 @@ impl Why {
             Why::WhichPerson => "whichPerson",
             Why::LastSuperAdmin => "lastSuperAdmin",
             Why::NamesSomeone => "namesSomeone",
+            Why::AboutYou => "aboutYou",
         }
     }
 }
@@ -666,12 +668,15 @@ impl<'a> Change<'a> {
     }
 
     /// Gives and takes nothing. The door says which place in the access record is the newest that waits to be
-    /// seen: what came since isn't seen by saying so of what was there before.
+    /// seen: what came since isn't seen by saying so of what was there before. And it says whether any of it
+    /// is about whoever asks, while there is another super admin to see it.
     fn seen(&self) -> Outcome {
         self.check_runs_access()?;
         let newest = self.now.get_ref("toSee");
         let is_it = matches!(newest, Value::Number(_)) && self.change.get_ref("to").same(newest);
         check(is_it, Why::Gone)?;
+        let about_them = matches!(self.now.get_ref("aboutYou"), Value::Bool(true));
+        check(!about_them, Why::AboutYou)?;
         Ok(Done::new(self.center.records.clone(), "seen", vec![]))
     }
 

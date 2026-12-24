@@ -15,7 +15,7 @@ import type { Answer, Plain } from './mayAccess.ts';
 
 export type Why =
     | 'unreadable' | 'notAUser' | 'notAllowed' | 'gone' | 'loop' | 'unknownPerson' | 'badDates' | 'already'
-    | 'tooMany' | 'whichPerson' | 'lastSuperAdmin' | 'namesSomeone';
+    | 'tooMany' | 'whichPerson' | 'lastSuperAdmin' | 'namesSomeone' | 'aboutYou';
 type Warn = 'oneSuperAdmin' | null;
 export type Changed = { ok: true; center: Plain; alone: boolean; warn: Warn } | { ok: false; why: Why };
 
@@ -387,11 +387,26 @@ export function toSee(record: unknown): number[] {
     return entries.flatMap((e, i) => (i > last && isToSee(e) ? [i] : []));
 }
 
-/** Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before. */
+/**
+ * Whether any of what waits to be seen named this person or was done by them, by any sign-in of theirs, while there is another super admin:
+ * they may not put away the word of it themselves. Asked of the records as they are stored, so one whose sign-in is turned off for now is still another.
+ */
+export function isToSeeAbout(center: unknown, by: unknown, day: unknown): boolean {
+    if (!isRecord(center) || may(center, by, { do: 'stepDown' }, day) !== 'yes') return false;
+    const theirs = signInsOf(center, userWhoCounts(records(center.users), by)?.Person);
+    const entries = Array.isArray(center.record) ? center.record : [];
+    return toSee(entries).some((i) => theirs.has(entries[i].User) || theirs.has(entries[i].By));
+}
+
+/**
+ * Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before.
+ * `now.aboutYou` is the door's too (isToSeeAbout).
+ */
 function seen(a: Asking): Outcome {
     const { center, change, now } = a;
     if (a.ask({ do: 'runAccess' }) !== 'yes') return 'notAllowed';
     if (typeof now.toSee !== 'number' || change.to !== now.toSee) return 'gone';
+    if (now.aboutYou === true) return 'aboutYou';
     return { center, entry: { What: 'seen' } };
 }
 

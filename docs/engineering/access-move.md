@@ -506,7 +506,7 @@ For when no super admin can sign in: they left, or lost their account. Departmen
 | Who may | Someone with Modify All Data and Manage Users, looked up live | Whoever can change the Worker's settings |
 | Only when | Every super admin is off. Kvell can see that. One who has gone but still has an account is turned off or frozen in Salesforce first, on purpose | Every super admin in the records is listed as lost, when Kvell first sees the setting and again as it takes effect, **and none of them opens Kvell for the 14 days between** |
 | When it is done | At once, under the access lock | When the person named next signs in, once the 14 days are over and before 30 are |
-| Refused | In words that name who can still sign in | In the Worker's log, naming nobody but saying how many super admins there are, and on the page every super admin sees |
+| Refused | In words that name who can still sign in | In the Worker's log, naming nobody but saying how many emails the super admins sign in with, and on the page every super admin sees |
 
 **Against misuse**
 
@@ -514,7 +514,7 @@ For when no super admin can sign in: they left, or lost their account. Departmen
 - **On Salesforce** it can't push out a super admin who can sign in, or add one beside them.
 - **On Cloudflare it waits, because Kvell can't see who can still sign in.** The 14 days run from the moment Kvell first sees the setting, by its own clock, so whoever sets it opens Kvell once straight after. If any super admin opens Kvell in that time, the setting is spent for good and all of them are told: "Someone who runs the Cloudflare account tried to name a new super admin." Kvell keeps only the setting's digest, when it first saw it, and whether it is spent. A super admin away for the whole 14 days could still be pushed out, and the skill says so. Departments go on working meanwhile.
 - **Used once.** On Cloudflare Kvell must first see the setting within 7 days of its day, and never before that day. Used, spent or run out, its digest is remembered, so one left behind can't bring back someone since removed.
-- **Always seen.** The entry `named` says who was named, when, and from which account. On Salesforce `By` is whoever ran it. On Cloudflare there is no `By`, and it is shown as "Named from the Cloudflare account. Kvell can't tell by whom." People and access shows it at the top to every super admin until one of them presses "Seen", which is kept in the record too.
+- **Always seen.** The entry `named` says who was named, when, and from which account. On Salesforce `By` is whoever ran it. On Cloudflare there is no `By`, and it is shown as "Named from the Cloudflare account. Kvell can't tell by whom." People and access shows it at the top to every super admin until one of them presses "Seen", which is kept in the record too. Whoever was named, or ran it, can't press it while there is another super admin, one who is turned off or frozen included. If the others have gone, they remove them first, which is in the record as well.
 - The lost super admins stay in the records. The new one removes them, one press each, and is warned of being the only one left. On Cloudflare they can decide nothing for themselves until that is done, since Kvell can't see that the others are gone. On Salesforce it can, so they decide alone at once, marked as such.
 - Someone removed before can be named. They come back as the same person, with none of what they had.
 - The account runner could always change the code or the data. This doesn't widen that. It gives it a proper door with a record (ACCESS-66).
@@ -532,20 +532,21 @@ On Cloudflare the access records are kept in the same save as everything else. I
 
 - **On both**
   - `named` is also what the move writes for its first super admins. The way back's has `"WayBack": true` too, and only those are pointed out.
-  - Super admins see it at the top until one of them says they have seen it: the change `seen`, which must name the newest there is, so what came since is never put away unseen. The page's words and the "Seen" button are 6's.
+  - Super admins see it at the top until one of them says they have seen it: the change `seen`, which must name the newest there is, so what came since is never put away unseen. It is refused to whoever any of it is about, by any sign-in of theirs, until they are the only super admin (`aboutYou`; [access-changes.md](access-changes.md), "The way back in"). The page's words and the "Seen" button are 6's.
 - **On Salesforce**
   - Whoever is named must have a Salesforce account that can use Kvell already: active, not frozen, with Kvell Admin. Otherwise the center would be left with a super admin who can't sign in.
   - "Can't be read" means what refuses everyone: no record, text that isn't one JSON object, a list that is no list, or a time zone Salesforce doesn't know.
   - `putBack` asks for a username that could be named even when nobody has to be, so nothing is half done. When nobody was named it says so.
   - With the record and every entry gone, the copy alone still says that the center was moved over. It is then behind, and opens nothing.
+  - "An erased name stays out" holds of the copy by itself too. An erasure writes the copy again whether or not the records held the name, and takes the name out of a copy that is all there is left. A copy that was behind gets its titles and names from the entries that hold them, which every erasure rewrites, and whoever ever had their name taken out has it out again. One thing is left: an older copy put there by a data tool after an erasure, when no entry holds that title any more, brings the title as it was. So does all other data restored that way.
   - A copy that was behind says so in its entry, `"Behind": true`. The move's page gives that as the reason why someone opens a location no more.
   - Putting back asks for every department's shares to be matched, as a job. Naming someone doesn't, since it opens nothing.
   - The copy is in the move's own record, five fields of it. A center that has none (only a test's, made without the move) gets one that holds the copy alone. The access records are always locked first and this record second, so two saves can't wait on each other.
 - **On Cloudflare**
   - A super admin opening Kvell counts by any sign-in of that person, but not by the one the setting names: they are there to be named.
   - It counts whether or not the setting is still there. Taking the setting out and putting it back doesn't start the 14 days again, and a super admin who opens Kvell while it is out still ends it.
-  - Whoever is lost is listed by every email they sign in with, `lost` in small letters. The one named can't be among them. A list that leaves one out ends the setting, since it was shown to be wrong.
-  - A setting changed while it waits is a new one, with 14 days of its own, and the old one is spent.
+  - Whoever is lost is listed by every email they sign in with, `lost` in small letters: each sign-in of a super admin that isn't removed, marked as one or not. The number in the log counts those emails, not people. The one named can't be among them, so another sign-in of someone lost that is the one named needn't be. A list that leaves one out ends the setting, since it was shown to be wrong.
+  - A setting changed while it waits is a new one, with 14 days of its own, and the old one is spent. That is so only once the new one can be used. Until then (no setting at all, not due yet, over 7 days old, or used or ended before) it is as if the setting was taken out: the old one goes on waiting, names nobody meanwhile, and takes effect if it is put back.
   - However it ends but by being used, once Kvell has taken it up, the record gains an entry `triedToName`, which every super admin is shown. One that is no setting at all, isn't due yet, or is over 7 days old, changes nothing and is only said in the log.
   - When a super admin's opening Kvell can't be written down, they are told so and asked to try again, rather than let past as if they hadn't.
   - A place that holds nothing about it, with no such setting, keeps nothing for it and reads nothing more than one small key.

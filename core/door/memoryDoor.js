@@ -45,7 +45,7 @@
  * question, its changes, a center's move to it (moveAccess.ts) and where a name is written in text (wholeName.ts): whether a usual block repeats onto a date (R36) is the keeper's own
  * (blockAppliesOn, below), as KvellDoor has its own in Apex, both held to the door's cases.
  */
-import { change as accessAfter, nameSuper, toSee } from './changeAccess.ts';
+import { change as accessAfter, isToSeeAbout, nameSuper, toSee } from './changeAccess.ts';
 import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
 import { move } from './moveAccess.ts';
 import { escaped, halfText, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
@@ -555,6 +555,7 @@ const WHY = {
     whichPerson: 'Please say whether this is someone new or another sign-in of someone here.',
     lastSuperAdmin: 'Kvell needs at least one super admin. Make someone else a super admin first.',
     namesSomeone: 'A title is what the position is called, not who holds it.',
+    aboutYou: 'Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first.',
     unreadable: "That didn't go through. Please reload the page and try again.",
     shown: 'Something changed since you opened this. Please look at it again.',
     oneSuperAdmin: 'This leaves one super admin, who will decide alone.'
@@ -879,7 +880,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const known = Object.entries(users).filter(([Id]) => !left.includes(Id)).map(([Id, Name]) => ({ Id, Name }));
         const handed = handedOver(['remove', 'eraseName'].includes(change?.do) ? change.user : undefined);
         const titleNames = change?.do === 'addPosition' && namesSomeone(change.title, everyone().map((p) => p.name));
-        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames, toSee: toSee(access?.record).at(-1) ?? null });
+        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames, toSee: toSee(access?.record).at(-1) ?? null, aboutYou: change?.do === 'seen' && isToSeeAbout(access, actor, today()) });
         return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
     }
 

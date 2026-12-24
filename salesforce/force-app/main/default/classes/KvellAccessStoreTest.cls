@@ -419,6 +419,38 @@ private class KvellAccessStoreTest {
         }
     }
 
+    // Names go out of the copy too when it holds them and the records don't, or when it is all there is left, whose place then stays.
+    @IsTest
+    static void aPersonErasedIsTakenOutOfTheCopyByItself() {
+        moveOver();
+        change(record('{"zone":"America/New_York","positions":[{"Id":"q1","Title":"Lead"}]}'), record('{"What":"steppedDown"}'));
+        String older = '{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Ana Example House"}],"positions":[{"Id":"q1","Title":"Lead, Ana Example"}]}';
+        copyInstead(older);
+        KvellAccessStore.lock();
+        KvellAccessStore.takeNamesOut(new Without());
+        KvellTestAccess.assertCopied(true, 'an older copy written over');
+
+        copyInstead(older);
+        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access__c]));
+        KvellTestAccess.past('delete', new List<SObject>([SELECT Id FROM Kvell_Access_Entry__c]));
+        Assert.isFalse(KvellAccessStore.movedOver(), 'nothing else says it was moved over');
+        KvellMove.holdForErasing();
+        KvellMove.takeNamesOut(new Without());
+        Kvell_Move__c kept = [SELECT Copy_1__c, Copy_Place__c FROM Kvell_Move__c];
+        Assert.areEqual(
+            written(record('{"zone":"America/New_York","parts":[{"Id":"p1","Name":"Former teacher House"}],"positions":[{"Id":"q1","Title":"Lead, Former teacher"}]}')),
+            written(record(kept.Copy_1__c)), 'the names'
+        );
+        Assert.areEqual(0, kept.Copy_Place__c.intValue(), 'its place');
+    }
+
+    /** This copy in place of the one there, as a data tool would put it. */
+    private static void copyInstead(String text) {
+        KvellMove.pastInTest = true;
+        update new Kvell_Move__c(Id = [SELECT Id FROM Kvell_Move__c].Id, Copy_1__c = text);
+        KvellMove.pastInTest = false;
+    }
+
     // A person erased is taken out of a title and a part's name, and of the entries that copied them; nothing else changes, in either.
     @IsTest
     static void aPersonErasedIsTakenOutOfTitlesAndNames() {

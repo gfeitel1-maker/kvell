@@ -1372,7 +1372,7 @@ public with sharing class KvellErase {
          * QUERIES_KEPT, so the second read can spend as many.
          */
         private void learn() {
-            Integer after = QUERIES_KEPT + (KvellAccessStore.movedOver() ? QUERIES_ACCESS : 0);
+            Integer after = QUERIES_KEPT + (KvellAccessStore.movedOver() ? QUERIES_ACCESS : KvellMove.queriesToTakeOut());
             startPages(Math.max(1, (Limits.getLimitQueries() - Limits.getQueries() - after) / 2));
             while (true) {
                 List<Kvell_Change__c> page = nextPage(MOST_ENTRIES + 1 - entries);

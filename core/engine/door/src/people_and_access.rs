@@ -51,6 +51,9 @@ fn words(why: &str) -> &'static str {
             "Kvell needs at least one super admin. Make someone else a super admin first."
         }
         "namesSomeone" => "A title is what the position is called, not who holds it.",
+        "aboutYou" => {
+            "Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first."
+        }
         "shown" => "Something changed since you opened this. Please look at it again.",
         "oneSuperAdmin" => "This leaves one super admin, who will decide alone.",
         _ => RELOAD, // unreadable
@@ -503,7 +506,10 @@ impl<H: Host> Door<H> {
             now = now.with("titleNames", names_someone.into());
         }
         if does.is("seen") {
-            now = now.with("toSee", to_see(&access).pop().unwrap_or(Value::Null));
+            let about_them = is_to_see_about(&access, &by, now.get_ref("day"));
+            now = now
+                .with("toSee", to_see(&access).pop().unwrap_or(Value::Null))
+                .with("aboutYou", about_them.into());
         }
         let answer = change(&handed, &by, asked, &now);
         if !answer.get_ref("ok").truthy() {
@@ -973,16 +979,35 @@ fn last_removed_at(access: &Value, id: &Value) -> Value {
 /// The places in the access record of what someone who runs the account did there and no super admin has said
 /// they have seen: all of it since one last did.
 fn to_see(access: &Value) -> Vec<Value> {
-    let record = items(access, "record");
+    waiting_to_be_seen(items(access, "record"))
+        .map(|(i, _)| Value::Number(i as f64))
+        .collect()
+}
+
+fn waiting_to_be_seen(record: &[Value]) -> impl Iterator<Item = (usize, &Value)> {
     let seen = record.iter().rposition(|e| e.get_ref("What").is("seen"));
     let after = seen.map_or(0, |i| i + 1);
-    let waits = record.iter().enumerate().skip(after).filter(|(_, e)| {
+    record.iter().enumerate().skip(after).filter(|(_, e)| {
         let what = e.get_ref("What");
         what.is("putBack")
             || what.is("triedToName")
             || (what.is("named") && matches!(e.get_ref("WayBack"), Value::Bool(true)))
-    });
-    waits.map(|(i, _)| Value::Number(i as f64)).collect()
+    })
+}
+
+/// Whether any of what waits to be seen named this person or was done by them, by any sign-in of theirs,
+/// while there is another super admin: they may not put away the word of it themselves. Asked of the
+/// records as they are stored, so one whose sign-in is turned off for now is still another.
+fn is_to_see_about(access: &Value, by: &Value, day: &Value) -> bool {
+    let steps_down = record(vec![("do", "stepDown".into())]);
+    if may(access, by, &steps_down, day) != Answer::Yes {
+        return false;
+    }
+    let theirs = sign_ins_with(access, by);
+    let is_theirs = |id: &Value| id.as_str().is_some_and(|id| theirs.iter().any(|t| t == id));
+    let record = items(access, "record");
+    waiting_to_be_seen(record)
+        .any(|(_, e)| is_theirs(e.get_ref("User")) || is_theirs(e.get_ref("By")))
 }
 
 /// The parts a request is for: the first is the one it would open.

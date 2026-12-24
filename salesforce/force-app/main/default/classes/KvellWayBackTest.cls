@@ -71,8 +71,13 @@ private class KvellWayBackTest {
 
     /** Turned off in Salesforce, apart from the records a test has saved, as Salesforce asks. */
     private static void freeze(String first) {
+        freeze(first, true);
+    }
+
+    /** The same, or, for false, turned on again. */
+    private static void freeze(String first, Boolean isFrozen) {
         UserLogin login = [SELECT Id FROM UserLogin WHERE UserId = :idOf(first)];
-        login.IsFrozen = true;
+        login.IsFrozen = isFrozen;
         System.runAs(new User(Id = UserInfo.getUserId())) {
             KvellTestAccess.plainly('update', login);
         }
@@ -224,7 +229,7 @@ private class KvellWayBackTest {
         Test.stopTest();
     }
 
-    // Every super admin is shown it at the top of the page until one says they have seen it, which is kept too.
+    // Every super admin is shown it at the top of the page until one says they have seen it, which is kept too. The one named can't, though the others are frozen.
     @IsTest
     static void itIsShownUntilItIsSeen() {
         moveOver();
@@ -235,7 +240,13 @@ private class KvellWayBackTest {
         System.runAs(people.get('Sam')) {
             Assert.areEqual(new List<Integer>{ 0 }, (List<Integer>) KvellPeople.page().get('toSee'), 'shown');
         }
-        change('Sam', new Map<String, Object>{ 'do' => 'seen', 'to' => 0 });
+        Map<String, Object> seen = new Map<String, Object>{ 'do' => 'seen', 'to' => 0 };
+        fresh();
+        System.runAs(people.get('Sam')) {
+            Assert.areEqual('aboutYou', KvellPeople.change(JSON.serialize(seen)).get('why'), 'Casey and Robin haven\'t seen it, and may be turned on again');
+        }
+        freeze('Casey', false);
+        change('Casey', seen);
         Assert.areEqual('seen', newest().get('What'), 'kept');
         KvellTestAccess.assertCopied(true, 'seen');
         Assert.isTrue(KvellAccessStore.toSee().isEmpty(), 'shown no more');
@@ -366,6 +377,35 @@ private class KvellWayBackTest {
         done(true, 'Dana', 'put back');
         assertOnlyDana(2);
         Test.stopTest();
+    }
+
+    // A name an erasure took out since the copy was made doesn't come back with it: not in a title or a part's name, nor as someone's own.
+    @IsTest
+    static void aCopyThatIsBehindBringsNoErasedNameBack() {
+        meet();
+        Map<String, Object> older = usual();
+        ((Map<String, Object>) ((List<Object>) older.get('parts'))[0]).put('Name', 'Ana Example House');
+        KvellMay.records(older.get('positions'))[0].put('Title', 'Ana Example');
+        String lead = (String) KvellMay.records(older.get('positions'))[0].get('Id');
+        KvellMay.records(older.get('users'))[4].remove('Erased');
+        insertCopy(JSON.serialize(older));
+        KvellTestAccess.past('insert', new List<SObject>{
+            entry(0, new Map<String, Object>{
+                'What' => 'moved', 'Parts' => new List<Object>{ new Map<String, Object>{ 'Id' => DIVISION, 'Name' => 'Former teacher House' } },
+                'Positions' => new List<Object>{ new Map<String, Object>{ 'Id' => lead, 'Title' => 'Former teacher' } }
+            }),
+            entry(1, new Map<String, Object>{ 'What' => 'erasedName', 'User' => idOf('Blake') })
+        });
+        done(true, 'Dana', 'put back');
+        Map<String, Object> center = KvellAccessStore.read();
+        Assert.areEqual('Former teacher House', KvellMay.heldOnce(KvellMay.records(center.get('parts'))).get(DIVISION).get('Name'), 'the part');
+        Assert.areEqual('Former teacher', KvellMay.records(center.get('positions'))[0].get('Title'), 'the position');
+        Assert.areEqual(true, userOf('Blake').get('Erased'), 'Blake\'s own');
+        Assert.isFalse(userOf('Sam').containsKey('Erased'), 'and nobody else\'s');
+    }
+
+    private static Kvell_Access_Entry__c entry(Integer place, Map<String, Object> body) {
+        return new Kvell_Access_Entry__c(Seq__c = place, Body__c = JSON.serialize(body), What__c = (String) body.get('What'));
     }
 
     /** Everyone else is removed with nothing left to them, Dana is the super admin and opens nothing, and each location has a part; the entries are so many, the last two Riley's. */
