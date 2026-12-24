@@ -17,7 +17,7 @@ pub mod letters;
 mod move_over;
 pub mod names;
 
-pub use change::change;
+pub use change::{change, name_super};
 pub use move_over::move_over;
 
 use kvell_rules::Value;

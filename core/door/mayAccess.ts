@@ -17,7 +17,7 @@ type Field =
     | 'Id' | 'Under' | 'Person' | 'Super' | 'Removed' | 'Erased' | 'Part' | 'Holders' | 'User' | 'From' | 'To'
     | 'do' | 'part' | 'askedBy' | 'forPerson' | 'user'
     | 'requests' | 'Want' | 'Position' | 'SameAs' | 'AskedBy' | 'AskedAt' | 'record'
-    | 'day' | 'at' | 'id' | 'known' | 'titleNames'
+    | 'day' | 'at' | 'id' | 'known' | 'titleNames' | 'toSee' | 'by' | 'account'
     | 'want' | 'position' | 'under' | 'sameAs' | 'from' | 'to' | 'request' | 'yes' | 'letIn' | 'title';
 export type Plain = Partial<Record<Field, unknown>>;
 

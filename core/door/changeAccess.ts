@@ -1,11 +1,14 @@
 /**
- * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, stepping down, taking a name out.
+ * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, stepping down, taking a name out,
+ * and a super admin having seen what was done from the account.
  * change(center, by, change, now) takes a center's access records and answers what they are after one change,
  * or why not. Who may do each is the access question's, asked of may() in mayAccess.ts; this says what a
  * change does. It alters nothing it is given and never throws: what it can't read is "unreadable".
  *
  * The doors call it only in a center moved over (docs/engineering/access-door.md); none is yet. The records it answers with share with the ones it was given whatever didn't change.
  * As in mayAccess.ts, ids are only ever compared, never used as an object's keys.
+ *
+ * nameSuper(center, user, now) is the way back in (docs/engineering/access-move.md): no change anyone can ask for, so `change` never comes to it.
  */
 import { chainOf, isBlank, isDate, isId, isRecord, isSuper, may, mightBeSuper, onlyEntry, records, userWhoCounts } from './mayAccess.ts';
 import type { Answer, Plain } from './mayAccess.ts';
@@ -373,6 +376,25 @@ function addPosition(a: Asking): Outcome {
     };
 }
 
+/** An entry of the access record, as far as it is read here. */
+type Entry = Plain & { What?: unknown; WayBack?: unknown };
+/** What someone who runs the account did there, that every super admin is shown until one of them has seen it. */
+const isToSee = (e: Entry): boolean => e.What === 'putBack' || e.What === 'triedToName' || (e.What === 'named' && e.WayBack === true);
+/** The places in the access record of what waits to be seen: all of it since a super admin last said they had. */
+export function toSee(record: unknown): number[] {
+    const entries: Entry[] = Array.isArray(record) ? record.map((e: unknown) => (isRecord(e) ? e : {})) : [];
+    const last = entries.map((e) => e.What).lastIndexOf('seen');
+    return entries.flatMap((e, i) => (i > last && isToSee(e) ? [i] : []));
+}
+
+/** Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before. */
+function seen(a: Asking): Outcome {
+    const { center, change, now } = a;
+    if (a.ask({ do: 'runAccess' }) !== 'yes') return 'notAllowed';
+    if (typeof now.toSee !== 'number' || change.to !== now.toSee) return 'gone';
+    return { center, entry: { What: 'seen' } };
+}
+
 const CHANGES = new Map<unknown, (a: Asking) => Outcome>([
     ['ask', ask],
     ['decide', decide],
@@ -381,15 +403,21 @@ const CHANGES = new Map<unknown, (a: Asking) => Outcome>([
     ['remove', remove],
     ['eraseName', eraseName],
     ['stepDown', stepDown],
-    ['addPosition', addPosition]
+    ['addPosition', addPosition],
+    ['seen', seen]
 ]);
+
+/** Whether the moment and the center's lists can be read, and its new id is nobody's yet. */
+function isReadable(center: Plain, { at, id }: Plain): boolean {
+    if (typeof at !== 'string' || !isId(id)) return false;
+    if ([...LISTS_WITH_IDS, 'record' as const].some((list) => !isBlank(center[list]) && !Array.isArray(center[list]))) return false;
+    return !LISTS_WITH_IDS.some((list) => records(center[list]).some((e) => e.Id === id)) && !records(center.users).some((u) => u.Person === id);
+}
 
 function outcome(center: unknown, by: unknown, change: unknown, now: unknown): Outcome {
     if (!isRecord(center) || !isRecord(change) || !isRecord(now)) return 'unreadable';
-    const { day, at, id } = now;
-    if (!isDate(day) || typeof at !== 'string' || !isId(id)) return 'unreadable';
-    if ([...LISTS_WITH_IDS, 'record' as const].some((list) => !isBlank(center[list]) && !Array.isArray(center[list]))) return 'unreadable';
-    if (LISTS_WITH_IDS.some((list) => records(center[list]).some((e) => e.Id === id)) || records(center.users).some((u) => u.Person === id)) return 'unreadable';
+    const { day, id } = now;
+    if (!isDate(day) || !isId(id) || !isReadable(center, now)) return 'unreadable';
     const make = CHANGES.get(change.do);
     if (!make) return 'unreadable';
     const me = userWhoCounts(records(center.users), by);
@@ -405,5 +433,35 @@ export function change(center: unknown, by: unknown, asked: unknown, now: unknow
         return { ok: true, center: add(done.center, 'record', { At: at, By: by, ...done.entry }), alone: done.alone ?? false, warn: done.warn ?? null };
     } catch {
         return { ok: false, why: 'unreadable' };
+    }
+}
+
+/**
+ * The way back in (docs/engineering/access-move.md): `user` is a super admin. Whether that may be is whoever calls this to have settled;
+ * here is only what it does. Someone in `users` keeps what they have. Someone new, or removed before, comes with nothing: whatever was
+ * left in their name goes first, and is said. `now`: { at, id, account }, and `by`, the user who ran it, where that is known.
+ */
+export function nameSuper(center: unknown, user: unknown, now: unknown): { ok: true; center: Plain } | { ok: false; why: Why } {
+    const no = (why: Why): { ok: false; why: Why } => ({ ok: false, why });
+    try {
+        if (!isRecord(center) || !isRecord(now) || !isReadable(center, now)) return no('unreadable');
+        const here = userWhoCounts(records(center.users), user);
+        const removed = removedPersonOf(center, user);
+        const isNew = isId(user) && !isInUsers(center, user);
+        if (!here && !removed && !isNew) return no('unknownPerson');
+        if (isSuper(here)) return no('already');
+        const isTheirs = (x: unknown): boolean => x === user;
+        const plain = { Super: true, Removed: false };
+        const { left, went } = here ? { left: center, went: {} } : takeAway(center, isTheirs, (r) => isTheirs(r.AskedBy));
+        const users = isNew
+            ? add(left, 'users', { Id: user, Person: now.id, ...plain })
+            : set(left, 'users', (u) => isTheirs(u.Id), () => (here ? { Super: true } : plain));
+        const entry = {
+            At: now.at, ...(isBlank(now.by) ? {} : { By: now.by }), What: 'named', User: user, Account: now.account, WayBack: true,
+            ...(isNew ? { NewPerson: true } : {}), ...(removed ? { Back: true } : {}), ...went
+        };
+        return { ok: true, center: add(removed ? nameBack(users, removed) : users, 'record', entry) };
+    } catch {
+        return no('unreadable');
     }
 }

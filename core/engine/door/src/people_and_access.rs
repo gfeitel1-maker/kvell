@@ -5,7 +5,7 @@
 //! none, and works as it always has.
 
 use kvell_access::names::holds_full_name;
-use kvell_access::{Answer, change, may};
+use kvell_access::{Answer, change, may, name_super};
 use kvell_rules::Value;
 use kvell_rules::value::{list, record, text};
 
@@ -369,6 +369,7 @@ impl<H: Host> Door<H> {
                     "pointOut",
                     list(made_alone.map(|(i, _)| Value::Number(i as f64)).collect()),
                 ),
+                ("toSee", list(to_see(&access))),
             ]);
         } else {
             let may_ask = |part: &Value| {
@@ -501,6 +502,9 @@ impl<H: Host> Door<H> {
             let names_someone = self.names_someone(&access, asked.get_ref("title"));
             now = now.with("titleNames", names_someone.into());
         }
+        if does.is("seen") {
+            now = now.with("toSee", to_see(&access).pop().unwrap_or(Value::Null));
+        }
         let answer = change(&handed, &by, asked, &now);
         if !answer.get_ref("ok").truthy() {
             if takes_name_out && answer.get_ref("why").is("already") {
@@ -539,6 +543,48 @@ impl<H: Host> Door<H> {
             ("alone", answer.get("alone")),
             ("id", if is_kept { id } else { Value::Null }),
         ]))
+    }
+
+    // ---------- The way back in (docs/engineering/access-move.md) ----------
+
+    /// `user` is a super admin, named from the account and by nobody Kvell can tell. For cloudflare/wayBack.ts
+    /// alone, which settles that it may be.
+    pub fn name_super_admin(&mut self, user: &Value) -> Result<Value, String> {
+        let Some(access) = self.access.clone() else {
+            return Ok(no("notMoved"));
+        };
+        self.tick(1000.0);
+        let now = record(vec![
+            ("at", self.now()?.into()),
+            ("id", self.take_access_id(&access)),
+            ("account", "cloudflare".into()),
+        ]);
+        let done = name_super(&access, user, &now);
+        if !done.get_ref("ok").truthy() {
+            return Ok(done);
+        }
+        self.access = Some(done.get("center"));
+        Ok(record(vec![("ok", true.into())]))
+    }
+
+    /// Kept in the access record, for every super admin to see: someone tried that from the account, and it
+    /// came to nothing.
+    pub fn tried_to_name(&mut self) -> Result<Value, String> {
+        let Some(access) = self.access.clone() else {
+            return Ok(no("notMoved"));
+        };
+        let held = access.get_ref("record");
+        if access.as_object().is_none() || !(held.is_nullish() || held.as_array().is_some()) {
+            return Ok(no("unreadable"));
+        }
+        self.tick(1000.0);
+        let entry = record(vec![
+            ("At", self.now()?.into()),
+            ("What", "triedToName".into()),
+            ("Account", "cloudflare".into()),
+        ]);
+        self.access = Some(with_added(&access, "record", entry));
+        Ok(record(vec![("ok", true.into())]))
     }
 
     /// Whether a title holds the full name of anyone on the page.
@@ -755,6 +801,11 @@ impl<H: Host> Door<H> {
     }
 }
 
+/// { ok: false, why }, for whoever stands between the door and a person.
+fn no(why: &str) -> Value {
+    record(vec![("ok", false.into()), ("why", why.into())])
+}
+
 fn unreadable<T>() -> Step<T> {
     refused(format!("{RELOAD} {NOTHING}"))
 }
@@ -917,6 +968,21 @@ fn last_removed_at(access: &Value, id: &Value) -> Value {
         .filter(|e| e.get_ref("What").is("removed") && is_theirs(e.get_ref("User")))
         .last()
         .map_or(Value::Null, |e| e.get("At").or_else(Value::Null))
+}
+
+/// The places in the access record of what someone who runs the account did there and no super admin has said
+/// they have seen: all of it since one last did.
+fn to_see(access: &Value) -> Vec<Value> {
+    let record = items(access, "record");
+    let seen = record.iter().rposition(|e| e.get_ref("What").is("seen"));
+    let after = seen.map_or(0, |i| i + 1);
+    let waits = record.iter().enumerate().skip(after).filter(|(_, e)| {
+        let what = e.get_ref("What");
+        what.is("putBack")
+            || what.is("triedToName")
+            || (what.is("named") && matches!(e.get_ref("WayBack"), Value::Bool(true)))
+    });
+    waits.map(|(i, _)| Value::Number(i as f64)).collect()
 }
 
 /// The parts a request is for: the first is the one it would open.

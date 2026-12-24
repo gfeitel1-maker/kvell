@@ -1,7 +1,7 @@
 /**
  * Moving a center over to People and access, on Salesforce (docs/engineering/access-move.md, "The switch"): opened from the
  * Developer Console by whoever runs the Salesforce account, answered on a page only they see, and done by jobs after their one yes.
- * It alone reads and saves Kvell_Move__c, the one record that says how far the move is. It holds to this:
+ * It alone reads and saves Kvell_Move__c, the one record that says how far the move is, but for the copy of the access records in it, which is KvellAccessStore's. It holds to this:
  * - nobody opens a move outside a test yet (`movesInTest`), so every call here refuses, and no load says anything of a move;
  * - each call asks first whether whoever is signed in opened the move and still runs the account, looked up as it is asked;
  * - every change is made under this record's lock, which comes before the access lock and any other;
@@ -148,7 +148,8 @@ public without sharing class KvellMove {
 
     // ---------- who may see it ----------
 
-    private static Boolean mayMove() {
+    /** The one flag: KvellWayBack asks it too, so nothing of either can be used before the other. */
+    public static Boolean mayMove() {
         return Test.isRunningTest() && movesInTest;
     }
 
@@ -165,7 +166,7 @@ public without sharing class KvellMove {
     }
 
     /** Whether this active person holds both Modify All Data and Manage Users, by a profile, a permission set or a group, less what a group mutes. */
-    private static Boolean runsTheAccount(String person) {
+    public static Boolean runsTheAccount(String person) {
         Boolean changesAll = false;
         Boolean managesUsers = false;
         Set<Id> groups = new Set<Id>();
@@ -873,9 +874,9 @@ public without sharing class KvellMove {
         }
     }
 
-    /** For the record's trigger alone: refuses these rows, whoever saves them, unless this class is saving; and deleting or restoring it always. */
+    /** For the record's trigger alone: refuses these rows, whoever saves them, unless this class is saving, or KvellAccessStore its copy; and deleting or restoring it always. */
     public static void guard(List<Kvell_Move__c> rows, Boolean isOurs) {
-        if (saving && isOurs) return;
+        if ((saving || KvellAccessStore.isCopying()) && isOurs) return;
         if (Test.isRunningTest() && pastInTest) return;
         for (Kvell_Move__c row : rows) row.addError(NOT_BY_HAND);
     }

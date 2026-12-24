@@ -89,10 +89,13 @@ export interface MoveDesk {
     readAgain(): void;
 }
 
-const plain = (email: string): string => email.trim().toLowerCase();
-const daysAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 24 * HOUR).toISOString().slice(0, 10);
+export const plain = (email: string): string => email.trim().toLowerCase();
+export const daysAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 24 * HOUR).toISOString().slice(0, 10);
+/** The day it is where it is latest, and where it is earliest: a day has come once it has anywhere, and is over once it is everywhere. */
+export const latestDay = (at: number): string => new Date(at + 14 * HOUR).toISOString().slice(0, 10);
+export const earliestDay = (at: number): string => new Date(at - 12 * HOUR).toISOString().slice(0, 10);
 
-async function digestOf(text: string): Promise<string> {
+export async function digestOf(text: string): Promise<string> {
     const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
     return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -123,9 +126,8 @@ export function moveDesk(place: MovePlace): MoveDesk {
         said.add(words);
     }
     const isMoved = (): boolean => place.door().state().access !== undefined;
-    /** The day it is where it is latest, and where it is earliest: a day has come once it has anywhere, and is over once it is everywhere. */
-    const latest = (): string => new Date(place.clock() + 14 * HOUR).toISOString().slice(0, 10);
-    const earliest = (): string => new Date(place.clock() - 12 * HOUR).toISOString().slice(0, 10);
+    const latest = (): string => latestDay(place.clock());
+    const earliest = (): string => earliestDay(place.clock());
 
     /** The move open now: a draft whose setting is there and still counts, or one made, until its last day. What ran out or was replaced is spent. */
     function current(): KeptMove | null {

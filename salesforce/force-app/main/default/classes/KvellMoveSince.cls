@@ -40,7 +40,7 @@ public without sharing class KvellMoveSince {
 
     /**
      * { At, By, What } of the newest that gave or took this person something for this location or a part above it, by any sign-in of
-     * theirs, removed them, added or removed the location, or moved a part it is under; null when none did.
+     * theirs, removed them, or everyone, added or removed the location, or moved a part it is under; null when none did.
      */
     public Map<String, Object> newestAbout(String user, String location) {
         Set<String> theirs = KvellAccessNow.signInsOf(center, user);
@@ -56,6 +56,8 @@ public without sharing class KvellMoveSince {
 
     private Boolean isAbout(Map<String, Object> entry, Set<String> theirs, String location, Set<String> chain) {
         String what = KvellMay.idOf(entry.get('What'));
+        // Everyone was put back as removed, from a copy that was behind.
+        if ('putBack'.equals(what) && entry.get('Behind') == true) return true;
         // Asking, refusing and taking back a request, a new empty position, and a name taken out, give and take nothing.
         if (what == null || new Set<String>{ 'asked', 'refused', 'withdrew', 'addedPosition', 'erasedName' }.contains(what)) return false;
         if (what.equals('addedPart') || what.equals('removedPart')) return location.equals(KvellMay.idOf(entry.get('Part')));

@@ -73,7 +73,7 @@ public with sharing class KvellPeople {
 
     /**
      * What whoever is signed in may see of who has access: { ok, me, day, zone, parts, users, positions, letIns, requests, record, people,
-     * pointOut, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
+     * pointOut, toSee, salesforce } for a super admin, and { ok, me, day, zone, parts, positions, requests, openers, people }, of the parts they may ask
      * for, for someone in charge of any. Everyone else is refused. `record` is the newest entries, 500 at most: `salesforce` says how many
      * there are and where these start (`entries`, `from`; ask older() for those before), who sees past Kvell there (`seesAll`,
      * `seenPast`), what is left there of each removed sign-in (`left`), and when its shares were last all right (`sharesAt`),
@@ -123,6 +123,7 @@ public with sharing class KvellPeople {
             'record' => entries.get('record'),
             'people' => people(center, asked.known),
             'pointOut' => KvellAccessStore.madeAlone(),
+            'toSee' => KvellAccessStore.toSee(),
             'salesforce' => new Map<String, Object>{
                 'entries' => KvellAccessStore.entries(),
                 'from' => entries.get('from'),
@@ -434,6 +435,10 @@ public with sharing class KvellPeople {
         Map<String, Object> now = momentAt(center, day, known);
         Object shown = shownNow(center, change, day); // before the change is made on these very records
         Object users = center.get('users');
+        if ('seen'.equals(what)) {
+            List<Integer> places = KvellAccessStore.toSee();
+            if (!places.isEmpty()) now.put('toSee', places[places.size() - 1]);
+        }
         if ('addPosition'.equals(what)) now.put('titleNames', KvellErase.namesSomeone(KvellMay.idOf(change.get('title')), namesOf(people(center, known))));
         center = KvellAccessNow.handedOver(center, KvellAccessNow.off(center, known), 'remove'.equals(what) || 'eraseName'.equals(what) ? KvellMay.idOf(change.get('user')) : null);
         Set<String> departments = departmentsIn(center);

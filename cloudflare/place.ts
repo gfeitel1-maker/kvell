@@ -16,6 +16,8 @@ import { keptIn } from '../core/door/kept.ts';
 import { moveDesk, NAMED_EMAIL } from '../core/door/moveDesk.ts';
 import type { MoveDesk } from '../core/door/moveDesk.ts';
 import { personOf } from './person.ts';
+import { wayBack } from './wayBack.ts';
+import type { WayBack } from './wayBack.ts';
 
 const NOT_SAVED = "That wasn't saved: Kvell couldn't write it down. Nothing was changed.";
 
@@ -190,8 +192,9 @@ export class Place {
     declare emails: Record<string, string>;
     declare overseers: string[];
     declare desk: MoveDesk | null;
+    declare wayBack: WayBack | null;
 
-    /** `openMoves`: whether KVELL_MOVE opens a move. Only a test sets it, until the last pull request of docs/engineering/access-move.md. */
+    /** `openMoves`: whether KVELL_MOVE opens a move, and KVELL_NEW_SUPER_ADMIN the way back in. Only a test sets it, until the last pull request of docs/engineering/access-move.md. */
     constructor(ctx: DurableObjectState, env: Env, { clock = Date.now, wasm, openMoves = false }: { clock?: () => number; wasm?: WebAssembly.Module; openMoves?: boolean } = {}) {
         this.wasm = wasm;
         const sql = ctx.storage.sql;
@@ -213,6 +216,28 @@ export class Place {
         this.door = null;
         this.keys = null; // each location's form key, read from what is kept (CLOUD-552)
         this.desk = openMoves ? this.deskFor(env) : null;
+        this.wayBack = openMoves ? this.wayBackFor(env) : null;
+    }
+
+    /** The way back in (docs/engineering/access-move.md), and what it needs of this place. */
+    wayBackFor(env: Env): WayBack {
+        return wayBack({
+            setting: env.KVELL_NEW_SUPER_ADMIN,
+            clock: this.clock,
+            door: () => this.door!, // it is asked only after `open`
+            personOf,
+            recall: () => this.kept.recall('wayBack'),
+            remember: (kept) => this.kept.remember('wayBack', kept),
+            save: (kept) => {
+                try {
+                    this.kept.write(this.door!, { wayBack: kept });
+                } catch (e) {
+                    this.reopen();
+                    throw e;
+                }
+            },
+            log: console.error
+        });
     }
 
     /** The page of the center's move (docs/engineering/access-move.md), and what it needs of this place. */
@@ -323,13 +348,16 @@ export class Place {
 
     async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {
         const params = formStartsOff(name, params_);
-        await this.desk?.ready(); // before anything is read: from here on, as below, nothing waits
+        await Promise.all([this.desk?.ready(), this.wayBack?.ready()]); // before anything is read: from here on, as below, nothing waits
+        const unread = () => Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
         try {
             this.open(); // tried again on every call until it reads
         } catch {
-            throw Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
+            throw unread();
         }
         this.know(person);
+        this.wayBack?.arrive(person);
+        if (!this.door) throw unread(); // a write of its own failed, and what is kept couldn't be read after it
         this.desk?.arrive(person);
         // Each call is told to the door as this person's, and nothing below waits on anything outside this place. Two
         // that came at the same moment can both have changed the door before the first is written: when that write

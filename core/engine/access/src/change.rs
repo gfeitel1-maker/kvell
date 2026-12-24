@@ -1,6 +1,8 @@
 //! What a change to access does (docs/engineering/access-changes.md, which decides every answer;
 //! protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, withdrawing, ending, removing, taking
-//! a name out, stepping down and adding a position.
+//! a name out, stepping down, adding a position, and a super admin having seen what was done from the
+//! account. `name_super` is the way back in (docs/engineering/access-move.md): no change anyone can ask
+//! for, so `change` never comes to it.
 //!
 //! Who may make one is always the question's to say (`may`); here is only what else must be true and what
 //! the records are afterwards. As there, everything arrives as values, checked and never trusted.
@@ -123,6 +125,7 @@ fn made<'a>(center: &'a Value, by: &Value, change: &'a Value, now: &'a Value) ->
         Some("eraseName") => Change::erase_name,
         Some("stepDown") => Change::step_down,
         Some("addPosition") => Change::add_position,
+        Some("seen") => Change::seen,
         _ => return Err(Why::Unreadable),
     };
     let center = Center {
@@ -145,8 +148,13 @@ fn made<'a>(center: &'a Value, by: &Value, change: &'a Value, now: &'a Value) ->
 
 /// The day and the new id of the moment; None when they, or the center's lists, can't be read.
 fn moment<'a>(center: &Value, now: &'a Value) -> Option<(&'a str, &'a str)> {
+    Some((real_date(now.get_ref("day"))?, new_id(center, now)?))
+}
+
+/// The new id of the moment; None when that, its time or the center's lists can't be read, or it is
+/// something's already.
+fn new_id<'a>(center: &Value, now: &'a Value) -> Option<&'a str> {
     center.as_object()?;
-    let day = real_date(now.get_ref("day"))?;
     now.get_ref("at").as_str()?;
     let id = id_of(now.get_ref("id"))?;
     let lists_are_lists = LISTS_WITH_IDS.iter().chain(&["record"]).all(|name| {
@@ -157,7 +165,88 @@ fn moment<'a>(center: &Value, now: &'a Value) -> Option<(&'a str, &'a str)> {
         .iter()
         .any(|name| entries(center, name).any(|entry| entry.get_ref("Id").is(id)))
         && !entries(center, "users").any(|user| user.get_ref("Person").is(id));
-    (lists_are_lists && is_new).then_some((day, id))
+    (lists_are_lists && is_new).then_some(id)
+}
+
+/// The way back in: `user` is a super admin. Whether that may be is whoever calls this to have settled; here
+/// is only what it does. Someone in `users` keeps what they have. Someone new, or removed before, comes with
+/// nothing: whatever was left in their name goes first, and is said. `now` holds `at`, `id`, `account` and,
+/// where it is known who ran it, `by`. The answer is `{ ok: true, center }`, or `{ ok: false, why }`.
+pub fn name_super(center: &Value, user: &Value, now: &Value) -> Value {
+    match named(center, user, now) {
+        Ok(center) => record(vec![("ok", true.into()), ("center", center)]),
+        Err(why) => record(vec![("ok", false.into()), ("why", why.text().into())]),
+    }
+}
+
+fn named(center: &Value, user: &Value, now: &Value) -> Result<Value, Why> {
+    let new_person = new_id(center, now).ok_or(Why::Unreadable)?;
+    let id = id_of(user).ok_or(Why::UnknownPerson)?;
+    let is_new = !entries(center, "users").any(|u| u.get_ref("Id").is(id));
+    let removed = removed_person(center, id);
+    let here = Center {
+        records: center,
+        day: "", // not asked of
+    };
+    let here = here.user(user);
+    check(
+        is_new || removed.is_some() || here.is_some(),
+        Why::UnknownPerson,
+    )?;
+    check(!here.is_some_and(|u| u.is_super), Why::Already)?;
+
+    let by = now.get("by");
+    let mut entry = vec![("At", now.get("at"))];
+    if !by.is_nullish() {
+        entry.push(("By", by));
+    }
+    entry.extend([
+        ("What", "named".into()),
+        ("User", id.into()),
+        ("Account", now.get("account")),
+        ("WayBack", true.into()),
+    ]);
+    if is_new {
+        entry.push(("NewPerson", true.into()));
+    }
+    if removed.is_some() {
+        entry.push(("Back", true.into()));
+    }
+    let mut after = center.clone();
+    if is_new || removed.is_some() {
+        let went;
+        (after, went) = take_away(center, &[id], |r| r.get_ref("AskedBy").is(id));
+        entry.extend(went);
+    }
+    after = if is_new {
+        let user = vec![
+            ("Id", id.into()),
+            ("Person", new_person.into()),
+            ("Super", true.into()),
+            ("Removed", false.into()),
+        ];
+        with_added(&after, "users", record(user))
+    } else {
+        with_changed(&after, "users", user, |entry| {
+            let entry = entry.with("Super", true.into());
+            if removed.is_some() {
+                entry.with("Removed", false.into())
+            } else {
+                entry
+            }
+        })
+    };
+    if let Some(person) = removed {
+        after = with_name_back(&after, person);
+    }
+    Ok(with_added(&after, "record", record(entry)))
+}
+
+/// The person of someone plainly removed, whose sign-in is there exactly once.
+fn removed_person<'a>(center: &'a Value, id: &str) -> Option<&'a str> {
+    only_entry(center, "users", id)
+        .filter(|user| matches!(user.get_ref("Removed"), Value::Bool(true)))
+        .and_then(|user| id_of(user.get_ref("Person")))
 }
 
 /// What a request is for.
@@ -576,6 +665,16 @@ impl<'a> Change<'a> {
         Ok(Done::new(center, "addedPosition", fields))
     }
 
+    /// Gives and takes nothing. The door says which place in the access record is the newest that waits to be
+    /// seen: what came since isn't seen by saying so of what was there before.
+    fn seen(&self) -> Outcome {
+        self.check_runs_access()?;
+        let newest = self.now.get_ref("toSee");
+        let is_it = matches!(newest, Value::Number(_)) && self.change.get_ref("to").same(newest);
+        check(is_it, Why::Gone)?;
+        Ok(Done::new(self.center.records.clone(), "seen", vec![]))
+    }
+
     // ---------- What they ask ----------
 
     /// The question, asked for whoever is making the change, about the records as they were given.
@@ -673,11 +772,8 @@ impl<'a> Change<'a> {
         })
     }
 
-    /// The person of someone plainly removed, whose sign-in is there exactly once.
     fn removed_person(&self, id: &str) -> Option<&'a str> {
-        only_entry(self.center.records, "users", id)
-            .filter(|user| matches!(user.get_ref("Removed"), Value::Bool(true)))
-            .and_then(|user| id_of(user.get_ref("Person")))
+        removed_person(self.center.records, id)
     }
 
     /// Whether this request may be decided, and alone or not.

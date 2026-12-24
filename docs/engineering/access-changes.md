@@ -1,7 +1,7 @@
 # Changes to access
 
 How access changes once a center has several departments (protocol ACCESS-54 to ACCESS-70, planned): asking, deciding, ending,
-removing, taking a name out, stepping down. Who may do each is [the access question](access-question.md)'s, always; this page says what a change does.
+removing, taking a name out, stepping down, and saying that what was done from the account was seen. Who may do each is [the access question](access-question.md)'s, always; this page says what a change does.
 
 `change(center, by, change, now)` takes the center's access records, the id of who is asking, one change and the moment, and answers
 
@@ -13,7 +13,7 @@ preview, Salesforce to come) read the records, call it and save what it gives, a
 
 `now` is `{ "day": "2026-12-23", "at": "2026-12-23T19:04:00.000Z", "id": "<a new id>", "known": [{ "Id": "u9", "Name": "Riley Example" }] }`. `day` is the
 center's own day. `at` is kept as given. `id` is an id nothing in the records holds. `known` is everyone the sign-in lets through, users of Kvell or not, and
-nobody whose sign-in is turned off; missing or not a list, it is nobody. For an `addPosition` it has `"titleNames": true` too when the title holds someone's name, which the door works out; anything but exactly true says it doesn't.
+nobody whose sign-in is turned off; missing or not a list, it is nobody. For an `addPosition` it has `"titleNames": true` too when the title holds someone's name, which the door works out; anything but exactly true says it doesn't. For a `seen` it has `"toSee"`, the newest place in the record that waits to be seen ("The way back in"), when there is one.
 
 Words the question defines (an id, a user who counts, a position that counts, a super admin, a chain) mean the same here. **Given** means neither missing nor null.
 **Time hasn't ended** means a `To` that isn't given, or is a real date not before `now.day`, whatever the `From`.
@@ -39,8 +39,9 @@ are empty too when they are anything else. Fields and entries this page doesn't 
 | `erasedName` | `User`, the one named. No name, as in every entry |
 | `steppedDown` | What went |
 | `addedPosition` | `Position` (its new `Id`), `Part`, `Title` |
+| `seen` | None |
 
-Two more kinds are written by the center's move and by nothing here: `moved` and `named` ([access-move.md](access-move.md), "The first entries of the access record"). The move also keeps `leftOut` beside these lists, the ids it left out. Every change keeps it as it is.
+`named`, `putBack` and `triedToName` are the way back in's (below). Two kinds are written by the center's move: `moved` and `named` ([access-move.md](access-move.md), "The first entries of the access record"). The move also keeps `leftOut` beside these lists, the ids it left out. Every change keeps it as it is.
 
 **What went** is everything else the change took out, so the record alone says what someone had and when: `Holders`, each `{ "Position", "User", "From", "To" }`; `LetIns`, each
 `{ "LetIn", "User", "Part", "From", "To" }`; and `Requests`, each with the request's fields listed above but `Id`. `Position` and `LetIn` are the `Id`s. Each list is there only when something is in it, in the records' own order.
@@ -121,8 +122,27 @@ taken out again. `Erased` becomes true on every entry with that `Person`. Everyt
 **`{ "do": "addPosition", "part", "title" }`.** `runAccess` must be yes (`"notAllowed"`), `part` in `parts` exactly once (`"gone"`), `title` text with something in it besides spaces, tabs and line breaks
 (U+0020, U+0009, U+000A, U+000D), and at most 80 long, counted in UTF-16 units as JavaScript and Apex do (`"unreadable"`), and `now.titleNames` not true (`"namesSomeone"`). Adds an empty position, the title kept as given: `{ "Id": now.id, "Part", "Title", "Holders": [] }`.
 
+**`{ "do": "seen", "to" }`** says that a super admin has seen what was done from the account. `runAccess` must be yes (`"notAllowed"`), and `to` is the number `now.toSee` (`"gone"`, as when nothing waits), so saying it of an older one never says it of what came since. It gives and takes nothing.
+
 `alone` is true only for an approved request the question answered `"alone"`. `warn` is `"oneSuperAdmin"` when a `remove` or `stepDown` takes away someone who was a super admin, or might have been as the question counts the only
 one, and the super admins who count are then one person. It is null otherwise.
+
+## The way back in
+
+`nameSuper(center, user, now)` makes `user` a super admin when none can sign in ([access-move.md](access-move.md), "The way back in"). It is no change: nobody can ask for it, `change` never comes to it, and whoever calls it has settled that it may be. `now` is `{ "at", "id", "account", "by"? }`, `account` being `"cloudflare"` or `"salesforce"`, and `by` who ran it, where that is known.
+It answers `{ "ok": true, "center" }`, or `{ "ok": false, "why" }` in this order: `"unreadable"`, as check 1 above but for the day and the change; `"unknownPerson"` for an entry that is there and is neither a user who counts nor someone removed, or for no id; `"already"` for a super admin.
+
+- A user who counts gets `Super` true, and keeps what they have.
+- Someone removed is back, as the same person, their name with them. Someone not in `users` is added, `Person` being `now.id`. Either is a super admin with nothing else: any holder entry, let-in or request by them that was already there goes first.
+- Nobody else is changed, the super admins who were lost included.
+
+| `What` | Its fields beside `At` | Who writes it |
+|---|---|---|
+| `named` | `By` where it is known, `User`, `Account`, `"WayBack": true`, `NewPerson` or `Back` as in `approved`, and what went. The move's own `named` have no `WayBack` | `nameSuper` |
+| `putBack` | `By`, `Account`, and `"Behind": true` when the copy was behind and everyone in it was put back as removed | Salesforce |
+| `triedToName` | `Account` | Cloudflare, for a setting that ended without being used |
+
+**What waits to be seen** is each of these, but the move's own `named`, after the last `seen` in the record.
 
 ## What a door must do
 
@@ -153,7 +173,7 @@ Beside what the question asks of it:
   move would open the part to may decide on it once whatever would have opened it to them has ended, and it then opens nothing to them.
 - An approved request opens only what it asked for: a position's part or a let-in's, and what is under it, to its user; or a moved part, and what is under it, to those who open what it went under. Whoever decided is
   neither who asked, nor who it is for, nor someone it opens anything to, counted by `Person`, unless they are the only super admin and it is marked alone.
-- After any change, someone is a super admin if someone was.
+- After any change, someone is a super admin if someone was. Putting back a copy that was behind is no change: it makes one itself.
 - After a removal, no holder entry, let-in or request names any sign-in of that person.
 - The record only grows, by one entry a change, and what was in it is unchanged.
 - Adding a part, and the first super admin, are the doors' own: a department someone adds starts open to them alone (ACCESS-69), and whoever runs the account names the first (ACCESS-62).

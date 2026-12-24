@@ -3,7 +3,7 @@
 How one center goes from today's access (ACCESS-42 to ACCESS-53) to People and access (ACCESS-54 to ACCESS-70), and how a person is erased after that. Who may is [the access question](access-question.md)'s,
 what a change does is [changes to access](access-changes.md)'s, and what the doors do around them is [access at the door](access-door.md)'s and [Salesforce's page](access-salesforce.md)'s. The last section lists what this page changes in those.
 
-**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it four parts are built: erasing (5 of "The pull requests"), working out the move, `move(facts, answers, now)` (1), the switch on Cloudflare and in the preview (2), and the switch on Salesforce (3), whose Apex has never been compiled or run: its first dry run is still to come. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed; nor has "The calls the page makes". Only a test can open a move, and no center is moved.**
+**This is a design, reviewed twice by a reviewer who didn't write it; what changed after the second review hasn't been reviewed. Of it five parts are built: erasing (5 of "The pull requests"), working out the move, `move(facts, answers, now)` (1), the switch on Cloudflare and in the preview (2), the switch on Salesforce (3), and the way back in on both, with the copy (4). The Apex of 3 and 4 has never been compiled or run: its first dry run is still to come. What this page was wrong or silent on was settled as it was built, and hasn't been reviewed; nor has "The calls the page makes". Only a test can open a move or use the way back in, and no center is moved.**
 
 Three limits hold throughout:
 
@@ -270,7 +270,7 @@ The kept comparison is ids only: who was to open what, the super admins, how man
 
 Asking who opens what takes a query a person, and Salesforce allows 100 in a call. Giving 60 departments a new owner and their shares can pass 10,000 rows. So it can't all be one save. It is cut so that **the one save that matters is small, and everything before and after it is safe to stop.**
 
-`Kvell_Move__c` keeps the move: one record, private, named by no permission set, changed only by `KvellMove`, and once 4 is built by `KvellWayBack`, and by `KvellAccessStore` for the copy alone (a trigger, as on the access objects). It holds the stage and since when, the id of the last look or yes, who opened it, the draft, what the last look found, why the last yes stopped, the kept comparison, and the copy of the access records ("The way back in").
+`Kvell_Move__c` keeps the move: one record, private, named by no permission set, changed only by `KvellMove`, and by `KvellAccessStore` for the copy alone (a trigger, as on the access objects). It holds the stage and since when, the id of the last look or yes, who opened it, the draft, what the last look found, why the last yes stopped, the kept comparison, and the copy of the access records ("The way back in").
 
 1. **Hold.** At the yes, the stage becomes `holding`. Until it ends, three things are refused for everyone: changing who can open a location, adding one, removing one. Planning goes on. The words: "Access is being moved just now. Please try again in a few minutes. Nothing was saved." Those three lock this record first, and read the stage once they have it. So one already under way finishes before the hold begins, and one that waited out the switch finds the center moved and is refused, never going on by the old rules. This is asked only in a center not moved over, where there is such a record; one with none pays one small query on those three, and on a load, which asks whether to offer the page ("The calls the page makes").
    A center found moved then is refused in the hold's own words, and trying again is answered by the new rules.
@@ -279,7 +279,7 @@ Asking who opens what takes a query a person, and Salesforce allows 100 in a cal
 3. **The switch**, the job's last piece, one save. It locks the move's record and reads again, in one go, all that can be read so: every location, share row, permission set and profile that reads Kvell Center or sees all data, everyone who holds one, frozen account, role, and member of a group a share names. With that and what the job found it works out the move. If the yes is its own, the hold still counts, the mark is right and nothing stops it, it adds the `Kvell_Access__c` record, the first `Kvell_Access_Entry__c` entries and a history line for each location, writes the copy, and sets the stage to `moved`.
    The mark is right when the text of what the job found is, character for character, the one kept when the yes was checked, since the answers can't change under a hold and all the rest follows from the two. The job also takes a digest of all it can read in one go, as it begins and as it ends, and stops as if the mark differed when the two aren't the same.
    Of the answers, the words that were typed (`Name`, `Titles`) aren't kept past the switch: the access records hold them, where an erasure looks.
-   The copy is 4's. Until then the switch writes none.
+   The copy is read back with the rest before the switch counts as made.
    The center is moved over when this is saved, and not before. Everyone who should open a location is still shown it by the shares it had, so nobody is shut out in between.
 4. **The hourly job** is scheduled straight away, in a save of its own. So first and last days work, and shares are matched, however long the rest takes.
 5. **Tidying**, a job, 10 departments a piece, each piece a save of its own. For each department: the queue becomes the owner, the box is ticked, and the shares are matched. If one of its shares can't be saved, that department is put back whole, keeps its owner, and is named.
@@ -502,7 +502,7 @@ For when no super admin can sign in: they left, or lost their account. Departmen
 
 | | Salesforce | Cloudflare |
 |---|---|---|
-| How | The account runner runs `KvellWayBack.nameSuperAdmin('username');` in the Developer Console | They set `KVELL_NEW_SUPER_ADMIN` to today's date, the new one's email, the word `lost`, and the email of every super admin there is: `2027-03-02 riley@example.com lost dana@example.com morgan@example.com` |
+| How | The account runner runs `KvellWayBack.nameSuperAdmin('username');` in the Developer Console, with the Salesforce username of whoever is to be named | They set `KVELL_NEW_SUPER_ADMIN` to today's date, the new one's email, the word `lost`, and the email of every super admin there is: `2027-03-02 riley@example.com lost dana@example.com morgan@example.com` |
 | Who may | Someone with Modify All Data and Manage Users, looked up live | Whoever can change the Worker's settings |
 | Only when | Every super admin is off. Kvell can see that. One who has gone but still has an account is turned off or frozen in Salesforce first, on purpose | Every super admin in the records is listed as lost, when Kvell first sees the setting and again as it takes effect, **and none of them opens Kvell for the 14 days between** |
 | When it is done | At once, under the access lock | When the person named next signs in, once the 14 days are over and before 30 are |
@@ -527,6 +527,28 @@ For when no super admin can sign in: they left, or lost their account. Departmen
 - **If the copy isn't at the newest entry,** someone changed the data past Kvell. Then everyone in it is put back as removed, with no holder, let-in or request, and every location without a part gets one. The one named is the super admin, and everyone else is asked for again. Slow, but it opens nothing to anyone. With no copy that can be read, `putBack` refuses, and a builder has to help.
 
 On Cloudflare the access records are kept in the same save as everything else. If they can't be read, nothing can, and that is Cloudflare's own restore, as today.
+
+**As it is built** (4 of "The pull requests"). It is in `KvellWayBack` and `KvellAccessStore` on Salesforce, and in `cloudflare/wayBack.ts` on Cloudflare. Neither does anything outside a test, by the flag that keeps a move shut. What naming someone does to the records is one function in the three languages, `nameSuper` ([access-changes.md](access-changes.md), "The way back in"), held to one table. These were left open above, or it was wrong on them, and were settled as it was built; nobody but its builder has looked at them yet:
+
+- **On both**
+  - `named` is also what the move writes for its first super admins. The way back's has `"WayBack": true` too, and only those are pointed out.
+  - Super admins see it at the top until one of them says they have seen it: the change `seen`, which must name the newest there is, so what came since is never put away unseen. The page's words and the "Seen" button are 6's.
+- **On Salesforce**
+  - Whoever is named must have a Salesforce account that can use Kvell already: active, not frozen, with Kvell Admin. Otherwise the center would be left with a super admin who can't sign in.
+  - "Can't be read" means what refuses everyone: no record, text that isn't one JSON object, a list that is no list, or a time zone Salesforce doesn't know.
+  - `putBack` asks for a username that could be named even when nobody has to be, so nothing is half done. When nobody was named it says so.
+  - With the record and every entry gone, the copy alone still says that the center was moved over. It is then behind, and opens nothing.
+  - A copy that was behind says so in its entry, `"Behind": true`. The move's page gives that as the reason why someone opens a location no more.
+  - Putting back asks for every department's shares to be matched, as a job. Naming someone doesn't, since it opens nothing.
+  - The copy is in the move's own record, five fields of it. A center that has none (only a test's, made without the move) gets one that holds the copy alone. The access records are always locked first and this record second, so two saves can't wait on each other.
+- **On Cloudflare**
+  - A super admin opening Kvell counts by any sign-in of that person, but not by the one the setting names: they are there to be named.
+  - It counts whether or not the setting is still there. Taking the setting out and putting it back doesn't start the 14 days again, and a super admin who opens Kvell while it is out still ends it.
+  - Whoever is lost is listed by every email they sign in with, `lost` in small letters. The one named can't be among them. A list that leaves one out ends the setting, since it was shown to be wrong.
+  - A setting changed while it waits is a new one, with 14 days of its own, and the old one is spent.
+  - However it ends but by being used, once Kvell has taken it up, the record gains an entry `triedToName`, which every super admin is shown. One that is no setting at all, isn't due yet, or is over 7 days old, changes nothing and is only said in the log.
+  - When a super admin's opening Kvell can't be written down, they are told so and asked to try again, rather than let past as if they hadn't.
+  - A place that holds nothing about it, with no such setting, keeps nothing for it and reads nothing more than one small key.
 
 ## The steps outside the records, on Salesforce
 
@@ -669,13 +691,15 @@ Each goes into `departments`, with GitHub's checks and a security review. Those 
 | 6 | **The page**, before the yes and for the check, that the move goes one way, the words for the new entries, and the one-admin center. **The owner sees a picture of the page first** | Screen pictures, keyboard and screen reader checks; every "must be answered" holds the button off; a stop and a "Go on" | Only in the preview's made-up centers |
 | 7 | **Ready.** The flag taken away, statements in force, the skills (a new `move-over` for Salesforce and one for Cloudflare, and `deploy-to-org`, `private-locations`, `put-kvell-on-cloudflare` and `move-kvell` brought up to date), and the written result of the rehearsal | `protocol.test.js`; the rehearsal followed from the skill alone by someone who didn't write it; every center not moved over the same as before in every shared case | Not until a center is moved |
 
-**5 went first, and is built.** It needed only what was built before it. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through. The copy an erasure saves comes with 4.
+**5 went first, and is built.** It needed only what was built before it. It leaves out the entries that belong to the move (`moved`, `named`), since nothing writes them yet. Of those only `moved` holds names and titles, so 2 and 3, which write it, each add it to what an erasure looks through. The copy an erasure saves came with 4.
 The check that a title holds nobody's full name is one in each language, by the matching an erasure uses (HIST-30), and both adding a position and the move ask it: `holds_full_name` in `core/engine/access/src/names.rs`, `namesSomeone` in `core/door/wholeName.ts`, and `KvellErase.namesSomeone`.
 Bringing the matching together also changed what erasing finds with the keeper in Rust, which Cloudflare runs: it now matches ten letters that have a second small form (the micro sign with the Greek mu, U+00B5, and nine Cyrillic ones, U+1C80 to U+1C88) with their usual small letters and capitals, as `memoryDoor.js` and `KvellErase` already did. A shared case of each door table holds it.
 
 **3 is built, and none of it has run.** Its Apex tests play copies 1 to 8, 10 and 11, copy 10 as made-up facts and not real accounts, and do each job in turn within one test, since a test may have Salesforce run only one. So a job started from a job, the hourly job by itself, the lock two people wait for, and a save of a queue, a schedule or a permission set beside Kvell's records are still to be seen. To check besides: that a super admin may schedule the hourly job, that whoever runs the account can ask `UserRecordAccess` about others, and that a test reads the text of Apex.
 
-1 came next, and then 2 and 3 side by side, all built. 4 is next. 6 needs 2 and 3. 7 needs them all.
+**4 is built, and none of its Apex has run.** The Cloudflare half ran in the tests of `cloudflare/wayBack.test.mjs`. On Salesforce, `KvellAccessDoorCasesTest` compares the copy with the records after every shared case, `KvellMoveSwitchTest` after the switch, `KvellAccessStoreTest` after names are taken out and after a save that fails, and `KvellWayBackTest` has the way back itself. Not to be seen in a test: two people at once, one of them waiting for the copy's record; and how much memory and time the second long row costs a large center, which the dry run has to measure.
+
+1 came next, and then 2 and 3 side by side, and then 4, all built. 6 needs 2 and 3. 7 needs them all.
 After 7 there are two separate yeses, both the owner's: bringing `departments` into `main`, and the first real center.
 
 ## What this changes in the other pages
@@ -683,11 +707,11 @@ After 7 there are two separate yeses, both the owner's: bringing `departments` i
 Changed in the pull request that builds each.
 
 - **access-question.md:** nothing.
-- **access-changes.md:** the changes `eraseName` and `seen` (a super admin has looked at who was named from the account; it gives and takes nothing); `Erased` on a user, gone when they are let back in; `leftOut`, kept as it is; a reason for a title that holds a name; the entries `moved`, `named`, `seen`, `putBack`, `erasedName`; and "what was in the record is unchanged" gains the erasure's two fields.
-- **access-door.md:** "No call puts it there, and none takes it away" becomes: only the move puts it there, and nothing takes it away. `peopleAndAccess` gains `"one"`. The call `findToErase`, and an erasure `elsewhere`. The calls `movePage` and `changeMove`, and a load's `move`. On Cloudflare a name taken out is remembered again only by a new sign-in. The state's new name. What it left to settle about one department and one admin is settled here.
+- **access-changes.md:** the changes `eraseName` and `seen` (a super admin has looked at who was named from the account; it gives and takes nothing); `Erased` on a user, gone when they are let back in; `leftOut`, kept as it is; a reason for a title that holds a name; the entries `moved`, `named`, `seen`, `putBack`, `triedToName`, `erasedName`; and "what was in the record is unchanged" gains the erasure's two fields.
+- **access-door.md:** "No call puts it there, and none takes it away" becomes: only the move puts it there, and nothing takes it away. `peopleAndAccess` gains `"one"`. The call `findToErase`, and an erasure `elsewhere`. The calls `movePage` and `changeMove`, and a load's `move`. The access page's `toSee`, and what a door does for the way back in, which no call reaches. On Cloudflare a name taken out is remembered again only by a new sign-in. The state's new name. What it left to settle about one department and one admin is settled here.
 - **access-salesforce.md:** the store's one way to make the record; `finish` goes on with everything the move left; `KvellMove.page` and `KvellMove.change` among the calls, with `KvellMove` in `Kvell_Admin`'s class access; the trigger keeps an owner until the tidying; two entry fields can be rewritten by an erasure; a copy saved with every save; `Kvell_Move__c` on the list of objects no permission set names.
   "Reads past the person" gains `KvellMove` (who opens each location today, for the account runner alone) and `KvellEraseElsewhere` (one person by whole name, for a super admin alone, answering only an id and a name).
-- **The agreed architecture, section 9,** says that after the move Cloudflare's old email setting is "only the way back in if all are lost". Here it isn't: the way back has a setting of its own, `KVELL_NEW_SUPER_ADMIN`. The old one, left as it was, would go on naming whoever it named years ago, with no day, no wait and no single use. Section 9 is changed in the pull request that builds the way back.
+- **The agreed architecture, section 9,** says that after the move Cloudflare's old email setting is "only the way back in if all are lost". Here it isn't: the way back has a setting of its own, `KVELL_NEW_SUPER_ADMIN`. The old one, left as it was, would go on naming whoever it named years ago, with no day, no wait and no single use. Section 9 is kept outside this repository, so it wasn't changed with 4: it is still to be done, by whoever keeps it.
 
 **Not in this piece,** and to know about: no change yet adds a division, renames a position or the top part, changes the time zone, or says two sign-ins are or aren't one person. A center moved now is a flat tree until a division can be added. That is needed before a center with real divisions uses it, not before the move.
 Nor does any screen add a position, though the door can. Every location moved has one. A location added later has none, so nobody can be put in charge of it alone until a screen can add one. Until then whoever is in charge of the whole center asks for others there, or a super admin where nobody is.

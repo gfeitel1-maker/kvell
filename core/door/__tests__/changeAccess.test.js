@@ -1,7 +1,7 @@
 // Changes to access in JavaScript (docs/engineering/access-changes.md): every case of the shared table
 // (KvellAccessChangeCases.json), then rules by hand, odd input, and what must hold after any change.
 // Every name is invented.
-import { change } from '../changeAccess.ts';
+import { change, nameSuper, toSee } from '../changeAccess.ts';
 import { may } from '../mayAccess.ts';
 import table from '../cases/staticresources/KvellAccessChangeCases.json';
 
@@ -57,6 +57,33 @@ describe('changes to access, the shared cases', () => {
 
     test.each(table.cases)('$name', (c) => {
         expect(make(table.centers[c.center], c.by, c.change, c.now)).toStrictEqual(c.answer);
+    });
+});
+
+describe('the way back in, the shared cases', () => {
+    test('the table has some, each named once and about a center it holds', () => {
+        expect(table.named.length).toBeGreaterThan(0);
+        expect(new Set(table.named.map((c) => c.name)).size).toBe(table.named.length);
+        expect(table.named.filter((c) => !Object.hasOwn(table.centers, c.center)).map((c) => c.name)).toEqual([]);
+    });
+
+    test.each(table.named)('$name', (c) => {
+        expect(nameSuper(freeze(copy(table.centers[c.center])), c.user, freeze(c.now))).toStrictEqual(c.answer);
+    });
+
+    test('no change anyone can ask for names a super admin', () => {
+        for (const what of ['nameSuper', 'named', 'putBack', 'triedToName']) expect(make(center(), 'u1', { do: what, user: 'u9' })).toEqual(why('unreadable'));
+    });
+
+    test('odd records name nobody', () => {
+        for (const odd of [null, undefined, 5, 'odd', []]) expect(nameSuper(odd, 'u9', at())).toEqual(why('unreadable'));
+        expect(nameSuper(center(), 'u9', null)).toEqual(why('unreadable'));
+    });
+
+    test('what waits to be seen is all that was done from the account since a super admin last said so', () => {
+        const [named, put, tried, seen] = [{ What: 'named', WayBack: true }, { What: 'putBack' }, { What: 'triedToName' }, { What: 'seen' }];
+        const byMove = { What: 'named' };
+        expect([[], [byMove, named], [named, seen], [named, seen, put, byMove, tried], [null, 5, tried], undefined].map(toSee)).toEqual([[], [1], [], [2, 4], [2], []]);
     });
 });
 

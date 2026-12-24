@@ -615,6 +615,7 @@ test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, o
     }
     read.delete('KVELL_LOCAL_PERSON'); // only on the builder's own computer (CLOUD-1)
     read.delete('KVELL_MOVE'); // read, but no move can be opened before the last pull request of docs/engineering/access-move.md, which writes its skill
+    read.delete('KVELL_NEW_SUPER_ADMIN'); // the same: the way back in does nothing before then
     const config = JSON.parse(fs.readFileSync(new URL('wrangler.jsonc', here), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
     read.delete(config.assets.binding); // the screens and the place, named in wrangler.jsonc itself
     for (const b of config.durable_objects.bindings) read.delete(b.name);

@@ -154,6 +154,9 @@ export interface Door {
     /** Who has access, and a change to it (docs/engineering/access-door.md); `openers` for anyone but a super admin. */
     accessPage(as?: As): { ok: boolean; message?: string; openers?: PartOpeners[]; [field: string]: unknown };
     changeAccess(change: unknown, as?: As): unknown;
+    /** The way back in (docs/engineering/access-move.md), for cloudflare/wayBack.ts alone, which settles that it may be: someone named a super admin from the account, and a try that came to nothing. */
+    nameSuperAdmin(user: string): { ok: true } | { ok: false; why: string };
+    triedToName(): { ok: true } | { ok: false; why: string };
     /** A center's move to People and access (docs/engineering/access-move.md), for core/door/moveDesk.ts alone, which asks who may. */
     moveLook(answers: unknown, as?: As & MoveFrom): MoveLook;
     moveOver(answers: unknown, as?: As & MoveFrom & { text?: string }): { ok: true } & MovedOver | { ok: false; why: 'moved' | 'shown' | 'unanswered' | 'unexplained' | 'notKept' };

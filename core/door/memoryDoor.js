@@ -29,7 +29,8 @@
  *   ACCESS-47); only an empty location is removed (ACCESS-48), and its history goes with it;
  * - in a center moved over (its saved state holds `access`), who may do what is the access question's instead
  *   (mayAccess.ts), and accessPage and changeAccess show and change it (docs/engineering/access-door.md); moveLook, moveOver and
- *   moveCheck move one over, for core/door/moveDesk.ts alone (docs/engineering/access-move.md);
+ *   moveCheck move one over, for core/door/moveDesk.ts alone, and nameSuperAdmin and triedToName are the way back in, for
+ *   cloudflare/wayBack.ts alone (docs/engineering/access-move.md);
  * - a teacher or a room is never removed by a removal, as Salesforce's permission set refuses it (ACCESS-3,
  *   D232); Undo of adding one still takes it away here, where Salesforce refuses (an open difference,
  *   docs/engineering/door-contract.md);
@@ -44,7 +45,7 @@
  * question, its changes, a center's move to it (moveAccess.ts) and where a name is written in text (wholeName.ts): whether a usual block repeats onto a date (R36) is the keeper's own
  * (blockAppliesOn, below), as KvellDoor has its own in Apex, both held to the door's cases.
  */
-import { change as accessAfter } from './changeAccess.ts';
+import { change as accessAfter, nameSuper, toSee } from './changeAccess.ts';
 import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
 import { move } from './moveAccess.ts';
 import { escaped, halfText, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
@@ -878,7 +879,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const known = Object.entries(users).filter(([Id]) => !left.includes(Id)).map(([Id, Name]) => ({ Id, Name }));
         const handed = handedOver(['remove', 'eraseName'].includes(change?.do) ? change.user : undefined);
         const titleNames = change?.do === 'addPosition' && namesSomeone(change.title, everyone().map((p) => p.name));
-        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames });
+        const done = accessAfter(handed, actor, change, { day: today(), at: now(), id, known, titleNames, toSee: toSee(access?.record).at(-1) ?? null });
         return done.ok ? { ...done, center: putBack(handed, done.center) } : done;
     }
 
@@ -2092,7 +2093,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     };
                     const requests = all.requests.map((r) => (isRecord(r) ? { ...r, may: wouldBe(r), shows: shownOf(access, r, day) } : r));
                     const pointOut = all.record.flatMap((e, i) => (isRecord(e) && e.What === 'approved' && e.Want === 'super' && e.Alone === true ? [i] : []));
-                    return clone({ ok: true, me: by, day, zone: access.zone, ...all, parts, requests, people: everyone(), pointOut });
+                    return clone({ ok: true, me: by, day, zone: access.zone, ...all, parts, requests, people: everyone(), pointOut, toSee: toSee(access.record) });
                 }
                 const mayAsk = (part) => asked(by, { do: 'ask', part }) === 'yes';
                 const theirs = parts.filter((p) => isRecord(p) && mayAsk(p.Id));
@@ -2144,6 +2145,26 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const made = ['requests', 'letIns', 'positions'].some((list) => entriesOf(access[list]).some((e) => e.Id === id));
                 return { ok: true, alone: done.alone, id: made ? id : null };
             });
+        },
+        /**
+         * The way back in (docs/engineering/access-move.md), for cloudflare/wayBack.ts alone, which settles that it may be: `user` is a super
+         * admin, named from the account and by nobody Kvell can tell.
+         */
+        nameSuperAdmin(user) {
+            if (!movedOver) return { ok: false, why: 'notMoved' };
+            tick(1000);
+            const done = nameSuper(access, user, { at: now(), id: takeId(), account: 'cloudflare' });
+            if (!done.ok) return done;
+            access = done.center;
+            return { ok: true };
+        },
+        /** Kept in the access record, for every super admin to see: someone tried that from the account, and it came to nothing. */
+        triedToName() {
+            if (!movedOver) return { ok: false, why: 'notMoved' };
+            if (!isRecord(access) || (!isBlank(access.record) && !Array.isArray(access.record))) return { ok: false, why: 'unreadable' };
+            tick(1000);
+            access = { ...access, record: [...listIn(access.record), { At: now(), What: 'triedToName', Account: 'cloudflare' }] };
+            return { ok: true };
         },
         /**
          * A center's move to People and access (docs/engineering/access-move.md), for core/door/moveDesk.ts alone, which asks who may. Worked
