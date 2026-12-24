@@ -88,23 +88,20 @@ function put<T>(list: T[] | undefined, isSame: (one: T) => boolean, said: T | nu
     return at < 0 ? [...held, said] : held.map((one, i) => (i === at ? said : one));
 }
 
-/** The yes to one super admin names someone, so it is taken back where another answer may change who that is. */
-function oneTakenBack(answers: Answers, edit: Extract<Edit, { q: 'keep' | 'super' }>): Pick<Answers, 'One'> {
-    const superOf = (id: Id): boolean => answers.Supers?.some((s) => s.User === id && s.Yes) === true;
-    const isKept = (id: Id): boolean => answers.Keep?.find((k) => k.User === id)?.Yes !== false;
-    const isOther = edit.q === 'super' ? superOf(edit.user) !== (edit.yes === true) : edit.users.some((id) => superOf(id) && isKept(id) !== edit.yes);
-    return answers.One && isOther ? { One: false } : {};
-}
+/** Who is said to be a super admin, and is kept: the yes to one super admin is to them alone. */
+const supersIn = (answers: Answers): string => JSON.stringify((answers.Supers ?? []).filter((s) => s.Yes && answers.Keep?.find((k) => k.User === s.User)?.Yes !== false).map((s) => s.User).sort());
+/** So it is taken back where another answer changes who that is. */
+const oneHeld = (was: Answers, now: Answers): Answers => (was.One && supersIn(was) !== supersIn(now) ? { ...now, One: false } : now);
 
 /** The answers with one more given, everything else as it was: the door keeps all of them at once. */
 export function answered(answers: Answers, edit: Edit): Answers {
     switch (edit.q) {
         case 'keep':
-            return { ...answers, ...oneTakenBack(answers, edit), Keep: edit.users.reduce((list, User) => put(list, (k) => k.User === User, { User, Yes: edit.yes }), answers.Keep ?? []) };
+            return oneHeld(answers, { ...answers, Keep: edit.users.reduce((list, User) => put(list, (k) => k.User === User, { User, Yes: edit.yes }), answers.Keep ?? []) });
         case 'place':
             return { ...answers, Places: put(answers.Places, (p) => p.User === edit.user && p.Location === edit.location, { User: edit.user, Location: edit.location, As: edit.as }) };
         case 'super':
-            return { ...answers, ...oneTakenBack(answers, edit), Supers: put(answers.Supers, (s) => s.User === edit.user, edit.yes === null ? null : { User: edit.user, Yes: edit.yes }) };
+            return oneHeld(answers, { ...answers, Supers: put(answers.Supers, (s) => s.User === edit.user, edit.yes === null ? null : { User: edit.user, Yes: edit.yes }) });
         case 'one':
             return { ...answers, One: edit.yes };
         case 'same':
@@ -143,9 +140,11 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
     let adding = ''; // the email of someone just added here, until the page has them
     const added = new Set<Id>(); // everyone added here: nothing new to whoever did it
     const edits = new Map<string, Edit>(); // given, and not known to be kept
+    let oneFor = ''; // whom the held yes to one super admin was given for (supersIn)
     let isTypedGone = false; // an erasure cleared what was typed, and nothing was typed since that was shown
     const tell = (more: Partial<Move>) => show((held = { ...held, ...more }));
-    const laidOver = (answers: Answers | undefined): Answers => [...edits.values()].reduce(answered, answers ?? {});
+    /** That to one super admin last, since the others say who that is. */
+    const laidOver = (answers: Answers | undefined): Answers => [...edits.values()].sort((a, b) => Number(a.q === 'one') - Number(b.q === 'one')).reduce(answered, answers ?? {});
 
     function again(): void {
         clearTimeout(timer);
@@ -190,6 +189,8 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
             const common = { stage: page.stage, now: page.salesforce ?? null, reading: false, error: '', ranOut, unheard: false };
             if (isWaiting(page.stage)) tell(held.page ? common : { ...common, page });
             else {
+                const one = edits.get('one');
+                if (one?.q === 'one' && one.yes && supersIn(laidOver(page.answers)) !== oneFor) edits.delete('one'); // another tab made it someone else
                 // Together, not one by one: one that matches alone may be what puts right what another takes back.
                 if (page.stage !== 'draft' || JSON.stringify(laidOver(page.answers)) === JSON.stringify(page.answers ?? {})) edits.clear();
                 tell({ ...common, page: withTypedGone(page), before: changedFrom(page), answers: laidOver(page.answers), unkept: edits.size, ...(edits.size ? {} : { answerProblem: '' }) });
@@ -270,13 +271,13 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         }
         else if (work.do === 'keepAnswers') await keepAnswers();
         else if (work.do === 'answer') {
-            const { One } = held.answers;
+            const now = answered(held.answers, work.edit); // as the page shows it, so the same with a connection and without
+            if (work.edit.q === 'one') oneFor = supersIn(held.answers);
             edits.delete(about(work.edit)); // the last given is laid over last
             edits.set(about(work.edit), work.edit);
-            const answers = laidOver(held.page?.answers);
-            if (One && !answers.One && work.edit.q !== 'one') edits.delete('one'); // taken back, so not to be given again with the rest
+            if (held.answers.One && !now.One) edits.set('one', { q: 'one', yes: false }); // taken back, by this or by itself
             if (work.sawGone) isTypedGone = false;
-            tell({ answers, unkept: edits.size });
+            tell({ answers: laidOver(held.page?.answers), unkept: edits.size });
             await keepAnswers();
         } else await change(work);
     };

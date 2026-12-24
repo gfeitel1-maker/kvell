@@ -461,3 +461,52 @@ test('an answer given while Kvell is asked to look again is kept once it has', a
     expect(d.sent().map((c) => c.do)).toEqual(['look', 'answer']);
     expect(d.last().unkept).toBe(0);
 });
+
+describe('the yes to one super admin is to whoever it was given for', () => {
+    const sup = (user, yes) => ({ q: 'super', user, yes });
+    const supers = (...ids) => ids.map(([User, Yes]) => ({ User, Yes }));
+    const one = { q: 'one', yes: true };
+
+    test("another tab making someone else the only one takes it away, and leaves the rest of what was answered", async () => {
+        const d = door();
+        d.kept.answers = { Supers: supers(['ana', true]) };
+        await d.work({ do: 'open' });
+        Object.assign(d.kept, { answers: { Supers: supers(['ana', false], ['bea', true]) }, draft: 3 });
+        await Promise.all([one, { q: 'name', name: 'Maple' }].map((edit) => d.work({ do: 'answer', edit })));
+        expect(d.kept.answers).toEqual({ Supers: supers(['ana', false], ['bea', true]), Name: 'Maple' });
+        expect(d.last()).toMatchObject({ answers: d.kept.answers, unkept: 0 });
+    });
+
+    test('another tab answering something else leaves it said', async () => {
+        const d = door();
+        d.kept.answers = { Supers: supers(['ana', true]) };
+        await d.work({ do: 'open' });
+        Object.assign(d.kept, { answers: { Supers: supers(['ana', true]), Keep: [{ User: 'lee', Yes: false }] }, draft: 3 });
+        await d.work({ do: 'answer', edit: one });
+        expect(d.kept.answers.One).toBe(true);
+    });
+
+    test.each([
+        ['given in between', {}, [sup('ana', false), one, sup('ana', true)]],
+        ['kept before', { Supers: supers(['ana', true], ['bea', false]), One: true }, [sup('ana', false), sup('ana', true)]]
+    ])('one %s goes once the super admins change, with a connection or without', async (_, more, given) => {
+        const kept = [];
+        for (const isOffline of [false, true]) {
+            let isDown = false;
+            const d = door({ change: async () => {
+                if (isDown) throw lost();
+                return null;
+            } });
+            d.kept.answers = { Supers: supers(['ana', true], ['bea', true]), ...more };
+            await d.work({ do: 'open' });
+            isDown = isOffline;
+            for (const edit of given) await d.work({ do: 'answer', edit });
+            expect(d.last().answers.One).toBe(false);
+            isDown = false;
+            await d.work({ do: 'read' });
+            kept.push(d.kept.answers);
+        }
+        expect(kept[0].One).toBe(false);
+        expect(kept[1]).toEqual(kept[0]);
+    });
+});
