@@ -106,7 +106,7 @@ In the `KvellCenter` trigger, only when moved over (`KvellAccessDepartments`; `K
 Seen in Salesforce check-only runs on 2026-12-24, and not found in its documentation. Once a location has been deleted and the delete rolled back, Salesforce refuses the next save of it by someone who reaches it through a share: "insufficient access rights on cross-reference id". Their share is there still, and `UserRecordAccess` says they can edit.
 It comes in the same transaction and in the later tests of a class. It comes in a center not moved over too, and whether or not the trigger sets the owner or the box. Whether it lasts into someone's next request isn't known.
 
-So `KvellDoor.removeLocation` does every check, and saves what changes in access, before the delete, and nothing after the delete can refuse. A test that really deletes a location is in `KvellAccessRemovalsTest`, apart from those that save one's settings. Only a delete that itself fails can still be rolled back.
+So `KvellDoor.removeLocation` does every check, and saves what changes in access, before the delete, and nothing after the delete can refuse. A test that really deletes a location mustn't share a class with one that later saves that location's settings through a share, so those of `KvellAccessSavesTest` are apart, in `KvellAccessRemovalsTest`. Only a delete that itself fails can still be rolled back.
 
 ## Shares
 

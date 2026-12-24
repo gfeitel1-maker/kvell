@@ -263,13 +263,21 @@ private class KvellAccessRemovalsTest {
         Test.startTest(); // its own count of queries
         Map<String, Object> answer = send('Dana', 'Birch', removing('Birch'));
         Test.stopTest();
-        Assert.areEqual(false, answer.get('ok'), 'it is refused');
-        Set<Object> checks = new Set<Object>{
-            NO_ACCESS, KvellLocations.IN_USE, KvellAccessParts.PART_UNDER, KvellAccessParts.UNREADABLE, KvellAccessParts.BUSY, 'You can\'t remove your only location.'
-        };
-        Assert.isFalse(checks.contains(answer.get('message')), 'by the delete, past every check: ' + answer.get('message'));
+        Assert.areEqual('refused', answer.get('kind'), String.valueOf(answer));
         Assert.isFalse(KvellDoor.isRemoving(places.get('Birch')), 'the door no longer says it is removing it');
         Assert.areEqual(before, everything(), 'its part, what was given there, the access record and the location are as they were');
+        // What refused it was the delete itself, past every check: deleted without the door, Salesforce says the very same.
+        String said;
+        KvellDoor.removing = places.get('Birch');
+        try {
+            KvellLocations.remove(places.get('Birch'));
+        } catch (DmlException e) {
+            said = KvellAnswers.refusedSave(e);
+        }
+        KvellDoor.removing = null;
+        Assert.isNotNull(said, 'the delete is refused without the door too');
+        Assert.isFalse(said.contains('cross-reference'), said);
+        Assert.areEqual(said, answer.get('message'), 'the delete\'s own words');
     }
 
     // ---------- a center not moved over ----------
