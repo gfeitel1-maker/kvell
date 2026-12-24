@@ -198,7 +198,7 @@ describe('ending one thing someone has', () => {
             title: 'Take Jordan Example out of charge of Early childhood?',
             now: ['Takes Jordan out of charge of Early childhood. Lee Example stays.', 'Jordan can no longer open Early childhood.', 'Jordan can no longer ask for others to get in there.'],
             stays: ['Anything else they have in Kvell.', 'The history.'],
-            yes: 'End it', done: 'Ended. Jordan Example is no longer in charge of Early childhood.', isOwn: false
+            yes: 'End it', done: 'Ended. Jordan Example is no longer in charge of Early childhood.'
         });
         expect(view().taking(holding('p-kids', 'sam')).now).toEqual(['Takes Sam out of charge of Children. Nobody else is in charge there, so it will be empty.', 'Sam can no longer open Children, Early childhood and After school.', 'Sam can no longer ask for others to get in there.']);
     });
@@ -232,6 +232,7 @@ describe('ending one thing someone has', () => {
         const letIns = [{ Id: 'l4', User: 'dana', Part: 'after', From: '2026-09-01', To: null }];
         const mine = view({ letIns }).taking({ do: 'end', letIn: 'l4' });
         expect([mine.title, ...mine.now, mine.done]).toEqual(['Stop letting yourself in to After school?', 'Stops letting you in to After school.', 'You can no longer open After school.', 'Ended. You are no longer let in to After school.']);
+        expect(mine.own).toEqual(['after']);
         const people = page().people.map((p) => (p.id === 'jordan' ? { ...p, name: null } : p));
         expect(view({ people }).taking({ do: 'end', letIn: 'l1' }).now[1]).toBe('They can no longer open After school.');
     });
@@ -256,7 +257,12 @@ describe('ending one thing someone has', () => {
         const one = v.taking({ do: 'end', letIn: 'l1' });
         expect(one.now).toEqual(['Stops letting Jordan in to After school, until Jun 30, 2027.']);
         expect(one.stays[0]).toBe('Jordan can still open After school, by another sign-in of theirs.');
-        expect(v.taking({ do: 'end', letIn: 'l6' })).toMatchObject({ title: 'Stop letting Riley Example (another sign-in of yours) in to After school?', isOwn: false });
+        expect(v.taking({ do: 'end', letIn: 'l6' })).toMatchObject({ title: 'Stop letting Riley Example (another sign-in of yours) in to After school?' });
+        expect(v.taking({ do: 'end', letIn: 'l6' })).not.toHaveProperty('own');
+        // In charge there by both: the other may still ask, so nothing says they can't.
+        const both = view({ users }).taking(holding('p-early', 'jordan'));
+        expect(both.now).toEqual(['Takes Jordan out of charge of Early childhood. Lee Example stays.']);
+        expect(both.stays[0]).toBe('Jordan can still open Early childhood, by another sign-in of theirs.');
     });
 
     test('a request they made there that can then only be refused is said, and none of a super admin, who may still ask', () => {
@@ -280,7 +286,7 @@ describe('stepping down', () => {
         const requests = [{ Id: 'r', Want: 'super', User: 'lee', AskedBy: 'dana' }, { Id: 's', Want: 'super', User: 'sam', AskedBy: 'morgan' }, { Id: 't', Want: 'letIn', Part: 'after', User: 'lee', AskedBy: 'dana' }];
         const letIns = [{ Id: 'l4', User: 'dana', Part: 'after', From: '2026-09-01', To: null }];
         expect(view({ requests, letIns }).taking(down)).toEqual({
-            title: 'Step down as a super admin?', yes: 'Step down', done: 'You are no longer a super admin.', isOwn: true,
+            title: 'Step down as a super admin?', yes: 'Step down', done: 'You are no longer a super admin.', own: [],
             now: ['Stops you being a super admin. You can no longer decide who has access, remove people or see the access record.', 'Closes the waiting request: Lee Example, made a super admin.', "You can't undo it yourself: a super admin would have to ask for you again."],
             stays: ['You stay let in to After school.', 'The history.']
         });
@@ -292,6 +298,13 @@ describe('stepping down', () => {
         const take = view({ letIns }).taking(down);
         expect(take.now[1]).toBe('Kvell then opens nothing to you until what you have begins.');
         expect(take.stays).toEqual(['You are let in to After school from Sep 1, 2027.', 'The history.']);
+    });
+
+    test('what another sign-in of yours has while it is turned off isn\'t said to stay', () => {
+        const users = [...page().users, { Id: 'riley', Person: 'dana' }];
+        const letIns = [{ Id: 'l6', User: 'riley', Part: 'after', From: '2026-09-01', To: null }];
+        const people = page().people.map((p) => (p.id === 'riley' ? { ...p, standing: 'off' } : p));
+        expect(view({ users, letIns, people }).taking(down).stays).toEqual(['The history.']);
     });
 
     test('only while another super admin who can sign in is left, whoever else has a sign-in of yours', () => {

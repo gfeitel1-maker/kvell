@@ -302,6 +302,33 @@ describe('a center whose access Kvell keeps', () => {
         await settle();
         expect(app(el)).not.toBeNull();
         expect(el.shadowRoot.querySelector('[role=alert]').textContent).toContain('Camp is no longer available.');
+        // Stepping down then opens and closes no location, so what is held stays held.
+        for (const action of ['step-down', 'take-yes', 'take-yes']) {
+            people(app(el)).shadowRoot.querySelector(`[data-action=${action}]`).click();
+            await settle();
+        }
+        expect(app(el).data.center).toBeDefined();
+        expect(el.shadowRoot.querySelector('[role=alert]').textContent).toBe("Camp is no longer available. Changes can't be saved.");
+        expect(people(app(el))).toBeNull();
+        expect(app(el).notice.text).toBe('You are no longer a super admin.');
+    });
+
+    test('one\'s own ended while a newer read takes the first one\'s place: still said to be one\'s own', async () => {
+        const { el } = await open('morgan');
+        await go(el, 'people');
+        const read = loadCenter.getMockImplementation();
+        const waiting = [];
+        loadCenter.mockImplementation((given) => new Promise((resolve) => waiting.push(() => resolve(read(given)))));
+        await endOwn(people(app(el)).shadowRoot);
+        app(el).dispatchEvent(new CustomEvent('newyear', { detail: { from: '2027-08-30' } }));
+        await settle();
+        expect(waiting).toHaveLength(2);
+        for (const answer of waiting) {
+            answer();
+            await settle();
+        }
+        expect(app(el)).toBeNull();
+        expect(people(el).shadowRoot.querySelector('[data-said]').textContent).toBe('Ended. You are no longer let in to Camp.');
     });
 
     test('Setup\'s Who can open points to it, and asks nothing', async () => {

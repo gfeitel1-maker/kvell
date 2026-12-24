@@ -401,6 +401,26 @@ describe('while the door is asked, and when it can\'t be', () => {
         expect(cards(el)[0]).toBe('Lee Example is removed');
     });
 
+    test('one\'s own let-in ended and the page then lost says so, each time it is tried; stepped down, once it is tried again', async () => {
+        for (const steps of [['end'], ['step-down', 'take-yes']]) {
+            const now = {};
+            const { el, door } = await over('morgan', now);
+            for (const action of steps) await press(el, action === 'end' ? '[data-action=end][data-id=in-morgan]' : `[data-action=${action}]`);
+            // Saved, then every reading of the page fails.
+            const change = door.changeAccess;
+            door.changeAccess = (...given) => {
+                now.fails = ['page'];
+                now.words = { page: 'The connection was lost.' };
+                return change(...given);
+            };
+            await press(el, '[data-action=take-yes]');
+            expect(text(el, '[data-said]')).toMatch(/no longer/);
+            expect(text(el, '[data-error]')).toBe(steps[0] === 'end' ? 'The connection was lost.' : null);
+            await press(el, '[data-action=read]');
+            expect(text(el, '[data-error]')).toBe('The connection was lost.');
+        }
+    });
+
     test('decided with both calls lost: focus is on what is said, then on the request once it is there again', async () => {
         const now = {};
         const { el } = await over('morgan', now);

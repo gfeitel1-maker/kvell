@@ -11,8 +11,8 @@ let tokens = 0; // each change's own token, so only the answer to it settles it
 const ENTRIES = 25; // of the access record at a time
 const WHAT_IS_SAID = 'what is said'; // focused: what was just said, or where nothing was, the first card's title
 
-/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, whether it is one's own access, and what is said where it isn't there to be done any more. */
-type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'other', user?: Id, request?: string, done: string, own?: boolean, gone?: string };
+/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, the parts it closes to oneself where it is one's own access, whether this page goes with it, and what is said where it isn't there to be done any more. */
+type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'other', user?: Id, request?: string, done: string, own?: Id[], isLast?: boolean, gone?: string };
 
 /**
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
@@ -58,7 +58,7 @@ export default class KvellPeople extends LightningElement {
     placeProblem = '';
     superProblem = '';
     warned = ''; // the door's warning, waiting for "all the same"
-    ownEnded = false; // one's own access was changed, so a page refused now is as it should be, and the frame says what is next
+    hasStepped = false; // stepped down, so the page refused next is as it should be
     asked = 0; // each ask that went through starts the form afresh
     sent: Sent | null = null;
     focusAfter: string | null = null; // a selector, or WHAT_IS_SAID, focused once it is drawn
@@ -132,6 +132,7 @@ export default class KvellPeople extends LightningElement {
 
     read() {
         if (this.reading) return;
+        this.hasStepped = false;
         this.focusAfter = WHAT_IS_SAID; // the button pressed goes once it is read
         this.work({ do: 'read' });
     }
@@ -149,7 +150,7 @@ export default class KvellPeople extends LightningElement {
         if (this.sent) return;
         this.quiet();
         this.sent = { ...sent, token: ++tokens };
-        this.work({ do: 'change', token: this.sent.token, change, isThere: this.isThere, ...(sent.own ? { own: sent.done } : {}), ...(stillSo ? { stillSo } : {}) });
+        this.work({ do: 'change', token: this.sent.token, change, isThere: this.isThere, ...(sent.own ? { own: { said: sent.done, closed: sent.own } } : {}), ...(stillSo ? { stillSo } : {}) });
     }
 
     /** Whether this screen is still shown to say what became of a change. */
@@ -162,7 +163,7 @@ export default class KvellPeople extends LightningElement {
         this.placeProblem = '';
         this.superProblem = '';
         this.warned = '';
-        this.ownEnded = false;
+        this.hasStepped = false;
     }
 
     settle(answer: PeopleAnswer, sent: Sent) {
@@ -185,7 +186,7 @@ export default class KvellPeople extends LightningElement {
         this.said = answer.alone ? `${sent.done} You decided it alone, and the access record says so.` : sent.done;
         this.deciding = null;
         this.taking = null;
-        this.ownEnded = sent.own === true;
+        this.hasStepped = sent.isLast === true;
         this.focusAfter = WHAT_IS_SAID;
         if (sent.about === 'place' || sent.about === 'super') this.kept = { ...this.kept, [sent.about]: null };
         if (sent.about === 'place') this.asked += 1;
@@ -243,7 +244,7 @@ export default class KvellPeople extends LightningElement {
 
     /** Not beside what became of a change: that is said, with the same way to try again. */
     get showsError() {
-        return !this.problem && !this.ownEnded && !this.sent?.own;
+        return !this.problem && !this.hasStepped && !this.sent?.isLast;
     }
 
     get error() {
@@ -476,7 +477,7 @@ export default class KvellPeople extends LightningElement {
         const isRemoval = taking.do === 'remove';
         if (isRemoval) this.removedName = this.view?.nameOf(taking.user) ?? '';
         const listed = (shown: typeof take | null) => JSON.stringify([shown?.now, shown?.stays].map((lines) => [...lines ?? []].sort()));
-        this.send({ ...taking, ...(this.warned ? { sure: true } : {}) }, { about: isRemoval ? 'remove' : 'other', ...(isRemoval ? { user: taking.user } : {}), done: take.done, own: take.isOwn, gone: taking.do === 'stepDown' ? "You can't step down as things are now." : "That isn't there any more." },
+        this.send({ ...taking, ...(this.warned ? { sure: true } : {}) }, { about: isRemoval ? 'remove' : 'other', ...(isRemoval ? { user: taking.user } : {}), done: take.done, ...(take.own ? { own: take.own } : {}), isLast: taking.do === 'stepDown', gone: taking.do === 'stepDown' ? "You can't step down as things are now." : "That isn't there any more." },
             (page) => listed(peopleView(page).taking(taking)) === listed(take));
     }
 

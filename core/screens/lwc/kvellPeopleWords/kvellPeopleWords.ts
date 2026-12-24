@@ -37,8 +37,8 @@ export type Decision = { id: Id, title: string, facts: Fact[], notes: string[], 
 export type Removal = { id: Id, name: string, first: string, now: string[], stays: string[] };
 /** access to take away, as the door is asked for it: a person altogether, one position or one let-in of theirs, or one's own super admin */
 export type Taking = { do: 'remove', user: Id } | { do: 'end', position: Id, user: Id } | { do: 'end', letIn: Id } | { do: 'stepDown' };
-/** what is shown before a yes to it: the question, what it does and leaves, its button, what is said once it is done, and whether it is the access of whoever is signed in */
-export type Take = { title: string, now: string[], stays: string[], yes: string, done: string, isOwn: boolean };
+/** what is shown before a yes to it: the question, what it does and leaves, its button, what is said once it is done, and, where it is the access of whoever is signed in, the parts it closes to them */
+export type Take = { title: string, now: string[], stays: string[], yes: string, done: string, own?: Id[] };
 export type Choice = { id: Id, name: string, standing: Person['standing'] };
 export type Place = { id: Id, name: string, positions: { id: Id, label: string }[] };
 export type EntryRow = { key: string, head: string, line: string, details: string[], isAlone: boolean };
@@ -388,11 +388,13 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         if (lost.length) now.push(`${Who} can no longer open ${listed(lost.map(partName))}.`);
         if (position && !isSuper(user)) {
             const asks = opensNow(user, left, true);
-            const noAsk = new Set([...opensNow(user, undefined, true)].filter((id) => !asks.has(id)));
+            const asksByOthers = new Set(signInsOf(user).slice(1).flatMap((id) => [...opensNow(id, undefined, true)]));
+            const asked = opensNow(user, undefined, true); // a request is judged by the sign-in that made it
+            const noAsk = new Set([...asked].filter((id) => !asks.has(id) && !asksByOthers.has(id)));
             if (noAsk.size) now.push(`${Who} can no longer ask for others to get in there.`);
             for (const r of requests) {
                 const about = [r.Want === 'hold' ? positions.get(r.Position as Id)?.Part : r.Part, r.Want === 'place' ? r.Under : null];
-                if (r.AskedBy === user && r.Want !== 'super' && about.some((id) => id && noAsk.has(id))) now.push(`Leaves a request ${they} made that can then only be refused: ${subject(r)}, ${wanted(r)}.`);
+                if (r.AskedBy === user && r.Want !== 'super' && about.some((id) => id && asked.has(id) && !asks.has(id))) now.push(`Leaves a request ${they} made that can then only be refused: ${subject(r)}, ${wanted(r)}.`);
             }
         }
         return {
@@ -405,7 +407,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             ],
             yes: 'End it',
             done: `Ended. ${mine ? 'You are' : `${withYou(user)} is`} no longer ${position ? 'in charge of' : 'let in to'} ${place}.`,
-            isOwn: mine
+            ...(mine ? { own: gone } : {})
         };
     }
 
@@ -421,8 +423,8 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             `Stops you being a super admin${ids.length > 1 ? `, by each of your ${ids.length} sign-ins: ${ids.map(nameOf).join(', ')}` : ''}. You can no longer decide who has access, remove people or see the access record.`,
             ...requests.filter((r) => r.Want === 'super' && [r.AskedBy, r.User, r.SameAs].some((id) => mine.has(id as Id))).map((r) => `Closes the waiting request: ${nameOf(r.User)}, ${wanted(r)}.`)
         ];
-        const held = ids.flatMap((id) => holdingsOf(id));
-        const inTo = letIns.filter((l) => mine.has(l.User) && !isOver(l));
+        const held = ids.filter(counts).flatMap((id) => holdingsOf(id)); // a sign-in turned off opens nothing
+        const inTo = letIns.filter((l) => mine.has(l.User) && counts(l.User) && !isOver(l));
         const heldNow = [...new Set(held.filter(({ h }) => isOn(h)).map(({ p }) => positionName(p.Id)))];
         const inNow = [...new Set(inTo.filter(isOn).map((l) => partName(l.Part)))];
         const later = [
@@ -436,7 +438,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             stays: [heldNow.length ? `You stay in charge of ${listed(heldNow)}.` : '', inNow.length ? `You stay let in to ${listed(inNow)}.` : '', ...later, 'The history.'].filter(Boolean),
             yes: 'Step down',
             done: 'You are no longer a super admin.',
-            isOwn: true
+            own: [] // no department opened by it
         };
     }
 
@@ -445,7 +447,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         if (t.do === 'end') return ending(t);
         if (t.do === 'stepDown') return steppingDown();
         const it = people.get(t.user)?.standing === 'removed' ? null : removal(t.user);
-        return it && { title: `Remove ${it.name}?`, now: it.now, stays: it.stays, yes: `Remove ${it.first}`, done: `${it.name} is removed.`, isOwn: false };
+        return it && { title: `Remove ${it.name}?`, now: it.now, stays: it.stays, yes: `Remove ${it.first}`, done: `${it.name} is removed.` };
     }
 
     /** What of someone removed is still there outside Kvell, where the page doesn't look it up. */

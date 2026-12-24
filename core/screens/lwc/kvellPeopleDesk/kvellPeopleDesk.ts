@@ -1,8 +1,8 @@
 import type { Id } from 'kvell/types';
 import type { PeoplePage, RecordEntry } from 'c/kvellPeopleWords';
 
-/** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), or what a removal left tried again; `isThere`, whether the screen that asked is still shown to say what became of it; `own`, for a change to the access of whoever is signed in, what is said once it is done, wherever they are then */
-export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, isThere?: () => boolean, own?: string, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null, isThere?: () => boolean };
+/** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), or what a removal left tried again; `isThere`, whether the screen that asked is still shown to say what became of it; `own`, for a change to the access of whoever is signed in, what is said once it is done, wherever they are then, and the parts it closes to them */
+export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, isThere?: () => boolean, own?: { said: string, closed: Id[] }, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null, isThere?: () => boolean };
 
 /**
  * what the door answered the change sent with `token`, said as it said it: `kind` is 'refused', 'changed' (what was shown isn't so any
