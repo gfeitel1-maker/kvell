@@ -238,7 +238,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     fileChosen(event: { target: HTMLInputElement }) {
         const file = event.target.files?.[0];
         event.target.value = '';
-        if (file) this.takeFile(file);
+        if (file) void this.takeFile(file);
     }
 
     /** Each part of the card entered counts once, so moving from one part to another keeps the shade. */
@@ -263,7 +263,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         this.dragDepth = 0;
         this.dragging = false;
         const file = event.dataTransfer?.files?.[0];
-        if (file) this.takeFile(file);
+        if (file) void this.takeFile(file);
     }
 
     /**

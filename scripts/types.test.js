@@ -432,3 +432,76 @@ describe('Node\'s globals are only for the files that run on Node', () => {
         expect(read('package.json')).toMatch(/"types": "node node_modules\/typescript\/bin\/tsc -p tsconfig.json && node node_modules\/typescript\/bin\/tsc -p tsconfig.node.json"/);
     });
 });
+
+// ---------- the lint rules that read the types (D316) ----------
+
+const LINT = path.join(root, 'node_modules', '.bin', 'oxlint');
+const lint = (cwd, ...args) => {
+    const { spawnSync } = require('child_process');
+    const { status, stdout, stderr } = spawnSync(LINT, ['--type-aware', '--disable-nested-config', '-c', path.join(root, '.oxlintrc.json'), '--format', 'json', ...args], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (!stdout.trim().startsWith('{')) throw new Error(`oxlint did not run: ${stdout}${stderr}`);
+    return { status, ...JSON.parse(stdout) };
+};
+
+// One mistake for each rule: a rule turned off, or a tool that stops reading the types, lets its mistake through.
+const MISTAKES = {
+    'no-floating-promises': 'async function save(): Promise<number> { return 1; }\nexport function go(): void { save(); }',
+    'no-misused-promises': 'async function saved(): Promise<boolean> { return true; }\nexport function go(): string { if (saved()) return "yes"; return "no"; }',
+    'await-thenable': 'export async function go(): Promise<number> { return await 1; }',
+    'return-await': 'async function save(): Promise<number> { return 1; }\nexport async function go(): Promise<number> { try { return save(); } catch { return 0; } }',
+    'no-meaningless-void-operator': 'function draw(): void {}\nexport function go(): void { void draw(); }',
+    'only-throw-error': 'export function go(): void { throw "no"; }',
+    'require-array-sort-compare': 'export const days = [10, 9].sort();',
+    'restrict-plus-operands': 'export const go = (a: string, b: { c: number }): string => a + b;',
+    'no-for-in-array': 'export function go(a: number[]): void { for (const i in a) console.log(i); }',
+    'no-array-delete': 'export function go(a: number[]): void { delete a[0]; }',
+    'no-implied-eval': 'export function go(): void { setTimeout("x()", 1); }',
+    'switch-exhaustiveness-check': 'export function go(k: "a" | "b"): number { switch (k) { case "a": return 1; } return 0; }'
+};
+
+test('each lint rule that reads the types catches its planted mistake, and no rule is without one', () => {
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-lint-'));
+    try {
+        fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, types: [], lib: ['ES2022', 'DOM'] }, include: ['*.ts'] }));
+        for (const [rule, code] of Object.entries(MISTAKES)) fs.writeFileSync(path.join(dir, `${rule}.ts`), `${code}\n`);
+        const { status, diagnostics } = lint(dir, '.');
+        const caught = Object.keys(MISTAKES).filter((rule) => diagnostics.some((d) => d.code === `typescript(${rule})` && d.severity === 'error' && path.basename(d.filename) === `${rule}.ts`));
+        expect(caught).toEqual(Object.keys(MISTAKES));
+        expect(status).not.toBe(0);
+    } finally {
+        fs.rmSync(dir, { recursive: true });
+    }
+    const named = [...read('.oxlintrc.json').matchAll(/"typescript\/([\w-]+)": (?:"error"|\["error")/g)].map((m) => m[1]);
+    expect(named.sort()).toEqual(Object.keys(MISTAKES).sort());
+    // Nothing else in the file can turn one off for some files (`overrides`).
+    const settings = JSON.parse(read('.oxlintrc.json').replace(/^\s*\/\/.*$/gm, ''));
+    expect(Object.keys(settings).sort()).toEqual(['$schema', 'categories', 'ignorePatterns', 'plugins', 'rules']);
+});
+
+test('those rules read every .ts file, pass, run in `npm run lint`, and are never told to look away', () => {
+    expect(JSON.parse(read('package.json')).scripts.lint).toBe('eslint . && oxlint --type-aware --disable-nested-config');
+    const { execFileSync } = require('child_process');
+    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('.d.ts') && fs.existsSync(path.join(root, f)));
+    const { status, diagnostics, number_of_files } = lint(root);
+    expect(diagnostics).toEqual([]);
+    expect(status).toBe(0);
+    expect(number_of_files).toBe(files.length);
+    expect(files.filter((f) => /oxlint-disable|eslint-disable[^\n]*typescript/.test(read(f)))).toEqual([]);
+});
+
+test('the linter reads each .ts file with the settings that find its imports: the nearest tsconfig.json lists it', () => {
+    // It takes the nearest tsconfig.json, never tsconfig.node.json: a file that one doesn't list is read with every c/… import
+    // unknown, and a mistake made with one of them is missed (so windows and salesforce/connect each have their own).
+    const { execFileSync } = require('child_process');
+    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('.d.ts') && fs.existsSync(path.join(root, f)));
+    const listed = {};
+    const unlisted = files.filter((f) => {
+        let dir = path.dirname(path.join(root, f));
+        while (!fs.existsSync(path.join(dir, 'tsconfig.json'))) dir = path.dirname(dir);
+        listed[dir] ??= execFileSync(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', path.join(dir, 'tsconfig.json'), '--listFilesOnly'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').map((l) => path.resolve(l.trim()));
+        return !listed[dir].includes(path.join(root, f));
+    });
+    expect(files).toContain('windows/server.ts');
+    expect(unlisted).toEqual([]);
+});

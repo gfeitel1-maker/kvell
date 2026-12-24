@@ -53,22 +53,24 @@ export class NoAnswer extends Error {}
 export function runSf(args: string[], input = '', timeoutMs = TIMEOUT_MS, command = 'sf'): Promise<RunResult> {
     return new Promise((resolve, reject) => {
         const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
-        let stdout = '';
-        let stderr = '';
+        const stdout: Buffer[] = [];
+        const stderr: Buffer[] = [];
+        // Joined before reading, so a letter split between two pieces stays whole.
+        const text = (pieces: Buffer[]) => Buffer.concat(pieces).toString('utf8');
         const timer = later(() => {
             child.kill();
             reject(new NoAnswer('timeout'));
         }, timeoutMs);
         // All three streams are pipes (stdio above), so none is null.
-        child.stdout!.on('data', (d) => (stdout += d));
-        child.stderr!.on('data', (d) => (stderr += d));
+        child.stdout!.on('data', (d) => stdout.push(d));
+        child.stderr!.on('data', (d) => stderr.push(d));
         child.on('error', (e) => {
             clearTimeout(timer);
             reject(e);
         });
         child.on('close', (code) => {
             clearTimeout(timer);
-            resolve({ code, stdout, stderr });
+            resolve({ code, stdout: text(stdout), stderr: text(stderr) });
         });
         child.stdin!.end(input);
     });
