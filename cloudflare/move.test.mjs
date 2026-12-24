@@ -529,6 +529,102 @@ test('an erasure while the move is a draft takes what was typed into it away too
     assert.equal((await change(k, { do: 'yes', mark })).why, 'shown');
 });
 
+test('a draft so long that it is kept in pieces is kept whole or not at all, whichever write fails', async () => {
+    const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
+    assert.deepEqual(await change(k, { do: 'answer', draft: 0, answers: { Titles: [{ Location: 'a', Title: 'x'.repeat(2 * PIECE) }] } }), { ok: true });
+    const shown = await page(k);
+    const before = everything(k.store);
+    let points = 0;
+    await logged(async () => {
+        for (let n = 1; ; n++) {
+            Object.assign(k.store, { writes: 0, failAt: n });
+            const said = await change(k, { do: 'answer', draft: 1, answers: { Titles: [{ Location: 'a', Title: 'y'.repeat(2 * PIECE) }] } });
+            k.store.failAt = null;
+            if (said.ok) break;
+            points++;
+            assert.match(said.message, /^Something went wrong, and nothing was saved\./);
+            assert.equal(everything(k.store) === before, true, `write ${n}`);
+            k.restart();
+            assert.equal((await page(k)).mark, shown.mark);
+        }
+    });
+    assert.ok(points >= 4, `only ${points} writes`);
+    assert.equal((await page(k)).draft, 2);
+});
+
+test('someone added whose name couldn\'t be kept isn\'t in the list, and adding them again keeps them', async () => {
+    const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
+    const isListed = async () => (await page(k)).people.some((p) => p.Email === at('riley'));
+    await page(k);
+    Object.assign(k.store, { writes: 0, failAt: 1 });
+    await logged(async () => assert.equal((await change(k, { do: 'add', email: at('riley') })).kind, 'problem'));
+    k.store.failAt = null;
+    assert.equal(await isListed(), false);
+    assert.deepEqual(await change(k, { do: 'add', email: at('riley') }), { ok: true });
+    assert.equal(await isListed(), true);
+    k.restart();
+    assert.equal(await isListed(), true);
+});
+
+for (const openMoves of [true, false]) {
+    test(`two changes at once as the place starts, and the first write fails: neither is said saved unless it is, with the flag ${openMoves ? 'on' : 'off'} (CLOUD-2)`, async () => {
+        const k = await onCloudflare(await centerOf(THREE), { old: THREE.old, move: '', openMoves });
+        const seen = k.door().now();
+        k.restart();
+        Object.assign(k.store, { writes: 0, failAt: 1 });
+        const calls = await Promise.all([['dana', 'a', 'By Dana'], ['sam', 'b', 'By Sam']].map(async ([as, l, Name]) => [await personOf(at(as)), { label: 'A change', seen, location: l, steps: [{ op: 'update', o: 'Kvell_Room__c', id: `room-${l}`, fields: { Name } }] }]));
+        const said = await Promise.all(calls.map(([person, change]) => k.place.answer('KvellController.applyChange', { change }, person, '')));
+        k.store.failAt = null;
+        k.restart();
+        const names = k.door().records.rooms.map((r) => r.Name);
+        assert.deepEqual(said.map((s) => s.ok), ['By Dana', 'By Sam'].map((name) => names.includes(name)));
+        assert.deepEqual(said[0], { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
+    });
+}
+
+for (const [where, open] of Object.entries(KVELLS)) {
+    test(`a location only ever opened from a Kvell file can still be removed whole after the move, and one changed since still can't, ${where}`, async () => {
+        const k = await open(await centerOf(THREE), { old: THREE.old });
+        const fromFile = async (name) => {
+            const group = `file:${name}`;
+            const made = await apply(k, 'dana', 'a', [{ op: 'create', o: 'Kvell_Center__c', fields: { Name: name, Time_Zone__c: ZONE } }], { group });
+            assert.equal(made.ok, true, JSON.stringify(made));
+            const { Id: id } = k.door().records.centers.find((c) => c.Name === name);
+            const fill = (room) => apply(k, 'dana', id, [{ op: 'fill', o: 'Kvell_Room__c', records: [{ ref: room, fields: { Name: room, Active__c: true } }] }], { group });
+            assert.equal((await fill('First room')).ok, true);
+            return { id, fill };
+        };
+        const looked = await fromFile('Only looked at');
+        const changed = await fromFile('Changed since');
+        const room = k.door().records.rooms.find((r) => r.Center__c === changed.id);
+        // In the very words of the move's own line, which only a change that touches nothing could pass for.
+        assert.equal((await apply(k, 'dana', changed.id, [{ op: 'update', o: 'Kvell_Room__c', id: room.Id, fields: { Name: 'Renamed' } }], { label: 'Who can open this is in People and access now', area: 'Setup', group: 'peopleAndAccess' })).ok, true);
+        const removable = async (id) => (await load(k, 'dana', id)).locations.find((l) => l.id === id).removable;
+        assert.deepEqual([await removable(looked.id), await removable(changed.id)], [true, false]);
+        await moved(k, HOW);
+        assert.deepEqual([await removable(looked.id), await removable(changed.id)], [true, false]);
+        // The rest of a file still being opened when the yes was said goes in too.
+        const more = await looked.fill('Second room');
+        assert.equal(more.ok, true, JSON.stringify(more));
+        const remove = (id, name) => apply(k, 'dana', id, [{ op: 'removeLocation', id, name }]);
+        assert.match((await remove(changed.id, 'Changed since')).message, /still has teachers, rooms or time-off requests/);
+        const gone = await remove(looked.id, 'Only looked at');
+        assert.equal(gone.ok, true, JSON.stringify(gone));
+        assert.ok(!k.door().records.centers.some((c) => c.Id === looked.id));
+    });
+}
+
+test('what the move keeps of the answers is all but the two that are typed, and a time zone only when it was used', async () => {
+    const said = async (locations, answers) => {
+        const k = await onCloudflare(await centerOf({ ...THREE, locations }), { old: THREE.old });
+        await moved(k, { ...HOW, more: { Name: 'Example center', Titles: [{ Location: 'a', Title: 'Room lead' }], ...answers } });
+        return k.place.kept.recall('move').done.said;
+    };
+    const apart = await said([THREE.locations[0], { ...THREE.locations[1], zone: 'America/Chicago' }], {});
+    assert.deepEqual([apart.Zone, 'Name' in apart, 'Titles' in apart], [ZONE, false, false]);
+    assert.equal('Zone' in (await said(THREE.locations, { Zone: 'After Ana Example' })), false);
+});
+
 test('a center so large that its records are kept in pieces is moved, and reads back whole', async () => {
     const names = Array.from({ length: 100 }, (_, i) => `many${i}`);
     const center = await centerOf({ locations: Array.from({ length: 80 }, (_, i) => ({ id: `place-${String(i).padStart(2, '0')}`, owner: 'dana' })), known: ['dana', ...names] });
@@ -590,6 +686,20 @@ test('a move opens once its day has come somewhere, lasts 14 days from it, and t
     k.restart({ KVELL_MOVE: `2027-03-20 ${at('pat')}` });
     const again = await page(k);
     assert.deepEqual([again.answers, again.draft, again.until, again.cloudflare.thrownAway], [{}, 0, '2027-04-03', false]);
+});
+
+test('a new day in the setting keeps the answers, but a super admin has to open Kvell again before the yes', async () => {
+    const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
+    const { answers } = await answered(k, HOW); // Dana opened Kvell
+    k.clock.now += 13 * DAY;
+    k.restart({ KVELL_MOVE: `2027-03-15 ${at('pat')}` });
+    const now = await page(k);
+    assert.deepEqual([now.answers, now.until, now.ask.map((a) => a.What)], [answers, '2027-03-29', ['comeIn']]);
+    assert.equal((await change(k, { do: 'yes', mark: now.mark })).why, 'unanswered');
+    await load(k, 'dana');
+    k.restart();
+    assert.deepEqual((await page(k)).ask, []);
+    assert.deepEqual(await change(k, { do: 'yes', mark: now.mark }), { ok: true });
 });
 
 test('only whoever the setting names sees the page or is told of it, and a new name throws the draft away and says so', async () => {

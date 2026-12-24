@@ -102,7 +102,10 @@ export function keptIn(sql: Sql) {
         const row = sql.all('SELECT value FROM kept WHERE key = ?', key)[0];
         return row ? JSON.parse(whole(`kept ${key}`, row.value as string)) : null;
     };
-    const remember = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+    /** `value` put under `key`, inside a save. */
+    const put = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+    /** `value` kept under `key` in a save of its own: with its pieces, or not at all. */
+    const remember = (key: string, value: unknown): void => sql.transaction(() => put(key, value));
 
     /** The state as it is kept: its access record apart. */
     const stateKept = () => (recall(STATE_OVER) ?? recall(STATE)) as DoorState | null; // what write() put there
@@ -136,10 +139,10 @@ export function keptIn(sql: Sql) {
             for (let i = accessWritten; i < record.length; i++) sql.run('INSERT INTO access (seq, data) VALUES (?, ?)', i + 1, stored(`access ${i + 1}`, JSON.stringify(record[i])));
         }
         if (state.access === undefined) {
-            remember(STATE, state);
+            put(STATE, state);
             return;
         }
-        remember(STATE_OVER, record ? withRecord(state, []) : state);
+        put(STATE_OVER, record ? withRecord(state, []) : state);
         sql.run(KEEP, STATE, stored(`kept ${STATE}`, NEWER));
         // The save that moves a center over: what was kept is what was made, or nothing is.
         if (!accessKept && JSON.stringify(wholeState().state?.access) !== JSON.stringify(state.access)) throw new Error('Who has access was not kept as it was made.');
@@ -214,11 +217,11 @@ export function keptIn(sql: Sql) {
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
             keepState(state, added.some((e) => e.group === 'erase'));
-            for (const [key, value] of Object.entries(beside)) remember(key, value);
+            for (const [key, value] of Object.entries(beside)) put(key, value);
             // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
             // and the clean-up is cleaned at the next open.
             if (sql.compact && !compactPending && (added.some((e) => e.group === 'erase') || rewrittenNow)) {
-                remember('compactPending', true);
+                put('compactPending', true);
                 markedNow = true;
             }
         });

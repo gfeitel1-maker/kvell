@@ -228,7 +228,7 @@ describe('the preview answers the page of a center\'s move as Cloudflare does (d
     const users = { [ME]: 'You', 'preview-dana': 'Dana Example' };
     const emails = { [ME]: 'you@example.com', 'preview-dana': 'dana@example.com' };
     const small = smallCenter({});
-    const moving = (move) => previewCenter({ ...small, center: { ...small.center, name: 'Example Room House' } }, { me: ME, users, emails, overseers: [ME], today: MONDAY, at: AT, ...(move ? { move } : {}) });
+    const moving = (move, more = {}) => previewCenter({ ...small, ...more, center: { ...small.center, name: 'Example Room House' } }, { me: ME, users, emails, overseers: [ME], today: MONDAY, at: AT, ...(move ? { move } : {}) });
 
     test('with no move given, as every page of the preview is, there is none to look at and a load says nothing of one', () => {
         const center = moving();
@@ -254,6 +254,18 @@ describe('the preview answers the page of a center\'s move as Cloudflare does (d
         expect(page.check.opens.every((o) => o.After === o.Now)).toBe(true);
         expect(center.read()).toMatchObject({ peopleAndAccess: 'all', move: true });
         expect((await center.people.page()).users.map((u) => [u.Id, u.Super])).toContainEqual([ME, true]);
+    });
+
+    test.each(['people', 'saver'])('an erasure takes the name and titles typed into the draft away too, and leaves the other answers (%s)', async (way) => {
+        const teachers = small.teachers.filter((t) => t.id !== 't-ana').concat({ id: 't-ana', name: 'Ana Example', role: 'lead', active: false });
+        const usualBlocks = small.usualBlocks.filter((b) => b.teacherId !== 't-ana');
+        const center = moving({ setting: '2026-12-07 you@example.com', old: ['you@example.com'] }, { teachers, usualBlocks });
+        const answers = { One: true, Name: 'The Ana Example center', Titles: [{ Location: null, Title: 'After Ana Example' }] };
+        expect(await center.move.change({ do: 'answer', answers, draft: 0 })).toEqual({ ok: true });
+        const erase = { people: () => center.people.erase({ erase: 't-ana', name: 'Ana Example', seen: center.door.now() }), saver: () => center.saver.save({ type: 'erase', teacherId: 't-ana', name: 'Ana Example' }) };
+        expect(await erase[way]()).toMatchObject({ ok: true });
+        expect(await center.move.page()).toMatchObject({ answers: { One: true }, draft: 2 });
+        expect(Object.keys((await center.move.page()).answers)).toEqual(['One']);
     });
 
     test('someone the setting doesn\'t name is refused, and told of nothing', async () => {

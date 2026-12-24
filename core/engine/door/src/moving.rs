@@ -10,6 +10,7 @@ use kvell_rules::Value;
 use kvell_rules::json::stringify;
 use kvell_rules::value::{compare_text, list, record, text};
 
+use crate::history::Entry;
 use crate::people_and_access::{
     Standing, counts, entries, equal, is_id, is_under, items, standing, with_id,
 };
@@ -477,6 +478,12 @@ fn what_changed(access: &Value, user: &Value, location: &Value, first: usize) ->
             ("What", e.get("What")),
         ])
     })
+}
+
+/// Whether an entry of the history is the line a move left. Its group alone doesn't say so: a change can give any.
+pub(crate) fn is_line_of_move(entry: &Entry) -> bool {
+    entry.get("group").is(MOVE_GROUP)
+        && entry.get("records").as_array().is_some_and(<[_]>::is_empty)
 }
 
 fn is_super(user: &Value) -> bool {

@@ -144,7 +144,8 @@ export function moveDesk(place: MovePlace): MoveDesk {
         if (until < earliest() || now?.spent.includes(digest)) return null;
         if (now?.draft && now.setting === digest) return now;
         const replaced = now?.draft ?? null;
-        const draft = replaced && now?.by === runner ? replaced : { number: 0, answers: {}, came: [], thrownAway: (replaced?.number ?? 0) > 0 };
+        // Whose it still is keeps the answers; that someone could sign in while the last one was open says nothing of now.
+        const draft = replaced && now?.by === runner ? { ...replaced, came: [] } : { number: 0, answers: {}, came: [], thrownAway: (replaced?.number ?? 0) > 0 };
         const spent = [...(now?.spent ?? []), ...(now && replaced ? [now.setting] : [])];
         return keep({ by: runner, setting: digest, until, draft, done: null, spent });
     }
@@ -243,7 +244,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
     async function sayYes(person: Known, mark: string, no: (why: keyof typeof WORDS) => MoveAnswer): Promise<MoveAnswer> {
         const read = seenBy(person)?.draft;
         if (!read) return no('moved');
-        const { text } = place.door().moveLook(read.answers, from(person, read));
+        const { text, answer } = place.door().moveLook(read.answers, from(person, read));
         const digestNow = await digestOf(text);
         const move = seenBy(person); // whatever came while that waited
         if (!move) return noMove({ do: 'yes' });
@@ -253,9 +254,10 @@ export function moveDesk(place: MovePlace): MoveDesk {
         const newcomers = waiting();
         const done = place.door().moveOver(answers, { ...from(person, move.draft), text });
         if (!done.ok) return no(done.why);
-        const { Keep, Places, Supers, One, Same, Gains } = answers as Record<string, unknown>; // the move could read them; a name or a title typed isn't kept
+        const { Keep, Places, Supers, One, Same, Gains, Zone: zone } = answers as Record<string, unknown>; // the move could read them; a name or a title typed isn't kept
+        const Zone = answer.Stop !== 'unreadable' && zone === answer.Center.zone ? zone : undefined; // one that wasn't used could be any text
         const { day, opens, users, supers, entries } = done;
-        const next: KeptMove = { ...move, until: daysAfter(done.day, DAYS_OPEN), draft: null, done: { day, opens, users, supers, entries, said: { Keep, Places, Supers, One, Same, Gains } }, spent: [...move.spent, move.setting] };
+        const next: KeptMove = { ...move, until: daysAfter(done.day, DAYS_OPEN), draft: null, done: { day, opens, users, supers, entries, said: { Keep, Places, Supers, One, Same, Gains, Zone } }, spent: [...move.spent, move.setting] };
         try {
             place.save(next, newcomers.filter((p) => done.users.includes(p.id)));
         } catch {

@@ -307,8 +307,9 @@ export class Place {
     know(person: Person): void {
         const known = this.people[person.id];
         if (known && known.name === person.name && known.email === person.email) return;
-        this.people[person.id] = { email: person.email, name: person.name };
-        this.kept.remember('people', this.people);
+        const people = { ...this.people, [person.id]: { email: person.email, name: person.name } };
+        this.kept.remember('people', people); // first: someone who couldn't be kept isn't known
+        this.people = people;
         this.users[person.id] = person.name;
         this.emails[person.id] = person.email;
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
@@ -330,9 +331,11 @@ export class Place {
         }
         this.know(person);
         this.desk?.arrive(person);
-        // One call at a time, each told to the door as this person's: nothing below waits on anything outside
-        // this place, so no other call starts between answering and writing what they changed.
-        const host = kvellHost(this.door!, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk?.callsFor(person), keep: (p) => keepInLog(p) });
+        // Each call is told to the door as this person's, and nothing below waits on anything outside this place. Two
+        // that came at the same moment can both have changed the door before the first is written: when that write
+        // fails, the door is opened again from what is kept, without either change, so the second isn't saved either.
+        const door = this.door!;
+        const host = kvellHost(door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk?.callsFor(person), keep: (p) => keepInLog(p) });
         let value: Answered;
         try {
             value = (await host.call(name, params)) as Answered; // as the door answers it: only what is read below
@@ -351,14 +354,15 @@ export class Place {
         }
         if (host.changes(name)) {
             try {
+                if (this.door !== door) throw new Error(NOT_SAVED);
                 const people = this.forgotten();
                 const erased = value?.ok === true && Boolean((changeOf(name, params) as { erase?: unknown } | null)?.erase);
                 const move = erased ? this.desk?.withoutTyped() : null;
-                this.kept.write(this.door!, { ...(people ? { people } : {}), ...(move ? { move } : {}) });
+                this.kept.write(door, { ...(people ? { people } : {}), ...(move ? { move } : {}) });
                 if (people) this.people = people;
                 if (move) this.desk?.readAgain();
             } catch {
-                this.reopen(); // CLOUD-2: never said saved when it isn't
+                if (this.door === door) this.reopen(); // CLOUD-2: never said saved when it isn't
                 if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message: NOT_SAVED };
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }

@@ -31,6 +31,12 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
     const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access } } : {}) });
     const desk = move ? deskOver(door, { users, emails, ...move }) : null;
+    /** A change to the door; an erasure takes what was typed into the move away too. */
+    const apply = (change) => {
+        const answer = door.apply(change);
+        if (answer.ok && change.erase) desk?.dropTyped();
+        return answer;
+    };
     const mover = desk?.callsFor({ id: me, email: emails[me], name: users[me] });
     let here = null; // the location shown
     let locations = [];
@@ -60,7 +66,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
     }
 
     const newSaver = () => saveSequence({
-        apply: (change) => door.apply(locations.length > 1 ? { ...change, location: here } : change),
+        apply: (change) => apply(locations.length > 1 ? { ...change, location: here } : change),
         send: (ids, label) => door.send(ids, label, { deliver: sendInPreview }),
         reload: () => read(),
         held: () => ({ data, seen }),
@@ -86,7 +92,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         return found;
     }
     // The page here always holds the whole record, so there is nothing older to ask for.
-    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => door.apply(change) };
+    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => apply(change) };
 
     /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
     async function movePage() {
@@ -112,7 +118,7 @@ function deskOver(door, { users, emails, setting, old = [] }) {
         users[id] = name;
         emails[id] = email;
     };
-    return moveDesk({
+    const desk = moveDesk({
         setting,
         old: { emails: old, isRead: true },
         settings: ['KVELL_MOVE', ...(old.length ? ['KVELL_OVERSEERS'] : [])],
@@ -131,6 +137,11 @@ function deskOver(door, { users, emails, setting, old = [] }) {
         },
         log: () => {}
     });
+    const dropTyped = () => {
+        kept = desk.withoutTyped() ?? kept;
+        desk.readAgain();
+    };
+    return { ...desk, dropTyped };
 }
 
 /** Several locations' records in one Salesforce: each record of `locations` ([{ id, data }]) says which it belongs to. */

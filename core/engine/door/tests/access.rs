@@ -435,3 +435,46 @@ fn the_line_a_move_leaves_cant_be_undone() {
         encode(&no)
     );
 }
+
+#[test]
+fn a_location_only_opened_from_a_file_is_still_one_after_a_move() {
+    let apply = |door: &mut Door<TestHost>, change: &str| {
+        let change = parse(change)
+            .unwrap()
+            .with("seen", text("2099-01-01T00:00:00Z"));
+        let done = door.apply(&change, Some(&text("u1"))).unwrap();
+        assert!(done.get("ok").truthy(), "{}", encode(&done));
+    };
+    for is_changed in [false, true] {
+        let mut door = not_moved();
+        apply(
+            &mut door,
+            r#"{ "label": "Opened a Kvell file", "group": "file:f", "location": "c1", "steps": [
+                { "op": "create", "o": "Kvell_Center__c", "fields": { "Name": "Cedar", "Time_Zone__c": "America/New_York" } }
+            ] }"#,
+        );
+        let records = door.records();
+        let centers = records.get("centers");
+        let cedar = centers.as_array().unwrap().last().unwrap().get("Id");
+        if is_changed {
+            // Under the very name the move's own line has.
+            let change = r#"{ "label": "Renamed", "group": "peopleAndAccess", "location": "LOCATION", "steps": [
+                { "op": "update", "o": "Kvell_Center__c", "id": "LOCATION", "fields": { "Name": "Cedar two" } }
+            ] }"#;
+            apply(&mut door, &change.replace("LOCATION", &cedar.to_text()));
+        }
+        let by = Some(text("u1"));
+        let answers = parse(ANSWERS).unwrap();
+        let from = parse(r#"{ "old": [], "came": ["u1"] }"#).unwrap();
+        let look = door.move_look(&answers, &from, by.as_ref()).unwrap();
+        let over = from.with("text", look.get("text"));
+        let done = door.move_over(&answers, &over, by.as_ref()).unwrap();
+        assert!(done.get("ok").truthy(), "{}", encode(&done));
+        let none = Value::Null;
+        let load = door.load(&none, &none, &cedar, &none, by.as_ref()).unwrap();
+        let places = load.get("locations");
+        let mut places = places.as_array().unwrap().iter();
+        let shown = places.find(|l| l.get("id").same(&cedar)).unwrap();
+        assert!(shown.get("removable").same(&Value::Bool(!is_changed)));
+    }
+}

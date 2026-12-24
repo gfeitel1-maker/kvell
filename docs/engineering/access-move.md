@@ -41,7 +41,7 @@ It takes two proofs: something only the account runner can do, then their own ye
 - An opened move lasts 14 days, on Cloudflare from the day in the setting: with March 2 in it, `until` is March 16. Then the page is gone and the draft with it, until it is opened again.
   On Cloudflare no zone is settled yet, so a day has come once it has anywhere in the world, and the last day is over once it is over everywhere.
 - **After the switch the page stays,** for the same person and 14 days more, with nothing on it but what is left to tidy and the check. Who that is comes from the kept move, not from the setting, so on Cloudflare the setting can be used up, and deleted, without closing it.
-- **One at a time.** On Salesforce `open` is refused while someone else has a move open, and names them. `KvellMove.takeOver();` throws their draft away and starts afresh; it is refused while a hold counts or once the center is moved over. On Cloudflare, changing the email in the setting does the same, and the page tells the new person that a draft was thrown away, if any answer had been kept in it. The same person on a new day keeps their draft, with the new day's 14 days. A setting that is deleted closes the page; the draft waits, until its last day, for the setting to be put back.
+- **One at a time.** On Salesforce `open` is refused while someone else has a move open, and names them. `KvellMove.takeOver();` throws their draft away and starts afresh; it is refused while a hold counts or once the center is moved over. On Cloudflare, changing the email in the setting does the same, and the page tells the new person that a draft was thrown away, if any answer had been kept in it. The same person on a new day keeps their draft, with the new day's 14 days, but a super admin has to open Kvell again before the yes: having come while the last one was open doesn't show the sign-in works now. A setting that is deleted closes the page; the draft waits, until its last day, for the setting to be put back.
 - **The Cloudflare setting works once.** When the move it opened is saved, runs out or is replaced, Kvell remembers a digest of the setting, and the same one never opens anything again. So one left behind does nothing.
 - The page is reached from Setup, Your Center: "Move to People and access". Nobody else sees that line. Someone with the old permission doesn't either, since they don't run the account.
 - Someone who may see the page but opens no location, before the move or after it, gets this page by itself, as People and access does. So an account runner who isn't an admin of the center can still finish and check.
@@ -259,10 +259,11 @@ What was compared is kept with the move, as ids: `Opens`, and what the account r
 ### Cloudflare
 
 One call, one save in SQLite. The place answers one call at a time, so nothing comes between looking and saving. In one transaction: `access` goes into the state, its first entries into the access record, one line into each location's history, the draft becomes the kept comparison, and older versions are shut out ("Going back to an older version"). If any of it fails, none of it is kept and the center is as it was.
+Two calls that come at the same moment can both be answered before the first is written. When that write fails, both are told that nothing was saved.
 Owners, boxes and people chosen stay stored as they were. Nothing reads them any more. There is no half finished move on Cloudflare.
 The mark is a digest of all that `move` was given and what it answered, but for when it was asked. The digest is waited for, so the yes checks it, and then the door works the same out again inside the switch and stops if it differs by a letter.
 The door compares everything else it keeps before and after, and takes the switch back if any of it changed. The access records are read back from SQLite inside the same save, and must be what was written. Whoever has the old permission, never signed in and was brought over is remembered with their name and email in that save too, as if they had signed in.
-The kept comparison is ids only: who was to open what, the super admins, how many entries the access record had, and the answers without `Name` and `Titles`. Those two are the only answers that are typed. While the move is a draft, erasing anyone's details drops both from it in the same save, since either may hold their name, and the account runner types them again.
+The kept comparison is ids only: who was to open what, the super admins, how many entries the access record had, and the answers without `Name` and `Titles`, `Zone` only when it was used. Those two are the only answers that are typed. While the move is a draft, erasing anyone's details drops both from it in the same save, since either may hold their name, and the account runner types them again.
 
 ### Salesforce
 
@@ -324,6 +325,7 @@ A quiet hour is still best, and the skill says so.
 **Undo.** Changes to schedules, rooms and teachers from before the move can still be undone by whoever made them and still opens the location. The move's own line can't: "Moving to People and access can't be undone. Nothing was undone." An Undo of an old who-can-open change is refused already (access-door.md).
 
 **A location opened from a Kvell file and never changed** can be removed whole today (FILE-10). On Salesforce the change of owner counts as a change, so that ends. The page lists any such location, to remove first if it was only for a look.
+On Cloudflare and in the preview nothing of the location changes, and the move's own line in its history doesn't count as one. So it can still be removed whole, by whoever opened the file and still opens the location, and a file still being opened goes on.
 
 ## The calls the page makes
 

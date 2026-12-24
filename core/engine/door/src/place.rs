@@ -9,6 +9,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, record, text};
 
 use crate::kept::LISTS;
+use crate::moving::is_line_of_move;
 use crate::{Door, Host, Step, refused, time};
 
 /// The lists whose records say their location themselves; every other hangs off a teacher, a room or a
@@ -250,25 +251,27 @@ impl<H: Host> Door<H> {
         OWN.contains(&list) && self.centers().len() > 1
     }
 
-    fn entries_at<'a>(
+    /// What was done at a location: its history, but the line a move to People and access left there, which
+    /// touched no record.
+    fn done_at<'a>(
         &'a self,
         location: &'a Value,
     ) -> impl Iterator<Item = &'a crate::history::Entry> + 'a {
         self.history
             .iter()
-            .filter(move |e| e.get("location").same(location))
+            .filter(move |e| e.get("location").same(location) && !is_line_of_move(e))
     }
 
     /// As KvellDoor.onlyFrom: nothing done at this location but this admin opening this file.
     pub(crate) fn only_from(&self, location: &Value, group: &Value) -> bool {
-        let mut there = self.entries_at(location).peekable();
+        let mut there = self.done_at(location).peekable();
         there.peek().is_some()
             && there.all(|e| e.get("group").same(group) && e.get("byId").same(&self.actor))
     }
 
     /// FILE-10, as KvellDoor.untouchedFromFile: a location only ever opened from one Kvell file.
     pub(crate) fn untouched_from_file(&self, location: &Value) -> bool {
-        let Some(last) = self.entries_at(location).last() else {
+        let Some(last) = self.done_at(location).last() else {
             return false;
         };
         let group = last.get("group");
@@ -278,7 +281,7 @@ impl<H: Host> Door<H> {
             return false;
         }
         let from_file: Vec<Value> = self
-            .entries_at(location)
+            .done_at(location)
             .flat_map(|e| e.get("records").as_array().unwrap_or(&[]).to_vec())
             .map(|r| r.get("id"))
             .collect();

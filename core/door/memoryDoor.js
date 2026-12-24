@@ -1477,17 +1477,20 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return entry(o, r.Id, 'create', step.name || o, null, fields);
     }
 
+    /** What was done at a location: its history, but the line a move to People and access left there, which touched no record. */
+    const doneAt = (location) => history.filter((e) => e.location === location && !(e.group === MOVE_GROUP && e.records.length === 0));
+
     /** As KvellDoor.onlyFrom: nothing done at this location but this admin opening this file. */
     function onlyFrom(location, group) {
-        const there = history.filter((e) => e.location === location);
+        const there = doneAt(location);
         return there.length > 0 && there.every((e) => e.group === group && e.byId === actor);
     }
 
     /** FILE-10, as KvellDoor.untouchedFromFile. */
     function untouchedFromFile(location) {
-        const last = history.filter((e) => e.location === location).at(-1);
+        const last = doneAt(location).at(-1);
         if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
-        const fromFile = new Set(history.filter((e) => e.location === location).flatMap((e) => e.records).map((r) => r.id));
+        const fromFile = new Set(doneAt(location).flatMap((e) => e.records).map((r) => r.id));
         // Here nothing but a request comes in any other way than this door.
         return records.requests.every((r) => r.Center__c !== location || fromFile.has(r.Id));
     }
