@@ -40,8 +40,8 @@ pub fn change(center: &Value, by: &Value, change: &Value, now: &Value) -> Value 
     }
 }
 
-/// The most requests that may wait: one person's, and everyone's. So nobody can ask until the page
-/// that decides on them is too large to open.
+/// The most requests that may wait: one sign-in's, and everyone's, which holds no super admin back.
+/// So nobody can ask until the page that decides on them is too large to open.
 const MOST_BY_ONE: usize = 100;
 const MOST_IN_ALL: usize = 300;
 
@@ -273,7 +273,8 @@ impl<'a> Change<'a> {
         let waiting = || entries(self.center.records, "requests");
         let by_me = waiting().filter(|one| one.get_ref("AskedBy").is(self.me.id));
         check(
-            waiting().count() < MOST_IN_ALL && by_me.count() < MOST_BY_ONE,
+            by_me.count() < MOST_BY_ONE
+                && (waiting().count() < MOST_IN_ALL || self.check_runs_access().is_ok()),
             Why::TooMany,
         )?;
 

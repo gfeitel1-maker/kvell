@@ -31,7 +31,7 @@ public with sharing class KvellMayChange {
     private static final List<String> SAME_REQUEST = new List<String>{ 'Want', 'Part', 'Position', 'Under', 'User' };
     private static final Set<String> NAMING_SOMEONE = new Set<String>{ 'AskedBy', 'User', 'SameAs' };
     private static final Integer LONGEST_TITLE = 80;
-    /** The most requests that may wait: one person's, and everyone's. So nobody can ask until the page that decides on them is too large to open. */
+    /** The most requests that may wait: one sign-in's, and everyone's, which holds no super admin back. So nobody can ask until the page that decides on them is too large to open. */
     private static final Integer MOST_BY_ONE = 100;
     private static final Integer MOST_IN_ALL = 300;
 
@@ -509,7 +509,7 @@ public with sharing class KvellMayChange {
         return false;
     }
 
-    /** As many wait as may, of whoever asks or of everyone. */
+    /** As many wait as may, of whoever asks or, for anyone but a super admin, of everyone. */
     private Boolean tooManyWait() {
         Integer all = 0;
         Integer mine = 0;
@@ -517,7 +517,7 @@ public with sharing class KvellMayChange {
             all++;
             if (asker.equals(KvellMay.idOf(waiting.get('AskedBy')))) mine++;
         }
-        return all >= MOST_IN_ALL || mine >= MOST_BY_ONE;
+        return mine >= MOST_BY_ONE || (all >= MOST_IN_ALL && !KvellMay.isSuper(me));
     }
 
     /** The decision says who someone new is, as the request does. Leaving it out isn't saying null. */
