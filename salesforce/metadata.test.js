@@ -1434,8 +1434,8 @@ describe('Salesforce files', () => {
         for (const table of new Set(calls.map((c) => c[1]))) {
             const turns = calls.filter((c) => c[1] === table);
             const centers = Object.keys(JSON.parse(fs.readFileSync(path.join(repo, `core/door/cases/staticresources/${table}.json`), 'utf8'))[turns[0][2]]).length;
-            expect([table, turns.map((c) => Number(c[3]))]).toEqual([table, turns.map(() => turns.length)]);
-            expect([table, turns.map((c) => Number(c[2])).sort((a, b) => a - b)]).toEqual([table, turns.map((_, i) => i)]);
+            expect([table, turns.map((c) => Number(c[4]))]).toEqual([table, turns.map(() => turns.length)]);
+            expect([table, turns.map((c) => Number(c[3])).sort((a, b) => a - b)]).toEqual([table, turns.map((_, i) => i)]);
             expect([table, Math.ceil(centers / turns.length) <= 22]).toEqual([table, true]);
         }
     });
