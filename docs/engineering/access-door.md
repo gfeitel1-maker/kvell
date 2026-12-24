@@ -107,7 +107,7 @@ The door can't tell what a removal's card listed, so the page is read again just
 - In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
 - `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
 - A super admin ends one let-in, or one person's being in charge, by "End" beside it, and steps down by "Step down" beside their own name; each is a card of its own first, with what it does, what they then no longer open, and what stays. Ending takes every time that person holds that position. The only super admin has no "Step down", and is told why.
-  Where stepping down takes the screen away, the frame says it was done.
+  Where ending one's own access or stepping down closes what is on screen, what is shown next says it was done, never that someone took it away.
 - Not on the screen yet, though the door does them: adding a position, and asking for a department to be moved.
 - Someone in charge of a department has a card for each they may ask for, "Who can open Camp", from the page's `openers`: "In charge of Camp", "Through a position above" or "Let in by hand". With several they have "Who is in charge here" too, which says which are empty.
 - To settle before any center is moved over: the agreed picture has none of this in a center with one department and one admin, but a door says `"all"` to a lone super admin there, so the list of screens would have it. Hidden, there must be another way for a second admin to get in.

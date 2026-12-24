@@ -11,8 +11,8 @@ let tokens = 0; // each change's own token, so only the answer to it settles it
 const ENTRIES = 25; // of the access record at a time
 const WHAT_IS_SAID = 'what is said'; // focused: what was just said, or where nothing was, the first card's title
 
-/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, and what is said once the door says it is done. */
-type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'other', user?: Id, request?: string, done: string };
+/** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, whether it is one's own access, and what is said where it isn't there to be done any more. */
+type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'other', user?: Id, request?: string, done: string, own?: boolean, gone?: string };
 
 /**
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
@@ -25,7 +25,7 @@ type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'o
  * says so; what it refuses, or warns of, is said in its own words, with what to do next beside it, but for its asking to have the page
  * reloaded, which has been done by then. Buttons keep focus while the door is asked, and it is never left on nothing after.
  *
- * Inputs: `people` (c/kvellPeopleDesk's), `alone` (no frame around it: it says its own name, for someone who opens
+ * Inputs: `people` (c/kvellPeopleDesk's), `told` (what was done, by a screen gone since), `alone` (no frame around it: it says its own name, for someone who opens
  * no department). Event: `peoplework`, with c/kvellPeopleDesk's PeopleWork; it asks for the page when it opens;
  * `lookagain`, with `alone`: whether anything opens to them now.
  *
@@ -33,6 +33,16 @@ type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'o
  */
 export default class KvellPeople extends LightningElement {
     @api alone = false;
+    /** What was done to one's own access by the screen this one stands in for: said here, and focused. */
+    @api
+    get told() {
+        return this.said;
+    }
+    set told(words: string) {
+        if (!words) return;
+        this.said = words;
+        this.focusAfter = WHAT_IS_SAID;
+    }
     _people: People | null | undefined;
     view: PeopleView | null = null;
 
@@ -48,6 +58,7 @@ export default class KvellPeople extends LightningElement {
     placeProblem = '';
     superProblem = '';
     warned = ''; // the door's warning, waiting for "all the same"
+    ownEnded = false; // one's own access was changed, so a page refused now is as it should be, and the frame says what is next
     asked = 0; // each ask that went through starts the form afresh
     sent: Sent | null = null;
     focusAfter: string | null = null; // a selector, or WHAT_IS_SAID, focused once it is drawn
@@ -138,7 +149,7 @@ export default class KvellPeople extends LightningElement {
         if (this.sent) return;
         this.quiet();
         this.sent = { ...sent, token: ++tokens };
-        this.work({ do: 'change', token: this.sent.token, change, isThere: this.isThere, ...(stillSo ? { stillSo } : {}) });
+        this.work({ do: 'change', token: this.sent.token, change, isThere: this.isThere, ...(sent.own ? { own: sent.done } : {}), ...(stillSo ? { stillSo } : {}) });
     }
 
     /** Whether this screen is still shown to say what became of a change. */
@@ -151,6 +162,7 @@ export default class KvellPeople extends LightningElement {
         this.placeProblem = '';
         this.superProblem = '';
         this.warned = '';
+        this.ownEnded = false;
     }
 
     settle(answer: PeopleAnswer, sent: Sent) {
@@ -173,6 +185,7 @@ export default class KvellPeople extends LightningElement {
         this.said = answer.alone ? `${sent.done} You decided it alone, and the access record says so.` : sent.done;
         this.deciding = null;
         this.taking = null;
+        this.ownEnded = sent.own === true;
         this.focusAfter = WHAT_IS_SAID;
         if (sent.about === 'place' || sent.about === 'super') this.kept = { ...this.kept, [sent.about]: null };
         if (sent.about === 'place') this.asked += 1;
@@ -186,6 +199,7 @@ export default class KvellPeople extends LightningElement {
 
     /** The door's words, but for its asking to reload the page: it has just been read again, so what is gone is said to be, by name. */
     refusal(answer: PeopleAnswer, sent: Sent): string {
+        if (answer.kind === 'changed' && sent.gone && this.view && !this.take) return `${sent.gone} Nothing was saved.`;
         if (answer.why !== 'gone' || !this.view) return answer.message ?? '';
         return `${sent.request ? `${sent.request}. That request` : 'That'} isn't there any more. Nothing was saved.`;
     }
@@ -229,7 +243,7 @@ export default class KvellPeople extends LightningElement {
 
     /** Not beside what became of a change: that is said, with the same way to try again. */
     get showsError() {
-        return !this.problem;
+        return !this.problem && !this.ownEnded && !this.sent?.own;
     }
 
     get error() {
@@ -462,7 +476,7 @@ export default class KvellPeople extends LightningElement {
         const isRemoval = taking.do === 'remove';
         if (isRemoval) this.removedName = this.view?.nameOf(taking.user) ?? '';
         const listed = (shown: typeof take | null) => JSON.stringify([shown?.now, shown?.stays].map((lines) => [...lines ?? []].sort()));
-        this.send({ ...taking, ...(this.warned ? { sure: true } : {}) }, { about: isRemoval ? 'remove' : 'other', ...(isRemoval ? { user: taking.user } : {}), done: take.done },
+        this.send({ ...taking, ...(this.warned ? { sure: true } : {}) }, { about: isRemoval ? 'remove' : 'other', ...(isRemoval ? { user: taking.user } : {}), done: take.done, own: take.isOwn, gone: taking.do === 'stepDown' ? "You can't step down as things are now." : "That isn't there any more." },
             (page) => listed(peopleView(page).taking(taking)) === listed(take));
     }
 

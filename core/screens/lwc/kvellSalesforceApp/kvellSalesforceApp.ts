@@ -41,7 +41,6 @@ const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the re
 const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages it at your center.";
 /** SETUP-101: said, beside "Saved.", when the list can't be read again after a change saved. */
 const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this section again to see it.";
-const STEPPED_DOWN = 'You are no longer a super admin.';
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /** the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52), and what of People and access is theirs, where the door says (`peopleAndAccess`) */
@@ -141,6 +140,7 @@ export default class KvellSalesforceApp extends LightningElement {
     rulesUp = false; // ACT-1: the rules can answer, so the screens may draw (none before: they ask them as they draw)
     access: Access | null = null; // who can open this location, once Setup asks (SETUP-100)
     people: People | null = null; // People and access: its page and how the last asking went, once that screen asks (kvellPeopleDesk)
+    told = ''; // what was done to one's own access, for whatever is shown after it
     peopleAlone = false; // no location opens, yet People and access is theirs: that screen alone
     overview: Line[] | null = null; // All locations' lines, while it is on screen (SHOW-140)
     reading: Reading | null = null; // the reading of them, for as long as they are on screen: { ended (when) }
@@ -494,7 +494,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (another && this.data) {
                 // Its screens go first, as for any switch; not waited for, since a save they hand over may wait for this read.
                 this.lost = here;
-                this.goTo(arrived, why);
+                this.goTo(arrived, this.told || why);
                 return;
             }
             here.id = arrived;
@@ -532,10 +532,11 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /**
      * ACCESS-47: there is a location, but none the admin can open. What is on screen stays as it was
-     * and saves nothing more; with nothing on screen, that is all there is, but for People and access where it is `theirs`. Never the first setup.
+     * and saves nothing more, unless it was their own doing on People and access; with nothing on screen, that is all there is, but for People and access where it is `theirs`. Never the first setup.
      */
     letOut(last: string | undefined, range: DateRange, theirs = false) {
         this.locations = [];
+        if (this.told) this.data = undefined; // their own doing: nothing here is left to finish
         if (this.data) {
             // Records held always have their center (toCenterData) (the cast).
             this.shut = `${last ?? (this.data.center as NonNullable<Records['center']>).name} is no longer available. Changes can't be saved.`;
@@ -546,10 +547,10 @@ export default class KvellSalesforceApp extends LightningElement {
         this.nowhere = true;
         this.peopleAlone = theirs;
         if (theirs) {
-            this.error = this.notice?.text;
+            this.error = this.told ? undefined : this.notice?.text;
             return;
         }
-        this.error = [NONE_TO_OPEN, this.notice?.text].filter(Boolean).join(' ');
+        this.error = [this.told, NONE_TO_OPEN, this.told ? '' : this.notice?.text].filter(Boolean).join(' ');
     }
 
     /** Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden. */
@@ -750,18 +751,20 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event)) return;
         const { here } = this;
         const asked = this.desk(event.detail);
-        if (event.detail.do === 'change') this.changingAccess = asked;
+        if (event.detail.do === 'change' || event.detail.do === 'finish') this.changingAccess = asked;
         const answer = await asked;
         // Its screen has gone, for another screen or another location, so what wasn't saved is said there (SHOW-137). A warning doesn't say it wasn't.
         const work = event.detail;
         const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish') && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
         if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
+        // One's own access changed: what it closes says that, rather than that someone else took it away.
+        this.told = (work.do === 'change' && work.own) || '';
+        const { told } = this;
         await (this.data ? this.load(this.centeredOn()) : this.openOnToday());
-        // Stepping down may have taken the screen that says so with it.
-        if (work.do !== 'change' || work.change['do'] !== 'stepDown' || here !== this.here || this.leaving || this.peopleAlone || isTheirs(this.data?.peopleAndAccess)) return;
-        if (this.data && !this.shut) this.notice = { text: STEPPED_DOWN };
-        else this.error = [STEPPED_DOWN, this.error].filter(Boolean).join(' ');
+        if (told && here === this.here && !this.leaving && this.data && !isTheirs(this.data.peopleAndAccess)) this.notice = { text: told };
+        await drawn(); // given to the screen that stands in, if one does
+        this.told = '';
     }
 
     // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------

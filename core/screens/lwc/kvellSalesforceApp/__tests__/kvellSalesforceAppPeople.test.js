@@ -251,6 +251,59 @@ describe('a center whose access Kvell keeps', () => {
         }
     });
 
+    /** "End" on Morgan's own let-in to Camp, and yes to it. */
+    const endOwn = async (screen) => {
+        screen.querySelector('[data-action=end][data-id=in-morgan]').click();
+        await settle();
+        screen.querySelector('[data-action=take-yes]').click();
+        await settle();
+    };
+
+    test('one\'s own last let-in ended: this screen alone, saying so, never that someone took it away; stepping down from there says so too', async () => {
+        const { el } = await open('morgan');
+        await go(el, 'people');
+        await endOwn(people(app(el)).shadowRoot);
+        expect(app(el)).toBeNull();
+        const alone = people(el).shadowRoot;
+        expect(alone.querySelector('h1')).not.toBeNull();
+        expect(alone.querySelector('[data-said]').textContent).toBe('Ended. You are no longer let in to Camp.');
+        expect(alone.activeElement).toBe(alone.querySelector('[data-said]'));
+        expect(el.shadowRoot.querySelector('[role=alert]')).toBeNull();
+        for (const action of ['step-down', 'take-yes', 'take-yes']) {
+            alone.querySelector(`[data-action=${action}]`).click();
+            await settle();
+        }
+        expect(people(el)).toBeNull();
+        expect(el.shadowRoot.querySelector('[role=alert]').textContent).toMatch(/^You are no longer a super admin\. You don't have access/);
+    });
+
+    test('one\'s own let-in to the location shown ended, with another to go to: said there', async () => {
+        const { el } = await open('morgan', { alter: (access) => access.letIns.push({ Id: 'in-too', User: 'morgan', Part: 'early', From: '2026-01-01', To: null }) });
+        if (app(el).location !== 'camp') {
+            app(el).dispatchEvent(new CustomEvent('switchlocation', { detail: { id: 'camp' } }));
+            await settle();
+        }
+        await go(el, 'people');
+        await endOwn(people(app(el)).shadowRoot);
+        await settle();
+        expect(app(el).location).toBe('early');
+        expect(app(el).notice.text).toBe('Ended. You are no longer let in to Camp.');
+        expect(el.shadowRoot.querySelector('[role=alert]')).toBeNull();
+    });
+
+    test('taken away by someone else, what is on screen stays, as ever', async () => {
+        const { el, door } = await open('morgan');
+        await go(el, 'people');
+        door.changeAccess({ do: 'end', letIn: 'in-morgan' }, { by: 'dana' });
+        const screen = people(app(el)).shadowRoot;
+        screen.querySelector('[data-action=look][data-id=ask-jordan]').click();
+        await settle();
+        screen.querySelector('[data-action=refuse]').click();
+        await settle();
+        expect(app(el)).not.toBeNull();
+        expect(el.shadowRoot.querySelector('[role=alert]').textContent).toContain('Camp is no longer available.');
+    });
+
     test('Setup\'s Who can open points to it, and asks nothing', async () => {
         const { el } = await open('casey');
         await go(el, 'setup');

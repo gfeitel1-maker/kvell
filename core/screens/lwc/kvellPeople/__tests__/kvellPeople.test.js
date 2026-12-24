@@ -203,6 +203,7 @@ describe('for a super admin', () => {
         expect(el.shadowRoot.textContent).toContain('Nobody else is in charge there, so it will be empty.');
         center.door.changeAccess({ do: 'end', position: 'early-lead', user: 'jordan' }, { by: 'dana' });
         await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-problem]')).toBe("That isn't there any more. Nothing was saved.");
         expect(cards(el)[0]).toBe('Waiting for a yes');
         expect(focused(el)).toBe($(el, '[data-problem]'));
         expect(asked.at(-1).change).toEqual({ do: 'end', position: 'early-lead', user: 'jordan' });
@@ -227,6 +228,34 @@ describe('for a super admin', () => {
         expect(text(el, '[data-said]')).toBe('You are no longer a super admin.');
         expect(center.door.accessPage().ok).toBe(false);
         expect(center.door.accessPage({ by: 'dana' }).users.find((u) => u.Id === 'morgan').Super).toBe(false);
+    });
+
+    test('stepping down isn\'t sent once the other super admin has gone, and a refused end is said over its card', async () => {
+        const { el, center } = await render('morgan');
+        await press(el, '[data-action=step-down]');
+        center.door.changeAccess({ do: 'stepDown', sure: true }, { by: 'dana' });
+        await press(el, '[data-action=take-yes]');
+        expect(text(el, '[data-problem]')).toBe("You can't step down as things are now. Nothing was saved.");
+        expect(center.door.accessPage().ok).toBe(true);
+        const refusing = await render('morgan', { calls: { change: async () => ({ ok: false, kind: 'refused', why: 'notAllowed', message: 'Not now. Nothing was saved.' }) } });
+        await press(refusing.el, '[data-action=end][data-id=in-jordan]');
+        await press(refusing.el, '[data-action=take-yes]');
+        expect(text(refusing.el, '[data-problem]')).toBe('Not now. Nothing was saved.');
+        expect(cards(refusing.el)).toEqual(['Stop letting Jordan Example in to After school?']);
+        expect(focused(refusing.el)).toBe($(refusing.el, '[data-title]'));
+    });
+
+    test('stepped down, its own page being refused is no trouble to say', async () => {
+        const { el } = await render('morgan');
+        const alerts = [];
+        const look = new MutationObserver(() => alerts.push(text(el, '[data-error]')));
+        look.observe(el.shadowRoot, { childList: true, subtree: true });
+        await press(el, '[data-action=step-down]');
+        await press(el, '[data-action=take-yes]');
+        await press(el, '[data-action=take-yes]');
+        look.disconnect();
+        expect(text(el, '[data-said]')).toBe('You are no longer a super admin.');
+        expect(alerts.filter(Boolean)).toEqual([]);
     });
 
     test('the only super admin has no way to step down, and is told why', async () => {
@@ -440,6 +469,8 @@ describe('for someone in charge of a department', () => {
         const rows = [...card(el, 'Who can open Camp').querySelectorAll('li')].map((li) => [li.querySelector('b').textContent, li.querySelector('span span').textContent]);
         expect(rows).toEqual([['Casey Example (you)', 'In charge of Camp'], ['Alex Example', 'Through a position above'], ['Sam Example', 'Through a position above'], ['Morgan Example', 'Let in by hand']]);
         const all = el.shadowRoot.textContent;
+        expect($(el, '[data-action=end], [data-action=step-down], [data-action=remove]')).toBeNull();
+        expect(all).not.toContain('step down');
         for (const other of ['After school', 'Fitness', 'Maple Community Center', 'Early childhood']) expect(all).not.toContain(other);
         expect($(el, '[data-action=look]')).toBeNull();
         expect(text(el, '[data-request=ask-jordan]')).toContain('You asked on Dec 7');

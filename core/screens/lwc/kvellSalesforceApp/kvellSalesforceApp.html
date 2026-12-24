@@ -5,7 +5,7 @@
         <button class="kv-button kv-focus" onclick={tryAgain}>Try again</button>
     </p>
     <!-- Someone who opens no location and still runs access, or is in charge of a part of the center: that screen, by itself. -->
-    <c-kvell-people lwc:if={peopleAlone} alone people={people} onpeoplework={handlePeopleWork} onlookagain={tryAgain}></c-kvell-people>
+    <c-kvell-people lwc:if={peopleAlone} alone told={told} people={people} onpeoplework={handlePeopleWork} onlookagain={tryAgain}></c-kvell-people>
     <template for:each={visits} for:item="v">
     <c-kvell-app
         key={v.key}

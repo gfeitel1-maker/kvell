@@ -37,8 +37,8 @@ export type Decision = { id: Id, title: string, facts: Fact[], notes: string[], 
 export type Removal = { id: Id, name: string, first: string, now: string[], stays: string[] };
 /** access to take away, as the door is asked for it: a person altogether, one position or one let-in of theirs, or one's own super admin */
 export type Taking = { do: 'remove', user: Id } | { do: 'end', position: Id, user: Id } | { do: 'end', letIn: Id } | { do: 'stepDown' };
-/** what is shown before a yes to it: the question, what it does and leaves, its button, and what is said once it is done */
-export type Take = { title: string, now: string[], stays: string[], yes: string, done: string };
+/** what is shown before a yes to it: the question, what it does and leaves, its button, what is said once it is done, and whether it is the access of whoever is signed in */
+export type Take = { title: string, now: string[], stays: string[], yes: string, done: string, isOwn: boolean };
 export type Choice = { id: Id, name: string, standing: Person['standing'] };
 export type Place = { id: Id, name: string, positions: { id: Id, label: string }[] };
 export type EntryRow = { key: string, head: string, line: string, details: string[], isAlone: boolean };
@@ -321,10 +321,17 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
 
     // ---------- removing ----------
 
-    /** That `who` is no longer in charge there, and who still is; `isTheirs`, the sign-ins that go. */
+    /** That `who` is no longer in charge there, and who is then; `isTheirs`, the sign-ins that go. */
     function outOfCharge(who: string, x: Position, isTheirs: (id: Id) => boolean): string {
-        const others = [...new Set(holdersOf(x).filter((h) => !isTheirs(h.User)).map((h) => nameOf(h.User)))];
-        return `Takes ${who} out of charge of ${positionName(x.Id)}. ${others.length ? `${listed(others)} ${others.length > 1 ? 'stay' : 'stays'}.` : 'Nobody else is in charge there, so it will be empty.'}`;
+        const all = holdersOf(x);
+        const theirs = all.filter((h) => isTheirs(h.User));
+        const others = all.filter((h) => !isTheirs(h.User) && counts(h.User));
+        const stay = [...new Set(others.filter(isOn).map((h) => nameOf(h.User)))];
+        const then = stay.length ? `${listed(stay)} ${stay.length > 1 ? 'stay' : 'stays'}.` : theirs.some(isOn) ? 'Nobody else is in charge there, so it will be empty.' : 'Nobody is in charge there now.';
+        return [
+            `Takes ${who} out of charge of ${positionName(x.Id)}${theirs.length === 1 ? span(theirs[0]) : ''}.`, then,
+            ...(stay.length ? [] : others.map((h) => `${nameOf(h.User)} is in charge ${times(h)}.`)) // none is on today, so each has a first day to come
+        ].join(' ');
     }
 
     function removal(id: Id): Removal | null {
@@ -345,11 +352,11 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         return { id, name: nameOf(id), first: who, now: [...new Set(now), ...PART.people.removing(who)], stays: ['The history.', 'Their job, if they have one here. Their department ends it.'] };
     }
 
-    /** The parts a sign-in opens today, but for `left` out: one position's holding of theirs, or one let-in. */
-    function opensNow(user: Id, left?: Position | LetIn): Set<Id> {
+    /** The parts a sign-in opens today, but for `left` out: one position's holding of theirs, or one let-in; `isAsk`, only those they may ask for others to get in to. */
+    function opensNow(user: Id, left?: Position | LetIn, isAsk = false): Set<Id> {
         const from = new Set([
             ...[...positions.values()].filter((p) => p !== left && holdersOf(p).some((h) => h.User === user && isOn(h))).map((p) => p.Part),
-            ...letIns.filter((l) => l !== left && l.User === user && isOn(l)).map((l) => l.Part)
+            ...letIns.filter((l) => !isAsk && l !== left && l.User === user && isOn(l)).map((l) => l.Part)
         ]);
         return new Set(counts(user) ? [...parts.keys()].filter((id) => [id, ...above(id)].some((x) => from.has(x))) : []);
     }
@@ -366,20 +373,39 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         const hasName = Boolean(people.get(user)?.name);
         const who = mine ? 'you' : hasName ? firstOf(user) : 'them';
         const Who = mine ? 'You' : hasName ? firstOf(user) : 'They';
-        const opens = mine || !hasName ? 'open' : 'opens';
+        const they = mine ? 'you' : 'they';
         const place = position ? positionName(position.Id) : partName(left.Part);
         const now = letIn ? [`Stops letting ${who} in to ${place}${span(letIn)}.`] : [outOfCharge(who, position as Position, (id) => id === user)]; // one or the other is there (the cast)
-        if (held.length > 1) now.push(`Takes away each time ${mine ? 'you have' : 'they have'} there: ${held.map((h) => times(h) || 'now, with no end date').join('; ')}.`);
+        if (held.length > 1) now.push(`Takes away each time ${they} have there: ${held.map((h) => times(h) || 'now, with no end date').join('; ')}.`);
+
+        // What that sign-in opens without it, and what the same person opens by another of theirs.
         const after = opensNow(user, left);
-        const lost = [...opensNow(user)].filter((id) => !after.has(id));
+        const byOthers = new Set(signInsOf(user).slice(1).flatMap((id) => [...opensNow(id)]));
+        const gone = [...opensNow(user)].filter((id) => !after.has(id));
+        const lost = gone.filter((id) => !byOthers.has(id));
+        const elsewhere = gone.filter((id) => byOthers.has(id));
         const kept = [...after].filter((id) => [id, ...above(id)].includes(left.Part));
-        if (lost.length) now.push(`${Who} no longer ${opens} ${listed(lost.map(partName))}.`);
+        if (lost.length) now.push(`${Who} can no longer open ${listed(lost.map(partName))}.`);
+        if (position && !isSuper(user)) {
+            const asks = opensNow(user, left, true);
+            const noAsk = new Set([...opensNow(user, undefined, true)].filter((id) => !asks.has(id)));
+            if (noAsk.size) now.push(`${Who} can no longer ask for others to get in there.`);
+            for (const r of requests) {
+                const about = [r.Want === 'hold' ? positions.get(r.Position as Id)?.Part : r.Part, r.Want === 'place' ? r.Under : null];
+                if (r.AskedBy === user && r.Want !== 'super' && about.some((id) => id && noAsk.has(id))) now.push(`Leaves a request ${they} made that can then only be refused: ${subject(r)}, ${wanted(r)}.`);
+            }
+        }
         return {
-            title: position ? `Take ${mine ? 'yourself' : nameOf(user)} out of charge of ${place}?` : `Stop letting ${mine ? 'yourself' : nameOf(user)} in to ${place}?`,
+            title: position ? `Take ${mine ? 'yourself' : withYou(user)} out of charge of ${place}?` : `Stop letting ${mine ? 'yourself' : withYou(user)} in to ${place}?`,
             now,
-            stays: [...(kept.length ? [`${Who} still ${opens} ${listed(kept.map(partName))}, by something else ${mine ? 'you' : 'they'} have here.`] : []), `Anything else ${mine ? 'you' : 'they'} have in Kvell.`, 'The history.'],
+            stays: [
+                ...(kept.length ? [`${Who} can still open ${listed(kept.map(partName))}, by something else ${they} have here.`] : []),
+                ...(elsewhere.length ? [`${Who} can still open ${listed(elsewhere.map(partName))}, by another sign-in of ${mine ? 'yours' : 'theirs'}.`] : []),
+                `Anything else ${they} have in Kvell.`, 'The history.'
+            ],
             yes: 'End it',
-            done: `Ended. ${mine ? 'You are' : `${nameOf(user)} is`} no longer ${position ? 'in charge of' : 'let in to'} ${place}.`
+            done: `Ended. ${mine ? 'You are' : `${withYou(user)} is`} no longer ${position ? 'in charge of' : 'let in to'} ${place}.`,
+            isOwn: mine
         };
     }
 
@@ -395,15 +421,22 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
             `Stops you being a super admin${ids.length > 1 ? `, by each of your ${ids.length} sign-ins: ${ids.map(nameOf).join(', ')}` : ''}. You can no longer decide who has access, remove people or see the access record.`,
             ...requests.filter((r) => r.Want === 'super' && [r.AskedBy, r.User, r.SameAs].some((id) => mine.has(id as Id))).map((r) => `Closes the waiting request: ${nameOf(r.User)}, ${wanted(r)}.`)
         ];
-        const held = placesOf(mine).map((p) => positionName(p.Id));
-        const inTo = [...new Set(letIns.filter((l) => mine.has(l.User) && !isOver(l)).map((l) => partName(l.Part)))];
-        if (!held.length && !inTo.length) now.push('Kvell then opens nothing to you, as you are in charge of no department and let in to none.');
+        const held = ids.flatMap((id) => holdingsOf(id));
+        const inTo = letIns.filter((l) => mine.has(l.User) && !isOver(l));
+        const heldNow = [...new Set(held.filter(({ h }) => isOn(h)).map(({ p }) => positionName(p.Id)))];
+        const inNow = [...new Set(inTo.filter(isOn).map((l) => partName(l.Part)))];
+        const later = [
+            ...held.filter(({ h }) => !isOn(h)).map(({ p, h }) => `You are in charge of ${positionName(p.Id)} ${times(h)}.`),
+            ...inTo.filter((l) => !isOn(l)).map((l) => `You are let in to ${partName(l.Part)} ${times(l)}.`)
+        ];
+        if (!heldNow.length && !inNow.length) now.push(later.length ? 'Kvell then opens nothing to you until what you have begins.' : 'Kvell then opens nothing to you, as you are in charge of no department and let in to none.');
         return {
             title: 'Step down as a super admin?',
             now: [...now, "You can't undo it yourself: a super admin would have to ask for you again."],
-            stays: [held.length ? `You stay in charge of ${listed(held)}.` : '', inTo.length ? `You stay let in to ${listed(inTo)}.` : '', 'The history.'].filter(Boolean),
+            stays: [heldNow.length ? `You stay in charge of ${listed(heldNow)}.` : '', inNow.length ? `You stay let in to ${listed(inNow)}.` : '', ...later, 'The history.'].filter(Boolean),
             yes: 'Step down',
-            done: 'You are no longer a super admin.'
+            done: 'You are no longer a super admin.',
+            isOwn: true
         };
     }
 
@@ -412,7 +445,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         if (t.do === 'end') return ending(t);
         if (t.do === 'stepDown') return steppingDown();
         const it = people.get(t.user)?.standing === 'removed' ? null : removal(t.user);
-        return it && { title: `Remove ${it.name}?`, now: it.now, stays: it.stays, yes: `Remove ${it.first}`, done: `${it.name} is removed.` };
+        return it && { title: `Remove ${it.name}?`, now: it.now, stays: it.stays, yes: `Remove ${it.first}`, done: `${it.name} is removed.`, isOwn: false };
     }
 
     /** What of someone removed is still there outside Kvell, where the page doesn't look it up. */
