@@ -839,8 +839,8 @@ private class KvellAccessStoreTest {
     // ---------- every center of the shared tables ----------
 
     /**
-     * Saves and reads back every center of one shared table whose turn it is: each takes three queries, and Salesforce
-     * allows a test 100. One that isn't a record can't be saved, so its text is put in the field, and nothing is read.
+     * Saves and reads back every center of one shared table whose turn it is: each takes four queries, and Salesforce
+     * allows a test 100, so a turn plays 22 at most (salesforce/metadata.test.js counts them). One that isn't a record can't be saved, so its text is put in the field, and nothing is read.
      */
     private static void playTurn(String file, String name, Integer turn, Integer turns) {
         String text = [SELECT Body FROM StaticResource WHERE Name = :file LIMIT 1].Body.toString();
@@ -897,46 +897,61 @@ private class KvellAccessStoreTest {
 
     @IsTest
     static void theChangesCentersTurn0() {
-        playTurn('KvellAccessChangeCases', 'centers', 0, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 0, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn1() {
-        playTurn('KvellAccessChangeCases', 'centers', 1, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 1, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn2() {
-        playTurn('KvellAccessChangeCases', 'centers', 2, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 2, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn3() {
-        playTurn('KvellAccessChangeCases', 'centers', 3, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 3, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn4() {
-        playTurn('KvellAccessChangeCases', 'centers', 4, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 4, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn5() {
-        playTurn('KvellAccessChangeCases', 'centers', 5, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 5, 9);
     }
 
     @IsTest
     static void theChangesCentersTurn6() {
-        playTurn('KvellAccessChangeCases', 'centers', 6, 7);
+        playTurn('KvellAccessChangeCases', 'centers', 6, 9);
+    }
+
+    @IsTest
+    static void theChangesCentersTurn7() {
+        playTurn('KvellAccessChangeCases', 'centers', 7, 9);
+    }
+
+    @IsTest
+    static void theChangesCentersTurn8() {
+        playTurn('KvellAccessChangeCases', 'centers', 8, 9);
     }
 
     @IsTest
     static void theDoorsCentersTurn0() {
-        playTurn('KvellAccessDoorCases', 'bases', 0, 2);
+        playTurn('KvellAccessDoorCases', 'bases', 0, 3);
     }
 
     @IsTest
     static void theDoorsCentersTurn1() {
-        playTurn('KvellAccessDoorCases', 'bases', 1, 2);
+        playTurn('KvellAccessDoorCases', 'bases', 1, 3);
+    }
+
+    @IsTest
+    static void theDoorsCentersTurn2() {
+        playTurn('KvellAccessDoorCases', 'bases', 2, 3);
     }
 }
