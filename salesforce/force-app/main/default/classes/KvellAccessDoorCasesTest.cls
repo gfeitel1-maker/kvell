@@ -235,9 +235,11 @@ private class KvellAccessDoorCasesTest {
      */
     private static Map<String, Object> changedAccess(String asker, Map<String, Object> change) {
         Map<String, Object> center = KvellAccessStore.lock();
+        List<Object> known = new List<Object>(); // who can sign in: a change is refused for anyone else
+        for (User person : people.values()) known.add(new Map<String, Object>{ 'Id' => (String) person.Id });
         Map<String, Object> done = KvellMayChange.change(center, asker, change, new Map<String, Object>{
             'id' => EncodingUtil.convertToHex(Crypto.generateAesKey(128)), 'day' => KvellAccessNow.day(center),
-            'at' => KvellAccessNow.moment().formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'')
+            'at' => KvellAccessNow.moment().formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''), 'known' => known
         });
         if (done.get('ok') == true) KvellAccessStore.save((Map<String, Object>) done.get('center'));
         return new Map<String, Object>{ 'ok' => done.get('ok'), 'why' => done.get('why') };
