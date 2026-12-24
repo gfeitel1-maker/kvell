@@ -12,7 +12,7 @@ import type { Answer, Plain } from './mayAccess.ts';
 
 export type Why =
     | 'unreadable' | 'notAUser' | 'notAllowed' | 'gone' | 'loop' | 'unknownPerson' | 'badDates' | 'already'
-    | 'whichPerson' | 'lastSuperAdmin';
+    | 'tooMany' | 'whichPerson' | 'lastSuperAdmin';
 type Warn = 'oneSuperAdmin' | null;
 export type Changed = { ok: true; center: Plain; alone: boolean; warn: Warn } | { ok: false; why: Why };
 
@@ -48,6 +48,9 @@ const WANTS = new Map<unknown, readonly (keyof Plain)[]>([
     ['super', ['User', 'SameAs']],
     ['place', ['Part', 'Under']]
 ]);
+/** The most requests that may wait: one person's, and everyone's. So nobody can ask until the page that decides on them is too large to open. */
+const MOST_BY_ONE = 100;
+const MOST_IN_ALL = 300;
 const REQUEST_FIELDS: readonly (keyof Plain)[] = ['Want', 'Part', 'Position', 'Under', 'User', 'SameAs', 'From', 'To', 'AskedBy', 'AskedAt'];
 
 /** These fields of a record, those not given left out. */
@@ -185,7 +188,9 @@ function ask(a: Asking): Outcome {
     };
     const waiting = (): Why | null => {
         const same = (r: Plain): boolean => (['Want', 'Part', 'Position', 'Under', 'User'] as const).every((f) => (r[f] ?? null) === (request[f] ?? null));
-        return records(center.requests).some(same) ? 'already' : null;
+        const all = records(center.requests);
+        if (all.some(same)) return 'already';
+        return all.length >= MOST_IN_ALL || all.filter((r) => r.AskedBy === by).length >= MOST_BY_ONE ? 'tooMany' : null;
     };
     const why =
         checks.position(a, request) ?? allowed() ?? checks.loop(a, request) ?? checks.person(a, request) ??

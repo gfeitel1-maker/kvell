@@ -69,8 +69,7 @@ public without sharing class KvellAccessShares {
             WHERE ParentId IN :departments OR UserOrGroupId IN :people WITH SYSTEM_MODE
         ]) {
             String cause = row.RowCause;
-            // An owner's row, a sharing rule's or a role's is Salesforce's own, and can't be deleted.
-            if (cause != 'Manual' && !cause.endsWith('__c')) continue;
+            if (!canDelete(cause)) continue;
             Set<String> theirs = missing.get(row.ParentId);
             // Right as it is, and so no longer missing.
             if (cause == REASON && row.AccessLevel == 'Edit' && theirs != null && theirs.remove((String) row.UserOrGroupId)) continue;
@@ -124,6 +123,20 @@ public without sharing class KvellAccessShares {
             found.put(department, who);
         }
         return found;
+    }
+
+    /** Those of these people whom a row Kvell can delete still names, at any department. */
+    public static Set<Id> stillNamed(Set<Id> people) {
+        Set<Id> found = new Set<Id>();
+        for (Kvell_Center__Share row : [SELECT UserOrGroupId, RowCause FROM Kvell_Center__Share WHERE UserOrGroupId IN :people WITH SYSTEM_MODE]) {
+            if (canDelete(row.RowCause)) found.add(row.UserOrGroupId);
+        }
+        return found;
+    }
+
+    /** An owner's row, a sharing rule's or a role's is Salesforce's own, and can't be deleted. */
+    private static Boolean canDelete(String cause) {
+        return cause == 'Manual' || cause.endsWith('__c');
     }
 
     /** Takes the rows naming the person a test has refused out of these, as Salesforce would leave them unsaved; whether there were any. */

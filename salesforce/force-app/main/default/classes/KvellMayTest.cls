@@ -85,10 +85,15 @@ private class KvellMayTest {
     }
 
     /**
-     * opens and whoOpens against may, for every person and part any list of each table center names, and some it doesn't, on
-     * the days its cases ask about whose turn it is (all at once would take more time than Salesforce allows a test).
+     * opens and whoOpens ('open'), or asksFor ('ask'), against may, for every person and part any list of each table center names, and
+     * some it doesn't, on the days its cases ask about whose turn it is (all at once would take more time than Salesforce allows a test).
      */
     private static void bothAnswerAsMayDoes(Integer turn, Integer turns) {
+        answersAsMayDoes('open', turn, turns);
+    }
+
+    private static void answersAsMayDoes(String what, Integer turn, Integer turns) {
+        Boolean isOpen = what == 'open';
         Map<String, Object> table = record([SELECT Body FROM StaticResource WHERE Name = 'KvellAccessCases' LIMIT 1].Body.toString());
         Map<String, Object> centers = (Map<String, Object>) table.get('centers');
         Map<String, Set<String>> days = new Map<String, Set<String>>();
@@ -122,22 +127,22 @@ private class KvellMayTest {
             Set<String> itsDays = days.containsKey(name) ? days.get(name) : new Set<String>{ DAY };
             for (String asOf : itsDays) {
                 if (Math.mod(place++, turns) != turn) continue;
-                Map<String, Set<String>> who = KvellMay.whoOpens(c, parts, asOf);
-                if (!who.keySet().equals(parts)) wrong.add(name + ' on ' + asOf + ': asked of ' + parts + ', told of ' + who.keySet());
+                Map<String, Set<String>> who = isOpen ? KvellMay.whoOpens(c, parts, asOf) : new Map<String, Set<String>>();
+                if (isOpen && !who.keySet().equals(parts)) wrong.add(name + ' on ' + asOf + ': asked of ' + parts + ', told of ' + who.keySet());
                 for (String person : people) {
-                    Set<String> theirs = KvellMay.opens(c, person, asOf);
+                    Set<String> theirs = isOpen ? KvellMay.opens(c, person, asOf) : KvellMay.asksFor(c, person, asOf);
                     for (String part : parts) {
-                        Boolean may = KvellMay.may(c, person, act('open', part), asOf).equals('yes');
+                        Boolean may = KvellMay.may(c, person, act(what, part), asOf).equals('yes');
                         asked++;
                         if (may) opened++;
-                        if (theirs.contains(part) != may || !who.containsKey(part) || who.get(part).contains(person) != may) wrong.add(name + ' on ' + asOf + ': ' + person + ', ' + part);
+                        if (theirs.contains(part) != may || (isOpen && (!who.containsKey(part) || who.get(part).contains(person) != may))) wrong.add(name + ' on ' + asOf + ': ' + person + ', ' + part);
                         theirs.remove(part);
                     }
-                    if (!theirs.isEmpty()) wrong.add(name + ' on ' + asOf + ': ' + person + ' also opens ' + theirs);
+                    if (!theirs.isEmpty()) wrong.add(name + ' on ' + asOf + ': ' + person + ' also: ' + theirs);
                 }
             }
         }
-        Assert.isTrue(opened > 20 && asked > opened, 'the table opens something in this turn: ' + opened + ' of ' + asked);
+        Assert.isTrue(opened > 20 && asked > opened, 'the table answers yes in this turn: ' + opened + ' of ' + asked);
         Assert.areEqual('', String.join(wrong, '\n').left(20000), wrong.size() + ' differ of ' + asked);
     }
 
@@ -161,6 +166,26 @@ private class KvellMayTest {
         bothAnswerAsMayDoes(3, 4);
     }
 
+    @IsTest
+    static void asksForAnswersAsMayDoesTurn0() {
+        answersAsMayDoes('ask', 0, 4);
+    }
+
+    @IsTest
+    static void asksForAnswersAsMayDoesTurn1() {
+        answersAsMayDoes('ask', 1, 4);
+    }
+
+    @IsTest
+    static void asksForAnswersAsMayDoesTurn2() {
+        answersAsMayDoes('ask', 2, 4);
+    }
+
+    @IsTest
+    static void asksForAnswersAsMayDoesTurn3() {
+        answersAsMayDoes('ask', 3, 4);
+    }
+
     // Nothing at all opens nothing, and every part asked about is answered for.
     @IsTest
     static void nothingAtAllIsOpenToNobody() {
@@ -168,6 +193,7 @@ private class KvellMayTest {
         Assert.isTrue(KvellMay.opens(center(), null, DAY).isEmpty(), 'nobody');
         Assert.isTrue(KvellMay.opens(center(), 'u3', null).isEmpty(), 'no day');
         Assert.areEqual(new Set<String>{ 'kids', 'toddlers' }, KvellMay.opens(center(), 'u3', DAY), 'the same person on a day');
+        Assert.isTrue(KvellMay.asksFor(null, 'u3', DAY).isEmpty() && KvellMay.asksFor(center(), null, DAY).isEmpty() && KvellMay.asksFor(center(), 'u3', null).isEmpty(), 'nor may be asked for');
         Map<String, Set<String>> who = KvellMay.whoOpens(center(), new Set<String>{ 'toddlers', 'gone', null }, DAY);
         Assert.areEqual(3, who.size(), 'each part asked about');
         Assert.areEqual(new Set<String>{ 'u3', 'u4' }, who.get('toddlers'), 'in charge above, and let in');

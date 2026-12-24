@@ -282,6 +282,22 @@ private class KvellMayChangeTest {
         Assert.areEqual('no', KvellMay.may(done, 'u9', new Map<String, Object>{ 'do' => 'open', 'part' => 'pool' }, DAY), 'and to nothing else');
     }
 
+    // decisions reads the records once for every request, and says of each what a yes to it alone would come to.
+    @IsTest
+    static void everyRequestIsDecidedAsItWouldBeAlone() {
+        Map<String, Object> c = center();
+        items(c, 'letIns').add(record('{ "Id": "l2", "User": "u5", "Part": "annex", "From": "2026-12-01" }')); // Dana's other sign-in
+        c.put('requests', JSON.deserializeUntyped('['
+            + '{ "Id": "r1", "Want": "place", "Part": "pool", "Under": "annex", "AskedBy": "u2" }, { "Id": "r2", "Want": "place", "Part": "annex", "Under": "pool", "AskedBy": "u2" },'
+            + '{ "Id": "r3", "Want": "letIn", "Part": "annex", "User": "u4", "From": "2026-12-23", "AskedBy": "u2" }, { "Id": "r4", "Want": "super", "User": "u4", "AskedBy": "u3" }]'));
+        List<String> said = KvellMayChange.decisions(c, 'u1', moment('new1'));
+        Assert.areEqual(new List<String>{ 'no', 'yes', 'yes', 'no' }, said, 'the first would open the pool to Dana, and Sam is no super admin');
+        for (Integer i = 0; i < said.size(); i++) {
+            String word = why(make(c, 'u1', '{ "do": "decide", "request": "r' + (i + 1) + '", "yes": true }'));
+            Assert.areEqual(said[i] == 'yes' ? 'ok' : 'notAllowed', word, 'request ' + (i + 1));
+        }
+    }
+
     // Capitals and spaces count in every id, word and field name.
     @IsTest
     static void capitalsAndSpacesCount() {

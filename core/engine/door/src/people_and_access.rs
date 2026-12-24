@@ -36,6 +36,9 @@ fn words(why: &str) -> &'static str {
         }
         "badDates" => "Please check the dates.",
         "already" => "They already have that, or someone has already asked for it.",
+        "tooMany" => {
+            "Too many requests are waiting already. Some have to be decided or withdrawn first."
+        }
         "loop" => "A department can't go under itself.",
         "whichPerson" => {
             "Please say whether this is someone new or another sign-in of someone here."

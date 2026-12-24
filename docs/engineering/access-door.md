@@ -31,7 +31,8 @@ stored; and it puts back only their `Removed` before saving, left out again when
   - `file.soFar`: null when they don't open the file's location.
   - The teacher form has no user, and stays as it is (ACCESS-67).
 - **`whoOpens`** in a change, when its step's turn comes, and `whoCanOpen`, before it looks for the location, are refused for everyone: "That's in People and access now." with "Nothing was saved." after it for a change.
-  For everyone means someone turned off too. `whoCanOpen` throws it, and `host.ts` says those words, not its own for a location that isn't there.
+  For everyone means someone turned off too. A location's `OwnerId` or `Only_People_Chosen__c` sent as a plain field is refused in the same words, and so is an Undo that would put either back, or undo a `whoOpens` from before the move, with "Nothing was undone." after them.
+  `whoCanOpen` throws it, and `host.ts` says those words, not its own for a location that isn't there.
 - **A location added,** by hand or from a file, by whom today's rules let: also adds its part (`{ "Id", "Under": null }`) and a let-in for whoever added it, from today with no end (`{ "Id", "User", "Part", "From", "To": null }`, its id made right after the location's, as `now.id` is), and one entry to the
   record: `At`, `By`, `What` `addedPart`, `Part`, `LetIn`. Whoever adds one must be a user who counts, on a day that can be read, even where there is no location yet: otherwise the words for no access. Refused as `unreadable` when `parts` already holds the location's id.
 - **A location removed** (ACCESS-48): after today's checks, refused when any entry in `parts` has its part as `Under`, "Another department is under this one. Move it first. Nothing was saved." Otherwise its part goes, with every position and let-in whose `Part` it is and every
@@ -80,6 +81,7 @@ let-in, whose time hasn't ended, on `Under`'s chain and not on the part's own. `
 | `unknownPerson` | That person can't be given access. They need to sign in to Kvell once first. |
 | `badDates` | Please check the dates. |
 | `already` | They already have that, or someone has already asked for it. |
+| `tooMany` | Too many requests are waiting already. Some have to be decided or withdrawn first. |
 | `loop` | A department can't go under itself. |
 | `whichPerson` | Please say whether this is someone new or another sign-in of someone here. |
 | `lastSuperAdmin` | Kvell needs at least one super admin. Make someone else a super admin first. |

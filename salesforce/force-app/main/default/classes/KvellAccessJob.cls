@@ -176,32 +176,10 @@ public without sharing class KvellAccessJob implements Database.Batchable<String
      * Those it lets see every one are left out, since People and access names them itself.
      */
     private static List<Id> whoReads() {
-        Set<Id> reading = new Set<Id>();
-        Set<Id> seeingAll = new Set<Id>();
-        for (ObjectPermissions p : [
-            SELECT ParentId, PermissionsViewAllRecords, PermissionsModifyAllRecords FROM ObjectPermissions
-            WHERE SobjectType = 'Kvell_Center__c' AND PermissionsRead = true WITH SYSTEM_MODE
-        ]) {
-            reading.add(p.ParentId);
-            if (p.PermissionsViewAllRecords || p.PermissionsModifyAllRecords) seeingAll.add(p.ParentId);
-        }
-        for (PermissionSet s : [SELECT Id FROM PermissionSet WHERE PermissionsViewAllData = true OR PermissionsModifyAllData = true WITH SYSTEM_MODE]) seeingAll.add(s.Id);
-        Set<Id> found = holding(reading);
-        found.removeAll(holding(seeingAll));
+        Set<Id> found = KvellAccessInSalesforce.holding(KvellAccessInSalesforce.setsReading());
+        found.removeAll(KvellAccessInSalesforce.holding(KvellAccessInSalesforce.setsSeeingAll()));
         if (Test.isRunningTest() && askedInTest != null) found.retainAll(askedInTest);
         return new List<Id>(found);
-    }
-
-    /** The active people holding any of these permission sets, a profile's own among them, directly or through a group. */
-    private static Set<Id> holding(Set<Id> sets) {
-        Set<Id> found = new Set<Id>();
-        for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSetId IN :sets AND Assignee.IsActive = true WITH SYSTEM_MODE]) found.add(a.AssigneeId);
-        for (PermissionSetAssignment a : [
-            SELECT AssigneeId FROM PermissionSetAssignment
-            WHERE PermissionSetGroupId IN (SELECT PermissionSetGroupId FROM PermissionSetGroupComponent WHERE PermissionSetId IN :sets)
-            AND Assignee.IsActive = true WITH SYSTEM_MODE
-        ]) found.add(a.AssigneeId);
-        return found;
     }
 
     /** These ids in pieces of so many, each written as one text. */

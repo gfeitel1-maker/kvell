@@ -71,6 +71,23 @@ public without sharing class KvellAccessDepartments {
         if (!allowed.isEmpty()) KvellLocations.keep(allowed);
     }
 
+    /**
+     * Gives the queue every department these people still own, each on its own, so one Salesforce refuses holds back nothing else;
+     * the trigger does it, as at any save. Whoever asks has checked who may: only KvellPeople does, for someone removed.
+     */
+    public static void takeFrom(Set<Id> people) {
+        if (!KvellAccessStore.movedOver()) return;
+        List<Kvell_Center__c> theirs = [SELECT Id FROM Kvell_Center__c WHERE OwnerId IN :people WITH SYSTEM_MODE];
+        if (!theirs.isEmpty()) Database.update(theirs, false, AccessLevel.SYSTEM_MODE);
+    }
+
+    /** Those of these people who own a department. */
+    public static Set<Id> owners(Set<Id> people) {
+        Set<Id> found = new Set<Id>();
+        for (Kvell_Center__c c : [SELECT OwnerId FROM Kvell_Center__c WHERE OwnerId IN :people WITH SYSTEM_MODE]) found.add(c.OwnerId);
+        return found;
+    }
+
     /** The id of every entry in `parts`; null when any of it can't be read, so nobody can say which location has none. */
     private static Set<String> partsHeld() {
         Map<String, Object> center = KvellAccessStore.read();

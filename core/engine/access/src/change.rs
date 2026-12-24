@@ -40,6 +40,11 @@ pub fn change(center: &Value, by: &Value, change: &Value, now: &Value) -> Value 
     }
 }
 
+/// The most requests that may wait: one person's, and everyone's. So nobody can ask until the page
+/// that decides on them is too large to open.
+const MOST_BY_ONE: usize = 100;
+const MOST_IN_ALL: usize = 300;
+
 /// Why a change is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Why {
@@ -51,6 +56,7 @@ enum Why {
     UnknownPerson,
     BadDates,
     Already,
+    TooMany,
     WhichPerson,
     LastSuperAdmin,
 }
@@ -66,6 +72,7 @@ impl Why {
             Why::UnknownPerson => "unknownPerson",
             Why::BadDates => "badDates",
             Why::Already => "already",
+            Why::TooMany => "tooMany",
             Why::WhichPerson => "whichPerson",
             Why::LastSuperAdmin => "lastSuperAdmin",
         }
@@ -263,6 +270,12 @@ impl<'a> Change<'a> {
                 })
         });
         check(!is_waiting, Why::Already)?;
+        let waiting = || entries(self.center.records, "requests");
+        let by_me = waiting().filter(|one| one.get_ref("AskedBy").is(self.me.id));
+        check(
+            waiting().count() < MOST_IN_ALL && by_me.count() < MOST_BY_ONE,
+            Why::TooMany,
+        )?;
 
         let kept = kept_of(&request);
         let center = with_added(self.center.records, "requests", request);

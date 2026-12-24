@@ -7,6 +7,7 @@ use kvell_rules::value::{Object, list, record, text};
 
 use crate::change::{entry, obj};
 use crate::kept::list_of;
+use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::{Door, Host, Step, changed, refused};
 
 const UNDONE: &str = "Nothing was undone.";
@@ -95,6 +96,9 @@ impl<H: Host> Door<H> {
             _ => {}
         }
         if records.iter().any(|r| r.get("op").is("whoOpens")) {
+            if self.access.is_some() {
+                return refused(format!("{IN_PEOPLE_AND_ACCESS} {UNDONE}"));
+            }
             return refused("That can't be undone here. You can change it in Setup.");
         }
         self.stay(&done.get("records"), UNDONE)?;

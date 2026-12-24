@@ -582,6 +582,7 @@ const WHY = {
     unknownPerson: "That person can't be given access. They need to sign in to Kvell once first.",
     badDates: 'Please check the dates.',
     already: 'They already have that, or someone has already asked for it.',
+    tooMany: 'Too many requests are waiting already. Some have to be decided or withdrawn first.',
     loop: "A department can't go under itself.",
     whichPerson: 'Please say whether this is someone new or another sign-in of someone here.',
     lastSuperAdmin: 'Kvell needs at least one super admin. Make someone else a super admin first.',
@@ -1021,7 +1022,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     };
 
     const notWhoOpens = (o, field, nothing = 'Nothing was saved.') => {
-        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(`Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
+        if (o === 'Kvell_Center__c' && (field === 'OwnerId' || field === 'Only_People_Chosen__c')) throw refused(movedOver ? `${IN_PEOPLE} ${nothing}` : `Who can open this ${word('location', 'location')} is changed in Setup. ${nothing}`);
     };
 
     /**
@@ -1791,7 +1792,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(ADDED_BOTH); // HIST-8 (D288)
         if (added('Kvell_Teacher__c')) throw refused(ADDED_TEACHER);
         if (added('Kvell_Room__c')) throw refused(ADDED_ROOM);
-        if (done.records.some((r) => r.op === 'whoOpens')) throw refused('That can\'t be undone here. You can change it in Setup.');
+        if (done.records.some((r) => r.op === 'whoOpens')) throw refused(movedOver ? `${IN_PEOPLE} Nothing was undone.` : 'That can\'t be undone here. You can change it in Setup.');
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);
         const remade = {};

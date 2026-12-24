@@ -15,7 +15,7 @@
  */
 public without sharing class KvellAccess {
     public static final String ADMIN_SET = 'Kvell_Admin';
-    private static final String OVERSEER_SET = 'Kvell_Overseer';
+    public static final String OVERSEER_SET = 'Kvell_Overseer';
     /** What asking who can open a location, or changing it, is told in a center moved over, whoever asks and whatever the location. */
     public static final String IN_PEOPLE = 'That\'s in People and access now.';
     private static final String REASON = Schema.Kvell_Center__Share.RowCause.Chosen__c;
