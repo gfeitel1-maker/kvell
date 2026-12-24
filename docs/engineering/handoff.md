@@ -329,7 +329,7 @@ Commands (`package.json`):
 
 | Command | Does |
 |---|---|
-| `npm run lint` | ESLint |
+| `npm run lint` | ESLint, then oxlint for the rules that read the types (`.oxlintrc.json`) |
 | `npm run -s types` | TypeScript check of the screens and the connecting code (`skills/change/type-a-screen`) |
 | `npm test` / `npx sfdx-lwc-jest -- --maxWorkers=2` | Jest, always with limited workers |
 | `npm run rules:build` | `cargo build -j 2 -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked` in `core/engine`, copied to `core/screens/staticresources/kvellRules.resource`; commit it |
