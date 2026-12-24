@@ -67,6 +67,11 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.jest } }
     },
     {
+        // The connector runs on Node.
+        files: ['salesforce/connect/*.ts'],
+        languageOptions: { globals: { Buffer: 'readonly' } }
+    },
+    {
         files: ['salesforce/connect/*.test.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },

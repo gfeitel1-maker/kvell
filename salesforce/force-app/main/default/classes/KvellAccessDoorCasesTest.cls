@@ -460,10 +460,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(238, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(240, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 231 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 233 others have a method each');
     }
 
     @IsTest
@@ -1619,5 +1619,15 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case237() {
         play(237);
+    }
+
+    @IsTest
+    static void case238() {
+        play(238);
+    }
+
+    @IsTest
+    static void case239() {
+        play(239);
     }
 }

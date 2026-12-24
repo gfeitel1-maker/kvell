@@ -202,9 +202,9 @@ export default class KvellSalesforceApp extends LightningElement {
             },
             () => {}
         );
-        this.openOnToday();
+        void this.openOnToday();
         this.onFocus = () => {
-            this.lookForChanges();
+            void this.lookForChanges();
             this.readAllAgain();
         };
         this.timer = setInterval(this.onFocus, LOOK_EVERY);
@@ -244,7 +244,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     tryAgain() {
-        this.openOnToday();
+        void this.openOnToday();
     }
 
     // ---------- locations (D119) ----------
@@ -273,11 +273,11 @@ export default class KvellSalesforceApp extends LightningElement {
         const from = event.detail?.from || '';
         if (from === this.newYearFrom) return;
         this.newYearFrom = from;
-        if (this.data?.range) this.load(this.centeredOn());
+        if (this.data?.range) void this.load(this.centeredOn());
     }
 
     handleSwitchLocation(event: CustomEvent<{ id: Id }> & { currentTarget: { dataset?: { visit?: string } } }) {
-        if (!this.isStale(event)) this.goTo(event.detail.id);
+        if (!this.isStale(event)) void this.goTo(event.detail.id);
     }
 
     /**
@@ -307,7 +307,7 @@ export default class KvellSalesforceApp extends LightningElement {
             await drawn();
         } while (last !== this.queue || added !== this.adding || changed !== this.changingAccess);
         const refused = [...new Set(this.unsaid)].join(' ');
-        this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '), name);
+        void this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '), name);
     }
 
     nameOf(id: Id | undefined): string | undefined {
@@ -500,7 +500,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (another && this.data) {
                 // Its screens go first, as for any switch; not waited for, since a save they hand over may wait for this read.
                 this.lost = here;
-                this.goTo(arrived, this.closedByOwn ? this.told?.said : why);
+                void this.goTo(arrived, this.closedByOwn ? this.told?.said : why);
                 return;
             }
             here.id = arrived;
@@ -525,7 +525,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.since = this.seen;
             this.failed = null;
             // All locations, on screen meanwhile, held nothing or what couldn't be read (SHOW-141).
-            if (back && this.reading) this.readAll();
+            if (back && this.reading) void this.readAll();
         } catch (e) {
             if (ticket === this.latest) {
                 this.error = messageOf(e);
@@ -595,14 +595,14 @@ export default class KvellSalesforceApp extends LightningElement {
         this.refreshToday();
         const { date, from = date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
-        if (!held || from < held.from || to > held.to) this.load(date);
+        if (!held || from < held.from || to > held.to) void this.load(date);
     }
 
     /** A screen was chosen: today is worked out again. */
     handleShown(event: CustomEvent<{ screen?: string } | null | undefined> & { currentTarget: { dataset?: { visit?: string } } }) {
         if (this.isStale(event)) return;
         this.refreshToday();
-        if (event.detail?.screen === 'locations') this.readAll();
+        if (event.detail?.screen === 'locations') void this.readAll();
         else this.overview = this.reading = null;
     }
 
@@ -641,7 +641,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** Read again two minutes after the last reading ended, never while one is under way. */
     readAllAgain() {
-        if (this.reading?.ended && document.visibilityState !== 'hidden' && Date.now() - this.reading.ended >= READ_ALL_EVERY) this.readAll();
+        if (this.reading?.ended && document.visibilityState !== 'hidden' && Date.now() - this.reading.ended >= READ_ALL_EVERY) void this.readAll();
     }
 
     /** The lines as shown: the location on screen's own from the records its screens show, so they agree. */
@@ -691,7 +691,7 @@ export default class KvellSalesforceApp extends LightningElement {
         const { detail } = event;
         if (detail.do === 'go') {
             this.fileWork = null;
-            this.goTo(detail.location);
+            void this.goTo(detail.location);
             return;
         }
         if (this.fileWork?.doing) return;
@@ -708,7 +708,7 @@ export default class KvellSalesforceApp extends LightningElement {
         // only an open can be asked then.
         await fileWork(this.fileDoor(), detail as Parameters<typeof fileWork>[1], { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
         // The new location is in the list of them, wherever the admin is by now.
-        if (detail.do === 'open' && !this.gone && !this.leaving && this.data) this.load(this.centeredOn());
+        if (detail.do === 'open' && !this.gone && !this.leaving && this.data) void this.load(this.centeredOn());
     }
 
     /**
@@ -739,7 +739,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event)) return;
         // Opened again: a problem held from before isn't shown meanwhile; "Loading…" is, until it's read.
         if (this.access?.error) this.access = null;
-        this.readAccess();
+        void this.readAccess();
     }
 
     /** Asked, and answered by the newest asking: an older answer landing late changes nothing. */
@@ -797,7 +797,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     handleNeedFormLink(event: CustomEvent<{ make?: 'new' | 'ifNone' | null }> & { currentTarget: { dataset?: { visit?: string } } }) {
         if (this.isStale(event)) return;
-        this.askFormLink(event.detail?.make ?? null);
+        void this.askFormLink(event.detail?.make ?? null);
     }
 
     /**
@@ -837,7 +837,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (now === this.today) return;
         this.today = now;
         const needed = neededForToday(now);
-        if (!holdsAll(this.loading ?? this.data.range, needed.from, needed.to)) this.load(now);
+        if (!holdsAll(this.loading ?? this.data.range, needed.from, needed.to)) void this.load(now);
     }
 
     /**
@@ -1011,7 +1011,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (here !== this.here || this.shut) return;
             // Past the entries found, there was an answer (the cast).
             this.notice = { text: noticeOf(elsewhere, (answer as ChangesAnswer).me, this.data?.words) };
-            if (this.access) this.readAccess();
+            if (this.access) void this.readAccess();
         } catch {
             // Looked for again in 20 seconds; a screen's own save says any real problem.
         } finally {

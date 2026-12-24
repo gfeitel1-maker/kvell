@@ -4,12 +4,13 @@
 //! answers and refuses around them. A door whose state holds no `access` never comes past `access` being
 //! none, and works as it always has.
 
+use kvell_access::names::holds_full_name;
 use kvell_access::{Answer, change, may};
 use kvell_rules::Value;
 use kvell_rules::value::{list, record, text};
 
 use crate::change::{NOTHING, RELOAD, answer_no, obj};
-use crate::erase::{ERASED, holds_full_name, same_name};
+use crate::erase::{ERASED, same_name};
 use crate::numbers::{NUMBER, number_text};
 use crate::place::NONE;
 use crate::{Door, Host, Step, refused};

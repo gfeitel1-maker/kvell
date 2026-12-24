@@ -104,7 +104,7 @@ function standsWhole(text: string, start: number, end: number): boolean {
 
 /**
  * HIST-30: where `name` stands whole in `text`, as [start, end) pairs, first to last, as the door finds it: its words
- * with any spaces between them, letter case ignored, straight and curly apostrophes alike (memoryDoor's wholeNameAt).
+ * with any spaces between them, letter case ignored, straight and curly apostrophes alike (wholeNameAt in core/door/wholeName.ts).
  */
 export function wholeNameAt(text: unknown, name: unknown): [number, number][] {
     const found: [number, number][] = [];

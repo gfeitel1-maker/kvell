@@ -7,13 +7,18 @@
 //! (core/door/cases/staticresources/KvellAccessCases.json) holds all three to the same answers.
 //!
 //! What a change to access does, once the question says who may make it, is `change`
-//! (docs/engineering/access-changes.md).
+//! (docs/engineering/access-changes.md). What a center's move to these records comes to, and what stops it, is
+//! `move_over` (docs/engineering/access-move.md); nothing calls it yet.
 //!
 //! The doors ask either only in a center moved over (none is yet), and nothing is kept between questions.
 
 mod change;
+pub mod letters;
+mod move_over;
+pub mod names;
 
 pub use change::change;
+pub use move_over::move_over;
 
 use kvell_rules::Value;
 

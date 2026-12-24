@@ -40,11 +40,12 @@
  *
  * Time is a clock that moves one second with each change, so `seen` from a read is never before a
  * save made earlier. Every name in any example is invented. Plain JavaScript, importing only the access
- * question and its changes: whether a usual block repeats onto a date (R36) is the keeper's own
+ * question, its changes and where a name is written in text (wholeName.ts): whether a usual block repeats onto a date (R36) is the keeper's own
  * (blockAppliesOn, below), as KvellDoor has its own in Apex, both held to the door's cases.
  */
 import { change as accessAfter } from './changeAccess.ts';
 import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
+import { escaped, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
 
 const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
@@ -243,8 +244,6 @@ export const LAST_MAX = 999999999999999;
 const NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
 /** The last number as kept: a whole number from 0 to LAST_MAX, else 0 (anything else a place hands back is not one). */
 const lastOf = (v) => (typeof v === 'number' || (typeof v === 'string' && /^\d{1,15}$/.test(v)) ? (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= LAST_MAX ? Number(v) : 0) : 0);
-/** The spaces trimmed from either end of an ID number, the same in every keeper (not JavaScript's whole trim set: no U+FEFF). */
-const SPACE = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
 const OUTER = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
 /** An ID number as text, spaces at either end left out: a number given as a JSON number reads as its digits. */
 const numberText = (v) => (v === null || v === undefined ? '' : String(v).replace(OUTER, ''));
@@ -287,53 +286,8 @@ const NAMED_IN = {
 };
 /** HIST-32: what an address or a mobile taken out of text is written as. */
 export const REMOVED = '(removed)';
-const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A person's name as it is compared: spaces squeezed, letter case ignored. */
 export const sameName = (a, b) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-/** HIST-30: the apostrophes that count alike: straight ('), and curly (U+2018, U+2019). */
-const APOSTROPHES = "'\u2018\u2019";
-/** The character (a whole code point) at `i` in `s`, or undefined past its end. */
-const pointAt = (s, i) => (i >= 0 && i < s.length ? String.fromCodePoint(s.codePointAt(i)) : undefined);
-/** The character (a whole code point) ending just before `i` in `s`, or undefined at its start. */
-function pointBefore(s, i) {
-    if (i <= 0) return undefined;
-    const low = s.charCodeAt(i - 1);
-    const high = i >= 2 ? s.charCodeAt(i - 2) : 0;
-    return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? s.slice(i - 2, i) : s[i - 1];
-}
-/** HIST-30: a letter, a digit or a mark joined to a letter: what makes a word longer. */
-const wordy = (ch) => ch !== undefined && /[\p{L}\p{N}\p{M}]/u.test(ch);
-const apostrophe = (ch) => ch !== undefined && APOSTROPHES.includes(ch);
-/** HIST-30: the words of a name, split at any spaces (the same spaces every keeper trims, SPACE). */
-const nameWords = (name) => numberText(name).split(new RegExp(`${SPACE}+`)).filter(Boolean);
-/** HIST-30: a name as a pattern: its words with any spaces between them, any kind of apostrophe, letter case ignored. */
-const namePattern = (name) => new RegExp(nameWords(name).map((w) => escaped(w).replace(/['\u2018\u2019]/g, "['\\u2018\\u2019]")).join(`${SPACE}+`), 'giu');
-/**
- * HIST-30: whether a name found at text[start, end) stands whole: no letter, digit or hyphen touches either end, nor an
- * apostrophe that joins it to a letter ("O'Kim Sample", "Kim Sample'son" are other names); "'s" or a bare apostrophe
- * after it is its possessive ("Kim Sample's", "Kim Sample'"), and quotes about it ('Kim Sample') don't join.
- */
-function standsWhole(text, start, end) {
-    const before = pointBefore(text, start);
-    if (wordy(before) || before === '-') return false;
-    if (apostrophe(before) && wordy(pointBefore(text, start - 1))) return false;
-    const after = pointAt(text, end);
-    if (wordy(after) || after === '-') return false;
-    if (!apostrophe(after) || !wordy(pointAt(text, end + 1))) return true;
-    const possessive = /^[sS]$/.test(pointAt(text, end + 1)) && !wordy(pointAt(text, end + 2)) && pointAt(text, end + 2) !== '-';
-    return possessive;
-}
-/** HIST-30: where `name` stands whole in `text`, as [start, end) pairs, first to last. */
-export function wholeNameAt(text, name) {
-    const found = [];
-    if (typeof text !== 'string' || !nameWords(name).length) return found;
-    const pattern = namePattern(name);
-    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-        if (standsWhole(text, m.index, m.index + m[0].length)) found.push([m.index, m.index + m[0].length]);
-        else pattern.lastIndex = m.index + (text.codePointAt(m.index) > 0xffff ? 2 : 1); // a whole one may start inside one that wasn't
-    }
-    return found;
-}
 /** HIST-30: two names are the same name: the one is the other whole, by the same matching. */
 export function namesEqual(a, b) {
     const whole = numberText(b);
@@ -343,8 +297,6 @@ export function namesEqual(a, b) {
 const holds = (longer, name) => !namesEqual(name, longer) && wholeNameAt(numberText(longer), name).length > 0;
 /** HIST-30: a name is looked for only when it has two words or more and is no other teacher's, room's, program's or age group's. */
 const nameUsable = (name, others) => nameWords(name).length > 1 && !others.some((o) => namesEqual(name, o));
-/** Whether `text` holds any of these names whole, of those with two words or more: a position's title may not. */
-const namesSomeone = (text, names) => names.some((name) => nameWords(name).length > 1 && wholeNameAt(text, name).length > 0);
 /** HIST-32: an address character, which joined to an address makes it part of a longer one. */
 const addressy = (ch) => ch !== undefined && /[\p{L}\p{N}._%+@-]/u.test(ch);
 /**

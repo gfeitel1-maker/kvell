@@ -691,7 +691,7 @@ export default class KvellSetup extends LightningElement {
         this.takeSaves();
         // Setup may be closing in this same step, and hands over what it held only once it has gone:
         // look again then.
-        Promise.resolve().then(() => this.isConnected && this.takeLate());
+        void Promise.resolve().then(() => this.isConnected && this.takeLate());
     }
 
     takeLate() {

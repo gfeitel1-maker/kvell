@@ -243,7 +243,7 @@ export default class KvellTimeOffForm extends LightningElement {
         // The form uses shadow DOM, so its template is there. A field is the email box, a kind's radio, a date
         // or time field or the note; each kind is marked as the kind's field: focus goes to the one chosen, or
         // with none chosen to the first, as Tab would reach the group (FORM-4).
-        Promise.resolve().then(() => {
+        void Promise.resolve().then(() => {
             const fields: (HTMLElement & { checked?: boolean })[] = [...(this.template as ShadowRoot).querySelectorAll(`[data-error-for="${first}"]`)].filter((f) => f instanceof HTMLElement);
             (fields.find((f) => f.checked) ?? fields[0])?.focus();
         });

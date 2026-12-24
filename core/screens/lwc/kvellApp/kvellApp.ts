@@ -351,7 +351,7 @@ export default class KvellApp extends LightningElement {
         event.stopPropagation();
         const bar = { ...event.detail, screen: this.screen };
         // Said as the screen is drawn (its renderedCallback), when a change to the frame would be lost: taken just after.
-        Promise.resolve().then(() => {
+        void Promise.resolve().then(() => {
             this.screenBar = bar;
             // The screen's latest bar has no such action: focus asked for it waits no longer.
             if (this.barFocus && (this.barFocus.screen !== bar.screen || !(bar.actions ?? []).some((a) => a.key === this.barFocus?.key))) this.barFocus = null;
@@ -504,7 +504,7 @@ export default class KvellApp extends LightningElement {
         event.stopPropagation();
         // Once the bar shows it: now, if it is already there, else when the bar is drawn again with what the screen just said.
         this.barFocus = { key: event.detail.key, screen: this.screen };
-        Promise.resolve().then(() => this.focusBarNow());
+        void Promise.resolve().then(() => this.focusBarNow());
     }
 
     /**

@@ -116,6 +116,6 @@ export function serve({ session, input, output, where = async () => 'Salesforce'
         const job: Promise<void> = handle(message).finally(() => running.delete(job));
         running.add(job);
     });
-    const done = new Promise((resolve) => lines.on('close', () => Promise.all(running).then(resolve)));
+    const done = new Promise((resolve) => lines.on('close', () => void Promise.all(running).then(resolve)));
     return { done };
 }

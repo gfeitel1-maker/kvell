@@ -2069,7 +2069,7 @@ export default class KvellLeave extends LightningElement {
      */
     focusIfDrawer(selector: string) {
         // After the render this change brings (renders run first), or at once when nothing renders.
-        Promise.resolve().then(() => {
+        void Promise.resolve().then(() => {
             // The template is this component's shadow root, and every panel has its heading (the casts).
             const panel = (this.template as ShadowRoot).querySelector(selector);
             if (panel && getComputedStyle(panel).position === 'fixed') (panel.querySelector('h2') as HTMLElement).focus();
