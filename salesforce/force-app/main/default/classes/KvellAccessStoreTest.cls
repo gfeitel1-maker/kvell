@@ -150,6 +150,38 @@ private class KvellAccessStoreTest {
         }
     }
 
+    // Someone removed whose Kvell Admin Salesforce still gives keeps People and access there, which is where that is said; their account being on doesn't.
+    @IsTest
+    static void whatARemovalLeftIsSomethingWaiting() {
+        User dana;
+        User sam;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            dana = KvellTestAccess.person('Dana', new List<String>{ 'Kvell_Admin' }, null);
+            sam = KvellTestAccess.person('Sam', new List<String>{ 'Kvell_Admin' }, null);
+        }
+        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday');
+        insert maple;
+        Set<String> strangers = KvellAccessNow.known(); // the org's own admins, whom the move left out
+        strangers.removeAll(new Set<String>{ (String) dana.Id, (String) sam.Id });
+        Map<String, Object> removed = KvellTestAccess.user(sam.Id, false);
+        removed.put('Removed', true);
+        Map<String, Object> center = KvellTestAccess.center(
+            new List<Object>{ KvellTestAccess.part('whole', null), KvellTestAccess.part((String) maple.Id, 'whole') },
+            new List<Object>{ KvellTestAccess.user(dana.Id, true), removed }, new List<Object>{ KvellTestAccess.position('whole', dana.Id, '2026-01-01', null) }, new List<Object>()
+        );
+        center.put('leftOut', new List<String>(strangers));
+        KvellTestAccess.moveOver(center);
+        System.runAs(dana) {
+            Assert.areEqual('all', KvellAccessStore.peopleAndAccess(), 'Salesforce still gives Sam Kvell Admin');
+        }
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :sam.Id AND PermissionSet.Name = 'Kvell_Admin'];
+        }
+        System.runAs(dana) {
+            Assert.areEqual('one', KvellAccessStore.peopleAndAccess(), 'only Sam\'s account is still on');
+        }
+    }
+
     // ---------- moved over or not ----------
 
     // A center not moved over is told so for two small queries, once, and nothing the store does moves it over.

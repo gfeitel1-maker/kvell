@@ -34,11 +34,12 @@ export default class KvellMove extends LightningElement {
     typingTimer: ReturnType<typeof setTimeout> | undefined;
     email = '';
     emailError = '';
-    twinIds: [Id, Id] | null = null; // the two being said to be one person, that part open
+    twinIds: [Id, Id] | null = null; // the two being said to be one person, '' for one not chosen; that part open
     pairError = '';
     openPlaces: Id[] = []; // whose names are shown
     isChecking = false; // "Check again" was pressed
     asking = ''; // the question last answered
+    heldFocus: { set: string, option: string } | null = null; // the choice that had focus as the page was drawn again
     focusAfter = ''; // a selector, focused once it is drawn
 
     connectedCallback() {
@@ -53,6 +54,10 @@ export default class KvellMove extends LightningElement {
     renderedCallback() {
         if (this.view && !this.alone) tellBar(this, { kind: this.view.kind });
         const root = this.template as ShadowRoot; // shadow DOM, so its template is there
+        // A row drawn another way can lose the focus of a choice that is still in it.
+        const was = this.heldFocus;
+        this.heldFocus = null;
+        if (was && !root.activeElement) ([...root.querySelectorAll('input[data-option]')] as HTMLInputElement[]).find((i) => i.dataset['set'] === was.set && i.dataset['option'] === was.option)?.focus(); // an input, by its selector
         // A question answered can take itself off the page: its list has the focus then.
         if (this.asking && this.view?.before && !this.view.before.rows.some((r) => r.sets.some((s) => s.key === this.asking))) {
             this.asking = '';
@@ -73,12 +78,16 @@ export default class KvellMove extends LightningElement {
     }
     set move(value: Move | null | undefined) {
         const was = this._move;
+        const { set, option } = (this.template?.activeElement as HTMLElement | null | undefined)?.dataset ?? {}; // whatever has focus is an element of this page
+        if (set && option) this.heldFocus = { set, option };
         this._move = value;
         this.view = value?.page ? moveView(value, { now: Date.now() }) : null;
-        if (value?.answer && value.answer !== was?.answer) this.settle(value.answer);
+        const isHeardSince = this.problem !== '' && Boolean(was?.error) && !value?.error && value?.answer?.do === 'yes' && value.answer.unknown === true;
+        if (isHeardSince) this.problem = '';
+        if (value?.answer && (value.answer !== was?.answer || isHeardSince)) this.settle(value.answer);
         if (this.isChecking && was?.reading && !value?.reading) {
             this.isChecking = false;
-            if (!value?.error) this.said = this.view?.after && !this.hasLeft ? 'Nothing is left to do.' : 'Kvell looked again.';
+            if (!value?.error) this.said = this.view?.after && !this.hasLeft ? this.view.after.what : 'Kvell looked again.';
             if (!this.hasLeft) this.focusAfter = TITLE;
         }
         // The page became another one: moved, being moved, or not any more.
@@ -98,7 +107,8 @@ export default class KvellMove extends LightningElement {
         if (answer.do === 'yes' && isMoved) return; // the page says it, and only the page
         if (!answer.ok) {
             // Read again since, the page knows better than a connection that was lost.
-            this.problem = answer.do === 'yes' && answer.unknown && !this._move?.error ? "Kvell didn't hear back, and nothing is moved so far. Look again in a moment before you press yes again." : answer.message ?? '';
+            const isUnheard = answer.do === 'yes' && answer.unknown;
+            this.problem = !isUnheard ? answer.message ?? '' : this.isUnsure ? 'Kvell didn\'t hear back after your yes. Press "Try again" to see what became of it.' : "Kvell didn't hear back, and nothing is moved so far. Look again in a moment before you press yes again.";
             this.focusAfter = '[data-problem]';
             return;
         }
@@ -167,6 +177,16 @@ export default class KvellMove extends LightningElement {
 
     get waiting() {
         return this.view?.waiting ?? null;
+    }
+
+    /** A yes with no answer, and no page read since: it may have been taken. */
+    get isUnsure() {
+        const { answer, error } = this._move ?? {};
+        return answer?.do === 'yes' && answer.unknown === true && Boolean(error);
+    }
+
+    get openingTitle() {
+        return this.isUnsure ? "Kvell can't tell yet whether this center is moved." : 'Nothing has changed yet.';
     }
 
     /** Not beside "It's being moved now.": nothing there can be answered, and it may not be so any more. */
@@ -292,13 +312,24 @@ export default class KvellMove extends LightningElement {
     }
 
     get twins() {
-        return (this.before?.twins ?? []).map((t) => ({ ...t, isFirst: t.id === this.twinIds?.[0], isSecond: t.id === this.twinIds?.[1] }));
+        return (this.before?.twins ?? []).map((t) => ({ ...t, isFirst: t.id === this.chosenTwins[0]?.id, isSecond: t.id === this.chosenTwins[1]?.id }));
+    }
+
+    /** The two chosen, while they are still in the list: one who has left it is chosen no more. */
+    get chosenTwins() {
+        return (this.twinIds ?? []).map((id) => this.before?.twins.find((t) => t.id === id));
+    }
+
+    get noFirst() {
+        return !this.chosenTwins[0];
+    }
+
+    get noSecond() {
+        return !this.chosenTwins[1];
     }
 
     openPair() {
-        const [one, other] = this.before?.twins ?? [];
-        if (!one || !other) return;
-        this.twinIds = [one.id, other.id];
+        this.twinIds = ['', ''];
         this.pairError = '';
         this.focusAfter = '[data-twin="0"]';
     }
@@ -316,12 +347,17 @@ export default class KvellMove extends LightningElement {
     }
 
     sayPair() {
-        if (!this.twinIds) return;
-        if (this.twinIds[0] === this.twinIds[1]) {
+        const [one, other] = this.chosenTwins;
+        if (!one || !other) {
+            this.pairError = 'Choose both sign-ins.';
+            return;
+        }
+        if (one.id === other.id) {
             this.pairError = 'Choose two different sign-ins.';
             return;
         }
-        this.answer({ q: 'same', users: this.twinIds, yes: true });
+        this.answer({ q: 'same', users: [one.id, other.id], yes: true });
+        this.said = `You said that ${one.name} and ${other.name} are one person. You can change it above.`;
         this.closePair();
     }
 
@@ -368,7 +404,7 @@ export default class KvellMove extends LightningElement {
     }
 
     get cantSayYes() {
-        return this.before?.canSayYes && !this.typing && !this.locked ? null : 'true';
+        return this.before?.canSayYes && !this.typing && !this.locked && !this.isUnsure ? null : 'true';
     }
 
     get yesLabel() {
@@ -376,7 +412,7 @@ export default class KvellMove extends LightningElement {
     }
 
     get yesNote() {
-        return this.before?.held || this.before?.yesNote || '';
+        return this.isUnsure ? 'Press "Try again" first, to see what became of your yes.' : this.before?.held || this.before?.yesNote || '';
     }
 
     sayYes() {

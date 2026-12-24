@@ -24,12 +24,12 @@
         <template lwc:if={before}>
             <!-- That nothing has changed, how many this is about, and that it goes one way. -->
             <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="opening-title">
-                <h2 id="opening-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>Nothing has changed yet.</h2>
+                <h2 id="opening-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>{openingTitle}</h2>
                 <template for:each={before.notices} for:item="line">
                     <p key={line} class="kv-status kv-warning" data-notice>{line}</p>
                 </template>
-                <template lwc:if={before.isChanged}>
-                    <p class="kv-status kv-small-strong" data-changed>Something changed since you last looked. What is new is marked.</p>
+                <template lwc:if={before.changed}>
+                    <p class="kv-status kv-small-strong" data-changed>{before.changed}</p>
                     <template for:each={before.gone} for:item="line">
                         <p key={line} class="kv-status">{line}</p>
                     </template>
@@ -117,11 +117,13 @@
                                 <div class="kv-pair">
                                     <label class="kv-field"><span>One sign-in</span>
                                         <select class="kv-select" data-twin="0" onchange={choosePair}>
+                                            <option value="" selected={noFirst}>Choose a sign-in</option>
                                             <template for:each={twins} for:item="t"><option key={t.id} value={t.id} selected={t.isFirst}>{t.name}</option></template>
                                         </select>
                                     </label>
                                     <label class="kv-field"><span>The other</span>
                                         <select class="kv-select" data-twin="1" onchange={choosePair}>
+                                            <option value="" selected={noSecond}>Choose a sign-in</option>
                                             <template for:each={twins} for:item="t"><option key={t.id} value={t.id} selected={t.isSecond}>{t.name}</option></template>
                                         </select>
                                     </label>
@@ -205,12 +207,14 @@
                                 <div class="kv-row-what question">
                                     <b>{p.name}</b>
                                     <span>{p.counts}</span>
-                                    <strong lwc:if={p.strong}>{p.strong}</strong>
+                                    <span lwc:if={p.loses}><strong>{p.loses}</strong> {p.more}</span>
+                                    <span lwc:elseif={p.more}>{p.more}</span>
                                     <template for:each={p.lines} for:item="line"><span key={line}>{line}</span></template>
                                     <ul lwc:if={p.isOpen} class="kv-plain-list names">
                                         <template for:each={p.people} for:item="x">
                                             <li key={x.key} class="name">
                                                 <span>{x.name}. {x.text}</span>
+                                                <small lwc:if={x.isNew} class="kv-tag" data-new>New</small>
                                                 <button lwc:if={x.change} class="kv-button kv-button_text kv-focus" data-change={x.key} aria-label={x.change.says} aria-disabled={locked} onclick={changeHow}>{x.change.label}</button>
                                             </li>
                                         </template>

@@ -175,7 +175,13 @@ describe('before the yes', () => {
         const { el, sent } = page;
         await press(el, 'pair');
         expect(focused(el)).toBe(q(el, '[data-twin="0"]'));
-        const second = q(el, '[data-twin="1"]');
+        const [first, second] = all(el, '[data-twin]');
+        const chosen = (box) => [...box.options].find((o) => o.selected).textContent;
+        expect([chosen(first), chosen(second)]).toEqual(['Choose a sign-in', 'Choose a sign-in']);
+        await press(el, 'pair-yes');
+        expect([sent, q(el, '[data-pair]').textContent]).toEqual([[], expect.stringContaining('Choose both sign-ins.')]);
+        first.value = 'dana';
+        first.dispatchEvent(new CustomEvent('change'));
         second.value = 'dana';
         second.dispatchEvent(new CustomEvent('change'));
         await settle();
@@ -187,6 +193,45 @@ describe('before the yes', () => {
         await press(el, 'pair-yes');
         expect(sent.at(-1).answers.Same).toEqual([{ Users: ['dana', 'riley'], Yes: true }]);
         expect(focused(el)).toBe(button(el, 'pair'));
+        expect(q(el, '[data-said]').textContent).toBe('You said that Dana Example (you) and Riley Example are one person. You can change it above.');
+    });
+
+    test('one of the two who drops out of the list is no longer chosen, and nobody else is in their place', async () => {
+        page = await open('move-ready');
+        const { el, sent } = page;
+        await press(el, 'pair');
+        for (const [box, id] of [[0, 'morgan'], [1, 'dana']]) {
+            q(el, `[data-twin="${box}"]`).value = id;
+            q(el, `[data-twin="${box}"]`).dispatchEvent(new CustomEvent('change'));
+        }
+        await settle();
+        await tick(el, 'keep dana', 'no');
+        expect([...q(el, '[data-twin="1"]').options].find((o) => o.selected).textContent).toBe('Choose a sign-in');
+        const before = sent.length;
+        await press(el, 'pair-yes');
+        expect(sent).toHaveLength(before);
+        expect(q(el, '[data-pair]').textContent).toContain('Choose both sign-ins.');
+    });
+
+    test('answering "Leave out" to both questions about oneself keeps the focus where it was', async () => {
+        page = await open('move-ready');
+        const { el } = page;
+        const out = () => answers(el, 'keep dana').find((i) => i.dataset.option === 'no');
+        out().focus();
+        await tick(el, 'keep dana', 'no');
+        expect(answers(el, 'super dana')).toHaveLength(0);
+        expect(focused(el) === out()).toBe(true);
+    });
+
+    test('unticking the last super admin keeps the focus on the tick', async () => {
+        page = await open('move-ordinary');
+        const { el } = page;
+        await tick(el, 'nameSuper', 'casey');
+        const mine = () => answers(el, 'nameSuper').find((i) => i.dataset.option === 'dana');
+        mine().focus();
+        await tick(el, 'nameSuper', 'dana');
+        expect(mine().checked).toBe(false);
+        expect(focused(el) === mine()).toBe(true);
     });
 
     test('looking again says so, and what changed since is marked', async () => {
@@ -199,9 +244,11 @@ describe('before the yes', () => {
         expect(q(el, '[data-changed]')).toBeNull();
         isNew = true;
         await tick(el, 'nameSuper', 'ana');
-        expect(q(el, '[data-changed]').textContent).toBe('Something changed since you last looked. What is new is marked.');
+        expect(q(el, '[data-changed]').textContent).toBe('This move has changed nothing. But the center itself changed since you last looked. What is new is marked.');
         expect(q(el, '[data-question="place kim maple"] [data-new]').textContent).toBe('New');
         expect(all(el, '[data-question] [data-new]')).toHaveLength(1);
+        await press(el, 'names');
+        expect(all(el, '.name').filter((n) => n.querySelector('[data-new]')).map((n) => n.textContent)).toEqual([expect.stringMatching(/^Kim Example\./)]);
     });
 });
 
@@ -267,6 +314,36 @@ describe('the yes', () => {
         expect(q(page.el, '[data-problem]').textContent).toBe("Kvell didn't hear back, and nothing is moved so far. Look again in a moment before you press yes again.");
     });
 
+    test("a yes that was taken, or may have been, never leaves the page saying that nothing has changed while it can't be read", async () => {
+        const down = () => Object.assign(new Error('No connection.'), { lost: true });
+        for (const [isTaken, said] of [[true, "It's being moved now."], [false, "Kvell can't tell yet whether this center is moved."]]) {
+            let isDown = false;
+            page = await open('move-ready', { more: () => {
+                if (isDown) throw down();
+                return {};
+            }, change: (c) => {
+                if (c.do !== 'yes') return null;
+                isDown = true;
+                if (isTaken) return { ok: true };
+                throw down();
+            } });
+            const { el } = page;
+            await press(el, 'yes');
+            expect(title(el)).toBe(said);
+            if (!isTaken) {
+                expect(q(el, '[data-yes-note]').textContent).toMatch(/^Press "Try again" first/);
+                expect(button(el, 'yes').getAttribute('aria-disabled')).toBe('true');
+                isDown = false;
+                await press(el, 'read');
+                expect(title(el)).toBe('Nothing has changed yet.');
+                expect(q(el, '[data-problem]').textContent).toMatch(/^Kvell didn't hear back, and nothing is moved so far\./);
+                expect(button(el, 'yes').getAttribute('aria-disabled')).toBeNull();
+            }
+            page.stop();
+            resetPage();
+        }
+    });
+
     test.each([
         ['stopped', { queue: 'ready', stopped: { at: '', why: 'shown', message: 'Something changed since you read this. Please look at it again. Nothing was moved.' } }, /^Your last yes moved nothing\./, null],
         ['someone in the queue', { queue: 'hasPeople' }, /^Someone is in the Kvell Departments queue/, 'true'], ['the queue not made', { queue: 'failed' }, /^Kvell couldn't make/, 'true']
@@ -304,7 +381,7 @@ describe('after it', () => {
         page = await open('move-done', { more: (p) => ({ salesforce: { ...p.salesforce, ...(left && { left }) } }) });
         left = [];
         await press(page.el, 'check');
-        expect(q(page.el, '[data-said]').textContent).toBe('Nothing is left to do.');
+        expect(q(page.el, '[data-said]').textContent).toBe('Kvell has nothing left to put right. 2 things below are only for you to do or check.');
         expect(all(page.el, '[data-step]')).toHaveLength(0);
         expect(focused(page.el)).toBe(q(page.el, '[data-title]'));
     });

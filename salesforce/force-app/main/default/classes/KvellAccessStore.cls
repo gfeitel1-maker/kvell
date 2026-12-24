@@ -121,8 +121,9 @@ public without sharing class KvellAccessStore {
 
     /**
      * One department, one person among the users, no request waiting, nobody new who could sign in but those the move left out and the
-     * account Kvell's own mail runs as, and nothing the move left to do. What the records say is looked at first, so a center with a
-     * second person costs no query; the rest is one for the departments, three for who can sign in, and those KvellMove.left makes.
+     * account Kvell's own mail runs as, nothing the move left to do, and nothing of Kvell's a removal left in Salesforce. What the records say is looked at first, so a center with a
+     * second person costs no query; the rest is one for the departments, three for who can sign in, and those KvellMove.left makes,
+     * with those KvellAccessInSalesforce.left makes only where someone was removed.
      */
     private static Boolean isOneAdmin(Map<String, Object> center) {
         if (!KvellMay.records(center.get('requests')).isEmpty()) return false;
@@ -145,7 +146,13 @@ public without sharing class KvellAccessStore {
             for (Object id : (List<Object>) center.get('leftOut')) strangers.remove(KvellMay.idOf(id));
         }
         if (!strangers.isEmpty()) strangers.remove((String) KvellMoveFacts.mailAccount());
-        return strangers.isEmpty() && KvellMove.left().isEmpty();
+        if (!strangers.isEmpty() || !KvellMove.left().isEmpty()) return false;
+        // What that page has a "Try again" for. An account still on, or let in by a set that isn't Kvell's, would keep the page there for good.
+        for (Object one : KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed)).values()) {
+            Map<String, Object> theirs = (Map<String, Object>) one;
+            if (theirs.get('sets') == true || theirs.get('shares') == true || theirs.get('group') == true) return false;
+        }
+        return true;
     }
 
     /** The records to ask of about whoever is signed in: as read, with that person as removed when they are turned off. */

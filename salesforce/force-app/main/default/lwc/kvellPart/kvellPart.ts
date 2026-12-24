@@ -18,10 +18,10 @@
  *   left(what, first): what is still left there of someone removed, as the page looked it up; notListed: who isn't in the list to
  *   choose from; late: said when its nightly check is late, '' where there is none.
  * move(page): what the page of a center's move to People and access says of the part itself (docs/engineering/access-move.md; c/kvellMoveWords reads it):
- *   runs: whoever makes the move; looking, waitsFor(queue): said until it is ready; unusual, only, look: someone opening a location some other way, asked and in short;
+ *   runs: whoever makes the move; looking, waitsFor(queue, isLooking): said until it is ready, with no button named while Kvell looks, since none is there; unusual, only, look: someone opening a location some other way, asked and in short;
  *   through, toKeep: someone without Kvell's own permission; mail: the account mail runs as; shares, share(to), files: what goes, and what can't be removed after;
  *   everyone: more of what changes for everyone; settingUnread: the old setting holds no email; add: whether someone who never signed in can be added;
- *   notDone, unfinished, left(what), outOf(names), settings(names), byHand: after the move, what is left, who may still sign in, and what only a person can do or look at.
+ *   notDone, unfinished, left(what) (read by any super admin too, so it names who can do it), outOf(names), settings(names), byHand: after the move, what is left, who may still sign in, and what only a person can do or look at.
  */
 /** What the page says of Salesforce alone (docs/engineering/access-salesforce.md), as far as it is said here. */
 type PeopleMore = { seesAll?: { count: number, people: { name: string | null }[] }, seenPast?: { people: number, most: { name: string | null, count: number, first: string[] }[] } | null };
@@ -33,10 +33,10 @@ type MoveStep = { title: string, lines: string[], byHand: boolean };
 const MOVE = Object.freeze({
     runs: 'who runs the Salesforce account',
     looking: 'Kvell is looking at who opens what in Salesforce. This can take a few minutes.',
-    waitsFor: (queue: string) => ({
-        making: 'Kvell is still making the place in Salesforce that will own the locations, a queue called Kvell Departments. Look again in a few minutes.',
+    waitsFor: (queue: string, isLooking = false) => ({
+        making: `Kvell is still making the place in Salesforce that will own the locations, a queue called Kvell Departments.${isLooking ? '' : ' Press "Look again" in a few minutes.'}`,
         failed: "Kvell couldn't make the place in Salesforce that will own the locations, a queue called Kvell Departments.",
-        hasPeople: 'Someone is in the Kvell Departments queue in Salesforce. Take them out first: Setup, Queues, "Kvell Departments", Edit, and take everyone out of its members. Then press "Look again".'
+        hasPeople: `Someone is in the Kvell Departments queue in Salesforce. Take them out first: Setup, Queues, "Kvell Departments", Edit, and take everyone out of its members.${isLooking ? '' : ' Then press "Look again".'}`
     }[queue] ?? ''),
     unusual: (name: string, place: string) => ({ title: `${name} opens ${place} only through Salesforce's own settings.`, why: 'A role above, a sharing rule or a share by hand. Nobody in Kvell decided it.' }),
     look: (name: string, place: string) => ({ title: `${name} can look at ${place} in Salesforce, but not save.`, why: 'Kvell has no "look only".' }),
@@ -61,8 +61,8 @@ const MOVE = Object.freeze({
         return {
             title: `${name} still has the old permission`,
             lines: [
-                `It comes through the permission set group "${group}", so only you can take it away. Until then, Salesforce's own pages still show ${name} every location.`,
-                `In Salesforce: Setup, Permission Set Groups, "${group}". In that group, take out the Kvell permission set that isn't "Kvell Admin" or "Kvell Time Off Form". Then press "Check again".`
+                `It comes through the permission set group "${group}", so only whoever runs the Salesforce account can take it away. Until then, Salesforce's own pages still show ${name} every location.`,
+                `They do it in Salesforce: Setup, Permission Set Groups, "${group}". In that group, take out the Kvell permission set that isn't "Kvell Admin" or "Kvell Time Off Form".`
             ],
             byHand: true
         };
@@ -70,7 +70,7 @@ const MOVE = Object.freeze({
     outOf: 'Left out, and they still have Kvell Admin in Salesforce. Kvell refuses them either way. If they need it no longer, take it away in Setup, Users.',
     settings: (() => []) as (names: string[]) => string[],
     byHand: Object.freeze([
-        Object.freeze({ key: 'roles', title: 'Only you can do: people above others in Salesforce', lines: ["Salesforce shows a location to whoever is above someone who opens it. Kvell refuses them, but Salesforce's own pages don't.", 'In Salesforce: Setup, Sharing Settings, Edit. At Kvell Center, untick "Grant Access Using Hierarchies", then Save.'], tick: false }),
+        Object.freeze({ key: 'roles', title: 'Only you can do: people above others in Salesforce', lines: ["Salesforce shows a location to whoever is above someone who opens it. Kvell refuses them, but Salesforce's own pages don't.", 'In Salesforce: Setup, Sharing Settings, Edit. At Kvell Center, untick "Grant Access Using Hierarchies", then Save. Kvell can\'t see whether this is done.'], tick: false }),
         Object.freeze({ key: 'reports', title: 'Only you can check: dashboards and emailed reports', lines: ["A dashboard that runs as one chosen person, or a report sent by email, can still show a location to others. Kvell can't check this."], tick: true })
     ])
 });

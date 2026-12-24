@@ -554,9 +554,9 @@ The agreed picture has no People and access there, and today's door would put it
 - one department, and one person among the users who count, who is a super admin;
 - no request waiting;
 - nobody new who could sign in. Those in `leftOut`, and the account Kvell's mail runs as, don't count: otherwise a visitor from last year would keep the page there for good;
-- nothing only that page can say: the move isn't finished, the hourly job is late, or someone was named from the account and "Seen" isn't pressed.
+- nothing only that page can say: the move isn't finished, the hourly job is late, Salesforce still gives someone removed Kvell's own permission or a share, or someone was named from the account and "Seen" isn't pressed.
 
-Counting who is new costs Salesforce four queries, asked only when there is one user. The door still answers `accessPage` and `changeAccess` as ever. When any of these stops being so, the next load says `"all"`. A second person gets in by the one line in Setup ("For the owner").
+Counting who is new costs Salesforce four queries, asked only when there is one user, and seven more only where someone was removed. The door still answers `accessPage` and `changeAccess` as ever. When any of these stops being so, the next load says `"all"`. A second person gets in by the one line in Setup ("For the owner").
 
 ## Erasing under the new right
 

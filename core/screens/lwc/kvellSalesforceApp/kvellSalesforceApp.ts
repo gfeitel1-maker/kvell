@@ -165,7 +165,7 @@ export default class KvellSalesforceApp extends LightningElement {
     gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
     saver = this.newSaver(this.here);
     desk = this.newDesk(this.here);
-    mover = this.newMover(this.here);
+    mover = this.newMover();
 
     newSaver(here: Here) {
         return saveSequence({
@@ -199,12 +199,11 @@ export default class KvellSalesforceApp extends LightningElement {
         );
     }
 
-    /** The move to People and access over Kvell's Apex, for as long as `here` is shown. */
-    newMover(here: Here) {
+    /** The move to People and access over Kvell's Apex. It is the whole center's, so it goes on, with every answer not kept yet, whichever location is shown. */
+    newMover() {
         return moveDesk(
             { page: () => movePage(), change: (change) => moveChange({ change: JSON.stringify(change) }) },
             (move) => {
-                if (here !== this.here) return;
                 const was = this.move?.stage;
                 this.move = move;
                 // Moved over since it was last read: what opens, and what the list of screens has, may have changed.
@@ -371,10 +370,8 @@ export default class KvellSalesforceApp extends LightningElement {
         this.moveAlone = false;
         this.access = null;
         this.people = null;
-        this.move = null;
         this.told = null;
         this.desk = this.newDesk(this.here);
-        this.mover = this.newMover(this.here);
         this.formLink = null;
         this.overview = null;
         this.reading = null;
@@ -1167,5 +1164,5 @@ export function outcomeUnknown(error: unknown): boolean {
     // refusal, nothing saved. Only the call itself failing leaves the outcome unknown.
     const words = messageOf(error);
     if (/LimitException|limit exceeded/i.test(words)) return false;
-    return /timed? ?out|failed to fetch|network|offline/i.test(words);
+    return /timed? ?out|failed to fetch|network|offline|^Kvell didn't answer/i.test(words); // the last, cloudflare/apex.ts's
 }

@@ -67,7 +67,9 @@ const NOT_KEPT_YET = 'Your last answer isn\'t kept yet, so nothing was moved. Pr
 
 const isWaiting = (stage: Stage): boolean => stage === 'looking' || stage === 'holding';
 /** What the facts came to, without the answers: when this differs, something changed in the center itself. */
-const factsOf = (p: MovePage): string => JSON.stringify([p.locations, (p.people ?? []).map((x) => ({ ...x, CameIn: null, Changed: null })), (p.opens ?? []).filter((o) => o.Today.length).map((o) => [o.User, o.Location, o.Today]), p.shares, p.notOver]);
+const factsOf = (p: MovePage): string => JSON.stringify([
+    p.locations, (p.people ?? []).map((x) => JSON.stringify({ ...x, CameIn: null, Changed: null })).sort(), (p.opens ?? []).filter((o) => o.Today.length).map((o) => JSON.stringify([o.User, o.Location, o.Today])).sort(), p.shares, p.notOver
+]);
 
 /** What an answer is about: a later one about the same takes its place. */
 function about(edit: Edit): string {
@@ -85,15 +87,23 @@ function put<T>(list: T[] | undefined, isSame: (one: T) => boolean, said: T | nu
     return at < 0 ? [...held, said] : held.map((one, i) => (i === at ? said : one));
 }
 
+/** The yes to one super admin names someone, so it is taken back where another answer may change who that is. */
+function oneTakenBack(answers: Answers, edit: Extract<Edit, { q: 'keep' | 'super' }>): Pick<Answers, 'One'> {
+    const superOf = (id: Id): boolean => answers.Supers?.some((s) => s.User === id && s.Yes) === true;
+    const isKept = (id: Id): boolean => answers.Keep?.find((k) => k.User === id)?.Yes !== false;
+    const isOther = edit.q === 'super' ? superOf(edit.user) !== (edit.yes === true) : edit.users.some((id) => superOf(id) && isKept(id) !== edit.yes);
+    return answers.One && isOther ? { One: false } : {};
+}
+
 /** The answers with one more given, everything else as it was: the door keeps all of them at once. */
 export function answered(answers: Answers, edit: Edit): Answers {
     switch (edit.q) {
         case 'keep':
-            return { ...answers, Keep: edit.users.reduce((list, User) => put(list, (k) => k.User === User, { User, Yes: edit.yes }), answers.Keep ?? []) };
+            return { ...answers, ...oneTakenBack(answers, edit), Keep: edit.users.reduce((list, User) => put(list, (k) => k.User === User, { User, Yes: edit.yes }), answers.Keep ?? []) };
         case 'place':
             return { ...answers, Places: put(answers.Places, (p) => p.User === edit.user && p.Location === edit.location, { User: edit.user, Location: edit.location, As: edit.as }) };
         case 'super':
-            return { ...answers, Supers: put(answers.Supers, (s) => s.User === edit.user, edit.yes === null ? null : { User: edit.user, Yes: edit.yes }) };
+            return { ...answers, ...oneTakenBack(answers, edit), Supers: put(answers.Supers, (s) => s.User === edit.user, edit.yes === null ? null : { User: edit.user, Yes: edit.yes }) };
         case 'one':
             return { ...answers, One: edit.yes };
         case 'same':
@@ -113,7 +123,7 @@ export function answered(answers: Answers, edit: Edit): Answers {
  * The calls of a center's move to People and access, made one way by every part (docs/engineering/access-move.md): kvellSalesforceApp hands it
  * KvellMove's, and the preview its own. Each step is handed to `show`, whole, for the screen to draw. It holds to this:
  * - an answer is shown as given at once and stays given until the door has it: a refusal, a lost connection or another tab never loses one,
- *   and it is held here, not in the screen, so leaving the page loses none either;
+ *   and it is held here, not in the screen, so leaving the page loses none either; once the page can be read again it is sent again;
  * - answers are sent one save at a time, each with all there are; when another tab kept some in between, what was just answered is laid over theirs and sent again;
  * - after every change the page is read again before what became of it is said, so nothing is said to be moved before the page says so;
  * - one change at a time: a second yes isn't sent;
@@ -128,6 +138,8 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
     let isShown = false;
     let isFresh = false; // the next page starts what is new afresh: "Look again" was pressed
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let adding = ''; // the email of someone just added here, until the page has them
+    const added = new Set<Id>(); // everyone added here: nothing new to whoever did it
     const edits = new Map<string, Edit>(); // given, and not known to be kept
     const tell = (more: Partial<Move>) => show((held = { ...held, ...more }));
     const laidOver = (answers: Answers | undefined): Answers => [...edits.values()].reduce(answered, answers ?? {});
@@ -141,12 +153,20 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         }, AGAIN_AFTER);
     }
 
+    /** An earlier page with those added here since, who are no change to the center. */
+    function withAdded(was: MovePage, page: MovePage): MovePage {
+        const isMissing = (id: Id): boolean => added.has(id) && !was.people?.some((p) => p.Id === id);
+        return { ...was, people: [...(was.people ?? []), ...(page.people ?? []).filter((p) => isMissing(p.Id))], opens: [...(was.opens ?? []), ...(page.opens ?? []).filter((o) => isMissing(o.User))] };
+    }
+
     /** What is new is marked against the page held when the center itself last changed. */
     function changedFrom(page: MovePage): MovePage | null {
-        const was = held.page;
-        if (page.stage !== 'draft' || !was?.lookedAt || was.stage !== 'draft') return null;
+        const had = held.page;
+        if (page.stage !== 'draft' || !had?.lookedAt || had.stage !== 'draft') return null;
+        for (const p of page.people ?? []) if (adding && p.Email?.toLowerCase() === adding && !had.people?.some((x) => x.Id === p.Id)) added.add(p.Id);
+        const was = withAdded(had, page);
         const isChanged = Boolean(page.lookedAt) && factsOf(was) !== factsOf(page);
-        return isChanged ? was : isFresh ? null : held.before;
+        return isChanged ? was : isFresh || !held.before ? null : withAdded(held.before, page);
     }
 
     /** The page read again; false when it couldn't be, or a newer reading began. */
@@ -215,8 +235,13 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
         } catch (e) {
             answer = { do: work.do, ok: false, kind: 'refused', message: words.of(e), ...(words.isUnknown(e) ? { unknown: true } : {}) };
         }
-        await read();
-        tell({ sending: '', answer });
+        adding = work.do === 'add' && answer.ok ? work.email.trim().toLowerCase() : '';
+        const isRead = await read();
+        adding = '';
+        // A yes that was taken, with no page read since to say more: it is being moved, and the page is asked for again.
+        const isUnread = work.do === 'yes' && answer.ok && !isRead && held.error !== '' && held.stage === 'draft';
+        tell({ sending: '', answer, ...(isUnread ? { stage: 'holding' } : {}) });
+        if (isUnread) again();
         if (edits.size) await keepAnswers(); // given while that was sent
     }
 
@@ -229,9 +254,12 @@ export function moveDesk(calls: MoveCalls, show: (move: Move) => void, words: Pe
             isShown = false;
             clearTimeout(timer);
             if (held.answer) tell({ answer: null }); // said once
-        } else if (work.do === 'read') await read();
+        } else if (work.do === 'read') {
+            if (await read() && edits.size) await keepAnswers();
+        }
         else if (work.do === 'keepAnswers') await keepAnswers();
         else if (work.do === 'answer') {
+            edits.delete(about(work.edit)); // the last given is laid over last
             edits.set(about(work.edit), work.edit);
             tell({ answers: laidOver(held.page?.answers), unkept: edits.size });
             await keepAnswers();

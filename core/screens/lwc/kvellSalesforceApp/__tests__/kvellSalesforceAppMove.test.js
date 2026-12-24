@@ -111,6 +111,48 @@ describe('while a move is open', () => {
         expect(yes().checked).toBe(true);
     });
 
+    test("an answer that couldn't be kept is still there after another location was looked at", async () => {
+        const { el } = await open('move', () => ({ move: true }));
+        const show = async () => {
+            await go(el, 'setup');
+            inSetup(el, 'open-move').click();
+            await settle();
+        };
+        await show();
+        moveChange.mockResolvedValue({ ok: false, kind: 'problem', message: "That didn't work." });
+        const yes = () => inside(el, 'c-kvell-move').shadowRoot.querySelector('input[data-set="super morgan"][data-option=yes]');
+        yes().checked = true;
+        yes().dispatchEvent(new CustomEvent('change'));
+        await settle();
+        const other = app(el).locations.find((l) => l.id !== app(el).location).id;
+        app(el).dispatchEvent(new CustomEvent('switchlocation', { detail: { id: other } }));
+        await settle();
+        expect(loadCenter.mock.calls.at(-1)[0].locationId).toBe(other);
+        await show();
+        expect(yes().checked).toBe(true);
+    });
+
+    test("a connection lost on Cloudflare, in its own words, leaves the page as it was", async () => {
+        const { el } = await open('move', () => ({ move: true }));
+        await go(el, 'setup');
+        inSetup(el, 'open-move').click();
+        await settle();
+        const { call } = jest.requireActual('../../../../../cloudflare/apex.ts');
+        const real = globalThis.fetch;
+        globalThis.fetch = async () => {
+            throw new TypeError('Load failed');
+        };
+        for (const asked of [movePage, moveChange]) asked.mockImplementation(() => call('movePage'));
+        const root = () => inside(el, 'c-kvell-move').shadowRoot;
+        const yes = root().querySelector('input[data-set="super morgan"][data-option=yes]');
+        yes.checked = true;
+        yes.dispatchEvent(new CustomEvent('change'));
+        await settle();
+        globalThis.fetch = real;
+        expect(root().querySelector('[data-error]').textContent).toMatch(/^Kvell didn't answer/);
+        expect(root().querySelectorAll('[data-question]').length).toBeGreaterThan(0);
+    });
+
     test('once moved over the records are read again, so People and access is in the list, and the page stays to say what is left', async () => {
         let isMoved = false;
         const { el } = await open('move-ready', () => ({ move: true, ...(isMoved ? { peopleAndAccess: 'all' } : {}) }));

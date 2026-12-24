@@ -13,14 +13,16 @@ export type Asked = { key: string, legend: string, whys: string[], options: Opti
 /** a row of questions: one, or both about whoever makes the move, under their name */
 export type QuestionRow = { key: string, heading: string, lead: string, sets: Asked[], isDone: boolean, isNew: boolean };
 export type Row = { key: string, name: string, lines: string[], tag: string, isProblem: boolean, isNew: boolean };
-export type PlacePerson = { key: string, name: string, text: string, change: { label: string, says: string, edit: Edit } | null };
-export type PlaceRow = { id: Id, name: string, counts: string, strong: string, lines: string[], people: PlacePerson[], isNew: boolean };
+export type PlacePerson = { key: string, name: string, text: string, isNew: boolean, change: { label: string, says: string, edit: Edit } | null };
+/** `loses`, how many lose it; `more`, who will save or open it who doesn't today */
+export type PlaceRow = { id: Id, name: string, counts: string, loses: string, more: string, lines: string[], people: PlacePerson[], isNew: boolean };
 export type TitleField = { key: string, label: string, value: string, location: Id | null, error: string };
 export type Group = { key: string, title: string, rows: Row[] };
 export type Step = { key: string, title: string, lines: string[], canTick: boolean, ticked: string };
 
 const NAMELESS = 'A sign-in Kvell has no name for';
 const ONE_WAY = "Once you say yes, this center can't go back to how it is now. If something is wrong afterwards, a super admin changes who has access in People and access.";
+const NOT_LOOKED = 'Kvell hasn\'t finished looking at this center yet, so nothing else can be shown. Press "Look again".';
 const LONGEST = 80; // as the move itself takes a name or a title
 const THREE_WORDS = [
     { word: 'Super admin:', says: "decides who can open what, and can take anyone's access away." },
@@ -76,7 +78,7 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
 
     const waiting = (() => {
         if (move.stage === 'holding') return { title: "It's being moved now.", lines: ['Nothing is moved until this page says so. You can leave it and come back.', 'Until it is done, nobody can change who opens a location, or add or remove one. Planning goes on as ever.'] };
-        if (move.stage === 'looking') return { title: 'Getting ready', lines: [own.looking, own.waitsFor(move.now?.queue ?? ''), 'This page looks again by itself. You can leave it and come back.'].filter(Boolean) };
+        if (move.stage === 'looking') return { title: 'Getting ready', lines: [own.looking, own.waitsFor(move.now?.queue ?? '', true), 'This page looks again by itself. You can leave it and come back.'].filter(Boolean) };
         return null;
     })();
 
@@ -107,6 +109,16 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             return Boolean(was) && how(was?.opens) !== how(opens);
         };
 
+        // Whom an id counts as: the first of those said to be one person.
+        const oneOf = (id: Id): Id => {
+            const same = new Set([id]);
+            for (let size = 0; size !== same.size;) {
+                size = same.size;
+                for (const s of answers.Same ?? []) if (s.Yes && s.Users.some((x) => same.has(x))) s.Users.forEach((x) => same.add(x));
+            }
+            return [...same].sort()[0]!;
+        };
+
         const settled = !asks.some((a) => ['keep', 'place', 'super'].includes(a.What));
         const named = [...people.values()].filter((p) => p.Name && p.Uses !== 'no');
         const holders = named.filter((p) => p.Old && (p.Uses === 'yes' || p.Uses === 'unknown'));
@@ -121,8 +133,10 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
 
         function keepQuestion(p: MovePerson, legend: string, whys: string[]): Asked {
             const yes = keepOf(p.Id);
+            // Nobody is brought over for nothing, so "Keep" alone lets nobody in.
+            const isForNothing = !todayOf(p.Id).length && !p.Old;
             return question({
-                key: `keep ${p.Id}`, legend, whys, isNew: isNewPerson(p.Id), isDone: isDone(isAsked('keep', (a) => a.User === p.Id), yes !== undefined),
+                key: `keep ${p.Id}`, legend, whys: isForNothing ? [...whys, `${p.Id === page.me ? 'You open nothing today, so' : 'So'} even with "Keep" ${p.Id === page.me ? 'you' : 'they'} won't be brought over. To let them in, ask for them in People and access after the move.`] : whys, isNew: isNewPerson(p.Id), isDone: isDone(isAsked('keep', (a) => a.User === p.Id), yes !== undefined),
                 options: [option('yes', 'Keep', yes === true, { q: 'keep', users: [p.Id], yes: true }), option('no', 'Leave out', yes === false, { q: 'keep', users: [p.Id], yes: false })]
             });
         }
@@ -196,10 +210,13 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
         // A super admin named by hand, where nobody who holds the old permission is one.
         const isConfirmed = holders.some((p) => superOf(p.Id) === true && keepOf(p.Id) !== false);
         const canBeNamed = named.filter((p) => !holders.includes(p) && (users.some((u) => u.Id === p.Id) || superOf(p.Id) === true) && keepOf(p.Id) !== false);
-        if (!isConfirmed && (isAsked('nameSuper') || canBeNamed.some((p) => superOf(p.Id)))) {
+        const isNamed = canBeNamed.some((p) => superOf(p.Id));
+        // The last one unticked: still there while that is being kept.
+        const isUnnaming = move.unkept > 0 && canBeNamed.some((p) => page.answers?.Supers?.some((s) => s.User === p.Id && s.Yes));
+        if (!isConfirmed && (isAsked('nameSuper') || isNamed || isUnnaming)) {
             const why = holders.length ? 'You said no to everyone who holds the old permission, so name at least one.' : 'Name at least one.';
             add([question({
-                key: 'nameSuper', legend: 'Who will be a super admin?', isTick: true, isDone: isDone(isAsked('nameSuper'), canBeNamed.some((p) => superOf(p.Id))),
+                key: 'nameSuper', legend: 'Who will be a super admin?', isTick: true, isDone: isNamed && isDone(isAsked('nameSuper'), true),
                 whys: canBeNamed.length ? [`${why} Two is better: each can check the other. Whoever you name can change who has access, and erase a person's details.`] : ['Nobody who is kept opens a location, so there is nobody to name yet. Keep someone who does, or make someone above a super admin.'],
                 options: canBeNamed.map((p) => option(p.Id, withYou(p.Id), superOf(p.Id) === true, { q: 'super', user: p.Id, yes: true }, { q: 'super', user: p.Id, yes: null }))
             })]);
@@ -213,10 +230,13 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
                 options: [option('yes', `${who[0] ?? 'They'} will decide alone, on their own access too. Each time is marked in the access record.`, answers.One === true, { q: 'one', yes: true }, { q: 'one', yes: false })]
             })]);
         }
-        // Whether two sign-ins are one person: those asked about, and those said.
+        // Whether two sign-ins are one person: those asked about, and those said. One of them left out still joins two others who aren't.
+        const isKept = (id: Id): boolean => keepOf(id) !== false;
+        const joinedBy = (users_: Id[]): Id[] => named.map((p) => p.Id).filter((id) => isKept(id) && oneOf(id) === oneOf(users_[0]!));
+        const asksSame = asks.filter((a) => a.What === 'same').map((a) => a.Users ?? []);
         const pairs = new Map<string, [Id, Id]>();
-        for (const users_ of [...asks.filter((a) => a.What === 'same').map((a) => a.Users ?? []), ...(answers.Same ?? []).map((s) => s.Users)]) {
-            if (users_.length === 2 && users_.every((id) => people.has(id) && keepOf(id) !== false)) pairs.set([...users_].sort().join(' '), users_ as [Id, Id]);
+        for (const [users_, isThere] of [...asksSame.map((u) => [u, true] as const), ...(answers.Same ?? []).map((s) => [s.Users, s.Users.every(isKept) || (s.Yes && joinedBy(s.Users).length > 1)] as const)]) {
+            if (isThere && users_.length === 2 && users_.every((id) => people.has(id))) pairs.set([...users_].sort().join(' '), users_ as [Id, Id]);
         }
         const order = [...people.keys()];
         const byPeople = ([a, b]: [Id, Id], [c, d]: [Id, Id]) => order.indexOf(a) - order.indexOf(c) || order.indexOf(b) - order.indexOf(d);
@@ -225,9 +245,11 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             const yes = answers.Same?.find((s) => isPair(s.Users, two))?.Yes;
             const [one, other] = two.map((id) => people.get(id)!) as [MovePerson, MovePerson];
             const isOneName = plain(one.Name) === plain(other.Name);
+            const out = two.filter((id) => !isKept(id));
             add([question({
                 key: `same ${[...two].sort().join(' ')}`, legend: isOneName ? `Are these two ${one.Name}s one person?` : `Are ${nameOf(one.Id)} and ${nameOf(other.Id)} one person?`,
-                whys: [two.map((id) => `${(isOneName && people.get(id)?.Email) || nameOf(id)} ${todayOf(id).length ? `opens ${placesOf(todayOf(id).map((o) => o.Location))}` : 'opens nothing today'}.`).join(' ')],
+                whys: [two.map((id) => `${(isOneName && people.get(id)?.Email) || nameOf(id)} ${todayOf(id).length ? `opens ${placesOf(todayOf(id).map((o) => o.Location))}` : 'opens nothing today'}.`).join(' '),
+                    out.length && yes ? `${listed(out.map(nameOf))} ${out.length === 1 ? 'is' : 'are'} left out, but this still makes ${listed(joinedBy(two).map(nameOf))} one person.` : ''].filter(Boolean),
                 options: [option('yes', 'Yes, one person with two sign-ins', yes === true, { q: 'same', users: two, yes: true }), option('no', 'No, two people', yes === false, { q: 'same', users: two, yes: false })],
                 after: 'Check before you answer. No single change puts a wrong answer right afterwards.', isNew: two.some(isNewPerson), isDone: isDone(isAsked('same', (a) => isPair(a.Users ?? [], two)), yes !== undefined)
             })]);
@@ -317,24 +339,21 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             { key: 'shares', title: own.shares, rows: (page.shares ?? []).map((s) => ({ key: `share ${s.Id}`, name: placeName(s.Location), lines: [own.share(s.To)], tag: '', isProblem: false, isNew: Boolean(was) && !was?.shares?.some((x) => x.Id === s.Id) })) },
             { key: 'files', title: "Can't be removed whole after the move", rows: (page.salesforce?.fromFile ?? []).map((id) => ({ key: `file ${id}`, name: placeName(id), lines: [own.files], tag: '', isProblem: false, isNew: false })) }
         ].filter((g) => g.rows.length > 0);
+        /** Someone of the page held before, told apart as nameOf does from anyone there then or now. */
+        const wasNamed = (id: Id): string => {
+            const p = was?.people?.find((x) => x.Id === id);
+            if (!p?.Name) return NAMELESS;
+            return p.Email && [...(was?.people ?? []), ...people.values()].some((x) => x.Id !== id && plain(x.Name) === plain(p.Name)) ? `${p.Name} (${p.Email})` : p.Name;
+        };
         /** What was so on the page held before and isn't now, which no row can mark. */
-        const gone = [
+        const gone = [...new Set([
             ...(was?.locations ?? []).filter((l) => l.Id && !places.has(l.Id)).map((l) => `${l.Name ?? 'A location'} is gone.`),
             ...(was?.opens ?? []).filter((o) => o.Today.length > 0 && places.has(o.Location) && !opens.some((x) => x.User === o.User && x.Location === o.Location && x.Today.length > 0))
-                .map((o) => `${was?.people?.find((p) => p.Id === o.User)?.Name ?? NAMELESS} no longer opens ${placeName(o.Location)} today.`)
-        ];
+                .map((o) => `${wasNamed(o.User)} no longer opens ${placeName(o.Location)} today.`)
+        ])];
 
         // ---------- how many ----------
 
-        /** Whom an id counts as: the first of those said to be one person. */
-        const oneOf = (id: Id): Id => {
-            const same = new Set([id]);
-            for (let size = 0; size !== same.size;) {
-                size = same.size;
-                for (const s of answers.Same ?? []) if (s.Yes && s.Users.some((x) => same.has(x))) s.Users.forEach((x) => same.add(x));
-            }
-            return [...same].sort()[0]!;
-        };
         const persons = (ids: Id[]): number => new Set(ids.map(oneOf)).size;
         const nowIds = [...new Set(opens.filter((o) => o.Today.length > 0).map((o) => o.User))];
         const stillAsked = asks.filter((a) => a.What === 'same' && (a.Users ?? []).every((id) => nowIds.includes(id)));
@@ -347,7 +366,8 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             return `, or ${persons(nowIds) - 1} if ${isOneName ? `the two ${people.get(a)?.Name}s` : `${nameOf(a)} and ${nameOf(b)}`} are one person`;
         })();
         const twice = [...new Set((answers.Same ?? []).filter((s) => s.Yes && s.Users.every((id) => nowIds.includes(id))).map((s) => oneOf(s.Users[0]!)))]
-            .map((one) => `${people.get(one)?.Name ?? NAMELESS} has ${count(nowIds.filter((id) => oneOf(id) === one).length, 'sign-in', 'sign-ins')} and is counted once.`);
+            .map((one) => nowIds.filter((id) => oneOf(id) === one))
+            .map((theirs) => `${people.get(theirs.find(isKept) ?? theirs[0]!)?.Name ?? NAMELESS} has ${count(theirs.length, 'sign-in', 'sign-ins')} and is counted once.`);
         const names = placesOf((page.locations ?? []).map((l) => l.Id as Id));
         const lines = [
             page.locations?.length ? `${count(page.locations.length, 'location', 'locations')}: ${names}.` : 'No location yet.',
@@ -366,7 +386,7 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             const canChange = isUsual(o.Today) && (o.After === 'inCharge' || o.After === 'letIn');
             const label = o.After === 'inCharge' ? 'Change to let in' : 'Put in charge';
             return {
-                key: `${o.User} ${o.Location}`, name, text: `Today: ${o.Today.length ? listed(o.Today.map((r) => TODAY[r])) : "doesn't open it"}. After: ${after}.`,
+                key: `${o.User} ${o.Location}`, name, text: `Today: ${o.Today.length ? listed(o.Today.map((r) => TODAY[r])) : "doesn't open it"}. After: ${after}.`, isNew: isNewPair(o.User, o.Location),
                 change: canChange ? { label, says: `${label}: ${name}, ${placeName(o.Location)}`, edit: { q: 'place', user: o.User, location: o.Location, as: o.After === 'inCharge' ? 'letIn' : 'inCharge' } } : null
             };
         }
@@ -379,16 +399,25 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             const loses = before.filter((o) => o.After === null && !isWaitingFor(o.User)).length;
             const saves = after.filter((o) => o.Today[0] === 'look').length;
             const gains = after.filter((o) => o.Today.length === 0).length;
-            const strong = [
-                loses ? `${loses === 1 ? '1 person loses' : `${loses} people lose`} access.` : '', saves ? `${count(saves, 'person', 'people')} will now be able to save.` : '',
+            const more = [
+                saves ? `${count(saves, 'person', 'people')} will now be able to save.` : '',
                 gains ? `${count(gains, 'person', 'people')} will open it who ${gains === 1 ? "doesn't" : "don't"} today.` : ''
             ].filter(Boolean).join(' ');
             const everyone = after.filter((o) => o.Today.includes('everyone') && o.After === 'inCharge').length;
             const isNobodys = page.nobody?.includes(id);
+            const isNewPlace = Boolean(was) && !was?.locations?.some((x) => x.Id === id && x.Name === l.Name);
+            const isThere = Boolean(was?.locations?.some((x) => x.Id === id));
+            const changed = isThere ? before.filter((o) => isNewPair(o.User, id)) : [];
+            const isBefore = (o: MoveOpen): boolean => Boolean(was?.opens?.some((x) => x.User === o.User && x.Location === id && x.Today.length > 0));
+            const [another, first] = [changed.filter(isBefore), changed.filter((o) => !isBefore(o))].map((list) => listed(list.map((o) => nameOf(o.User))));
+            // Left out while only the part's own settings opened it to them, which isn't so any more.
+            const undone = before.filter((o) => isUsual(o.Today) && o.After !== null && answers.Places?.some((p) => p.User === o.User && p.Location === id && p.As === 'leaveOut'));
             return {
-                id, name: placeName(id), people: here.map(personAt), strong, isNew: Boolean(was) && !was?.locations?.some((x) => x.Id === id && x.Name === l.Name),
-                counts: `Open today: ${persons(before.map((o) => o.User))}. After: ${isWaitingHere ? 'waiting for your answers.' : `${persons(after.map((o) => o.User))}.${!strong && before.length ? ' The same people.' : ''}`}`,
+                id, name: placeName(id), people: here.map(personAt), loses: loses ? `${loses === 1 ? '1 person loses' : `${loses} people lose`} access.` : '', more, isNew: isNewPlace || changed.length > 0,
+                counts: `Open today: ${persons(before.map((o) => o.User))}. After: ${isWaitingHere ? 'waiting for your answers.' : `${persons(after.map((o) => o.User))}.${!loses && !more && before.length ? ' The same people.' : ''}`}`,
                 lines: [
+                    first ? `New here since you last looked: ${first}.` : '', another ? `Opens it another way than when you last looked: ${another}.` : '',
+                    ...undone.map((o) => `You answered "Leave out" for ${nameOf(o.User)}. That no longer holds: they open it another way now, so they will go on opening it.`),
                     everyone ? `${placeName(id)} is open to every admin today, so ${everyone === 1 ? 'the one person this is about becomes' : `all ${everyone} become`} in charge of it. You can change ${everyone === 1 ? 'that' : 'any of them'} to "let in".` : '',
                     isNobodys ? (after.length ? 'Nobody opens it today. After the move only whoever is in charge of the whole center does.' : 'Nobody opens it today, and nobody will after the move until a super admin lets someone in.') : ''
                 ].filter(Boolean)
@@ -411,7 +440,7 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
         const held = (() => {
             if (move.unkept || move.isKeeping) return move.isKeeping ? 'Keeping your answer…' : "Your last answer isn't kept yet.";
             if (isTooLarge) return stopped?.message ?? '';
-            if (!hasLooked) return 'Kvell hasn\'t finished looking at this center yet. Press "Look again".';
+            if (!hasLooked) return NOT_LOOKED;
             if (waitsFor) return waitsFor;
             return left ? `Something still needs your answer: ${count(left, 'question', 'questions')}, marked above.` : '';
         })();
@@ -420,11 +449,14 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
             stopped && !isTooLarge ? `Your last yes moved nothing. ${stopped.message}` : '', isTooLarge ? stopped?.message ?? '' : '',
             move.ranOut ? 'Your last yes ran out of time, so nothing was moved. Please press yes again.' : '',
             page.cloudflare?.thrownAway ? 'This took the place of a move someone else had begun. Their answers are gone.' : '',
-            page.cloudflare?.oldSetting === false ? own.settingUnread : '', waitsFor
+            page.cloudflare?.oldSetting === false ? own.settingUnread : '', waitsFor,
+            !hasLooked && !isTooLarge && move.stage !== 'looking' ? NOT_LOOKED : ''
         ].filter(Boolean);
+        const isMarked = [...rows, ...differences, ...groups.flatMap((g) => g.rows), ...placeRows].some((r) => r.isNew);
+        const changed = was ? `This move has changed nothing. But the center itself changed since you last looked${isMarked ? '. What is new is marked.' : gone.length ? '.' : ', but not who opens what.'}` : '';
 
         return {
-            hasLooked, notices, isChanged: Boolean(was), gone, lines, looked: page.lookedAt ? `Kvell last looked ${at(page.lookedAt)}.` : '', canTryQueue: move.now?.queue === 'failed',
+            hasLooked, notices, changed, gone, lines, looked: page.lookedAt ? `Kvell last looked ${at(page.lookedAt)}.` : '', canTryQueue: move.now?.queue === 'failed',
             rows, left, total: sets.length, titles, topNote, differences, isSame: !differences.length && !asks.length, canGrow: asks.length > 0, groups,
             everyone: [
                 hasOld ? 'The old permission stops working. Super admins run access in its place.' : 'Super admins decide who has access.',
@@ -474,11 +506,15 @@ export function moveView(move: Move, { now = 0 }: { now?: number } = {}) {
         const seen = here?.seesAll || here?.seenPast ? PART.people.outside({ seesAll: here.seesAll, seenPast: here.seenPast }) : [];
         const what = (() => {
             if (here?.running) return 'Kvell is putting the rest right now. This page looks again by itself.';
-            if (!things) return 'Nothing is left to do.';
+            if (!things) {
+                const theirs = own.byHand.filter((s) => !(s.tick && looked));
+                if (!theirs.length) return 'Nothing is left to do.';
+                return `Kvell has nothing left to put right. ${theirs.length === 1 ? 'One thing below is' : `${theirs.length} things below are`} only for you to do${theirs.some((s) => s.tick) ? ' or check' : ''}.`;
+            }
             return `${things === 1 ? 'One thing is' : `${things} things are`} ${own.notDone}.`;
         })();
         return {
-            line: `${what} Kvell already opens each location only to the right people.`, steps, isByHand, isRunning: here?.running === true, settings, locations, supers,
+            what, line: `${what} Kvell already opens each location only to the right people.`, steps, isByHand, isRunning: here?.running === true, settings, locations, supers,
             leftOut: check.leftOut.map((id): Row => ({ key: id, name: nameOf(id), lines: [], tag: '', isProblem: false, isNew: false })), leftOutNote: own.outOf, seen,
             byHand: own.byHand.map((s): Step => ({ key: s.key, title: s.title, lines: [...s.lines], canTick: s.tick && !looked, ticked: s.tick && looked ? `${nameOf(looked.by)} looked ${at(looked.at)}.` : '' }))
         };

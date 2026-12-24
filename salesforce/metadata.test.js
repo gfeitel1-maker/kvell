@@ -1066,6 +1066,8 @@ describe('Salesforce files', () => {
         }
         // And the place People and access has in the menu, which asks may first.
         expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return isOneAdmin\(known\) \? 'one' : 'all';\s+Map<String, Object> center = knownNow\(\);/);
+        // What a removal left in Salesforce is said only there, so it keeps that place.
+        expect(store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0]).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
         expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
         const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
         expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);
@@ -1180,7 +1182,7 @@ describe('Salesforce files', () => {
         expect(apex('KvellAccessDepartments').match(/Database\.\w+\([^)]*\)/g)).toEqual(['Database.update(locations, false, AccessLevel.SYSTEM_MODE)']);
         expect(saying(/\bKvellAccessDepartments\s*\.\s*giveToQueue\b/i)).toEqual(['KvellMoveTidy.cls']);
         expect(saying(/\bKvellAccessDepartments\s*\.\s*takeFrom\b/i)).toEqual(['KvellPeople.cls']);
-        expect(saying(/\bKvellAccessInSalesforce\b/i, 'KvellAccessInSalesforce.cls')).toEqual(['KvellAccessJob.cls', 'KvellMove.cls', 'KvellMoveFacts.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellAccessInSalesforce\b/i, 'KvellAccessInSalesforce.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellMove.cls', 'KvellMoveFacts.cls', 'KvellPeople.cls']);
         expect(saying(/\bKvellPeople\b/i, 'KvellPeople.cls')).toEqual(['KvellMove.cls']);
         for (const name of ['KvellAccessSets', 'KvellAccessInSalesforce', 'KvellAccessShows']) {
             for (const [q] of apex(name).matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([name, q, /WITH SYSTEM_MODE/.test(q)]).toEqual([name, q, true]);

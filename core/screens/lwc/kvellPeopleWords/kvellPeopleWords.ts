@@ -20,7 +20,7 @@ export type Openers = { part: Id, people: { id: Id, how: 'inCharge' | 'above' | 
 type Went = { Holders?: { Position: Id, User?: Id }[], LetIns?: LetIn[], Requests?: Asked[] };
 export type RecordEntry = Asked & Went & { At?: string, By?: Id, What?: string, Alone?: boolean, NewPerson?: boolean, Back?: boolean, LetIn?: Id, Title?: string | null, Name?: string | null, Positions?: { Position: Id, Title?: string | null }[] };
 /** what the center was moved over with, in as many entries as it took: who has access, who is in charge, who is let in, and who opens something no more (docs/engineering/access-move.md) */
-type MovedEntry = { Users?: { Id: Id, Super?: boolean }[], Positions?: { Part: Id, Holders?: { User: Id }[] }[], LetIns?: { User: Id, Part: Id }[], LeftOut?: { User: Id, Parts?: Id[] }[] };
+type MovedEntry = { Parts?: { Id: Id, Under?: Id | null }[], Users?: { Id: Id, Super?: boolean }[], Positions?: { Part: Id, Holders?: { User: Id }[] }[], LetIns?: { User: Id, Part: Id }[], LeftOut?: { User: Id, Parts?: Id[] }[] };
 /** one thing the center's move left to do in the part's own place */
 export type MoveLeft = { What: string, Location?: Id, User?: Id, Group?: string | null };
 type User = { Id: Id, Person?: Id, Super?: boolean, Removed?: boolean };
@@ -55,11 +55,16 @@ const ERASED = 'an erased person';
 const LATE_AFTER = 3 * 3600000; // as the page says of Salesforce's own check, which runs each hour
 
 export type MoveStep = { key: string, title: string, lines: string[], byHand: boolean };
-/** What a move left to do, in the part's own words. The last matching ends by itself once the rest is done, so it is said only when it is all there is. */
+/**
+ * What a move left to do, in the part's own words. The last matching ends by itself once the rest is done, so it is said only when it is all there is.
+ * "Check again" is named only where every step is by hand: with anything else left, the button there is another.
+ */
 export function moveSteps(left: MoveLeft[], nameOf: (id: Id) => string, placeOf: (id: Id) => string, page: unknown): MoveStep[] {
     const others = left.filter((l) => l.What !== 'matching');
     const own = PART.move(page);
-    return own ? (others.length ? others : left).map((l, i) => ({ key: `${l.What} ${l.Location ?? l.User ?? ''} ${i}`, ...own.left({ What: l.What, name: l.User ? nameOf(l.User) : 'Someone', place: l.Location ? placeOf(l.Location) : 'A location', group: l.Group ?? '' }) })) : [];
+    if (!own) return [];
+    const steps = (others.length ? others : left).map((l, i) => ({ key: `${l.What} ${l.Location ?? l.User ?? ''} ${i}`, ...own.left({ What: l.What, name: l.User ? nameOf(l.User) : 'Someone', place: l.Location ? placeOf(l.Location) : 'A location', group: l.Group ?? '' }) }));
+    return steps.every((s) => s.byHand) ? steps.map((s) => ({ ...s, lines: s.lines.map((line, i) => (i === s.lines.length - 1 ? `${line} Then press "Check again".` : line)) })) : steps;
 }
 
 /** "Camp", "Camp and Fitness", "Camp, Fitness and Seniors". */
@@ -552,10 +557,11 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
         const names = (ids: Id[]) => listed(ids.map((id) => nameOf(id)));
         const supers = records(e.Users).filter((u) => u.Super).map((u) => u.Id);
         const lets = new Map<Id, Id[]>();
+        const whole = records(e.Parts).find((p) => !p.Under)?.Id; // its name may be its one location's too
         for (const l of records(e.LetIns)) lets.set(l.Part, [...(lets.get(l.Part) ?? []), l.User]);
         return [
             supers.length ? `Super admins: ${names(supers)}` : '',
-            ...records(e.Positions).filter((p) => p.Holders?.length).map((p) => `In charge of ${partName(p.Part)}: ${names((p.Holders ?? []).map((h) => h.User))}`),
+            ...records(e.Positions).filter((p) => p.Holders?.length).map((p) => `In charge of ${p.Part === whole ? 'the whole center' : partName(p.Part)}: ${names((p.Holders ?? []).map((h) => h.User))}`),
             ...[...lets].map(([part, ids]) => `Let in to ${partName(part)}: ${names(ids)}`),
             ...records(e.LeftOut).map((l) => `${nameOf(l.User)} no longer opens ${listed((l.Parts ?? []).map((p) => partName(p)))}`)
         ].filter(Boolean);

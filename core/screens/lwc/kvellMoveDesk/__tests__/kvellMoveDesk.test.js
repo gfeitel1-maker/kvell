@@ -181,6 +181,64 @@ test("what is new is marked against the page before the center changed, not by o
     expect(d.last().before).toBeNull();
 });
 
+test('someone added here is nothing new, nor a change to the center; a real one at the same moment still is', async () => {
+    const kim = { Id: 'kim', Name: 'kim', Email: 'kim@example.com' };
+    for (const [more, isChanged] of [[[], false], [[{ Id: 'lee', Name: 'Lee Example', Email: 'lee@example.com' }], true]]) {
+        const d = door();
+        await d.work({ do: 'open' });
+        d.kept.page = { people: [...DRAFT.people, kim, ...more], opens: opens('dana', 'kim') };
+        await d.work({ do: 'add', email: ' Kim@example.com' });
+        expect(Boolean(d.last().before)).toBe(isChanged);
+        if (isChanged) expect(d.last().before.people.map((p) => p.Id)).toEqual(['dana', 'kim']);
+    }
+});
+
+test('a yes that was taken, with the page unread since, is being moved: it is asked about again by itself', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    d.calls.page.mockRejectedValueOnce(lost());
+    await d.work({ do: 'yes' });
+    expect(d.last()).toMatchObject({ stage: 'holding', answer: { do: 'yes', ok: true }, error: lost().message });
+    d.kept.page = { stage: 'done', check: {} };
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(d.last()).toMatchObject({ stage: 'done', error: '' });
+    await d.work({ do: 'close' });
+});
+
+test('an answer given while the page could not be read again is sent once it can', async () => {
+    const d = door();
+    await d.work({ do: 'open' });
+    d.calls.page.mockRejectedValueOnce(lost());
+    await Promise.all([d.work({ do: 'answer', edit: keep('ana') }), d.work({ do: 'answer', edit: keep('lee') })]);
+    expect(d.last()).toMatchObject({ unkept: 1, error: lost().message });
+    await d.work({ do: 'read' });
+    expect(d.kept.answers.Keep.map((k) => k.User)).toEqual(['ana', 'lee']);
+    expect(d.last().unkept).toBe(0);
+});
+
+test('the yes to one super admin is taken back when who it is may have changed, and by nothing else', () => {
+    const held = { One: true, Keep: [{ User: 'dana', Yes: true }, { User: 'sam', Yes: true }], Supers: [{ User: 'dana', Yes: true }, { User: 'casey', Yes: false }] };
+    const one = (edit) => answered(held, edit).One;
+    expect([one({ q: 'super', user: 'dana', yes: false }), one({ q: 'super', user: 'casey', yes: true }), one({ q: 'super', user: 'dana', yes: null }), one(keep('dana', false))]).toEqual([false, false, false, false]);
+    expect([one({ q: 'super', user: 'dana', yes: true }), one(keep('sam', false)), one(keep('dana')), one({ q: 'name', name: 'Maple' })]).toEqual([true, true, true, true]);
+    expect(answered({}, { q: 'super', user: 'dana', yes: true })).not.toHaveProperty('One');
+});
+
+test('one super admin said yes to again, before the change is kept, stays said', async () => {
+    let go;
+    const d = door({ change: (c) => (c.answers.Name ? new Promise((resolve) => (go = () => resolve(null))) : null) });
+    d.kept.answers = { One: false };
+    await d.work({ do: 'open' });
+    const all = [{ q: 'name', name: 'Maple' }, { q: 'one', yes: true }, { q: 'super', user: 'dana', yes: true }, { q: 'one', yes: true }].map((edit) => d.work({ do: 'answer', edit }));
+    expect(d.last().answers.One).toBe(true);
+    for (let i = 0; i < 4; i++) {
+        go?.();
+        await jest.advanceTimersByTimeAsync(0);
+    }
+    await Promise.all(all);
+    expect(d.kept.answers).toMatchObject({ One: true, Supers: [{ User: 'dana', Yes: true }] });
+});
+
 test('an answer that lands after a newer reading began changes nothing', async () => {
     const d = door();
     await d.work({ do: 'open' });

@@ -336,6 +336,10 @@ describe('the access record', () => {
             'Moved to People and access', 'Morgan Example moved this center over · Dec 22, 2:10 PM', 'Super admins: Dana Example', 'In charge of Early childhood: Jordan Example and Lee Example',
             'Let in to After school: Sam Example and Riley Example', 'Alex Example no longer opens Early childhood and After school'
         ]);
+        // A center of one location gives the whole center its name.
+        const one = [{ Id: 'top', Name: 'Maple', Under: null }, { Id: 'only', Name: 'Maple', Under: 'top' }];
+        const both = [{ Id: 'p1', Part: 'top', Holders: [hold('dana')] }, { Id: 'p2', Part: 'only', Holders: [hold('lee')] }];
+        expect(said({ At, By: 'morgan', What: 'moved', Parts: one, Positions: both }, { parts: one }).slice(2)).toEqual(['In charge of the whole center: Dana Example', 'In charge of Maple: Lee Example']);
         expect(said({ At, By: 'morgan', What: 'moved' })).toEqual(['Moved to People and access', 'Morgan Example moved this center over · Dec 22, 2:10 PM']);
         expect(said({ At, By: 'casey', What: 'named', User: 'dana', Account: 'salesforce' }, { people: page().people.concat(person('casey')) })).toEqual(['Dana Example, the first super admin', 'Casey Example, who runs the Salesforce account, named them · Dec 22, 2:10 PM']);
     });
@@ -343,7 +347,7 @@ describe('the access record', () => {
     test('what the move left to do there, for a super admin alone, until nothing is', () => {
         const left = (moveLeft, more = {}) => view({ salesforce: { from: 0, sharesAt: '2026-12-22T19:30:00Z', moveLeft }, ...more }).moveUnfinished();
         expect(left([{ What: 'location', Location: 'early' }, { What: 'matching' }])).toMatchObject({ title: "The move isn't finished in Salesforce", isByHand: false, steps: [{ title: 'Early childhood still has its old owner or shares in Salesforce' }] });
-        expect(left([{ What: 'oldPermission', User: 'lee', Group: 'Office Staff' }])).toMatchObject({ isByHand: true, steps: [{ title: 'Lee Example still has the old permission' }] });
+        expect(left([{ What: 'oldPermission', User: 'lee', Group: 'Office Staff' }])).toMatchObject({ isByHand: true, steps: [{ title: 'Lee Example still has the old permission', lines: [expect.stringMatching(/only whoever runs the Salesforce account can take it away/), expect.stringMatching(/^They do it in Salesforce: Setup.*Then press "Check again"\.$/)] }] });
         expect([left([]), left(undefined), view().moveUnfinished(), left([{ What: 'job' }], { users: undefined })]).toEqual([null, null, null, null]);
     });
 
