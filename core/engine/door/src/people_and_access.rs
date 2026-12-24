@@ -9,12 +9,15 @@ use kvell_rules::Value;
 use kvell_rules::value::{list, record, text};
 
 use crate::change::{NOTHING, RELOAD, answer_no, obj};
+use crate::erase::{ERASED, holds_full_name, same_name};
+use crate::numbers::{NUMBER, number_text};
 use crate::place::NONE;
 use crate::{Door, Host, Step, refused};
 
 const NOT_HERE: &str = "People and access isn't set up here.";
 const NOT_IN_CHARGE: &str = "You can't change who has access. Please ask whoever is in charge.";
 pub(crate) const IN_PEOPLE_AND_ACCESS: &str = "That's in People and access now.";
+const NOT_TO_ERASE: &str = "Only a super admin can erase a person's details.";
 /// A day for asking what no day changes.
 const ANY_DAY: &str = "2026-01-01";
 /// The lists whose entries have an `Id`.
@@ -46,19 +49,27 @@ fn words(why: &str) -> &'static str {
         "lastSuperAdmin" => {
             "Kvell needs at least one super admin. Make someone else a super admin first."
         }
+        "namesSomeone" => "A title is what the position is called, not who holds it.",
         "shown" => "Something changed since you opened this. Please look at it again.",
         "oneSuperAdmin" => "This leaves one super admin, who will decide alone.",
         _ => RELOAD, // unreadable
     }
 }
 
+/// "already", of a name to take out.
+const NAME_IS_OUT: &str = "Their name was taken out already.";
+
 /// { ok: false, kind, why, message }, for a change to access.
 fn not_saved(kind: &str, why: &str) -> Value {
+    not_saved_as(kind, why, words(why))
+}
+
+fn not_saved_as(kind: &str, why: &str, said: &str) -> Value {
     record(vec![
         ("ok", false.into()),
         ("kind", kind.into()),
         ("why", why.into()),
-        ("message", format!("{} {NOTHING}", words(why)).into()),
+        ("message", format!("{said} {NOTHING}").into()),
     ])
 }
 
@@ -90,21 +101,21 @@ impl<H: Host> Door<H> {
     }
 
     /// The records as the question is given them: whoever is turned off as removed, but for the sign-ins
-    /// of `leaving`, the user a `remove` names, who are handed over as stored.
-    fn handed(&self, access: &Value, leaving: Option<&Value>) -> Value {
+    /// of `named`, the user to be removed or have their name taken out, who are handed over as stored.
+    fn handed(&self, access: &Value, named: Option<&Value>) -> Value {
         let users = access.get("users");
         let Some(users) = users.as_array().filter(|_| !self.left.is_empty()) else {
             return access.clone();
         };
-        let person = leaving
+        let person = named
             .and_then(|id| with_id(access, "users", id).next())
             .map(|user| user.get("Person"))
             .filter(is_id);
         let users = users.iter().map(|user| {
-            let is_leaving = person
+            let is_named = person
                 .as_ref()
                 .is_some_and(|p| user.get_ref("Person").same(p));
-            if user.as_object().is_some() && self.has_left(user.get_ref("Id")) && !is_leaving {
+            if user.as_object().is_some() && self.has_left(user.get_ref("Id")) && !is_named {
                 user.with("Removed", true.into())
             } else {
                 user.clone()
@@ -307,7 +318,7 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    // ---------- The two calls ----------
+    // ---------- The calls ----------
 
     /// Who has access and what is asked for, as far as whoever asks may see it. Nothing is saved.
     pub fn access_page(&mut self, by: Option<&Value>) -> Result<Value, String> {
@@ -394,6 +405,78 @@ impl<H: Host> Door<H> {
         Ok(record(page))
     }
 
+    /// For a super admin alone, who may have to erase someone in a department they don't open: whether
+    /// anyone at all has this whole name (as an erasure compares the typed one), and, when just one has, or
+    /// just one with this ID `number`, their id and name. Nothing else is ever told, so it is no way to see
+    /// who works there.
+    pub fn find_to_erase(
+        &mut self,
+        name: &Value,
+        number: &Value,
+        by: Option<&Value>,
+    ) -> Result<Value, String> {
+        let by = self.asking(by)?;
+        if self.access.is_none() {
+            return Ok(answer_no("refused", NOT_HERE));
+        }
+        self.tick(0.0);
+        if !self.is_user(&by) {
+            return Ok(answer_no("refused", NONE));
+        }
+        if !self.may_erase(&by) {
+            return Ok(answer_no("refused", NOT_TO_ERASE));
+        }
+        let is_name = name.is_string() && !same_name(name, &text(""));
+        let named: Vec<Value> = self
+            .kept
+            .records
+            .get("teachers")
+            .iter()
+            .filter(|t| {
+                is_name && !t.get_ref(ERASED).truthy() && same_name(t.get_ref("Name"), name)
+            })
+            .cloned()
+            .collect();
+        let given = number.as_str().map(|n| number_text(&text(n)));
+        let given = given.filter(|n| !n.is_empty()).map(|n| n.to_lowercase());
+        let is_theirs = |t: &&Value| {
+            given
+                .as_ref()
+                .is_none_or(|n| number_text(t.get_ref(NUMBER)).to_lowercase() == *n)
+        };
+        let found: Vec<&Value> = named.iter().filter(is_theirs).collect();
+        let says = match found[..] {
+            [_] => "one",
+            [] if named.is_empty() => "none",
+            [] => "otherNumber",
+            _ => "several",
+        };
+        let mut answer = vec![
+            ("ok", true.into()),
+            ("now", self.now()?.into()),
+            ("found", says.into()),
+        ];
+        if let [person] = found[..] {
+            answer.push(("id", person.get("Id")));
+            answer.push(("name", person.get_ref("Name").to_text().into()));
+        }
+        Ok(record(answer))
+    }
+
+    /// Whether someone removed has this name, and it isn't taken out yet.
+    pub(crate) fn is_name_of_someone_removed(&self, name: &Value) -> bool {
+        self.access.as_ref().is_some_and(|access| {
+            let people = self.people(access);
+            let people = people.as_array().unwrap_or_default();
+            people.iter().any(|p| {
+                p.get_ref("standing").is("removed")
+                    && !p.get_ref("erased").truthy()
+                    && p.get_ref("name").truthy()
+                    && same_name(p.get_ref("name"), name)
+            })
+        })
+    }
+
     /// One change to who has access, answered as docs/engineering/access-door.md says.
     pub fn change_access(&mut self, asked: &Value, by: Option<&Value>) -> Result<Value, String> {
         let by = self.asking(by)?;
@@ -408,11 +491,20 @@ impl<H: Host> Door<H> {
         if has_broken_text(asked) {
             return Ok(not_saved("refused", "unreadable"));
         }
-        let leaving = asked.get_ref("do").is("remove").then(|| asked.get("user"));
-        let handed = self.handed(&access, leaving.as_ref());
-        let now = self.moment(&id, &self.now()?);
+        let does = asked.get_ref("do");
+        let takes_name_out = does.is("eraseName");
+        let named = (takes_name_out || does.is("remove")).then(|| asked.get("user"));
+        let handed = self.handed(&access, named.as_ref());
+        let mut now = self.moment(&id, &self.now()?);
+        if does.is("addPosition") {
+            let names_someone = self.names_someone(&access, asked.get_ref("title"));
+            now = now.with("titleNames", names_someone.into());
+        }
         let answer = change(&handed, &by, asked, &now);
         if !answer.get_ref("ok").truthy() {
+            if takes_name_out && answer.get_ref("why").is("already") {
+                return Ok(not_saved_as("refused", "already", NAME_IS_OUT));
+            }
             return Ok(not_saved("refused", &answer.get_ref("why").to_text()));
         }
         let says_yes =
@@ -434,12 +526,30 @@ impl<H: Host> Door<H> {
         let is_kept = ["requests", "letIns", "positions"]
             .iter()
             .any(|name| with_id(&after, name, &id).next().is_some());
+        if takes_name_out {
+            for id in sign_ins_with(&after, asked.get_ref("user")) {
+                self.users.remove(&id);
+                self.emails.remove(&id);
+            }
+        }
         self.access = Some(after);
         Ok(record(vec![
             ("ok", true.into()),
             ("alone", answer.get("alone")),
             ("id", if is_kept { id } else { Value::Null }),
         ]))
+    }
+
+    /// Whether a title holds the full name of anyone on the page.
+    fn names_someone(&self, access: &Value, title: &Value) -> bool {
+        let Some(title) = title.as_str() else {
+            return false;
+        };
+        let people = self.people(access);
+        let people = people.as_array().unwrap_or_default();
+        people
+            .iter()
+            .any(|person| holds_full_name(title, &number_text(person.get_ref("name"))))
     }
 
     /// The moment a change is made, as `change` takes it.
@@ -598,7 +708,17 @@ impl<H: Host> Door<H> {
                 ids.push(id);
             }
         }
+        // Someone whose name was taken out is named only once they can sign in again; until then nothing
+        // tells them from another but the day they were removed.
+        let is_erased = |id: &Value| {
+            standing(access, id) == Standing::Removed
+                && with_id(access, "users", id)
+                    .any(|user| matches!(user.get_ref("Erased"), Value::Bool(true)))
+        };
         let name_of = |id: &Value| {
+            if self.has_left(id) && is_erased(id) {
+                return Value::Null;
+            }
             let name = id.as_str().and_then(|id| self.users.get(id)).cloned();
             name.unwrap_or_default().or_else(Value::Null)
         };
@@ -615,11 +735,16 @@ impl<H: Host> Door<H> {
             let is_shared =
                 !name.is_nullish() && names.iter().filter(|other| other.same(name)).count() > 1;
             let email = id.as_str().and_then(|id| self.emails.get(id)).cloned();
+            let erased = is_erased(&id).then(|| last_removed_at(access, &id));
             let mut entry = vec![
                 ("id", id),
                 ("name", name.clone()),
                 ("standing", standing.into()),
             ];
+            if let Some(removed_at) = erased {
+                entry.push(("erased", true.into()));
+                entry.push(("removedAt", removed_at));
+            }
             if let Some(email) = email.filter(|email| is_shared && email.truthy()) {
                 entry.push(("email", email));
             }
@@ -757,6 +882,18 @@ fn standing(access: &Value, id: &Value) -> Standing {
         _ if counts(access, id) => Standing::User,
         _ => Standing::Unclear,
     }
+}
+
+/// The ids of every sign-in of whoever this user is.
+fn sign_ins_with(access: &Value, id: &Value) -> Vec<String> {
+    let person = with_id(access, "users", id)
+        .next()
+        .map(|user| user.get("Person"))
+        .unwrap_or_default();
+    entries(access, "users")
+        .filter(|user| user.get_ref("Person").same(&person))
+        .filter_map(|user| user.get_ref("Id").as_str().map(String::from))
+        .collect()
 }
 
 /// When someone removed was, by whichever of their sign-ins; null for anyone else.

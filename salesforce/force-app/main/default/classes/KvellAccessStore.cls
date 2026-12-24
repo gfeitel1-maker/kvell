@@ -1,7 +1,7 @@
 /**
  * Where a center moved over to People and access keeps who may do what (docs/engineering/access-salesforce.md, "What is
  * kept"): the access records, one JSON text in the one Kvell_Access__c record, and the access record, a
- * Kvell_Access_Entry__c for each change, only ever added to. No permission set gives anyone a right to either, so this
+ * Kvell_Access_Entry__c for each change, only ever added to but when a person is erased (takeNamesOut). No permission set gives anyone a right to either, so this
  * class alone reads and saves them, in system mode and without sharing, for whoever is signed in. It decides nothing
  * about who may, nor who may read the access record: KvellMay answers that. may, opens and counts ask it about whoever is
  * signed in; whoever reads or saves here for anything else must ask it themselves.
@@ -38,9 +38,11 @@ public without sharing class KvellAccessStore {
     private static Id locked;
     /** The place the next entry takes, as it was found under that lock. */
     private static Decimal nextPlace;
-    /** True only while save() or keepFound() writes, so the triggers let that through. */
+    /** True only while this class writes the record, or a new entry, so the triggers let that through. */
     @TestVisible
     private static Boolean saving = false;
+    /** True only while takeNamesOut() writes entries over, so their trigger lets that through. */
+    private static Boolean takingOut = false;
     /**
      * Lets a test, and nothing else, past the triggers: to make the record that moves a center over, or to lose it. It is
      * private, so outside this class only test code can set it, and it counts only while a test runs. Nothing here sets it.
@@ -190,9 +192,8 @@ public without sharing class KvellAccessStore {
         if (record == null || center == null) throw new UnreadableException();
         Map<String, Object> kept = center.clone();
         Kvell_Access_Entry__c entry = entryFrom(kept.remove('record'));
-        List<String> pieces = cut(JSON.serialize(kept));
         Kvell_Access__c row = new Kvell_Access__c(Id = record);
-        for (Integer i = 0; i < BODIES.size(); i++) row.put(BODIES[i], i < pieces.size() ? pieces[i] : null);
+        putBodies(row, kept);
         entry.Seq__c = nextPlace;
 
         Savepoint asItWas = Database.setSavepoint();
@@ -206,6 +207,82 @@ public without sharing class KvellAccessStore {
         } finally {
             saving = false;
         }
+    }
+
+    // ---------- a person erased ----------
+
+    /** What an erasure takes out of a text: only it knows the names it looks for (KvellErase). */
+    public interface TakesOut {
+        String takeOut(String text);
+    }
+
+    /**
+     * For an erasure alone (KvellErase, which has asked who may), under a lock() of its own: these names taken out of the only
+     * places here that hold words someone typed, a position's Title and a part's Name, and of the entries that copied them.
+     * It is the one time an entry is changed: its Body__c, those two fields and nothing else in it. Answers the records as they
+     * are then. UnreadableException without a lock, or when something would no longer fit.
+     */
+    public static Map<String, Object> takeNamesOut(TakesOut names) {
+        Id record = locked;
+        locked = null;
+        if (record == null) throw new UnreadableException();
+        Map<String, Object> center = recordsIn([SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :record WITH SYSTEM_MODE]);
+        if (center == null) throw new UnreadableException();
+        Boolean inParts = takenFrom(center.get('parts'), 'Name', names);
+        Boolean inPositions = takenFrom(center.get('positions'), 'Title', names);
+        if (inParts || inPositions) {
+            Map<String, Object> kept = center.clone();
+            kept.remove('record');
+            Kvell_Access__c row = new Kvell_Access__c(Id = record);
+            putBodies(row, kept);
+            saving = true;
+            try {
+                update as system row;
+            } finally {
+                saving = false;
+            }
+        }
+        List<Kvell_Access_Entry__c> changed = new List<Kvell_Access_Entry__c>();
+        for (Kvell_Access_Entry__c entry : [SELECT Id, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('addedPosition', 'removedPart') WITH SYSTEM_MODE]) {
+            Object held = entryIn(entry);
+            if (!(held instanceof Map<String, Object>)) continue;
+            Map<String, Object> fields = (Map<String, Object>) held;
+            Boolean isPart = 'removedPart'.equals(KvellMay.idOf(fields.get('What')));
+            if (!isPart && !'addedPosition'.equals(KvellMay.idOf(fields.get('What')))) continue;
+            Boolean took = takenFrom(new List<Object>{ fields }, isPart ? 'Name' : 'Title', names);
+            if (isPart && takenFrom(fields.get('Positions'), 'Title', names)) took = true;
+            if (!took) continue;
+            String body = JSON.serialize(fields);
+            if (body.length() > MOST) throw new UnreadableException();
+            changed.add(new Kvell_Access_Entry__c(Id = entry.Id, Body__c = body));
+        }
+        if (changed.isEmpty()) return center;
+        takingOut = true;
+        try {
+            update as system changed;
+        } finally {
+            takingOut = false;
+        }
+        return center;
+    }
+
+    /** These names taken out of one field of each record in a list, changed in place; whether any was. Anything that is no list, record or text is left as it is. */
+    private static Boolean takenFrom(Object held, String field, TakesOut names) {
+        Boolean took = false;
+        for (Map<String, Object> one : KvellMay.records(held)) {
+            Object was = one.get(field);
+            if (!(was instanceof String)) continue;
+            String now = names.takeOut((String) was);
+            if (now.equals((String) was)) continue;
+            one.put(field, now);
+            took = true;
+        }
+        return took;
+    }
+
+    /** For the entries' trigger alone: whether takeNamesOut() is what is changing them. */
+    public static Boolean isTakingOut() {
+        return takingOut;
     }
 
     /** Whether save() was refused because someone else's entry has the place its own was to take: a change to tell BUSY of. */
@@ -307,12 +384,12 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * For the two objects' triggers alone: refuses these rows, whoever saves them, a system administrator too. Only save()
-     * and keepFound() get through, and only with what they do (`isOurs`): a change to the record, or a new entry. So making, deleting or
-     * restoring the record, and changing, deleting or restoring an entry, are refused always.
+     * For the two objects' triggers alone: refuses these rows, whoever saves them, a system administrator too. Only this class
+     * gets through, and only with what it does (`isOurs`): a change to the record, a new entry, or an entry written over by
+     * takeNamesOut(). So making, deleting or restoring the record, and deleting or restoring an entry, are refused always.
      */
     public static void guard(List<SObject> rows, Boolean isOurs) {
-        if (saving && isOurs) return;
+        if ((saving || takingOut) && isOurs) return;
         if (Test.isRunningTest() && openInTest) return;
         for (SObject row : rows) row.addError(NOT_BY_HAND);
     }
@@ -336,6 +413,12 @@ public without sharing class KvellAccessStore {
         Map<String, Object> center = (Map<String, Object>) held;
         center.put('record', new List<Object>());
         return center;
+    }
+
+    /** These records as text, cut across the row's fields; UnreadableException when they don't fit. */
+    private static void putBodies(Kvell_Access__c row, Map<String, Object> kept) {
+        List<String> pieces = cut(JSON.serialize(kept));
+        for (Integer i = 0; i < BODIES.size(); i++) row.put(BODIES[i], i < pieces.size() ? pieces[i] : null);
     }
 
     /** The one entry a change made, ready to add but for its place. */

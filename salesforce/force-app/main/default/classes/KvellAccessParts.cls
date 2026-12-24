@@ -13,14 +13,14 @@ public with sharing class KvellAccessParts {
     /**
      * Holds everyone else's change to access back until this save ends. The door calls it before it reads or locks anything
      * else, so two saves never wait on each other. Records that can't be read are no refusal yet: they open nothing, so the
-     * door's own checks, next, say that.
+     * door's own checks, next, say that. `nothing` is what a refusal says wasn't done.
      */
-    public static void hold() {
+    public static void hold(String nothing) {
         if (!KvellAccessStore.movedOver()) return;
         try {
             KvellAccessStore.lock();
         } catch (KvellAccessStore.BusyException e) {
-            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY);
+            throw new KvellDoor.RefusalException(KvellAccessStore.BUSY.replace('Nothing was saved.', nothing));
         } catch (KvellAccessStore.UnreadableException e) {
             return;
         }

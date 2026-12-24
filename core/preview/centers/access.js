@@ -53,8 +53,8 @@ export function accessCenter(day, now) {
     const waiting = (Id, request, hours) => ({ Id, ...request, AskedAt: ago(hours * HOUR) });
     const decided = (What, By, days, request) => ({ At: ago(days * DAY), By, What, ...request, AskedAt: ago(days * DAY + HOUR) });
     return {
-        users: USERS,
-        emails: EMAILS,
+        users: { ...USERS }, // each its own: taking a name out takes it out of these
+        emails: { ...EMAILS },
         data: [
             { id: 'early', data: named(withOwnIds(smallExampleCenter(day), 'early'), 'Early childhood') },
             { id: 'after', data: newDepartment('after', 'After school') },

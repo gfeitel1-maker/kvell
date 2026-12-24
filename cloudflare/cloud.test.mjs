@@ -349,6 +349,46 @@ test('CLOUD-2 CLOUD-3 in a center moved over, being signed in, remembered by nam
     assert.equal(k.store.db.prepare('SELECT COUNT(*) AS n FROM access').get().n, 2);
 });
 
+test('CLOUD-3 in a center moved over, taking out the name of someone removed forgets their name and email in what is kept, with that change or not at all, until they sign in again', async () => {
+    const k = kvell({ clock: () => NOW });
+    const RILEY = 'riley.example@example.org';
+    await addCenter(k, DANA);
+    await seen(k, SAM);
+    await seen(k, RILEY);
+    const c1 = k.place().door.records.centers[0].Id;
+    const [dana, sam, riley] = (await Promise.all([DANA, SAM, RILEY].map((email) => personOf(email)))).map((p) => p.id);
+    // Moved over by hand, as no call can. Sam was let in once, and is removed.
+    const access = { parts: [{ Id: c1, Under: null }], users: [{ Id: dana, Person: 'p1', Super: true, Removed: false }, { Id: sam, Person: 'p2', Super: false, Removed: true }], positions: [], letIns: [], requests: [], record: [], zone: 'America/New_York' };
+    k.place().kept.remember('state', { ...k.place().door.state(), access });
+    k.restart();
+    const change = async (what) => (await k.call(DANA, 'KvellPeople.change', { change: JSON.stringify(what) })).body.value;
+    const people = async () => Object.fromEntries((await k.call(DANA, 'KvellPeople.page', {})).body.value.people.map((p) => [p.id, [p.name, p.standing, p.erased]]));
+    /** Everything the place keeps, as text: every row of every table. */
+    const everything = () => k.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(({ name }) => JSON.stringify(k.store.db.prepare(`SELECT * FROM "${name}"`).all())).join('\n');
+    const kept = () => [SAM, 'Sam'].map((text) => everything().includes(text));
+    assert.deepEqual(kept(), [true, true]);
+
+    // One that can't be kept forgets nothing, now or after a restart.
+    k.store.failing();
+    assert.equal((await change({ do: 'eraseName', user: sam })).ok, false);
+    k.store.failing(false);
+    assert.deepEqual((await people())[sam], ['Sam', 'removed', undefined]);
+    assert.deepEqual(kept(), [true, true]);
+
+    assert.deepEqual(await change({ do: 'eraseName', user: sam }), { ok: true, alone: false, id: null });
+    for (const again of [false, true]) {
+        assert.deepEqual(kept(), [false, false]);
+        assert.deepEqual(await people(), { [dana]: ['Dana', 'user', undefined], [riley]: ['Riley', 'new', undefined], [sam]: [null, 'removed', true] });
+        if (!again) k.restart();
+    }
+    // Only their signing in brings their name back here; it lets them in to nothing, and it can be taken out again.
+    await seen(k, SAM);
+    assert.deepEqual((await people())[sam], ['Sam', 'removed', true]);
+    assert.equal((await k.call(SAM, 'KvellPeople.page', {})).body.value, undefined);
+    assert.equal((await change({ do: 'eraseName', user: sam })).ok, true);
+    assert.deepEqual(kept(), [false, false]);
+});
+
 test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper in Rust as it was, and goes on', async () => {
     const store = storage();
     // As the place kept a center before CLOUD-7: memoryDoor, through host.ts, written by kept.ts.

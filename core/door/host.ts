@@ -281,6 +281,12 @@ export function kvellHost(
         'KvellPeople.finish': () => peoplePage(true) && { ok: true },
         // The screens send it as text, as KvellPeople's takes it in Salesforce.
         'KvellPeople.change': ({ change }) => door.changeAccess(typeof change === 'string' ? JSON.parse(change) : change, as),
+        // Someone to erase in a department the super admin doesn't open; their ID number when two have that name.
+        'KvellPeople.findToErase': ({ name, idNumber }) => {
+            const found = door.findToErase(name, idNumber, as);
+            if (!found.ok) throw refusal(found.message as string); // a refusal always has its words
+            return found;
+        },
         // FORM-26, FORM-27 (D269): where Kvell keeps the location's key, its link, read or made new, only for
         // a location this admin can open. FORM-28: where there is no form, said so, never pretended.
         'KvellFormLink.readLink': ({ locationId }) => {

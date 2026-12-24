@@ -9,6 +9,7 @@ import peoplePage from '@salesforce/apex/KvellPeople.page';
 import peopleOlder from '@salesforce/apex/KvellPeople.older';
 import peopleChange from '@salesforce/apex/KvellPeople.change';
 import peopleFinish from '@salesforce/apex/KvellPeople.finish';
+import peopleFindToErase from '@salesforce/apex/KvellPeople.findToErase';
 import readLink from '@salesforce/apex/KvellFormLink.readLink';
 import replaceLink from '@salesforce/apex/KvellFormLink.replaceLink';
 import readPart from '@salesforce/apex/KvellFile.readPart';
@@ -180,7 +181,10 @@ export default class KvellSalesforceApp extends LightningElement {
     /** People and access over Kvell's Apex, for as long as `here` is shown. */
     newDesk(here: Here) {
         return peopleDesk(
-            { page: () => peoplePage(), older: (before) => peopleOlder({ before }), change: (change) => peopleChange({ change: JSON.stringify(change) }), finish: (user) => peopleFinish({ user }) },
+            {
+                page: () => peoplePage(), older: (before) => peopleOlder({ before }), change: (change) => peopleChange({ change: JSON.stringify(change) }), finish: (user) => peopleFinish({ user }),
+                find: (name, number) => peopleFindToErase({ name, idNumber: number }), erase: (change) => applyChange({ change: JSON.stringify(change) })
+            },
             (people) => {
                 if (here === this.here) this.people = people;
             },
@@ -770,13 +774,13 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event)) return;
         const { here } = this;
         const asked = this.desk(event.detail);
-        if (event.detail.do === 'change' || event.detail.do === 'finish') this.changingAccess = Promise.all([this.changingAccess, asked]);
+        if (event.detail.do === 'change' || event.detail.do === 'finish' || event.detail.do === 'erase') this.changingAccess = Promise.all([this.changingAccess, asked]);
         const answer = await asked;
         // Its screen has gone, for another screen or another location, so what wasn't saved is said there (SHOW-137). A warning doesn't say it wasn't.
         const work = event.detail;
-        const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish') && work.isThere?.() === false);
+        const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish' || work.do === 'erase') && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
-        if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
+        if (!answer?.ok || (work.do !== 'change' && work.do !== 'erase') || here !== this.here || this.leaving) return;
         // One's own access changed: what it closed says that, rather than that someone else took it away.
         const own = work.do === 'change' ? work.own : undefined;
         if (own) this.told = { said: own.said, closed: [...this.told?.closed ?? [], ...own.closed] };

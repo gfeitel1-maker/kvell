@@ -18,7 +18,7 @@
  * - before the move, Salesforce shares as the table's old settings say. In a center moved over everyone the question opens a
  *   location to is shown it too, and what the old settings share is left, so whoever is refused is refused by the question;
  * - the moment is the table's, for the day and the access record, and a second later at each change. Salesforce's own clock can't
- *   be set, so a load's `now` is only there, and a change's `seen` is a minute from now;
+ *   be set, so a load's `now` is only there, and a change's `seen` is a minute from now, but LONG_AGO, which stays as it is;
  * - an `earlier` change to access is made by KvellPeople, and the shares it took are then put back, so that the question alone refuses what follows;
  * - the access page throws a refusal, as core/door/host.ts does, and gives a super admin one field more, `salesforce`: the refusal is
  *   compared as an answer, and that field on its own. Of `people`, an org's own admins are left out;
@@ -50,7 +50,10 @@ private class KvellAccessDoorCasesTest {
     /** What the table's records say that a load doesn't read here: `limited` says the second, and nobody is told the others. */
     private static final Set<String> NOT_LOADED = new Set<String>{ 'Center__c', 'Only_People_Chosen__c', 'OwnerId' };
     /** The calls that only read, so the clock stays where it is. */
-    private static final Set<String> READS = new Set<String>{ 'load', 'whoCanOpen', 'accessPage' };
+    private static final Set<String> READS = new Set<String>{ 'load', 'whoCanOpen', 'accessPage', 'findToErase' };
+
+    /** The `seen` of a screen that read before anything here was saved. */
+    private static final String LONG_AGO = '2000-01-01T00:00:00.000Z';
 
     private static Map<String, String> ids = new Map<String, String>(); // a table id -> the Salesforce Id, or the id Kvell made, it stands for
     private static Map<String, User> people = new Map<String, User>(); // by table id
@@ -240,7 +243,7 @@ private class KvellAccessDoorCasesTest {
         Object sent = translated(call.get('with'));
         Map<String, Object> given = sent instanceof Map<String, Object> ? (Map<String, Object>) sent : new Map<String, Object>(); // a change to access may be sent as anything
         if (!READS.contains(what)) KvellAccessNow.atInTest = KvellAccessNow.atInTest.addSeconds(1);
-        if (given.containsKey('seen')) given.put('seen', JSON.serialize(Datetime.now().addMinutes(1)).replace('"', ''));
+        if (given.containsKey('seen') && given.get('seen') != LONG_AGO) given.put('seen', JSON.serialize(Datetime.now().addMinutes(1)).replace('"', ''));
         if (what == 'undo' && !ids.values().contains((String) given.get('undo'))) given.put('undo', lastEntry != null ? lastEntry : String.valueOf([SELECT Id FROM Kvell_Access_Entry__c ORDER BY Seq__c DESC LIMIT 1].Id));
         Object answer;
         System.runAs(people.get((String) call.get('by'))) {
@@ -256,6 +259,12 @@ private class KvellAccessDoorCasesTest {
             } else if (what == 'accessPage') {
                 try {
                     answer = KvellPeople.page();
+                } catch (AuraHandledException e) {
+                    answer = KvellAnswers.refused(e.getMessage());
+                }
+            } else if (what == 'findToErase') {
+                try {
+                    answer = KvellPeople.findToErase((String) given.get('name'), (String) given.get('number'));
                 } catch (AuraHandledException e) {
                     answer = KvellAnswers.refused(e.getMessage());
                 }
@@ -352,6 +361,10 @@ private class KvellAccessDoorCasesTest {
             wanted.remove('now');
             sameRecords((Map<String, Object>) wanted.remove('records'), (Map<String, Object>) found.remove('records'), name + ': the records');
         }
+        if (what == 'findToErase' && wanted.containsKey('now')) {
+            Assert.isNotNull(found.remove('now'), at + ' says no time');
+            wanted.remove('now');
+        }
         if (what == 'whoCanOpen' && found.containsKey('people')) {
             found.put('people', madeHere(found.get('people')));
         }
@@ -398,7 +411,7 @@ private class KvellAccessDoorCasesTest {
     /** Everything a call of the table could change, as text. */
     private static String everything() {
         return JSON.serialize(new List<Object>{
-            [SELECT Body_1__c, Body_2__c FROM Kvell_Access__c], [SELECT Id FROM Kvell_Access_Entry__c ORDER BY Id],
+            [SELECT Body_1__c, Body_2__c FROM Kvell_Access__c], [SELECT Id, Body__c FROM Kvell_Access_Entry__c ORDER BY Id],
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
             [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c]
@@ -447,10 +460,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(198, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(238, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(7, listed.size(), 'the 191 others have a method each');
+        Assert.areEqual(7, listed.size(), 'the 231 others have a method each');
     }
 
     @IsTest
@@ -1406,5 +1419,205 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case197() {
         play(197);
+    }
+
+    @IsTest
+    static void case198() {
+        play(198);
+    }
+
+    @IsTest
+    static void case199() {
+        play(199);
+    }
+
+    @IsTest
+    static void case200() {
+        play(200);
+    }
+
+    @IsTest
+    static void case201() {
+        play(201);
+    }
+
+    @IsTest
+    static void case202() {
+        play(202);
+    }
+
+    @IsTest
+    static void case203() {
+        play(203);
+    }
+
+    @IsTest
+    static void case204() {
+        play(204);
+    }
+
+    @IsTest
+    static void case205() {
+        play(205);
+    }
+
+    @IsTest
+    static void case206() {
+        play(206);
+    }
+
+    @IsTest
+    static void case207() {
+        play(207);
+    }
+
+    @IsTest
+    static void case208() {
+        play(208);
+    }
+
+    @IsTest
+    static void case209() {
+        play(209);
+    }
+
+    @IsTest
+    static void case210() {
+        play(210);
+    }
+
+    @IsTest
+    static void case211() {
+        play(211);
+    }
+
+    @IsTest
+    static void case212() {
+        play(212);
+    }
+
+    @IsTest
+    static void case213() {
+        play(213);
+    }
+
+    @IsTest
+    static void case214() {
+        play(214);
+    }
+
+    @IsTest
+    static void case215() {
+        play(215);
+    }
+
+    @IsTest
+    static void case216() {
+        play(216);
+    }
+
+    @IsTest
+    static void case217() {
+        play(217);
+    }
+
+    @IsTest
+    static void case218() {
+        play(218);
+    }
+
+    @IsTest
+    static void case219() {
+        play(219);
+    }
+
+    @IsTest
+    static void case220() {
+        play(220);
+    }
+
+    @IsTest
+    static void case221() {
+        play(221);
+    }
+
+    @IsTest
+    static void case222() {
+        play(222);
+    }
+
+    @IsTest
+    static void case223() {
+        play(223);
+    }
+
+    @IsTest
+    static void case224() {
+        play(224);
+    }
+
+    @IsTest
+    static void case225() {
+        play(225);
+    }
+
+    @IsTest
+    static void case226() {
+        play(226);
+    }
+
+    @IsTest
+    static void case227() {
+        play(227);
+    }
+
+    @IsTest
+    static void case228() {
+        play(228);
+    }
+
+    @IsTest
+    static void case229() {
+        play(229);
+    }
+
+    @IsTest
+    static void case230() {
+        play(230);
+    }
+
+    @IsTest
+    static void case231() {
+        play(231);
+    }
+
+    @IsTest
+    static void case232() {
+        play(232);
+    }
+
+    @IsTest
+    static void case233() {
+        play(233);
+    }
+
+    @IsTest
+    static void case234() {
+        play(234);
+    }
+
+    @IsTest
+    static void case235() {
+        play(235);
+    }
+
+    @IsTest
+    static void case236() {
+        play(236);
+    }
+
+    @IsTest
+    static void case237() {
+        play(237);
     }
 }

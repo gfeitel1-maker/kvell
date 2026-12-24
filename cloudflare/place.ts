@@ -242,7 +242,8 @@ export class Place {
     }
 
     /**
-     * CLOUD-3: someone new, or with a new name, is known from now on; never forgotten, so history keeps their name.
+     * CLOUD-3: someone new, or with a new name, is known from now on, so history keeps their name. Only a super admin taking their name
+     * out, in a center moved over, forgets it (`forgotten`): then they are known again by a new sign-in, let in or not.
      * In a center moved over (docs/engineering/access-door.md) that makes nobody a user: only its access records do.
      */
     know(person: Person): void {
@@ -253,6 +254,12 @@ export class Place {
         this.users[person.id] = person.name;
         this.emails[person.id] = person.email;
         if (this.overseer(person.email) && !this.overseers.includes(person.id)) this.overseers.push(person.id);
+    }
+
+    /** What is left to remember of people, when the door has just forgotten someone's name; null when it hasn't. */
+    forgotten(): typeof this.people | null {
+        const left = Object.entries(this.people).filter(([id]) => Object.hasOwn(this.users, id));
+        return left.length === Object.keys(this.people).length ? null : Object.fromEntries(left);
     }
 
     async answer(name: string, params_: Params, person: Person, origin = ''): Promise<unknown> {
@@ -284,7 +291,9 @@ export class Place {
         }
         if (host.changes(name)) {
             try {
-                this.kept.write(this.door!);
+                const people = this.forgotten();
+                this.kept.write(this.door!, people ? { people } : {});
+                if (people) this.people = people;
             } catch {
                 // CLOUD-2: never said saved when it isn't: the door goes back to what is kept.
                 this.door = null;

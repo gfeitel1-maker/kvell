@@ -197,7 +197,7 @@ test('SHOW-800 every part gives c/kvellPart the same words, and every build hand
         expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op'), typeof part.hostCopies]).toEqual([name, 'string', 'string', 'string', 'string']);
         expect(part.formNotOnline('co-op')).toContain("your co-op's own step");
         // People and access: every line is there to say, and nothing is said of what a part doesn't look up.
-        expect([name, Object.isFrozen(part.people), Object.keys(part.people).sort()]).toEqual([name, true, ['late', 'left', 'notListed', 'outside', 'removing', 'stays']]);
+        expect([name, Object.isFrozen(part.people), Object.keys(part.people).sort()]).toEqual([name, true, ['late', 'left', 'nameOut', 'nameStays', 'notListed', 'outside', 'removing', 'stays']]);
         expect([name, part.people.outside(null).length, part.people.stays('Jordan').length, part.people.left({})]).toEqual([name, 1, 1, []]);
         expect([name, part.people.outside(null)[0]]).toEqual([name, expect.stringContaining("Kvell can't stop them.")]);
     }

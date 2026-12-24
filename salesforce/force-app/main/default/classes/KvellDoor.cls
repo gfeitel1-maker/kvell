@@ -97,7 +97,7 @@ public with sharing class KvellDoor {
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         Map<String, Object> first = (Map<String, Object>) steps[0];
         // Adding or removing a location changes access too, moved over: that lock is taken before anything else is read or locked.
-        if (first.get('op') == 'removeLocation' || (first.get('op') == 'create' && first.get('o') == 'Kvell_Center__c')) KvellAccessParts.hold();
+        if (first.get('op') == 'removeLocation' || (first.get('op') == 'create' && first.get('o') == 'Kvell_Center__c')) KvellAccessParts.hold('Nothing was saved.');
         // A change that begins by adding a location happens at the new one (create).
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
@@ -300,14 +300,19 @@ public with sharing class KvellDoor {
     private static final Set<String> A_TEACHERS = new Set<String>{
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Day_Change__c', 'Kvell_Meeting__c'
     };
-    /** A person's details erased at the location the change names, by KvellErase, which checks who asks first (ACCESS-52). */
+    /**
+     * A person's details erased at the location the change names, by KvellErase, which checks who asks first (ACCESS-52). In a
+     * center moved over, `elsewhere` in place of a location goes to KvellEraseElsewhere, which finds it from the person.
+     */
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
-        arrive((String) change.get('location'), KvellErase.NOTHING);
+        KvellAccessParts.hold(KvellErase.NOTHING); // moved over, names are taken out of access too: that lock comes before any other
+        Boolean elsewhere = KvellAccessStore.movedOver() && change.get('elsewhere') == true;
+        if (!elsewhere) arrive((String) change.get('location'), KvellErase.NOTHING);
         // HIST-31: rows someone else holds past Salesforce's wait, or a deadlock, anywhere in the erasure: in Kvell's words, nothing erased.
         try {
-            Map<String, Object> erased = KvellErase.erase(here, change, seen, hereZone);
+            Map<String, Object> erased = elsewhere ? KvellEraseElsewhere.erase(change, seen) : KvellErase.erase(here, change, seen, hereZone);
             if (Test.isRunningTest() && eraseBusyInTest) throw new DmlException('Update failed. First exception on row 0; first error: UNABLE_TO_LOCK_ROW, unable to obtain exclusive access to this record: []');
             return erased;
         } catch (DmlException e) {

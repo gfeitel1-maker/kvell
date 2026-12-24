@@ -74,8 +74,14 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         if (!answer.ok) throw new Error(answer.message);
         return answer;
     }
+    /** Someone found by their whole name to erase, refused the same way. */
+    async function find(name, number) {
+        const found = door.findToErase(name, number);
+        if (!found.ok) throw new Error(found.message);
+        return found;
+    }
     // The page here always holds the whole record, so there is nothing older to ask for.
-    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }) };
+    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => door.apply(change) };
 
     let saver = newSaver();
     read();

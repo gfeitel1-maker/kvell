@@ -237,6 +237,34 @@ test('an email added or changed while the door is open is known from the next ca
     assert.deepEqual(answers[1], answers[0]);
 });
 
+test('someone whose name is taken out is forgotten, and known again by a new sign-in of the same name, as memoryDoor does', () => {
+    const access = {
+        zone: 'UTC', parts: [], positions: [], letIns: [], requests: [], record: [],
+        users: [{ Id: 'u1', Person: 'p1', Super: true }, { Id: 'u2', Person: 'p2', Super: false, Removed: true }, { Id: 'u3', Person: 'p2', Super: false, Removed: true }]
+    };
+    const answers = [memoryDoor, rustDoor].map((make) => {
+        const users = { u1: 'Dana Example', u2: 'Sam Example', u3: 'Sam Example', u4: 'Kai Example' };
+        const emails = { u1: 'dana@example.invalid', u2: 'sam@example.invalid', u3: 'other@example.invalid' };
+        const door = make({}, { wasm, me: 'u1', users, emails, overseers: [], saved: { touched: [], chosen: [], removed: [], access } });
+        const seen = () => clone(door.accessPage().people);
+        const refused = clone(door.changeAccess({ do: 'eraseName', user: 'u4' }));
+        const whole = [seen(), clone(users), clone(emails)];
+        const done = clone(door.changeAccess({ do: 'eraseName', user: 'u2' }));
+        const out = [seen(), clone(users), clone(emails)];
+        Object.assign(users, { u2: 'Sam Example', u5: 'Sam Example' });
+        Object.assign(emails, { u2: 'sam@example.invalid', u5: 'third@example.invalid' });
+        return { refused, whole, done, out, again: seen() };
+    });
+    const [is] = answers;
+    assert.equal(is.refused.why, 'gone');
+    assert.deepEqual(is.whole[0].map((p) => p.name), ['Dana Example', 'Sam Example', 'Sam Example', 'Kai Example']);
+    assert.equal(is.done.ok, true);
+    assert.deepEqual(is.out[0].map((p) => [p.id, p.name]), [['u1', 'Dana Example'], ['u4', 'Kai Example'], ['u2', null], ['u3', null]]);
+    assert.deepEqual(is.out.slice(1), [{ u1: 'Dana Example', u4: 'Kai Example' }, { u1: 'dana@example.invalid' }]);
+    assert.deepEqual(is.again.filter((p) => p.name === 'Sam Example').map((p) => [p.id, p.erased, p.email]), [['u2', true, 'sam@example.invalid'], ['u5', undefined, 'third@example.invalid']]);
+    assert.deepEqual(answers[1], answers[0]);
+});
+
 test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
     const [mem, rust] = both;
@@ -682,6 +710,7 @@ function playAccess(door, { by, do: name, with: given }) {
         if (name === 'load') return clone(door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as));
         if (name === 'whoCanOpen') return clone(door.whoCanOpen(given?.location ?? given, as));
         if (name === 'accessPage') return clone(door.accessPage(as));
+        if (name === 'findToErase') return clone(door.findToErase(given.name, given.number, as));
         return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
     } catch (e) {
         return { throws: e.message };
@@ -730,6 +759,7 @@ test('a center moved over goes by the real clock in every call, and its access g
         (d, by) => d.load(null, null, 'c1', null, { by }),
         (d) => d.changeAccess({ do: 'ask', want: 'super', user: 'u2' }, { by: 'u1' }),
         (d) => d.accessPage({ by: 'u1' }),
+        (d, by) => d.findToErase('Ana Example', '7', { by }),
         (d, by) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'create', o: 'Kvell_Room__c', fields: { Name: 'Bees' } }] }, { by }),
         (d, by) => d.whoCanOpen('c1', { by })
     ];
@@ -752,7 +782,7 @@ test('a center moved over goes by the real clock in every call, and its access g
             at += 10; // well within a second
         }
     }
-    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[20].throws !== undefined, answers[21].more], [false, true, true, false]); // the let-ins change at midnight
+    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[22].throws !== undefined, answers[23].more], [false, true, true, false]); // the let-ins change at midnight
     const before = clone(rust.state());
     broken = true;
     assert.throws(() => rust.changeAccess({ do: 'addPosition', part: 'c1', title: 'Lead' }, { by: 'u1' }), /the clock stopped/);

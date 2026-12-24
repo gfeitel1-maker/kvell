@@ -20,7 +20,7 @@ const settle = async () => {
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
 async function render(me, { calls = {}, alter = () => {}, ...props } = {}) {
     const kept = accessCenter(DAY, NOW);
-    alter(kept.access);
+    alter(kept.access, kept.data);
     const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
     const el = mount('c-kvell-people', KvellPeople, props);
     const asked = [];
@@ -54,10 +54,84 @@ test('who a key opens the made-up center as', () => {
 describe('for a super admin', () => {
     test('everything, requests first', async () => {
         const { el } = await render('morgan');
-        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Outside Kvell's walls", 'Access record']);
+        expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Erase a person's details", "Outside Kvell's walls", 'Access record']);
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
         expect(card(el, 'Who is in charge').querySelectorAll('.kv-tag_problem')).toHaveLength(3);
         expect($(el, 'h1')).toBeNull();
+    });
+
+    describe('erasing the details of someone in a department she doesn\'t open', () => {
+        const inSeniors = (...teachers) => (access, data) => data.find((d) => d.id === 'seniors').data.teachers.push(...teachers.map((t, i) => ({ id: `gone-${i}`, active: false, employeeNumber: `7${i}`, ...t })));
+        const inside = (el, s) => $(el, '[data-erase]').shadowRoot.querySelector(s);
+        const asks = (el, s) => inside(el, 'c-kvell-erase-person').shadowRoot.querySelector(s);
+        const type = async (box, value) => {
+            box.value = value;
+            box.dispatchEvent(new CustomEvent('input'));
+            await settle();
+        };
+        const find = async (el, name) => {
+            await type(inside(el, '[data-field=name]'), name);
+            inside(el, '[data-action=find]').click();
+            await settle();
+        };
+        const erase = async (el, name) => {
+            asks(el, '[data-action=erase]').click();
+            await settle();
+            await type(asks(el, '[data-field=erase-name]'), name);
+            asks(el, '[data-action=erase-yes]').click();
+            await settle();
+        };
+
+        test('found by a whole name, warned of, and erased once the name is typed; a removed sign-in of that name is offered to take out', async () => {
+            const { el, center, asked } = await render('morgan', { alter: inSeniors({ name: 'Chris Example' }) });
+            await find(el, 'chris  example');
+            expect(inside(el, '[data-says]').textContent).toBe('One person is called Chris Example.');
+            expect($(el, '[data-erase]').shadowRoot.textContent).not.toContain('Seniors');
+            await erase(el, 'Chris Example');
+            const { change } = asked.at(-1);
+            expect(change).toEqual({ erase: 'gone-0', name: 'Chris Example', seen: expect.stringMatching(/^2026-12-07T/), elsewhere: true });
+            expect(text(el, '[data-said]')).toBe("Erased a person's details. Someone with this name was removed from Kvell. If it is the same person, take their name out there too.");
+            expect(focused(el)).toBe($(el, '[data-said]'));
+            expect(center.door.findToErase('Chris Example').found).toBe('none');
+            expect($(el, '[data-action=erase-name][data-id=chris]')).not.toBeNull();
+            expect(inside(el, '[data-field=name]').value).toBe('');
+            expect(inside(el, 'c-kvell-erase-person')).toBeNull();
+        });
+
+        test('why it can\'t be done yet is the door\'s to say, beside the button, and nothing is erased', async () => {
+            const { el, center } = await render('morgan', { alter: inSeniors({ name: 'Pat Example', active: true }) });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(asks(el, '[data-erase-status]').textContent).toBe("This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased.");
+            expect(center.door.findToErase('Pat Example').found).toBe('one');
+        });
+
+        test('nobody else\'s name can be typed until the door has answered, so its answer is always said', async () => {
+            let refuse;
+            const { el } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), calls: { erase: () => new Promise((done) => (refuse = () => done({ ok: false, kind: 'refused', message: 'Not yet. Nothing was erased.' }))) } });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(asks(el, '[data-erase-status]').textContent).toBe('Erasing…');
+            expect(inside(el, '[data-field=name]').readOnly).toBe(true);
+            refuse();
+            await settle();
+            expect(asks(el, '[data-erase-status]').textContent).toBe('Not yet. Nothing was erased.');
+            expect(inside(el, '[data-field=name]').readOnly).toBe(false);
+        });
+
+        test('someone who changed since they were found is to be found again', async () => {
+            const { el } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), calls: { erase: async () => ({ ok: false, kind: 'changed', message: 'Please find them again. Nothing was erased.' }) } });
+            await find(el, 'Pat Example');
+            await erase(el, 'Pat Example');
+            expect(text(el, '[data-problem]')).toBe('Please find them again. Nothing was erased.');
+            expect(inside(el, 'c-kvell-erase-person')).toBeNull();
+            expect(inside(el, '[data-field=name]').value).toBe('Pat Example');
+        });
+
+        test('it isn\'t there for someone in charge of a department', async () => {
+            const { el } = await render('casey');
+            expect($(el, '[data-erase]')).toBeNull();
+        });
     });
 
     test('a request is decided on a card of its own; approved, it says so, opens, and is in the record', async () => {
@@ -123,7 +197,7 @@ describe('for a super admin', () => {
         await press(el, '[data-action=remove][data-id=jordan]');
         $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await settle();
-        expect(cards(el)).toHaveLength(8);
+        expect(cards(el)).toHaveLength(9);
         await press(el, '[data-action=remove][data-id=jordan]');
         await press(el, '[data-action=take-yes]');
         expect(cards(el)[0]).toBe('Jordan Example is removed');
@@ -133,6 +207,41 @@ describe('for a super admin', () => {
         await press(el, '[data-action=done]');
         expect(cards(el)[0]).toBe('Waiting for a yes');
         expect(focused(el)?.textContent).toBe('Waiting for a yes'); // nothing is said, so the first card's title
+    });
+
+    test('the name of someone removed is taken out: what it does first, then said without it, and it is nowhere on the page', async () => {
+        const { el, center, asked } = await render('morgan');
+        const button = '[data-action=erase-name][data-id=chris]';
+        expect(card(el, 'Everyone who signs in').textContent).toContain('Chris Example');
+        expect($(el, button).getAttribute('aria-label')).toBe('Take their name out: Chris Example');
+        await press(el, button);
+        expect(cards(el)).toEqual(["Take Chris Example's name out?"]);
+        expect(focused(el)?.textContent).toBe("Take Chris Example's name out?");
+        await press(el, '[data-action=keep]');
+        expect(focused(el)).toBe($(el, button));
+        expect(asked.some((w) => w.do === 'change')).toBe(false);
+        await press(el, button);
+        await press(el, '[data-action=take-yes]');
+        expect(asked.find((w) => w.do === 'change').change).toEqual({ do: 'eraseName', user: 'chris' });
+        expect(text(el, '[data-said]')).toBe('Taken out. Kvell now says "an erased person" in place of their name.');
+        expect(focused(el)).toBe($(el, '[data-said]'));
+        expect(el.shadowRoot.textContent).not.toContain('Chris');
+        expect($(el, button)).toBeNull();
+        const newest = card(el, 'Access record').querySelector('li');
+        expect(newest.textContent).toContain('An erased person');
+        expect(newest.textContent).toContain('Morgan Example took their name out');
+        expect(center.door.accessPage().people.find((p) => p.id === 'chris')).toMatchObject({ name: null, standing: 'removed', erased: true });
+    });
+
+    test('a name taken out by someone else meanwhile isn\'t sent again, and is said to be gone', async () => {
+        const { el, center } = await render('morgan');
+        await press(el, '[data-action=erase-name][data-id=chris]');
+        center.door.changeAccess({ do: 'eraseName', user: 'chris' });
+        const { record } = center.door.accessPage();
+        await press(el, '[data-action=take-yes]');
+        expect(center.door.accessPage().record).toEqual(record);
+        expect(text(el, '[data-problem]')).toContain("isn't there any more. Nothing was saved.");
+        expect(el.shadowRoot.textContent).not.toContain('Chris');
     });
 
     test('leaving one super admin waits for a yes to the door\'s own warning', async () => {
@@ -538,5 +647,5 @@ test('a page that can\'t be read says why, with Try again, and shows nothing it 
     fails = false;
     await press(el, '[data-action=read]');
     expect($(el, '[data-error]')).toBeNull();
-    expect(cards(el)).toHaveLength(8);
+    expect(cards(el)).toHaveLength(9);
 });

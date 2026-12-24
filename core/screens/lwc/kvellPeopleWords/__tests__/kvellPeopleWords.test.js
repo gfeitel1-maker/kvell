@@ -410,3 +410,94 @@ describe('asking', () => {
         expect(v.alreadyHere().map((c) => c.name)).toEqual(['Dana Example (you)', 'Lee Example', 'Sam Example, removed']);
     });
 });
+
+describe('a name taken out', () => {
+    const At = '2026-12-22T19:10:00Z';
+    const removed = (Id, more = {}) => ({ Id, Person: Id, Super: false, Removed: true, ...more });
+    const erased = (id, removedAt, more = {}) => ({ id, name: null, standing: 'removed', erased: true, removedAt, ...more });
+    /** A page with these people removed too: `gone`, [the entry in users, the person] each. */
+    const without = (gone, more = {}) => view({ users: [...page().users, ...gone.map(([u]) => u)], people: [...page().people, ...gone.map(([, p]) => p)], ...more });
+    const pat = [removed('pat', { Erased: true }), erased('pat', '2027-01-04T15:00:00Z')];
+    const kim = [removed('kim', { Erased: true }), erased('kim', '2026-12-08T15:00:00Z')];
+
+    test('one is an erased person; several are told apart by the day they were removed, and by a number where that is the same', () => {
+        expect(without([pat]).nameOf('pat')).toBe('an erased person');
+        const v = without([pat, kim]);
+        expect([v.nameOf('pat'), v.nameOf('kim')]).toEqual(['an erased person (removed Jan 4, 2027)', 'an erased person (removed Dec 8)']);
+        const lou = [removed('lou', { Erased: true }), erased('lou', '2026-12-08T21:00:00Z')];
+        const three = without([kim, pat, lou]);
+        expect(['kim', 'lou', 'pat'].map(three.nameOf)).toEqual(['an erased person (removed Dec 8, 1 of 2 that day)', 'an erased person (removed Dec 8, 2 of 2 that day)', 'an erased person (removed Jan 4, 2027)']);
+        // Two sign-ins of one person are that one person; a removal the record says nothing of leaves only the number.
+        const both = without([kim, [removed('kim2', { Person: 'kim', Erased: true }), erased('kim2', '2026-12-08T15:00:00Z')]]);
+        expect([both.nameOf('kim'), both.nameOf('kim2')]).toEqual(['an erased person', 'an erased person']);
+        expect(without([[kim[0], erased('kim', null)], [pat[0], erased('pat', null)]]).nameOf('pat')).toBe('an erased person (2 of 2)');
+    });
+
+    test('every line of the record says so, old ones too, and none a name the door gives again', () => {
+        const again = [pat[0], { ...pat[1], name: 'Pat Example', email: 'pat@example.invalid' }];
+        const want = { Want: 'letIn', Part: 'after', User: 'pat', From: '2026-12-22', To: null, AskedBy: 'sam', AskedAt: At };
+        const record = [
+            { At, By: 'pat', What: 'asked', ...want, User: 'lee', AskedBy: 'pat' }, { At, By: 'dana', What: 'refused', ...want, AskedBy: 'pat' }, { At, By: 'pat', What: 'approved', ...want, User: 'lee', SameAs: 'pat' },
+            { At, By: 'dana', What: 'removed', User: 'pat', LetIns: [{ Part: 'after', User: 'pat' }], Requests: [want] }, { At, By: 'dana', What: 'erasedName', User: 'pat' }, { At, By: 'pat', What: 'steppedDown' }
+        ];
+        for (const gone of [pat, again]) {
+            const rows = without([gone], { record }).record(10).rows.map((r) => [r.head, r.line, ...r.details]).reverse();
+            const when = ' · Dec 22, 2:10 PM';
+            expect(rows).toEqual([
+                ['Lee Example let in to After school', `An erased person asked${when}`, 'Dec 22, no end date'],
+                ['The request of an erased person: an erased person let in to After school', `Dana Example refused${when}`, 'Dec 22, no end date'],
+                ['Lee Example let in to After school', `An erased person approved, Sam Example asked${when}`, 'Dec 22, no end date', 'The same person as an erased person'],
+                ['An erased person', `Dana Example removed them${when}`, 'Was let in to After school', 'Closed the request: an erased person, let in to After school'],
+                ['An erased person', `Dana Example took their name out${when}`],
+                ['An erased person no longer a super admin', `An erased person stepped down${when}`]
+            ]);
+        }
+    });
+
+    test('only the list to ask from says the name of one who can sign in again; whoever decides is told a yes puts it back', () => {
+        const back = [pat[0], { ...pat[1], name: 'Pat Example' }];
+        const v = without([back, kim, [removed('kim2', { Person: 'kim', Erased: true }), erased('kim2', '2026-12-08T15:00:00Z')]]);
+        expect(v.choices().filter((c) => c.standing === 'removed')).toEqual([{ id: 'pat', name: 'Pat Example, removed Jan 4, 2027, name taken out', standing: 'removed' }]);
+        expect(v.alreadyHere().filter((c) => c.standing === 'removed').map((c) => c.name)).toEqual(['An erased person (removed Dec 8), removed', 'An erased person (removed Jan 4, 2027), removed']);
+
+        const request = { Id: 'r', Want: 'letIn', Part: 'after', User: 'pat', From: '2026-12-22', AskedBy: 'sam', AskedAt: At, may: 'yes', shows: shows({ who: 'removed', opens: ['after'], person: 'pat', removedAt: '2027-01-04T15:00:00Z' }) };
+        const asked = without([back], { requests: [request] });
+        expect(asked.waiting()[0].title).toBe('An erased person: let in to After school');
+        expect(facts(asked.decision('r'))).toMatchObject({ For: 'An erased person', 'Removed before': 'Jan 4, 2027. A yes lets them back in.', 'Name taken out': 'Yes. A yes puts it back, on the old lines of the access record too.', 'They could then': 'Open After school and plan in it' });
+        // By a new sign-in said to be theirs, that is told too; and of nobody else.
+        const same = without([kim], { requests: [{ ...request, User: 'riley', SameAs: 'kim', shows: shows({ who: 'sameAs', person: 'kim', removedAt: '2026-12-08T15:00:00Z' }) }] });
+        expect(facts(same.decision('r'))).toMatchObject({ 'Who that is': "Sam Example says this is the same person as an erased person. Kvell can't tell, so please check.", 'Name taken out': expect.any(String) });
+        expect(facts(without([kim], { requests: [{ ...request, User: 'riley', shows: shows({ who: 'new' }) }] }).decision('r'))).not.toHaveProperty('Name taken out');
+        // Let back in by it, their old sign-in, whose name is forgotten, is said by the new one's.
+        expect(without([[{ Id: 'kim', Person: 'kim' }, { id: 'kim', name: null, standing: 'user' }], [{ Id: 'kim2', Person: 'kim' }, { id: 'kim2', name: 'Kim Example', standing: 'user' }]]).nameOf('kim')).toBe('Kim Example');
+    });
+
+    test('can be done for whoever is removed by every sign-in, and is known by a name', () => {
+        const named = (id, name, more) => [removed(id, more), { id, name, standing: 'removed' }];
+        const record = [{ At: '2026-12-08T15:00:00Z', By: 'dana', What: 'removed', User: 'gus2' }];
+        const v = without([
+            named('gus', 'Gus Example'), named('gus2', 'G Example', { Person: 'gus' }), named('noname', null), kim, [pat[0], { ...pat[1], name: 'Pat Example' }],
+            named('alexold', 'Alex Old', { Person: 'alex' }) // Alex is still here, by another sign-in
+        ], { record });
+        expect(v.removedPeople().map((p) => [p.id, p.name, p.text, p.isAgain])).toEqual([
+            ['pat', 'An erased person (removed Jan 4, 2027)', 'Kvell knows their name again, as they can sign in. It can be taken out again.', true],
+            ['gus', 'Gus Example', 'Removed Dec 8; also signed in as G Example', false]
+        ]);
+        const card = v.taking({ do: 'eraseName', user: 'gus' });
+        expect(card).toMatchObject({ title: "Take Gus Example's name out?", yes: 'Take their name out', done: 'Taken out. Kvell now says "an erased person" in place of their name.' });
+        expect(card.now[0]).toBe('Says "an erased person" in place of their name everywhere on People and access, in the old lines of the access record too, for each of their 2 sign-ins: Gus Example, G Example.');
+        expect(card.now).toEqual(expect.arrayContaining(PART.people.nameOut));
+        expect(card.stays).toEqual(['The history of each department: it still says who made each past change.', 'The messages they sent: each still says who sent it.', "Their job's record, if they have one here. You can erase it under \"Erase a person's details\" on this page.", ...PART.people.nameStays, 'Kvell files already saved.']);
+        const again = v.taking({ do: 'eraseName', user: 'pat' });
+        expect(again).toMatchObject({ title: 'Take their name out again?', yes: 'Take it out again' });
+        expect(JSON.stringify(again)).not.toContain('Pat Example');
+        for (const user of ['kim', 'noname', 'alexold', 'lee', 'nobody']) expect([user, v.taking({ do: 'eraseName', user })]).toEqual([user, null]);
+    });
+
+    test('what Salesforce shows them is said of an erased person', () => {
+        const v = without([pat], { salesforce: { from: 0, sharesAt: null, left: { pat: { on: true } }, seesAll: { count: 1, people: [{ id: 'pat', name: null }] }, seenPast: { people: 1, most: [{ id: 'pat', name: null, count: 1, first: ['Camp'] }] } } });
+        expect(v.outside.join(' ')).toContain('all data: an erased person.');
+        expect(v.outside.join(' ')).toContain('an erased person (Camp)');
+        expect(v.leftBehind()[0].name).toBe('An erased person');
+    });
+});

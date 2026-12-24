@@ -654,6 +654,15 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-30's matching, asked of a position's title: a full name of two words or more, whole, and never a first name alone.
+    @IsTest
+    static void aTitleHoldsAFullNameOrDoesNot() {
+        Set<String> names = new Set<String>{ 'Ana Example', 'Sam', null, '' };
+        for (String title : new List<String>{ 'Ana Example', 'For ana   EXAMPLE\'s room', 'Cover (Ana Example)' }) Assert.isTrue(KvellErase.namesSomeone(title, names), title);
+        for (String title : new List<String>{ 'Ana', 'Sam', 'Head of art', 'Ana Examples', 'Ana Example-Lead', 'Joana Example', '', null, 'Ana Example ' + 'x'.repeat(80) }) Assert.isFalse(KvellErase.namesSomeone(title, names), 'not ' + title);
+        Assert.isFalse(KvellErase.namesSomeone('Ana Example', new Set<String>()), 'nobody\'s name');
+    }
+
     // HIST-25
     @IsTest
     static void namesAreComparedIgnoringCaseAndSpaces() {

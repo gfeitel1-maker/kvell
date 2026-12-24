@@ -21,6 +21,8 @@ export const PART = Object.freeze({
         outside: () => ["Anyone who can open this computer's files can see your records. Kvell can't stop them."],
         removing: () => [],
         stays: (first: string) => [`If ${first} can still sign in to this computer, they can still open what is on it.`],
+        nameOut: [],
+        nameStays: [],
         left: () => [],
         notListed: "Someone who isn't listed has to open Kvell once first.",
         late: ''
