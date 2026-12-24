@@ -4,8 +4,9 @@
  * erase, lookFor and takeOut) does, held to the same shared cases (KvellDoorCasesTest).
  *
  * KvellDoor.apply sends a change { erase, name, seen, location } here, after arriving at the location, inside its
- * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks the overseer first
- * (ACCESS-52); the one other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
+ * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks who asks first
+ * (ACCESS-52: an overseer; in a center moved over to People and access, a super admin who opens the location); the one
+ * other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
  * change has just made, and empty them. The person's row is locked (FOR UPDATE) before anything is checked, and what is
  * planned for them is checked again just before the first write; every change that adds or changes something for a
  * teacher locks that teacher's row first and reads whether they are erased after it (KvellDoor.forNobodyErased), so an
@@ -21,7 +22,7 @@
  * case folding but the long s's and the Kelvin sign's can hide (any of those three makes it parse), never the matching
  * itself. What an erasure knowingly leaves is said in its answer (HIST-34, erasedSaid).
  *
- * The writes are the only ones made past the overseer's own permissions, by one inner class (Eraser), to these fields
+ * The writes are the only ones made past that person's own permissions, by one inner class (Eraser), to these fields
  * and no others (ACCESS-53): a teacher's Name, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Active__c
  * and Erased__c; the text fields of OWNED_TEXT and NAMED_IN; a message's Status__c (Discarded, HIST-26); a history entry's
  * Label__c, Records__c and From_File__c (its date and maker never); a support line's Where__c and Detail__c. The center's
@@ -41,8 +42,9 @@
  *   count too: 14), other teachers, rooms, programs and age groups (4), absences, requests and messages (3): 23; when
  *   anything is looked for in other text, message wording, notes, special days, meetings, daily counts, calendar
  *   events, the center and the support log as well (8): 31; plus the history's batches, P1 for the first read and P2
- *   for the second (each one batch for under 15 entries, so about 33 then, about 40 with the door's own). The first
- *   read may spend half of what is left but QUERIES_KEPT = 30, the second what is left but QUERIES_AFTER = 5; over it
+ *   for the second (each one batch for under 15 entries, so about 33 then, about 42 with the door's own, the two that
+ *   ask whether the center is moved over among them). The first
+ *   read may spend half of what is left but QUERIES_KEPT = 28, the second what is left but QUERIES_AFTER = 3; over it
  *   the erasure is refused. At about 4 KB of heap an entry a batch holds about 375 entries and the first read about 24
  *   batches, so about 9,000 entries is what one erasure can read in practice, under the cap of MOST_ENTRIES = 20,000.
  * - Rows (50,000 a transaction): each read of the history costs its entries once, so at most 20,000 entries (40,000
@@ -111,9 +113,16 @@ public with sharing class KvellErase {
     /** Tenths of the heap a batch of history may fill, what is already held counted. */
     private static final Integer BATCH_TENTHS = 5;
     /** Queries kept, while the history is first read, for everything after it (other reads, the second check, the second read's start, the door's log). */
-    private static final Integer QUERIES_KEPT = 30;
-    /** Queries kept, while the history is read the second time, for the door's own after it. */
-    private static final Integer QUERIES_AFTER = 5;
+    private static final Integer QUERIES_KEPT = 28;
+    /**
+     * Queries kept, while the history is read the second time, for what follows it: at most two by the location's trigger, when
+     * its contact named the person (KvellAccess.share), and one for the center's words in the answer.
+     */
+    @TestVisible
+    private static final Integer QUERIES_AFTER = 3;
+    /** Queries made when the second read ended, for a test. */
+    @TestVisible
+    private static Integer queriesRead = 0;
     /** Saves kept for the records outside the history, the person and the door's log, while rewritten entries are saved. */
     private static final Integer SAVES_KEPT = 20;
 
@@ -216,11 +225,15 @@ public with sharing class KvellErase {
 
     /**
      * HIST-25 to HIST-31: the person `change.erase` names, at `location` (where KvellDoor arrived), erased: all or
-     * nothing, only by a Kvell overseer, only of someone already inactive with nothing planned from today on (on the
+     * nothing, only by whoever may (KvellAccess.canErase) at a location they open,
+     * only of someone already inactive with nothing planned from today on (on the
      * location's clock, `zone`), not changed since `seen`, and only with their name typed. Answers { entryId, ids, said }.
      */
     public static Map<String, Object> erase(Id location, Map<String, Object> change, Datetime seen, String zone) {
-        if (!KvellAccess.isOverseer()) throw new KvellDoor.RefusalException('Only a Kvell overseer can erase a person\'s details. ' + NOTHING);
+        if (!KvellAccess.canErase()) throw new KvellDoor.RefusalException('Only a ' + (KvellAccessStore.movedOver() ? 'super admin' : 'Kvell overseer') + ' can erase a person\'s details. ' + NOTHING);
+        if (KvellLocations.isRefused(location)) {
+            throw new KvellDoor.RefusalException('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page. ' + NOTHING);
+        }
         Id personId = KvellLocations.idOf(change.get('erase'));
         if (personId == null || String.valueOf(personId.getSObjectType()) != 'Kvell_Teacher__c') {
             throw new KvellDoor.RefusalException('That person isn\'t here any more. ' + NOTHING);
@@ -1060,7 +1073,7 @@ public with sharing class KvellErase {
     }
 
     /**
-     * The only code that reads and writes past the overseer's own permissions (ACCESS-53), once every check has passed:
+     * The only code that reads and writes past that person's own permissions (ACCESS-53), once every check has passed:
      * it reads what the location holds and writes the fields the class comment lists, and no others.
      */
     private without sharing class Eraser {
@@ -1714,6 +1727,7 @@ public with sharing class KvellErase {
                     guard();
                 }
             }
+            queriesRead = Limits.getQueries();
             flush();
         }
 

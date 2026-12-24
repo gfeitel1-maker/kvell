@@ -3,7 +3,8 @@
  * kept"): the access records, one JSON text in the one Kvell_Access__c record, and the access record, a
  * Kvell_Access_Entry__c for each change, only ever added to. No permission set gives anyone a right to either, so this
  * class alone reads and saves them, in system mode and without sharing, for whoever is signed in. It decides nothing
- * about who may: KvellMay answers that, and whoever calls this must ask it.
+ * about who may: KvellMay answers that. may, opens and counts ask it about whoever is signed in; whoever reads or saves
+ * here for anything else must ask it themselves.
  *
  * No center is moved over yet, and nothing here can move one: only a test can make the record that says so (`openInTest`).
  */
@@ -24,6 +25,11 @@ public without sharing class KvellAccessStore {
     /** What movedOver() found; null until it is asked. */
     @TestVisible
     private static Boolean moved;
+    /** The records may, opens and counts ask of, read when one of them is first asked; null when they can't be read too. */
+    private static Map<String, Object> known;
+    private static Boolean isKnown = false;
+    /** Whether each person who asked since those were read is turned off (a transaction has one, a test several). */
+    private static Map<String, Boolean> turnedOff = new Map<String, Boolean>();
     /** The record lock() has locked, until save() uses it. */
     private static Id locked;
     /** The place the next entry takes, as it was found under that lock. */
@@ -53,6 +59,65 @@ public without sharing class KvellAccessStore {
     }
 
     /**
+     * The access question (KvellMay) for whoever is signed in, today at the center: 'no', 'yes' or 'alone'. It holds to this:
+     * - ask it only in a center moved over (movedOver); in any other there are no records, and it is no to everything;
+     * - the records are read once a transaction, then again after lock() or save(), so a change to access that asks under the
+     *   lock is answered on what nobody else can change;
+     * - someone turned off is asked about as removed, so it is no to everything: a session may outlast their account being
+     *   frozen, and without Kvell Admin another permission set may still let them call Kvell. Looked up as often as the records are.
+     */
+    public static String may(Map<String, Object> action) {
+        Map<String, Object> center = knownNow();
+        return KvellMay.may(center, UserInfo.getUserId(), action, KvellAccessNow.day(center));
+    }
+
+    /** The same, on the records as they are saved at this moment: for what can't be undone, asked again once nothing is left to wait for. */
+    public static String mayNow(Map<String, Object> action) {
+        forget();
+        return may(action);
+    }
+
+    /** Every part whoever is signed in may `open` today, as may would answer for each, with the lists read once. */
+    public static Set<String> opens() {
+        Map<String, Object> center = knownNow();
+        return KvellMay.opens(center, UserInfo.getUserId(), KvellAccessNow.day(center));
+    }
+
+    /** Whether whoever is signed in is a user who counts, on a day that can be read: who may add a center's first location. */
+    public static Boolean counts() {
+        Map<String, Object> center = knownNow();
+        return KvellAccessNow.day(center) != null && KvellMay.counting(KvellMay.records(center.get('users'))).containsKey(UserInfo.getUserId());
+    }
+
+    /** The records to ask of about whoever is signed in: as read, with that person as removed when they are turned off. */
+    private static Map<String, Object> knownNow() {
+        if (!isKnown) {
+            known = read();
+            isKnown = true;
+        }
+        String me = UserInfo.getUserId();
+        if (!turnedOff.containsKey(me)) {
+            // Someone who is no user there is refused everything already, so nothing is looked up.
+            turnedOff.put(me, known != null && KvellMay.counting(KvellMay.records(known.get('users'))).containsKey(me) && KvellAccessNow.isOff((Id) me));
+        }
+        return turnedOff.get(me) ? KvellAccessNow.handedOver(known, new Set<String>{ me }) : known;
+    }
+
+    /** What is asked next is asked of the records as they are saved by then. */
+    @TestVisible
+    private static void forget() {
+        known = null;
+        isKnown = false;
+        turnedOff.clear();
+    }
+
+    /** For the door, as a change ends: one rolled back let the lock go, and what was read inside it may never have been saved. */
+    public static void letGo() {
+        locked = null;
+        forget();
+    }
+
+    /**
      * The access records as they are saved now, read again at each call and without waiting for anyone, with `record` empty.
      * Null when there are none or they can't be read, which KvellMay answers with a no to everything.
      */
@@ -67,6 +132,7 @@ public without sharing class KvellAccessStore {
      */
     public static Map<String, Object> lock() {
         locked = null;
+        forget();
         List<Kvell_Access__c> rows;
         try {
             if (Test.isRunningTest() && busyInTest) throw new QueryException('Record Currently Unavailable: the record is being modified by another user.');
@@ -96,6 +162,7 @@ public without sharing class KvellAccessStore {
     public static void save(Map<String, Object> center) {
         Id record = locked;
         locked = null;
+        forget();
         if (record == null || center == null) throw new UnreadableException();
         Map<String, Object> kept = center.clone();
         Kvell_Access_Entry__c entry = entryFrom(kept.remove('record'));

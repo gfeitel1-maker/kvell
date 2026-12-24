@@ -133,7 +133,7 @@ private class KvellCalendarEventTest {
             Map<String, Object> first = send(change('Added ' + n + ' days to the calendar', steps));
             List<Integer> cost = used(queries, saves);
             Assert.areEqual(true, first.get('ok'), String.valueOf(first));
-            Assert.isTrue(cost[0] <= 26 && cost[1] <= 8, 'one change of ' + n + ' events: ' + cost);
+            Assert.isTrue(cost[0] <= 28 && cost[1] <= 8, 'one change of ' + n + ' events: ' + cost);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Special_Day__c]);
             Assert.areEqual(n, [SELECT COUNT() FROM Kvell_Calendar_Event__c]);
 

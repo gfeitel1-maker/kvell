@@ -10,10 +10,14 @@
  * whoever asks may open the location, and that whoever changes anything is an overseer. It never says
  * anything of a location the person can't open, nor, to anyone but an overseer, who else could be chosen.
  * Changes come only through Kvell's door (KvellDoor), which keeps the history.
+ *
+ * In a center moved over to People and access (none is yet) the access question decides instead (docs/engineering/access-salesforce.md).
  */
 public without sharing class KvellAccess {
     public static final String ADMIN_SET = 'Kvell_Admin';
     private static final String OVERSEER_SET = 'Kvell_Overseer';
+    /** What asking who can open a location, or changing it, is told in a center moved over, whoever asks and whatever the location. */
+    public static final String IN_PEOPLE = 'That\'s in People and access now.';
     private static final String REASON = Schema.Kvell_Center__Share.RowCause.Chosen__c;
     private static final String EVERYONE = Schema.Kvell_Center__Share.RowCause.Every_Kvell_Admin__c;
     /** The most people listed: each costs a query, and Salesforce allows 100. */
@@ -23,6 +27,11 @@ public without sharing class KvellAccess {
     /** The signed-in person looks after every location (the Kvell Overseer permission set). */
     public static Boolean isOverseer() {
         return FeatureManagement.checkPermission('Kvell_Overseer');
+    }
+
+    /** ACCESS-52: who is offered Erase; moved over, a super admin. The location must be one they open too, which this doesn't ask. */
+    public static Boolean canErase() {
+        return KvellAccessStore.movedOver() ? KvellAccessStore.may(new Map<String, Object>{ 'do' => 'erase' }) == 'yes' : isOverseer();
     }
 
     /**
@@ -35,6 +44,7 @@ public without sharing class KvellAccess {
      */
     @AuraEnabled
     public static Map<String, Object> whoCanOpen(String locationId) {
+        if (KvellAccessStore.movedOver()) throw KvellAnswers.refusal(IN_PEOPLE);
         Boolean mayChange = isOverseer();
         Kvell_Center__c found = KvellLocations.named(KvellLocations.all(), locationId);
         if (found == null) {
@@ -70,9 +80,10 @@ public without sharing class KvellAccess {
      * ACCESS-43: one change, for the door, at a location it has found the person can open: `everyone`
      * (every Kvell admin, or only the people chosen), `add` (a person chosen) or `remove` (no longer; the
      * owner put out hands it to the overseer doing so, since Salesforce always lets an owner in).
-     * Answers what it was and what it is now, for the history.
+     * Answers what it was and what it is now, for the history. Refused, whoever asks, in a center moved over.
      */
     public static Map<String, Object> change(Id location, Map<String, Object> step) {
+        if (KvellAccessStore.movedOver()) throw new KvellDoor.RefusalException(IN_PEOPLE + ' Nothing was saved.');
         if (!isOverseer()) {
             throw new KvellDoor.RefusalException('Only a Kvell overseer can change who can open this ' + KvellAnswers.word('location', 'location') + '. Nothing was saved.');
         }
@@ -148,6 +159,16 @@ public without sharing class KvellAccess {
             AND Assignee.IsActive = true WITH SYSTEM_MODE
         ]) people.add(a.AssigneeId);
         return people;
+    }
+
+    /** Whether this one person is one of them, whoever asks: a query, and one more unless they hold it on its own. */
+    public static Boolean isHolder(String setName, Id person) {
+        return ![SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :person AND PermissionSet.Name = :setName AND Assignee.IsActive = true WITH SYSTEM_MODE LIMIT 1].isEmpty()
+            || ![
+                SELECT Id FROM PermissionSetAssignment
+                WHERE AssigneeId = :person AND PermissionSetGroupId IN (SELECT PermissionSetGroupId FROM PermissionSetGroupComponent WHERE PermissionSet.Name = :setName)
+                AND Assignee.IsActive = true WITH SYSTEM_MODE LIMIT 1
+            ].isEmpty();
     }
 
     /** Those of them whose email address this is (compared without case), whoever asks: for code alone, never a screen. */

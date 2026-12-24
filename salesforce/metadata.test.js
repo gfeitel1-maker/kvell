@@ -579,10 +579,12 @@ describe('Salesforce files', () => {
         for (const [q] of inside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(inside).not.toMatch(/\b(insert|delete|upsert|merge)\b/);
         for (const m of inside.matchAll(/^\s*(?:if \([^)]*\)\s*)?update\b(.*)/gm)) expect(m[1]).toMatch(/^ as system\b/);
-        // The erasing's way in checks the overseer first; the only other (a file's erased people) marks only teachers just made, and empties them.
+        // The erasing's way in checks who asks first, and in a center moved over that they open the location; the only other (a file's erased people) marks only teachers just made, and empties them.
         const body = outside.slice(outside.indexOf('public static Map<String, Object> erase('));
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
+        expect(body.indexOf('if (!KvellAccess.canErase())')).toBeGreaterThan(0);
+        expect(body.indexOf('if (!KvellAccess.canErase())')).toBeLessThan(body.indexOf('if (KvellLocations.isRefused(location))'));
+        expect(body.indexOf('if (KvellLocations.isRefused(location))')).toBeLessThan(body.indexOf('KvellLocations.idOf('));
+        expect(body.indexOf('KvellLocations.idOf(')).toBeLessThan(body.indexOf('\n    }'));
         expect(outside.slice(outside.indexOf('public static void keepErased(')).split('\n    }')[0]).toMatch(/CreatedById == me/);
         // The support lines whose detail holds what came from outside are the ones KvellRequestEmail writes.
         const where = (src) => /SUSPICIOUS_WHERE = '([^']+)'/.exec(src)[1];
@@ -743,10 +745,12 @@ describe('Salesforce files', () => {
         expect(apex).toMatch(/public without sharing class KvellAccess/);
         for (const [q] of apex.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(apex.match(/@AuraEnabled\s+public static \S+ \S+ \w+/g).join()).toMatch(/whoCanOpen$/);
-        const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
+        const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
         expect(calls).toEqual(['KvellDoor.cls']);
         expect(apex.match(/\bcatch\b/g)).toHaveLength(1); // text that isn't an Id
-        expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isOverseer())');
+        const change = apex.slice(apex.indexOf('> change(Id location')).split('\n').slice(1, 3);
+        expect(change[0].trim()).toBe("if (KvellAccessStore.movedOver()) throw new KvellDoor.RefusalException(IN_PEOPLE + ' Nothing was saved.');");
+        expect(change[1]).toContain('if (!isOverseer())');
     });
 
     // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).
@@ -959,7 +963,7 @@ describe('Salesforce files', () => {
         expect(queries).toHaveLength(7);
         for (const q of queries) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         // No Apex test can see a lock held, one test being one transaction: lock() alone locks the record, then finds the next entry's place, and save() looks for none.
-        const queriesIn = (name) => queries.filter((q) => store.split(/(?=\b(?:public|private) static )/).find((m) => m.includes(` ${name}(`)).includes(q));
+        const queriesIn = (name) => queries.filter((q) => store.split(/(?=\b(?:public|private) static )/).find((m) => m.slice(0, m.indexOf(')')).includes(` ${name}(`)).includes(q));
         expect(queries.filter((q) => /FOR UPDATE/i.test(q))).toHaveLength(1);
         expect(queriesIn('lock')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE\]$/), expect.stringMatching(/^\[SELECT Seq__c FROM Kvell_Access_Entry__c .*ORDER BY Seq__c DESC LIMIT 1\]$/)]);
         expect(queriesIn('read')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE\]$/)]);
@@ -990,14 +994,50 @@ describe('Salesforce files', () => {
     // Shipped Apex, but these files, that says this outside its comments.
     const saying = (pattern, ...but) => shippedApex().filter(([f, src]) => !but.includes(f) && pattern.test(bare(src))).map(([f]) => f).sort();
 
-    test('only the triggers and what matches the shares call KvellAccessStore yet, and nothing saves a change to access', () => {
-        expect(saying(/\bKvellAccessStore\b/i, 'KvellAccessStore.cls')).toEqual(['KvellAccessDepartments.cls', 'KvellAccessEntry.trigger', 'KvellAccessJob.cls', 'KvellAccessRecords.trigger', 'KvellAccessShares.cls', 'KvellCenter.trigger']);
-        expect(saying(/\bKvellAccessStore\s*\.\s*save\b/i)).toEqual([]);
-        expect(saying(/\bKvellAccessStore\s*\.\s*lock\b/i)).toEqual(['KvellAccessShares.cls']);
+    test('only the triggers, what matches the shares and the calls that must ask use KvellAccessStore, and only a location added or removed saves a change to access', () => {
+        expect(saying(/\bKvellAccessStore\b/i, 'KvellAccessStore.cls')).toEqual([
+            'KvellAccess.cls', 'KvellAccessDepartments.cls', 'KvellAccessEntry.trigger', 'KvellAccessJob.cls', 'KvellAccessNow.cls', 'KvellAccessParts.cls', 'KvellAccessRecords.trigger', 'KvellAccessShares.cls',
+            'KvellAnswers.cls', 'KvellCenter.trigger', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellLocations.cls', 'KvellRequestEmail.cls'
+        ]);
+        expect(saying(/\bKvellAccessStore\s*\.\s*save\b/i)).toEqual(['KvellAccessParts.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*lock\b/i)).toEqual(['KvellAccessParts.cls', 'KvellAccessShares.cls']);
+        // It is the door's alone, and the door lets go of what it read as every change ends, one rolled back too.
+        expect(saying(/\bKvellAccessParts\b/i, 'KvellAccessParts.cls')).toEqual(['KvellDoor.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*letGo\b/i)).toEqual(['KvellDoor.cls']);
+        const door = bare(fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8'));
+        expect(door).toMatch(/return problem;\s+\} finally \{\s+KvellAccessStore\.letGo\(\);\s+\}/);
+        // The access lock comes before the location is found, a teacher is locked, or the ID numbers are.
+        const run = door.slice(door.indexOf('Object> run('));
+        const order = ['KvellAccessParts.hold();', 'arrive((String)', 'mayBegin((String)', 'forNobodyErased(steps);', 'numbersLocked();'].map((call) => run.indexOf(call));
+        expect(order[0]).toBeGreaterThan(0);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        // Each of its three does nothing at all in a center not moved over.
+        const parts = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessParts.cls'), 'utf8'));
+        expect(parts.match(/public static void \w+\([^)]*\) \{\s+if \(!KvellAccessStore\.movedOver\(\)\) return;/g)).toHaveLength(3);
+        expect(parts.match(/public static/g)).toHaveLength(3);
         expect(saying(/\bKvellAccessStore\s*\.\s*keepFound\b/i)).toEqual(['KvellAccessJob.cls']);
     });
 
-    test('a center is moved over in one test class alone, which no shipped Apex can use, and the door\'s two marks are set by nothing yet', () => {
+    test('whoever is signed in is asked about as removed when they are turned off, and a send asks again once it holds everything it waits for', () => {
+        const store = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8'));
+        // Each of the three asks KvellMay of what knownNow gives, and nothing else reads what is remembered.
+        for (const name of ['String may', 'Set<String> opens', 'Boolean counts']) {
+            expect([name, store.slice(store.indexOf(`public static ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'Map<String, Object> center = knownNow();']);
+        }
+        expect(store.match(/\bknownNow\(\)/g)).toHaveLength(4);
+        const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
+        expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);
+        expect(knownNow).toMatch(/return turnedOff\.get\(me\) \? KvellAccessNow\.handedOver\(known, new Set<String>\{ me \}\) : known;$/);
+        expect(store.slice(store.indexOf('void forget() {')).split('\n    }')[0]).toContain('turnedOff.clear();');
+        const controller = bare(fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8'));
+        const send = controller.slice(controller.indexOf('> sendMessages(')).split('\n    }')[0];
+        const again = send.indexOf('KvellAccessStore.mayNow(');
+        expect(send.match(/FOR UPDATE/g)).toHaveLength(2);
+        expect(again).toBeGreaterThan(send.lastIndexOf('FOR UPDATE'));
+        expect(again).toBeLessThan(send.indexOf('new Messaging.SingleEmailMessage('));
+    });
+
+    test('a center is moved over in one test class alone, which no shipped Apex can use, and the door marks only the location it is adding or removing, while it does', () => {
         const classes = path.join(root, 'classes');
         const named = (word) => fs.readdirSync(classes).filter((f) => f.endsWith('.cls') && new RegExp(`\\b${word}\\b`, 'i').test(bare(fs.readFileSync(path.join(classes, f), 'utf8')))).sort();
         expect(named('openInTest')).toEqual(['KvellAccessStore.cls', 'KvellTestAccess.cls']);
@@ -1010,7 +1050,11 @@ describe('Salesforce files', () => {
         // How the trigger tells the door's save from anyone else's: private to the door, and only read there.
         const door = bare(fs.readFileSync(path.join(classes, 'KvellDoor.cls'), 'utf8'));
         expect(door).toMatch(/@TestVisible\s+private static Boolean adding = false;\s+@TestVisible\s+private static Id removing;/);
-        expect(door.match(/\b(adding|removing)\s*=(?!=)/g)).toEqual(['adding =']);
+        expect(door.match(/\b(adding|removing)\s*=(?!=)/g)).toEqual(['removing =', 'removing =', 'adding =', 'adding =', 'adding =']);
+        // The delete is the last thing done: nothing after it can refuse, so no location is ever deleted and then put back.
+        expect(door).toMatch(/KvellAccessParts\.removed\([^;]*\);\s+if \(!ready\) return false;\s+removing = id;\s+try \{\s+KvellLocations\.remove\(id\);\s+\} finally \{\s+removing = null;\s+\}\s+return true;\s+\}/);
+        expect(door).toMatch(/Boolean gone = removeLocation\([^;]*\);\s+return new Map<String, Object>\{ 'ids' => new Map<String, Object>\(\), 'more' => !gone \};/);
+        expect(door).toMatch(/adding = o == 'Kvell_Center__c';\s+try \{\s+insert as user record;\s+\} finally \{\s+adding = false;\s+\}/);
         expect(saying(/\bKvellDoor\s*\.\s*(adding|removing)\b/i)).toEqual([]);
         expect(saying(/\bKvellDoor\s*\.\s*is(Adding|Removing)\b/i)).toEqual(['KvellAccessDepartments.cls']);
         // What a test plays in place of Salesforce counts only while a test runs.
@@ -1023,7 +1067,7 @@ describe('Salesforce files', () => {
         expect(helper).toMatch(/if \(looks && KvellAccessJob\.askedInTest == null\) KvellAccessJob\.askedInTest = new Map<Id, User>\(people\(\)\.values\(\)\)\.keySet\(\);\s+KvellAccessJob job = /);
     });
 
-    test('every share matched is Kvell\'s own, for a person, deletes before adds and row by row, and nothing schedules the hourly job or matches shares yet', () => {
+    test('every share matched is Kvell\'s own, for a person, deletes before adds and row by row, and nothing schedules the hourly job yet', () => {
         const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
         const shares = apex('KvellAccessShares');
         expect(shares).toMatch(/public without sharing class KvellAccessShares/);
@@ -1041,8 +1085,82 @@ describe('Salesforce files', () => {
         expect(apex('KvellAccessHourly').replace(/'[^']*'/g, "''")).not.toMatch(/KvellAccess(?!Hourly)|KvellMay/);
         expect(saying(/\bSystem\s*\.\s*schedule|\bKvellAccessHourly\b/i, 'KvellAccessHourly.cls')).toEqual([]);
         expect(saying(/\bDatabase\s*\.\s*executeBatch\b/i)).toEqual(['KvellAccessJob.cls']);
-        expect(saying(/\bKvellAccessShares\b/i, 'KvellAccessShares.cls')).toEqual(['KvellAccessJob.cls']);
+        expect(saying(/\bKvellAccessShares\b/i, 'KvellAccessShares.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessParts.cls']);
         for (const name of ['KvellAccessShares', 'KvellAccessJob', 'KvellAccessNow', 'KvellAccessDepartments', 'KvellAccessHourly']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
+    });
+
+    // ---------- who reads past what the person signed in may see (the page's "Reads past the person") ----------
+
+    // Kvell_Center__c and every object whose records hang off one, however far down; and their shares.
+    const underALocation = new Set(['Kvell_Center__c']);
+    for (let before = 0; before !== underALocation.size; ) {
+        before = underALocation.size;
+        for (const o of objects) if (o.fields.some((f) => underALocation.has(text(f.doc, 'referenceTo')))) underALocation.add(o.api);
+    }
+    const isUnder = (name) => [...underALocation].some((api) => [api, api.replace(/__c$/, '__Share')].some((n) => n.toLowerCase() === name.toLowerCase()));
+
+    // The place after the bracket that closes the one at `from`, in text whose strings are blanked.
+    function closing(blank, from, open, close) {
+        let depth = 0;
+        for (let i = from; i < blank.length; i++) {
+            if (blank[i] === open) depth++;
+            else if (blank[i] === close && --depth === 0) return i + 1;
+        }
+        return blank.length;
+    }
+
+    // The classes in this Apex, an inner one as Outer.Inner, with a query of a location or anything under it that isn't both in
+    // user mode and in a class with sharing. A query that doesn't say its mode is Salesforce's own system mode; one that doesn't
+    // name its object as plain text counts as any; a trigger has no sharing, nor has an inner class that doesn't say.
+    function readsPast(src) {
+        const strings = src.replace(/'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === "'" ? m : m.replace(/[^\n]/g, ' ')));
+        const blank = strings.replace(/'(?:\\.|[^'\\\n])*'/g, (m) => `'${' '.repeat(m.length - 2)}'`);
+        const places = [...blank.matchAll(/(?:\b(with|without|inherited)\s+sharing\s+)?\b(?:class|trigger)\s+(\w+)/gi)]
+            .map((m) => ({ name: m[2], sharing: m[1]?.toLowerCase() === 'with', from: m.index, to: closing(blank, blank.indexOf('{', m.index), '{', '}') }));
+        const found = new Set();
+        const look = (at, query, userMode) => {
+            const named = [...query.matchAll(/\bFROM\s+(\w+)/gi)].map((m) => m[1]);
+            if (named.length && !named.some(isUnder)) return;
+            const around = places.filter((p) => p.from <= at && at < p.to);
+            if (!around.at(-1)?.sharing || !userMode.test(query)) found.add(around.map((p) => p.name).join('.'));
+        };
+        for (const m of blank.matchAll(/\[\s*(?:SELECT|FIND)\b/gi)) look(m.index, strings.slice(m.index, closing(blank, m.index, '[', ']')), /\bWITH\s+USER_MODE\b/i);
+        for (const m of blank.matchAll(/\b(?:Database\s*\.\s*(?:query|countQuery|getQueryLocator|getCursor)|Search\s*\.\s*(?:query|find))\w*\s*\(/gi)) {
+            const inside = m.index + m[0].length;
+            // Inline SOQL handed over is looked at above.
+            if (!/^\s*\[/.test(blank.slice(inside))) look(m.index, strings.slice(inside, closing(blank, inside - 1, '(', ')')), /\bAccessLevel\s*\.\s*USER_MODE\b/i);
+        }
+        return [...found];
+    }
+
+    test('every class that queries a location, or anything under it, in system mode or without sharing is listed with why', () => {
+        // What the look finds, and what it passes over.
+        const apex = (sharing, body) => `public ${sharing} class Outer { void a() { ${body} } }`;
+        for (const [src, past] of [
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c WITH USER_MODE];'), []],
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c WITH SYSTEM_MODE];'), ['Outer']],
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c];'), ['Outer']],
+            [apex('with sharing', '[select Id from kvell_center__share];'), ['Outer']],
+            [apex('with sharing', '[SELECT Id FROM User WITH SYSTEM_MODE];'), []],
+            [apex('with sharing', `/${'* [SELECT Id FROM Kvell_Room__c]; *'}/ // [SELECT Id FROM Kvell_Room__c];`), []],
+            [apex('without sharing', '[SELECT Id FROM Kvell_Change__c WITH USER_MODE];'), ['Outer']],
+            [apex('', '[SELECT Id FROM Kvell_Change__c WITH USER_MODE];'), ['Outer']],
+            [apex('with sharing', "Database.queryWithBinds('SELECT Id FROM ' + o, binds, AccessLevel.USER_MODE);"), []],
+            [apex('with sharing', "Database.queryWithBinds('SELECT Id FROM ' + o, binds, AccessLevel.SYSTEM_MODE);"), ['Outer']],
+            [apex('with sharing', 'Database.query(text);'), ['Outer']],
+            [apex('with sharing', "Database.countQuery('SELECT COUNT() FROM User WHERE Name = \\'(\\'');"), []],
+            ['public with sharing class Outer { private class Inner { void a() { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; } } }', ['Outer.Inner']],
+            ['public without sharing class Outer { private with sharing class Inner { void a() { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; } } }', []],
+            ['trigger Outer on Kvell_Room__c (before insert) { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; }', ['Outer']]
+        ]) expect([src, readsPast(src)]).toEqual([src, past]);
+        expect([...underALocation].sort()).toEqual(objects.map((o) => o.api).filter((api) => !['Kvell_Support_Log__c', 'Kvell_Id_Series__c', ...NOBODYS].includes(api)).sort());
+
+        // A class missing here reads what the access question may refuse: say on the page why it may, or have it ask.
+        const page = fs.readFileSync(path.join(repo, 'docs/engineering/access-salesforce.md'), 'utf8');
+        const section = page.split('\n## ').find((s) => s.startsWith('Reads past the person\n'));
+        const listed = [...section.matchAll(/^\| `([\w.]+)` \| (.+) \|$/gm)].map((m) => ({ name: m[1], why: m[2].trim() }));
+        expect(listed.map((l) => l.name).sort()).toEqual(shippedApex().flatMap(([, src]) => readsPast(src)).sort());
+        for (const { name, why } of listed) expect([name, why.length > 20]).toEqual([name, true]);
     });
 
     test('the queue that will own departments is for locations alone and has nobody in it', () => {

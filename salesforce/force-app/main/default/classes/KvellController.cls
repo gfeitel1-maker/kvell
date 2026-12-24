@@ -39,7 +39,7 @@ public with sharing class KvellController {
         return new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
             'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay),
-            'canErase' => KvellAccess.isOverseer() // ACCESS-52: only an overseer is offered Erase
+            'canErase' => KvellAccess.canErase() // ACCESS-52: only an overseer is offered Erase
         };
     }
 
@@ -191,7 +191,7 @@ public with sharing class KvellController {
     /**
      * What changed at one location since `since` (an ISO date and time from an earlier answer), newest first, at most
      * 50, and the server's time now, which a screen hands back as `seen` with its next change and as
-     * `since` with its next ask (D93, HIST). Cheap: one query. With no `since`, only the time now.
+     * `since` with its next ask (D93, HIST). Cheap: one query, and the few that ask whether the center is moved over and, if so, whether the location is theirs. With no `since`, only the time now.
      */
     @AuraEnabled
     public static Map<String, Object> changesSince(String since, String locationId) {
@@ -201,6 +201,7 @@ public with sharing class KvellController {
         if (String.isNotBlank(since)) {
             Datetime after = whenGiven(since);
             Id here = String.isBlank(locationId) ? KvellLocations.toOpen(KvellLocations.all(), null)?.Id : KvellLocations.idOf(locationId);
+            if (KvellLocations.isRefused(here)) here = null; // no entry belongs to none
             // Whole seconds, as Salesforce keeps them, so an entry made in the same second is never
             // missed (the screen skips the ones it has already seen).
             Datetime fromAt = Datetime.newInstanceGmt(after.dateGmt(), Time.newInstance(after.hourGmt(), after.minuteGmt(), after.secondGmt(), 0));
@@ -306,9 +307,15 @@ public with sharing class KvellController {
      * and whose history keeps the send. A message already sent is never sent again. Returns the messages
      * as they now are. Salesforce limits how many emails an org sends a day (an edition's own
      * figure); when the batch wouldn't fit, none is sent and each says so (MSG-13).
+     * In a center moved over, the location of every one is asked of the access question before anything else, and
+     * again once they are held.
      */
     @AuraEnabled
     public static List<Kvell_Message__c> sendMessages(List<Id> messageIds, String label) {
+        // Someone who may change no message is told so below, as today.
+        if (KvellAccessStore.movedOver() && Schema.SObjectType.Kvell_Message__c.isUpdateable() && !isOpenToSend(messageIds)) {
+            throw refusal('Nothing was sent: some of those ' + KvellAnswers.word('messages', 'messages') + ' are no longer available. Please reload the page.');
+        }
         if (messageIds == null || messageIds.isEmpty()) throw refusal('Choose a message to send.');
         if (!Schema.SObjectType.Kvell_Message__c.isUpdateable() || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()) {
             throw refusal(KvellAnswers.NO_ACCESS);
@@ -356,6 +363,10 @@ public with sharing class KvellController {
         } catch (QueryException e) {
             if (!KvellDoor.isBusy(e)) throw e;
             throw refusal(KvellDoor.busyText('Nothing was sent.'));
+        }
+        // Moved over, either wait may have been long enough for their access to be taken away, and an email can't be called back.
+        if (KvellAccessStore.movedOver() && KvellAccessStore.mayNow(new Map<String, Object>{ 'do' => 'open', 'part' => (String) here }) != 'yes') {
+            throw refusal('Nothing was sent: some of those ' + KvellAnswers.word('messages', 'messages') + ' are no longer available. Please reload the page.');
         }
         // DATA-67: nothing goes to a person whose details were erased.
         for (Kvell_Teacher__c t : teachers.values()) {
@@ -441,6 +452,21 @@ public with sharing class KvellController {
             throw refusal(KvellAnswers.NO_ACCESS);
         }
         return changed;
+    }
+
+    /** Moved over: whether these are messages, one at least, each at a location the access question opens to whoever is signed in. */
+    private static Boolean isOpenToSend(List<Id> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return false;
+        Set<Id> ids = new Set<Id>();
+        for (Id given : messageIds) {
+            Id message = KvellLocations.idOf(given);
+            if (message == null || message.getSObjectType() != Kvell_Message__c.SObjectType) return false;
+            ids.add(message);
+        }
+        Map<Id, Id> found = KvellLocations.of(ids);
+        if (found.size() != ids.size()) return false;
+        for (Id location : new Set<Id>(found.values())) if (KvellLocations.isRefused(location)) return false;
+        return true;
     }
 
     /** Each message sent, with its status before and after, for the history. */

@@ -24,6 +24,17 @@ function withoutComments(text) {
 
 const apex = withoutComments(source);
 
+const objects = path.join(repo, 'salesforce/force-app/main/default/objects');
+/** The fields an object requires of every record made (required, no default), by name. */
+const requiredOf = (o) => {
+    const dir = path.join(objects, o, 'fields');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter((f) => {
+        const xml = fs.readFileSync(path.join(dir, f), 'utf8');
+        return /<required>true<\/required>/.test(xml) && !/<defaultValue>/.test(xml) && !/<type>Checkbox<\/type>/.test(xml);
+    }).map((f) => f.replace('.field-meta.xml', ''));
+};
+
 describe('the door\'s shared cases each have their Apex test method', () => {
     // A test method only counts with @IsTest before it (Apex runs no other); spacing and case are Apex's own.
     const methods = [...apex.matchAll(/@IsTest\s+static\s+void\s+case(\d+)\s*\(\s*\)\s*\{\s*play\s*\(\s*(\d+)\s*\)\s*;\s*\}/gi)]
@@ -74,17 +85,73 @@ describe('DATA-47 the field cases each have their Apex test method, and pin only
     });
 });
 
+describe('the access door\'s shared cases are each played in Apex, or listed with why not', () => {
+    const access = JSON.parse(fs.readFileSync(path.join(repo, 'core/door/cases/staticresources/KvellAccessDoorCases.json'), 'utf8'));
+    const code = withoutComments(fs.readFileSync(path.join(repo, 'salesforce/force-app/main/default/classes/KvellAccessDoorCasesTest.cls'), 'utf8'));
+    const numbers = (text) => [...text.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    const sorted = (list) => [...list].sort((a, b) => a - b);
+    const constant = (name) => new RegExp(`private static final [^=;]+ ${name} = ([\\s\\S]*?);\\n`).exec(code)[1];
+    const played = [...code.matchAll(/@IsTest\s+static\s+void\s+case(\d{3})\s*\(\s*\)\s*\{\s*play\s*\(\s*(\d+)\s*\)\s*;\s*\}/gi)].map((m) => [Number(m[1]), Number(m[2])]);
+    const reasons = [...constant('NOT_PLAYED').matchAll(/'((?:\\.|[^'\\])*)' => new List<Integer>\{([^}]*)\}/g)].map((m) => [m[1].replace(/\\'/g, "'"), numbers(m[2])]);
+    const notPlayed = reasons.flatMap(([, list]) => list);
+    const waiting = numbers(constant('WAITING'));
+    const [waitingFrom, waitingTo] = [Number(constant('WAITING_FROM')), Number(constant('WAITING_TO'))];
+
+    test('played, not played and waiting make up the whole table, each case once, caseNNN playing case NNN', () => {
+        expect(played.filter(([name, plays]) => name !== plays)).toEqual([]);
+        expect((code.match(/\bplay\s*\(\s*\d+\s*\)/gi) ?? []).length).toBe(played.length);
+        const people = Array.from({ length: waitingTo - waitingFrom + 1 }, (_, i) => waitingFrom + i).filter((i) => !notPlayed.includes(i));
+        expect(sorted([...played.map(([, plays]) => plays), ...notPlayed, ...waiting, ...people])).toEqual(access.cases.map((c, i) => i));
+        const asserted = [...code.matchAll(/Assert\.areEqual\((\d+), \(\(List<Object>\) table\(\)\.get\('cases'\)\)\.size\(\)/g)].map((m) => Number(m[1]));
+        expect(asserted).toEqual([access.cases.length]);
+    });
+
+    test('the page lists the same cases not played, by the same reasons, and says how many are played', () => {
+        const page = fs.readFileSync(path.join(repo, 'docs/engineering/access-salesforce.md'), 'utf8');
+        const section = page.slice(page.indexOf('## The shared door cases'), page.indexOf('## The pull requests'));
+        const rows = [...section.matchAll(/^\| (\d[\d, ]*) \| (.+) \|$/gm)].map((m) => [m[2], numbers(m[1])]);
+        expect(rows).toEqual(reasons);
+        expect(section).toContain(`**Not played: ${notPlayed.length}**`);
+        expect(section).toContain(`**Played: ${access.cases.length - notPlayed.length},**`);
+        expect(section).toContain(`**${played.length} are now**`);
+    });
+
+    test('someone turned off asks only by the call itself, where the test freezes them, and those waiting are the ones that call People and access', () => {
+        const all = access.cases.map((c, i) => ({ i, base: access.bases[c.base], call: c.call, earlier: c.earlier ?? [] }));
+        expect(all.filter(({ base, earlier }) => earlier.some((x) => base.left.includes(x.by))).map(({ i }) => i)).toEqual([]);
+        const asking = all.filter(({ base, call }) => base.left.includes(call.by)).map(({ i }) => i);
+        expect(asking.length).toBeGreaterThan(0);
+        expect(asking.filter((i) => notPlayed.includes(i))).toEqual([]);
+        expect(code).toMatch(/if \(left\.contains\(asker\)\) \{[^}]*login\.IsFrozen = true;\s+update login;/);
+        const calls = ({ do: what }) => what === 'accessPage' || what === 'changeAccess';
+        // An earlier change to access the test can make itself; one refused because the center isn't moved over, only KvellPeople can.
+        const waits = ({ base, call, earlier }) => calls(call) || (!('access' in base.state) && earlier.some(calls));
+        expect(all.filter((c) => c.i < waitingFrom && !notPlayed.includes(c.i) && waits(c)).map(({ i }) => i)).toEqual(waiting);
+    });
+
+    test('what Salesforce requires and the table leaves out is filled in by the test', () => {
+        const needed = Object.fromEntries([...constant('NEEDED').matchAll(/'(Kvell_\w+)' => new Map<String, Object>\{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/'(\w+__c)' =>/g)].map((f) => f[1])]));
+        expect(Object.keys(needed)).toEqual(['Kvell_Center__c', 'Kvell_Room__c']);
+        const objectOf = Object.fromEntries([...constant('OBJECT_OF').matchAll(/'(\w+)' => '(Kvell_\w+)'/g)].map((m) => [m[1], m[2]]));
+        const plays = new Set(played.map(([, i]) => i));
+        const missing = new Set();
+        const look = (o, fields) => requiredOf(o).filter((f) => (fields[f] ?? '') === '' && !needed[o]?.includes(f)).forEach((f) => missing.add(`${o}.${f}`));
+        access.cases.forEach((c, i) => {
+            if (!plays.has(i)) return;
+            // A block is of a teacher who isn't there, so none is made.
+            for (const [name, rows] of Object.entries(access.bases[c.base].records)) if (name !== 'usualBlocks') rows.forEach((r) => look(objectOf[name], r));
+            for (const call of [c.call, ...(c.earlier ?? [])]) {
+                for (const s of call.with?.steps ?? []) {
+                    if (s.op === 'create' && s.o.startsWith('Kvell_')) look(s.o, s.fields);
+                    if (s.op === 'fill') s.records.forEach((r) => look(s.o, r.fields));
+                }
+            }
+        });
+        expect([...missing]).toEqual([]);
+    });
+});
+
 describe('a case never asks Salesforce for a record it would refuse for a missing required field', () => {
-    const objects = path.join(repo, 'salesforce/force-app/main/default/objects');
-    /** The fields an object requires of every record made (required, no default), by name. */
-    const requiredOf = (o) => {
-        const dir = path.join(objects, o, 'fields');
-        if (!fs.existsSync(dir)) return [];
-        return fs.readdirSync(dir).filter((f) => {
-            const xml = fs.readFileSync(path.join(dir, f), 'utf8');
-            return /<required>true<\/required>/.test(xml) && !/<defaultValue>/.test(xml) && !/<type>Checkbox<\/type>/.test(xml);
-        }).map((f) => f.replace('.field-meta.xml', ''));
-    };
     /** Every record a case's steps make: [object, fields, where]. */
     const made = (c, i) => {
         const out = [];

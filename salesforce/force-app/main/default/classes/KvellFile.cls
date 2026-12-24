@@ -88,6 +88,7 @@ public with sharing class KvellFile {
         ];
         if (latest.isEmpty() || !KvellDoor.onlyFrom(latest[0].Center__c, fileGroup)) return null;
         Id location = latest[0].Center__c;
+        if (KvellLocations.isRefused(location)) return null; // moved over, and no longer theirs to open
         // Changed in Salesforce's own pages since it stopped: going on would hide that (FILE-10). A request that came in doesn't stop it.
         if (String.isBlank(afterId) && KvellLocations.changedSince(location, latest[0].CreatedDate, new Set<String>{ 'Kvell_Request__c' })) return null;
         Id after = String.isBlank(afterId) ? Id.valueOf(Kvell_Change__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000') : Id.valueOf(afterId);

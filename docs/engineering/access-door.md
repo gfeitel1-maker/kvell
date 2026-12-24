@@ -94,4 +94,4 @@ puts the rows back in it. A `record` that isn't a list stays in the state as it 
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that, so once a center is moved over, no version from before this page may be put back on its data. A
 change to access is written with everything else before it is answered (CLOUD-2). `core/door/host.ts` answers the two calls as `KvellPeople.page` and `KvellPeople.change`; the second changes records, and is answered as `applyChange` is when it fails or can't be kept. The first throws a refusal, as other reads do. Rust and `memoryDoor.js` keep and answer the same, held to
-`KvellAccessDoorCases.json`, which Salesforce's door will answer too, and to the random twin run.
+`KvellAccessDoorCases.json`, which Salesforce's door answers too ([access-salesforce.md](access-salesforce.md) says which cases), and to the random twin run.

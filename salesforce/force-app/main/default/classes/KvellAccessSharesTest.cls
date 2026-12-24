@@ -209,6 +209,7 @@ private class KvellAccessSharesTest {
         System.runAs(people.get('Sam')) {
             Set<String> off = KvellAccessNow.off(center);
             Assert.areEqual(new Set<String>{ people.get('Blake').Id, 'u1', ((String) people.get('Dana').Id).left(15) }, off, 'the frozen one, and ids that are nobody\'s');
+            Assert.isTrue(KvellAccessNow.isOff(people.get('Blake').Id) && !KvellAccessNow.isOff(people.get('Dana').Id), 'the same of one person');
             Map<String, Object> handed = KvellAccessNow.handedOver(center, off);
             Assert.isTrue(KvellMay.opens(handed, people.get('Blake').Id, KvellTestAccess.day(0)).isEmpty(), 'they open nothing');
             Assert.areEqual(new Set<String>{ DIVISION, places.get('Maple'), places.get('Birch') }, KvellMay.opens(handed, people.get('Dana').Id, KvellTestAccess.day(0)), 'and nobody else is touched');

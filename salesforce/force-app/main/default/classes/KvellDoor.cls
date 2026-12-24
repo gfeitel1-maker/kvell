@@ -78,6 +78,8 @@ public with sharing class KvellDoor {
             Map<String, Object> problem = KvellAnswers.problem(label, e, 'Something went wrong, and nothing was saved.');
             problem.remove('code'); // a screen's answer is { ok, kind, message }: the code ends the message
             return problem;
+        } finally {
+            KvellAccessStore.letGo();
         }
     }
 
@@ -94,6 +96,8 @@ public with sharing class KvellDoor {
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         Map<String, Object> first = (Map<String, Object>) steps[0];
+        // Adding or removing a location changes access too, moved over: that lock is taken before anything else is read or locked.
+        if (first.get('op') == 'removeLocation' || (first.get('op') == 'create' && first.get('o') == 'Kvell_Center__c')) KvellAccessParts.hold();
         // A change that begins by adding a location happens at the new one (create).
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
@@ -195,9 +199,10 @@ public with sharing class KvellDoor {
     /**
      * ACCESS-47, HIST-22: a location is begun from one the admin can open, or, naming none, only when
      * there is no location at all: so someone let out of their last one never begins another from what
-     * their tab still holds, and a first setup left open never makes a second.
+     * their tab still holds, and a first setup left open never makes a second. Moved over, only a user who counts begins one.
      */
     private static void mayBegin(String named) {
+        if (KvellAccessStore.movedOver() && !KvellAccessStore.counts()) throw new RefusalException(KvellLocations.NONE_TO_OPEN + ' Nothing was saved.');
         List<Kvell_Center__c> all = KvellLocations.all();
         if (String.isBlank(named) ? KvellLocations.any() : KvellLocations.named(all, named) == null) {
             throw new RefusalException(KvellLocations.noneToOpen(all) ? KvellLocations.NONE_TO_OPEN + ' Nothing was saved.'
@@ -205,8 +210,9 @@ public with sharing class KvellDoor {
         }
     }
 
-    /** ACCESS-43: who may open this location, changed by a Kvell Overseer alone (KvellAccess). */
+    /** ACCESS-43: who may open this location, changed by a Kvell Overseer alone (KvellAccess); moved over, by nobody here. */
     private static Map<String, Object> whoOpens(Map<String, Object> step, Datetime seen) {
+        if (KvellAccessStore.movedOver()) throw new RefusalException(KvellAccess.IN_PEOPLE + ' Nothing was saved.');
         Id id = idOf(step);
         if (id != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. Nothing was saved.');
         SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
@@ -218,6 +224,7 @@ public with sharing class KvellDoor {
     /**
      * ACCESS-48: an empty location, or one this admin opened from a Kvell file and nobody has changed
      * since, removed, on its own, never the only one the admin can open. False: ask again, there is more to remove.
+     * Moved over, its part goes in the call that deletes it, just before, and one with another part under it is refused (KvellAccessParts).
      */
     private static Boolean removeLocation(Map<String, Object> step, Integer steps, Datetime seen) {
         Id id = idOf(step);
@@ -226,7 +233,7 @@ public with sharing class KvellDoor {
             throw new RefusalException('You can\'t remove your only ' + word('location', 'location') + '.');
         }
         if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
-        SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
+        SObject current = locked('Kvell_Center__c', id, new List<String>{ 'Name' }, name(step, 'It'), 'Nothing was saved.');
         if (savedSince(current, seen)) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
         // What was set up there since (an age group, a special day) goes too, so it counts as a change to it (HIST-3).
         Id me = UserInfo.getUserId();
@@ -234,13 +241,24 @@ public with sharing class KvellDoor {
             SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Change__c
             WHERE Center__c = :id AND (CreatedDate > :seen OR (CreatedDate = :seen AND CreatedById != :me)) WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
         ]) throw new ChangedSinceException(changedText(since, name(step, 'It'), 'Nothing was saved.'));
-        return KvellLocations.remove(id, untouchedFromFile(id));
+        Boolean ready = KvellLocations.readyToGo(id, untouchedFromFile(id));
+        KvellAccessParts.removed(id, (String) current.get('Name'), ready);
+        if (!ready) return false;
+        // Last, so nothing after it can refuse: a location deleted and put back by a rollback is one Salesforce may then refuse
+        // to save, even for someone it shows it to (docs/engineering/access-salesforce.md, "A location deleted and put back").
+        removing = id;
+        try {
+            KvellLocations.remove(id);
+        } finally {
+            removing = null;
+        }
+        return true;
     }
 
     /**
      * In a center moved over, the one location this class is adding, or removing, at this moment: how the trigger
-     * (KvellAccessDepartments) tells its save from anyone else's. Private, so only code here can set them, and none does
-     * yet: adding and removing a department are still to come (docs/engineering/access-salesforce.md, pull request 4).
+     * (KvellAccessDepartments) tells its save from anyone else's. Private, so only code here can set them, around that one
+     * save each (create, removeLocation), and always cleared after it.
      */
     @TestVisible
     private static Boolean adding = false;
@@ -258,6 +276,7 @@ public with sharing class KvellDoor {
     /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
     private static void notWhoOpens(String o, Schema.DescribeFieldResult f, String nothing) {
         if (o == 'Kvell_Center__c' && (f.getName() == 'OwnerId' || f.getName() == 'Only_People_Chosen__c')) {
+            if (KvellAccessStore.movedOver()) throw new RefusalException(KvellAccess.IN_PEOPLE + ' ' + nothing);
             throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup. ' + nothing);
         }
     }
@@ -281,7 +300,7 @@ public with sharing class KvellDoor {
     private static final Set<String> A_TEACHERS = new Set<String>{
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Day_Change__c', 'Kvell_Meeting__c'
     };
-    /** A person's details erased at the location the change names, by KvellErase, which checks the overseer first (ACCESS-52). */
+    /** A person's details erased at the location the change names, by KvellErase, which checks who asks first (ACCESS-52). */
     private static Map<String, Object> erase(Map<String, Object> change) {
         Datetime seen = parseSeen(change.get('seen'));
         forgetShared();
@@ -1037,10 +1056,16 @@ public with sharing class KvellDoor {
         }
         if (o == 'Kvell_Teacher__c') numbered(record, after);
         if (o == 'Kvell_Center__c') fileLast(step);
-        insert as user record;
+        adding = o == 'Kvell_Center__c';
+        try {
+            insert as user record;
+        } finally {
+            adding = false;
+        }
         if (o == 'Kvell_Center__c') {
             here = record.Id;
             KvellAnswers.at(here);
+            KvellAccessParts.added(here); // before anything is read or saved there, as the person: until then it isn't open to them
         }
         if (step.get('ref') != null) made.put((String) step.get('ref'), record.Id);
         return entry(o, record.Id, 'create', name(step, o), null, after);
@@ -1106,8 +1131,8 @@ public with sharing class KvellDoor {
     private static String alreadyHas(KvellIdNumbers.Holder h) {
         String who = h.name;
         if (h.teacherId != null) {
-            List<Kvell_Teacher__c> seen = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :h.teacherId WITH USER_MODE];
-            who = seen.isEmpty() ? 'Another teacher' : (String.isBlank(seen[0].Name) ? '(no name)' : seen[0].Name.trim());
+            List<Kvell_Teacher__c> seen = [SELECT Name, Center__c FROM Kvell_Teacher__c WHERE Id = :h.teacherId WITH USER_MODE];
+            who = seen.isEmpty() || KvellLocations.isRefused(seen[0].Center__c) ? 'Another teacher' : (String.isBlank(seen[0].Name) ? '(no name)' : seen[0].Name.trim());
         }
         return who + ' already has ID number ' + h.held + '.';
     }
