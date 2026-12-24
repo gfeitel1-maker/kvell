@@ -57,12 +57,12 @@ Covers: V8.4.1 (1)
   named (section 2); Kvell Time Off Form only the site's guest (`UserType` `Guest`), never a person
   (ACCESS-1).
 - [agent-read] Nothing sees past a location:
-  `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType IN ('Kvell_Absence__c','Kvell_Age_Group__c','Kvell_Calendar_Event__c','Kvell_Center__c','Kvell_Change__c','Kvell_Cover__c','Kvell_Daily_Count__c','Kvell_Day_Change__c','Kvell_Form_Link__c','Kvell_Meeting__c','Kvell_Message_Template__c','Kvell_Message__c','Kvell_Override__c','Kvell_Program_Day__c','Kvell_Program__c','Kvell_Request__c','Kvell_Room_Age_Group__c','Kvell_Room__c','Kvell_Special_Day_Room__c','Kvell_Special_Day__c','Kvell_Support_Log__c','Kvell_Teacher__c','Kvell_Usual_Block__c') AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
+  `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType IN ('Kvell_Absence__c','Kvell_Access__c','Kvell_Access_Entry__c','Kvell_Age_Group__c','Kvell_Calendar_Event__c','Kvell_Center__c','Kvell_Change__c','Kvell_Cover__c','Kvell_Daily_Count__c','Kvell_Day_Change__c','Kvell_Form_Link__c','Kvell_Meeting__c','Kvell_Message_Template__c','Kvell_Message__c','Kvell_Override__c','Kvell_Program_Day__c','Kvell_Program__c','Kvell_Request__c','Kvell_Room_Age_Group__c','Kvell_Room__c','Kvell_Special_Day_Room__c','Kvell_Special_Day__c','Kvell_Support_Log__c','Kvell_Teacher__c','Kvell_Usual_Block__c') AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
   Should be: Kvell_Overseer on `Kvell_Center__c`, and profiles of the people in SF-1; nothing else (ACCESS-40).
 - [agent-read] Sharing defaults:
   `sf data query --target-org <alias> --query "SELECT QualifiedApiName, InternalSharingModel, ExternalSharingModel FROM EntityDefinition WHERE QualifiedApiName LIKE 'Kvell%'"`.
   Should be: `Kvell_Center__c` Private inside and outside; the others `ControlledByParent`, apart from
-  the history, support log and form link, whatever the deployed metadata says (ACCESS-42).
+  the history, support log, form link and the two access objects (Private), whatever the deployed metadata says (ACCESS-42).
 - [person] Setup, Sharing Settings, Kvell Center's row: if the org uses roles, the center has decided
   whether "Grant Access Using Hierarchies" stays ticked (SECURITY.md, "What this doesn't cover").
 

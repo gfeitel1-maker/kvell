@@ -246,3 +246,7 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
   otherwise (not tried yet) adding them with more `--source-dir` makes that deploy run the tests, which
   may fail the same way: if it does, stop and report.
+  An object no permission set may name (`NOBODYS` in `salesforce/metadata.test.js`) needs no first deploy: its test expects that very
+  refusal, and a first deploy would leave the object in the org without its triggers. Go straight to the dry run. There the test admins
+  hold the sets as the org has them, not as the change has them, so `KvellAccessStoreTest.aKvellAdminFindsNeitherObject` proves the
+  change's own sets only in the separate Apex run after the real deploy (step 3): look for it there.

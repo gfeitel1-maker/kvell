@@ -34,7 +34,8 @@ const pairs = (text) => [...text.matchAll(/'?(\w+)'?(?::| =>) '([\w.]+)'/g)].map
 const DOOR_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c']; // written by the door itself, never as a step (ACCESS-20, ACCESS-21)
 // The Kvell Form Link setting (FORM-25) holds the form's keys, not records: no door writes it.
 // The ID series (DATA-63, D235) is the one record of the center's last ID number, kept by the door apart from any location: no step writes it either.
-const SETTINGS = ['Kvell_Form_Link__c', 'Kvell_Id_Series__c'];
+// Who may do what in a center moved over is KvellAccessStore's alone (docs/engineering/access-salesforce.md): never a kind of record a step, a load or a file holds.
+const SETTINGS = ['Kvell_Form_Link__c', 'Kvell_Id_Series__c', 'Kvell_Access__c', 'Kvell_Access_Entry__c'];
 const objects = fs.readdirSync(path.join(root, 'salesforce/force-app/main/default/objects')).filter((o) => o.startsWith('Kvell_') && !SETTINGS.includes(o));
 const writable = sorted(objects.filter((o) => !DOOR_ONLY.includes(o)));
 const memoryDoor = read('core/door/memoryDoor.js');
