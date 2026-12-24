@@ -335,7 +335,7 @@ export function peopleView(page: PeoplePage, { now = 0 }: { now?: number } = {})
     }
 
     /** What of someone removed is still there outside Kvell, where the page doesn't look it up. */
-    const staysOf = (id: Id): string[] => (page.salesforce ? [] : PART.people.stays(firstOf(id)));
+    const staysOf = (id: Id): string[] => (page.salesforce ? [] : PART.people.stays(people.get(id)?.name ? firstOf(id) : NAMELESS));
 
     // ---------- the access record ----------
 

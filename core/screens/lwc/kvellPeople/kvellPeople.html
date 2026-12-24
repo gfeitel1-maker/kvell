@@ -20,7 +20,7 @@
         <template lwc:if={view}>
             <!-- One request, whole, before anyone says yes to it. -->
             <template lwc:if={decision}>
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={back}>People and access</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
                 <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="decision-title">
                     <h2 id="decision-title" class="kv-title kv-focus" tabindex="-1" data-title>{decision.title}</h2>
                     <dl class="kv-lines facts">
@@ -44,7 +44,7 @@
 
             <!-- Removing someone: what it does and leaves, before it is done. -->
             <template lwc:elseif={removal}>
-                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={back}>People and access</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
                 <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="removal-title">
                     <h2 id="removal-title" class="kv-title kv-focus" tabindex="-1" data-title>{removalTitle}</h2>
                     <p class="kv-part">Kvell does this at once:</p>
@@ -97,7 +97,7 @@
                             <li key={r.id} class="kv-row kv-row_still row" data-request={r.id}>
                                 <span class="kv-row-what"><b>{r.title}</b><span>{r.line}</span></span>
                                 <span lwc:if={r.tag} class="kv-tag">{r.tag}</span>
-                                <button lwc:if={r.canLook} class="kv-button kv-button_small kv-focus" data-action="look" data-id={r.id} aria-label={r.lookLabel} onclick={look}>Look</button>
+                                <button lwc:if={r.canLook} class="kv-button kv-button_small kv-focus" data-action="look" data-id={r.id} aria-label={r.lookLabel} aria-disabled={busy} onclick={look}>Look</button>
                                 <button lwc:if={r.canWithdraw} class="kv-button kv-button_text kv-focus" data-action="withdraw" data-id={r.id} aria-label={r.withdrawLabel} aria-disabled={busy} onclick={withdraw}>Withdraw</button>
                             </li>
                         </template>
@@ -199,7 +199,7 @@
                             <template for:each={everyone} for:item="p">
                                 <li key={p.id} class="kv-row kv-row_still row" data-person={p.id}>
                                     <span class="kv-row-what"><b>{p.name}</b><span>{p.text}</span></span>
-                                    <button lwc:if={p.canRemove} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="remove" data-id={p.id} aria-label={p.removeLabel} onclick={openRemoval}>Remove</button>
+                                    <button lwc:if={p.canRemove} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="remove" data-id={p.id} aria-label={p.removeLabel} aria-disabled={busy} onclick={openRemoval}>Remove</button>
                                 </li>
                             </template>
                         </ul>

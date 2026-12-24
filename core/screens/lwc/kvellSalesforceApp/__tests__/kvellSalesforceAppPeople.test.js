@@ -165,6 +165,30 @@ describe('a center whose access Kvell keeps', () => {
         expect(door.accessPage().requests.map((r) => r.Id)).toContain('ask-jordan');
     });
 
+    test('not saved after its screen was left, for another screen or another location: said there, and that nothing was saved', async () => {
+        const warned = { ok: false, kind: 'warn', message: 'This leaves one super admin.' };
+        for (const to of ['day', 'location']) {
+            const { el } = await open('alex', { alter: (access) => access.users.find((u) => u.Id === 'alex').Super = true, only: ['camp', 'early'] });
+            await go(el, 'people');
+            const screen = people(app(el)).shadowRoot;
+            screen.querySelector('[data-action=remove][data-id=lee]').click();
+            await settle();
+            let answer;
+            peopleChange.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+            screen.querySelector('[data-action=remove-yes]').click();
+            await settle();
+            const other = ['camp', 'early'].find((id) => id !== app(el).location);
+            if (to === 'day') await go(el, 'day');
+            else app(el).dispatchEvent(new CustomEvent('switchlocation', { detail: { id: other } }));
+            await settle();
+            answer(warned);
+            await settle();
+            const said = to === 'day' ? el.shadowRoot.querySelector('[role=alert]').textContent : app(el).notice.text;
+            expect(said).toContain('This leaves one super admin. Nothing was saved.');
+            resetPage();
+        }
+    });
+
     test('a department not set up yet opens on its first setup, with a way to People and access and back', async () => {
         const { el } = await open('sam', { only: ['after'] });
         const setup = () => app(el).shadowRoot.querySelector('c-kvell-first-setup');

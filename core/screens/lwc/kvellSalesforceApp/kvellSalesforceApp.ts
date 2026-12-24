@@ -751,8 +751,10 @@ export default class KvellSalesforceApp extends LightningElement {
         const asked = this.desk(event.detail);
         if (event.detail.do === 'change') this.changingAccess = asked;
         const answer = await asked;
-        // On the way to another location its screen has gone, so what wasn't saved is said there (SHOW-137).
-        if (answer?.message && !answer.ok && this.leaving && here === this.here) this.refused(answer.message);
+        // Its screen has gone, for another screen or another location, so what wasn't saved is said there (SHOW-137). A warning doesn't say it wasn't.
+        const work = event.detail;
+        const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish') && work.isThere?.() === false);
+        if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
         if (!answer?.ok || event.detail.do !== 'change' || here !== this.here || this.leaving) return;
         if (this.data) this.load(this.centeredOn());
         else this.openOnToday();

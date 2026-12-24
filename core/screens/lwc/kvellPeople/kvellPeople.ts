@@ -129,13 +129,19 @@ export default class KvellPeople extends LightningElement {
         this.dispatchEvent(new CustomEvent('lookagain'));
     }
 
-    /** One change at a time: a second press does nothing until the door answers. `stillSo`, as c/kvellPeopleDesk's. */
+    /**
+     * One change at a time: a second press does nothing until the door answers, and no card opens or is left, so the answer is said
+     * beside what it answers. `stillSo`, as c/kvellPeopleDesk's.
+     */
     send(change: Record<string, unknown>, sent: Omit<Sent, 'token'>, stillSo?: (page: PeoplePage) => boolean) {
         if (this.sent) return;
         this.quiet();
         this.sent = { ...sent, token: ++tokens };
-        this.work({ do: 'change', token: this.sent.token, change, ...(stillSo ? { stillSo } : {}) });
+        this.work({ do: 'change', token: this.sent.token, change, isThere: this.isThere, ...(stillSo ? { stillSo } : {}) });
     }
+
+    /** Whether this screen is still shown to say what became of a change. */
+    isThere = () => this.isConnected;
 
     /** What the last answer said goes when something else begins. */
     quiet() {
@@ -256,6 +262,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     look(event: Event & { currentTarget: HTMLElement }) {
+        if (this.sent) return;
         this.keepForms();
         this.quiet();
         this.removedId = null;
@@ -289,6 +296,7 @@ export default class KvellPeople extends LightningElement {
 
     /** Back to the lists, onto the button it was opened from. */
     back() {
+        if (this.sent) return;
         this.focusAfter = this.deciding ? `[data-action="look"][data-id="${this.deciding}"]` : `[data-action="remove"][data-id="${this.removing}"]`;
         this.quiet();
         this.deciding = null;
@@ -399,6 +407,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     openRemoval(event: Event & { currentTarget: HTMLElement }) {
+        if (this.sent) return;
         this.keepForms();
         this.quiet();
         this.removedId = null;
@@ -424,7 +433,7 @@ export default class KvellPeople extends LightningElement {
      */
     remove() {
         const { removal } = this;
-        if (!removal) return;
+        if (!removal || this.sent) return;
         this.removedName = removal.name;
         const listed = (lines: string[] | undefined) => JSON.stringify([...lines ?? []].sort());
         this.send({ do: 'remove', user: removal.id, ...(this.warned ? { sure: true } : {}) }, { about: 'remove', user: removal.id, done: `${removal.name} is removed.` },
@@ -432,7 +441,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     keep() {
-        if (!this.sending) this.back();
+        this.back();
     }
 
     /** Escape keeps them, as Keep does; never while the door is being asked. */
@@ -457,7 +466,7 @@ export default class KvellPeople extends LightningElement {
         if (this.sent) return;
         this.quiet();
         this.sent = { token: ++tokens, about: 'other', done: 'Kvell has started. It can take a few minutes, so open this page again to see it done.' };
-        this.work({ do: 'finish', token: this.sent.token, user: event.currentTarget.dataset['id'] ?? null });
+        this.work({ do: 'finish', token: this.sent.token, user: event.currentTarget.dataset['id'] ?? null, isThere: this.isThere });
     }
 
     get outside() {

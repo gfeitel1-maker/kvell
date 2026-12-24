@@ -250,6 +250,37 @@ describe('while the door is asked, and when it can\'t be', () => {
         expect(text(el, '[data-said]')).toMatch(/^Approved\./);
     });
 
+    test('no other card opens and none is left until the door answers, so what it says is said of what was sent', async () => {
+        const now = {};
+        const { el, asked } = await over('morgan', now);
+        let go;
+        const wait = () => (now.wait = new Promise((resolve) => (go = resolve)));
+        await press(el, '[data-action=remove][data-id=dana]');
+        wait();
+        await press(el, '[data-action=remove-yes]');
+        expect($(el, '[data-action=back]').getAttribute('aria-disabled')).toBe('true');
+        await press(el, '[data-action=back]');
+        expect(cards(el)).toEqual(['Remove Dana Example?']);
+        go();
+        await settle();
+        expect(text(el, '[data-warned]')).toMatch(/one super admin/);
+        expect(cards(el)).toEqual(['Remove Dana Example?']); // whom it warns of
+        await press(el, '[data-action=back]');
+        // Asking, from the lists: neither a request nor a removal opens over it.
+        await press(el, '[data-action=add-super]');
+        wait();
+        await askFor(el, 'super', { do: 'ask', want: 'super', user: 'lee' });
+        for (const action of ['look', 'remove']) {
+            expect($(el, `[data-action=${action}]`).getAttribute('aria-disabled')).toBe('true');
+            await press(el, `[data-action=${action}]`);
+            expect(cards(el)[0]).toBe('Waiting for a yes');
+        }
+        go();
+        await settle();
+        expect(text(el, '[data-said]')).toMatch(/^Asked\./);
+        expect(asked.filter((w) => w.do === 'change')).toHaveLength(2);
+    });
+
     test('a removal whose list isn\'t so any more isn\'t sent: it is shown again, to look at', async () => {
         const { el, door } = await over('morgan', {});
         await press(el, '[data-action=remove][data-id=lee]');

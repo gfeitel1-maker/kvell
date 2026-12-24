@@ -109,6 +109,7 @@ describe('who opens what', () => {
         expect(v.leftBehind()).toMatchObject([{ canTry: true, lines: [expect.stringContaining('permission'), expect.stringContaining('account is still on')] }, { canTry: false, lines: [expect.stringContaining('through a group')] }]);
         expect(v.staysOf('jordan')).toEqual([]);
         expect(view().staysOf('jordan')).toHaveLength(1);
+        expect(view({ people: page().people.map((p) => (p.id === 'jordan' ? { ...p, name: null } : p)) }).staysOf('jordan')[0]).toMatch(/^Someone with no name here's /);
     });
 });
 
