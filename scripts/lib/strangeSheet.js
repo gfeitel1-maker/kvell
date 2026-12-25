@@ -50,8 +50,11 @@ function saidOn(node, out = []) {
     return out;
 }
 
-/** Early childhood's words among some texts: none, on a screen that asks the strange sheet for every one. */
-const EARLY = /(?<![\w-])(teachers?|(class)?rooms?|age groups?|child(ren)?|school( year)?|naps?|leads?|assistants?|floats?|substitutes?|ratios?|toddlers?|infants?|preschool|pre-k|special programs?)(?![\w-])/i;
+/**
+ * Early childhood's words among some texts: none, on a screen that asks the strange sheet for every one. Not "admin",
+ * which is also whoever uses Kvell (KIND-6).
+ */
+const EARLY = /(?<![\w-])(teachers?|(class)?rooms?|age groups?|child(ren)?|school( year)?|naps?|leads?|assistants?|floats?|substitutes?|ratios?|toddlers?|infants?|preschool|pre-k|special programs?|programs?|centers?|usual schedules?|planning|qualified)(?![\w-])/i;
 const leftOn = (texts) => texts.filter((t) => EARLY.test(t));
 
-module.exports = { STRANGE, saidOn, leftOn };
+module.exports = { STRANGE, saidOn, leftOn, EARLY };

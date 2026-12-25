@@ -11,10 +11,9 @@
 //                                                      one computer (the skill, section 1)
 //
 // Needs the preview built (npm run preview:build) and Google Chrome (or KVELL_CHROME). One Chrome, one picture at a time.
-/* global process, console, Buffer, URL, setTimeout */
-import { createServer } from 'node:http';
+/* global process, console, Buffer, setTimeout */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync, copyFileSync } from 'node:fs';
-import { join, dirname, extname, normalize, resolve } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import pixelmatch from 'pixelmatch';
@@ -22,6 +21,7 @@ import { PNG } from 'pngjs';
 import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
 import { SCREENS, SIZES, LINE_UP, PRINTS, PAPER, PRINT_CLEAN } from './screens.mjs';
 import { looksAfter, readPart, takes } from './parts.mjs';
+import { previewServer, PRELUDE, DAY, FIXED_CLOCK, HARMLESS } from './page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -65,39 +65,7 @@ if (!existsSync(join(preview, 'dist', 'app.js'))) {
     process.exit(1);
 }
 
-// The preview, served from this folder on a free port.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.ics': 'text/calendar', '.csv': 'text/csv', '.wasm': 'application/wasm' };
-const server = createServer((req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-    const file = join(preview, path.endsWith('/') ? `${path}index.html` : path);
-    if (!file.startsWith(preview) || !existsSync(file)) {
-        res.writeHead(404);
-        res.end();
-        return;
-    }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    res.end(readFileSync(file));
-});
-
-// Helpers every screen's steps can use. settle() waits for the page to stop changing.
-const PRELUDE = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const settle = () => wait(500);
-function sr(tag) { const e = deep(document, tag)[0]; if (!e) throw new Error('no ' + tag); return e.shadowRoot; }
-function nav(name) { const b = [...sr('c-kvell-nav').querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(name)); if (!b) throw new Error('no ' + name + ' in the screens list'); b.click(); }
-function view(key) { sr('c-kvell-app').querySelector('[data-view=' + key + ']').click(); }
-function clickText(host, re) { const b = [...sr(host).querySelectorAll('button,[role=button],a')].find((x) => re.test(x.textContent.trim()) || re.test(x.getAttribute('aria-label') || '')); if (!b) throw new Error('no ' + re + ' in ' + host); b.click(); }
-function blurAll() { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; if (e && e.blur) e.blur(); }`;
-
-const DAY = '2026-12-07';
-// The same moment on every run: the preview's own day (Monday 7 December 2026) at 8:00 AM in New York,
-// the clock running on from there as the page does.
-const FIXED_CLOCK = `(() => { const base = Date.UTC(2026, 11, 7, 13, 0, 0); const start = performance.now(); const Real = Date;
-  class Fixed extends Real { constructor(...a) { if (a.length) super(...a); else super(base + (performance.now() - start)); } static now() { return base + (performance.now() - start); } }
-  globalThis.Date = Fixed; })();`;
-
-// Console errors known to be harmless: the preview's LWC engine is older than the compiler's, which LWC
-// reports on every page (the screens work the same).
-const HARMLESS = [/LWC WARNING: current engine is v[\d.]+, but template was compiled with v[\d.]+/];
+const server = previewServer(preview);
 
 // A header fixed over the top of the page, as Salesforce's is, with Kvell told how tall it is.
 const hostHeader = (px) => `const bar = document.createElement('div');

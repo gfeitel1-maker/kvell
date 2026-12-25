@@ -12,7 +12,7 @@ const typescript = {
 };
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', 'cloudflare/trial/public/**', 'cloudflare/trial/.wrangler/**', '**/*.d.ts', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'core/preview/dist/**', 'windows/dist/**', 'cloudflare/public/**', 'cloudflare/node_modules/**', 'cloudflare/.wrangler/**', 'cloudflare/trial/public/**', 'cloudflare/trial/.wrangler/**', '**/*.d.ts', '.claude/**', 'preview/dist/**', 'desktop/dist/**', 'cloud/**', 'core/engine/target/**', '.screen-check/**'] },
     js.configs.recommended,
     { files: ['**/*.ts'], processor: typescript },
     {
@@ -85,7 +85,7 @@ module.exports = [
         languageOptions: { globals: { ...globals.node, ...globals.jest } }
     },
     {
-        files: ['core/preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js', 'scripts/previewForm.test.js', 'scripts/taken.test.js', 'scripts/engineering/*.js'],
+        files: ['core/preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js', 'scripts/previewForm.test.js', 'scripts/strangeAnswers.test.js', 'scripts/taken.test.js', 'scripts/engineering/*.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.browser, ...globals.jest } }
     }
 ];

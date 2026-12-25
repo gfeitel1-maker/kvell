@@ -23,7 +23,8 @@
     "rules:build": "cd core/engine && cargo build -j 2 -p kvell-engine-wasm --release --target wasm32-unknown-unknown --locked && cp \"${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/kvell_engine_wasm.wasm\" ../screens/staticresources/kvellRules.resource && chmod 644 ../screens/staticresources/kvellRules.resource",
     "door:build": "cd core/engine && cargo build -j 2 -p kvell-door-wasm --release --target wasm32-unknown-unknown --locked && cp \"${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/kvell_door_wasm.wasm\" ../door/kvellDoor.wasm && chmod 644 ../door/kvellDoor.wasm",
     "screens": "node skills/test/screen-check/check.mjs",
-    "screens:accept": "node skills/test/screen-check/check.mjs --accept"
+    "screens:accept": "node skills/test/screen-check/check.mjs --accept",
+    "words": "node skills/test/screen-check/words.mjs"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",
