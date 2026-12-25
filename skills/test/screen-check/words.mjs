@@ -30,7 +30,7 @@ const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1].split(',') : null;
 const goOn = args.includes('--all');
 const LEFT = JSON.parse(readFileSync(join(here, 'words-left.json'), 'utf8'));
-const DEADLINE_MS = 10 * 60 * 1000;
+const DEADLINE_MS = 12 * 60 * 1000; // within the GitHub job's 15, after its setup
 // Screens a phone lays out its own way, so read there too.
 const PHONE = ['today', 'coverage-day', 'teachers-person', 'teacher-week', 'rooms', 'time-off', 'to-send', 'setup', 'calendar'];
 

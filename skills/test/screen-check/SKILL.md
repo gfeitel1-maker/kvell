@@ -228,15 +228,17 @@ every screen of `screens.mjs` and its printed pages, with the further pop-ups an
 and reads what each shows or has read out. It takes no pictures, and the copy it builds is under `.screen-check/`,
 never in any part's build.
 
-1. Run `npm run words` (about four minutes; GitHub runs it on every pull request, and "Screen check" needs it).
+1. Run `npm run words` (about five and a half minutes; GitHub runs it on every pull request, and "Screen check" needs it).
    On a shared computer run it alone. `-- --only more-write,rooms` opens only those; `--all` goes on past a
    screen that fails to open.
 2. It prints each text still holding an early childhood word, with the component and where it was opened, and
    how many screens, pop-ups and printed pages it opened (also in `.screen-check/strange/report.txt`).
 3. For each: ask the sheet for the word (`kvellWords`). Only where that word must stay, add it to
-   `words-left.json` with why. An entry no longer found fails, so the list only gets shorter.
-4. A new screen in `screens.mjs` needs a line in `SHOWS` (`words-screens.mjs`): the component that shows it
-   opened. A new component with words that nothing opens fails until an opening is added, or it is listed in
+   `words-left.json` with why and, in `in`, the components that show it. A listed text ends where its words
+   end. An entry no longer found in one of its components fails, so the list only gets shorter.
+4. A new screen in `screens.mjs` needs a line in `SHOWS` (`words-screens.mjs`): what the opening itself
+   brings (`component >> selector`), never the screen that holds it; the check fails if it was showing
+   before the last click. One that is the screen already there goes in `ALREADY_THERE`. Count it in `OPENED`. A new component with words that nothing opens fails until an opening is added, or it is listed in
    `NOT_OPENED` with why. Steps find a screen by its key, and ask the sheet for a word (`sheetSaid`) or a
    made-up name (`named`), never writing either in English.
 
