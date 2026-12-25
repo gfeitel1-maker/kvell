@@ -34,4 +34,24 @@ const STRANGE = {
     examples: { ageGroups: ['Glimmers', 'Glooms'], rooms: ['Glimmers 1', 'Glooms 2'] }
 };
 
-module.exports = { STRANGE };
+/** What a screen says on a page: its text and what it has read out or shown faintly, through every shadow root. */
+function saidOn(node, out = []) {
+    if (!node || node.nodeName === 'STYLE') return out;
+    if (node.nodeType === 3) {
+        if (node.textContent.trim()) out.push(node.textContent.trim());
+        return out;
+    }
+    for (const name of ['aria-label', 'placeholder', 'title']) {
+        const said = node.getAttribute?.(name);
+        if (said) out.push(said);
+    }
+    if (node.shadowRoot) saidOn(node.shadowRoot, out);
+    for (const child of node.childNodes) saidOn(child, out);
+    return out;
+}
+
+/** Early childhood's words among some texts: none, on a screen that asks the strange sheet for every one. */
+const EARLY = /(?<![\w-])(teachers?|(class)?rooms?|age groups?|child(ren)?|school( year)?|naps?|leads?|assistants?|floats?|substitutes?|ratios?|toddlers?|infants?|preschool|pre-k|special programs?)(?![\w-])/i;
+const leftOn = (texts) => texts.filter((t) => EARLY.test(t));
+
+module.exports = { STRANGE, saidOn, leftOn };
