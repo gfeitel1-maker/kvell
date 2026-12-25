@@ -19,7 +19,7 @@ public without sharing class KvellTestAccess {
         else undelete rows;
     }
 
-    /** The same, past the triggers of the two access objects. */
+    /** The same, past the triggers of the two access objects, and of the one that says which jobs are one person's. */
     public static void past(String operation, SObject row) {
         past(operation, new List<SObject>{ row });
     }
@@ -29,14 +29,17 @@ public without sharing class KvellTestAccess {
         pastTheTriggers(operation, rows);
         KvellAccessStore.moved = null; // as a new transaction would find it
         KvellAccessStore.forget();
+        KvellPersonJobs.forget();
     }
 
     private static void pastTheTriggers(String operation, List<SObject> rows) {
+        KvellPersonJobs.openInTest = true;
         KvellAccessStore.openInTest = true;
         try {
             plainly(operation, rows);
         } finally {
             KvellAccessStore.openInTest = false;
+            KvellPersonJobs.openInTest = false;
         }
     }
 

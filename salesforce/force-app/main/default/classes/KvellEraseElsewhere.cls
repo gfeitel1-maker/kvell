@@ -29,27 +29,55 @@ public without sharing class KvellEraseElsewhere {
         if (!KvellAccessStore.movedOver() || !KvellAccess.canErase()) throw new KvellDoor.RefusalException(ONLY);
         Datetime now = Datetime.now();
         String given = KvellIdNumbers.tidy(idNumber);
-        Boolean isNamed = false;
+        List<Kvell_Teacher__c> named = new List<Kvell_Teacher__c>();
         List<Kvell_Teacher__c> found = new List<Kvell_Teacher__c>();
         if (!KvellErase.sameName(name, '')) {
             // Every name that could be the same holds this piece; which is, is told here.
             String piece = KvellErase.likePieceOf(name);
             String pattern = piece == null ? '%' : '%' + piece + '%';
-            for (Kvell_Teacher__c t : [SELECT Id, Name, Employee_Number__c FROM Kvell_Teacher__c WHERE Erased__c = false AND Name LIKE :pattern WITH SYSTEM_MODE]) {
-                if (!KvellErase.sameName(t.Name, name)) continue;
-                isNamed = true;
+            for (Kvell_Teacher__c t : [
+                SELECT Id, Name, Employee_Number__c, Center__c FROM Kvell_Teacher__c WHERE Erased__c = false AND Name LIKE :pattern WITH SYSTEM_MODE ORDER BY CreatedDate, Id
+            ]) if (KvellErase.sameName(t.Name, name)) named.add(t);
+            for (Kvell_Teacher__c t : eachOnce(named)) {
                 String held = KvellIdNumbers.tidy(t.Employee_Number__c);
                 if (given == null || (held != null && KvellIdNumbers.same(held, given))) found.add(t);
             }
         }
         Map<String, Object> answer = new Map<String, Object>{
-            'ok' => true, 'now' => now, 'found' => !isNamed ? 'none' : found.isEmpty() ? 'otherNumber' : found.size() == 1 ? 'one' : 'several'
+            'ok' => true, 'now' => now, 'found' => named.isEmpty() ? 'none' : found.isEmpty() ? 'otherNumber' : found.size() == 1 ? 'one' : 'several'
         };
         if (found.size() == 1) {
             answer.put('id', found[0].Id);
             answer.put('name', found[0].Name);
         }
         return answer;
+    }
+
+    /**
+     * These teachers, each person once: by a job in a department whoever is signed in opens, so nothing says there is another, or else by the
+     * first. Who has several jobs is asked only where two have the name.
+     */
+    private static List<Kvell_Teacher__c> eachOnce(List<Kvell_Teacher__c> named) {
+        KvellPersonJobs.forget();
+        Boolean isAnyoneJoined = false;
+        if (named.size() > 1) for (Kvell_Teacher__c t : named) if (KvellPersonJobs.isJoined(t.Id)) isAnyoneJoined = true;
+        if (!isAnyoneJoined) return named;
+        Set<Id> open = new Map<Id, Kvell_Center__c>(KvellLocations.all()).keySet();
+        List<Kvell_Teacher__c> opened = new List<Kvell_Teacher__c>();
+        List<Kvell_Teacher__c> others = new List<Kvell_Teacher__c>();
+        for (Kvell_Teacher__c t : named) {
+            if (open.contains(t.Center__c)) opened.add(t);
+            else others.add(t);
+        }
+        opened.addAll(others);
+        List<Kvell_Teacher__c> once = new List<Kvell_Teacher__c>();
+        Set<Id> met = new Set<Id>();
+        for (Kvell_Teacher__c t : opened) {
+            if (met.contains(t.Id)) continue;
+            once.add(t);
+            met.addAll(KvellPersonJobs.sameAs(t.Id));
+        }
+        return once;
     }
 
     /**
@@ -73,6 +101,7 @@ public without sharing class KvellEraseElsewhere {
         Date today = Date.valueOf(Datetime.now().format('yyyy-MM-dd', KvellLocations.zoneOf(t.Center__r)));
         if (t.Active__c && !(t.Inactive_From__c != null && t.Inactive_From__c <= today)) throw new KvellDoor.RefusalException(NOT_YET);
         nothingPlanned(t.Id, today);
+        if (KvellPersonJobs.isJoined(t.Id)) throw new KvellDoor.RefusalException(NOT_YET); // DATA-73
         try {
             return KvellErase.carryOut(t.Center__c, t, today, true);
         } catch (KvellDoor.RefusalException e) {

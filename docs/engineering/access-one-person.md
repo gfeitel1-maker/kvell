@@ -1,8 +1,7 @@
 # One person with several jobs
 
-How Kvell's doors keep that two or more teachers, each in a department of their own, are one person (DATA-69 to DATA-74). It is for the Rust door and `memoryDoor.js`.
-**Salesforce's door doesn't do it yet,** so nobody is joined there, and its test lists the shared cases about it as not played ([access-salesforce.md](access-salesforce.md)).
-No screen offers it yet either, and `core/door/host.ts` answers no call for it, so nobody can reach it: not a screen, not the connector.
+How Kvell's doors keep that two or more teachers, each in a department of their own, are one person (DATA-69 to DATA-74). All three doors do it: the Rust one, `memoryDoor.js` and Salesforce's ("On Salesforce", below).
+No screen offers it yet, `core/door/host.ts` answers no call for it and no Apex a screen can call does, so nobody can reach it: not a screen, not the connector.
 
 A teacher (`Kvell_Teacher__c`) stays what they were: one department's record of someone, with its own name, contact, role and usual week. Here each is called a job. Only someone with two jobs or more has anything new.
 
@@ -64,9 +63,31 @@ Kvell never says that two teachers may be one person, whether their names or num
   To say the number is wrong would be untrue, and would tell the same to anyone who knows it is right.
 - **Removing a location opened from a Kvell file with everything in it** (FILE-10), while anyone there is joined. It is refused as one with teachers in it, and `load` says it isn't `removable`.
 
+## On Salesforce
+
+| Here | There |
+|---|---|
+| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text. A center where nobody is joined has none |
+| `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
+| what reads and keeps `joined` | `KvellPersonJobs`, alone |
+
+- **Nobody can look it up.** The object is private, in no permission set, with no tab, report, search, history or feed, so a Kvell user's own query, list or report finds nothing.
+  `Job` is the teacher's id as text, not a link to the teacher: Salesforce would show a link on the teacher's own page, and can't keep one from being used twice. Whoever administers Salesforce can read it, as they can everything ([access-salesforce.md](access-salesforce.md), "What protects both").
+- **A job once at most** is Salesforce's own rule there (`Job__c` is unique), so two saves at once can't join one job twice.
+- **Only Kvell writes it.** A trigger (`KvellPersonJobRecords`) refuses every save, delete and restore but `KvellPersonJobs`' own.
+- **The locks,** in the order every other change takes them: the access records, the teachers, the ID numbers' record. So of two joins at once the second waits, then finds what the first did. When the wait is too long the answer is the same one sentence.
+  A change of an ID number, and an erasure, ask who is joined once they hold the teacher.
+- **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go; and none in a center not moved over. Nothing else asks.
+- **What goes wrong inside** is kept for support ("One person's jobs"), and whoever asked is told the same one sentence.
+- **A teacher deleted in Salesforce's own pages** by whoever administers it leaves a row that names nobody, so none of it can be read, as above, until the row is put right.
+
 ## Keeping it
+
+On Salesforce it is records, so nothing here is needed there; an older version is kept out by a test ([access-move.md](access-move.md), "Going back to an older version of Kvell"). In the other doors:
+
 
 `kept.ts` keeps a state that has `joined` under a third name, `state joined`, and leaves under both older ones, `state` and `state over`, the text that isn't JSON ([access-move.md](access-move.md), "Going back to an older version of Kvell"). A Kvell that knows `access` and not `joined` would read the state, leave
 `joined` out and write the rest back; now it can't read it, says so and writes nothing. The first save with `joined` reads it back and is taken back if it isn't what was made, and a state without it is never written over one with it. `rustDoor.ts` names it among the parts of the state it reads.
 
-Rust and `memoryDoor.js` are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards, and by the random twin run, which joins and takes apart too.
+All three doors are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards. Salesforce plays all but six, whose `joined` its records can't hold: text, and a job joined twice.
+Rust and `memoryDoor.js` are held by the random twin run too, which joins and takes apart as well.

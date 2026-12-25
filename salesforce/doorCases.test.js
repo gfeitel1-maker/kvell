@@ -134,7 +134,7 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
             const base = clone(access.bases[c.base]);
             const door = memoryDoor(base.records, { me: null, users: base.users, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
             for (const { by, do: what, with: given } of c.earlier) {
-                const done = what === 'accessPage' ? door.accessPage({ by }) : what === 'changeAccess' ? door.changeAccess(clone(given), { by }) : door.apply(clone(given), { by });
+                const done = what === 'accessPage' ? door.accessPage({ by }) : what === 'changeAccess' ? door.changeAccess(clone(given), { by }) : what === 'changePerson' ? door.changePerson(clone(given), { by }) : door.apply(clone(given), { by });
                 if (done.ok === refused.has(i)) wrong.push([i, what, done]);
             }
         });

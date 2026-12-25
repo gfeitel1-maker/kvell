@@ -55,6 +55,7 @@ public with sharing class KvellDoor {
         here = null;
         atHome.clear();
         KvellIdNumbers.reset(); // what an earlier change read of the ID numbers is not this one's (DATA-64)
+        KvellPersonJobs.forget(); // nor of who has several jobs
         Savepoint sp = Database.setSavepoint();
         try {
             KvellAnswers.at(null);
@@ -568,7 +569,7 @@ public with sharing class KvellDoor {
         }
     }
 
-    private static Datetime parseSeen(Object value) {
+    public static Datetime parseSeen(Object value) {
         if (value == null || String.isBlank(String.valueOf(value))) {
             throw new RefusalException('That didn\'t go through. Please reload the page and try again.');
         }
@@ -1092,6 +1093,8 @@ public with sharing class KvellDoor {
     // ---------- ID numbers (DATA-63 to DATA-66, FILE-21) ----------
 
     private static final String NEEDS_ONE = 'Every teacher needs an ID number.';
+    /** DATA-72: said without why, since another of their jobs may be where this admin can't look. */
+    private static final String NUMBER_STAYS = 'This ID number can\'t be changed here. ';
     private static final String NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
     private static final String BUSY = 'Someone is adding or numbering teachers right now, so nothing was saved. Please try again in a moment.';
 
@@ -1148,11 +1151,32 @@ public with sharing class KvellDoor {
     /** DATA-65: "Jordan Lee already has ID number 12.", the name left out ("Another teacher") when the holder is at a location this admin can't open (ACCESS-42). */
     private static String alreadyHas(KvellIdNumbers.Holder h) {
         String who = h.name;
+        String held = h.held;
         if (h.teacherId != null) {
-            List<Kvell_Teacher__c> seen = [SELECT Name, Center__c FROM Kvell_Teacher__c WHERE Id = :h.teacherId WITH USER_MODE];
-            who = seen.isEmpty() || KvellLocations.isRefused(seen[0].Center__c) ? 'Another teacher' : (String.isBlank(seen[0].Name) ? '(no name)' : seen[0].Name.trim());
+            who = 'Another teacher';
+            // Of one person's jobs, the one this admin can open, so nothing says there is another.
+            List<Id> theirs = KvellPersonJobs.sameAs(h.teacherId);
+            Map<Id, Kvell_Teacher__c> shown = new Map<Id, Kvell_Teacher__c>([SELECT Name, Center__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id IN :theirs WITH USER_MODE]);
+            for (Id one : theirs) {
+                Kvell_Teacher__c t = shown.get(one);
+                if (t == null || KvellLocations.isRefused(t.Center__c)) continue;
+                who = String.isBlank(t.Name) ? '(no name)' : t.Name.trim();
+                if (one != h.teacherId && KvellIdNumbers.tidy(t.Employee_Number__c) != null) held = KvellIdNumbers.tidy(t.Employee_Number__c);
+                break;
+            }
         }
-        return who + ' already has ID number ' + h.held + '.';
+        return who + ' already has ID number ' + held + '.';
+    }
+
+    /**
+     * DATA-72: while someone has several jobs, the number of one of them isn't changed by itself, nor by Undo. Asked with the teacher and the
+     * series' record held, so a join under way is either saved by then or waits, and then finds this change.
+     */
+    private static void numberStays(Id teacherId, SObject current, Object given, String nothing) {
+        String was = KvellIdNumbers.tidy(current.get('Employee_Number__c'));
+        String idNumber = KvellIdNumbers.tidy(given);
+        if (was == null ? idNumber == null : was.equals(idNumber)) return;
+        if (KvellPersonJobs.isJoined(teacherId)) throw new RefusalException(NUMBER_STAYS + nothing);
     }
 
     /**
@@ -1212,9 +1236,10 @@ public with sharing class KvellDoor {
      * and never one another teacher holds; the teacher's own, as it is now, is never refused.
      */
     private static Object renumbered(Id teacherId, SObject current, Object given, String name) {
+        numbersLocked();
+        numberStays(teacherId, current, given, 'Nothing was saved.');
         String idNumber = KvellIdNumbers.tidy(given);
         if (idNumber == null) throw new RefusalException(NEEDS_ONE);
-        numbersLocked();
         String now = KvellIdNumbers.tidy(current.get('Employee_Number__c'));
         if (now == null || !KvellIdNumbers.same(now, idNumber)) {
             KvellIdNumbers.Holder held = KvellIdNumbers.holder(teacherId, idNumber);
@@ -1455,7 +1480,8 @@ public with sharing class KvellDoor {
         List<Kvell_Change__c> last = [SELECT Group__c, CreatedDate FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
         if (last.isEmpty() || !isFile(last[0].Group__c) || !onlyFrom(location, last[0].Group__c)) return false;
         // Not everything is in the history: not a change made in Salesforce's own pages, nor a request that came in.
-        return !KvellLocations.changedSince(location, last[0].CreatedDate, new Set<String>()) && requestsFromFile(location);
+        // DATA-73: someone there joined with a job elsewhere counts as a change too, which neither may show.
+        return !KvellLocations.changedSince(location, last[0].CreatedDate, new Set<String>()) && requestsFromFile(location) && !KvellPersonJobs.isAnyoneJoinedAt(location);
     }
 
     @TestVisible
@@ -2017,6 +2043,11 @@ public with sharing class KvellDoor {
                 String label = (String) r.get('name');
                 SObject now = current.get(ids[i]);
                 if (now == null) throw new ChangedSinceException(label + ' was removed by someone else. Nothing was undone.');
+                // Said before who changed it since, who may be someone where this admin can't look.
+                if (op == 'update' && o == 'Kvell_Teacher__c' && names.contains('Employee_Number__c')) {
+                    Map<String, Object> numbers = (Map<String, Object>) r.get('before');
+                    if (numbers != null && numbers.containsKey('Employee_Number__c')) numberStays(ids[i], now, numbers.get('Employee_Number__c'), 'Nothing was undone.');
+                }
                 if (savedSince(now, since)) throw new ChangedSinceException(changedText(now, label, 'Nothing was undone.'));
                 if (op == 'create') {
                     Map<String, Object> was = new Map<String, Object>();
