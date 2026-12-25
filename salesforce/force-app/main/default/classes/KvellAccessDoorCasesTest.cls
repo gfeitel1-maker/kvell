@@ -323,7 +323,7 @@ private class KvellAccessDoorCasesTest {
     }
 
     /** The changes the base's history holds, each by the person it names; an Undo names one by its table id. */
-    private static void makeHistory(Map<String, Object> state) {
+    private static void makeHistory(Map<String, Object> state, Boolean isErased) {
         for (Object raw : listOf(state.get('history'))) {
             Map<String, Object> held = (Map<String, Object>) translated(raw);
             Kvell_Change__c change = new Kvell_Change__c(
@@ -333,7 +333,8 @@ private class KvellAccessDoorCasesTest {
             System.runAs(people.get((String) ((Map<String, Object>) raw).get('byId'))) {
                 insert change;
             }
-            Test.setCreatedDate(change.Id, Datetime.now().addMinutes(5)); // after the records it changed were saved
+            // After the records it changed were saved, for an undo of it. An erasure writes over it, which Salesforce refuses of a line made later than now.
+            if (!isErased) Test.setCreatedDate(change.Id, Datetime.now().addMinutes(5));
             ids.put((String) ((Map<String, Object>) raw).get('id'), String.valueOf(change.Id));
         }
     }
@@ -644,7 +645,7 @@ private class KvellAccessDoorCasesTest {
         makeRecords(base);
         moveOver(state);
         makeJoined(state);
-        makeHistory(state);
+        makeHistory(state, mapOf(c.get('call')).get('do') == 'erase');
 
         undoesTheOther = UNDOES_THE_OTHER.contains(index);
         String readThen = READ_BETWEEN.contains(index) ? KvellTestAccess.between() : null;
