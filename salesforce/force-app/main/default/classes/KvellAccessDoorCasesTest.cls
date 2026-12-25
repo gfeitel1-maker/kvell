@@ -53,6 +53,8 @@ private class KvellAccessDoorCasesTest {
     private static final Set<Integer> READ_BEFORE = new Set<Integer>{ 284, 328, 336, 387 };
     /** The cases where a teacher's times elsewhere changed since the call's records were read. */
     private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391, 406 };
+    /** The cases where the earlier calls tell nobody: a call here says it read a minute from now, so its being saved alone wouldn't show it. */
+    private static final Set<Integer> TOLD_NOBODY = new Set<Integer>{ 407 };
 
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{ 'centers', 'rooms', 'teachers', 'usualBlocks', 'absences', 'covers', 'dayChanges' };
@@ -558,7 +560,7 @@ private class KvellAccessDoorCasesTest {
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
             [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c],
-            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
+            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Length__c, Stretches__c, Version__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
         });
     }
 
@@ -625,6 +627,7 @@ private class KvellAccessDoorCasesTest {
             }
         }
         if (TOLD_SINCE.contains(index)) tellLater(name);
+        if (TOLD_NOBODY.contains(index)) Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c WHERE Told__c != null], name + ': an earlier call told someone');
         String before = c.get('unchanged') == true ? everything() : null;
         Map<String, Object> call = (Map<String, Object>) c.get('call');
         readBefore = READ_BEFORE.contains(index);
