@@ -5,6 +5,13 @@
         "Who's in your room on {Day}"
     ],
     "stays": {
-        "Covers in their room": "a fill-in field's name, stored inside centers' own wording"
+        "Covers in their room": "a fill-in field's name, stored inside centers' own wording",
+        "Center": "a fill-in field's name, stored inside centers' own wording",
+        "Center contact": "a fill-in field's name, stored inside centers' own wording",
+        "Hi {First name},\n\nAnother change to your day on {Day}.\n\n{What changed}\n\n{Where they are}\n\nThank you,\n{Center}": "a fill-in field's name, stored inside centers' own wording",
+        "Hi {First name},\n\nThere's a change to your day on {Day}.\n\n{What changed}\n\n{Where they are}\n\nThank you,\n{Center}": "a fill-in field's name, stored inside centers' own wording",
+        "Hi {First name},\n\nYour day on {Day} is back to how it was. Nothing has changed after all.\n\nThank you,\n{Center}": "a fill-in field's name, stored inside centers' own wording",
+        "Hi {First name},\n\nYour time off on {Dates} can't be approved. Please talk to {Center contact}.\n\nThank you,\n{Center}": "a fill-in field's name, stored inside centers' own wording",
+        "Hi {First name},\n\nYour time off on {Dates} is approved.\n\nThank you,\n{Center}": "a fill-in field's name, stored inside centers' own wording"
     }
 }

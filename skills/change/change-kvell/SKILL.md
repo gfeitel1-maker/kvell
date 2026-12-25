@@ -75,6 +75,7 @@ How it fits together, in five lines:
 - What a kind of department calls things is on its sheet (`core/screens/lwc/kvellKinds`, `docs/protocol/kinds.md`), read
   through `kvellWords`. A screen's texts that still write one ("teacher", "school year") are listed in
   `scripts/fixedWords/<screen>.json`; change one to ask for the word and take it off the list, and delete the file with its last.
+  Then lower the count in `scripts/kinds.test.js` (`MOST_LISTED`); it never goes up.
 
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;
 skip that step.

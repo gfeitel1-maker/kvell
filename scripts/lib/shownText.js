@@ -19,6 +19,16 @@ function screenFiles(dir = LWC) {
 }
 
 /**
+ * What a backslash and what follows it stand for, from the character after the backslash: the text, and how many
+ * characters it took. A line break or a tab stays a break between words, and a character by its number is itself.
+ */
+function escaped(source, i) {
+    const hex = /^(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2}))/i.exec(source.slice(i, i + 12));
+    if (hex) return { text: String.fromCodePoint(parseInt(hex[1] ?? hex[2] ?? hex[3], 16)), length: hex[0].length };
+    return { text: { n: '\n', r: '\r', t: '\t', '\n': '' }[source[i]] ?? source[i], length: 1 };
+}
+
+/**
  * The strings and template text a script holds, with their lines, leaving out comments and import paths.
  * A small reader of JavaScript's own marks: quotes, template text (with `${}` inside), comments and
  * regular expressions (a `/` where a value can't end starts one).
@@ -33,8 +43,10 @@ function textsOf(source) {
         let text = '';
         while (i < source.length && source[i] !== end) {
             if (source[i] === '\\') {
-                text += source[i + 1] === 'n' ? '\n' : source[i + 1];
-                i += 2;
+                const said = escaped(source, i + 1);
+                lineAt(i, i + 1 + said.length);
+                text += said.text;
+                i += 1 + said.length;
             } else text += source[i++];
         }
         i++;
@@ -46,8 +58,10 @@ function textsOf(source) {
         let at = line;
         while (i < source.length && source[i] !== '`') {
             if (source[i] === '\\') {
-                text += source[i + 1];
-                i += 2;
+                const said = escaped(source, i + 1);
+                lineAt(i, i + 1 + said.length);
+                text += said.text;
+                i += 1 + said.length;
             } else if (source[i] === '$' && source[i + 1] === '{') {
                 found.push({ line: at, text });
                 text = '';
@@ -131,18 +145,35 @@ function templateTexts(source) {
     return found.map((t) => t.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
-/** The texts one screen file holds that may be shown: not a name in code ("ageGroup", "room"), a selector or a list of classes. */
+/** One lower-case word chosen by a number, as in `n === 1 ? 'child' : 'children'`: text, though each stands alone. Not where it asks for the word: `word(n === 1 ? 'room' : 'rooms')`. */
+const ONE_OR_MANY = /(?<!\bword\([\w.]+ )[!=]== 1 \? '([a-z]+)' : '([a-z]+)'/g;
+
+/**
+ * The texts a script holds that may be shown: not a name in code ("ageGroup", "room"), a selector or a list of classes.
+ * One lower-case word is a name in code only with no space beside it: the "children" of `${n} children` is text.
+ */
+function scriptTexts(source) {
+    const texts = textsOf(source).map((t) => t.text).filter((t) => t.trim() && !/^[a-z]\S*$/.test(t) && !/\bkv-|\[(aria|data)-/.test(t));
+    return [...texts.map((t) => t.trim()), ...[...source.matchAll(ONE_OR_MANY)].flatMap(([, one, many]) => [one, many])];
+}
+
+/** The texts one screen file holds that may be shown. */
 function shownTexts(file) {
     if (file.endsWith('.html')) return templateTexts(fs.readFileSync(path.join(root, file), 'utf8'));
-    return textsOf(readSource(path.join(root, file))).map((t) => t.text.trim())
-        .filter((t) => t && !/^[a-z][^\s]*$/.test(t) && !/\bkv-|\[(aria|data)-/.test(t));
+    return scriptTexts(readSource(path.join(root, file)));
 }
 
 /**
- * A sheet's words written out (docs/protocol/kinds.md, KIND-6), with the names only a preschool uses. Not "center", which
- * on People and access means the whole organization, nor "admin", which is also whoever uses Kvell.
+ * A sheet's words written out (docs/protocol/kinds.md, KIND-6), with the names only a preschool uses. Not "admin", which
+ * is also whoever uses Kvell.
  */
 const SHEET_WORD = /(?<![\w-])(teachers?|(class)?rooms?|age groups?|child(ren)?|kids?|school|naps?|leads?|assistants?|floats?|substitutes?|ratios?|usual schedules?|planning time|special programs?|toddlers?|infants?|preschool|pre-k)(?![\w-])/i;
+const CENTER = /(?<![\w-])centers?(?![\w-])/i;
+/** People and access and the move to it, where a center is the whole organization. */
+const WHOLE_CENTER = /^kvell(People|Move)(?![a-z])/;
+
+/** Whether a text on this screen (its folder) writes a sheet's word itself. */
+const writesSheetWord = (screen, text) => SHEET_WORD.test(text) || (CENTER.test(text) && !WHOLE_CENTER.test(screen));
 
 /** The texts that write a sheet's word themselves, screen by screen (its folder), in order. */
 function fixedWords() {
@@ -150,10 +181,10 @@ function fixedWords() {
     for (const file of screenFiles()) {
         const screen = file.split('/')[3];
         if (screen === 'kvellKinds') continue; // where they belong
-        const texts = shownTexts(file).filter((t) => SHEET_WORD.test(t));
+        const texts = shownTexts(file).filter((t) => writesSheetWord(screen, t));
         if (texts.length) (found[screen] ??= []).push(...texts);
     }
     return Object.fromEntries(Object.entries(found).map(([screen, texts]) => [screen, texts.sort()]));
 }
 
-module.exports = { fixedWords, screenFiles, textsOf, templateTexts, shownTexts };
+module.exports = { fixedWords, screenFiles, scriptTexts, textsOf, templateTexts, shownTexts, writesSheetWord };

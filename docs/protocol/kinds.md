@@ -8,7 +8,7 @@ Where it lives: `core/screens/lwc/kvellKinds` (the contract, and one file a shee
 words. Which word is shown is worked out once, as records are read (`kvellRecords`, by `kvellWords.wordsFor`): a
 center's records come with `words`, to show, and `ownWords`, what the center typed. A sheet's word still written on a
 screen is listed in `scripts/fixedWords`, one file a screen: `toMove` is to be asked for instead and comes off the
-list when it is; `stays` is not the sheet's word, each with why.
+list when it is; `stays` is not the sheet's word, each with why, and how many times where it is more than once.
 
 | ID | Statement | Status |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ list when it is; `stays` is not the sheet's word, each with why.
 | KIND-2 | A sheet MUST ask only for what Kvell already does: the roles Kvell stores, every one counted, a need said by ratio, and the pieces and steps there are. | in force |
 | KIND-3 | A word MUST be the center's own when it typed one; else, for a plural, one made from the center's own singular (SHOW-2); else its sheet's; else Kvell's, which are early childhood's. On early childhood's sheet a center's words MUST come to what it typed and nothing more, so nothing it sees, saves or sends changes for having a sheet. | in force |
 | KIND-4 | Only the words the center typed MUST ever be saved: Setup's boxes, a save of them and a Kvell file MUST hold those alone, never a word that is its sheet's. | in force |
-| KIND-5 | Code that ships MUST NOT name a department outside its sheet, but in the places a test lists, each with why; the list only gets shorter. | in force |
-| KIND-6 | A shared screen MUST ask for a sheet's word, never write it itself. The texts that still do are listed screen by screen, and a text that isn't listed, or is listed and gone, fails the build. "Center" on People and access means the whole organization and isn't a sheet's word there. | in force |
+| KIND-5 | Code that ships MUST NOT name a department outside its sheet, but in the places a test lists, each with why; the list only gets shorter, held to a number in the test that only goes down. | in force |
+| KIND-6 | A shared screen MUST ask for a sheet's word, never write it itself. The texts that still do are listed screen by screen, and a text that isn't listed, or is listed and gone, or is written more often than listed, fails the build. The lists only get shorter, held to numbers in the test that only go down. "Center" on People and access, and on the move to it, means the whole organization and isn't a sheet's word there. "Admin" is also whoever uses Kvell, so the check doesn't look for it; nor can it see one lower-case word that code keeps by itself, which looks like a name in code. | in force |
 | KIND-7 | What a sheet hasn't MUST NOT be offered in Setup: no "New school year" without a school year, and no word to rename for a nap or a role it hasn't. | in force |
 | KIND-8 | A location MUST keep which sheet it has, blank meaning early childhood. | planned |
 | KIND-9 | A location or a file with a sheet Kvell doesn't know MUST be refused in words, never taken for early childhood. | planned |

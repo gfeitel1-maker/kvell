@@ -18,10 +18,13 @@
         "Toddlers 1 (example)",
         "Toddlers 1 (example)",
         "assistant teacher",
+        "children",
+        "children",
         "children from",
         "children per",
         "children per",
         "children per",
+        "children.",
         "head teacher",
         "lead teacher",
         "needs its number of children.",
@@ -29,8 +32,14 @@
         "supply teacher"
     ],
     "stays": {
-        "age groups": "a name a spreadsheet may give a sheet or a column, the same for every department",
-        "age group": "a name a spreadsheet may give a sheet or a column, the same for every department",
+        "age groups": {
+            "times": 2,
+            "why": "a name a spreadsheet may give a sheet or a column, the same for every department"
+        },
+        "age group": {
+            "times": 3,
+            "why": "a name a spreadsheet may give a sheet or a column, the same for every department"
+        },
         "children per teacher": "a name a spreadsheet may give a sheet or a column, the same for every department",
         "children per adult": "a name a spreadsheet may give a sheet or a column, the same for every department",
         "child count": "a name a spreadsheet may give a sheet or a column, the same for every department",

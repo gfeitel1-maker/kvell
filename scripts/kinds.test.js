@@ -10,7 +10,7 @@ const { toCenterData } = require('c/kvellRecords');
 const { SAID_BEFORE, wordBefore, pluralBefore } = require('./lib/wordsBefore');
 const { STRANGE } = require('./lib/strangeSheet');
 const { sourcesUnder, readSource, walk } = require('./lib/sourceFiles');
-const { fixedWords, shownTexts, templateTexts } = require('./lib/shownText');
+const { fixedWords, scriptTexts, shownTexts, templateTexts, writesSheetWord } = require('./lib/shownText');
 
 const root = path.join(__dirname, '..');
 const rel = (file) => path.relative(root, file).split(path.sep).join('/');
@@ -162,7 +162,11 @@ describe('how a word is found', () => {
 const SHIPPED = ['core/screens', 'core/door', 'core/engine', 'salesforce', 'windows', 'cloudflare', 'core/build', 'core/preview'];
 const NOT_SHIPPED = /(^|\/)(__tests__|tests|cases|compare|examples|skills)\/|\.test\.m?js$|Test\.cls$|^core\/preview\/centers\/|^core\/screens\/lwc\/kvellKinds\/|package-lock\.json$/;
 const DEPARTMENTS = new RegExp(Object.keys(KINDS).map((k) => k.replace(/([A-Z])/g, '[\\s_-]?$1')).join('|'), 'i');
-/** Where a department is still named, each with why. It only gets shorter. */
+/**
+ * Where a department is still named, each with why. It only gets shorter: one that is gone comes off, and MOST_NAMED
+ * goes down with it. MOST_NAMED never goes up.
+ */
+const MOST_NAMED = 6;
 const STILL_NAMED = {
     'core/engine/rules/src/early_childhood.rs': 'the file of the ratio\'s rules, which gets a name of its own',
     'core/engine/rules/src/lib.rs': 'that file, asked',
@@ -178,6 +182,7 @@ test('KIND-5 no shipped code names a department outside its sheet, but where the
     expect(files.length).toBeGreaterThan(300);
     const named = files.filter((f) => DEPARTMENTS.test(f) || DEPARTMENTS.test(withoutComments(fs.readFileSync(path.join(root, f), 'utf8'))));
     expect(named.sort()).toEqual(Object.keys(STILL_NAMED).sort());
+    expect(named).toHaveLength(MOST_NAMED);
     for (const said of ['Early childhood', 'early_childhood', 'earlyChildhood', 'an early-childhood center']) expect([said, DEPARTMENTS.test(said)]).toEqual([said, true]);
     expect(withoutComments('a(); // Early childhood\n/** Early childhood */ b(\'http://x\')')).not.toMatch(DEPARTMENTS);
     expect(withoutComments("say('Early childhood');")).toMatch(DEPARTMENTS);
@@ -186,15 +191,31 @@ test('KIND-5 no shipped code names a department outside its sheet, but where the
 const LISTS = path.join(__dirname, 'fixedWords');
 const listed = Object.fromEntries(fs.readdirSync(LISTS).map((f) => [f.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(path.join(LISTS, f), 'utf8'))]));
 const now = fixedWords();
+/**
+ * How many texts the lists hold, all screens together. They only get shorter: when a text comes off, its number here
+ * goes down with it. Neither ever goes up, so a new text is asked for (kvellWords), not listed, and one to move isn't
+ * excused as one that stays.
+ */
+const MOST_LISTED = { toMove: 130, stays: 50 };
+/** Every text a screen's list lets it write, each as often as it may: a text that stays is let once, or `times` where it says. */
+const allowed = ({ toMove = [], stays = {} } = {}) => [...toMove, ...Object.entries(stays).flatMap(([text, { times = 1 }]) => Array(times).fill(text))].sort();
 
 describe('KIND-6 a sheet\'s word is asked for, never written on a screen', () => {
     test.each([...new Set([...Object.keys(now), ...Object.keys(listed)])].sort().map((screen) => [screen]))('KIND-6 %s writes only what scripts/fixedWords still lists for it', (screen) => {
-        const { toMove = [], stays = {} } = listed[screen] ?? {};
-        const found = now[screen] ?? [];
         // A text here and not in the list: ask for the word (kvellWords). In the list and not here: it is gone, so take it off, and the file with its last one.
-        expect(found.filter((t) => !Object.hasOwn(stays, t))).toEqual([...toMove].sort());
-        expect(Object.keys(stays).filter((t) => !found.includes(t))).toEqual([]);
-        for (const why of Object.values(stays)) expect(why).toMatch(/\w+ \w+/);
+        expect(now[screen] ?? []).toEqual(allowed(listed[screen]));
+        for (const why of Object.values(listed[screen].stays ?? {})) expect(why.why ?? why).toMatch(/\w+ \w+/);
+    });
+
+    test('KIND-6 the lists only get shorter', () => {
+        const lists = Object.values(listed);
+        const toMove = lists.flatMap((l) => l.toMove).length;
+        expect({ toMove, stays: lists.flatMap(allowed).length - toMove }).toEqual(MOST_LISTED);
+    });
+
+    test('KIND-6 a text that stays is let as often as its list says, not wherever it is written', () => {
+        expect(allowed({ toMove: ['Add a room'], stays: { Teachers: 'a stored name', Rooms: { times: 2, why: 'a stored name' } } })).toEqual(['Add a room', 'Rooms', 'Rooms', 'Teachers']);
+        expect(allowed(listed.kvellHistory)).toEqual(['Rooms', 'Teachers']);
     });
 
     test('KIND-6 Setup and the Kvell file write none', () => {
@@ -206,6 +227,23 @@ describe('KIND-6 a sheet\'s word is asked for, never written on a screen', () =>
         const texts = sourcesUnder(path.join(root, 'core/screens/lwc/kvellGrid')).map(rel).filter((f) => !/__tests__/.test(f)).flatMap(shownTexts);
         expect(texts).toContain('Open the room.');
         expect(texts).not.toContain('room');
+    });
+
+    test('KIND-6 the check reads a word that stands alone between two values, after a line break, or chosen by a number', () => {
+        expect(scriptTexts('say(`${n} children`, `Add ${x} teacher to ${y} children.`)')).toEqual(['children', 'Add', 'teacher to', 'children.']);
+        expect(scriptTexts("say(`Add ${x} teacher`, n + ' rooms')")).toEqual(['Add', 'teacher', 'rooms']);
+        expect(scriptTexts('say(`Hello\\nTeachers are out`, `a\\u00a0room`, "One\\tTeacher")')).toEqual(['Hello\nTeachers are out', 'a\u00a0room', 'One\tTeacher']);
+        expect(scriptTexts("say(`${n} ${n === 1 ? 'child' : 'children'}`)")).toEqual(['child', 'children']);
+        expect(scriptTexts("say(word(n === 1 ? 'room' : 'rooms', words), kind === 'room', `room${id}`)")).toEqual([]);
+    });
+
+    test('KIND-6 the check looks for every word of the first sheet but "admin", and for "center" everywhere but on People and access and the move to it', () => {
+        const said = [...Object.values(LAST_RESORT.words), ...LAST_RESORT.roles.flatMap((r) => [r.word, r.plural ?? r.word])];
+        expect(said.filter((w) => !writesSheetWord('kvellGrid', `Here is the ${w}.`)).sort()).toEqual(LAST_RESORT.roles.filter((r) => r.value === 'admin').flatMap((r) => [r.word, r.plural ?? r.word]).sort());
+        for (const screen of ['kvellHome', 'kvellCalendar', 'kvellMonth', 'kvellMovement']) expect([screen, writesSheetWord(screen, 'The center is closed.')]).toEqual([screen, true]);
+        for (const screen of ['kvellPeople', 'kvellPeopleWords', 'kvellMove', 'kvellMoveWords']) {
+            expect([screen, writesSheetWord(screen, 'The center is closed.'), writesSheetWord(screen, 'The center has a room.')]).toEqual([screen, false, true]);
+        }
     });
 });
 

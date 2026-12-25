@@ -4,7 +4,13 @@
         "a cover in their room"
     ],
     "stays": {
-        "Rooms": "the name the history stores for an area; its chip says the center's word",
-        "Teachers": "the name the history stores for an area; its chip says the center's word"
+        "Rooms": {
+            "times": 4,
+            "why": "the name the history stores for an area; its chip says the center's word"
+        },
+        "Teachers": {
+            "times": 2,
+            "why": "the name the history stores for an area; its chip says the center's word"
+        }
     }
 }

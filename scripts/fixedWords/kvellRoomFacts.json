@@ -4,6 +4,9 @@
         "Child count not set",
         "Children",
         "Enter children",
-        "Enter the child count (0 or more)."
+        "Enter the child count (0 or more).",
+        "child",
+        "children",
+        "children"
     ]
 }
