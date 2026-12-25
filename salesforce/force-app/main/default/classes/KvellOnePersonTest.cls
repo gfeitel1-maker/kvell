@@ -361,10 +361,39 @@ private class KvellOnePersonTest {
         Assert.isTrue(big.length() > 130000 && big.length() <= 131072, 'nearly as long as a line can be: ' + big.length());
         for (Integer chunk = 0; chunk < 5; chunk++) {
             List<Kvell_Change__c> rows = new List<Kvell_Change__c>();
-            for (Integer i = 0; i < 10; i++) rows.add(new Kvell_Change__c(Center__c = places.get('Maple'), Label__c = 'Noted a room', Area__c = 'Rooms', Action__c = 'Added', Records__c = big));
+            for (Integer i = 0; i < 10; i++) rows.add(new Kvell_Change__c(Center__c = places.get('Maple'), Label__c = 'Not returning', Area__c = 'Teachers', Action__c = 'Changed', Records__c = big));
             insert rows;
         }
         big = null; // the test's own copy
+        Kvell_Change__c last = changing('Birch Ana', 'Email__c', null, 'ana@example.invalid');
+        insert last;
+        Test.setCreatedDate(last.Id, Datetime.now().addMinutes(1)); // after them all
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+        }, answer, 'what changed after them');
+    }
+
+    // DATA-81: whatever else a busy center does between the join and the change, more lines than are looked through, is passed over.
+    @IsTest
+    static void aBusyCentersOtherChangesDontHideIt() {
+        moveOver();
+        List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
+        tie('p1', both);
+        update new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Id = (Id) cards.get('Maple Ana'), Email__c = 'ana@example.invalid'), new Kvell_Teacher__c(Id = (Id) cards.get('Birch Ana'), Email__c = 'ana@example.invalid')
+        };
+        List<String> areas = new List<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Setup', 'Requests', 'Messages' };
+        List<Kvell_Change__c> others = new List<Kvell_Change__c>();
+        for (Integer i = 0; i < KvellOnePerson.mostLooked + 50; i++) {
+            others.add(new Kvell_Change__c(
+                Center__c = places.get(Math.mod(i, 2) == 0 ? 'Maple' : 'Birch'), Label__c = 'Another change', Area__c = areas[Math.mod(i, areas.size())], Action__c = 'Changed', Records__c = '[]'
+            ));
+        }
+        for (Integer i = 0; i < 50; i++) others.add(new Kvell_Change__c(Center__c = places.get('Maple'), Label__c = 'Added a teacher', Area__c = 'Teachers', Action__c = 'Added', Records__c = '[]'));
+        insert others;
         Kvell_Change__c last = changing('Birch Ana', 'Email__c', null, 'ana@example.invalid');
         insert last;
         Test.setCreatedDate(last.Id, Datetime.now().addMinutes(1)); // after them all

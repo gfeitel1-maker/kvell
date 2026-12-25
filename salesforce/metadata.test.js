@@ -1539,6 +1539,52 @@ describe('Salesforce files', () => {
         }
     });
 
+    test('DATA-81 every way a teacher\'s name, email, mobile or ID number changes is in the history as a change of Teachers, the only lines taking two jobs apart reads', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const one = apex('KvellOnePerson');
+        expect(one).toMatch(/DETAILS_AREA = 'Teachers';/);
+        expect(one).toMatch(/DETAILS_ACTIONS = new List<String>\{ 'Changed', 'Undone' \};/);
+        expect(one.match(/FROM Kvell_Change__c\s+WHERE Center__c IN :places AND Area__c = :DETAILS_AREA AND Action__c IN :DETAILS_ACTIONS/g)).toHaveLength(1);
+
+        // In Salesforce. A class new to one of these lists: if it changes any of the four, its line has to be of that area and one of those actions.
+        const matching = (pattern) => shippedApex().filter(([, src]) => pattern.test(bare(src))).map(([f]) => f).sort();
+        expect(matching(/\bnew Kvell_Teacher__c\s*\(/i)).toEqual([
+            'KvellDoor.cls', // the change itself, and their other jobs
+            'KvellErase.cls', // its line says "erase", and is no change of a detail; a line it writes over keeps its area
+            'KvellIdNumbers.cls', // numbers those who have none, with no line; a number isn't said when two are taken apart
+            'KvellOnePerson.cls' // the number that changes when two are joined or taken apart
+        ]);
+        expect(matching(/\bnew Kvell_Change__c\s*\((?!\s*Id\s*=)/i)).toEqual(['KvellDoor.cls', 'KvellEraseElsewhere.cls', 'KvellFormLink.cls', 'KvellMove.cls']);
+        expect(matching(/\bKvellDoor\s*\.\s*log\s*\(/i)).toEqual(['KvellController.cls', 'KvellErase.cls', 'KvellOnePerson.cls']);
+        expect(one).toMatch(/KvellDoor\.log\(was\.Center__c, NUMBER_CHANGED, 'Teachers', 'Changed',/);
+        const door = apex('KvellDoor');
+        const written = [...door.matchAll(/(?<!static Id |Kvell_Change__c )\b(?:log|lineOf)\((?!location, label, area)[^;]*;/g)].map(([call]) => call.replace(/\s+/g, ' '));
+        expect(written).toHaveLength(3);
+        expect(written[0]).toContain("(String) change.get('area'), (String) change.get('action')"); // what the screens and the connector send, below
+        expect(written[1]).toContain("'Teachers', 'Changed', null,"); // their other jobs
+        expect(written[2]).toContain("done.Area__c, 'Undone',"); // an Undo
+
+        // On the screens, which the connector's changes go through too: every file that makes a change of a teacher, and what each is kept as.
+        const lwc = path.join(repo, 'core/screens/lwc');
+        const screens = [...walk(lwc), ...walk(path.join(repo, 'salesforce/connect'))].filter((f) => /\.ts$/.test(f) && !/__tests__/.test(f));
+        const makes = screens.filter((f) => /type: 'saveRecord',\s*kind: 'teacher'|Kvell_Teacher__c/.test(bare(fs.readFileSync(f, 'utf8')))).map((f) => path.basename(f, '.ts')).sort();
+        expect(makes).toEqual(['importPlan', 'kvellFirstSetup', 'kvellRecords', 'kvellTeacherCard', 'kvellUsualSchedule']); // the first setup only adds; kvellRecords names the object
+        const { describeChange } = require('../core/screens/lwc/kvellChangeWords/kvellChangeWords');
+        const card = { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'Ana Example', email: 'ana@example.invalid' } };
+        const added = { type: 'saveRecord', kind: 'teacher', record: { name: 'Bo Example' } };
+        const block = { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b1', effectiveUntil: '2026-12-31' } };
+        const ways = {
+            card,
+            'card, not returning': { type: 'saveRecords', changes: [block, card], how: 'notReturning', startDate: '2027-01-04', teacherIds: ['t1'] },
+            import: { type: 'saveRecords', changes: [{ ...card, row: 2, from: { file: 'Staff.csv', row: 2 } }] },
+            'import that adds too': { type: 'saveRecords', changes: [{ ...added, row: 2, from: { file: 'Staff.csv', row: 2 } }, { ...card, row: 3, from: { file: 'Staff.csv', row: 3 } }] }
+        };
+        for (const [way, change] of Object.entries(ways)) {
+            const { area, action } = describeChange(change, { teachers: [{ id: 't1', name: 'Ana Example' }] });
+            expect([way, area, action]).toEqual([way, 'Teachers', 'Changed']);
+        }
+    });
+
     test('ACCESS-68 the connector names nothing that changes who has access: not People and access, not the move, not the way back in', () => {
         const connector = walk(path.join(repo, 'salesforce/connect')).filter((f) => /\.(m?js|ts)$/.test(f) && !/__tests__|node_modules/.test(f));
         expect(connector.length).toBeGreaterThan(2);

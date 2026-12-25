@@ -157,8 +157,8 @@ public with sharing class KvellOnePerson {
      * were first joined with each other. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
      * nothing new.
      *
-     * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, AT_ONCE lines
-     * at a time, until that is known of each one alike: nothing is read when none is. A line as old as the join, to the second, counts. Past
+     * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, only its
+     * lines that can hold such a change (DETAILS_AREA, DETAILS_ACTIONS), AT_ONCE at a time, until that is known of each one alike: nothing is read when none is. A line as old as the join, to the second, counts. Past
      * `mostLooked` lines, half the processor time or the queries kept, it stops, and only what was found by then is said.
      */
     private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
@@ -188,7 +188,7 @@ public with sharing class KvellOnePerson {
             Integer most = Math.min(AT_ONCE, left);
             List<Kvell_Change__c> lines = [
                 SELECT Id, CreatedDate, Records__c FROM Kvell_Change__c
-                WHERE Center__c IN :places AND CreatedDate >= :at AND Id NOT IN :read
+                WHERE Center__c IN :places AND Area__c = :DETAILS_AREA AND Action__c IN :DETAILS_ACTIONS AND CreatedDate >= :at AND Id NOT IN :read
                 WITH USER_MODE ORDER BY CreatedDate, Id LIMIT :most
             ];
             left -= lines.size();
@@ -233,12 +233,19 @@ public with sharing class KvellOnePerson {
     }
 
     /**
+     * Where the history keeps every change of a teacher's name, email, mobile or ID number, whichever way it was made: the card, an import, a
+     * change at another of their jobs, a join or taking apart, and an Undo, which keeps the area of what it undid. Lines that only add or only
+     * remove change none. salesforce/metadata.test.js ("DATA-81 every way") lists those ways and fails when there is another.
+     */
+    private static final String DETAILS_AREA = 'Teachers';
+    private static final List<String> DETAILS_ACTIONS = new List<String>{ 'Changed', 'Undone' };
+    /**
      * The lines read at once. Nothing says how long a line is before it is read, whatever those before it were, and a call that holds more than
      * 6 MB is ended with nothing caught. So it is as many as fit when each is as long as a line can be: 15 of 131,072 characters are 2 MB, and 4
      * if Salesforce takes two bytes for each, with room to read one as values.
      */
     private static final Integer AT_ONCE = 15;
-    /** The most lines looked through in all (40 queries), and the queries kept for what taking apart does after. */
+    /** The most of those lines looked through in all (40 queries), and the queries kept for what taking apart does after. */
     @TestVisible
     private static Integer mostLooked = 600;
     private static final Integer QUERIES_KEPT = 30;
