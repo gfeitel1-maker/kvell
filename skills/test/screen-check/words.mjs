@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
 import { SCREENS, PRINTS, PAPER } from './screens.mjs';
-import { MORE, SHOWS, NOT_OFFERED, NOT_OPENED } from './words-screens.mjs';
+import { MORE, SHOWS, ALREADY_THERE, OPENED, NOT_OFFERED, NOT_OPENED } from './words-screens.mjs';
 import { previewServer, PRELUDE, DAY, FIXED_CLOCK, HARMLESS } from './page.mjs';
 import { buildStrange } from './strange.mjs';
 
@@ -83,14 +83,22 @@ const deadline = setTimeout(async () => {
 }, DEADLINE_MS);
 deadline.unref();
 
+// Whether an opening's selector (words-screens.mjs, SHOWS) is on the screen, to be seen and with something in it.
+const SHOWING = `window.__drawn = (e) => e.getClientRects().length > 0 || [...(e.shadowRoot ?? e).children].some(window.__drawn);
+    window.__showing = (sel) => { const at = sel.indexOf(' >> '); const found = at < 0 ? deep(document, sel)
+        : deep(document, sel.slice(0, at)).flatMap((host) => deep(host.shadowRoot ?? host, sel.slice(at + 4)));
+    return found.some((e) => window.__drawn(e) && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.nodeName)
+        || [e, ...deep(e.shadowRoot ?? e, '*')].some((x) => (x.shadowRoot ?? x).textContent.trim() || x.getAttribute('aria-label')))); };`;
+
 /** Each early childhood word in a text, those words-left.json lets stand there taken out first. */
 function leftIn(where, text) {
     let rest = text;
     for (const [i, { says, in: places }] of LEFT.entries()) {
-        if (places && !places.includes(where)) continue;
-        const at = new RegExp(says, 'g');
+        if (!places.includes(where)) continue;
+        // A listed word ends where it ends: "Former teacher" lets no "Former teachers" stand.
+        const at = new RegExp(`(?<![A-Za-z])(?:${says})(?![A-Za-z])`, 'g');
         if (at.test(rest)) {
-            used.add(i);
+            used.add(`${i} ${where}`);
             rest = rest.replace(at, ' ');
         }
     }
@@ -132,7 +140,7 @@ try {
         if (NOT_OFFERED[s.name]) continue;
         const computer = !s.sizes || s.sizes.includes('1440');
         if (computer) openings.push({ ...s, size: '1440', steps: s.wide });
-        if (!computer || (s.phone !== undefined && s.phone !== s.wide) || PHONE.includes(s.name)) openings.push({ ...s, size: '375', steps: s.phone ?? s.wide });
+        if (!computer || (s.phone !== undefined && s.phone !== s.wide) || PHONE.includes(s.name) || MORE.includes(s)) openings.push({ ...s, size: '375', steps: s.phone ?? s.wide });
     }
     for (const p of PRINTS) openings.push({ ...p, size: PAPER.key, print: true });
     for (const o of openings.filter((x) => !only || only.some((n) => x.name.startsWith(n)))) {
@@ -148,17 +156,23 @@ try {
                 for (let i = 0; i < 100 && !up(); i++) await wait(100); return up();`);
             if (!loaded) throw new Error("the preview didn't load");
             await sleep(100);
+            const shows = [(o.print && SHOWS[`print ${o.name}`]) || SHOWS[o.name] || []].flat();
+            if (!shows.length) throw new Error('words-screens.mjs, SHOWS, says nothing of what this opens');
+            const missing = `${JSON.stringify(shows)}.filter((sel) => !window.__showing(sel))`;
+            // What was missing as each click was made, the last kept.
+            await js(`${SHOWING} window.__absent = null; const click = HTMLElement.prototype.click;
+                HTMLElement.prototype.click = function () { if (this.dataset.action !== 'toggle-group') window.__absent = ${missing}; return click.call(this); };`);
             await js(o.steps);
             if (o.print) {
                 await send('Emulation.setEmulatedMedia', { media: 'print' });
                 await js('await settle();');
             }
-            const shows = SHOWS[o.name];
-            if (!shows) throw new Error('words-screens.mjs, SHOWS, says nothing of what this opens');
             const first = await js(`blurAll(); ${READ}`);
             keep(name, first);
-            const missing = await js(`return ${JSON.stringify([shows].flat())}.filter((sel) => !deep(document, sel).some((e) => [e, ...deep(e.shadowRoot ?? e, '*')].some((x) => (x.shadowRoot ?? x).textContent.trim() || x.getAttribute('aria-label'))));`);
-            if (missing.length) throw new Error(`it didn't open: no ${missing.join(', ')}`);
+            const gone = await js(`return ${missing};`);
+            if (gone.length) throw new Error(`it didn't open: no ${gone.join(', ')}`);
+            const before = await js('return window.__absent;');
+            if (before && !before.length && !ALREADY_THERE.includes(o.name)) throw new Error(`SHOWS names nothing the last click brings: ${shows.join(', ')} showed before it`);
             if (first.popups) counts.popups++;
             if (!o.print) {
                 await js(UNFOLD);
@@ -184,7 +198,8 @@ const templates = readdirSync(join(root, 'core/screens/lwc')).filter((n) => exis
 if (!only) {
     for (const tag of templates.filter((t) => !components.has(t) && !NOT_OPENED[t])) problems.push(`${tag} was never opened: open it in words-screens.mjs, or list it in NOT_OPENED with why`);
     for (const tag of Object.keys(NOT_OPENED).filter((t) => components.has(t))) problems.push(`${tag} is opened now: take it off NOT_OPENED`);
-    for (const [i, { says }] of LEFT.entries()) if (!used.has(i)) problems.push(`words-left.json: "${says}" is found no more: take it off`);
+    for (const [i, { says, in: places }] of LEFT.entries()) for (const where of places) if (!used.has(`${i} ${where}`)) problems.push(`words-left.json: "${says}" is found no more in ${where}: take that off`);
+    for (const [kind, n] of Object.entries(OPENED)) if (counts[kind] !== n) problems.push(`${counts[kind]} ${kind} were opened, not the ${n} of words-screens.mjs, OPENED`);
 }
 
 const lines = [...found.values()].map((f) => `- ${f.where} [${f.words.join(', ')}] ${JSON.stringify(f.text)} (${[...f.openings].slice(0, 3).join('; ')}${f.openings.size > 3 ? `; and ${f.openings.size - 3} more` : ''})`).sort();

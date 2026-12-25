@@ -9,6 +9,7 @@ import path from 'path';
 import { memoryDoor } from '../core/door/memoryDoor';
 import { rustDoor } from '../core/door/rustDoor.ts';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
+import accessTable from '../core/door/cases/staticresources/KvellAccessDoorCases.json';
 import { wordsFor } from 'c/kvellWords';
 import { kvellWording, WORDING_KINDS, fieldLabel, FIELDS } from 'c/kvellMessages';
 import { KvellSession } from '../salesforce/connect/session.ts';
@@ -30,7 +31,9 @@ const WORDS = wordsFor({}, STRANGE);
 const LEFT = [
     { says: /Please set up your center first, in Setup\./g, why: 'said before there is a center, so before there are words (KIND-13)' },
     { says: /A ratio must be at least 1 child per teacher\./g, why: "Salesforce's validation rule, fixed words every keeper says the same (KIND-13)" },
-    { says: /\{Center\}|\{Center contact\}|\{Covers in their room\}/g, why: "a fill-in field's name as stored in centers' own wording (KIND-14)" }
+    { says: /\{Center\}|\{Center contact\}|\{Covers in their room\}/g, why: "a fill-in field's name as stored in centers' own wording (KIND-14)" },
+    { says: /This teacher has no email address\./g, why: "kept on the message when a send fails; a send carries no words, so it stays (the plan's hard parts)" },
+    { says: /Their name is still in the name of a room, program or age group\./g, why: "of a department the person may not open, whose words may not be told (KIND-13)" }
 ];
 const met = new Set();
 function left(texts) {
@@ -108,6 +111,23 @@ describe('KIND-13 KIND-15 on the strange sheet, a door answers in its words', ()
         expect(said.join(' ')).toMatch(/zorp/);
         expect(lines(said)).toEqual([]);
     });
+
+    test.each(KEEPERS)('a send to a teacher with no address, and an erasure in a department that may not be opened: %s', (name, make) => {
+        const records = retell(clone(table.records));
+        const teacher = records.teachers[0];
+        delete teacher.Email__c;
+        records.messages = [{ Id: 'm-none', Center__c: teacher.Center__c, Teacher__c: teacher.Id, Date__c: '2026-12-07', Channel__c: 'Email', Status__c: 'Draft', Subject__c: 'A change to your day', Body__c: 'Hello' }];
+        const sent = make(records, { me: 'u1', users: table.users }).send(['m-none'], 'Sent a message', { by: 'u1' });
+        expect(saidBy(sent)).toContain('This teacher has no email address.');
+
+        const c = accessTable.cases.find((x) => x.name.startsWith('elsewhere, no room or program is named'));
+        const base = retell(clone(accessTable.bases[c.base]));
+        const door = make(base.records, { me: null, users: base.users, emails: base.emails ?? {}, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
+        const erased = door.apply({ ...c.call.with, words: WORDS }, { by: c.call.by });
+        expect(saidBy(erased).join(' ')).toContain('Someone who opens that department can rename it.');
+
+        expect(lines([...saidBy(sent), ...saidBy(erased)])).toEqual([]);
+    });
 });
 
 // ---------- the connector ----------
@@ -115,6 +135,8 @@ describe('KIND-13 KIND-15 on the strange sheet, a door answers in its words', ()
 describe('KIND-13 KIND-15 on the strange sheet, the connector answers in its words', () => {
     test('every tool, its refusals, its changes and the messages they draft', async () => {
         const records = retell(centerRecords());
+        // One that failed before, as Kvell keeps it: its result is Kvell's sentence, which the connector repeats.
+        records.messages = [{ Id: 'm-none', Teacher__c: 't-dov', Date__c: '2026-12-07', Channel__c: 'Email', Status__c: 'Failed', Result__c: 'This teacher has no email address.', Subject__c: 'A change to your day', Body__c: 'Hello' }];
         const org = fakeOrg(records);
         const session = new KvellSession(org.api, { now: () => NOW });
         const said = [];
@@ -157,6 +179,7 @@ describe('KIND-13 KIND-15 on the strange sheet, the connector answers in its wor
         expect([...called].sort()).toEqual(TOOLS.map((t) => t.name).sort());
         expect(said.length).toBeGreaterThan(30);
         expect(said.join(' ')).toMatch(/plim/);
+        expect(said.join(' ')).toMatch(/This teacher has no email address\./);
         // The history's lines are saved, and stay as written (KIND-13); made here on this sheet, they use its words.
         expect(lines(said)).toEqual([]);
     });
