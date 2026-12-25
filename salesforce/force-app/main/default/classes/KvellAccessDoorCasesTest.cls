@@ -298,9 +298,10 @@ private class KvellAccessDoorCasesTest {
             String person = (String) held.get('Person');
             ids.put(person, person);
             String taken = held.get('Taken') == null || held.get('Taken') instanceof String ? (String) held.get('Taken') : JSON.serialize(held.get('Taken'));
+            KvellTaken.Kept kept = KvellTaken.read(taken);
             rows.add(new Kvell_Person_Job__c(
                 Person__c = person, Job__c = (String) held.get('Job'), By__c = (String) held.get('By'), At__c = (String) held.get('At'), Number__c = (String) held.get('Number'),
-                Taken__c = taken, Length__c = taken == null ? null : taken.length(), Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
+                Taken__c = taken, Length__c = taken == null ? null : taken.length(), Stretches__c = kept == null ? null : kept.mostInALoad(), Version__c = kept == null ? null : KvellTaken.RULES_VERSION, Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
             ));
         }
         if (!rows.isEmpty()) KvellTestAccess.past('insert', rows);

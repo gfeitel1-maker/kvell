@@ -248,7 +248,7 @@ private class KvellApiTest {
         for (String job : new List<String>{ ana, String.valueOf(other.Id) }) {
             rows.add(new Kvell_Person_Job__c(
                 Person__c = 'p1', Job__c = job, By__c = String.valueOf(hana.Id), At__c = '2026-12-01T15:00:00.000Z', Number__c = '1',
-                Taken__c = job == ana ? null : afternoons, Length__c = job == ana ? null : afternoons.length() // here it was never worked out
+                Taken__c = job == ana ? null : afternoons, Length__c = job == ana ? null : afternoons.length(), Stretches__c = job == ana ? null : 70, Version__c = job == ana ? null : 1 // here it was never worked out
             ));
         }
         KvellTestAccess.past('insert', rows);
