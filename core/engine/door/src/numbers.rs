@@ -115,7 +115,9 @@ impl<H: Host> Door<H> {
 
     /// A teacher's number set to `value` (teacher `id` holding `current`): checked, as it is kept.
     pub(crate) fn number_set(&self, value: &Value, id: &Value, current: &Value) -> Step<Value> {
-        self.number_stays(value, id, current, crate::change::NOTHING)?;
+        if !self.changes_every_job(id) {
+            self.number_stays(value, id, current, crate::change::NOTHING)?;
+        }
         let v = number_text(value);
         if v.is_empty() {
             return refused(NEEDS_A_NUMBER);

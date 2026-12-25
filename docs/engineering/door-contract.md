@@ -185,7 +185,7 @@ read as values, never as stored text, and another teacher's own fields never (HI
 names of others shielded and a name the same as another's not looked for (`takeOut`, `lookFor`, HIST-30); addresses whole
 and mobiles of 7 digits or more, never one another teacher has or had (HIST-32); any quick look only ever too wide
 (HIST-33). `core/door/compare/eraseFuzz.mjs` holds memoryDoor (and, with `KVELL_FUZZ_RUST=1`, the keeper in Rust) to
-this over seeded made-up centers. A Kvell file may carry `Erased__c`
+this over seeded made-up centers, and over someone with two jobs or three (DATA-82, `--jobs`). A Kvell file may carry `Erased__c`
 (FILE-22); a plain change never sets it (DATA-67); the connector (`KvellApi`) refuses erasing (API-501).
 
 - Differences meant to be there: Salesforce refuses an erasure whose history, other text or rows would not fit

@@ -190,3 +190,40 @@ fn someone_who_has_not_started_yet_is_matched_as_one_who_has_not_left() {
     assert_eq!(kept[0].as_str(), Some("t3"));
     assert_ne!(kept[1].as_str(), Some("t2"));
 }
+
+// CLOUD-550 FORM-6 DATA-80
+#[test]
+fn someone_with_a_job_in_two_departments_is_matched_to_the_one_whose_form_it_is() {
+    let records = parse(
+        r#"{
+        "centers": [
+            { "Id": "kids", "Name": "Kids Place", "Time_Zone__c": "America/New_York", "Form_Off__c": false },
+            { "Id": "camp", "Name": "Summer Camp", "Time_Zone__c": "America/New_York", "Form_Off__c": false }
+        ],
+        "teachers": [
+            { "Id": "t1", "Name": "Ana Example", "Center__c": "kids", "Email__c": "ana@example.org", "Active__c": true, "Employee_Number__c": "1" },
+            { "Id": "t2", "Name": "Ana Example", "Center__c": "camp", "Email__c": "ana@example.org", "Active__c": true, "Employee_Number__c": "1" }
+        ],
+        "requests": []
+    }"#,
+    )
+    .unwrap();
+    let options = parse(
+        r#"{ "me": "u1", "users": { "u1": "Dana" }, "start": 1796655600000, "saved": {
+        "access": { "zone": "America/New_York", "parts": [{ "Id": "top", "Under": null, "Name": "Whole center" }, { "Id": "kids", "Under": "top" }, { "Id": "camp", "Under": "top" }],
+            "users": [{ "Id": "u1", "Person": "Dana", "Super": true }], "positions": [], "letIns": [], "requests": [], "record": [] },
+        "joined": [
+            { "Person": "new-9", "Job": "t1", "By": "u1", "At": "2026-12-01T15:00:00.000Z", "Number": "1" },
+            { "Person": "new-9", "Job": "t2", "By": "u1", "At": "2026-12-01T15:00:00.000Z", "Number": "2" }
+        ] } }"#,
+    )
+    .unwrap();
+    let mut d = Door::new(&records, &options, TestHost).unwrap();
+    for place in ["camp", "kids"] {
+        let over = format!(r#"{{ "email": "ana@example.org", "location": "{place}" }}"#);
+        assert_eq!(answer(&mut d, &over), SENT, "{place}");
+    }
+    let kept: Vec<Value> = requests(&d).iter().map(|r| r.get("Teacher__c")).collect();
+    assert_eq!(kept[0].as_str(), Some("t2"));
+    assert_eq!(kept[1].as_str(), Some("t1"));
+}

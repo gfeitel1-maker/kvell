@@ -299,7 +299,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 411 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 449 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
 **Played: 394**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
@@ -314,7 +314,7 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 17**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 55**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
@@ -325,6 +325,7 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 295, 296, 297 | one job joined twice, which Salesforce refuses to save |
 | 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
 | 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
+| 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448 | details and an erasure for every job, which Salesforce doesn't do yet |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 

@@ -228,6 +228,24 @@ fn sender_address(from: &Value) -> String {
     trimmed(&inside.unwrap_or(whole)).to_lowercase()
 }
 
+/// Every name, address and mobile a person has or had, at each of their jobs (DATA-82), each once.
+#[derive(Clone, Default)]
+struct Known {
+    names: Vec<String>,
+    addresses: Vec<String>,
+    mobiles: Vec<String>,
+}
+
+/// What an erasure left at one of a person's departments, for its answer, and the names it looked for there.
+struct Left {
+    left: &'static str,
+    still_in: Vec<Place>,
+    kept: Kept,
+    names: Vec<(Words, Vec<Words>)>,
+    /// Something more is left there, found only by what another of their jobs held: said, but never what.
+    is_more: bool,
+}
+
 /// HIST-30, HIST-32, HIST-34: what an erasure looks for in other text (memoryDoor's `lookFor`): each of
 /// the person's full names used, with the longer names that hold it as its shields; their addresses and
 /// mobiles no other teacher here has or had; why their name now isn't used ("" when it is); the places
@@ -278,6 +296,17 @@ const KEPT: [&str; 5] = [
 ];
 
 impl Kept {
+    /// What either leaves.
+    fn or(self, other: Kept) -> Kept {
+        Kept {
+            earlier_name: self.earlier_name || other.earlier_name,
+            earlier_place: self.earlier_place || other.earlier_place,
+            shared: self.shared || other.shared,
+            unknown_sender: self.unknown_sender || other.unknown_sender,
+            other_form: self.other_form || other.other_form,
+        }
+    }
+
     /// Each of what is knowingly left, in KEPT's order.
     fn each(&self) -> [bool; 5] {
         [
@@ -294,7 +323,7 @@ impl Kept {
 const NAMED_PLACES: usize = 3;
 
 /// "a", "a and b", "a, b and c".
-fn listed(items: &[String]) -> String {
+pub(crate) fn listed(items: &[String]) -> String {
     match items.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => items.concat(),
@@ -303,7 +332,7 @@ fn listed(items: &[String]) -> String {
 
 /// `s.charAt(0).toUpperCase() + s.slice(1)`: its first UTF-16 unit in capitals (a character outside
 /// the Basic Multilingual Plane, two units, is left as it is).
-fn capitalized(s: &str) -> String {
+pub(crate) fn capitalized(s: &str) -> String {
     let mut chars = s.chars();
     match chars.next() {
         Some(c) if c.len_utf16() == 1 => c.to_uppercase().chain(chars).collect(),
@@ -311,20 +340,20 @@ fn capitalized(s: &str) -> String {
     }
 }
 
-/// HIST-30, HIST-34: an erasure's answer (memoryDoor's `erasedSaid`): "Erased a person's details.", then
+/// HIST-30, HIST-34: what an erasure's answer says after "Erased a person's details." (memoryDoor's `leftSaid`):
 /// why their name was left (`left`), the rooms, programs and age groups whose name still holds it
 /// (`still_in`, three named in the center's words, then "and N more"), with the screen each is renamed
 /// in, and one sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is
 /// the center's word for a key. `elsewhere`, in a department whoever erased may not open, nothing is said
 /// of who or what else is there: no place is named, and all else left is one sentence, whatever it is.
-fn erased_said(
+fn left_said(
     left: &str,
     still_in: &[Place],
     kept: &Kept,
     word: &dyn Fn(&str, &str) -> String,
     elsewhere: bool,
 ) -> String {
-    let mut said = vec![format!("{ERASE_LABEL}.")];
+    let mut said = Vec::new();
     if !left.is_empty() && !elsewhere {
         said.push(format!(
             "Their name was left in messages, notes and history lines: {left}."
@@ -615,6 +644,11 @@ fn is_name_of(typed: &Value, t: &Value) -> bool {
 /// of a department's schedule.
 const NOT_YET: &str = "This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased.";
 const NOT_YET_HERE: &str = "This person's details can't be erased yet. Nothing was erased.";
+/// DATA-82: said when it is another of their jobs that changed, and nothing of which.
+const CHANGED_SINCE: &str =
+    "Something about this person changed since you opened it. Nothing was erased.";
+/// DATA-82: what was left at a department whoever erased may not open, whatever it is.
+const LEFT_ELSEWHERE: &str = "Their name or some of their details may still be in text you can't open. Someone who opens it can look.";
 const CHANGED_ELSEWHERE: &str = "Something about this person changed since you looked. Please find them again. Nothing was erased.";
 /// Said to a super admin once a person is erased, when someone removed from Kvell has that name: whether
 /// the two are one person, only people know.
@@ -926,8 +960,14 @@ impl<H: Host> Door<H> {
     /// this location's history (`entries`), its other teachers (now and before, `others`) and its rooms',
     /// programs' and age groups' names (now, `places` in PLACES order; before, from `entries`), with the
     /// places whose name now holds a name used and what is knowingly left. As memoryDoor's `lookFor`.
-    fn look_for(t: &Value, others: &[Value], places: &[Place], entries: &[HereEntry]) -> Look {
-        let id = t.get("Id");
+    /// `known` is what the person has or had, at any of their jobs.
+    fn look_for(
+        t: &Value,
+        known: &Known,
+        others: &[Value],
+        places: &[Place],
+        entries: &[HereEntry],
+    ) -> Look {
         let other_now: Vec<String> = others
             .iter()
             .map(|o| number_text(&o.get("Name")))
@@ -946,7 +986,7 @@ impl<H: Host> Door<H> {
             .chain(&places_before)
             .cloned()
             .collect();
-        let own = held_by(&id, "Name", &t.get("Name"), entries);
+        let own = &known.names;
         let used: Vec<String> = own
             .iter()
             .filter(|n| name_usable(n, &theirs))
@@ -972,20 +1012,17 @@ impl<H: Host> Door<H> {
         };
         let other_addresses: Vec<String> =
             held("Email__c").iter().map(|a| a.to_lowercase()).collect();
-        let all_addresses = held_by(&id, "Email__c", &t.get("Email__c"), entries);
+        let all_addresses = &known.addresses;
         let addresses: Vec<String> = all_addresses
             .iter()
             .filter(|a| !other_addresses.contains(&a.to_lowercase()))
             .cloned()
             .collect();
         let other_mobiles = held("Mobile__c");
-        let all_mobiles: Vec<String> = held_by(&id, "Mobile__c", &t.get("Mobile__c"), entries)
-            .into_iter()
-            .filter(|m| mobile_usable(m))
-            .collect();
+        let all_mobiles: Vec<&String> = known.mobiles.iter().filter(|m| mobile_usable(m)).collect();
         let mobiles: Vec<Vec<char>> = all_mobiles
             .iter()
-            .filter(|m| !other_mobiles.contains(m))
+            .filter(|m| !other_mobiles.contains(*m))
             .map(|m| m.chars().collect())
             .collect();
         let current = number_text(&t.get("Name"));
@@ -1090,7 +1127,7 @@ impl<H: Host> Door<H> {
     /// HIST-25 to HIST-34 (D282, D291): a person's details taken out, all or nothing. Everything is worked
     /// out first; nothing is written until all of it is. As memoryDoor's `erase`.
     /// Moved over, only a super admin, `elsewhere` too: in a department they may not open. Their name goes
-    /// from the access records in the same save.
+    /// from the access records in the same save. Someone with several jobs is erased at every one of them (DATA-82).
     pub(crate) fn erase(&mut self, change: &Value, seen: f64) -> Step<Value> {
         let elsewhere =
             self.access.is_some() && matches!(change.get("elsewhere"), Value::Bool(true));
@@ -1126,17 +1163,7 @@ impl<H: Host> Door<H> {
         if self.modified(&t).gt(&number(seen)) {
             return changed(self.changed_text(&t, &name, NOTHING_ERASED));
         }
-        let zone = self.zone();
-        let today = text(
-            &self
-                .host
-                .local(self.time, &zone)
-                .map(|l| l.date)
-                .unwrap_or_default(),
-        );
-        let from = t.get("Inactive_From__c");
-        let is_active = t.get("Active__c").truthy() && !(from.truthy() && from.le(&today));
-        let ahead = self.planned(&t, &today);
+        let (is_active, ahead) = self.still_here(&t);
         if elsewhere && (is_active || !ahead.is_empty()) {
             return refused(NOT_YET);
         }
@@ -1153,13 +1180,158 @@ impl<H: Host> Door<H> {
         if !is_name_of(&change.get("name"), &t) {
             return refused(format!("The name typed doesn't match. {NOTHING_ERASED}"));
         }
-        // DATA-73: not while they have several jobs, last of all and without saying why: another may be where
-        // this admin can't look.
-        if !self.jobs_with(&id).is_empty() {
-            return refused(if elsewhere { NOT_YET } else { NOT_YET_HERE });
+        // DATA-82: every job of theirs, this one first; what only another would say comes last of all.
+        let theirs = self.jobs_with(&id);
+        let ids: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
+        let is_told = !elsewhere && self.opens_all(&ids);
+        let here = self.here.clone();
+        let mut jobs = vec![t];
+        if !theirs.is_empty() {
+            let others = self.others_to_erase(&id, &theirs, elsewhere, is_told, seen);
+            self.here = here.clone();
+            jobs.extend(others?);
         }
 
-        // Everything is worked out first; nothing is written until all of it is.
+        // What they have or had at any of them is looked for at each, so all of it is read before anything is written.
+        let mut known = Known::default();
+        let mut own = None;
+        let mut histories = Vec::new();
+        for job in &jobs {
+            if !ids.is_empty() {
+                self.here = self.location_of("teachers", job);
+            }
+            let entries = self.entries_here()?;
+            for (field, into) in [
+                ("Name", &mut known.names),
+                ("Email__c", &mut known.addresses),
+                ("Mobile__c", &mut known.mobiles),
+            ] {
+                for v in held_by(&job.get("Id"), field, &job.get(field), &entries) {
+                    if !into.contains(&v) {
+                        into.push(v);
+                    }
+                }
+            }
+            own.get_or_insert_with(|| known.clone());
+            histories.push((self.here.clone(), entries));
+        }
+        // What one department held of them is all that is said of it to someone who doesn't open the others.
+        let mut own = own.filter(|_| !elsewhere && !is_told);
+        if !ids.is_empty() {
+            self.forget_jobs(&id);
+        }
+        self.keep_last();
+        let mut lefts = Vec::new();
+        let mut entry_id = None;
+        for (job, (place, entries)) in jobs.iter().zip(&histories) {
+            self.here = place.clone();
+            lefts.push(self.erase_here(job, &known, own.take().as_ref(), entries));
+            let erased = list(vec![obj(entry(
+                "Kvell_Teacher__c",
+                job.get("Id"),
+                "erase",
+                text(FORMER),
+                Value::Null,
+                Value::Null,
+            ))]);
+            let logged = self.log(
+                text(ERASE_LABEL),
+                text("Teachers"),
+                text("Removed"),
+                text(ERASE_GROUP),
+                erased,
+                Value::Null,
+                Value::Undefined,
+            );
+            entry_id.get_or_insert(logged);
+        }
+        self.here = here;
+
+        let mut said = vec![format!("{ERASE_LABEL}.")];
+        said.extend(self.said_of(&histories, &lefts, elsewhere, is_told));
+        self.take_from_access(&names_everywhere(&lefts));
+        // Another job's name is told to nobody who doesn't open them all, so nor is whose it is like.
+        let named = if is_told { &jobs[..] } else { &jobs[..1] };
+        if named
+            .iter()
+            .any(|job| self.is_name_of_someone_removed(&job.get("Name")))
+        {
+            said.push(SAME_NAME_REMOVED.to_string());
+        }
+        Ok(record(vec![
+            ("ok", Value::Bool(true)),
+            ("entryId", text(&entry_id.unwrap_or_default())),
+            ("ids", obj(Object::new())),
+            ("said", text(&said.join(" "))),
+        ]))
+    }
+
+    /// Whether someone is still active where the change is, today there, and what is still planned for them.
+    fn still_here(&self, t: &Value) -> (bool, String) {
+        let local = self.host.local(self.time, &self.zone());
+        let today = text(&local.map(|l| l.date).unwrap_or_default());
+        let from = t.get("Inactive_From__c");
+        let is_active = t.get("Active__c").truthy() && !(from.truthy() && from.le(&today));
+        (is_active, self.planned(t, &today))
+    }
+
+    /// DATA-82: the person's other jobs, when each may be erased with this one. What keeps one from it is told
+    /// only to someone who opens every department of theirs (`is_told`): to anyone else it is one sentence.
+    fn others_to_erase(
+        &mut self,
+        id: &Value,
+        theirs: &[Value],
+        elsewhere: bool,
+        is_told: bool,
+        seen: f64,
+    ) -> Step<Vec<Value>> {
+        let not_yet = if elsewhere { NOT_YET } else { NOT_YET_HERE };
+        if self.job_rows().is_none() {
+            return refused(not_yet);
+        }
+        let read = crate::time::iso(seen).unwrap_or_default();
+        let teacher = |r: &Value| self.find("teachers", r.get_ref("Job")).unwrap_or_default();
+        let is_newer = |r: &Value| {
+            self.modified(&teacher(r)).gt(&number(seen))
+                || r.get_ref("At")
+                    .as_str()
+                    .is_some_and(|at| at > read.as_str())
+        };
+        if theirs.iter().any(is_newer) {
+            return changed(if elsewhere {
+                CHANGED_ELSEWHERE
+            } else {
+                CHANGED_SINCE
+            });
+        }
+        let others = theirs.iter().filter(|r| !r.get_ref("Job").same(id));
+        let others: Vec<Value> = others.map(teacher).collect();
+        for t in &others {
+            self.here = self.location_of("teachers", t);
+            let (is_active, ahead) = self.still_here(t);
+            if !is_active && ahead.is_empty() {
+                continue;
+            }
+            if !is_told {
+                return refused(not_yet);
+            }
+            let name = t.get("Name").to_text();
+            let place = self.name_of("centers", &self.here);
+            return refused(if is_active {
+                format!(
+                    "{name} is still active at {place}. Make them inactive there first. {NOTHING_ERASED}"
+                )
+            } else {
+                format!(
+                    "{name} still has {ahead} at {place}. Take those off first. {NOTHING_ERASED}"
+                )
+            });
+        }
+        Ok(others)
+    }
+
+    /// The history of the location the change is at, each entry read whole once.
+    fn entries_here(&self) -> Step<Vec<HereEntry>> {
         let mut entries: Vec<HereEntry> = Vec::new();
         for (i, e) in self.history.iter().enumerate() {
             if !e.get("location").same(&self.here) {
@@ -1178,6 +1350,68 @@ impl<H: Host> Door<H> {
                 records,
             });
         }
+        Ok(entries)
+    }
+
+    /// What is said of what was left (HIST-34): at the department erased from as of anyone; at another of
+    /// theirs (DATA-82) by its name to someone who opens them all, else that something may be, as of what
+    /// only another job told of the first. From `elsewhere`, all of it as of one department.
+    fn said_of(
+        &self,
+        places: &[(Value, Vec<HereEntry>)],
+        lefts: &[Left],
+        elsewhere: bool,
+        is_told: bool,
+    ) -> Vec<String> {
+        let word = |k: &str, f: &str| self.word(k, f);
+        let of = |l: &Left| left_said(l.left, &l.still_in, &l.kept, &word, elsewhere);
+        let mut said = Vec::new();
+        if elsewhere {
+            // The same two sentences whatever they say of, so each once.
+            let all = Left {
+                left: lefts
+                    .iter()
+                    .map(|l| l.left)
+                    .find(|l| !l.is_empty())
+                    .unwrap_or(""),
+                still_in: lefts.iter().flat_map(|l| l.still_in.clone()).collect(),
+                kept: lefts.iter().fold(Kept::default(), |all, l| all.or(l.kept)),
+                names: vec![],
+                is_more: false,
+            };
+            said.push(of(&all));
+        } else {
+            let mut is_more = false;
+            for (i, l) in lefts.iter().enumerate() {
+                let left = of(l);
+                is_more |= l.is_more;
+                if i == 0 {
+                    said.push(left);
+                } else if is_told && !left.is_empty() {
+                    said.push(format!("{}: {left}", self.name_of("centers", &places[i].0)));
+                } else {
+                    is_more |= !left.is_empty();
+                }
+            }
+            if is_more {
+                said.push(LEFT_ELSEWHERE.to_string());
+            }
+        }
+        said.retain(|s| !s.is_empty());
+        said
+    }
+
+    /// One job's details taken out, everywhere at the location the change is at (HIST-26, HIST-27, HIST-30,
+    /// HIST-32). Everything is worked out first; nothing is written until all of it is. `own` is what this
+    /// job alone held of them, when only what is left of that may be told.
+    fn erase_here(
+        &mut self,
+        t: &Value,
+        known: &Known,
+        own: Option<&Known>,
+        entries: &[HereEntry],
+    ) -> Left {
+        let id = t.get("Id");
         let others: Vec<Value> = self
             .kept
             .records
@@ -1202,20 +1436,42 @@ impl<H: Host> Door<H> {
             })
             .filter(|p| !p.name.is_empty())
             .collect();
-        let look = Self::look_for(&t, &others, &places, &entries);
+        let look = Self::look_for(t, known, &others, &places, entries);
+        let own_look = own.map(|own| Self::look_for(t, own, &others, &places, entries));
         // HIST-34: what is knowingly left besides what `look_for` tells: a request from a sender not
         // theirs that named them, their mobile written another way.
         let other_form = Cell::new(false);
         let unknown_sender = Cell::new(false);
+        // The same two, by what this job alone held.
+        let own_other_form = Cell::new(false);
+        let own_unknown_sender = Cell::new(false);
         let take = |v: &Value| match v {
             Value::String(s) => {
                 let out = take_out(s, &look);
                 if written_another_way(&out, &look.mobiles) {
                     other_form.set(true);
                 }
+                if let Some(own) = &own_look
+                    && written_another_way(&out, &own.mobiles)
+                {
+                    own_other_form.set(true);
+                }
                 text(&out)
             }
             other => other.clone(),
+        };
+        // A request of nobody's named them in `texts`.
+        let named_by_nobody = |values: &Value, texts: &[&str]| {
+            unknown_sender.set(true);
+            if let Some(own) = &own_look {
+                let take_own = |v: &Value| match v {
+                    Value::String(s) => text(&take_out(s, own)),
+                    other => other.clone(),
+                };
+                if rewrite(values, texts, &take_own).is_some() {
+                    own_unknown_sender.set(true);
+                }
+            }
         };
         let none = |_: &Value| Value::Null;
         // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
@@ -1237,7 +1493,7 @@ impl<H: Host> Door<H> {
             if let Some((_, theirs)) = gone_theirs.iter().find(|(k, _)| *k == key) {
                 return *theirs;
             }
-            let theirs = last_held(o, record_id, &entries, &look.addresses)
+            let theirs = last_held(o, record_id, entries, &look.addresses)
                 .is_some_and(|(teacher, theirs)| teacher.same(&id) || theirs);
             gone_theirs.push((key, theirs));
             theirs
@@ -1250,7 +1506,7 @@ impl<H: Host> Door<H> {
             }
             match self.find("requests", record_id) {
                 Some(live) => !live.get("Teacher__c").truthy(),
-                None => !last_held("Kvell_Request__c", record_id, &entries, &look.addresses)
+                None => !last_held("Kvell_Request__c", record_id, entries, &look.addresses)
                     .is_some_and(|(teacher, _)| teacher.truthy()),
             }
         };
@@ -1279,11 +1535,11 @@ impl<H: Host> Door<H> {
                     moved = true;
                 }
                 if let Some(x) = rewrite(&next, texts, &take) {
+                    if !mine && linked_to_nobody(&text(o), &r.get("Id")) {
+                        named_by_nobody(&next, texts);
+                    }
                     next = x;
                     moved = true;
-                    if !mine && linked_to_nobody(&text(o), &r.get("Id")) {
-                        unknown_sender.set(true);
-                    }
                 }
                 if moved {
                     cleaned.push((l, i, next));
@@ -1303,7 +1559,7 @@ impl<H: Host> Door<H> {
         // their records' own text; then the listed text of every other record. An entry is rewritten only
         // where anything in it changes.
         let mut rewritten: Vec<(usize, Value)> = Vec::new();
-        for e in &entries {
+        for e in entries {
             let mut records = Vec::with_capacity(e.records.len());
             for r in &e.records {
                 let ro = r.get("o");
@@ -1323,7 +1579,7 @@ impl<H: Host> Door<H> {
                     match rewrite(&v, texts, &take) {
                         Some(out) => {
                             if !owned && linked_to_nobody(&ro, &r.get("id")) {
-                                unknown_sender.set(true);
+                                named_by_nobody(&v, texts);
                             }
                             out
                         }
@@ -1375,42 +1631,47 @@ impl<H: Host> Door<H> {
                 self.rewritten.push(eid);
             }
         }
-        self.keep_last();
-        let erased = list(vec![obj(entry(
-            "Kvell_Teacher__c",
-            id,
-            "erase",
-            text(FORMER),
-            Value::Null,
-            Value::Null,
-        ))]);
-        let entry_id = self.log(
-            text(ERASE_LABEL),
-            text("Teachers"),
-            text("Removed"),
-            text(ERASE_GROUP),
-            erased,
-            Value::Null,
-            Value::Undefined,
-        );
-        let kept = Kept {
+        let all = Kept {
             unknown_sender: unknown_sender.get(),
             other_form: other_form.get(),
             ..look.kept
         };
-        let word = |k: &str, f: &str| self.word(k, f);
-        let mut said = erased_said(look.left, &look.still_in, &kept, &word, elsewhere);
-        self.take_from_access(&look.names);
-        if self.is_name_of_someone_removed(&t.get("Name")) {
-            said = format!("{said} {SAME_NAME_REMOVED}");
+        let (still_in, kept) = match own_look {
+            Some(own) => (
+                own.still_in,
+                Kept {
+                    unknown_sender: own_unknown_sender.get(),
+                    other_form: own_other_form.get(),
+                    ..own.kept
+                },
+            ),
+            None => (look.still_in.clone(), all),
+        };
+        Left {
+            left: look.left,
+            is_more: kept != all || still_in != look.still_in,
+            still_in,
+            kept,
+            names: look.names,
         }
-        Ok(record(vec![
-            ("ok", Value::Bool(true)),
-            ("entryId", text(&entry_id)),
-            ("ids", obj(Object::new())),
-            ("said", text(&said)),
-        ]))
     }
+}
+
+/// The names looked for at every one of a person's departments, for the access records, which are the whole
+/// center's: one left at any of them, since another there has it, is left there too.
+fn names_everywhere(lefts: &[Left]) -> Vec<(Words, Vec<Words>)> {
+    let [first, rest @ ..] = lefts else {
+        return Vec::new();
+    };
+    let mut names = first.names.clone();
+    for l in rest {
+        names.retain_mut(|(name, shields)| {
+            let there = l.names.iter().find(|(n, _)| n == name);
+            shields.extend(there.iter().flat_map(|(_, s)| s.iter().cloned()));
+            there.is_some()
+        });
+    }
+    names
 }
 
 /// `{...r}`: a history record's fields as a new record (a list's or a text's by their places, as
@@ -1439,13 +1700,25 @@ fn spread(r: &Value) -> Object {
 #[cfg(test)]
 mod tests {
     use super::{
-        HereEntry, Kept, Look, Place, capitalized, erased_said, last_held, listed, mobile_usable,
-        name_left_because, name_words, names_equal, place_names_before, same_name, sender_address,
-        take_out, whole_name_at, written_another_way,
+        ERASE_LABEL, HereEntry, Kept, Look, Place, capitalized, last_held, left_said, listed,
+        mobile_usable, name_left_because, name_words, names_equal, place_names_before, same_name,
+        sender_address, take_out, whole_name_at, written_another_way,
     };
     use kvell_rules::Value;
     use kvell_rules::json::parse;
     use kvell_rules::value::text;
+
+    /// The whole answer, as memoryDoor's `erasedSaid`.
+    fn erased_said(
+        left: &str,
+        still_in: &[Place],
+        kept: &Kept,
+        word: &dyn Fn(&str, &str) -> String,
+        elsewhere: bool,
+    ) -> String {
+        let said = left_said(left, still_in, kept, word, elsewhere);
+        format!("{ERASE_LABEL}. {said}").trim_end().to_string()
+    }
 
     /// What an erasure of Kim Sample (kim@example.com, 555-0142) looks for, "Kim Sample Jones" another
     /// teacher's name.

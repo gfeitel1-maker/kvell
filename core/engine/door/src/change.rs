@@ -235,10 +235,11 @@ impl<H: Host> Door<H> {
             change.get("area"),
             change.get("action"),
             change.get("group"),
-            touched,
+            touched.clone(),
             Value::Null,
             change.get("from"),
         );
+        self.details_to_every_job(&touched, seen)?; // DATA-81
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("entryId", text(&entry_id)),

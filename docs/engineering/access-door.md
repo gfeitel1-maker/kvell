@@ -104,7 +104,9 @@ It answers `{ ok: true, now, found }`, and never which department, whether they 
 - The line in that department's history is as for any erasure, made by the super admin.
 
 **Names in `access`.** Any erasure in a center moved over, there or in a department they open, puts "Former teacher" in place of the names it looks for (HIST-30) in every position's `Title`, every part's `Name`, and the entries of `record` that copied them: the `Title` of `addedPosition`, the `Name` and each `Positions` `Title` of `removedPart`, and each `Parts` `Name` and `Positions` `Title` of `moved`. Nothing else in `access` changes, no entry is added, and it is saved with the rest or not at all.
-The names looked for are worked out from the person's own location, as for the rest of the erasure. So someone else of the same whole name in a title elsewhere is taken out too.
+The names looked for are worked out from the person's own location, as for the rest of the erasure. So someone else of the same whole name in a title elsewhere is taken out too. Of someone with several jobs, they are the names looked for at every one of their locations.
+
+**Someone with several jobs** is erased at every one in one save (DATA-82), what is asked and said of the others being in [one person with several jobs](access-one-person.md), "Erasing them".
 
 **The offer.** When someone removed, whose name isn't out already, has exactly the name of the person erased (compared as the typed name is), the answer ends: "Someone with this name was removed from Kvell. If it is the same person, take their name out there too." Kvell does nothing about it by itself.
 
