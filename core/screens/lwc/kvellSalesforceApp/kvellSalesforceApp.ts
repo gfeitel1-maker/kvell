@@ -1300,11 +1300,11 @@ export function outcomeUnknown(error: unknown): boolean {
     return /timed? ?out/i.test(words) || isConnectionLost(words);
 }
 
-const NO_ANSWER = "Kvell didn't answer. Check the internet connection, then reload the page."; // as cloudflare/apex.ts says it
+const NO_ANSWER = "Kvell didn't answer. Check the internet connection."; // as cloudflare/apex.ts says it
 
-/** Whether words are a failed connection's: each browser's own (Chrome's "Failed to fetch", Safari's "Load failed", Firefox's "NetworkError …"), or Kvell's. */
+/** Whether words are a failed connection's: each browser's own (Chrome's "Failed to fetch", Safari's "Load failed", Firefox's "NetworkError …"), Salesforce's own ("Disconnected or Canceled"), or Kvell's. */
 function isConnectionLost(words: string): boolean {
-    return /failed to fetch|load failed|network|offline|^Kvell didn't answer/i.test(words);
+    return /failed to fetch|load failed|network|offline|disconnected or cancell?ed|^Kvell didn't answer/i.test(words);
 }
 
 /** What failed when Kvell read something, in words to show: a lost connection in Kvell's, never the browser's. */

@@ -655,7 +655,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             loadCenter.mockRejectedValueOnce({ body: { message: 'Network unavailable' } });
             const el = render();
             await settle();
-            expect(alertText(el)).toBe("Kvell didn't answer. Check the internet connection, then reload the page.");
+            expect(alertText(el)).toBe("Kvell didn't answer. Check the internet connection.");
             const again = el.shadowRoot.querySelector('.again button');
             expect(again.textContent).toBe('Try again');
             again.click();

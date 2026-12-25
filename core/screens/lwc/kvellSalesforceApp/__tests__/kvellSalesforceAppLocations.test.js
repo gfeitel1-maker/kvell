@@ -1204,7 +1204,7 @@ describe('SETUP-98 adding a location', () => {
         await add(el, 'Cedar Example');
         loadCenter.mockImplementationOnce(offline);
         await add(el, 'Cedar Example');
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Nothing was added. Please try again. Kvell didn't answer. Check the internet connection, then reload the page.");
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Nothing was added. Please try again. Kvell didn't answer. Check the internet connection.");
         await add(el, 'Cedar Example');
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('There is already a location called Cedar Example.');
         expect(applyChange).toHaveBeenCalledTimes(1);

@@ -259,8 +259,8 @@ describe('SHOW-134 what a read says of itself goes with the next read that works
         expect(alertSaid(el)).toBe(ended.body.message);
     });
 
-    const NO_ANSWER = "Kvell didn't answer. Check the internet connection, then reload the page.";
-    const lost = () => [['Chrome', new TypeError('Failed to fetch')], ['Safari', new TypeError('Load failed')], ['Firefox', new TypeError('NetworkError when attempting to fetch resource.')], ['Cloudflare', { body: { message: NO_ANSWER } }]];
+    const NO_ANSWER = "Kvell didn't answer. Check the internet connection.";
+    const lost = () => [['Chrome', new TypeError('Failed to fetch')], ['Safari', new TypeError('Load failed')], ['Firefox', new TypeError('NetworkError when attempting to fetch resource.')], ['Salesforce', { body: { message: 'Disconnected or Canceled' } }], ['Cloudflare', { body: { message: NO_ANSWER } }]];
     test.each(lost())('SHOW-134 the connection lost, as %s words it: whether it saved can\'t be told, and the read says so in Kvell\'s words', async (_, error) => {
         const el = await opened();
         applyChange.mockRejectedValueOnce(error);
