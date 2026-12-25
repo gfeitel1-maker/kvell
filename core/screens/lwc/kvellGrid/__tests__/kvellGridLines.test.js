@@ -7,7 +7,11 @@ import { planDay } from 'kvell-test/testRules';
 const DAY = '2026-07-15';
 const center = (room) => ({
     center: { openTime: '08:00', closeTime: '16:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] },
-    ageGroups: [{ id: 'six', name: 'Ages 6 to 8', childrenPerTeacher: 8, napChildrenPerTeacher: 24 }],
+    ageGroups: [
+        { id: 'six', name: 'Ages 6 to 8', childrenPerTeacher: 8, napChildrenPerTeacher: 24 },
+        // No nap ratio of its own: nap changes nothing.
+        { id: 'same', name: 'Ages 9 to 11', childrenPerTeacher: 8 }
+    ],
     rooms: [{ id: 'r', name: 'Red Maples', active: true, ageGroupIds: ['six'], childCount: 24, ...room }],
     teachers: [],
     usualBlocks: [],
@@ -42,6 +46,23 @@ describe('SHOW-810 a need line is said by its name', () => {
         expect(needs({ ...nap, needs: [SWIM] })).toBe('Needs 3, 1 at nap, 4 at Swim');
         // Swim over every minute but nap's: the rest is nap's alone, and says so.
         expect(needs({ ...nap, needs: [{ ...SWIM, start: '08:00', end: '12:00' }, { ...SWIM, start: '13:00', end: '16:00' }] })).toBe('Needs 1 at nap, 4 at Swim');
+    });
+
+    test('SHOW-810 a need that holds on past nap is not said as only at nap', () => {
+        // Nap changes nothing here, so the rules answer one stretch from the line's end to closing.
+        const same = { ageGroupIds: ['same'], napStart: '12:00', napEnd: '13:00' };
+        expect(needs({ ...same, needs: [{ ...SWIM, start: '08:00', end: '12:00' }] })).toBe('Needs 3, 4 at Swim');
+        expect(needs({ ...same, needs: [{ ...SWIM, start: '08:00', end: '12:30' }] })).toBe('Needs 3, 4 at Swim');
+        // Held no longer than nap, it is nap's.
+        expect(needs({ ...same, needs: [{ ...SWIM, start: '08:00', end: '12:00' }, { ...SWIM, start: '13:00', end: '16:00' }] })).toBe('Needs 3 at nap, 4 at Swim');
+    });
+
+    test('SHOW-810 a line that brings the need down to nobody is named too', () => {
+        const away = { name: 'Away', start: '10:00', end: '12:00', children: 0 };
+        expect(needs({ needs: [away] })).toBe('Needs 3, no teachers at Away');
+        expect(needs({ needs: [{ name: 'Away', from: DAY, until: DAY, children: 0 }] })).toBe('Needs no teachers at Away');
+        expect(needsText(planned({ needs: [away] }), { teachers: 'staff' }, center({}).rooms[0])).toBe('Needs 3, no staff at Away');
+        expect(needs({ needs: [{ ...away, name: '' }] })).toBe('Needs 3');
     });
 
     test('SHOW-810 a line with no name is part of the rest, and a room with no line in force reads as before', () => {

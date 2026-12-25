@@ -272,18 +272,21 @@ export function dayStrip(segments: readonly StripStretch[], range: Range, words?
  * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
  * "X to Y" is kept for ratios only. Where a need line makes the need what it is (`by`, R64), it is said
  * by the line's name after the rest ("Needs 3, 4 at Swim", SHOW-810). Should the rest change other than
- * at nap, the most it needs is said ("Needs up to 3"); a line with no name is part of the rest.
+ * at nap, the most it needs is said ("Needs up to 3"); a line with no name is part of the rest. A named
+ * line that makes the need nobody is said too ("Needs 3, no teachers at Away").
  */
 export function needsText(planned: Planned | ClosedPlace, words?: CenterWords, room?: NapTimes | null): string {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
     // No need is unknown past the line above, so each is a number.
     const needed = planned.required.filter((r) => (r.need as number) > 0);
-    if (needed.length === 0) return `Needs no ${word('teachers', words)}`;
+    const named = planned.required.filter((r) => r.by?.trim());
+    const none = `no ${word('teachers', words)}`;
+    if (needed.length === 0 && named.length === 0) return `Needs ${none}`;
     const most = `Needs up to ${Math.max(...needed.map((r) => r.need as number))}`;
     // The room and its nap times are read only once Boolean() has said they are there.
-    const napping: (r: Stretch) => boolean = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= ((room as NapTimes).napStart as TimeText) && r.start < ((room as NapTimes).napEnd as TimeText);
-    const named = needed.filter((r) => r.by?.trim());
+    // Nap's alone only when it starts and ends in it: where nap changes nothing, one stretch runs on past it.
+    const napping: (r: Stretch) => boolean = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= ((room as NapTimes).napStart as TimeText) && r.end <= ((room as NapTimes).napEnd as TimeText);
     const rest = needed.filter((r) => !r.by?.trim());
     const values = [...new Set(rest.map((r) => r.need))];
     const day = [...new Set(rest.filter((r) => !napping(r)).map((r) => r.need))];
@@ -293,7 +296,7 @@ export function needsText(planned: Planned | ClosedPlace, words?: CenterWords, r
     else if (values.length > 1) return most;
     // Beside a line's need, one said only of nap time says so.
     else if (values.length === 1) said.push(named.length && !day.length ? `${values[0]} at ${word('nap', words)}` : `${values[0]}`);
-    said.push(...new Set(named.map((r) => `${r.need} at ${(r.by as string).trim()}`)));
+    said.push(...new Set(named.map((r) => `${r.need || none} at ${(r.by as string).trim()}`)));
     return `Needs ${said.join(', ')}`;
 }
 
