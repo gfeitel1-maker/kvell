@@ -205,7 +205,7 @@ export default class KvellSalesforceApp extends LightningElement {
             (people) => {
                 if (here === this.here) this.people = people;
             },
-            { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
+            { of: readWords, isUnknown: outcomeUnknown, unknown: unknownWords() }
         );
     }
 
@@ -224,7 +224,7 @@ export default class KvellSalesforceApp extends LightningElement {
             (person) => {
                 if (here === this.here) this.person = person;
             },
-            { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
+            { of: readWords, isUnknown: outcomeUnknown, unknown: unknownWords() }
         );
     }
 
@@ -238,7 +238,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 // Moved over since it was last read: what opens, and what the list of screens has, may have changed.
                 if (was && !isMoved(was) && isMoved(move.stage) && !this.leaving) void (this.data ? this.load(this.centeredOn()) : this.openOnToday());
             },
-            { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
+            { of: readWords, isUnknown: outcomeUnknown, unknown: unknownWords() }
         );
     }
 
@@ -378,7 +378,9 @@ export default class KvellSalesforceApp extends LightningElement {
      * read says, until the next read that works. A read may end at any moment, asked for by nobody, so neither is ever written into the other.
      */
     get error(): string | undefined {
-        return [this.refusal, this.shut || this.readError].filter(Boolean).join(' ') || undefined;
+        const read = this.shut || this.readError || '';
+        // Refused and then unread for one reason (signed out, no access), it is said once.
+        return [this.refusal, this.refusal?.includes(read) ? '' : read].filter(Boolean).join(' ') || undefined;
     }
 
     /** A change of any kind begins: whatever sends one says so here first, but for what Kvell sends of itself (redoTaken, workOut). */
@@ -434,6 +436,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event) || this.leaving) return;
         const { name, token } = event.detail;
         if (this.shut) {
+            this.changeBegins();
             this.notAdded(token, this.shut);
             return;
         }
@@ -482,6 +485,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event) || this.leaving) return;
         const { token } = event.detail;
         if (this.shut) {
+            this.changeBegins();
             this.notAdded(token, this.shut);
             return;
         }
@@ -603,7 +607,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (back && this.reading) void this.readAll();
         } catch (e) {
             if (ticket === this.latest) {
-                this.readError = messageOf(e);
+                this.readError = readWords(e);
                 this.failed = { from, to };
             }
         } finally {
@@ -772,6 +776,7 @@ export default class KvellSalesforceApp extends LightningElement {
             return;
         }
         if (this.fileWork?.doing) return;
+        if (detail.do === 'open') this.changeBegins();
         if (this.shut) {
             this.fileWork = { did: detail.do, error: this.shut };
             return;
@@ -779,7 +784,6 @@ export default class KvellSalesforceApp extends LightningElement {
         const show: (work: Work) => void = (work) => {
             if (!this.gone) this.fileWork = work;
         };
-        if (detail.do === 'open') this.changeBegins();
         show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
         await this.queue; // what was typed before it is in the file
         // `detail` is a save or an open past 'go' above (the cast). With no location shown the location is null:
@@ -840,7 +844,7 @@ export default class KvellSalesforceApp extends LightningElement {
         } catch (e) {
             // SETUP-101: after a change saved, the list held is from before it, so it isn't shown beside
             // "Saved.", whichever read fails (Setup's, the 20-second look, or one after a refusal).
-            access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: messageOf(e) };
+            access = this.accessOutOfDate === here.id ? { error: AFTER_SAVE_UNREAD } : { ...this.access, error: readWords(e) };
         }
         if (here === this.here && ticket === this.accessTicket) this.access = access;
     }
@@ -945,14 +949,14 @@ export default class KvellSalesforceApp extends LightningElement {
     async askFormLink(make: 'new' | 'ifNone' | null) {
         const { here } = this;
         const ticket = ++this.formLinkTicket;
-        if (make) this.changeBegins();
+        if (make === 'new') this.changeBegins(); // 'ifNone' Setup asks by itself
         let link: FormLink;
         try {
             // Apex answers `unknown`; these methods answer the link (a FormLink).
             link = await (make === 'new' ? replaceLink : readLink)({ locationId: here.id }) as FormLink;
             if (make === 'ifNone' && link?.state === 'none') link = await replaceLink({ locationId: here.id }) as FormLink;
         } catch (e) {
-            link = { error: messageOf(e) };
+            link = { error: readWords(e) };
         }
         if (here === this.here && ticket === this.formLinkTicket) this.formLink = link;
     }
@@ -993,6 +997,7 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.shut) {
             // ACCESS-47: said, and kept where it was typed.
             this.queue = this.queue.then(() => {
+                this.changeBegins();
                 this.refused(this.shut);
                 if (change.token) this.saved = { token: change.token, ok: false, error: this.shut, said: null };
             });
@@ -1192,7 +1197,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (here !== this.here || (this.history as History).day !== day || (this.history as History).area !== area) return; // another day was asked for meanwhile
             this.history = { day, area, entries: answer.entries ?? [], more: Boolean(answer.more), me: answer.me, loading: false };
         } catch (e) {
-            if (here === this.here && (this.history as History).day === day && (this.history as History).area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
+            if (here === this.here && (this.history as History).day === day && (this.history as History).area === area) this.history = { day, area, entries: [], more: false, loading: false, error: readWords(e) };
         }
     }
 
@@ -1292,5 +1297,18 @@ export function outcomeUnknown(error: unknown): boolean {
     // refusal, nothing saved. Only the call itself failing leaves the outcome unknown.
     const words = messageOf(error);
     if (/LimitException|limit exceeded/i.test(words)) return false;
-    return /timed? ?out|failed to fetch|network|offline|^Kvell didn't answer/i.test(words); // the last, cloudflare/apex.ts's
+    return /timed? ?out/i.test(words) || isConnectionLost(words);
+}
+
+const NO_ANSWER = "Kvell didn't answer. Check the internet connection, then reload the page."; // as cloudflare/apex.ts says it
+
+/** Whether words are a failed connection's: each browser's own (Chrome's "Failed to fetch", Safari's "Load failed", Firefox's "NetworkError …"), or Kvell's. */
+function isConnectionLost(words: string): boolean {
+    return /failed to fetch|load failed|network|offline|^Kvell didn't answer/i.test(words);
+}
+
+/** What failed when Kvell read something, in words to show: a lost connection in Kvell's, never the browser's. */
+function readWords(error: unknown): string {
+    const words = messageOf(error);
+    return isConnectionLost(words) ? NO_ANSWER : words;
 }

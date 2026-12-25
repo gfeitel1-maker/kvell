@@ -1,6 +1,7 @@
 // What the frame says is wrong (SHOW-134): a refusal, until the next change of any kind begins or another location is chosen, and what a
-// read says of itself, until the next read that works, neither ever written into the other. Every way a change is sent is here: the last
-// tests read the frame's own code, so one added later has to be too. Salesforce is the in-memory door over three invented locations.
+// read says of itself, until the next read that works, neither ever written into the other. The last tests read the frame's own code: they
+// catch an Apex method, an event from the screens or a kind of work not listed here. They don't catch a new way to a listed Apex method that
+// comes by none of these. Salesforce is the in-memory door over three invented locations.
 import fs from 'fs';
 import path from 'path';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
@@ -125,16 +126,16 @@ const CHANGES = [
     ['movework', { do: 'yes' }, 'moveChange'],
     ['movework', { do: 'goOn' }, 'moveChange'],
     ['movework', { do: 'sayLooked' }, 'moveChange'],
-    ['needformlink', { make: 'new' }, 'replaceLink'],
-    ['needformlink', { make: 'ifNone' }, null]
+    ['needformlink', { make: 'new' }, 'replaceLink']
 ];
-/** What only reads, or goes to what is already there. */
+/** What only reads, goes to what is already there, or is asked by a screen itself (`ifNone`, by Setup). */
 const ONLY_READS = [
     ['needdata', { date: '2027-03-01' }],
     ['newyear', { from: '2027-09-01' }],
     ['needaccess', {}],
     ['needhistory', { day: DAY }],
     ['needformlink', {}],
+    ['needformlink', { make: 'ifNone' }],
     ['shown', { screen: 'locations' }],
     ['peoplework', { do: 'read' }],
     ['peoplework', { do: 'older' }],
@@ -163,7 +164,7 @@ describe('SHOW-134 a refusal is said until the next change of any kind begins, o
         expect(alertSaid(el) ?? '').not.toContain(REFUSED);
     });
 
-    test.each(named(ONLY_READS))('SHOW-134 %s only reads: it stays', async (_, event, detail) => {
+    test.each(named(ONLY_READS))('SHOW-134 %s is no change of theirs: it stays', async (_, event, detail) => {
         const el = await refused();
         await tell(el, event, detail);
         expect(alertSaid(el)).toBe(REFUSED);
@@ -173,6 +174,24 @@ describe('SHOW-134 a refusal is said until the next change of any kind begins, o
         const el = await refused();
         await tell(el, event, detail);
         expect([app(el).data.center.name, alertSaid(el), noteSaid(el) ?? '']).toEqual(['Maple Example', undefined, '']);
+    });
+
+    test('FORM-29 SHOW-134 the form\'s link made by itself, as there was none, takes no refusal away', async () => {
+        const el = await refused();
+        readLink.mockResolvedValue({ state: 'none' });
+        await tell(el, 'needformlink', { make: 'ifNone' });
+        expect(replaceLink).toHaveBeenCalledTimes(1);
+        expect(alertSaid(el)).toBe(REFUSED);
+    });
+
+    test.each([['a save', 'save', childCount(4)], ['a location added', 'addlocation', { name: 'Cedar Example', token: 'a' }], ['one removed', 'removelocation', { token: 'r' }], ['a file opened', 'kvellfile', { do: 'open', name: 'Moved Example', file: null }]])('ACCESS-47 SHOW-134 where nothing more can be saved, %s begins too: an older refusal goes', async (_, event, detail) => {
+        const el = await refused();
+        loadCenter.mockImplementation(async () => ({ noneToOpen: true, locations: [], records: {} }));
+        await tell(el, 'needdata', { date: '2027-03-01' });
+        const shut = "Birch Example is no longer available. Changes can't be saved.";
+        expect(alertSaid(el)).toBe(`${REFUSED} ${shut}`);
+        await tell(el, event, detail);
+        expect(alertSaid(el)).toBe(shut);
     });
 
     test('SHOW-134 the same refusal again is a new alert, so a screen reader reads it again', async () => {
@@ -231,6 +250,42 @@ describe('SHOW-134 what a read says of itself goes with the next read that works
         expect(alertSaid(el)).toBe(REFUSED);
     });
 
+    test('SHOW-134 a change refused and the read after it failing for one reason: said once', async () => {
+        const el = await opened();
+        const ended = { body: { message: 'Your sign-in has ended. Reload the page to sign in again.' } };
+        applyChange.mockRejectedValueOnce(ended);
+        loadCenter.mockRejectedValueOnce(ended).mockRejectedValueOnce(ended);
+        await tell(el, 'save', childCount(3));
+        expect(alertSaid(el)).toBe(ended.body.message);
+    });
+
+    const NO_ANSWER = "Kvell didn't answer. Check the internet connection, then reload the page.";
+    const lost = () => [['Chrome', new TypeError('Failed to fetch')], ['Safari', new TypeError('Load failed')], ['Firefox', new TypeError('NetworkError when attempting to fetch resource.')], ['Cloudflare', { body: { message: NO_ANSWER } }]];
+    test.each(lost())('SHOW-134 the connection lost, as %s words it: whether it saved can\'t be told, and the read says so in Kvell\'s words', async (_, error) => {
+        const el = await opened();
+        applyChange.mockRejectedValueOnce(error);
+        loadCenter.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+        await tell(el, 'save', childCount(3));
+        expect(alertSaid(el)).toBe(`That may not have saved. Please check before trying again. ${NO_ANSWER}`);
+    });
+
+    test.each(lost())('SHOW-134 the connection lost, as %s words it: every read says it in Kvell\'s words', async (_, error) => {
+        const el = await opened();
+        for (const read of [whoCanOpen, loadHistory, readLink, peoplePage, peopleFindToErase, personJobs, movePage]) read.mockRejectedValue(error);
+        await tell(el, 'needaccess', {});
+        await tell(el, 'needhistory', { day: DAY });
+        await tell(el, 'needformlink', {});
+        await tell(el, 'peoplework', { do: 'read' });
+        await tell(el, 'peoplework', { do: 'find', name: 'Ana Example', number: null });
+        await tell(el, 'personwork', { do: 'jobs', job: 't1' });
+        await tell(el, 'movework', { do: 'open' });
+        const { access, history, formLink, people, person, move } = app(el);
+        expect([access.error, history.error, formLink.error, people.error, people.findError, person.error, move.error]).toEqual(Array(7).fill(NO_ANSWER));
+        loadCenter.mockRejectedValueOnce(error);
+        await tell(el, 'needdata', { date: '2027-03-01' });
+        expect(alertSaid(el)).toBe(NO_ANSWER);
+    });
+
     test('SHOW-134 a message that couldn\'t be drafted is said with what the read says, which goes when it is put right', async () => {
         const zone = (id) => door.records.centers.find((c) => c.Id === 'birch').Time_Zone__c = id;
         const right = door.records.centers.find((c) => c.Id === 'birch').Time_Zone__c;
@@ -247,7 +302,7 @@ describe('SHOW-134 what a read says of itself goes with the next read that works
     });
 });
 
-describe('the frame\'s own code: nothing it asks for is left out of the lists above', () => {
+describe('the frame\'s own code: no Apex method, event or kind of work is left out of the lists above', () => {
     const read = (file) => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
     const listed = [...CHANGES, ...ONLY_READS, ...LOCATION_CHOSEN];
 
