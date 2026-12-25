@@ -260,14 +260,14 @@ Every class that queries `Kvell_Center__c`, or anything under it, in system mode
 | `KvellAccessNow` | `openTo` asks the question about people who may not be signed in, so it needs every location's id; it answers only those the question opens. `departmentNames` gives every location's name to `KvellPeople`, which shows a super admin all of them and anyone else only those they may ask for, and their ids to `KvellWayBack`, which gives each a part when a copy that was behind is put back, and shows none |
 | `KvellAccessShares` | It makes Salesforce's shares match the question, so it reads every share whoever is saving. It says of them only whether one still names someone removed, to a super admin |
 | `KvellElsewhere` | When someone's other jobs take them, and their time out there, whichever location those are at ([access-taken.md](access-taken.md)). What it answers is a teacher of the location asked about, dates and times, joined into one list; `KvellDoor` and `KvellController` have asked who opens that location |
-| `KvellEraseElsewhere` | One person by their whole name, for a super admin alone, answering only an id and a name; then whether anything keeps them from being erased, answered in one sentence whatever it is |
-| `KvellErase.Eraser` | Erasing must find a person's details wherever they are at that location, once the door and `KvellErase.erase` have checked who asks |
+| `KvellEraseElsewhere` | One person by their whole name, for a super admin alone, answering only an id and a name; then whether anything keeps them from being erased, answered in one sentence whatever it is. For someone with several jobs, also what an erasure asks of the others and the line in each history, for `KvellErase.carryOut` alone |
+| `KvellErase.Eraser` | Erasing must find a person's details wherever they are at that location, and at that of every other job of theirs (DATA-82), once the door and `KvellErase.erase` have checked who asks |
 | `KvellIdNumbers.Everywhere` | One series of ID numbers runs across every location, so making or checking one reads them all. `KvellDoor.alreadyHas` decides whether a name is said |
 | `KvellLocations.Everywhere` | Where a record belongs, whether there is a location at all, and what a location holds before it is removed. It answers ids and yes or no, never shown |
 | `KvellMoveFacts` | Who opens each location today and why, for a center's move: `KvellMove` has asked that whoever asks opened the move and runs the Salesforce account |
 | `KvellMoveTidy` | A job, once the center is moved over: only the ids of every department, to give each to the queue. It says nothing of them |
 | `KvellPersonJobs` | Which department each job of someone who has several is in, to know whether whoever asks opens every one. It answers `KvellOnePerson`, `KvellDoor`, `KvellElsewhere` and the two that erase, which never say what it answered of a department not opened |
-| `KvellRequestEmail.AsTeacher` | A teacher's own email, from someone with no login: it finds the one teacher with that address, and answers nothing of them |
+| `KvellRequestEmail.AsTeacher` | A teacher's own email, from someone with no login: it finds the one teacher with that address, or whether all who have it are one person, and answers nothing of them |
 | `KvellRequestEmail.ByAddress` | Which location an email came to, by its address, before there is anyone to ask about |
 | `KvellTimeOffForm.Guarded` | The teacher form's guest, who has no login: only the location whose key was given, and nothing read is shown but a refusal's words |
 
@@ -301,7 +301,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 `KvellAccessDoorCasesTest` plays the 449 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 394**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 431**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -311,10 +311,12 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - `KvellPeople.page()` and `findToErase` throw a refusal, which the test compares as an answer. Its `salesforce` is looked at apart, and an org's own admins are left out of `people`.
 - Who is joined is made as records past the trigger, and `keeps` is compared with the records: who is joined, the numbers and the last one made, and that each line of the history is there, whatever their order. An Undo after joining names the newest line there is.
 - When a job takes someone is kept as text, and compared as what it says (cases 346 on). The mark Salesforce's load gives with times to work out again is left out of the answer, and sent back as the newest with a case's own times. In 388, 389 and 391, refused because someone's times elsewhere changed since, what the earlier calls told is put two minutes from now, after the call's `seen`: Salesforce's own clock made the records, and a test can't set it.
+- In 435 to 437, refused because something changed since the call's records were read, the call read after the base was made and before the earlier call, a second apart: Salesforce keeps only the second of a save.
+- 448 makes its first two calls before the test's own count of queries starts, since all four don't surely fit in 100, and undoes the line an earlier call left in the other department.
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 55**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 18**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
@@ -325,7 +327,7 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 295, 296, 297 | one job joined twice, which Salesforce refuses to save |
 | 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
 | 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
-| 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448 | details and an erasure for every job, which Salesforce doesn't do yet |
+| 423 | who changed another job and when, which Salesforce says by a first name and its own clock (`KvellAccessSavesTest` has it) |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 
