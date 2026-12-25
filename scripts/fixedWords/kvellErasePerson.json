@@ -1,12 +1,5 @@
 {
-    "toMove": [
-        "Their schedule, covers and time out dates stay, so past weeks and ratios still add up, shown as \"",
-        "a room",
-        "a usual schedule block",
-        "an age group",
-        "another teacher",
-        "usual schedule blocks"
-    ],
+    "toMove": [],
     "stays": {
         "Former teacher": "the name stored for someone erased, looked for by every keeper"
     }

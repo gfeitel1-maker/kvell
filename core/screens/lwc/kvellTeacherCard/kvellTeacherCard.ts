@@ -17,7 +17,8 @@ import { startDay } from 'c/kvellRoundUp';
 import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, yearWord } from 'c/kvellWords';
+import { ROLES as STORED_ROLES, sheetOf, hasPiece } from 'c/kvellKinds';
 import { BUILT_CHANNELS, channelName, wayLabel } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, stopFrom, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
@@ -41,8 +42,8 @@ const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, ro
 const FOLDS_SHUT = Object.freeze({ week: false, schedule: false, contact: false, role: false, also: false, erase: false });
 // PRINT-3 (D248): on paper, every section of the chosen card open.
 const FOLDS_PRINT = Object.freeze({ week: true, schedule: true, contact: true, role: true, also: false, erase: true });
-// TEACH-61 (D163): admin is a fifth role.
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
+// The roles Kvell stores; which of them the card offers is the department's sheet's (KIND-12).
+const ROLES: readonly string[] = STORED_ROLES;
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
 const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
@@ -279,7 +280,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (drag && !(value?.usualBlocks ?? []).some((x) => x.id === drag.id)) {
             this.rowDrag = null;
             const { drop } = this.state;
-            if (drop) Object.assign(changes, { drop: null, status: `That block is no longer in the usual schedule. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+            if (drop) Object.assign(changes, { drop: null, status: `That block is no longer in the ${word('usualSchedule', value?.words)}. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
         }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
@@ -769,7 +770,10 @@ export default class KvellTeacherCard extends LightningElement {
     @api
     add() {
         const status = this.putAway();
-        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', employeeNumber: '', preferredChannel: '', active: true, firstDay: '', lastDay: '' };
+        // An assistant where the sheet has one, else its first role.
+        const offered = sheetOf(this.state.data?.center).roles.map((r) => r.value as string);
+        const role = offered.includes('assistant') ? 'assistant' : offered[0];
+        const draft = { id: null, name: '', role, qualifiedLead: false, email: '', mobile: '', employeeNumber: '', preferredChannel: '', active: true, firstDay: '', lastDay: '' };
         this.state = { ...this.state, folds: FOLDS_NEW, byDay: false };
         this.openEditor(null, draft, status);
         this.focusNext = '[data-field="name"]';
@@ -992,7 +996,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
         if (lengthOf(employeeNumber) > LIMITS.employeeNumber) errors.employeeNumber = `Use ${LIMITS.employeeNumber} characters or fewer.`;
-        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = 'Every teacher needs an ID number.';
+        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = `Every ${word('teacher', this.state.data?.words)} needs an ID number.`;
         const days = this.dayFields(draft, baseline, errors);
         if (Object.keys(errors).length) return { errors, record: null };
         const record: { id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, firstDay?: DateText | null, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null } = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline), ...days };
@@ -1874,7 +1878,7 @@ function activeHint(state: State): string {
         // Ticked as saved: unticking stops them at the first day. Unticked as saved: ticking takes effect today.
         const saved = state.teacher?.ed.baseline?.active ?? true;
         const schedule = word('usualSchedule', state.data?.words);
-        if (saved) return `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: their ${schedule} ends the day before and they are inactive from then. Past days are kept.`;
+        if (saved) return `Unticked, nothing changes until ${longDate(today, realToday)}, the new ${yearWord(sheetOf(state.data?.center), state.data?.words)}'s first day: their ${schedule} ends the day before and they are inactive from then. Past days are kept.`;
         // One stopping on a day still ahead: ticking takes effect today, and an ended schedule stays ended.
         // isDate says it is a date (the cast).
         if (t && t.active !== false && isDate(t.inactiveFrom) && (t.inactiveFrom as DateText) > realToday) {
@@ -1917,9 +1921,11 @@ function editorView(state: State, words: CenterWords, center: Center | undefined
     const { draft } = st.ed;
     const { errors } = st;
     const held = heldReason(st);
-    const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
-    // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
-    if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
+    const sheet = sheetOf(state.data?.center);
+    const offered: string[] = sheet.roles.map((r) => r.value);
+    const roles = offered.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
+    // A role the sheet hasn't, or Kvell doesn't know (as it came from Salesforce), stays shown as it is, not swapped for another.
+    if (!offered.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
     const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
         // The card names the chosen teacher, with their role under it (D68: one panel header; TEACH-660, D211).
@@ -1935,7 +1941,8 @@ function editorView(state: State, words: CenterWords, center: Center | undefined
         summary: summaryWords(errors),
         draft,
         roles,
-        qualifiedLabel: `Qualified as ${word('lead', words)}`,
+        // No box on a sheet with no "Qualified as lead".
+        qualifiedLabel: hasPiece(sheet, 'lead') ? `Qualified as ${word('lead', words)}` : '',
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',

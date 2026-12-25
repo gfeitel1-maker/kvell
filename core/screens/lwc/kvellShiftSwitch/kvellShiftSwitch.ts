@@ -29,6 +29,7 @@ import { heldDay } from 'c/coverageHeld';
 import { nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
 import { longDate, checkTimes } from 'c/kvellDateTime';
+import { word } from 'c/kvellWords';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 import type { Records, Id, DateText, TimeText, DayChange, Teacher } from 'kvell/types';
@@ -250,6 +251,11 @@ export default class KvellShiftSwitch extends LightningElement {
     /** The form closed, or a switch saved or put back: the frame puts focus back on the corner's button (D253). */
     done() {
         this.dispatchEvent(new CustomEvent('switchdone', { bubbles: true }));
+    }
+
+    /** Under the form's title: what a switch does. */
+    get help() {
+        return `Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own ${word('room', this.data?.words)}, and their break moves with their hours.`;
     }
 
     get title() {

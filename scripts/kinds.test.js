@@ -201,7 +201,7 @@ const now = fixedWords();
  * goes down with it. Neither ever goes up, so a new text is asked for (kvellWords), not listed, and one to move isn't
  * excused as one that stays.
  */
-const MOST_LISTED = { toMove: 29, stays: 50 };
+const MOST_LISTED = { toMove: 0, stays: 50 };
 /** Every text a screen's list lets it write, each as often as it may: a text that stays is let once, or `times` where it says. */
 const allowed = ({ toMove = [], stays = {} } = {}) => [...toMove, ...Object.entries(stays).flatMap(([text, { times = 1 }]) => Array(times).fill(text))].sort();
 
@@ -230,7 +230,7 @@ describe('KIND-6 a sheet\'s word is asked for, never written on a screen', () =>
     test('KIND-6 the check reads what a screen shows, and not a name in code', () => {
         expect(templateTexts('<!-- a teacher --><p class="room" data-room="room">Add a\n  room</p><c-x label="The teacher" key="room">{room.name}</c-x>')).toEqual(['Add a room', 'The teacher']);
         const texts = sourcesUnder(path.join(root, 'core/screens/lwc/kvellGrid')).map(rel).filter((f) => !/__tests__/.test(f)).flatMap(shownTexts);
-        expect(texts).toContain('Open the room.');
+        expect(texts).toContain('closed today');
         expect(texts).not.toContain('room');
     });
 

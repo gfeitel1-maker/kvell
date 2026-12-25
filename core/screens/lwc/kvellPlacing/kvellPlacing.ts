@@ -4,6 +4,7 @@ import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
 import { addDays, weekdayOf, isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
+import { ROLES as STORED_ROLES } from 'c/kvellKinds';
 import { planChange, currentBlocks, weekWords } from 'c/kvellUsualSchedule';
 import { isHeld } from 'c/coverageHeld';
 import type { Records, Id, DateText, TimeText, UsualBlock, Room, NeedLine } from 'kvell/types';
@@ -41,7 +42,7 @@ export type Planned = { ok: false, why: string, field: 'from' | 'weekdays' | 'to
 
 /** The column of people in no room: kept apart from every room's id. */
 export const NOT_PLACED = '';
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
+const ROLES: readonly string[] = STORED_ROLES;
 const DAY_LETTERS = ['', 'M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

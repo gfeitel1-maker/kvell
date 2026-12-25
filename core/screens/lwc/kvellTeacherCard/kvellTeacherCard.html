@@ -269,7 +269,7 @@
                             aria-describedby={view.editor.fields.employeeNumber.describedBy} oninput={typeField} onchange={editField} />
                         <span id={view.editor.fields.employeeNumber.errorId} class="kv-error">{view.editor.fields.employeeNumber.error}</span>
                     </label>
-                    <div class="kv-field wide">
+                    <div lwc:if={view.editor.qualifiedLabel} class="kv-field wide">
                         <label class="kv-check">
                             <input type="checkbox" class="kv-focus" data-field="qualifiedLead" checked={view.editor.draft.qualifiedLead} onchange={editField} />
                             <span>{view.editor.qualifiedLabel}</span>

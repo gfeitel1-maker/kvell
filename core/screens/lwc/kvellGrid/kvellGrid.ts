@@ -1,6 +1,6 @@
 import { coverFor, openWeekdays, whyClosed } from 'c/kvellRules';
 import { clock, longDate, toMinutes, toTime } from 'c/kvellDateTime';
-import { word, Word, aWord, count, closedDaySentence } from 'c/kvellWords';
+import { word, Word, aWord, count, plural, closedDaySentence } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
 import { failedWords } from 'c/kvellSaveTracker';
 import type { Records, Id, DateText, TimeText, DayPlan, PlannedPlace, Stretch, Override, Center, Frozen } from 'kvell/types';
@@ -133,7 +133,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
         const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
         // Choosing it opens the room's pop-up (D187), where a cover is placed or removed and a mark taken back (SHOW-4).
-        const ariaLabel = actionable || hasCovers || fine ? `${title} Open the room.` : title;
+        const ariaLabel = actionable || hasCovers || fine ? `${title} Open the ${w('room')}.` : title;
         segments.push({
             key: `seg-${start}`,
             start,
@@ -190,7 +190,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     mark(planned.noLead, (i) => (noLead[i] = true));
     const overrides = new Map((planned.overrides ?? []).map((o) => [o.overrideId, o]));
     // SHOW-810: a room with need lines can need nobody with children there, or none to speak of (a gate).
-    const nobody = room?.needs?.length ? 'nobody needed' : 'no children, nobody needed';
+    const nobody = room?.needs?.length ? 'nobody needed' : `no ${plural('child', words)}, nobody needed`;
     const key: (i: number) => string = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${fineId[i]}`;
     for (let i = 0; i < slots; ) {
         let j = i;
@@ -218,7 +218,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         }
         const shown = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
         // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
-        const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
+        const said = fine ? `${parts.join(', ')}. ${fineWords(fine, words)}` : parts.join(', ');
         add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), shown, fine, h, n);
         i = j;
     }
@@ -227,9 +227,9 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
 }
 
 /** SHOW-60: "Marked fine by Dana until 11:15 AM: fewer children" ("Marked fine until …" when nobody is named). */
-export function fineWords(fine: { by?: string | null, until: TimeText }): string {
+export function fineWords(fine: { by?: string | null, until: TimeText }, words?: CenterWords): string {
     const by = fine.by?.trim() ? ` by ${fine.by.trim()}` : '';
-    return `Marked fine${by} until ${clock(fine.until)}: fewer children`;
+    return `Marked fine${by} until ${clock(fine.until)}: fewer ${plural('child', words)}`;
 }
 
 /** " seg_tiny" for a stretch too short to hold its count clear of its edges (U24). */
@@ -463,11 +463,11 @@ export function needUnknownWords(planned: { needUnknown?: string | null } | null
     const w: (k: string) => string = (k) => word(k, words);
     switch (planned?.needUnknown) {
         case 'badCount':
-            return { why: "the child count can't be worked out", fix: 'the child count needs fixing' };
+            return { why: `the ${w('child')} count can't be worked out`, fix: `the ${w('child')} count needs fixing` };
         case 'badStaffCount':
             return { why: "the staff it needs can't be worked out", fix: 'the number of staff it needs must be a whole number' };
         case 'unclearNeed':
-            return { why: "the staff it needs can't be worked out", fix: `enter a number of staff, or ${aWord('ageGroup', words)} and its number of children` };
+            return { why: "the staff it needs can't be worked out", fix: `enter a number of staff, or ${aWord('ageGroup', words)} and its number of ${plural('child', words)}` };
         case 'invalidRatio':
             return { why: `the ${w('ratio')} can't be worked out`, fix: `the ${w('ratio')} needs fixing` };
         case 'noAgeGroup':
@@ -569,7 +569,7 @@ export function programLine(data: Records | null | undefined, programId: Id | nu
     else if (p.ageGroupId) {
         const group = (data?.ageGroups ?? []).find((g) => g.id === p.ageGroupId)?.name?.trim() || NO_NAME;
         const n = Number(p.childCount);
-        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
+        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${count(n, 'child', data?.words)}` : group);
     }
     return parts.join(' · ');
 }

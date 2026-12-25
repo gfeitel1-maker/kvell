@@ -26,7 +26,7 @@
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="switch-close" aria-label="Close Switch hours" onclick={cancel}>Close</button>
                 </header>
                 <div class="kv-dialog-body">
-                    <p class="kv-muted switch-help">Each person starts with the next one's usual hours. Change the times to switch only some hours. Each keeps their own room, and their break moves with their hours.</p>
+                    <p class="kv-muted switch-help">{help}</p>
                     <template for:each={rows} for:item="row">
                         <div key={row.key} class="switch-row" data-row={row.row}>
                             <label class="kv-field">

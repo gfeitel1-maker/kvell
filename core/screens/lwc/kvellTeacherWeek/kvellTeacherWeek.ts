@@ -7,6 +7,7 @@ import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
+import { ROLES as STORED_ROLES, sheetOf, hasPiece } from 'c/kvellKinds';
 import { whereWords, factLines, effectText, lostTimes, absentText, plannedAway, plannedAwayText, mayHaveChangedText } from 'c/kvellWhere';
 import { oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 import { nameList } from 'c/kvellCalendarRules';
@@ -24,8 +25,8 @@ import type { Person } from 'c/kvellPersonDesk';
 import type { Where, PlannedAway } from 'c/kvellWhere';
 import type { Errors as MoveErrors } from 'c/kvellUsualSchedule';
 
-// Every role, said in the center's words (TEACH-61: admin, D163, as substitute).
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
+// Every role Kvell stores, said in the center's words (TEACH-61: admin, D163, as substitute).
+const ROLES: readonly string[] = STORED_ROLES;
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const DEFAULT_HOURS: [TimeText, TimeText] = ['07:00', '18:00'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -1490,7 +1491,7 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
     const role = ROLES.includes(teacher.role as string) ? Word(teacher.role as string, words) : teacher.role ? String(teacher.role) : 'No role';
     const facts = [role];
     // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).
-    if (teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
+    if (hasPiece(sheetOf(data?.center), 'lead') && teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
     // R5 (D153): as of today; one stopping on a later day is still active now, and that day is said.
     const left = hasLeft(teacher, today);
     const first = startsOn(teacher, today); // TEACH-672: a first day still to come
