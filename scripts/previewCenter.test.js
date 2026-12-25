@@ -292,3 +292,23 @@ describe('the preview answers the page of a center\'s move as Cloudflare does (d
         expect('move' in center.read()).toBe(false);
     });
 });
+
+describe('the preview\'s people with a job in two departments (centers/joined.js)', () => {
+    const { joinedCenter, joinedPerson } = require('../core/preview/centers/joined.js');
+    const made = (key) => {
+        const { data, ...more } = joinedCenter(MONDAY, AT, key);
+        return previewCenter(data, { me: joinedPerson(key), ...more, today: MONDAY, at: AT }).data();
+    };
+
+    test('SHOW-820 someone who opens one of their departments is given when they can\'t be there, and nothing of the other', () => {
+        const held = made('joined');
+        expect(held.notHere.length).toBeGreaterThan(0);
+        expect(Object.keys(held.notHere[0]).sort()).toEqual(['date', 'end', 'start', 'teacherId']);
+        expect(held.mayHaveChanged).toBeUndefined();
+        expect(JSON.stringify(held)).not.toMatch(/After school|Acorns/);
+    });
+
+    test('SHOW-823 someone who opens both is told whose times may have changed', () => {
+        expect(made('joined-both').mayHaveChanged.length).toBeGreaterThan(0);
+    });
+});

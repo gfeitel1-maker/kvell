@@ -14,6 +14,7 @@
                             <span lwc:if={day.more} class="day-more">{day.more}</span>
                         </span>
                         <span lwc:if={day.out} class="day-out" aria-hidden="true">{day.out}</span>
+                        <span lwc:if={day.away} class="day-special" data-line="away" aria-hidden="true">{day.away}</span>
                         <span lwc:if={day.special} class="day-special" aria-hidden="true">{day.special}</span>
                     </button>
                 </template>

@@ -151,15 +151,29 @@
                     <!-- D256: who is out in the week shown, in name order, each with the days and times they are out, never why (D25);
                          a name opens their pop-up (SHOW-633). -->
                     <template lwc:if={outOpen}>
-                        <ul lwc:if={week.hasOut} class="out-list kv-plain-list" role="list" data-list="out">
-                            <template for:each={week.out} for:item="p">
-                                <li key={p.id} class="out-person">
-                                    <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} aria-haspopup="dialog" onclick={openPerson}>{p.name}</button>
-                                    <template for:each={p.days} for:item="d"><span key={d.date} class="kv-label out-day">{d.when}: {d.detail}</span></template>
-                                </li>
+                        <div class="out-list kv-plain-list">
+                            <ul lwc:if={week.hasOut} class="out-list kv-plain-list" role="list" data-list="out">
+                                <template for:each={week.out} for:item="p">
+                                    <li key={p.id} class="out-person">
+                                        <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} aria-haspopup="dialog" onclick={openPerson}>{p.name}</button>
+                                        <template for:each={p.days} for:item="d"><span key={d.date} class="kv-label out-day">{d.when}: {d.detail}</span></template>
+                                    </li>
+                                </template>
+                            </ul>
+                            <p lwc:else class="kv-label out-none" data-note="no-one-out">{noOneOut}</p>
+                            <!-- SHOW-826 (R61): who is planned this week while they aren't available, only when someone is; never why. A name opens their week. -->
+                            <template lwc:if={week.hasAway}>
+                                <h3 class="kv-title" id="away-title">Not available</h3>
+                                <ul class="out-list kv-plain-list" role="list" data-list="away" aria-labelledby="away-title">
+                                    <template for:each={week.away} for:item="p">
+                                        <li key={p.id} class="out-person">
+                                            <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} data-week-of={p.weekOf} onclick={openAwayWeek}>{p.name}</button>
+                                            <template for:each={p.days} for:item="d"><span key={d.date} class="kv-label out-day">{d.detail}</span></template>
+                                        </li>
+                                    </template>
+                                </ul>
                             </template>
-                        </ul>
-                        <p lwc:else class="kv-label out-none" data-note="no-one-out">{noOneOut}</p>
+                        </div>
                     </template>
                     <c-kvell-leave lwc:if={requestsOpen} in-popup data={data} today={today} saved={saved} onsave={passSave} onnavigate={passOn} onopenday={passOn} onneeddata={passNeedData}></c-kvell-leave>
                 </div>

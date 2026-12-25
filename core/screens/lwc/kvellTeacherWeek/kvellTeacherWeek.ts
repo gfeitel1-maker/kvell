@@ -7,7 +7,7 @@ import { takeOutChange, takeOutWords } from 'c/kvellCoverSession';
 import { placesById, placeName, coverPlaceId, coverPlaceFields, inPlaceOrder } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
-import { whereWords, factLines, effectText, lostTimes, absentText } from 'c/kvellWhere';
+import { whereWords, factLines, effectText, lostTimes, absentText, plannedAway, plannedAwayText, mayHaveChangedText } from 'c/kvellWhere';
 import { oneTimeAbsenceText } from 'c/kvellAcceptPlan';
 import { nameList } from 'c/kvellCalendarRules';
 import { weekLabel, longDate, shortDate, timeWords, addDays, weekdayOf, toMinutes, toTime, checkTimes, todayIn, isDate } from 'c/kvellDateTime';
@@ -20,7 +20,7 @@ import type { Asking } from 'c/kvellAskFirst';
 import type { CenterWords } from 'c/kvellWords';
 import type { HeldDay } from 'c/coverageHeld';
 import type { Place } from 'c/coveragePlaces';
-import type { Where } from 'c/kvellWhere';
+import type { Where, PlannedAway } from 'c/kvellWhere';
 import type { Errors as MoveErrors } from 'c/kvellUsualSchedule';
 
 // Every role, said in the center's words (TEACH-61: admin, D163, as substitute).
@@ -33,7 +33,7 @@ const DRAG_START_PX = 4; // a press that moves less than this is a click, not a 
 const SNAP_MINUTES = 5;
 
 /** what the week is drawn from: the inputs, and how many weeks from the one containing today */
-export type Input = { data: Records | undefined, today: DateText | undefined, teacherId: Id | undefined, offset: number };
+export type Input = { data: Records | undefined, today: DateText | undefined, teacherId: Id | undefined, offset: number, weekOf?: DateText };
 
 /** what a problem this screen says names (docs/rules.md, "Problem kinds"): its cover, or its record and that record's kind */
 export type ProblemNames = { coverId?: Id, recordId?: Id, recordKind?: string, meetingId?: Id };
@@ -43,7 +43,7 @@ export type Seg = Segment | Frozen<Segment>;
 
 /** a day of the week shown: open, closed, not loaded or unworkable (its held day), with the teacher's stretches */
 export type Day = { weekday: number, date: DateText, state: string, segments: readonly Seg[], hours: Hours | Frozen<Hours> | null,
-  held?: HeldDay, programs?: boolean, problems?: string[] };
+  held?: HeldDay, programs?: boolean, away?: readonly PlannedAway[], problems?: string[] };
 
 /** a stretch drawn in a day's column */
 export type Bar = { key: string, className: string, style: string, label: string, said?: string, title?: string, hidden?: boolean,
@@ -153,6 +153,7 @@ function removeHintOf(data: Records, coverId: Id | null | undefined, words: Cent
 }
 
 export default class KvellTeacherWeek extends LightningElement {
+    weekGiven: DateText | null | undefined = undefined;
     input: Input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
     view = buildWeek(this.input);
     cardShows: Id | null = null; // the teacher the card was last opened on (TEACH-664)
@@ -302,6 +303,16 @@ export default class KvellTeacherWeek extends LightningElement {
         this.change({ teacherId: value, offset: 0 });
     }
 
+    /** SHOW-826: a day of the week to open on, given after the teacher; the arrows and Today go on from there. */
+    @api
+    get weekOf(): DateText | null | undefined {
+        return this.weekGiven;
+    }
+    set weekOf(value: DateText | null | undefined) {
+        this.weekGiven = value;
+        if (value) this.change({ weekOf: value });
+    }
+
     // ACT-2: drawn again once the rules are back after a stop (heldDay said so meanwhile).
     connectedCallback() {
         this.stopRulesBack = onRulesBack(() => this.change({}));
@@ -313,6 +324,13 @@ export default class KvellTeacherWeek extends LightningElement {
 
     change(changes: Partial<Input>) {
         this.input = { ...this.input, ...changes };
+        // The day asked for becomes weeks from the start week, once the records and today are here to count from.
+        const { data, today, weekOf } = this.input;
+        if (data && today && weekOf) {
+            const monday = (date: DateText) => addDays(date, 1 - weekdayOf(date));
+            const offset = Math.round((Date.parse(monday(weekOf)) - Date.parse(monday(startDay(data, today)))) / (7 * 86400000));
+            this.input = { ...this.input, offset, weekOf: undefined };
+        }
         this.view = buildWeek(this.input);
     }
 
@@ -1198,6 +1216,8 @@ function problemText(p: (Problem | Frozen<Problem>) & ProblemNames, data: Record
     if (p.kind === 'inactiveTeacher') return p.coverId ? `Inactive, so their ${word('cover', words)} doesn't count.` : `Inactive, so their ${schedule} doesn't count.`;
     // R5 (DATA-68): only a cover is said; their usual schedule waits for their first day.
     if (p.kind === 'notStarted') return `They haven't started by then, so their ${word('cover', words)} doesn't count.`;
+    // R61 (TEACH-820): planned while they aren't available, so they count nowhere then; never why.
+    if (p.kind === 'plannedNotHere') return plannedAwayText(p as Problem as unknown as PlannedAway, (id) => nameOf(roomsById.get(id)));
     // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
     if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {
         const cover = (data.covers ?? []).find((c) => c.id === (p.coverId ?? p.recordId));
@@ -1240,6 +1260,30 @@ function problemText(p: (Problem | Frozen<Problem>) & ProblemNames, data: Record
     return `${nameOf(room)} is inactive, so their ${what} there doesn't count.`;
 }
 
+/**
+ * TEACH-820: a stretch they aren't available (R61), cut where the day's plan has them anyway: each part with
+ * the time it is planned (`away`), or none, a part not planned kept to the hours the day opens. Any other stretch is one part, whole.
+ */
+function partsOf(seg: Seg, away: readonly PlannedAway[], hours: Hours): { seg: Seg, away?: PlannedAway }[] {
+    if (seg.place !== 'notHere') return [{ seg }];
+    const parts: { seg: Seg, away?: PlannedAway }[] = [];
+    const rest = (from: TimeText, to: TimeText) => {
+        const start = toMinutes(from) < toMinutes(hours.open) ? hours.open : from;
+        const end = toMinutes(to) > toMinutes(hours.close) ? hours.close : to;
+        if (toMinutes(start) >= toMinutes(end)) return;
+        // A whole day keeps its own times, so it is said as one; it is drawn inside the hours all the same.
+        parts.push({ seg: from === '00:00' && to === '24:00' ? seg : { ...seg, start, end } });
+    };
+    let at = seg.start;
+    for (const a of away.filter((x) => x.start < seg.end && x.end > seg.start)) {
+        rest(at, a.start);
+        parts.push({ seg: { ...seg, start: a.start, end: a.end }, away: a });
+        at = a.end;
+    }
+    rest(at, seg.end);
+    return parts;
+}
+
 /** Everything the template draws, from the inputs. */
 export function buildWeek({ data, today, teacherId, offset }: Input) {
     if (!data || !today) return { ready: false };
@@ -1263,10 +1307,13 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
     const open = weekDays(data.center);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program
     // running on it (R30), so a Saturday program is on their week.
+    // A time they aren't available (R61) isn't on the plan by itself; planned then, it is.
+    const awayOn = (plan: Frozen<DayPlan>) => plannedAway(plan, data).filter((p) => p.teacherId === teacherId);
+    const onPlan = (plan: Frozen<DayPlan>) => awayOn(plan).length > 0 || (plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? []).some((s) => s.place !== 'notHere');
     const inProgram: (weekday: number) => boolean = (weekday) => {
         const { plan } = heldDay(data, addDays(weekStart, weekday - 1));
         // Boolean(plan) checked there is one (it doesn't narrow) (the casts).
-        return Boolean(plan) && dayStatus(plan as Frozen<DayPlan>) === 'programsOnly' && ((plan as Frozen<DayPlan>).teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
+        return Boolean(plan) && dayStatus(plan as Frozen<DayPlan>) === 'programsOnly' && onPlan(plan as Frozen<DayPlan>);
     };
     const weekdays = [1, 2, 3, 4, 5, 6, 7].filter((weekday) => open.includes(weekday) || inProgram(weekday));
 
@@ -1281,20 +1328,22 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
         // A closed day stays closed for moving blocks (TEACH-41); with this teacher in a special program
         // that day, their time there is still drawn (TEACH-55).
         const status = dayStatus(plan);
-        if (status === 'closed' || (status === 'programsOnly' && !mine?.segments.length)) return { ...day, state: 'closed' };
+        if (status === 'closed' || (status === 'programsOnly' && !onPlan(plan))) return { ...day, state: 'closed' };
         // The plan has every teacher in the records (core/engine/rules/src/plan), so this one, found above (the casts, here and
         // below); with none of their stretches that day, it returned above.
-        if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: (mine as PlannedTeacher).segments, problems: [] };
+        const away = awayOn(plan);
+        if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: (mine as PlannedTeacher).segments, away, problems: away.map((p) => plannedAwayText(p, (id) => nameOf(roomsById.get(id)))) };
         // The texts kept are those Boolean finds, never null (the cast).
         const problems = plan.problems
             .filter((p) => problemSubjects(p, data).teacherIds.includes(teacherId as Id))
             .map((p) => problemText(p, data, words, roomsById))
             .filter(Boolean) as string[];
-        return { ...day, hours: plan.hours, segments: (mine as Frozen<PlannedTeacher>).segments, problems: [...new Set(problems)] };
+        return { ...day, hours: plan.hours, segments: (mine as Frozen<PlannedTeacher>).segments, away, problems: [...new Set(problems)] };
     });
 
     // The span to draw: the center's hours on any open day, stretched to show the teacher working
-    // outside them; absences don't stretch it (a whole-day absence runs midnight to midnight).
+    // outside them; an absence, or a time they aren't available, doesn't stretch it (a whole day of
+    // either runs midnight to midnight), but a time planned then does, so it is seen.
     let start = Infinity;
     let end = -Infinity;
     const take: (from: TimeText, to: TimeText) => void = (from, to) => {
@@ -1303,7 +1352,7 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
     };
     for (const day of days) {
         if (day.hours) take(day.hours.open, day.hours.close);
-        for (const s of day.segments) if (s.place !== 'absent') take(s.start, s.end);
+        for (const s of [...day.segments.filter((x) => x.place !== 'absent' && x.place !== 'notHere'), ...(day.away ?? [])]) take(s.start, s.end);
     }
     if (start === Infinity) take(...DEFAULT_HOURS);
     const range = { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
@@ -1355,10 +1404,16 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
             const band: (key: string, from: number, to: number) => Bar = (key, from, to) => ({ key: `${day.date}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
             if (open > range.start) column.segments.push(band('before', range.start, open));
             if (close < range.end) column.segments.push(band('after', close, range.end));
-            for (const s of day.segments) {
-                const from = Math.max(toMinutes(s.start), range.start);
-                const to = Math.min(toMinutes(s.end), range.end);
-                const place = placeOf(s, words, roomsById, data.meetings);
+            // An open day has its hours (the cast).
+            for (const { seg: s, away: planned } of day.segments.flatMap((seg) => partsOf(seg, day.away ?? [], day.hours as Hours))) {
+                // TEACH-820: a time they aren't available, not planned, stays inside the hours the day opens.
+                const quiet = s.place === 'notHere' && !planned;
+                const from = Math.max(toMinutes(s.start), quiet ? open : range.start);
+                const to = Math.min(toMinutes(s.end), quiet ? close : range.end);
+                const where = placeOf(s, words, roomsById, data.meetings);
+                // TEACH-820: planned while they aren't available has the problem mark, and names what doesn't have them then.
+                const missing = planned?.roomIds.length ? `, not counted in ${nameList(planned.roomIds.map((id) => nameOf(roomsById.get(id))))}` : ', not counted';
+                const place = planned ? { ...where, mark: 'kv-mark-double', said: `${where.said}${missing}` } : where;
                 // A stretch from a usual block still on the schedule can be dragged or chosen to move (TEACH-40, TEACH-43).
                 const usual = usualBlockOf(s, data, teacherId, day.date);
                 const movable = !readOnly && usual && canMove(usual, today) ? usual : null;
@@ -1440,6 +1495,8 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
         cardLabel: `${nameOf(teacher)}'s details`,
         firstUnloaded: days.find((day) => day.state === 'notLoaded')?.date,
         weekAria: named ? `${named}'s week` : `One ${word('teacher', words)}'s week`,
+        // SHOW-823: a quiet line that these times may be a little old, for those the door names.
+        older: mayHaveChangedText(data, teacherId),
         hasProblems: columns.some((c) => c.problems.length),
         // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
         problemsWord: `${Word('problem', words)} notes`,

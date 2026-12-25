@@ -3,7 +3,9 @@ import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellR
 import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import { word, Word } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate, addDays, weekdayOf, toMinutes, checkTimes } from 'c/kvellDateTime';
 import { compareNames } from 'c/coveragePlaces';
@@ -22,7 +24,7 @@ export type View = { ready: boolean, missing?: string, facts?: string[], factsTi
 /** a stretch of the room's coverage column (kvellGrid's coverageColumn) */
 export type Drawn = { title: string, ariaLabel: string, actionable?: boolean, className: string };
 
-export type Who = { present: string, absent: string };
+export type Who = { present: string, absent: string, away: string };
 
 /**
  * One room's week (D42), like Shoresh's group view: the center's open days across the top (as one
@@ -32,7 +34,7 @@ export type Who = { present: string, absent: string };
  * day grid, each stretch also says who is in the room (covers marked) and who from the room is
  * absent, never why (spec 5.2, D25, D67). Under the week bar, one muted line gives the room's age
  * groups and ratios, child count and nap window (U13). Choosing an under (or no-lead) stretch opens that day with Assign cover;
- * Kvell never suggests who (D23): it names only who is in the room or absent from it. For a screen
+ * Kvell never suggests who (D23): it names only who is in the room, or absent or not available when they would be. For a screen
  * reader each day is a list named by its date, without the stretches before opening and after
  * closing. Previous and next week are links; "This week" is shown chosen while it shows.
  *
@@ -167,7 +169,7 @@ function layOut({ data, today, roomId, weeks }: Input): View {
     // D223: its facts in the side panel, one to a line: the age groups, the child count and the nap
     // window, nap said once ("Infants", "8 children", "Nap 12:00 PM to 2:00 PM", U17); what the room needs
     // each day shows in its counts (D103) and is said with the day's list.
-    const facts = [groupNames(room, data), childText(room.childCount), napText(room, words)].filter(Boolean);
+    const facts = [groupNames(room, data), childText(room.childCount, words), napText(room, words, sheetOf(data.center))].filter(Boolean);
     // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one teacher's week (U17).
     const base = { ready: true, facts, factsTitle: `About this ${word('room', words)}`, monday, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
@@ -244,7 +246,9 @@ function dayColumn({ date, plan, unworkable = null, room, name, range, today, da
         return { ...base, needs: '', listLabel: `${said}, ${Word('closedDay', words)}`, special: label, segments, columnClass: 'column' };
     }
     const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
-    const segments = column.segments.map((s: Drawn & Stretch) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
+    // Only a day with such a time is planned twice. It planned with those times, so it plans without them.
+    const asPlanned = plannedAway(plan, data).length ? (heldDay({ ...data, notHere: [] }, date).plan ?? plan) : plan;
+    const segments = column.segments.map((s: Drawn & Stretch) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, asPlanned, usual, room.id, s, data))));
     return { ...base, needs: '', listLabel: `${said}, ${column.needs}`, special: label, segments, columnClass: 'column' };
 }
 
@@ -255,9 +259,10 @@ const overlap: (a: Stretch, from: number, to: number) => number = (a, from, to) 
  * they miss given as times; and who usually in the room is absent then (never why, D25): a teacher
  * whose usual room block for this room overlaps both the stretch and their absence, so a teacher
  * split between rooms is missed where they'd have been, and nobody is missed after their usual
- * hours. Only these two: Kvell never names anyone as a choice to cover (D23).
+ * hours; and who is planned in the room then while they aren't available (ROOMS-820, R61): `asPlanned` is the day
+ * planned by the rules without those times, which says where each of them would be. Only these three: Kvell never names anyone as a choice to cover (D23).
  */
-function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], roomId: Id, seg: Stretch, data: Records): Who {
+function whoIn(plan: Frozen<DayPlan>, asPlanned: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], roomId: Id, seg: Stretch, data: Records): Who {
     const words = data.words;
     const from = toMinutes(seg.start);
     const to = toMinutes(seg.end);
@@ -279,10 +284,19 @@ function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], 
         const missed = away.some((a) => blocks.some((b) => overlap(b, Math.max(from, toMinutes(a.start)), Math.min(to, toMinutes(a.end)))));
         if (missed) absent.push({ name, text: name });
     }
+    // Once each, however many of their times it is.
+    // The rules give a stretch's rooms together, so the room at this time is read from the day as planned.
+    const inHere = (id: Id, start: number, end: number) => (asPlanned.teachers.find((t) => t.teacherId === id)?.segments ?? [])
+        .some((s) => (s.roomId === roomId || Boolean(s.roomIds?.includes(roomId))) && overlap(s, start, end) > 0);
+    const awayIds = new Set(plannedAway(plan, data)
+        .filter((p) => overlap(p, from, to) && inHere(p.teacherId, Math.max(from, toMinutes(p.start)), Math.min(to, toMinutes(p.end))))
+        .map((p) => p.teacherId));
+    const away = [...awayIds].map((id) => ({ name: names.get(id) as string, text: names.get(id) as string }));
     const list = (items: { name: string, text: string }[]) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
     return {
         present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
-        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : ''
+        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : '',
+        away: away.length ? `${NOT_AVAILABLE}: ${list(away)}` : ''
     };
 }
 
@@ -291,7 +305,7 @@ function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], 
  * count alone, as the day grid does (D61, D70): names never drawn on the grid.
  */
 function withWho(seg: Drawn, who: Who) {
-    const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}`;
+    const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}${who.away ? ` ${who.away}.` : ''}`;
     const title = `${seg.title} ${said}`;
     const ariaLabel = seg.actionable ? `${title}${seg.ariaLabel.slice(seg.title.length)}` : title;
     return { ...seg, title, ariaLabel };

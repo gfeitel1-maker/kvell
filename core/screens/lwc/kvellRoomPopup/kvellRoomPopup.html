@@ -186,6 +186,7 @@
                             <span class="card-name kv-small-strong">{card.name}</span>
                             <span class="card-fact kv-label">{card.fact}</span>
                             <span lwc:if={card.available} class="card-fact kv-label" data-fact="available">{card.available}</span>
+                            <span lwc:if={card.older} class="card-fact kv-label" data-fact="older">{card.older}</span>
                         </button>
                     </li>
                 </template>

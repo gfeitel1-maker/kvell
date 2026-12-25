@@ -82,3 +82,18 @@ test('API-502 DATA-79 a change at someone\'s other job since the read is told, s
     expect(out.ok).toBe(true);
     expect(await session.since(seen)).toBeNull();
 });
+
+test('API-820 the day, a week and who could cover say not available, with its times and never why or where', async () => {
+    const { org, call } = open();
+    const read = async (name, args) => (await call(name, args)).text;
+    const day = await read('read_day', { date: 'today' });
+    const week = await read('read_teacher_week', { teacher: 'Dov Test', date: 'today' });
+    const free = await read('read_cover_options', { room: 'Toddlers 1', date: 'today', start: '13:00', end: '14:00' });
+    expect(day).toMatch(/\nNot available\n- .*1:00 PM to 3:00 PM/);
+    expect(week).toContain('Not available 1:00 PM to 3:00 PM');
+    expect(week).toContain('Not available is all Kvell says of such a time.');
+    expect(free).toContain('Not available then');
+    expect(free).toContain("Not available then, so this won't count");
+    for (const text of [day, week, free]) expect(text).not.toMatch(/camp|may have changed|Kids Center/i);
+    expect(org.posts()).toEqual([]);
+});

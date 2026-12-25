@@ -6,7 +6,7 @@ import { addDays, weekdayOf, isDate, shortDate, checkTimes } from 'c/kvellDateTi
 import { word, Word } from 'c/kvellWords';
 import { planChange, currentBlocks, weekWords } from 'c/kvellUsualSchedule';
 import { isHeld } from 'c/coverageHeld';
-import type { Records, Id, DateText, TimeText, UsualBlock } from 'kvell/types';
+import type { Records, Id, DateText, TimeText, UsualBlock, Room, NeedLine } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 
 /** one piece of a teacher's usual week: the days one room (or none) at one set of hours */
@@ -173,14 +173,33 @@ export function cardLine(card: Card, today: DateText) {
 
 const usualKept: WeakMap<object, Records> = new WeakMap();
 
+/** A day long past, so no usual week is counted on it. */
+const NO_DAY = '1970-01-01';
+
+/** R64: a need line for some dates: its dates can be read. One whose dates can't is for every day, and stays (R65). */
+function dated(line: NeedLine | null | undefined): boolean {
+    const dates = [line?.from, line?.until].filter((d) => String(d ?? '').trim() !== '');
+    return dates.length > 0 && dates.every(isDate) && !(dates.length === 2 && (line?.until as DateText) < (line?.from as DateText));
+}
+
 /**
- * The records as a usual week: without the absences, covers and one-day changes of any single day, so the
- * counts are who usually works where. Kept per data set, so the rules hold it once.
+ * ROOMS-750: a room as in a usual week, its need lines with dates counting on no day. They are moved off
+ * rather than taken out, so a place with only numbers (a gate, R64) is still one and never reads "?".
+ */
+function usualRoom(room: Room): Room {
+    if (!Array.isArray(room.needs) || !room.needs.some(dated)) return room;
+    return { ...room, needs: room.needs.map((line) => (dated(line) ? { ...line, from: NO_DAY, until: NO_DAY } : line)) };
+}
+
+/**
+ * The records as a usual week: without the absences, times not available (R61), covers and one-day changes of any single day, and
+ * without what a room needs on some dates only (ROOMS-750), so the counts are who usually works where.
+ * Kept per data set, so the rules hold it once.
  */
 export function usualOf(data: Records): Records {
     let usual = usualKept.get(data);
     if (!usual) {
-        usual = { ...data, absences: [], covers: [], dayChanges: [] };
+        usual = { ...data, ...(data.rooms ? { rooms: data.rooms.map(usualRoom) } : {}), absences: [], notHere: [], covers: [], dayChanges: [] };
         usualKept.set(data, usual);
     }
     return usual;

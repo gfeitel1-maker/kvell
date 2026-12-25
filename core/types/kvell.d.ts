@@ -132,6 +132,26 @@ export interface Room {
     /** The room's own hours (ROOMS-40); none: the center's. */
     openTime?: TimeText | null;
     closeTime?: TimeText | null;
+    /** R64: what it needs beside its children and age groups, line by line. Nothing sends any yet. */
+    needs?: NeedLine[];
+}
+
+/** R64: one line of what a room needs: when (blank: always, while it is open), and any of the last three. */
+export interface NeedLine {
+    /** Shown, never judged. */
+    name?: string;
+    /** None: every day the center opens. */
+    weekdays?: number[];
+    from?: DateText | null;
+    until?: DateText | null;
+    start?: TimeText | null;
+    end?: TimeText | null;
+    /** Never fewer people than this. */
+    atLeast?: number | null;
+    /** A ratio, in place of the usual one. */
+    childrenPerPerson?: number | null;
+    /** A number of children, in place of the room's own. */
+    children?: number | null;
 }
 
 export interface DailyCount {
@@ -369,14 +389,18 @@ export interface Records {
     absences?: Absence[];
     /** When a person can't be here (R61): they count nowhere then. */
     notHere?: NotHere[];
+    /** SHOW-823: whose `notHere` times may be a little old (from the door; not read by the rules). */
+    mayHaveChanged?: Id[];
     covers?: Cover[];
     /** One-day changes to breaks and planning time (R43). */
     dayChanges?: DayChange[];
     meetings?: Meeting[];
     programs?: Program[];
     programDays?: ProgramDay[];
-    /** The center's renamed words (not read by the rules). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor; not read by the rules). Never saved. */
     words?: Record<string, string>;
+    /** What the center typed as its own words, the only ones saved (KIND-4). None in records built by hand: `words` is. */
+    ownWords?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
     requests?: LeaveRequest[];
     /** Messages to teachers (R18): drafts, and those sent or failed lately (not read by the rules). */
@@ -546,8 +570,10 @@ export type CalendarEventRead = {
 /** One location's records, every list there (empty when it has none), and the link records' own ids. */
 export type CenterData = {
     center: CenterRead;
-    /** The center's renamed words, as stored (kvellWords.parseWords). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor). */
     words: Record<string, unknown>;
+    /** The center's own words, as stored (kvellWords.parseWords). */
+    ownWords: Record<string, unknown>;
     ageGroups: AgeGroupRead[];
     rooms: RoomRead[];
     teachers: TeacherRead[];
@@ -606,6 +632,8 @@ export interface Stretch {
 export interface NeedAt extends Stretch {
     /** null when it can't be worked out (R6: shown as "?"). */
     need: number | null;
+    /** R64: the name of the need line that makes it so, on a stretch of `required` where a line with days, dates or hours does ("" for one with no name). */
+    by?: string;
 }
 
 /** How many it needs and has over a stretch. */

@@ -26,6 +26,9 @@ What it takes is listed in `screens.mjs`:
 - People and access, in a made-up center whose access Kvell keeps itself (`access`): a super admin's whole screen, and at 1440 and
   on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`);
   and the same with something done from the account that waits to be seen (`access-named`)
+- Someone who isn't available (SHOW-820), in a made-up center where three people have a job in two departments (`joined`), at 1440
+  and on a phone: Coverage's day, a room's pop-up with one of them chosen, its week, the stand-in list, Time off's pop-up, a
+  teacher's card and week, the hours for payroll, and (`joined-both`) the line that times may have changed; and the Daily summary printed
 - The move to People and access, in made-up centers (`core/preview/centers/move.js`), at 1440 and on a phone: an ordinary one, one with
   everything to answer, the same ready for the yes, the check after it, and Setup's two quiet lines (the move's, and "Let someone else use Kvell" in a center one person runs)
 - The first setup in the empty center: its box, and its four cards after "Start by hand"

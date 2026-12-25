@@ -10,7 +10,8 @@
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 // Outside the trial, ?center=access opens a center whose access Kvell keeps itself, for People and access (centers/access.js):
-// as a super admin, or as someone else there (access-casey, in charge of one department). ?center=move and the others of centers/move.js
+// as a super admin, or as someone else there (access-casey, in charge of one department). ?center=joined opens one where three people
+// have a second job in another department (centers/joined.js). ?center=move and the others of centers/move.js
 // open a center part way through its move to that.
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 // Outside the trial, the 30-room test fixture (syntheticCenter.js, its key below) opens too, never offered in the picker
@@ -33,6 +34,7 @@ import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { accessCenter, accessPerson } from './centers/access';
+import { joinedCenter, joinedPerson } from './centers/joined';
 import { moveCenter, moveKey } from './centers/move';
 import { previewCenter } from './previewCenter';
 import { peopleDesk } from 'c/kvellPeopleDesk';
@@ -47,7 +49,8 @@ import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
 const accessAs = TRIAL ? null : accessPerson(new URLSearchParams(window.location.search).get('center'));
 const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
-const ME = accessAs ?? (moving ? 'dana' : 'preview-you');
+const joinedAs = TRIAL ? null : joinedPerson(new URLSearchParams(window.location.search).get('center'));
+const ME = accessAs ?? joinedAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
@@ -75,7 +78,7 @@ try {
 }
 // The moment its access records are placed from: now, or the middle of the day asked for.
 const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
-const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
+const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && joinedAs ? joinedCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
 const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
@@ -96,7 +99,7 @@ if (alone) {
 }
 // The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins. A center in its
 // move, which has no such form here, would list it among who opens it.
-const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, emails: kept.emails, move: kept.move } : {}) });
+const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, joined: kept.joined, emails: kept.emails, move: kept.move } : {}) });
 const { door, saver } = center;
 if (center.move) {
     await center.move.arrive(ME); // they opened Kvell, and the move is worked out before the records are read, as Cloudflare does for every call
@@ -161,7 +164,10 @@ function listen() {
     });
     app.addEventListener('shown', (e) => {
         if (e.detail.screen !== 'locations') return;
-        app.overview = center.locations().map(({ id, name }) => ({ id, name, counts: atAGlance({ data: toCenterData(door.load(null, null, id).records), today: TODAY }) }));
+        app.overview = center.locations().map(({ id, name }) => {
+            const answer = door.load(null, null, id);
+            return { id, name, counts: atAGlance({ data: { ...toCenterData(answer.records), ...(answer.notHere ? { notHere: answer.notHere } : {}) }, today: TODAY }) };
+        });
     });
     app.addEventListener('needhistory', (e) => {
         const { day, area } = e.detail;
@@ -310,6 +316,7 @@ function showPicker(chosen) {
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
     if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
     if (!TRIAL && accessAs) select.append(new Option('People and access', 'access', false, true));
+    if (!TRIAL && joinedAs) select.append(new Option('One person, two departments', 'joined', false, true));
     if (!TRIAL && moving) select.append(new Option('The move to People and access', moving, false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);

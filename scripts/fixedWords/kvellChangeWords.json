@@ -1,0 +1,13 @@
+{
+    "toMove": [],
+    "stays": {
+        "Rooms": {
+            "times": 4,
+            "why": "the name the history stores for an area; its chip says the center's word"
+        },
+        "Teachers": {
+            "times": 2,
+            "why": "the name the history stores for an area; its chip says the center's word"
+        }
+    }
+}

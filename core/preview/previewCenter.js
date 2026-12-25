@@ -6,7 +6,7 @@
  *
  * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
  * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
- * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
+ * itself (centers/access.js), with who has several jobs there (`joined`, centers/joined.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
  * it: a made-up Cloudflare setting ({ setting, old }), answered as Cloudflare answers it, or { calls }, played (centers/move.js).
  */
 import { toCenterData } from 'c/kvellRecords';
@@ -14,6 +14,7 @@ import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
 import { moveDesk } from '../door/moveDesk.ts';
 import { recordsOf } from './asRecords';
+import { addDays } from './centers/people.js';
 
 /**
  * Sending in the preview (MSG-12): nothing leaves the page, and each message reads as Salesforce's
@@ -26,9 +27,9 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails = {}, move }) {
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, joined, emails = {}, move }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access } } : {}) });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access, ...(joined ? { joined } : {}) } } : {}) });
     const desk = move?.setting ? deskOver(door, { users, emails, ...move }) : null;
     /** A change to the door; an erasure takes what was typed into the move away too. */
     const apply = (change) => {
@@ -45,11 +46,12 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
 
     /** The records read again from the door, as Kvell in Salesforce reads them (HIST-3). */
     function read() {
-        const answer = door.load(null, null, here);
+        // When someone can't be here (R61) is told for days asked for, so where people have several jobs the months around today are.
+        const answer = joined ? door.load(addDays(today, -62), addDays(today, 93), here) : door.load(null, null, here);
         here = answer.location;
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
-        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.notHere ? { notHere: answer.notHere } : {}), ...(answer.mayHaveChanged ? { mayHaveChanged: answer.mayHaveChanged } : {}), ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
         alone = answer.noneToOpen === true && ['all', 'ask', 'one'].includes(answer.peopleAndAccess);
         seen = answer.now;
         return data;

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { standInFor, groupStandInOptions } from 'c/kvellRules';
+import { standInFor, groupStandInOptions, planDay } from 'c/kvellRules';
 import { word, Word, count } from 'c/kvellWords';
-import { whereWords, groupHeading, effectText, lostTimes, availableText } from 'c/kvellWhere';
+import { whereWords, groupHeading, effectText, lostTimes, availableText, mayHaveChangedText, NOT_AVAILABLE } from 'c/kvellWhere';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 import { shortDate, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, waiting, failedWords } from 'c/kvellSaveTracker';
@@ -399,10 +399,12 @@ export default class KvellStandIn extends LightningElement {
         }
         // SHOW-160: someone with no place on the plan then who said when they are available reads just that.
         const offOnly = o.facts.length > 0 && o.facts.every((f) => f.status === 'notScheduled');
+        // SHOW-821: someone who isn't available for some of it has a note saying so, and the line doesn't say it too.
+        const elsewhere = kinds.filter((k) => k !== NOT_AVAILABLE.toLowerCase());
         let where;
         if (offOnly && available) where = available;
         else if (kinds.length === 1 && kinds[0] === 'free') where = 'Free for all those times';
-        else where = capital(listed(kinds));
+        else where = capital(listed(elsewhere));
         const rooms = [...new Set(o.effects.map((e) => e.roomId))];
         const affects = rooms.length === 1 ? `Changes ${this.placeName(rooms[0])}` : rooms.length > 1 ? `Changes ${rooms.length} other ${word('rooms', this.words)}` : '';
         // Each kind was set in times with it (the cast).
@@ -413,7 +415,10 @@ export default class KvellStandIn extends LightningElement {
         const open = Boolean(this.detailed[o.teacherId]);
         const note = this.missText(o);
         // Said once: when the note begins with when they are available, the line doesn't say it too.
-        const saidInNote = offOnly && available && note.startsWith('Available');
+        const saidInNote = !where || (offOnly && available && note.startsWith('Available'));
+        // SHOW-823: that their times may be a little old, for those the door names.
+        const older = mayHaveChangedText(this.data, o.teacherId);
+        const described = [`stand-in-summary-${o.teacherId}`, ...(note ? [`stand-in-note-${o.teacherId}`] : []), ...(older ? [`stand-in-older-${o.teacherId}`] : [])];
         return {
             teacherId: o.teacherId,
             name,
@@ -422,7 +427,9 @@ export default class KvellStandIn extends LightningElement {
             summaryId: `stand-in-summary-${o.teacherId}`,
             note,
             noteId: `stand-in-note-${o.teacherId}`,
-            describedBy: note ? `stand-in-summary-${o.teacherId} stand-in-note-${o.teacherId}` : `stand-in-summary-${o.teacherId}`,
+            older,
+            olderId: `stand-in-older-${o.teacherId}`,
+            describedBy: described.join(' '),
             lines,
             effects,
             hasEffects: effects.length > 0,
@@ -441,8 +448,8 @@ export default class KvellStandIn extends LightningElement {
 
     /**
      * SHOW-165: someone who can take only part of the day, said plainly: "Available until 12:30 PM:
-     * Twos 1 from 12:30 PM to 5:30 PM would stay uncovered." or "Out until 12:00 PM: …"; '' when they can
-     * take all of it.
+     * Twos 1 from 12:30 PM to 5:30 PM would stay uncovered.", "Out until 12:00 PM: …" or "Not available
+     * from 1:00 PM: …" (R61, SHOW-821); '' when they can take all of it.
      */
     missText(o: Option) {
         if (!o.misses.length) return '';
@@ -454,16 +461,23 @@ export default class KvellStandIn extends LightningElement {
             if (toMinutes(a.end) >= last) return `${label} from ${clock(a.start)}`;
             return `${label} ${spoken(a.start, a.end)}`;
         };
-        const reasons = [];
-        if (o.misses.some((m) => m.why === 'absent')) {
-            const missed = o.misses.filter((m) => m.why === 'absent');
-            const overlaps = (a: Stretch) => missed.some((m) => m.start < a.end && m.end > a.start);
-            reasons.push(...o.out.filter(overlaps).map((a) => span(a, 'Out')));
+        const reasons: string[] = [];
+        /** The times among these that take something from them, each as "Out until 12:00 PM". */
+        const taking = (why: string, times: readonly Stretch[], say: (a: Stretch) => string) => {
+            const missed = o.misses.filter((m) => m.why === why);
+            reasons.push(...times.filter((a) => missed.some((m) => m.start < a.end && m.end > a.start)).map(say));
+        };
+        taking('absent', o.out, (a) => span(a, 'Out'));
+        // R61: when they aren't available, as the day's plan has it; all of it needs no times.
+        if (o.misses.some((m) => m.why === 'notHere')) {
+            // A day with someone to put in has its records and its date (the casts).
+            const mine = planDay(this.data as Records, this.date as DateText).teachers.find((t) => t.teacherId === o.teacherId);
+            taking('notHere', (mine?.segments ?? []).filter((s) => s.place === 'notHere'), (a) => (toMinutes(a.start) <= first && toMinutes(a.end) >= last ? NOT_AVAILABLE : span(a, NOT_AVAILABLE)));
         }
-        // When their availability falls wholly inside a time they are out, "Out …" says it all.
+        // When their availability falls wholly inside a time they are out or not available, that says it all.
         if (o.misses.some((m) => m.why === 'notAvailable') && !(o.available.length === 0 && reasons.length > 0)) {
             if (o.available.length === 1) reasons.push(span(o.available[0], 'Available'));
-            else reasons.push(availableText(o.available) || 'Not available that day');
+            else reasons.push(availableText(o.available) || 'Outside the hours they gave');
         }
         const why = reasons.join('; ');
         // R40: in one shift's list, none of that shift.

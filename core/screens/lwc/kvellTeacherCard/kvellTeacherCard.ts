@@ -11,7 +11,7 @@ import type { Settled } from 'c/kvellSaveTracker';
 import { LightningElement, api } from 'lwc';
 import { openWeekdays, repeatOf, datesOf, everyFewWeeks, hasLeft, startsOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
-import { whereWords } from 'c/kvellWhere';
+import { whereWords, plannedAway } from 'c/kvellWhere';
 import { startDay } from 'c/kvellRoundUp';
 import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
@@ -1757,7 +1757,7 @@ export function cardView(state: State) {
  * TEACH-665 (D224): the teacher's week at a glance, in Week: each day the center opens in the week of the day the
  * card works from (TEACH-58), with where they are that day as Coverage plans it: each place in turn (a break or
  * planning time left out of the places), from their first time there to their last; "Absent" when out all day,
- * "Not scheduled".
+ * "Not available" when that is all there is of it (R61), "Not scheduled".
  * A day the plan can't be had for says why as every screen does (ACT-2): "Loading…" while its records are asked
  * for (`firstUnloaded`), the opening hours to check, or the rules to reload.
  * @param today the day the card works from
@@ -1776,16 +1776,22 @@ function glanceView(data: Records, teacherId: Id, today: DateText, realToday: Da
             return { key: date, date, name, text: 'Loading…' };
         }
         if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held, words) };
-        const segments = held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? [];
+        // TEACH-820: a time they aren't available counts here only inside the hours the day opens, or where they're planned.
+        const planned = plannedAway(held.plan, data).filter((p) => p.teacherId === teacherId);
+        const hours = held.plan.hours;
+        const segments = (held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? []).filter((s) =>
+            s.place !== 'notHere' || planned.some((p) => p.start < s.end && p.end > s.start) || Boolean(hours && s.start < hours.close && s.end > hours.open));
         const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
-        if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
+        // With nothing planned, only a day that is all such time is said to be; part of one leaves them not scheduled.
+        const partOnly = !planned.length && shown.every((s) => s.place === 'notHere' && !(hours && s.start <= hours.open && s.end >= hours.close));
+        if (!shown.length || partOnly) return { key: date, date, name, text: 'Not scheduled' };
         // whereWords reads only the stretch's place and room (the cast).
         const labels = shown.map((s) => whereWords(s as import('c/kvellWhere').Where, words, {
             name: (id) => nameOf(roomsById.get(id as Id))
         }).label);
         const places = labels.filter((l, i) => l !== labels[i - 1]).join(', ');
-        // The times are those they are there, a break or planning time included: out all day, only the word.
-        const there = segments.filter((sg) => sg.place !== 'absent');
+        // The times are those they are there, a break or planning time included: out or not available all day, only the word.
+        const there = segments.filter((sg) => sg.place !== 'absent' && sg.place !== 'notHere');
         if (!there.length) return { key: date, date, name, text: places };
         return { key: date, date, name, text: `${places} · ${spoken(there[0].start, there[there.length - 1].end)}` };
     });

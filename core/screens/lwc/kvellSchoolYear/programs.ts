@@ -1,5 +1,6 @@
 import { programDayDates } from 'c/kvellRules';
-import { word, count } from 'c/kvellWords';
+import { word, count, yearWord } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { spoken, programLine } from 'c/kvellGrid';
 import { isDate, shortDate } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames, sortPlaces } from 'c/coveragePlaces';
@@ -84,9 +85,10 @@ export function placedCount(day: ProgramDay, from: DateText = day.date, to: Date
 
 /**
  * SETUP-82: the center's special programs, active first, then by name: what each is, and its days
- * this school year. `ctx`: { data, from, to, today, chosenId }.
+ * this year (a school year where the sheet has one). `ctx`: { data, from, to, today, chosenId, words }.
  */
-export function programRows({ data, from, to, today, chosenId }: { data: Records | null | undefined, from: DateText, to: DateText, today: DateText, chosenId?: Id | null }) {
+export function programRows({ data, from, to, today, chosenId, words = data?.words }: { data: Records | null | undefined, from: DateText, to: DateText, today: DateText, chosenId?: Id | null, words?: CenterWords }) {
+    const year = yearWord(sheetOf(data?.center), words);
     const programDays = data?.programDays ?? [];
     return [...(data?.programs ?? [])]
         .sort((a, b) => Number(a.active === false) - Number(b.active === false) || compareNames(nameOf(a), nameOf(b)))
@@ -95,8 +97,8 @@ export function programRows({ data, from, to, today, chosenId }: { data: Records
             const dates = days.flatMap((d) => programDayDates(d, from, to)).sort();
             const next = dates.find((d) => d >= today);
             const placed = dates.length
-                ? `${plural(dates.length, 'day', 'days')} this school year${next ? (next === today ? ', the next is today' : `, next ${shortDate(next)}`) : ''}`
-                : 'No days this school year';
+                ? `${plural(dates.length, 'day', 'days')} this ${year}${next ? (next === today ? ', the next is today' : `, next ${shortDate(next)}`) : ''}`
+                : `No days this ${year}`;
             const chosen = chosenId === p.id;
             return {
                 id: p.id,

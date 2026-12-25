@@ -78,7 +78,7 @@ export type FormLink = { state?: string, error?: string };
 export type Redo = { jobs: { teacherId: Id, from: DateText, mark?: number }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
 
 /** loadCenter's answer */
-export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, move?: boolean, records?: SalesforceLists, notHere?: NotHere[], redo?: Redo };
+export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, move?: boolean, records?: SalesforceLists, notHere?: NotHere[], mayHaveChanged?: Id[], redo?: Redo };
 
 /** applyChange's answer (`more`: a location removed over several calls, FILE-10) */
 export type DoorAnswer = Answer & { ids?: Record<string, Id>, more?: boolean };
@@ -548,7 +548,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
             // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
-            this.data = { ...data, ...(answer?.notHere ? { notHere: answer.notHere } : {}), me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
+            this.data = { ...data, ...(answer?.notHere ? { notHere: answer.notHere } : {}), ...(answer?.mayHaveChanged ? { mayHaveChanged: answer.mayHaveChanged } : {}), me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
             this.seen = answer?.now ?? null;
             // A save under way sees to it itself, in its turn (kvellSave).
             this.redo = answer?.redo ?? null;

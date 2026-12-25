@@ -248,14 +248,14 @@
                                 <legend>Who it's for (required)</legend>
                                 <span lwc:if={programErrors.who} id="program-who-error" class="kv-error">{programErrors.who}</span>
                                 <div class="kv-choices">
-                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="group" checked={whoGroup} aria-invalid={programInvalid.who} onchange={pickProgram} />An age group</label>
+                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="group" checked={whoGroup} aria-invalid={programInvalid.who} onchange={pickProgram} />{whoGroupLabel}</label>
                                     <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="staff" checked={whoStaff} aria-invalid={programInvalid.who} onchange={pickProgram} />A number of staff</label>
                                 </div>
                                 <div lwc:if={whoGroup} class="kv-pair">
                                     <div class="kv-field">
-                                        <label for="program-group-field">Age group (required)</label>
+                                        <label for="program-group-field">{groupLabel}</label>
                                         <select id="program-group-field" class="kv-select" data-program="ageGroupId" aria-required="true" aria-invalid={programInvalid.ageGroupId} aria-describedby={programDescribed.ageGroupId} onchange={pickProgram} onblur={leaveProgramChoice}>
-                                            <option value="" selected={noGroupChosen}>Choose an age group</option>
+                                            <option value="" selected={noGroupChosen}>{chooseGroupLabel}</option>
                                             <template for:each={programGroupOptions} for:item="g">
                                                 <option key={g.id} value={g.id} selected={g.selected}>{g.name}</option>
                                             </template>
@@ -263,7 +263,7 @@
                                         <span lwc:if={programErrors.ageGroupId} id="program-ageGroupId-error" class="kv-error">{programErrors.ageGroupId}</span>
                                     </div>
                                     <div class="kv-field">
-                                        <label for="program-children-field">Children (required)</label>
+                                        <label for="program-children-field">{childrenLabel}</label>
                                         <input id="program-children-field" class="kv-input" type="number" min="1" max="999" step="1" inputmode="numeric" data-program="childCount" aria-required="true" value={program.childCount}
                                             aria-invalid={programInvalid.childCount} aria-describedby={programDescribed.childCount} oninput={typeProgram} onchange={editProgram} />
                                         <span lwc:if={programErrors.childCount} id="program-childCount-error" class="kv-error">{programErrors.childCount}</span>

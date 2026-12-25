@@ -72,6 +72,10 @@ The days looked at, each once, are those the change names. Where weeks that repe
 
 **Accepted:** when the last two jobs are taken apart no row is left to hold `Told`, so an open screen shows the old times until its next read. Nothing is refused for it. And joining someone who already has several jobs to more begins the days told from that moment for the jobs that came in.
 
+### On the screens
+
+The screens add nothing to `notHere` and work out nothing from it: it goes to the rules with the records, and what they answer is said through one place, `kvellWhere` ("Not available", `plannedAway`, `plannedAwayText`, `mayHaveChangedText`; SHOW-820). `plannedAway` is the rules' own `plannedNotHere`, so a screen names only people the department itself planned then; a time nobody was planned shows only where one person is looked at (their week, the pop-up's row and card, the stand-in list). It is never counted as an absence. `?center=joined` and `?center=joined-both` open the preview with it (`core/preview/centers/joined.js`).
+
 ## On Salesforce
 
 | Here | There |
